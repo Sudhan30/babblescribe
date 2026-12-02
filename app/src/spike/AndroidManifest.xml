@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- The spike build (design onphone-polishing, PR 3): installs next to the release app as dev.sudharsana.babblescribe.spike. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <application android:label="BabbleScribe Spike" tools:replace="android:label">
+        <!-- The launcher shortcuts hard code the release package, so the spike build (package suffix .spike) ships none (design launcher-shortcuts). -->
+        <activity android:name="dev.sudharsana.babbleflow.MainActivity">
+            <meta-data android:name="android.app.shortcuts" tools:node="remove" />
+        </activity>
+        <!-- The on phone polishing measurement, started with adb. Runs in the engine's own process. Exported so `adb shell am start` can reach it,
+             and guarded by DUMP, which the adb shell holds and ordinary apps cannot get. -->
+        <activity
+            android:name="dev.sudharsana.babbleflow.LocalPolishSpikeActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:process=":polish"
+            android:theme="@android:style/Theme.DeviceDefault.Light" />
+        <!-- Drives the real :polish service through the client (see the class comment). Only adb can start it. -->
+        <activity
+            android:name="dev.sudharsana.babbleflow.LocalPolishServiceSpikeActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:theme="@android:style/Theme.DeviceDefault.Light" />
+        <!-- Runs the shipped This phone path (flow, cleaner, step, client, service, engine) on fixed notes. Only adb can start it. -->
+        <activity
+            android:name="dev.sudharsana.babbleflow.LocalPolishAppPathSpikeActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:theme="@android:style/Theme.DeviceDefault.Light" />
+        <!-- Plain against reused instructions, passage by passage, with memory readings (onphone-speed S3b). Runs in the engine's process. Only adb can start it. -->
+        <service
+            android:name="dev.sudharsana.babbleflow.LocalPolishReuseSpikeService"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:foregroundServiceType="specialUse"
+            android:process=":polish">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="measurement" />
+        </service>
+    </application>
+</manifest>

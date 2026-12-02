@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="setup_steps_ready">
+        <item quantity="one">3 つのうち %1$d 件のセットアップが完了</item>
+        <item quantity="other">3 つのうち %1$d 件のセットアップが完了</item>
+    </plurals>
+    <plurals name="notes_match">
+        <item quantity="one">%1$d 件のノートが一致</item>
+        <item quantity="other">%1$d 件のノートが一致</item>
+    </plurals>
+    <plurals name="notes_week_count">
+        <item quantity="one">%1$d件のメモ</item>
+        <item quantity="other">%1$d件のメモ</item>
+    </plurals>
+    <plurals name="leftover_recordings">
+        <item quantity="one">ノートのない録音が%1$d件あります</item>
+        <item quantity="other">ノートのない録音が%1$d件あります</item>
+    </plurals>
+    <plurals name="leftover_confirm_title">
+        <item quantity="one">録音%1$d件を削除しますか?</item>
+        <item quantity="other">録音%1$d件を削除しますか?</item>
+    </plurals>
+    <plurals name="leftover_deleted_count">
+        <item quantity="one">ノートのない録音%1$d件を削除しました。</item>
+        <item quantity="other">ノートのない録音%1$d件を削除しました。</item>
+    </plurals>
+    <plurals name="share_sheet_title">
+        <item quantity="one">音声メモ %1$d 件を文字起こし</item>
+        <item quantity="other">音声メモ %1$d 件を文字起こし</item>
+    </plurals>
+    <plurals name="restore_incomplete">
+        <item quantity="one">録音%1$d件を復元できませんでした。もう一度復元すると追加されます。</item>
+        <item quantity="other">録音%1$d件を復元できませんでした。もう一度復元すると追加されます。</item>
+    </plurals>
+    <plurals name="insx_takes">
+        <item quantity="one">%1$d 件</item>
+        <item quantity="other">%1$d 件</item>
+    </plurals>
+    <plurals name="insx_days">
+        <item quantity="one">%1$d 日</item>
+        <item quantity="other">%1$d 日</item>
+    </plurals>
+    <plurals name="insx_active_days_count">
+        <item quantity="one">アクティブな日 %1$d 日</item>
+        <item quantity="other">アクティブな日 %1$d 日</item>
+    </plurals>
+    <plurals name="words_count">
+        <item quantity="one">%1$s語</item>
+        <item quantity="other">%1$s語</item>
+    </plurals>
+    <plurals name="prv_deleted_unused">
+        <item quantity="one">未使用の接続を %1$d 件削除しました。</item>
+        <item quantity="other">未使用の接続を %1$d 件削除しました。</item>
+    </plurals>
+    <plurals name="prv_connected_models">
+        <item quantity="one">接続しました · モデルが %1$d 件見つかりました。モデルは各ステップが選びます。</item>
+        <item quantity="other">接続しました · モデルが %1$d 件見つかりました。モデルは各ステップが選びます。</item>
+    </plurals>
+    <plurals name="insy_original_words">
+        <item quantity="one">元の言葉 %1$s</item>
+        <item quantity="other">元の言葉 %1$s</item>
+    </plurals>
+    <plurals name="insy_filters_applied">
+        <item quantity="one">フィルター表示中: %1$d件のフィルターを適用しているため、履歴全体ではありません。</item>
+        <item quantity="other">フィルター表示中: %1$d件のフィルターを適用しているため、履歴全体ではありません。</item>
+    </plurals>
+    <plurals name="insy_top_word">
+        <item quantity="one">「%1$s」が最も多く、%2$d回出てきました。</item>
+        <item quantity="other">「%1$s」が最も多く、%2$d回出てきました。</item>
+    </plurals>
+    <plurals name="insy_word_spoken">
+        <item quantity="one">%1$s、%2$d回</item>
+        <item quantity="other">%1$s、%2$d回</item>
+    </plurals>
+    <plurals name="insy_word_spoken_new">
+        <item quantity="one">%1$s、%2$d回、この期間で新規</item>
+        <item quantity="other">%1$s、%2$d回、この期間で新規</item>
+    </plurals>
+    <plurals name="insy_cleanup_ran">
+        <item quantity="one">%2$d件のノートのうち%1$d件で整形が実行され、%3$sを削除しました。</item>
+        <item quantity="other">%2$d件のノートのうち%1$d件で整形が実行され、%3$sを削除しました。</item>
+    </plurals>
+    <plurals name="l10n_bk_restore_title">
+        <item quantity="one">%1$d 件のノートを復元しますか？</item>
+        <item quantity="other">%1$d 件のノートを復元しますか？</item>
+    </plurals>
+    <plurals name="l10n_bk_versions_restored">
+        <item quantity="one">以前のバージョンは最大 %1$d 件が、ノートとともに復元されます。</item>
+        <item quantity="other">以前のバージョンは最大 %1$d 件が、ノートとともに復元されます。</item>
+    </plurals>
+    <plurals name="l10n_bk_includes_snippets">
+        <item quantity="one">スニペットが %1$d 件含まれています。下のチェックボックスをオンにすると、この端末のスニペットと統合されます。競合した場合は端末のものが優先されます。</item>
+        <item quantity="other">スニペットが %1$d 件含まれています。下のチェックボックスをオンにすると、この端末のスニペットと統合されます。競合した場合は端末のものが優先されます。</item>
+    </plurals>
+    <plurals name="l10n_bk_n_notes">
+        <item quantity="one">%1$d 件のノート</item>
+        <item quantity="other">%1$d 件のノート</item>
+    </plurals>
+    <plurals name="l10n_bk_n_recordings_size">
+        <item quantity="one">録音 %1$d 件（%2$s）</item>
+        <item quantity="other">録音 %1$d 件（%2$s）</item>
+    </plurals>
+    <plurals name="l10n_bk_recordings_left">
+        <item quantity="one">残りの録音は %1$d 件です。Wi-Fi 接続時に続行されます。</item>
+        <item quantity="other">残りの録音は %1$d 件です。Wi-Fi 接続時に続行されます。</item>
+    </plurals>
+    <plurals name="l10n_bk_skipped">
+        <item quantity="one">アカウント内の %1$d 件のバックアップを開けなかったため、一覧に表示されません。</item>
+        <item quantity="other">アカウント内の %1$d 件のバックアップを開けなかったため、一覧に表示されません。</item>
+    </plurals>
+    <plurals name="l10n_st_snippets_used">
+        <item quantity="one">スニペットを %1$d 件使用</item>
+        <item quantity="other">スニペットを %1$d 件使用</item>
+    </plurals>
+    <plurals name="l10n_st_recorded_seconds">
+        <item quantity="one">%1$d 秒を録音しました</item>
+        <item quantity="other">%1$d 秒を録音しました</item>
+    </plurals>
+    <plurals name="l10n_fin_b_calls">
+        <item quantity="one">%1$s 回の呼び出し</item>
+        <item quantity="other">%1$s 回の呼び出し</item>
+    </plurals>
+    <plurals name="l10n_fin_b_requests">
+        <item quantity="one">%1$d 件のリクエスト</item>
+        <item quantity="other">%1$d 件のリクエスト</item>
+    </plurals>
+    <plurals name="l10n_fin_c_notes_n">
+        <item quantity="one">%1$d 件のノート</item>
+        <item quantity="other">%1$d 件のノート</item>
+    </plurals>
+    <plurals name="l10n_fin_c_run_paused">
+        <item quantity="one">一時停止中 · 残り %1$d 件のノート</item>
+        <item quantity="other">一時停止中 · 残り %1$d 件のノート</item>
+    </plurals>
+    <plurals name="l10n_fin_c_too_short">
+        <item quantity="one">%1$d 件のノートは短すぎてテーマを作れません。</item>
+        <item quantity="other">%1$d 件のノートは短すぎてテーマを作れません。</item>
+    </plurals>
+    <plurals name="l10n_fin_c_lang_count">
+        <item quantity="one">%1$d 言語</item>
+        <item quantity="other">%1$d 言語</item>
+    </plurals>
+    <plurals name="lo_style_hidden_removed">
+        <item quantity="one">非表示の文字を %1$d 文字削除しました</item>
+        <item quantity="other">非表示の文字を %1$d 文字削除しました</item>
+    </plurals>
+    <plurals name="lo_snip_added">
+        <item quantity="one">スニペットを %1$d 件追加</item>
+        <item quantity="other">スニペットを %1$d 件追加</item>
+    </plurals>
+</resources>

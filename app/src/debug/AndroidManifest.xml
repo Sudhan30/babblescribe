@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- DEBUG BUILDS ONLY (src/debug is never in a release APK). Starts the speaker benchmark from adb (ADR-011 DM7). Exported only so the adb shell can
+             start it, and guarded by the DUMP permission (the shell holds it; ordinary apps cannot). It refuses to run unless the app is debuggable, and reads
+             nothing but files under files/bench. -->
+        <receiver android:name=".SpeakerBenchmarkReceiver" android:exported="true" android:permission="android.permission.DUMP" />
+        <!-- DEBUG BUILDS ONLY. Feeds a bundled fixture through the share import job list so the runner can run before the share entry exists (share audio PR 4). Same guards as above: DUMP permission, debuggable check, no path taken from the intent. -->
+        <receiver android:name=".ShareImportDebugReceiver" android:exported="true" android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

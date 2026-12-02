@@ -1,0 +1,1481 @@
+{
+ "version": "cleanup-negation-v1",
+ "cases": [
+  {
+   "name": "can't then trailing sorry is refused",
+   "input": "I can't make Friday, sorry",
+   "output": "I can make Friday.",
+   "accepted": false
+  },
+  {
+   "name": "can't then trailing sorry kept",
+   "input": "I can't make Friday, sorry",
+   "output": "I can't make Friday.",
+   "accepted": true
+  },
+  {
+   "name": "sorry opening the clause is refused",
+   "input": "Sorry, I can't make it",
+   "output": "Sorry, I can make it.",
+   "accepted": false
+  },
+  {
+   "name": "apology after a negation is not a retraction",
+   "input": "I can't make Friday, sorry about that",
+   "output": "I can make Friday.",
+   "accepted": false
+  },
+  {
+   "name": "curly apostrophe refused",
+   "input": "I can’t make Friday, sorry",
+   "output": "I can make Friday.",
+   "accepted": false
+  },
+  {
+   "name": "curly apostrophe kept",
+   "input": "I can’t make Friday, sorry",
+   "output": "I can’t make Friday.",
+   "accepted": true
+  },
+  {
+   "name": "modifier apostrophe kept",
+   "input": "We wonʼt ship on Friday",
+   "output": "We won't ship on Friday.",
+   "accepted": true
+  },
+  {
+   "name": "did not to didn't",
+   "input": "I did not send it to Ravi",
+   "output": "I didn't send it to Ravi.",
+   "accepted": true
+  },
+  {
+   "name": "didn't to did not",
+   "input": "I didn't send it to Ravi",
+   "output": "I did not send it to Ravi.",
+   "accepted": true
+  },
+  {
+   "name": "contraction dropped",
+   "input": "I didn't send it to Ravi",
+   "output": "I sent it to Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "isn't dropped",
+   "input": "The report isn't ready yet",
+   "output": "The report is ready yet.",
+   "accepted": false
+  },
+  {
+   "name": "nothing dropped",
+   "input": "I did nothing about it",
+   "output": "I did about it.",
+   "accepted": false
+  },
+  {
+   "name": "without dropped",
+   "input": "Ship it without the flag",
+   "output": "Ship it with the flag.",
+   "accepted": false
+  },
+  {
+   "name": "never dropped",
+   "input": "I will never agree to that",
+   "output": "I will agree to that.",
+   "accepted": false
+  },
+  {
+   "name": "do not send it, sorry, send it: a replacement follows",
+   "input": "do not send it, sorry, send it",
+   "output": "Send it.",
+   "accepted": true
+  },
+  {
+   "name": "do not send it, wait, send it",
+   "input": "do not send it, wait, send it",
+   "output": "Send it.",
+   "accepted": true
+  },
+  {
+   "name": "replacement keeps a negation, output drops it",
+   "input": "do not send it, sorry, do not send Ravi",
+   "output": "Send it to Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "replacement keeps a negation, output keeps it",
+   "input": "do not send it, sorry, do not send Ravi",
+   "output": "Do not send Ravi.",
+   "accepted": true
+  },
+  {
+   "name": "doubled no mid-sentence repeating the phrase opener",
+   "input": "the meeting is with Sarah, no no, with Priya",
+   "output": "The meeting is with Priya.",
+   "accepted": true
+  },
+  {
+   "name": "number correction with a cue between no and the number",
+   "input": "Call me in 5 minutes, no wait, 15 minutes, because I am driving.",
+   "output": "Call me in 15 minutes, because I am driving.",
+   "accepted": true
+  },
+  {
+   "name": "number correction without punctuation, same unit twice",
+   "input": "twenty minutes no ten minutes",
+   "output": "Ten minutes.",
+   "accepted": true
+  },
+  {
+   "name": "no between numbers after a noun",
+   "input": "Send five kilos of rice, no, six kilos of rice",
+   "output": "Send six kilos of rice.",
+   "accepted": true
+  },
+  {
+   "name": "no, clause opener with replacement",
+   "input": "It should arrive on Wednesday, no, Thursday.",
+   "output": "It should arrive on Thursday.",
+   "accepted": true
+  },
+  {
+   "name": "no, I don't want that is real",
+   "input": "No, I don't want that",
+   "output": "I want that.",
+   "accepted": false
+  },
+  {
+   "name": "I said no is real",
+   "input": "I said no.",
+   "output": "I said.",
+   "accepted": false
+  },
+  {
+   "name": "no one is not a number correction",
+   "input": "there are 5 people and no one came",
+   "output": "There are 5 people and one came.",
+   "accepted": false
+  },
+  {
+   "name": "no meeting is real",
+   "input": "no meeting today",
+   "output": "Meeting today.",
+   "accepted": false
+  },
+  {
+   "name": "there is no problem is real",
+   "input": "there is no problem",
+   "output": "There is a problem.",
+   "accepted": false
+  },
+  {
+   "name": "don't wait for me is real",
+   "input": "don't wait for me",
+   "output": "Wait for me.",
+   "accepted": false
+  },
+  {
+   "name": "capital NOT",
+   "input": "Please do NOT send it",
+   "output": "Please send it.",
+   "accepted": false
+  },
+  {
+   "name": "word boundary: know",
+   "input": "I know Ravi will send it",
+   "output": "Ravi will send it.",
+   "accepted": true
+  },
+  {
+   "name": "trailing sorry with a clause",
+   "input": "I can't make Friday, sorry, I'm busy",
+   "output": "I can make Friday, sorry, I'm busy.",
+   "accepted": false
+  },
+  {
+   "name": "sorry guys",
+   "input": "I can't make Friday, sorry guys",
+   "output": "I can make Friday, sorry guys.",
+   "accepted": false
+  },
+  {
+   "name": "sorry everyone",
+   "input": "I can't make Friday, sorry everyone",
+   "output": "I can make Friday, sorry everyone.",
+   "accepted": false
+  },
+  {
+   "name": "sorry again",
+   "input": "I can't make Friday, sorry again",
+   "output": "I can make Friday, sorry again.",
+   "accepted": false
+  },
+  {
+   "name": "sorry maybe next week",
+   "input": "I can't make Friday, sorry, maybe next week",
+   "output": "I can make Friday, sorry, maybe next week.",
+   "accepted": false
+  },
+  {
+   "name": "wait for me is not a retraction",
+   "input": "Don't leave, wait for me",
+   "output": "Leave, wait for me.",
+   "accepted": false
+  },
+  {
+   "name": "I mean it is not a retraction",
+   "input": "Don't panic, I mean it",
+   "output": "Panic, I mean it.",
+   "accepted": false
+  },
+  {
+   "name": "actually opens a new sentence",
+   "input": "I didn't go. Actually, I stayed home.",
+   "output": "I did go. I stayed home.",
+   "accepted": false
+  },
+  {
+   "name": "said no then said yes",
+   "input": "Three of them said no. Two said yes.",
+   "output": "Three of them said yes. Two said yes.",
+   "accepted": false
+  },
+  {
+   "name": "semicolon before no 2",
+   "input": "We sold 3 units; no 2 were alike",
+   "output": "We sold 3 units; 2 were alike.",
+   "accepted": false
+  },
+  {
+   "name": "period before No 3",
+   "input": "I owe 2 dollars. No 3 dollars",
+   "output": "I owe 2 dollars. 3 dollars.",
+   "accepted": false
+  },
+  {
+   "name": "no, sorry as an answer",
+   "input": "Will you be there? No, sorry.",
+   "output": "Will you be there? Sorry.",
+   "accepted": false
+  },
+  {
+   "name": "no then a new sentence",
+   "input": "Can you come? No. I have work.",
+   "output": "Can you come? I have work.",
+   "accepted": false
+  },
+  {
+   "name": "cant without apostrophe",
+   "input": "I cant make it today",
+   "output": "I can make it today.",
+   "accepted": false
+  },
+  {
+   "name": "dont without apostrophe",
+   "input": "I dont like it",
+   "output": "I like it.",
+   "accepted": false
+  },
+  {
+   "name": "wont without apostrophe",
+   "input": "We wont ship it",
+   "output": "We ship it.",
+   "accepted": false
+  },
+  {
+   "name": "didnt without apostrophe",
+   "input": "I didnt send it",
+   "output": "I sent it.",
+   "accepted": false
+  },
+  {
+   "name": "isnt without apostrophe",
+   "input": "It isnt ready",
+   "output": "It is ready.",
+   "accepted": false
+  },
+  {
+   "name": "ain't",
+   "input": "He ain't coming today",
+   "output": "He is coming today.",
+   "accepted": false
+  },
+  {
+   "name": "neither",
+   "input": "Neither of us came",
+   "output": "Both of us came.",
+   "accepted": false
+  },
+  {
+   "name": "nor",
+   "input": "I have no time nor money",
+   "output": "I have time and money.",
+   "accepted": false
+  },
+  {
+   "name": "cant without apostrophe kept",
+   "input": "I cant make it today",
+   "output": "I can't make it today.",
+   "accepted": true
+  },
+  {
+   "name": "want and won are not negations",
+   "input": "I want to go and we won the game",
+   "output": "I want to go, and we won the game.",
+   "accepted": true
+  },
+  {
+   "name": "ain't kept",
+   "input": "He ain't coming today",
+   "output": "He isn't coming today.",
+   "accepted": true
+  },
+  {
+   "name": "neither kept",
+   "input": "Neither of us came",
+   "output": "Neither of us came.",
+   "accepted": true
+  },
+  {
+   "name": "text-opening no and a cue",
+   "input": "no, wait, move it to Friday for me please",
+   "output": "Move it to Friday for me please.",
+   "accepted": true
+  },
+  {
+   "name": "no then a replacement name after a comma (not on the closed list: refused)",
+   "input": "Send it to Ravi, no, I mean Priya, by tomorrow.",
+   "output": "Send it to Priya by tomorrow.",
+   "accepted": false
+  },
+  {
+   "name": "sorry, send it still retracts",
+   "input": "do not send it, sorry, send it",
+   "output": "Send it.",
+   "accepted": true
+  },
+  {
+   "name": "two sentences: late actually does not touch an early negation kept",
+   "input": "I didn't go. I stayed home. Actually, I stayed late.",
+   "output": "I didn't go. I stayed home. I stayed late.",
+   "accepted": true
+  },
+  {
+   "name": "late actually does not erase an early negation",
+   "input": "I didn't go. I stayed home. Actually, I stayed late.",
+   "output": "I went. I stayed home. I stayed late.",
+   "accepted": false
+  },
+  {
+   "name": "coffee with milk, no sugar",
+   "input": "Coffee with milk, no sugar",
+   "output": "Coffee with milk, sugar.",
+   "accepted": false
+  },
+  {
+   "name": "okay, no problem",
+   "input": "Okay, no problem",
+   "output": "Okay, problem.",
+   "accepted": false
+  },
+  {
+   "name": "no attachments",
+   "input": "Send the deck, no attachments",
+   "output": "Send the deck, attachments.",
+   "accepted": false
+  },
+  {
+   "name": "No, sorry, no meeting today",
+   "input": "No, sorry, no meeting today",
+   "output": "Sorry, meeting today.",
+   "accepted": false
+  },
+  {
+   "name": "5 times, no one answered",
+   "input": "5 times, no one answered",
+   "output": "5 times, one answered.",
+   "accepted": false
+  },
+  {
+   "name": "no one answered, after a number word",
+   "input": "five times, no one answered the door",
+   "output": "Five times, one answered the door.",
+   "accepted": false
+  },
+  {
+   "name": "sorry opening a sentence repeats a topic word",
+   "input": "I can't make Friday. Sorry, Friday is booked",
+   "output": "I can make Friday. Friday is booked.",
+   "accepted": false
+  },
+  {
+   "name": "cue with a main verb not repeated",
+   "input": "I can't make Friday, sorry, Friday is booked",
+   "output": "I can make Friday. Friday is booked.",
+   "accepted": false
+  },
+  {
+   "name": "no no after a question mark",
+   "input": "Can you come Friday? No no, I'm busy",
+   "output": "Can you come Friday? I'm busy.",
+   "accepted": false
+  },
+  {
+   "name": "text-opening doubled no",
+   "input": "No no, I'm busy on Friday",
+   "output": "I'm busy on Friday.",
+   "accepted": true
+  },
+  {
+   "name": "text-opening No, answer",
+   "input": "No, I have work tonight",
+   "output": "Yes, I have work tonight.",
+   "accepted": false
+  },
+  {
+   "name": "text-opening no is not filler",
+   "input": "no, I want it on friday",
+   "output": "I want it on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "no no between two days with commas",
+   "input": "Come on Monday, no no, Tuesday",
+   "output": "Come on Tuesday.",
+   "accepted": true
+  },
+  {
+   "name": "month correction with commas",
+   "input": "Due in March, no, April",
+   "output": "Due in April.",
+   "accepted": true
+  },
+  {
+   "name": "day correction with commas",
+   "input": "It should arrive on Wednesday, no, Thursday.",
+   "output": "It should arrive on Thursday.",
+   "accepted": true
+  },
+  {
+   "name": "number correction with commas",
+   "input": "Send five kilos of rice, no, six kilos of rice",
+   "output": "Send six kilos of rice.",
+   "accepted": true
+  },
+  {
+   "name": "number words with commas",
+   "input": "Meet in twenty minutes, no, ten minutes",
+   "output": "Meet in ten minutes.",
+   "accepted": true
+  },
+  {
+   "name": "number correction, double no",
+   "input": "in 20 minutes? No, no. 10 minutes.",
+   "output": "In 10 minutes.",
+   "accepted": true
+  },
+  {
+   "name": "cue retraction repeating the verb",
+   "input": "do not send it, sorry, send it",
+   "output": "Send it.",
+   "accepted": true
+  },
+  {
+   "name": "near miss: 3 units, no 2 were alike",
+   "input": "We sold 3 units, no 2 were alike",
+   "output": "We sold 3 units, 2 were alike.",
+   "accepted": false
+  },
+  {
+   "name": "near miss: Friday, no no, I'm busy",
+   "input": "Friday, no no, I'm busy",
+   "output": "Friday, I'm busy.",
+   "accepted": false
+  },
+  {
+   "name": "near miss: different unit after no",
+   "input": "Meet in twenty minutes no ten kilos",
+   "output": "Meet in ten kilos.",
+   "accepted": false
+  },
+  {
+   "name": "near miss: no cue without punctuation or unit",
+   "input": "Meet in 5 minutes no wait 15 hours",
+   "output": "Meet in 15 hours.",
+   "accepted": false
+  },
+  {
+   "name": "text-opening no I mean",
+   "input": "No, I mean Tuesday",
+   "output": "Tuesday.",
+   "accepted": true
+  },
+  {
+   "name": "text-opening no with a bare comma",
+   "input": "No, I want it on Friday",
+   "output": "I want it on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "number correction with cue and comma",
+   "input": "Call me in 5 minutes, no, wait, 15 minutes",
+   "output": "Call me in 15 minutes.",
+   "accepted": true
+  },
+  {
+   "name": "LA: but opens the replacement",
+   "input": "I can't make it Friday, sorry, but I can make it Monday",
+   "output": "I can make it Friday, but I can make it Monday.",
+   "accepted": false
+  },
+  {
+   "name": "LA: contracted pronoun opens the replacement",
+   "input": "Don't send the report, sorry, I'll send the summary instead",
+   "output": "Send the report, I'll send the summary instead.",
+   "accepted": false
+  },
+  {
+   "name": "LA: have is a verb",
+   "input": "We don't have the budget, actually the budget was cut",
+   "output": "We have the budget, the budget was cut.",
+   "accepted": false
+  },
+  {
+   "name": "LA: noun after no",
+   "input": "No meeting today, sorry, the meeting moved to Monday",
+   "output": "Meeting today, the meeting moved to Monday.",
+   "accepted": false
+  },
+  {
+   "name": "LA: plain pronoun then the verb is accepted",
+   "input": "Don't send it, sorry, I send it",
+   "output": "I send it.",
+   "accepted": true
+  },
+  {
+   "name": "LA: modal then the verb is accepted",
+   "input": "Don't send it, actually, will send it",
+   "output": "Will send it.",
+   "accepted": true
+  },
+  {
+   "name": "cue after a full stop does not retract",
+   "input": "Do not send it. Sorry, send it.",
+   "output": "Send it.",
+   "accepted": false
+  },
+  {
+   "name": "LB: voted no",
+   "input": "Three voted no, two abstained",
+   "output": "Three voted, two abstained.",
+   "accepted": false
+  },
+  {
+   "name": "LB: said no, said yes",
+   "input": "Five people said no, three said yes",
+   "output": "Five people said, three said yes.",
+   "accepted": false
+  },
+  {
+   "name": "LB: votes no, votes yes",
+   "input": "Two votes no, three votes yes",
+   "output": "Two votes, three votes yes.",
+   "accepted": false
+  },
+  {
+   "name": "LB: no no then a sentence",
+   "input": "Two said no no. Three agreed",
+   "output": "Two said. Three agreed.",
+   "accepted": false
+  },
+  {
+   "name": "LC: no no answered with yes",
+   "input": "No no, I'm busy on Friday",
+   "output": "Yes, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "LC: no wait answered with yes",
+   "input": "No wait, that works",
+   "output": "Yes, that works.",
+   "accepted": false
+  },
+  {
+   "name": "LC: yes already in the input",
+   "input": "No no, yes I'm busy on Friday",
+   "output": "Yes, I'm busy on Friday.",
+   "accepted": true
+  },
+  {
+   "name": "nowhere",
+   "input": "I could go nowhere on Friday",
+   "output": "I could go on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "nope",
+   "input": "Nope, I am busy on Friday",
+   "output": "I am busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "day fix needs both commas: none",
+   "input": "Wednesday no Thursday",
+   "output": "Thursday.",
+   "accepted": false
+  },
+  {
+   "name": "day fix needs both commas: after only",
+   "input": "Wednesday no, Thursday",
+   "output": "Thursday.",
+   "accepted": false
+  },
+  {
+   "name": "day fix needs both commas: before only",
+   "input": "Wednesday, no Thursday",
+   "output": "Thursday.",
+   "accepted": false
+  },
+  {
+   "name": "no no needs a comma before it",
+   "input": "the meeting is with Sarah no no, with Priya",
+   "output": "The meeting is with Priya.",
+   "accepted": false
+  },
+  {
+   "name": "no no opener must not be the last word of the clause",
+   "input": "I'm free for lunch, no no, lunch works",
+   "output": "Lunch works.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no actually as an answer",
+   "input": "No, actually, it is still pending",
+   "output": "Actually, it is still pending.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: No, I mean it",
+   "input": "No, I mean it",
+   "output": "I mean it.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: No newline wait",
+   "input": "No\nwait",
+   "output": "Wait.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no wait after a question",
+   "input": "Will you be there? No wait",
+   "output": "Will you be there? Wait.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no I mean after a question",
+   "input": "Will you be there? No, I mean Tuesday",
+   "output": "Will you be there? Tuesday.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no no no emphasis",
+   "input": "No no no.",
+   "output": "Right.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no, no, no emphasis",
+   "input": "No, no, no",
+   "output": "Right.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: opening no wait with a pronoun reply",
+   "input": "No wait, that works",
+   "output": "That works.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: opening no I mean with a new phrase is accepted",
+   "input": "No, I mean Tuesday",
+   "output": "Tuesday.",
+   "accepted": true
+  },
+  {
+   "name": "app audit: 10 people and no one",
+   "input": "I invited 10 people and no one came.",
+   "output": "I invited 10 people and one came.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: at 9 no one",
+   "input": "At 9 no one answered.",
+   "output": "At 9 one answered.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no two days",
+   "input": "In 5 years no two days were alike.",
+   "output": "In 5 years two days were alike.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no 2 after a number",
+   "input": "I invited 10 people, no 2 came.",
+   "output": "I invited 10 people, 2 came.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no wait time",
+   "input": "There is no wait time",
+   "output": "There is a wait time.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no wait noun",
+   "input": "There was no wait.",
+   "output": "There was a wait.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: U+2018 apostrophe dropped",
+   "input": "I can‘t go on Friday",
+   "output": "I can go on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: U+2018 apostrophe kept",
+   "input": "I can‘t go on Friday",
+   "output": "I can't go on Friday.",
+   "accepted": true
+  },
+  {
+   "name": "app audit: U+201B apostrophe dropped",
+   "input": "We won‛t go on Friday",
+   "output": "We go on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: mixed Tamil number correction",
+   "input": "5 கிலோ, no, 6 கிலோ",
+   "output": "6 கிலோ.",
+   "accepted": true
+  },
+  {
+   "name": "app audit: mixed Tamil different unit",
+   "input": "5 கிலோ, no, 6 கிலோமீட்டர்",
+   "output": "6 கிலோமீட்டர்.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: mixed Tamil negation dropped",
+   "input": "வணக்கம், I do not want it",
+   "output": "வணக்கம், I want it.",
+   "accepted": false
+  },
+  {
+   "name": "N1: not today, sorry, today",
+   "input": "Not today, sorry, today is booked",
+   "output": "Today, sorry, today is booked.",
+   "accepted": false
+  },
+  {
+   "name": "N1: not tonight",
+   "input": "Not tonight, sorry, tonight I'm busy",
+   "output": "Tonight, sorry, tonight I'm busy.",
+   "accepted": false
+  },
+  {
+   "name": "N1: no meeting",
+   "input": "No meeting today, sorry, meeting moved",
+   "output": "Meeting today, sorry, meeting moved.",
+   "accepted": false
+  },
+  {
+   "name": "N1: we have no money",
+   "input": "We have no money, actually money is tight",
+   "output": "We have money, actually money is tight.",
+   "accepted": false
+  },
+  {
+   "name": "N1: never is a verbal negation",
+   "input": "never send it, sorry, send it",
+   "output": "Send it.",
+   "accepted": true
+  },
+  {
+   "name": "N1: auxiliary plus not is a verbal negation",
+   "input": "I will not send it, sorry, send it",
+   "output": "Send it.",
+   "accepted": true
+  },
+  {
+   "name": "pick 2, no 3",
+   "input": "pick 2, no 3 is too many",
+   "output": "Pick 2, 3 is too many.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: yep",
+   "input": "No no, I'm busy on Friday",
+   "output": "Yep, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: yup",
+   "input": "No no, I'm busy on Friday",
+   "output": "Yup, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: of course",
+   "input": "No no, I'm busy on Friday",
+   "output": "Of course, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: absolutely",
+   "input": "No no, I'm busy on Friday",
+   "output": "Absolutely, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: okay",
+   "input": "No no, I'm busy on Friday",
+   "output": "Okay, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: sure as an answer",
+   "input": "No no, I'm busy on Friday",
+   "output": "Sure, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: make sure in the input does not disable it",
+   "input": "No no, make sure it is done on Friday",
+   "output": "Sure, it is done on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: make sure in the output is fine",
+   "input": "No no, send it on Friday",
+   "output": "Make sure to send it on Friday.",
+   "accepted": true
+  },
+  {
+   "name": "cued day correction resolved by the output is accepted",
+   "input": "Um so tomorrow, uh, I think we should move the review to Thursday, no sorry, Friday morning, and uh send the draft to Priya before that.",
+   "output": "So tomorrow, I think we should move the review to Friday morning, and send the draft to Priya before that.",
+   "accepted": true
+  },
+  {
+   "name": "cued day correction with the wrong day kept is refused",
+   "input": "Um so tomorrow, uh, I think we should move the review to Thursday, no sorry, Friday morning, and uh send the draft to Priya before that.",
+   "output": "So tomorrow, I think we should move the review to Thursday morning, and send the draft to Priya before that.",
+   "accepted": false
+  },
+  {
+   "name": "cued day correction with both days kept is refused",
+   "input": "Um so tomorrow, uh, I think we should move the review to Thursday, no sorry, Friday morning, and uh send the draft to Priya before that.",
+   "output": "So tomorrow, I think we should move the review to Thursday or Friday morning, and send the draft to Priya before that.",
+   "accepted": false
+  },
+  {
+   "name": "cued day correction with an affirmation added is refused",
+   "input": "meet on Thursday, no sorry, Friday morning",
+   "output": "Yes, meet on Friday morning.",
+   "accepted": false
+  },
+  {
+   "name": "cued day correction without a comma before the day",
+   "input": "meet on Monday, no sorry Tuesday",
+   "output": "Meet on Tuesday.",
+   "accepted": true
+  },
+  {
+   "name": "cued day correction with a doubled no",
+   "input": "meet on Monday, no no sorry, Tuesday",
+   "output": "Meet on Tuesday.",
+   "accepted": true
+  },
+  {
+   "name": "cued month correction is accepted",
+   "input": "the launch is in March, no wait, April",
+   "output": "The launch is in April.",
+   "accepted": true
+  },
+  {
+   "name": "cued month correction keeping the old month is refused",
+   "input": "the launch is in March, no wait, April",
+   "output": "The launch is in March.",
+   "accepted": false
+  },
+  {
+   "name": "retracted day that also stands elsewhere is refused even when one copy goes",
+   "input": "Thursday standup stays and move the review to Thursday, no sorry, Friday",
+   "output": "Thursday standup stays and move the review to Friday.",
+   "accepted": false
+  },
+  {
+   "name": "retracted day that also stands elsewhere is refused when no copy goes",
+   "input": "Thursday standup stays and move the review to Thursday, no sorry, Friday",
+   "output": "Thursday standup stays and move the review to Friday and Thursday.",
+   "accepted": false
+  },
+  {
+   "name": "cued name correction is accepted",
+   "input": "send it to Priya, no sorry, Ravi",
+   "output": "Send it to Ravi.",
+   "accepted": true
+  },
+  {
+   "name": "cued name correction without a comma before the no is refused",
+   "input": "send it to Priya no sorry Ravi",
+   "output": "Send it to Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "cued name correction keeping the old name is refused",
+   "input": "send it to Priya, no sorry, Ravi",
+   "output": "Send it to Priya.",
+   "accepted": false
+  },
+  {
+   "name": "cued name correction keeping both names is refused",
+   "input": "send it to Priya, no sorry, Ravi",
+   "output": "Send it to Priya and Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "a name answer without a cue is not a correction",
+   "input": "is it Priya, no, Ravi will come",
+   "output": "Ravi will come.",
+   "accepted": false
+  },
+  {
+   "name": "a cued no before I'm is not a value correction",
+   "input": "I can do Friday, no sorry, I'm busy",
+   "output": "I can do Friday, I'm busy.",
+   "accepted": false
+  },
+  {
+   "name": "a cued no after a negation keeps the negation",
+   "input": "do not send it to Priya, no sorry, Ravi",
+   "output": "Send it to Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "a cued no after a negation is accepted when the negation stays",
+   "input": "do not send it to Priya, no sorry, Ravi",
+   "output": "Do not send it to Ravi.",
+   "accepted": true
+  },
+  {
+   "name": "cued flip of a plain clause is refused",
+   "input": "do not send it, no sorry, send it",
+   "output": "Send it.",
+   "accepted": false
+  },
+  {
+   "name": "a cued day correction cannot hide a different negation",
+   "input": "I can't do Thursday, no sorry, Friday",
+   "output": "I can do Friday.",
+   "accepted": false
+  },
+  {
+   "name": "a cued day correction keeps an unrelated negation",
+   "input": "I can't do Thursday, no sorry, Friday",
+   "output": "I can't do Friday.",
+   "accepted": true
+  },
+  {
+   "name": "cued day correction with both days dropped is refused",
+   "input": "meet on Thursday, no sorry, Friday morning",
+   "output": "Meet later.",
+   "accepted": false
+  },
+  {
+   "name": "cued day correction in lower case is accepted",
+   "input": "meet on thursday, no sorry, friday",
+   "output": "Meet on Friday.",
+   "accepted": true
+  },
+  {
+   "name": "cued day correction in lower case keeping the old day is refused",
+   "input": "meet on thursday, no sorry, friday",
+   "output": "Meet on Thursday.",
+   "accepted": false
+  },
+  {
+   "name": "cued name correction with both names dropped is refused",
+   "input": "send it to Priya, no sorry, Ravi",
+   "output": "Send it.",
+   "accepted": false
+  },
+  {
+   "name": "cued month correction in lower case is accepted",
+   "input": "the launch is in march, no wait, april",
+   "output": "The launch is in april.",
+   "accepted": true
+  },
+  {
+   "name": "review attack 1: Can Priya join the call? Priya, no sorry, Ravi can.",
+   "input": "Can Priya join the call? Priya, no sorry, Ravi can.",
+   "output": "Priya and Ravi can join the call.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 2: Did Priya approve it? Priya, no sorry, Ravi did.",
+   "input": "Did Priya approve it? Priya, no sorry, Ravi did.",
+   "output": "Priya approved it, and so did Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 3: Can you do Thursday? Thursday, no sorry, Friday I can.",
+   "input": "Can you do Thursday? Thursday, no sorry, Friday I can.",
+   "output": "I can do Thursday and Friday.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 4: Can we meet Monday? Monday, no, sorry, Monday is full.",
+   "input": "Can we meet Monday? Monday, no, sorry, Monday is full.",
+   "output": "We can meet Monday.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 5: Is Monday free? Monday, no sorry, Monday",
+   "input": "Is Monday free? Monday, no sorry, Monday",
+   "output": "Monday is free.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 6: Ravi, no sorry, Ravi",
+   "input": "Ravi, no sorry, Ravi",
+   "output": "Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 7: Should I invite Ravi? Ravi, no wait, Ravi stays home.",
+   "input": "Should I invite Ravi? Ravi, no wait, Ravi stays home.",
+   "output": "Invite Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 8: Is the launch in March? March, no sorry, April.",
+   "input": "Is the launch in March? March, no sorry, April.",
+   "output": "The launch is in March and April.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 9: Do we ship in May? May, no wait, June.",
+   "input": "Do we ship in May? May, no wait, June.",
+   "output": "We ship in May and June.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 10: you may, no sorry, may go",
+   "input": "you may, no sorry, may go",
+   "output": "You may go.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 11: Approve Priya, no sorry, Ravi gets nothing",
+   "input": "Approve Priya, no sorry, Ravi gets nothing",
+   "output": "Approve Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 12: Send it to Priya, no sorry, Never Ravi",
+   "input": "Send it to Priya, no sorry, Never Ravi",
+   "output": "Send it to Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 13: Send it to Priya, no sorry, No Ravi",
+   "input": "Send it to Priya, no sorry, No Ravi",
+   "output": "Send it to Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 14: Hire Priya, no sorry, No one",
+   "input": "Hire Priya, no sorry, No one",
+   "output": "Hire one.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 15: Pay Priya, no wait, Nobody",
+   "input": "Pay Priya, no wait, Nobody",
+   "output": "Pay Nobody.",
+   "accepted": true
+  },
+  {
+   "name": "review attack 16: Thursday, no sorry, Friday, no sorry, Thursday",
+   "input": "Thursday, no sorry, Friday, no sorry, Thursday",
+   "output": "Thursday.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 17: Ok Priya, no actually, Priya. No.",
+   "input": "Ok Priya, no actually, Priya. No.",
+   "output": "Ok Priya.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 18: Was it Priya? Priya, no, I mean Priya was the one who refuse",
+   "input": "Was it Priya? Priya, no, I mean Priya was the one who refused.",
+   "output": "Priya was the one.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 19: Ship on Friday, no wait, Friday is bad",
+   "input": "Ship on Friday, no wait, Friday is bad",
+   "output": "Ship on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 20: Is Ravi coming? Ravi, no sorry, Priya is.",
+   "input": "Is Ravi coming? Ravi, no sorry, Priya is.",
+   "output": "Ravi and Priya are coming.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 21: Is Ravi coming? Ravi, no sorry, Priya is.",
+   "input": "Is Ravi coming? Ravi, no sorry, Priya is.",
+   "output": "Ravi is coming, Priya is.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 22: Did Ravi pay? Ravi, no wait, Ravi paid half.",
+   "input": "Did Ravi pay? Ravi, no wait, Ravi paid half.",
+   "output": "Ravi paid.",
+   "accepted": false
+  },
+  {
+   "name": "review attack 23: THURSDAY, no sorry, FRIDAY",
+   "input": "THURSDAY, no sorry, FRIDAY",
+   "output": "Friday",
+   "accepted": true
+  },
+  {
+   "name": "review attack 24: Thurſday, no sorry, Friday",
+   "input": "Thurſday, no sorry, Friday",
+   "output": "Friday",
+   "accepted": true
+  },
+  {
+   "name": "review attack 25: Is it Yes, no sorry, Yes",
+   "input": "Is it Yes, no sorry, Yes",
+   "output": "Yes",
+   "accepted": false
+  },
+  {
+   "name": "cued month pair of march and august is refused",
+   "input": "the launch is in march, no wait, august",
+   "output": "The launch is in august.",
+   "accepted": false
+  },
+  {
+   "name": "cued month correction with march and a clear month is accepted",
+   "input": "the launch is in march, no wait, april",
+   "output": "The launch is in april.",
+   "accepted": true
+  },
+  {
+   "name": "cued month may is not a month",
+   "input": "we ship in may, no sorry, june",
+   "output": "We ship in june.",
+   "accepted": false
+  },
+  {
+   "name": "cued name that opens its sentence is refused",
+   "input": "Priya, no sorry, Ravi.",
+   "output": "Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "cued name followed by a new clause is refused",
+   "input": "send it to Priya, no sorry, Ravi should get it",
+   "output": "Send it to Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "cued name that repeats the old name elsewhere is refused",
+   "input": "Priya asked about it. Send it to Priya, no sorry, Ravi.",
+   "output": "Priya asked about it. Send it to Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "cued name correction with a clean once only name is accepted",
+   "input": "tell the team to send it to Priya, no sorry, Ravi, before noon",
+   "output": "Tell the team to send it to Ravi, before noon.",
+   "accepted": true
+  },
+  {
+   "name": "cued day correction with the retracted day also in a question is refused",
+   "input": "Can you do Thursday? Thursday, no sorry, Friday I can.",
+   "output": "I can do Friday.",
+   "accepted": false
+  },
+  {
+   "name": "cued day correction with the same day on both sides is refused",
+   "input": "ship on friday, no wait, friday is bad",
+   "output": "Ship on friday.",
+   "accepted": false
+  },
+  {
+   "name": "cued capitalised verbs are not names",
+   "input": "tell them Delete, no sorry, Keep.",
+   "output": "Tell them Keep.",
+   "accepted": false
+  },
+  {
+   "name": "cued capitalised time word is not a name",
+   "input": "see you Today, no sorry, Soon.",
+   "output": "See you Soon.",
+   "accepted": false
+  },
+  {
+   "name": "other form of the retracted word 1: Can you do Thursdays? Thursday, no sorry, Friday.",
+   "input": "Can you do Thursdays? Thursday, no sorry, Friday.",
+   "output": "I can do Thursdays and Friday.",
+   "accepted": false
+  },
+  {
+   "name": "other form of the retracted word 2: Can you do Thurs? Thursday, no sorry, Friday.",
+   "input": "Can you do Thurs? Thursday, no sorry, Friday.",
+   "output": "I can do Thurs and Friday.",
+   "accepted": false
+  },
+  {
+   "name": "other form of the retracted word 3: Do we launch in Sept? September, no sorry, October",
+   "input": "Do we launch in Sept? September, no sorry, October.",
+   "output": "We launch in Sept and October.",
+   "accepted": false
+  },
+  {
+   "name": "other form of the retracted word 4: Is it Priya's turn? Hmm, Priya, no sorry, Ravi.",
+   "input": "Is it Priya's turn? Hmm, Priya, no sorry, Ravi.",
+   "output": "It is Priya's turn, then Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "other form of the retracted word 5: Did Priya's team sign? Well, Priya, no sorry, Ravi",
+   "input": "Did Priya's team sign? Well, Priya, no sorry, Ravi.",
+   "output": "Priya's team signed, and Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "other form of the retracted word 6: Are the Patels coming? So, Patel, no sorry, Shah.",
+   "input": "Are the Patels coming? So, Patel, no sorry, Shah.",
+   "output": "The Patels and Shah are coming.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 7: Is your manager coming? I asked, Priya, no sorry, ",
+   "input": "Is your manager coming? I asked, Priya, no sorry, Ravi.",
+   "output": "Your manager is coming. I asked Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 8: Can she join? I mean, Priya, no sorry, Ravi.",
+   "input": "Can she join? I mean, Priya, no sorry, Ravi.",
+   "output": "She can join, Ravi too.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 9: ok; Priya, no sorry, Ravi.",
+   "input": "ok; Priya, no sorry, Ravi.",
+   "output": "ok; Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 10: Should I approve, Approve, no wait, Reject.",
+   "input": "Should I approve, Approve, no wait, Reject.",
+   "output": "Reject.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 11: Ship it Friday, Ship, no wait, Hold.",
+   "input": "Ship it Friday, Ship, no wait, Hold.",
+   "output": "Hold.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 12: is it on, Yes, no sorry, Maybe.",
+   "input": "is it on, Yes, no sorry, Maybe.",
+   "output": "Maybe.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 13: Should we go, Go, no sorry, Stay.",
+   "input": "Should we go, Go, no sorry, Stay.",
+   "output": "Stay.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 14: Is it confirmed, Confirmed, no sorry, Pending.",
+   "input": "Is it confirmed, Confirmed, no sorry, Pending.",
+   "output": "Pending.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 15: Are we live, Live, no wait, Later.",
+   "input": "Are we live, Live, no wait, Later.",
+   "output": "Later.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 16: Do we march? We march, no sorry, April.",
+   "input": "Do we march? We march, no sorry, April.",
+   "output": "We march in April.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 17: Ask august, no sorry, march",
+   "input": "Ask august, no sorry, march",
+   "output": "Ask march",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 18: send it to Priya, no sorry, Ravi tomorrow",
+   "input": "send it to Priya, no sorry, Ravi tomorrow",
+   "output": "Send it to Ravi tomorrow.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 19: send it to Émile, no sorry, Ravi",
+   "input": "send it to Émile, no sorry, Ravi",
+   "output": "Send it to Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 20: Priya, no sorry, Ravi. Monday, no sorry, Tuesday.",
+   "input": "Priya, no sorry, Ravi. Monday, no sorry, Tuesday.",
+   "output": "Ravi. Tuesday.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 21: send to Priya, no sorry, Ravi, no, never mind",
+   "input": "send to Priya, no sorry, Ravi, no, never mind",
+   "output": "Send to Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "second review attack 22: send to Priya, no sorry, Ravi, not Kumar",
+   "input": "send to Priya, no sorry, Ravi, not Kumar",
+   "output": "Send to Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "filler um opens the sentence so a name is refused",
+   "input": "Um, Priya, no sorry, Ravi.",
+   "output": "Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "filler well opens the sentence so a name is refused",
+   "input": "Well, Priya, no sorry, Ravi.",
+   "output": "Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "filler so opens the sentence so a name is refused",
+   "input": "So, Priya, no sorry, Ravi.",
+   "output": "Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "filler ok opens the sentence so a name is refused",
+   "input": "ok, Priya, no sorry, Ravi.",
+   "output": "Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "filler hmm then uh opens the sentence so a name is refused",
+   "input": "Hmm, uh, Priya, no sorry, Ravi.",
+   "output": "Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "filler before a real phrase still lets a name pass",
+   "input": "Um, send it to Priya, no sorry, Ravi.",
+   "output": "Send it to Ravi.",
+   "accepted": true
+  },
+  {
+   "name": "a question before the correction refuses it",
+   "input": "Did you say yes? Move the review to Thursday, no sorry, Friday.",
+   "output": "Did you say yes? Move the review to Friday.",
+   "accepted": false
+  },
+  {
+   "name": "a question after the correction does not",
+   "input": "Move the review to Thursday, no sorry, Friday. Is that fine?",
+   "output": "Move the review to Friday. Is that fine?",
+   "accepted": true
+  },
+  {
+   "name": "plural of the retracted day refuses",
+   "input": "Can you do Thursdays? Thursday, no sorry, Friday.",
+   "output": "I can do Thursdays and Friday.",
+   "accepted": false
+  },
+  {
+   "name": "short form of the retracted day in the input refuses the correction",
+   "input": "I can do Thurs, Thursday, no sorry, Friday.",
+   "output": "I can do Friday.",
+   "accepted": false
+  },
+  {
+   "name": "short form of the retracted month in the output keeps it refused",
+   "input": "launch in September, no sorry, October.",
+   "output": "Launch in Sept and October.",
+   "accepted": false
+  },
+  {
+   "name": "possessive of the retracted name refuses",
+   "input": "Priya's turn, send it to Priya, no sorry, Ravi.",
+   "output": "Priya's turn, send it to Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "short form of march in the input refuses the correction",
+   "input": "Do we launch in Mar? March, no sorry, April.",
+   "output": "We launch in Mar and April.",
+   "accepted": false
+  },
+  {
+   "name": "short form of august in the input refuses the correction",
+   "input": "Do we launch in Aug? August, no sorry, October.",
+   "output": "We launch in Aug and October.",
+   "accepted": false
+  },
+  {
+   "name": "short form of march kept in the output refuses the correction",
+   "input": "launch in March, no sorry, April.",
+   "output": "Launch in Mar and April.",
+   "accepted": false
+  },
+  {
+   "name": "short form of august kept in the output refuses the correction",
+   "input": "launch in August, no sorry, October.",
+   "output": "Launch in Aug and October.",
+   "accepted": false
+  },
+  {
+   "name": "march corrected to a clear month is still accepted",
+   "input": "launch in March, no sorry, April.",
+   "output": "Launch in April.",
+   "accepted": true
+  },
+  {
+   "name": "august corrected to a clear month is still accepted",
+   "input": "launch in August, no sorry, October.",
+   "output": "Launch in October.",
+   "accepted": true
+  }
+ ]
+}

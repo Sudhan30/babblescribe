@@ -1,0 +1,264 @@
+package dev.sudharsana.babbleflow
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.robolectric.Shadows.shadowOf
+import java.io.File
+import java.util.UUID
+import javax.crypto.KeyGenerator
+
+/**
+ * The whole app on a synthetic, populated phone, driven screen by screen. Shared by the layout audit and the touch target sweep so both look at the
+ * same screens: [walk] opens each in turn and hands it, and each pop-up that opens from it, to the caller.
+ *
+ * Old route names such as `flow` and `models` now open a Settings step when they come from outside, so the inner screens are reached by tapping, as a
+ * user does. A pop-up is its own window; [walk] checks that one really opened before it hands the surface over.
+ */
+internal class AuditApp(
+    private val compose: AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>,
+    private val dark: Boolean, private val scale: Float, private val populated: Boolean,
+) {
+    private val c get() = compose.activity
+    private val voiceField = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
+    private var previousVoice: Any? = null
+    private var route by mutableStateOf(Routes.HOME)
+    private var generation by mutableIntStateOf(0)
+    private var shareSheet by mutableStateOf(false)
+
+    /** The name of this configuration, for the output folder. */
+    val name: String get() = "${if (dark) "dark" else "light"}-${c.resources.configuration.screenWidthDp}x${c.resources.configuration.screenHeightDp}-$scale-${if (populated) "populated" else "empty"}"
+
+    fun restore() { voiceField.set(null, previousVoice); UsageSinks.resetForTest(); BrowserPanel.resetForTest() }
+
+    fun start() {
+        // The editor shows Get a key only when a browser panel exists; Robolectric has none, so name one (nothing is ever opened).
+        BrowserPanel.findBrowser = { "com.example.browser" }
+        // The usage log is a process wide singleton. One left by an earlier test in the same JVM shows rows on the Usage screen and changes what the audit finds.
+        UsageSinks.resetForTest()
+        c.appPrefs().edit().clear().putString(FirstRun.KEY, "phone").putString("appearance", if (dark) "Dark" else "Light").commit()
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val cipher = AesHistoryCipher { key }
+        val history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "audit-${UUID.randomUUID()}.db"), cipher))
+        previousVoice = voiceField.get(null)
+        val recordings = VoiceRecordingStore(File(c.cacheDir, "audit-recordings-${UUID.randomUUID()}"), cipher)
+        voiceField.set(null, recordings)
+        if (populated) populate(history, recordings)
+        // The font scale is the activity's real configuration (`@Config(fontScale = ...)` on the test), not a fake LocalDensity: a dialog or a sheet is its
+        // own window with its own density, and a faked scale never reaches it (design finished look, Q7).
+        assertEquals("The test must set @Config(fontScale = $scale)", scale, c.resources.configuration.fontScale)
+        compose.setContent {
+            // The share sheet lives in its own activity, over another app. Here it stands alone, so no screen of this app sits behind it and gets judged as part of it.
+            if (!shareSheet) key(route, generation) { BabbleFlowApp(c, route, history) }
+            else BabbleFlowTheme(dark) {
+                ShareSheet(c, 2, 0, 120_000L, false, { _, _ -> }, { shareSheet = false }, FakeShareFacts(languages = listOf("ta", "en")))
+            }
+        }
+    }
+
+    private fun populate(history: TranscriptRepository, recordings: VoiceRecordingStore) {
+        val model = MODEL_CATALOG.first { it.archive == "sherpa-onnx-whisper-base" }
+        ModelDownloader.modelDir(c, model).apply {
+            mkdirs(); File(this, "base-tokens.txt").writeText("a 0")
+            File(this, "base-encoder.int8.onnx").writeText("fixture"); File(this, "base-decoder.int8.onnx").writeText("fixture")
+        }
+        c.appPrefs().edit().putString("model_name", model.archive).putBoolean("use_local", true)
+            .putBoolean("asked_recording_notifications", true).putBoolean("provider_profiles_migrated", true).commit()
+        // One speech connection in the flow, so the flow screen has a step to open.
+        c.saveConnection(ProviderProfile("alpha", "Alpha", "speech", "transcription", "https://alpha.example.com/v1", "model-alpha", allowNoKey = true), "")
+        SpeechFlows.save(c, SpeechFlow(steps = listOf(FlowStep("alpha", addedAt = 1, model = "model-alpha"))))
+        shadowOf(c.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.POST_NOTIFICATIONS)
+        recordings.create("audit-take", 16000)
+        recordings.append("audit-take", ByteArray(32000))
+        recordings.text("audit-take", 0, StudioText("A synthetic saved recording with words to review."))
+        recordings.update(recordings.get("audit-take").copy(status = "complete"))
+        // A take with no note: Notes shows it as a row of its own and it opens as the audio only page.
+        recordings.create("audit-take-only", 16000)
+        recordings.append("audit-take-only", ByteArray(32000))
+        runBlocking {
+            repeat(12) { index ->
+                val text = ("This is a synthetic sample paragraph for reviewing long notes and their controls.\n\n").repeat(20)
+                history.save(TranscriptEntry(id = "audit-$index", createdAt = maxOf(java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), System.currentTimeMillis() - index * 3600000L),
+                    text = text, original = "Original recognition.\n$text", title = "A sample note with a longer title to exercise wrapping and editing $index",
+                    durationMs = 83000, recordingId = if (index == 0) "audit-take" else null, pinned = index == 1,
+                    languages = setOf("en"), recognitionMs = 2300, textProcessingMs = 1200), history.policy())
+            }
+        }
+    }
+
+    /**
+     * Scrolls the Notes list to the first seeded note. The rows come from stores read on another thread and the join with the audio index lands later, so right
+     * after a screen opens the list may be empty or hold only part of the rows, and scrolling to the tag then fails with "No node found". Wait until the scroll
+     * finds it, idling the paused main looper on every poll, within the shared wall-clock budget.
+     */
+    private fun scrollToFirstAuditNote() = compose.waitUntilIdling {
+        runCatching { compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasTestTag("transcript-audit-0")) }.isSuccess
+    }
+
+    /** A screen reached from [start] by tapping each of [taps] in turn. */
+    private class Visit(val name: String, val start: String, val taps: List<String> = emptyList(), val prepare: () -> Unit = {}, val then: () -> Unit = {})
+
+    private fun open(visit: Visit) {
+        visit.prepare()
+        compose.runOnIdle { route = visit.start; generation++; shareSheet = false }
+        compose.waitForIdle()
+        visit.taps.forEach { compose.onNodeWithText(it).performScrollTo().performClick(); compose.waitForIdle() }
+        visit.then()
+    }
+
+    /** What a new install sees: no model, no connection, no stored speech choice, so Home opens the First Run flow. */
+    private fun unconfigure() {
+        // Written straight to the prefs: Connections.remove reaches for the Keystore, which a JVM test does not have.
+        c.appPrefs().edit().remove(FirstRun.KEY).remove("model_name").remove("selected_speech_profile").remove(Connections.KEY).remove("server_url")
+            .putBoolean("server_enabled", false).putBoolean("use_local", false).commit()
+        assertTrue("First Run must be needed for this visit", FirstRun.needed(c, c.appPrefs()))
+    }
+
+    private fun visits(): List<Visit> = listOf(Routes.HOME, Routes.HISTORY, Routes.PERSONAL_VOICE, Routes.SETTINGS, Routes.SPEECH, Routes.POLISHING, Routes.WRITING,
+        Routes.TYPING, Routes.MORE, Routes.PROVIDERS, Routes.SERVER, Routes.BACKUP, Routes.SETUP, Routes.STUDIO, Routes.INSIGHTS,
+        Routes.LICENCES, Routes.USAGE).map { Visit(it, it) } + listOf(
+        Visit(Routes.FLOW, Routes.SPEECH, listOf("Speech flow")), Visit(Routes.MODELS, Routes.SPEECH, listOf("Models on this phone")),
+        Visit(Routes.WELCOME, Routes.SPEECH, listOf("Change how speech is recognised")), Visit(Routes.SPEAKER_FLOW, Routes.SPEECH, listOf("Speaker labels")),
+        Visit(Routes.POLISH_STYLE, Routes.POLISHING, listOf("Polishing style")), Visit(Routes.POLISH_FLOW, Routes.POLISHING, listOf("Polishing flow")),
+        Visit(Routes.SNIPPETS, Routes.TYPING, listOf(c.getString(R.string.snippets_title))),
+    ) + (if (populated) listOf(Visit(AUDIO_ONLY, Routes.HISTORY, then = {
+        compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasTestTag("take-audit-take-only"))
+        compose.awaitTag("take-audit-take-only")
+        compose.onNodeWithTag("take-audit-take-only").performScrollTo().performClick()
+        compose.awaitTag("audio-only-detail")
+    })) else emptyList()) + listOf(
+        // Last: it removes the connection and the stored choice the other visits need.
+        Visit(FIRST_RUN, Routes.HOME, prepare = ::unconfigure, then = { compose.awaitTag("first-run-card-phone") }),
+    )
+
+    /** The pop-ups that open from [visit]: a name and the taps that open it. Each runs on a fresh copy of the screen, so one never sits on another. */
+    private fun popups(visit: Visit): List<Pair<String, () -> Unit>> = when (visit.name) {
+        Routes.FLOW -> if (populated) listOf(
+            "flow-step-dialog" to { compose.onAllNodes(SemanticsMatcher("opens a step") { it.config.getOrNull(SemanticsActions.OnClick)?.label?.startsWith("Change the model of") == true })[0].performScrollTo().performClick() },
+            "flow-add-picker" to { compose.onNodeWithText("Add a connection").performScrollTo().performClick() },
+        ) else emptyList()
+        Routes.TYPING -> listOf("typing-size-dialog" to { compose.onNodeWithText("Size and position").performScrollTo().performClick() })
+        Routes.MORE -> listOf("more-privacy-dialog" to { compose.onNodeWithText("Privacy").performScrollTo().performClick() })
+        Routes.PROVIDERS -> listOf("connection-editor-guided" to {
+            // Groq has a key page, so the editor shows the Get a key and Paste key row.
+            compose.onNodeWithText("Add a connection").performScrollTo().performClick(); compose.waitForIdle()
+            compose.onNodeWithText("Groq").performClick(); compose.waitForIdle()
+            compose.waitUntilIdling { compose.onAllNodesWithText("Paste key").fetchSemanticsNodes().isNotEmpty() }
+        })
+        Routes.HOME -> listOf("share-sheet" to { compose.runOnIdle { shareSheet = true }; compose.awaitTag("share-sheet") })
+        else -> emptyList()
+    }
+
+    /** Steps of the First Run flow after the chooser, reached by tapping. Each runs on a fresh copy of the screen. */
+    private fun steps(visit: Visit): List<Pair<String, () -> Unit>> = when (visit.name) {
+        FIRST_RUN -> listOf("first-run-model" to { compose.onNodeWithTag("first-run-card-phone").performScrollTo().performClick(); compose.waitForIdle() })
+        else -> emptyList()
+    }
+
+    /** A pop-up is its own window and takes its density from its own context. Every text on screen, in every window, must be laid out at the scale under test. */
+    private fun assertEveryWindowHasTheScale(surface: String) {
+        val scales = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes().flatMap { node ->
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            layouts.map { it.layoutInput.density.fontScale }
+        }.toSet()
+        assertTrue("$surface is laid out at font scale $scales, not $scale", scales.all { it == scale })
+    }
+
+    /**
+     * Opens every screen and pop-up in turn and calls [onSurface] with the surface name (stable, used in allow lists) and a file name (unique, used for
+     * pictures). The surface is settled and, for a pop-up, known to be a window over its screen.
+     */
+    fun walk(onSurface: (surface: String, file: String) -> Unit) {
+        fun here(surface: String, file: String) { ScreenCapture.settle(compose); assertEveryWindowHasTheScale(surface); onSurface(surface, file) }
+        visits().forEach { visit ->
+            val target = visit.name
+            open(visit)
+            compose.mainClock.advanceTimeBy(1000)
+            if (target == Routes.INSIGHTS) compose.waitUntilIdling {
+                compose.onAllNodesWithTag("insight-takes", useUnmergedTree = true).fetchSemanticsNodes().any { node ->
+                    node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.any { it.text == if (populated) "12" else "0" }
+                }
+            }
+            here(target, target)
+            val scrollables = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true).fetchSemanticsNodes()
+            scrollables.firstOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0 }?.let { node ->
+                compose.runOnIdle {
+                    val range = node.config[SemanticsProperties.VerticalScrollAxisRange]
+                    node.config[SemanticsActions.ScrollBy].action?.invoke(0f, range.maxValue() - range.value())
+                }
+                here(target, "$target-bottom")
+            }
+            if (target == Routes.HISTORY && populated) {
+                // The list is lazy and was just scrolled to its end, so the first row is not composed until it is scrolled back into reach.
+                scrollToFirstAuditNote()
+                compose.awaitTag("transcript-audit-0")
+                compose.onNodeWithTag("transcript-audit-0").performScrollTo().performClick()
+                compose.waitUntilIdling { compose.onAllNodesWithText("Transcribe again").fetchSemanticsNodes().isNotEmpty() }
+                here("note", "transcript-detail")
+                compose.onNodeWithText("Show original").performScrollTo().assertIsDisplayed()
+                here("note", "transcript-detail-bottom")
+                compose.onNodeWithText("Transcribe again").assertIsDisplayed().performClick()
+                compose.waitUntilIdling { compose.onAllNodesWithTag("transcribe-again-sheet").fetchSemanticsNodes().isNotEmpty() }
+                here("transcribe-again-sheet", "transcribe-again-dialog")
+                // The Tools sheet and the More options menu are windows over the note page; each is reached from a freshly opened note.
+                listOf("note-tools-sheet" to "dock-tools", "note-more-menu" to "note-more").forEach { (surface, tag) ->
+                    open(visit)
+                    scrollToFirstAuditNote()
+                    compose.awaitTag("transcript-audit-0")
+                    compose.onNodeWithTag("transcript-audit-0").performScrollTo().performClick()
+                    compose.awaitTag(tag)
+                    compose.onNodeWithTag(tag).performClick()
+                    compose.waitUntilIdling { compose.onAllNodesWithTag(if (surface == "note-tools-sheet") "note-tools-sheet" else "menu-delete").fetchSemanticsNodes().isNotEmpty() }
+                    here(surface, surface)
+                }
+            }
+            popups(visit).forEach { (surface, openIt) ->
+                open(visit)
+                openIt()
+                ScreenCapture.settle(compose)
+                assertEveryWindowHasTheScale(surface)
+                assertTrue("$surface did not open a window over $target", ScreenCapture.windows(c.window.decorView).size > 1)
+                onSurface(surface, surface)
+            }
+            steps(visit).forEach { (surface, openIt) ->
+                open(visit)
+                openIt()
+                compose.mainClock.advanceTimeBy(1000)
+                here(surface, surface)
+            }
+        }
+    }
+
+    companion object {
+        private const val AUDIO_ONLY = "audio-only-note"
+        private const val FIRST_RUN = "first-run"
+
+        /** The newest screens. A walk that never reached one of them has silently stopped auditing it, so both tests assert these were visited. */
+        fun newScreens(populated: Boolean): Set<String> =
+            setOf(FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided") + (if (populated) setOf(AUDIO_ONLY) else emptySet())
+    }
+}

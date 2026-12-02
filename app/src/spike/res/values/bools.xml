@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SPIKE BUILD ONLY. This build installs next to the daily app (its own application id suffix), so it is the build the phone checks use: the share entry is on here, off in release. -->
+    <bool name="share_audio_enabled">true</bool>
+</resources>

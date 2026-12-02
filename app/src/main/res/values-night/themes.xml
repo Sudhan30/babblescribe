@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BabbleScribe" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/bf_accent</item>
+        <item name="colorOnPrimary">@color/bf_on_accent</item>
+        <item name="colorPrimaryContainer">@color/bf_accent_container</item>
+        <item name="colorOnPrimaryContainer">@color/bf_on_accent_container</item>
+        <item name="colorSecondary">@color/bf_secondary</item>
+        <item name="colorOnSecondary">@color/bf_on_accent</item>
+        <item name="colorTertiary">@color/bf_tertiary</item>
+        <item name="colorOnTertiary">@color/bf_on_accent</item>
+        <item name="colorError">@color/bf_recording</item>
+        <item name="colorOnError">@color/bf_on_accent</item>
+        <item name="colorSecondaryContainer">@color/bf_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/bf_on_secondary_container</item>
+        <item name="colorTertiaryContainer">@color/bf_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/bf_on_tertiary_container</item>
+        <item name="colorErrorContainer">@color/bf_error_container</item>
+        <item name="colorOnErrorContainer">@color/bf_on_error_container</item>
+        <item name="colorSurfaceVariant">@color/bf_surface_variant</item>
+        <item name="android:colorBackground">@color/bf_background</item>
+        <item name="colorOnBackground">@color/bf_ink</item>
+        <item name="colorSurface">@color/bf_surface</item>
+        <item name="colorOnSurface">@color/bf_ink</item>
+        <item name="colorOnSurfaceVariant">@color/bf_muted</item>
+        <item name="colorOutline">@color/bf_outline</item>
+        <item name="colorOutlineVariant">@color/bf_hairline</item>
+
+        <!-- Window and system bars: charcoal behind everything, light icons. -->
+        <item name="android:windowBackground">@color/bf_background</item>
+        <item name="android:statusBarColor">@color/bf_background</item>
+        <item name="android:navigationBarColor">@color/bf_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

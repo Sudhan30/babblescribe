@@ -1,0 +1,213 @@
+package dev.sudharsana.babbleflow
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.UUID
+import javax.crypto.KeyGenerator
+
+/** ADR-006 T1: the Suggest title button and chip in note detail. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35],qualifiers="w412dp-h892dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SuggestTitleUiTest {
+    @get:Rule val retrying=RetryOnComposeRace()
+    private val compose get()=retrying.compose
+    private val app get()=compose.activity
+    private lateinit var repo:TranscriptRepository
+    private val sent=java.util.Collections.synchronizedList(mutableListOf<Triple<DictationCleanupRoute,String,String>>())
+    /** Read on an IO thread and written by the test thread, so it must be visible across them. */
+    @Volatile private var answer:String?="Rent and repairs"
+
+    @Before fun setup() {
+        sent.clear();answer="Rent and repairs"
+        app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated",true).commit()
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey();val cipher=AesHistoryCipher {key}
+        repo=TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app,"stu-h-${UUID.randomUUID()}.db"),cipher),null,NoteVersions(NoteVersionDatabase(app,"stu-v-${UUID.randomUUID()}.db"),cipher))
+        val saved=TitleSuggester.serviceFor
+        TitleSuggester.serviceFor={TitleService {route,text,language->sent+=Triple(route,text,language);answer}}
+        restore=saved
+    }
+    private var restore:((android.content.Context)->TitleService)?=null
+    @After fun cleanup() {restore?.let {TitleSuggester.serviceFor=it}}
+
+    private fun connect() {
+        val p=ProviderProfile("cleanup","Cleanup","text","chat","https://cleanup.local/v1","model",allowNoKey=true)
+        app.saveConnection(p,"");PolishFlows.choose(app,true,p.id,p.model)
+    }
+    private fun show(title:String="",source:String?=null):TranscriptEntry {
+        val note=TranscriptEntry(id="n",text="We need to pay the rent and fix the tap.",title=title,titleSource=source,reportedLanguage="en")
+        runBlocking {repo.save(note,repo.policy())}
+        compose.setContent {NotePage(app, repo, listOf(note), note.id, {}, {})}
+        compose.waitForIdle();return note
+    }
+    /** The route is read off the main thread, so the button settles a moment after the note opens. */
+    private fun ready() = compose.waitUntilIdling {runCatching {compose.onNodeWithTag("suggest-title").assertIsEnabled()}.isSuccess}
+    private fun reasoned() = compose.waitUntilIdling {compose.onAllNodesWithTag("title-note").fetchSemanticsNodes().isNotEmpty()}
+    private fun titleField()=compose.onNodeWithTag("transcript-title")
+    private fun stored()=runBlocking {repo.entry("n")!!}
+
+    @Test fun `with no title the button fills it as a suggestion`() {
+        connect();show();ready()
+        compose.onNodeWithTag("suggest-title").performScrollTo().assertIsEnabled().performClick()
+        compose.waitUntilIdling {stored().title.isNotBlank()}
+        assertEquals("Rent and repairs",stored().title);assertEquals(TranscriptEntry.TITLE_SUGGESTED,stored().titleSource)
+        // The title state is set on the main thread after the save returns, so idle the looper until the field shows it.
+        compose.waitUntilIdling {runCatching {titleField().assertTextContains("Rent and repairs")}.isSuccess};titleField().assertTextContains("Rent and repairs")
+        assertEquals("the saved text and its language went",Triple("cleanup","We need to pay the rent and fix the tap.","en"),sent.single().let {Triple(it.first.profile?.id,it.second,it.third)})
+        assertEquals("a button call is its own run",false,sent.single().first.report?.privateTake)
+    }
+    @Test fun `a suggestion is replaced by a new one from the button`() {
+        connect();show("Old idea",TranscriptEntry.TITLE_SUGGESTED);answer="New idea";ready()
+        compose.onNodeWithTag("suggest-title").performScrollTo().performClick()
+        compose.waitUntilIdling {stored().title=="New idea"}
+        assertEquals(TranscriptEntry.TITLE_SUGGESTED,stored().titleSource)
+    }
+    @Test fun `a typed title is kept and the suggestion is a chip that applies it as typed`() {
+        connect();show("My own title");ready()
+        compose.onNodeWithTag("suggest-title").performScrollTo().performClick()
+        compose.waitUntilIdling {compose.onAllNodesWithTag("title-chip").fetchSemanticsNodes().isNotEmpty()}
+        assertEquals("My own title",stored().title)
+        compose.onNodeWithText("Use ‘Rent and repairs’").assertExists()
+        compose.onNodeWithTag("title-chip").performClick()
+        compose.waitUntilIdling {stored().title=="Rent and repairs"}
+        assertNull("the chip makes it typed",stored().titleSource)
+        compose.onAllNodesWithTag("title-chip").assertCountEquals(0)
+    }
+    @Test fun `a title typed in the field but not saved also gets only the chip`() {
+        connect();show();ready()
+        titleField().performTextReplacement("Half typed")
+        compose.onNodeWithTag("suggest-title").performScrollTo().performClick()
+        compose.waitUntilIdling {compose.onAllNodesWithTag("title-chip").fetchSemanticsNodes().isNotEmpty()}
+        assertEquals("",stored().title)
+    }
+    @Test fun `no answer says so and changes nothing`() {
+        connect();show();answer=null;ready()
+        compose.onNodeWithTag("suggest-title").performScrollTo().performClick()
+        compose.waitUntilIdling {compose.onAllNodesWithText("No title suggested").fetchSemanticsNodes().isNotEmpty()}
+        assertEquals("",stored().title)
+    }
+    @Test fun `with nothing to ask the button is disabled and says why`() {
+        show();reasoned()
+        compose.onNodeWithTag("suggest-title").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("title-note").assertTextEquals(TitleButtonRoute.NOTHING_CHOSEN)
+        assertTrue(sent.isEmpty())
+    }
+    @Test fun `Phone and my server only turns a hosted step off for the button`() {
+        val hosted=ProviderProfile("or","OpenRouter","text","chat","https://openrouter.ai/api/v1","m",allowNoKey=true)
+        app.saveConnection(hosted,"");PolishFlows.choose(app,true,"or","m")
+        app.saveConnection(ProviderProfile("sp","Speech box","speech","transcription","https://speech.local/v1","w",allowNoKey=true),"")
+        SpeechFlows.save(app,SpeechFlow(2,listOf(FlowStep("sp",addedAt=1,model="w")),cloudAllowed=false))
+        assertEquals(TitleButtonRoute.Unavailable(TitleButtonRoute.CLOUD_OFF),TitleButtonRoute.capture(app))
+        show();reasoned();compose.onNodeWithTag("suggest-title").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("title-note").assertTextEquals(TitleButtonRoute.CLOUD_OFF)
+        // A private address is not cloud, so it still qualifies and is held to the own network.
+        val nas=ProviderProfile("nas","NAS","text","chat","https://box.ts.net/v1","m",allowNoKey=true);app.saveConnection(nas,"");PolishFlows.choose(app,true,"nas","m")
+        val route=(TitleButtonRoute.capture(app) as TitleButtonRoute.Ready).route
+        assertTrue(route.ownNetworkOnly);assertEquals("nas",route.profile?.id)
+    }
+    @Test fun `with polishing off the writing choice is the route`() {
+        val writer=ProviderProfile("writer","Writer","text","chat","https://writer.local/v1","wm",allowNoKey=true)
+        app.saveConnection(writer,"");WritingChoices.save(app,WritingChoice(1,"writer","wm"))
+        val ready=TitleButtonRoute.capture(app) as TitleButtonRoute.Ready
+        assertEquals("writer",ready.route.profile?.id);assertEquals("wm",ready.route.profile?.model)
+    }
+    @Test fun `saving a changed title in the note makes it typed`() {
+        show("Rent and repairs",TranscriptEntry.TITLE_SUGGESTED)
+        titleField().performTextReplacement("Rent, repairs and tax")
+        compose.onNodeWithText("Save changes").performScrollTo().performClick()
+        compose.waitUntilIdling {stored().title=="Rent, repairs and tax"}
+        assertNull(stored().titleSource)
+    }
+
+    @Test fun `a title typed and saved while the call runs gets the chip, not a note changed message`() {
+        connect();show();ready()
+        val gate=kotlinx.coroutines.CompletableDeferred<Unit>()
+        TitleSuggester.serviceFor={TitleService {_,_,_->gate.await();answer}}
+        compose.onNodeWithTag("suggest-title").performScrollTo().performClick()
+        compose.waitForIdle()
+        runBlocking {repo.update("n",stored().text,"Saved while waiting",false)}
+        gate.complete(Unit)
+        compose.waitUntilIdling {compose.onAllNodesWithTag("title-chip").fetchSemanticsNodes().isNotEmpty()}
+        assertEquals("Saved while waiting",stored().title)
+        compose.onAllNodesWithText("The note changed", substring=true).assertCountEquals(0)
+    }
+    @Test fun `a title typed in the field is not replaced when a suggestion lands from outside`() {
+        connect()
+        val note=TranscriptEntry(id="n",text="We need to pay the rent and fix the tap.")
+        runBlocking {repo.save(note,repo.policy())}
+        val shown=androidx.compose.runtime.mutableStateOf(note)
+        compose.setContent {NotePage(app, repo, listOf(shown.value), "n", {}, {})}
+        compose.waitForIdle()
+        titleField().performTextReplacement("Half typed")
+        shown.value=note.copy(title="Suggested title",titleSource=TranscriptEntry.TITLE_SUGGESTED);compose.waitForIdle()
+        titleField().assertTextContains("Half typed")
+    }
+    @Test fun `an untouched title field shows a suggestion that lands from outside`() {
+        connect()
+        val note=TranscriptEntry(id="n",text="We need to pay the rent and fix the tap.")
+        runBlocking {repo.save(note,repo.policy())}
+        val shown=androidx.compose.runtime.mutableStateOf(note)
+        compose.setContent {NotePage(app, repo, listOf(shown.value), "n", {}, {})}
+        compose.waitForIdle()
+        shown.value=note.copy(title="Suggested title",titleSource=TranscriptEntry.TITLE_SUGGESTED);compose.waitForIdle()
+        titleField().assertTextContains("Suggested title")
+    }
+    @Test fun `the chip keeps text saved after the screen opened`() {
+        connect();show("My own title");ready()
+        compose.onNodeWithTag("suggest-title").performScrollTo().performClick()
+        compose.waitUntilIdling {compose.onAllNodesWithTag("title-chip").fetchSemanticsNodes().isNotEmpty()}
+        runBlocking {repo.update("n","text saved later","My own title",false)}
+        compose.onNodeWithTag("title-chip").performClick()
+        compose.waitUntilIdling {stored().title=="Rent and repairs"}
+        assertEquals("text saved later",stored().text)
+    }
+
+    // A Private session keeps the note off a cloud connection, at the tap and when it starts after the button was ready (audit of #392).
+
+    private fun hostedWriting() {
+        val p=ProviderProfile("writer","Writer","text","chat","https://writer.example.com/v1","wm",allowNoKey=true)
+        app.saveConnection(p,"");WritingChoices.save(app,WritingChoice(1,"writer","wm"))
+    }
+    private fun studio():StudioViewModel {
+        val c=StudioController(app,repo,{error("no mic")},StudioSpeechProcessor {_,_->StudioText("x")},{error("unused")},{true})
+        return StudioViewModel(c,false)
+    }
+    private fun showWith(vm:StudioViewModel) {
+        val note=TranscriptEntry(id="n",text="We need to pay the rent and fix the tap.",title="",reportedLanguage="en")
+        runBlocking {repo.save(note,repo.policy())}
+        compose.setContent {NotePage(app,repo,listOf(note),note.id,{},{},controller=vm)}
+        compose.waitForIdle()
+    }
+    @Test fun `in a Private session a cloud writing connection is never asked and the button says why`() {
+        hostedWriting();val built=java.util.concurrent.atomic.AtomicInteger();TextCall.built={built.incrementAndGet()}
+        try {
+            val vm=studio();vm.privateSession(true);assertTrue(vm.state.value.privateSession)
+            showWith(vm);reasoned()
+            compose.onNodeWithTag("suggest-title").performScrollTo().assertIsNotEnabled().performClick()
+            compose.onNodeWithTag("title-note").assertTextEquals(UserText.CLOUD_OFF_PRIVATE)
+            compose.waitForIdle()
+            assertTrue(sent.isEmpty());assertEquals(0,built.get())
+        } finally {TextCall.built=null}
+    }
+    @Test fun `a Private session started after the button was ready stops the tap before any send`() {
+        hostedWriting();val built=java.util.concurrent.atomic.AtomicInteger();TextCall.built={built.incrementAndGet()}
+        try {
+            val vm=studio();showWith(vm);ready()
+            vm.privateSession(true);assertTrue(vm.state.value.privateSession)
+            compose.onNodeWithTag("suggest-title").performScrollTo().performClick()
+            compose.waitUntilIdling {runCatching {compose.onNodeWithTag("title-note").assertTextEquals(UserText.CLOUD_OFF_PRIVATE)}.isSuccess}
+            assertTrue("no title call was made",sent.isEmpty());assertEquals(0,built.get());assertEquals("",stored().title)
+        } finally {TextCall.built=null}
+    }
+}

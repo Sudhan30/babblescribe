@@ -1,0 +1,32 @@
+{
+  "version": "2026-11-12",
+  "note": "List prices for estimates only. Free allowances are not subtracted. Bundled with each release, never fetched. Each entry was read from the provider's own pricing page on the date in checked.",
+  "entries": [
+    {"preset": "OpenAI", "model": "whisper-1", "unit": "audio_hour", "amount_micros": 360000, "min_billed_s": 0,
+     "source": "https://openai.com/api/pricing/", "checked": "2026-10-30", "list_price": "$0.006 per minute"},
+    {"preset": "OpenAI", "model": "gpt-4o-transcribe", "unit": "audio_hour", "amount_micros": 360000, "min_billed_s": 0,
+     "source": "https://openai.com/api/pricing/", "checked": "2026-10-30", "list_price": "$0.006 per minute"},
+    {"preset": "Groq", "model": "whisper-large-v3-turbo", "unit": "audio_hour", "amount_micros": 40000, "min_billed_s": 10,
+     "source": "https://groq.com/pricing", "checked": "2026-10-30", "list_price": "$0.04 per hour, 10 second minimum per request"},
+    {"preset": "Groq", "model": "whisper-large-v3", "unit": "audio_hour", "amount_micros": 111000, "min_billed_s": 10,
+     "source": "https://groq.com/pricing", "checked": "2026-10-30", "list_price": "$0.111 per hour, 10 second minimum per request"},
+    {"preset": "ElevenLabs", "model": "scribe_v2", "unit": "audio_hour", "amount_micros": 220000, "min_billed_s": 0,
+     "source": "https://elevenlabs.io/pricing/api", "checked": "2026-10-30", "list_price": "$0.22 per hour"},
+    {"preset": "Sarvam", "model": "saaras:v4", "unit": "audio_hour", "amount_micros": 312000, "min_billed_s": 0,
+     "source": "https://docs.sarvam.ai/api/getting-started/pricing", "checked": "2026-11-08", "list_price": "₹0.49 per minute on Pay as you go, billed per second, before GST (about $0.0052 per minute at ₹94.1 per USD on 2026-11-08)"},
+    {"preset": "Sarvam", "model": "saaras:v3", "unit": "audio_hour", "amount_micros": 312000, "min_billed_s": 0,
+     "source": "https://docs.sarvam.ai/api/getting-started/pricing", "checked": "2026-11-08", "list_price": "₹0.49 per minute on Pay as you go, billed per second, before GST (about $0.0052 per minute at ₹94.1 per USD on 2026-11-08)"},
+    {"preset": "Deepgram", "model": "nova-3", "unit": "audio_hour", "amount_micros": 258000, "min_billed_s": 0,
+     "source": "https://deepgram.com/pricing", "checked": "2026-11-08", "list_price": "$0.0043 per minute for pre recorded monolingual Nova-3 on Pay as you go, billed per second"},
+    {"preset": "Deepgram multilingual", "model": "nova-3", "unit": "audio_hour", "amount_micros": 312000, "min_billed_s": 0,
+     "source": "https://deepgram.com/pricing", "checked": "2026-11-08", "list_price": "$0.0052 per minute for pre recorded multilingual Nova-3 (language=multi, which an Auto language step sends) on Pay as you go, billed per second"},
+    {"preset": "Google Gemini", "model": "gemini-2.5-flash", "unit": "input_mtok", "amount_micros": 1000000, "min_billed_s": 0,
+     "source": "https://ai.google.dev/gemini-api/docs/pricing", "checked": "2026-11-12", "list_price": "$1.00 per 1M input tokens for audio on the paid Standard tier (text is $0.30). The free tier is free of charge; free allowances are not subtracted. Audio is about 32 tokens per second. Google marks this model deprecated and says it will route to Gemini 3.5 Flash-Lite from 2026-12-01"},
+    {"preset": "Google Gemini", "model": "gemini-2.5-flash", "unit": "output_mtok", "amount_micros": 2500000, "min_billed_s": 0,
+     "source": "https://ai.google.dev/gemini-api/docs/pricing", "checked": "2026-11-12", "list_price": "$2.50 per 1M output tokens, thinking tokens included, on the paid Standard tier"},
+    {"preset": "Google Gemini", "model": "gemini-3.5-flash-lite", "unit": "input_mtok", "amount_micros": 300000, "min_billed_s": 0,
+     "source": "https://ai.google.dev/gemini-api/docs/pricing", "checked": "2026-11-12", "list_price": "$0.30 per 1M input tokens (text, image, video and audio) on the paid Standard tier. The free tier is free of charge; free allowances are not subtracted. Audio is about 32 tokens per second"},
+    {"preset": "Google Gemini", "model": "gemini-3.5-flash-lite", "unit": "output_mtok", "amount_micros": 2500000, "min_billed_s": 0,
+     "source": "https://ai.google.dev/gemini-api/docs/pricing", "checked": "2026-11-12", "list_price": "$2.50 per 1M output tokens on the paid Standard tier"}
+  ]
+}

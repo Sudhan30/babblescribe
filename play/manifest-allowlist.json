@@ -1,0 +1,94 @@
+{
+  "permissions": [
+    "android.permission.ACCESS_LOCAL_NETWORK",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+    "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+    "android.permission.INTERNET",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.RECORD_AUDIO",
+    "android.permission.RUN_USER_INITIATED_JOBS",
+    "android.permission.WAKE_LOCK",
+    "dev.sudharsana.babblescribe.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+  ],
+  "foreground_service_types": {
+    "dev.sudharsana.babbleflow.LocalPolishDownloadService": [
+      "dataSync"
+    ],
+    "dev.sudharsana.babbleflow.MeetingPassService": [
+      "dataSync"
+    ],
+    "dev.sudharsana.babbleflow.ModelDownloadService": [
+      "dataSync"
+    ],
+    "dev.sudharsana.babbleflow.RecordingService": [
+      "dataSync",
+      "microphone"
+    ],
+    "dev.sudharsana.babbleflow.ShareImportService": [
+      "dataSync"
+    ]
+  },
+  "exported_components": [
+    "activity-alias:dev.sudharsana.babbleflow.ShareAudioEntry",
+    "activity:dev.sudharsana.babbleflow.AddToDictionaryActivity",
+    "activity:dev.sudharsana.babbleflow.ConnectReturnActivity",
+    "activity:dev.sudharsana.babbleflow.KeyFromTextMenuActivity",
+    "activity:dev.sudharsana.babbleflow.MainActivity",
+    "activity:dev.sudharsana.babbleflow.VoiceKeyboardSettingsActivity",
+    "receiver:androidx.profileinstaller.ProfileInstallReceiver",
+    "receiver:androidx.work.impl.diagnostics.DiagnosticsReceiver",
+    "receiver:dev.sudharsana.babbleflow.QuickRecordWidgetProvider",
+    "service:androidx.work.impl.background.systemjob.SystemJobService",
+    "service:com.google.android.gms.auth.api.signin.RevocationBoundService",
+    "service:dev.sudharsana.babbleflow.QuickRecordTileService",
+    "service:dev.sudharsana.babbleflow.VoiceKeyboardService"
+  ],
+  "exported_component_permissions": {
+    "activity-alias:dev.sudharsana.babbleflow.ShareAudioEntry": "",
+    "activity:dev.sudharsana.babbleflow.AddToDictionaryActivity": "",
+    "activity:dev.sudharsana.babbleflow.KeyFromTextMenuActivity": "",
+    "activity:dev.sudharsana.babbleflow.MainActivity": "",
+    "activity:dev.sudharsana.babbleflow.VoiceKeyboardSettingsActivity": "",
+    "receiver:androidx.profileinstaller.ProfileInstallReceiver": "android.permission.DUMP",
+    "receiver:androidx.work.impl.diagnostics.DiagnosticsReceiver": "android.permission.DUMP",
+    "receiver:dev.sudharsana.babbleflow.QuickRecordWidgetProvider": "",
+    "service:androidx.work.impl.background.systemjob.SystemJobService": "android.permission.BIND_JOB_SERVICE",
+    "service:com.google.android.gms.auth.api.signin.RevocationBoundService": "com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION",
+    "service:dev.sudharsana.babbleflow.QuickRecordTileService": "android.permission.BIND_QUICK_SETTINGS_TILE",
+    "service:dev.sudharsana.babbleflow.VoiceKeyboardService": "android.permission.BIND_INPUT_METHOD"
+  },
+  "meta_data": [
+    "android.accessibilityservice",
+    "android.app.shortcuts",
+    "android.appwidget.provider",
+    "android.support.FILE_PROVIDER_PATHS",
+    "android.view.im",
+    "androidx.emoji2.text.EmojiCompatInitializer",
+    "androidx.lifecycle.ProcessLifecycleInitializer",
+    "androidx.profileinstaller.ProfileInstallerInitializer",
+    "androidx.work.WorkManagerInitializer",
+    "autoStoreLocales",
+    "com.google.android.gms.version",
+    "dev.sudharsana.babbleflow.PhoneOnlyInitializer"
+  ],
+  "queries": [
+    "intent[action=android.support.customtabs.action.CustomTabsService]"
+  ],
+  "accessibility_services": {
+    "dev.sudharsana.babbleflow.DictationOverlayService": {
+      "event_types": [
+        "typeWindowStateChanged",
+        "typeWindowsChanged"
+      ],
+      "flags": [
+        "flagRetrieveInteractiveWindows"
+      ],
+      "capabilities": [
+        "canRetrieveWindowContent"
+      ]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bf_background">#121C19</color>
+    <color name="bf_surface">#1B2823</color>
+    <color name="bf_ink">#F3F1E9</color>
+    <color name="bf_muted">#B2C4B9</color>
+    <color name="bf_hairline">#34463C</color>
+    <color name="bf_outline">#768E80</color>
+    <color name="bf_accent">#92D5C4</color>
+    <color name="bf_on_accent">#121C19</color>
+    <color name="bf_accent_container">#234B40</color>
+    <color name="bf_on_accent_container">#C8F2E3</color>
+    <color name="bf_recording">#E5786D</color>
+
+    <!-- Secondary (lavender), tertiary (peach), error container and surface variant: the XML side of the Compose scheme, for system surfaces. -->
+    <color name="bf_secondary">#D1BAEC</color>
+    <color name="bf_secondary_container">#393047</color>
+    <color name="bf_on_secondary_container">#EEDCFF</color>
+    <color name="bf_tertiary">#F1B899</color>
+    <color name="bf_tertiary_container">#493429</color>
+    <color name="bf_on_tertiary_container">#FFDCC5</color>
+    <color name="bf_error_container">#4A211C</color>
+    <color name="bf_on_error_container">#F2C9C4</color>
+    <color name="bf_surface_variant">#27362E</color>
+
+    <!-- Brand (branding/README.md) -->
+    <color name="splash_background">#121C19</color>
+    <color name="splash_mark">#92D5C4</color>
+</resources>

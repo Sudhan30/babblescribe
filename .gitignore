@@ -1,0 +1,30 @@
+.gradle/
+build/
+.kotlin/
+local.properties
+.env
+.env.*
+*.apk
+app/src/main/jniLibs/
+.DS_Store
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+secrets/
+artifacts/
+
+# Signing material and private server config
+*.jks
+*.keystore
+*.pem
+*.key
+*.p12
+*.pfx
+keystore.properties
+google-services.json
+server.env
+
+# Local agent tooling
+.claude/
+site/dist/

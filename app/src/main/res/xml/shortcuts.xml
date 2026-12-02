@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher shortcuts (design launcher-shortcuts). Ids never change once shipped: launchers key pinned copies on them.
+     The actions repeat QuickShortcut.ACTION and QuickShortcut.ACTION_OPEN_MEETING; QuickShortcutsTest keeps them equal.
+     The Kotlin package differs from the app id on purpose (AGENTS.md). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="voice_note"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_voice_note"
+        android:shortcutShortLabel="@string/quick_tile_label"
+        android:shortcutLongLabel="@string/quick_tile_label">
+        <intent
+            android:action="dev.sudharsana.babblescribe.action.QUICK_RECORD"
+            android:targetPackage="dev.sudharsana.babblescribe"
+            android:targetClass="dev.sudharsana.babbleflow.QuickRecordActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="meeting"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_meeting"
+        android:shortcutShortLabel="@string/routes_title_meeting"
+        android:shortcutLongLabel="@string/routes_title_meeting">
+        <intent
+            android:action="dev.sudharsana.babblescribe.action.QUICK_OPEN_MEETING"
+            android:targetPackage="dev.sudharsana.babblescribe"
+            android:targetClass="dev.sudharsana.babbleflow.QuickRecordActivity" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="setup_steps_ready">
+        <item quantity="one">%1$d de 3 etapas de configuração concluídas</item>
+        <item quantity="other">%1$d de 3 etapas de configuração concluídas</item>
+    </plurals>
+    <plurals name="notes_match">
+        <item quantity="one">%1$d nota corresponde</item>
+        <item quantity="other">%1$d notas correspondem</item>
+    </plurals>
+    <plurals name="notes_week_count">
+        <item quantity="one">%1$d nota</item>
+        <item quantity="other">%1$d notas</item>
+    </plurals>
+    <plurals name="leftover_recordings">
+        <item quantity="one">%1$d gravação sem nota</item>
+        <item quantity="other">%1$d gravações sem nota</item>
+    </plurals>
+    <plurals name="leftover_confirm_title">
+        <item quantity="one">Apagar %1$d gravação?</item>
+        <item quantity="other">Apagar %1$d gravações?</item>
+    </plurals>
+    <plurals name="leftover_deleted_count">
+        <item quantity="one">%1$d gravação sem nota foi apagada.</item>
+        <item quantity="other">%1$d gravações sem nota foram apagadas.</item>
+    </plurals>
+    <plurals name="share_sheet_title">
+        <item quantity="one">Transcrever %1$d nota de voz</item>
+        <item quantity="other">Transcrever %1$d notas de voz</item>
+    </plurals>
+    <plurals name="restore_incomplete">
+        <item quantity="one">%1$d gravação não pôde ser restaurada. Restaure de novo para adicioná-la.</item>
+        <item quantity="other">%1$d gravações não puderam ser restauradas. Restaure de novo para adicioná-las.</item>
+    </plurals>
+    <plurals name="insx_takes">
+        <item quantity="one">%1$d ditado</item>
+        <item quantity="other">%1$d ditados</item>
+    </plurals>
+    <plurals name="insx_days">
+        <item quantity="one">%1$d dia</item>
+        <item quantity="other">%1$d dias</item>
+    </plurals>
+    <plurals name="insx_active_days_count">
+        <item quantity="one">%1$d dia ativo</item>
+        <item quantity="other">%1$d dias ativos</item>
+    </plurals>
+    <plurals name="words_count">
+        <item quantity="one">%1$s palavra</item>
+        <item quantity="other">%1$s palavras</item>
+    </plurals>
+    <plurals name="prv_deleted_unused">
+        <item quantity="one">%1$d conexão não usada excluída.</item>
+        <item quantity="other">%1$d conexões não usadas excluídas.</item>
+    </plurals>
+    <plurals name="prv_connected_models">
+        <item quantity="one">Conectado · %1$d modelo encontrado. Cada etapa escolhe o seu.</item>
+        <item quantity="other">Conectado · %1$d modelos encontrados. Cada etapa escolhe o seu.</item>
+    </plurals>
+    <plurals name="insy_original_words">
+        <item quantity="one">%1$s palavra original</item>
+        <item quantity="other">%1$s palavras originais</item>
+    </plurals>
+    <plurals name="insy_filters_applied">
+        <item quantity="one">Visão filtrada: %1$d filtro aplicado, então este não é todo o seu histórico.</item>
+        <item quantity="other">Visão filtrada: %1$d filtros aplicados, então este não é todo o seu histórico.</item>
+    </plurals>
+    <plurals name="insy_top_word">
+        <item quantity="one">\"%1$s\" apareceu mais, %2$d vez.</item>
+        <item quantity="other">\"%1$s\" apareceu mais, %2$d vezes.</item>
+    </plurals>
+    <plurals name="insy_word_spoken">
+        <item quantity="one">%1$s, %2$d vez</item>
+        <item quantity="other">%1$s, %2$d vezes</item>
+    </plurals>
+    <plurals name="insy_word_spoken_new">
+        <item quantity="one">%1$s, %2$d vez, nova neste período</item>
+        <item quantity="other">%1$s, %2$d vezes, nova neste período</item>
+    </plurals>
+    <plurals name="insy_cleanup_ran">
+        <item quantity="one">O refinamento foi executado em %1$d de %2$d nota e removeu %3$s.</item>
+        <item quantity="other">O refinamento foi executado em %1$d de %2$d notas e removeu %3$s.</item>
+    </plurals>
+    <plurals name="l10n_bk_restore_title">
+        <item quantity="one">Restaurar %1$d nota?</item>
+        <item quantity="other">Restaurar %1$d notas?</item>
+    </plurals>
+    <plurals name="l10n_bk_versions_restored">
+        <item quantity="one">Até %1$d versão anterior é restaurada com sua nota.</item>
+        <item quantity="other">Até %1$d versões anteriores são restauradas com suas notas.</item>
+    </plurals>
+    <plurals name="l10n_bk_includes_snippets">
+        <item quantity="one">Inclui %1$d trecho. Marcar a caixa abaixo o mescla com os deste telefone; os seus prevalecem em caso de conflito.</item>
+        <item quantity="other">Inclui %1$d trechos. Marcar a caixa abaixo os mescla com os deste telefone; os seus prevalecem em caso de conflito.</item>
+    </plurals>
+    <plurals name="l10n_bk_n_notes">
+        <item quantity="one">%1$d nota</item>
+        <item quantity="other">%1$d notas</item>
+    </plurals>
+    <plurals name="l10n_bk_n_recordings_size">
+        <item quantity="one">%1$d gravação (%2$s)</item>
+        <item quantity="other">%1$d gravações (%2$s)</item>
+    </plurals>
+    <plurals name="l10n_bk_recordings_left">
+        <item quantity="one">Falta %1$d gravação. Ela continua no Wi-Fi.</item>
+        <item quantity="other">Faltam %1$d gravações. Elas continuam no Wi-Fi.</item>
+    </plurals>
+    <plurals name="l10n_bk_skipped">
+        <item quantity="one">%1$d backup da conta não pôde ser aberto e não está na lista.</item>
+        <item quantity="other">%1$d backups da conta não puderam ser abertos e não estão na lista.</item>
+    </plurals>
+    <plurals name="l10n_st_snippets_used">
+        <item quantity="one">%1$d trecho usado</item>
+        <item quantity="other">%1$d trechos usados</item>
+    </plurals>
+    <plurals name="l10n_st_recorded_seconds">
+        <item quantity="one">Gravado %1$d segundo</item>
+        <item quantity="other">Gravados %1$d segundos</item>
+    </plurals>
+    <plurals name="l10n_fin_b_calls">
+        <item quantity="one">%1$s chamada</item>
+        <item quantity="other">%1$s chamadas</item>
+    </plurals>
+    <plurals name="l10n_fin_b_requests">
+        <item quantity="one">%1$d solicitação</item>
+        <item quantity="other">%1$d solicitações</item>
+    </plurals>
+    <plurals name="l10n_fin_c_notes_n">
+        <item quantity="one">%1$d nota</item>
+        <item quantity="other">%1$d notas</item>
+    </plurals>
+    <plurals name="l10n_fin_c_run_paused">
+        <item quantity="one">Pausado · resta %1$d nota</item>
+        <item quantity="other">Pausado · restam %1$d notas</item>
+    </plurals>
+    <plurals name="l10n_fin_c_too_short">
+        <item quantity="one">%1$d nota é curta demais para ter um tema.</item>
+        <item quantity="other">%1$d notas são curtas demais para ter um tema.</item>
+    </plurals>
+    <plurals name="l10n_fin_c_lang_count">
+        <item quantity="one">%1$d idioma</item>
+        <item quantity="other">%1$d idiomas</item>
+    </plurals>
+    <plurals name="lo_style_hidden_removed">
+        <item quantity="one">Removido %1$d caractere oculto</item>
+        <item quantity="other">Removidos %1$d caracteres ocultos</item>
+    </plurals>
+    <plurals name="lo_snip_added">
+        <item quantity="one">%1$d trecho adicionado</item>
+        <item quantity="other">%1$d trechos adicionados</item>
+    </plurals>
+</resources>

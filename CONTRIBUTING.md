@@ -1,0 +1,119 @@
+# Contributing to BabbleScribe
+
+Thanks for helping. Keep changes small and focused, and open an issue first for anything large.
+
+## Build
+
+You need:
+
+* JDK 17 or newer (CI uses 21).
+* The Android SDK with platform 36 and build tools 36.0.0.
+* The checked-in Gradle wrapper (`./gradlew`).
+
+Point the build at your SDK with a `local.properties` file in the repository root (it is ignored by version control), or set `ANDROID_HOME`:
+
+```sh
+echo "sdk.dir=/path/to/android-sdk" > local.properties
+# or
+export ANDROID_HOME=/path/to/android-sdk
+export JAVA_HOME=/path/to/jdk-17
+```
+
+Build a debug APK:
+
+```sh
+./gradlew :app:assembleOssDebug   # the GitHub build
+./gradlew :app:assemblePlayDebug  # the Google Play build
+```
+
+### Build flavors
+
+One flavor dimension, `distribution`, with two flavors that share the application id, the release key and the version code (so they update each other):
+
+* **`oss`** (the default, the GitHub APK) keeps the opt in for plain HTTP to a server on your own network, and personal voice.
+* **`play`** (the Google Play build) connects over HTTPS only and hides personal voice. A saved `http://` connection is kept but marked "Needs HTTPS" and refused at request time. Its network security config forbids cleartext traffic.
+
+The two gates are `BuildConfig.ALLOW_PLAIN_HTTP` and `BuildConfig.PERSONAL_VOICE`, read through `Distribution`. Code that differs by flavor goes in `src/oss` or `src/play`; every flavor must ship its own `res/xml/network_security_config.xml`. Tests for one flavor go in `src/testOss` or `src/testPlay`. A test that needs a plain HTTP server (MockWebServer) belongs in `src/testOss`, because the play build refuses plain HTTP.
+
+## Test
+
+Run the unit tests and lint before you open a pull request:
+
+```sh
+./gradlew :app:testOssDebugUnitTest :app:testPlayDebugUnitTest :app:lintOssDebug :app:lintPlayDebug
+```
+
+Add or update a unit test for every behaviour change. Fix the cause of a failing test rather than weakening the test.
+
+## Look and layout checks
+
+Four tests keep screens from looking unfinished. They run in the normal test task, so the full gate above covers them.
+
+* **Layout audit** (`WholeAppLayoutAuditTest`): opens every screen and pop-up on a populated test phone at font scale 1.0, 1.15 and 2.0, in portrait and in a landscape window, and fails on text that is cut off, a word broken in the middle, or a control pushed off the side. Known problems that exist today are in `layout-audit-allowlist.json`, each with a reason.
+* **Touch target sweep** (`TouchTargetSweepTest`): every control a finger can tap must be at least 48dp wide and tall. Known exceptions are in `touch-target-allowlist.json`.
+* **Common task taps** (`CommonTaskTapsTest`): eight everyday tasks (change the speech model, turn polishing on, change the polishing style, transcribe a note again, pin, delete, copy, add a speech step) are counted in taps. A change must not add a tap; a PR that does needs the owner's approval, written beside the new number.
+* **Wording** (`LanguageNeutralWordingTest`): counts English text written straight into Kotlin (`Text("...")`, `Section("...")`, dialog titles and so on) per file. A count may fall and never grow, and a screen a PR restyles must reach 0 in that PR, with the strings in `values/` and all eight locales.
+
+**Both allow lists may only shrink.** Fix the layout or the control, delete its entry, and lower `ALLOWLIST_CEILING` in the test. Never add an entry to make a test pass. A new check must be proven able to fail: break the thing it guards, see the test fail, put it back, and say so in the PR.
+
+**Font scale in tests.** A pop-up (a dialog or a bottom sheet) is its own window and does not see a font scale faked with `LocalDensity`. Set a real one with `@Config(fontScale = 1.15f)`.
+
+### Review screenshots
+
+`scripts/render_review.sh` draws the screens from a base commit (default `origin/main`) and from your checkout, then writes a page that shows them side by side:
+
+```sh
+scripts/render_review.sh                       # light and dark at 1.0, the owner's 1.15, and landscape
+scripts/render_review.sh --family settings     # only the Settings screens
+scripts/render_review.sh --configs "normalLight ownerFontScale" --no-before
+```
+
+The output is under `artifacts/review/` (`before/`, `after/` and `index.md`) and is never committed. A pop-up is drawn over its screen, and the clock is fixed, so two runs of the same code give the same pictures. These are Robolectric renders, not phone evidence.
+
+**Only the owner review set is committed.** When a screen family is ready for the owner to sign off, copy the pictures you want them to see from `artifacts/review/after/` into `docs/screenshots/finished-look/<family>/` (`settings`, `note`, `home`, `flows-firstrun-insights`), and nothing else from the render.
+
+## Brand check
+
+The product name is BabbleScribe. A script fails the build when a retired name appears in tracked files:
+
+```sh
+scripts/check-brand.sh
+```
+
+If a legacy name is genuinely needed (for example a frozen backup format), mark the line with `brand-legacy` or add the file to the allowlist in the script, and say why in your pull request.
+
+## Commits and pull requests
+
+* Use [Conventional Commits](https://www.conventionalcommits.org/): `feat`, `fix`, `docs`, `refactor`, `test`, `chore` or `ci`. Example: `fix(overlay): keep the mic visible after rotation`.
+* Branch from `main` as `feature/<description>` or `fix/<description>`. Do not push to `main`; open a pull request.
+* Describe what changed and why, and how you tested it. Include screenshots for UI changes.
+* Never commit keys, tokens, pairing files, signing material or private server addresses.
+
+## Code of conduct and licence
+
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). By contributing you agree that your contribution is licensed under the Apache License 2.0. The BabbleScribe name and logo stay covered by the [trademark policy](TRADEMARK.md).
+
+## Dependencies and release builds
+
+* Gradle verifies every dependency against `gradle/verification-metadata.xml`. After changing a dependency version, regenerate it with `./gradlew --refresh-dependencies --write-verification-metadata sha256 :app:testOssDebugUnitTest :app:testPlayDebugUnitTest :app:lintOssDebug :app:lintPlayDebug :app:assembleOssDebug :app:assemblePlayDebug :app:assembleOssRelease :app:assemblePlayRelease :app:lintOssRelease :app:lintPlayRelease -PallowUnsignedRelease` and review the diff.
+* A release build fails without a signing key. Use `scripts/build-release.sh` (the GitHub oss APK) or `scripts/build-release.sh --play` (the Play flavor APK, `-play` in its name), or pass `-PallowUnsignedRelease` to build an unsigned APK on purpose.
+
+## Flavor classpath check
+
+CI fails when the `oss` classpath holds Google Play services, Firebase, ML Kit or Transport, or when the `play` classpath holds a Google Play services module outside the allowlist in `scripts/check_flavor_classpath.py` (or any Firebase, Transport, Measurement or Ads module):
+
+```sh
+./gradlew :app:printFlavorClasspaths -q --console=plain | python3 -I scripts/check_flavor_classpath.py
+```
+
+Add play only libraries with `playImplementation`, never `implementation`.
+
+## Release manifest check
+
+CI pins the merged release manifest of both flavors against `play/manifest-allowlist.json`, and for `play` also fails if cleartext traffic is permitted:
+
+```sh
+./gradlew :app:processPlayReleaseMainManifest :app:processOssReleaseMainManifest -PallowUnsignedRelease
+python3 -I scripts/check_play_manifest.py --flavor play
+python3 -I scripts/check_play_manifest.py --flavor oss
+```

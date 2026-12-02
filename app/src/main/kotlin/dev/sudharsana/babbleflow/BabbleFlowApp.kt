@@ -1,0 +1,290 @@
+package dev.sudharsana.babbleflow
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.view.WindowManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.ComponentActivity
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import dev.sudharsana.babbleflow.ui.components.AppTopBar
+import dev.sudharsana.babbleflow.ui.components.LocalTopBarLift
+import dev.sudharsana.babbleflow.ui.components.NoticeHost
+import dev.sudharsana.babbleflow.ui.components.TopBarLiftState
+import dev.sudharsana.babbleflow.ui.components.Notices
+import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import dev.sudharsana.babbleflow.ui.theme.appearanceIsDark
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.navArgument
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+
+internal fun Context.notice(message:String) = Notices.post(this,localProblem(message))
+internal fun Context.openSystem(action:String,appDetails:Boolean=false) {
+    runCatching { startActivity(Intent(action).apply { if(appDetails)data=Uri.parse("package:$packageName"); if(action==Settings.ACTION_APP_NOTIFICATION_SETTINGS)putExtra(Settings.EXTRA_APP_PACKAGE,packageName) }) }
+        .onFailure { notice(getString(R.string.l10n_dr_app_open_settings)) }
+}
+/** Opens Android's battery optimization list. It takes no package: the screen is a list, so the user picks the app there. App info is the fallback. */
+internal fun Context.openBatterySettings() {
+    runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        .onFailure { openSystem(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true) }
+}
+internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
+
+@Composable internal fun BabbleFlowApp(activity: ComponentActivity, startScreen:String="home",
+    repository:TranscriptRepository?=null,studioController:StudioViewModel?=null,
+    screenRequests:kotlinx.coroutines.flow.Flow<String> = kotlinx.coroutines.flow.emptyFlow(),
+    /** The top bar's lift state; a test passes its own to plant a lift that no page owns. */
+    topBarLift:TopBarLiftState=remember {TopBarLiftState()}) {
+    val prefs=activity.appPrefs()
+    val history=repository ?: remember {TranscriptRepository.get(activity)}
+    val studio=studioController ?: remember(activity,history) {ViewModelProvider(activity,StudioViewModel.Factory(activity,history))[StudioViewModel::class.java]}
+    val historyRevision by history.changes.collectAsState()
+    val studioState by studio.state.collectAsState()
+    var entries by remember {mutableStateOf<List<TranscriptEntry>>(emptyList())}
+    var historyLoading by remember {mutableStateOf(true)}
+    var historyError by remember {mutableStateOf("")}
+    LaunchedEffect(historyRevision) {
+        historyLoading=true
+        try {entries=history.entries();history.sweepLabels();history.sweepVersions();historyError="";studio.reconcileHistory(entries.map {it.id}.toSet())}
+        catch(cancelled:CancellationException) {throw cancelled}
+        catch(_:Exception) {historyError=activity.getString(R.string.l10n_dr_app_history_unreadable)}
+        finally {historyLoading=false}
+    }
+    var revision by remember { mutableIntStateOf(0) }
+    val nav=rememberNavController()
+    val backEntry by nav.currentBackStackEntryAsState()
+    val screen=Routes.base(backEntry?.destination?.route) ?: Routes.HOME
+    // First launch on Home asks how speech is recognised before anything else. A deep start skips it.
+    var firstRun by rememberSaveable { mutableStateOf(Routes.resolve(startScreen)==Routes.HOME && FirstRun.needed(activity,prefs)) }
+    var leftForRoute by rememberSaveable { mutableStateOf(false) }
+    // A cloud or server choice leaves First Run open until a connection or server is saved: coming back unsaved shows the chooser again,
+    // and coming back saved continues setup (polishing, microphone, floating mic) instead of landing on Home.
+    val firstRunShown=firstRun
+    val viaProvider=leftForRoute && prefs.contains(FirstRun.KEY)
+    ExistingServiceConsent(activity)
+    /** Tabs swap in place (state saved per tab); every other screen is pushed so Back walks up one step. */
+    fun navigate(target:String) {
+        // An id target ("history/<id>", "meeting-view/<id>", "meeting-note/<id>") opens as it is, e.g. from Studio's "See versions" or a meeting row.
+        if(Routes.isIdTarget(target)) {nav.navigate(target) {launchSingleTop=true};return}
+        val route=Routes.resolveInternal(target)
+        if(route in Routes.tabs) {
+            if(navSelected(screen,route) && screen!=route && nav.popBackStack(route,false))return
+            nav.navigate(route) {popUpTo(nav.graph.findStartDestination().id) {saveState=true};launchSingleTop=true;restoreState=true}
+        } else nav.navigate(route) {launchSingleTop=true}
+    }
+    /** Opens one note over History. Back returns to where the tap came from; a repeat tap reuses the destination. */
+    fun openNote(id:String) {nav.navigate(Routes.note(id)) {launchSingleTop=true}}
+    var deepLinked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(backEntry) {
+        if(backEntry!=null && !deepLinked) {
+            deepLinked=true
+            val start=Routes.resolve(startScreen)
+            if(start!=Routes.HOME) {Routes.parents(start).forEach(::navigate);navigate(start)}
+        }
+    }
+    // A new intent for a running activity moves the existing navigation; it never rebuilds the screen, so unsaved input survives.
+    val currentScreen by rememberUpdatedState(screen)
+    LaunchedEffect(screenRequests) {
+        screenRequests.collect {requested->
+            val toNotes=Routes.resolve(requested)==Routes.HISTORY
+            val note=if(toNotes)OpenNote.take() else null
+            val list=toNotes && OpenNote.takeList()
+            if(list && note==null) {if(noteOpenOverList(currentScreen))nav.popBackStack(Routes.HISTORY,false) else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).forEach(::navigate);navigate(route)}}
+            else if(note!=null) {if(!currentScreen.startsWith("history"))navigate(Routes.HISTORY);openNote(note)}
+            else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).forEach(::navigate);navigate(route)}
+        }
+    }
+    // The keyboard picker is a dialog that does not pause the activity, so watch the keyboard settings directly.
+    DisposableEffect(activity) {
+        val stop=ImeSetup.observe(activity) {revision++}
+        onDispose(stop)
+    }
+    var previousScreen by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(screen) {
+        if(previousScreen!=null && screen!=Routes.STUDIO)studio.onHidden()
+        previousScreen=screen
+    }
+    val snackbar=remember {SnackbarHostState()}
+    val lifecycle=LocalLifecycleOwner.current.lifecycle
+    var foreground by remember {mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
+    DisposableEffect(prefs,lifecycle) {
+        val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,_ -> revision++ }
+        val observer=LifecycleEventObserver { _,event ->
+            if(event==Lifecycle.Event.ON_RESUME) {revision++;foreground=true}
+            if(event==Lifecycle.Event.ON_PAUSE)foreground=false
+            if(event==Lifecycle.Event.ON_STOP && !activity.isChangingConfigurations)studio.onHidden()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener);lifecycle.addObserver(observer)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener);lifecycle.removeObserver(observer) }
+    }
+    val appearance=remember(revision) { prefs.getString("appearance","System") ?: "System" }
+    val notifications=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {revision++}
+    // Asked once, with the recording that needs its notices; a share asks the same way (ShareAudioActivity) and a denial is never asked again.
+    LaunchedEffect(micGranted(activity)) {
+        if(micGranted(activity) && NotificationAsk.consume(activity))notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    val mic=rememberMicLauncher(activity) {revision++}
+    /** The one way the app starts a take from outside the Recorder: the bottom mic and Home's Record button both land here. */
+    val quickGate=remember {QuickTakeGate()}
+    fun beginQuickTake():Boolean {
+        if(!micGranted(activity)) {mic.launch(Manifest.permission.RECORD_AUDIO);activity.notice(activity.getString(R.string.l10n_fin_c_mic_tap_again));return false}
+        if(studio.state.value.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING))return false
+        studio.start(copyOnReady=true)
+        return studio.state.value.phase==StudioPhase.RECORDING
+    }
+    // On the Recorder, text that is not saved is asked about first, like its own New recording; the bar's gesture then sees "nothing started".
+    // Text that is not saved is asked about first, like the Recorder's New recording; the bar's gesture then sees "nothing started".
+    fun startQuickTake():Boolean=quickGate.guard(studio.state.value,::beginQuickTake)
+    LaunchedEffect(studioState.copyPending,foreground) {
+        if(foreground && !VoiceKeyboardPresence.owns(studio.state.value.sessionId))studio.consumeClipboardText()?.let {text->
+            val copied=runCatching {TranscriptActions.copy(activity,sanitizeInsertedText(text))}.isSuccess
+            studio.clipboardFinished(copied)
+        }
+    }
+    val score=remember(entries,revision) {WeeklyScorecard.calculate(entries)}
+    // The owner allows screenshots throughout the app, including after navigation.
+    SideEffect { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    val motionDistance = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
+    val dark=appearanceIsDark(appearance)
+    // A change made in Settings (or restored from a backup) moves the window and system bars too. It recreates this activity once, as an OS dark mode switch does.
+    SideEffect {AppearanceMode.apply(appearance)}
+    BabbleFlowTheme(dark) {
+        SideEffect {
+            androidx.core.view.WindowCompat.getInsetsController(activity.window,activity.window.decorView).apply {
+                isAppearanceLightStatusBars=!dark;isAppearanceLightNavigationBars=!dark
+            }
+        }
+        // A new page starts with a flat bar; a page that is already scrolled when it arrives reports that itself.
+        LaunchedEffect(backEntry?.id) {topBarLift.reset()}
+        CompositionLocalProvider(LocalTopBarLift provides topBarLift) {
+        Scaffold(containerColor=MaterialTheme.colorScheme.background,
+            snackbarHost={NoticeHost(snackbar)},
+            topBar={
+                if(screen==Routes.HOME) AppTopBar(stringResource(R.string.app_name),
+                    leading={Icon(painterResource(R.drawable.ic_brand_mark),null,Modifier.size(28.dp),tint=MaterialTheme.colorScheme.primary)})
+                else if(screen !in Routes.tabs && screen!=Routes.NOTE && screen!=Routes.MEETING_NOTE) AppTopBar(Routes.title(activity,screen),onBack={nav.popBackStack()},
+                    backDescription=activity.getString(R.string.routes_back_to,Routes.backLabel(activity,nav.previousBackStackEntry?.destination?.route)))
+            },
+            bottomBar={ if(screen in Routes.withBottomBar && !(firstRunShown && screen==Routes.HOME))BottomBar(screen,studioState,::navigate,
+                start=::startQuickTake,stop=studio::stop,cancel=studio::cancel,lock=studio::lock,pause=studio::pauseResume,lockByTap=studio::lockByTap,interacted=studio::interacted,dismissError=studio::dismissError)
+            }
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+                NavHost(nav,Routes.HOME,
+                    enterTransition = { fadeIn(tween(180)) + slideInVertically(tween(180)) { motionDistance } },
+                    exitTransition = { fadeOut(tween(120)) },
+                    popEnterTransition = { fadeIn(tween(180)) },
+                    popExitTransition = { fadeOut(tween(120)) + slideOutVertically(tween(120)) { motionDistance } },
+                ) {
+                    composable(Routes.MODELS_PATTERN,arguments=listOf(navArgument(Routes.LANGUAGE_ARG) {type=NavType.StringType;nullable=true;defaultValue=null})) {entry->
+                        // The filter comes from a route argument that an outside intent can set, so only a known code counts.
+                        ModelsScreenFor(activity,prefs,revision,entry.arguments?.getString(Routes.LANGUAGE_ARG)?.takeIf {it in TranscriptionLanguages.CODES},::navigate)
+                    }
+                    composable(Routes.SETTINGS) {SettingsScreen(activity,prefs,revision,::navigate)}
+                    composable(Routes.SPEECH) {SpeechSettingsScreen(activity,prefs,revision,::navigate)}
+                    composable(Routes.POLISHING) {PolishingSettingsScreen(activity,prefs,revision,::navigate)}
+                    composable(Routes.WRITING) {WritingSettingsScreen(activity,prefs,revision)}
+                    composable(Routes.TYPING) {TypingSettingsScreen(activity,prefs,revision,::navigate)}
+                    composable(Routes.MORE) {MoreSettingsScreen(activity,prefs,revision,history,entries,::navigate)}
+                    composable(Routes.SETUP) {SetupScreen(activity,revision,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
+                    composable(Routes.PROVIDERS) {ProvidersScreen(activity,prefs,revision,::navigate)}
+                    composable(Routes.FLOW) {FlowScreen(activity,revision,entries,::navigate)}
+                    composable(Routes.POLISH_FLOW) {PolishFlowScreen(activity,revision,entries,::navigate)}
+                    composable(Routes.SPEAKER_FLOW) {SpeakerFlowScreen(activity,revision,::navigate)}
+                    composable(Routes.SERVER) {ServerScreen(activity,revision,::navigate)}
+                    composable(Routes.BACKUP) {
+                        val backup=remember(activity,history) {ViewModelProvider(activity,BackupViewModel.Factory(activity,history))[BackupViewModel::class.java]}
+                        BackupScreen(activity,backup)
+                    }
+                    composable(Routes.LICENCES) {LicencesScreen(activity)}
+                    composable(Routes.MODEL_LICENCES) {ModelLicencesScreen(activity)}
+                    composable(Routes.USAGE) {UsageScreen(activity)}
+                    composable(Routes.POLISH_STYLE) {PolishStyleScreen(activity,privateSession=studioState.gatesPrivate,revision=revision,navigate=::navigate)}
+                    composable(Routes.SNIPPETS) {SnippetsScreen(activity)}
+                    composable(Routes.WELCOME) {
+                        SpeechChoiceContent({choice->
+                            val route=FirstRun.choose(prefs,choice)
+                            nav.popBackStack()
+                            navigate(route)
+                        })
+                    }
+                    composable(Routes.MEETING) {MeetingScreen(activity,studio,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
+                    composable(Routes.MEETING_VIEW,arguments=listOf(navArgument(Routes.NOTE_ARG) {type=NavType.StringType})) {entry->
+                        MeetingViewScreen(activity,entry.arguments?.getString(Routes.NOTE_ARG).orEmpty(),::navigate)
+                    }
+                    composable(Routes.STUDIO) {StudioScreen(activity,prefs,history,studio,micGranted(activity),{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
+                    composable(Routes.PERSONAL_VOICE) {PersonalVoiceScreen(activity)}
+                    composable(Routes.HISTORY) {
+                        val index=rememberNotesIndex(activity,history,studio)
+                        HistoryScreen(activity,prefs,history,entries,score,historyLoading,historyError,::navigate,index=index)
+                    }
+                    for(noteRoute in listOf(Routes.NOTE,Routes.MEETING_NOTE)) composable(noteRoute,arguments=listOf(navArgument(Routes.NOTE_ARG) {type=NavType.StringType})) {entry->
+                        val id=entry.arguments?.getString(Routes.NOTE_ARG).orEmpty()
+                        // The id names a note or, for a take without words, its recording. One that is neither (deleted, cleared, never saved)
+                        // falls back to Notes with a notice. Closing the detail (including after deleting from it) pops this entry; do not also report it as missing.
+                        var closed by remember(id) {mutableStateOf(false)}
+                        val index=rememberNotesIndex(activity,history,studio)
+                        val indexRows by index.rows.collectAsState()
+                        LaunchedEffect(id,historyLoading,entries,indexRows) {
+                            if(closed || historyLoading) return@LaunchedEffect
+                            // exists() reads the disk, so the check runs on the IO dispatcher.
+                            val missing=withContext(Dispatchers.IO) {NoteRouteCheck.isMissing(id,entries,indexRows,{VoiceRecordingStore.get(activity).exists(it)}) {
+                                // A stale index must not bounce a take that was just saved: build again, and say nothing while that cannot run.
+                                if(studio.state.value.phase==StudioPhase.RECORDING) null
+                                else index.freshRows()
+                            }}
+                            // Back on main explicitly: the IO check above must not leave these calls on its thread (they touch the UI and the nav state).
+                            if(missing && !closed) withContext(Dispatchers.Main.immediate) {
+                                closed=true
+                                activity.notice(activity.getString(R.string.notes_note_missing))
+                                nav.popBackStack()
+                                navigate(Routes.HISTORY)
+                            }
+                        }
+                        NotePage(activity,history,entries,id,::navigate,{closed=true;nav.popBackStack()},controller=studio,index=index,openAsNote=noteRoute==Routes.MEETING_NOTE)
+                    }
+                    composable(Routes.INSIGHTS) {InsightsScreen(activity,prefs,entries,revision,historyLoading,historyError,::navigate)}
+                    composable(Routes.HOME) {
+                        if(firstRunShown)FirstRunFlow(activity,prefs,studio,studioState,{choice->
+                            val route=FirstRun.choose(prefs,choice)
+                            if(choice==FirstRunChoice.PHONE)firstRun=false else leftForRoute=true
+                            navigate(route)
+                        },{firstRun=false},viaProvider=viaProvider,onRestart={prefs.edit().remove(FirstRun.KEY).apply();leftForRoute=false}) else HomeScreen(activity,prefs,revision,score,studioState,historyError,entries,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate,::openNote,{if(startQuickTake())studio.lock()})}
+                }
+            }
+        }
+        }
+        QuickTakeGateDialog(quickGate) {studio.cancel();if(beginQuickTake())studio.lock()}
+    }
+}

@@ -1,0 +1,207 @@
+package dev.sudharsana.babbleflow
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+
+/** Process wide facts about the voice keyboard. The IME runs in the app process, so plain fields are enough. */
+object VoiceKeyboardPresence {
+    @Volatile var showing=false;private set
+    @Volatile var ownedSession:String?=null
+    /** A keyboard take whose keyboard was destroyed mid take. Still owned (no clipboard copy) but the notification is posted. */
+    @Volatile var orphanedSession:String?=null
+    fun show(visible:Boolean) {if(showing!=visible) {showing=visible;DictationOverlayService.instance?.refreshMasterEnabled()}}
+    fun owns(id:String)=id.isNotBlank() && ownedSession==id
+    fun notifies(id:String)=!owns(id) || orphanedSession==id
+}
+
+/** The "Transcript ready" or "needs attention" notification, shared by the service and the voice keyboard. */
+internal fun postResultNotification(c:Context,state:StudioState,title:String?=null,text:String?=null) {
+    val channel="recording"
+    runCatching {
+        val manager=c.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(channel,c.getString(R.string.recording_channel_name),NotificationManager.IMPORTANCE_LOW).apply {setShowBadge(false)})
+        val target=Intent(c,MainActivity::class.java)
+        if(state.source=="meeting")target.putExtra("screen",Routes.MEETING) else target.putExtra("screen","studio")
+        val open=PendingIntent.getActivity(c,40,target
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        // Tagged with the note, so deleting that note takes its notice away (StaleNotices).
+        manager.notify(state.entryId,StaleNotices.RECORDING_RESULT,NotificationCompat.Builder(c,channel).setSmallIcon(R.drawable.ic_mic)
+            .setContentTitle(title ?: c.getString(if(state.phase==StudioPhase.READY)R.string.recording_notify_ready_title else R.string.recording_notify_attention_title))
+            .setContentText(text ?: state.text?.warning ?: c.getString(if(state.phase==StudioPhase.READY)R.string.recording_notify_open_copy else R.string.recording_notify_open_retry))
+            .setContentIntent(open).setAutoCancel(true).setSilent(true).build())
+    }
+}
+
+object AppVisibility {
+    private val activities=java.util.Collections.newSetFromMap(java.util.WeakHashMap<android.app.Activity,Boolean>())
+    @Synchronized fun visible(activity:android.app.Activity,value:Boolean) {
+        if(value)activities.add(activity) else activities.remove(activity)
+        DictationOverlayService.instance?.refreshMasterEnabled()
+    }
+    val isVisible:Boolean @Synchronized get()=activities.isNotEmpty()
+}
+
+/** Android refused to start the recording service, for example from the background. The take ends in ERROR with [MESSAGE]. */
+class ForegroundStartRefused(cause:Throwable?=null):RuntimeException(MESSAGE,cause) {
+    companion object {const val MESSAGE="Android did not let BabbleScribe record from the background. Try again."}
+}
+
+/** Starts the recording service. ForegroundServiceStartNotAllowedException is an IllegalStateException; a microphone start can also raise SecurityException. */
+internal fun startRecordingService(c:Context) {
+    try {ContextCompat.startForegroundService(c,Intent(c,RecordingService::class.java))}
+    catch(e:IllegalStateException) {throw ForegroundStartRefused(e)}
+    catch(e:SecurityException) {throw ForegroundStartRefused(e)}
+}
+
+/** One application-scoped session. The FGS owns its operating lifetime, UIs only send commands. */
+object RecordingRuntime {
+    @Volatile private var controller:StudioController?=null
+    /** The session if one exists, without making one. No session means the Private session switch cannot be on. */
+    fun peek():StudioController?=controller
+    /** Test only: makes [c] the session the app-wide readers (Tidy, Rewrite, Suggest title) look at. Pass null to clear. */
+    internal fun installForTest(c:StudioController?) {controller=c}
+    fun get(c:Context):StudioController=controller ?: synchronized(this) {
+        controller ?: StudioController(c.applicationContext,TranscriptRepository.get(c),audioFactory={
+            object:StudioAudioSource {
+                private val capture=AndroidStudioAudio(c.applicationContext)
+                override fun start(onLevel:(Float,Long)->Unit,onComplete:(CapturedAudio)->Unit,onError:(String)->Unit) {
+                    val state=get(c).state.value
+                    val meeting=get(c).meetingCapture()
+                    capture.configure(state.sessionId,meeting!=null || TranscriptRepository.get(c).policy(state.privateResult).enabled,meeting)
+                    // Fallback B for the voice keyboard: no microphone foreground service, because Android may refuse one
+                    // started from an input method (device gate G1). Recording is only safe while the keyboard panel is
+                    // showing, so the session stops it on hide, screen off and destroy. Processing, for every source, asks for the data sync service after Stop.
+                    if(meeting!=null) {
+                        // A meeting starts the service only after the microphone is open: a start that fails (no storage, microphone busy) then never
+                        // creates a service that would have to be promoted as something else. A refused service start keeps the audio (startRefused).
+                        startMeetingCapture(capture,c,{refused->get(c).startRefused(refused)},onLevel,onComplete,onError)
+                        return
+                    }
+                    if(state.source!="keyboard")startRecordingService(c)
+                    capture.start(onLevel,onComplete,onError)
+                }
+                override fun stop()=capture.stop()
+                override fun cancel()=capture.cancel()
+                override fun pause()=capture.pause()
+                override fun resume()=capture.resume()
+            }
+        },processingStarted={
+            if(get(c).state.value.source=="keyboard")runCatching {ContextCompat.startForegroundService(c,Intent(c,RecordingService::class.java))}
+            else ContextCompat.startForegroundService(c,Intent(c,RecordingService::class.java))}).also {controller=it}
+    }
+}
+
+class RecordingService:Service() {
+    companion object {
+        /** Test seam: replaces the call that promotes the service to the foreground, so a test can make Android refuse it. */
+        @Volatile internal var foregroundStarter:((RecordingService,Int,android.app.Notification,Int)->Unit)?=null
+    }
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private val channel="recording"
+    private val notificationId=42
+    private lateinit var controller:StudioController
+    private var originalSessionId=""
+    private lateinit var wakeLock:MeetingWakeLock
+    /** Set once the service is ending, so a late notification update can never take the wake lock again after it was released. */
+    private var closing=false
+    override fun onBind(intent:Intent?):IBinder?=null
+    override fun onCreate() {
+        super.onCreate();controller=RecordingRuntime.get(this);originalSessionId=controller.state.value.sessionId;wakeLock=MeetingWakeLock(this)
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(channel,getString(R.string.recording_channel_name),NotificationManager.IMPORTANCE_LOW).apply {setShowBadge(false)})
+        if(!showOrEnd(controller.state.value,inCreate=true))return
+        scope.launch {
+            controller.state.distinctUntilChangedBy {listOf(it.phase,it.paused,it.message,it.sessionId)}.collect {state->
+                if(state.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING)) {showOrEnd(state)}
+                else {
+                    wakeLock.release()
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    if(state.phase in setOf(StudioPhase.READY,StudioPhase.ERROR) && !AppVisibility.isVisible && VoiceKeyboardPresence.notifies(state.sessionId)) {
+                        if(VoiceKeyboardPresence.owns(state.sessionId))postResultNotification(this@RecordingService,state,getString(R.string.vk_notify_kept_title),getString(R.string.vk_notify_orphan_text))
+                        else postResultNotification(this@RecordingService,state)
+                    }
+                    stopSelf()
+                }
+            }
+        }
+    }
+    private fun open()=PendingIntent.getActivity(this,40,Intent(this,MainActivity::class.java).putExtra("screen",if(controller.state.value.source=="meeting")Routes.MEETING else "studio")
+        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun action(name:String)=PendingIntent.getService(this,name.hashCode(),Intent(this,RecordingService::class.java).setAction(name),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    /** While recording the chronometer shows the time, so the body never carries a duration that would freeze at post time. Paused has no chronometer, so it keeps the time. */
+    private fun recordingBody(state:StudioState)=if(state.paused)getString(R.string.recording_notify_paused_text,recordingTime(state.durationMs)) else getString(R.string.recording_notify_tap_open)
+    private fun show(state:StudioState,forcedType:Int?=null) {
+        val recording=state.phase==StudioPhase.RECORDING
+        val meeting=recording && state.source=="meeting"
+        val builder=NotificationCompat.Builder(this,channel).setSmallIcon(R.drawable.ic_mic)
+            .setContentTitle(getString(if(meeting)if(state.paused)R.string.recording_notify_title_meeting_paused else R.string.recording_notify_title_meeting else if(recording)if(state.paused)R.string.recording_notify_title_paused else R.string.recording_notify_title_recording else if(state.stage==StudioStage.CLEANING)R.string.recording_notify_title_polishing else R.string.recording_notify_title_transcribing))
+            .setContentText(if(recording)recordingBody(state) else state.message)
+            .setContentIntent(open()).setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        if(recording) {
+            if(!state.paused)builder.setWhen(System.currentTimeMillis()-state.durationMs).setUsesChronometer(true)
+            builder.addAction(0,getString(if(state.paused)R.string.recording_notify_action_resume else R.string.recording_notify_action_pause),action("pause"))
+                .addAction(0,getString(if(meeting)R.string.recording_notify_action_end else R.string.recording_notify_action_stop),action("stop"))
+        }
+        val type=forcedType ?: if(recording)ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        val promote=foregroundStarter
+        if(promote!=null)promote(this,notificationId,builder.build(),type)
+        else if(Build.VERSION.SDK_INT>=29)startForeground(notificationId,builder.build(),type) else startForeground(notificationId,builder.build())
+        // Only after Android accepted the promotion: a refused start never holds the CPU awake.
+        if(meeting && !closing)wakeLock.acquire()
+    }
+    /** A start Android refuses must not crash the process. [inCreate] is the first promotion, before any take could have been saved. Returns false when the service stopped itself. */
+    private fun showOrEnd(state:StudioState,inCreate:Boolean=false):Boolean {
+        try {show(state);return true}
+        catch(e:IllegalStateException) {refused(state,e,inCreate)}
+        catch(e:SecurityException) {refused(state,e,inCreate)}
+        return false
+    }
+    private fun refused(state:StudioState,cause:Exception,inCreate:Boolean) {
+        // A meeting session never uses the data sync type, not even for this fallback: it has no microphone to give up, so it just ends.
+        if(cause is SecurityException && state.source!="meeting") {
+            // The service was started with startForegroundService, and from Android 14 it must reach startForeground or the
+            // system raises its own exception. A data sync promotion needs no microphone capability, so it is the one that can
+            // still succeed; the notification is removed again at once.
+            runCatching {show(state,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);stopForeground(STOP_FOREGROUND_REMOVE)}
+        }
+        closing=true;wakeLock.release()
+        if(state.phase==StudioPhase.RECORDING) {
+            // At the first promotion nothing is saved yet, so the take ends in ERROR and the mic is released. In the middle of a
+            // take (Pause or Resume) stop it normally, so the parts saved so far stay recoverable in Recordings.
+            if(inCreate)controller.startRefused(ForegroundStartRefused(cause)) else controller.stop(measured=false)
+        }
+        stopSelf()
+    }
+    override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
+        when(intent?.action) {"stop"->controller.stop();"pause"->controller.pauseResume()}
+        return START_NOT_STICKY
+    }
+    /**
+     * Android gave this service's time budget to someone else. What was captured is kept: a take being recorded is stopped (as [onDestroy] does), so the
+     * audio is saved and recoverable, never cancelled. After Stop only processing is left and cancel keeps the saved audio. The scope ends first so no
+     * late state update can promote the service again after the timeout. When the app is not on screen a short notice says what happened.
+     */
+    override fun onTimeout(startId:Int,fgsType:Int) {
+        closing=true;wakeLock.release();scope.cancel()
+        val state=controller.state.value
+        val mine=state.sessionId==originalSessionId
+        val recording=state.phase==StudioPhase.RECORDING && mine
+        // A service of an older session must not touch a newer take (as onDestroy), so it leaves the controller alone.
+        if(recording)controller.stop(measured=false) else if(mine)controller.cancel()
+        if(recording && !AppVisibility.isVisible)postResultNotification(this,controller.state.value,getString(R.string.recording_timeout_title),getString(R.string.recording_timeout_text))
+        stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
+    }
+    override fun onDestroy() {closing=true;wakeLock.release();if(controller.state.value.phase==StudioPhase.RECORDING && controller.state.value.sessionId==originalSessionId)controller.stop(measured=false);scope.cancel();super.onDestroy()}
+}

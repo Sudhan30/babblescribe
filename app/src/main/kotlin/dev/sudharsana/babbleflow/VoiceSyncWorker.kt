@@ -1,0 +1,51 @@
+package dev.sudharsana.babbleflow
+
+import android.content.Context
+import androidx.work.*
+import kotlinx.coroutines.CancellationException
+import java.util.concurrent.TimeUnit
+
+/** Durable network-constrained retry. No foreground microphone is held while a backup waits for Wi-Fi. */
+class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,params) {
+    override suspend fun doWork():Result=sync(applicationContext) {isStopped}
+    companion object {
+        const val WORK_NAME="voice-sync"
+        /**
+         * One pass of the recording sync. On this phone only pauses it: nothing is uploaded or deleted, no client is built, and the work ends
+         * as a success so it does not back off and retry; turning the switch off schedules it again ([PhoneOnly.set]).
+         */
+        internal suspend fun sync(c:Context,stopped:()->Boolean):Result {
+            if(PhoneOnly.isOn(c))return Result.success()
+            try {
+                val deletionsComplete=VoiceDeletionQueue.drain(c)
+                if(!c.appPrefs().getBoolean("voice_server_sync",true))return Result.success()
+                val config=ServerConfig.load(c)
+                if(!config.isConfigured)return Result.success()
+                val store=VoiceRecordingStore.get(c)
+                val client=VoiceServerClient(c)
+                if(!syncRecords(store,stopped) {client.sync(store,it)})return Result.retry()
+                return if(deletionsComplete)Result.success() else Result.retry()
+            } catch(cancelled:CancellationException) {throw cancelled}
+            catch(_:Exception) {return Result.retry()}
+        }
+        /**
+         * Uploads each saved recording through [upload]. Returns false when [stopped] asks for a stop. A note deleted after the
+         * snapshot takes its folder: that one is skipped and the rest carry on. Any other failure is thrown.
+         */
+        internal suspend fun syncRecords(store:VoiceRecordingStore,stopped:()->Boolean,upload:suspend (String)->Unit):Boolean {
+            for(record in store.entries().filter {it.status !in setOf("recording","restoring")}) {
+                if(stopped())return false
+                try {upload(record.id)}
+                catch(cancelled:CancellationException) {throw cancelled}
+                catch(e:Exception) {if(store.exists(record.id))throw e}
+            }
+            return true
+        }
+        fun schedule(c:Context) {
+            val request=OneTimeWorkRequestBuilder<VoiceSyncWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS).build()
+            WorkManager.getInstance(c).enqueueUniqueWork(WORK_NAME,ExistingWorkPolicy.REPLACE,request)
+        }
+    }
+}

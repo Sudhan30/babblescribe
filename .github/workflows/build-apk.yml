@@ -1,0 +1,103 @@
+name: Validate
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+# Runs on GitHub hosted runners. Android work is split into parallel jobs (test-oss, test-play, lint-assemble, release-gates) that fan in to the `android` check. A newer push to the same branch or PR supersedes the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  brand:
+    timeout-minutes: 2
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/check-brand.sh
+      - run: python3 -I -m py_compile scripts/*.py
+      - run: python3 -I -m unittest discover -s scripts/tests
+      - run: python3 -I scripts/render_privacy.py --check
+      - run: scripts/check-listing.sh
+      - run: python3 -I scripts/check_test_seams.py
+      - run: python3 -I scripts/check_locales.py
+  test-oss:
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: ./gradlew :app:testOssDebugUnitTest --console=plain
+  test-play:
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: ./gradlew :app:testPlayDebugUnitTest --console=plain
+  lint-assemble:
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: ./gradlew :app:assembleOssDebug :app:assemblePlayDebug :app:lintOssDebug :app:lintPlayDebug --console=plain
+  release-gates:
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Pin the release manifests
+        run: |
+          ./gradlew :app:processPlayReleaseMainManifest :app:processOssReleaseMainManifest :app:assemblePlayRelease :app:assembleOssRelease -PallowUnsignedRelease --console=plain
+          python3 -I scripts/check_play_manifest.py --flavor play --apk app/build/outputs/apk/play/release/app-play-release-unsigned.apk
+          python3 -I scripts/check_play_manifest.py --flavor oss
+          set -o pipefail
+          ./gradlew :app:printLitertlmNativeLibs -q --console=plain | python3 -I scripts/check_litertlm_packaging.py --libs-from-stdin --release app/build/outputs/apk/oss/release/app-oss-release-unsigned.apk app/build/outputs/apk/play/release/app-play-release-unsigned.apk
+          # 16 KB page size: the zip and every native library (Sherpa, LiteRT LM) must be aligned for it. Offline; needs the SDK build-tools zipalign and readelf.
+          python3 -I scripts/audit_apk.py --alignment-only --apk app/build/outputs/apk/oss/release/app-oss-release-unsigned.apk
+          python3 -I scripts/audit_apk.py --alignment-only --apk app/build/outputs/apk/play/release/app-play-release-unsigned.apk
+      - name: Check ordinary release and owner validation backup gates
+        run: |
+          ./gradlew :app:testPlayReleaseUnitTest --tests '*GoogleBackupAvailabilityTest' --tests '*GoogleBackupReleaseGateTest' :app:testPlayOwnerValidationUnitTest --tests '*GoogleBackupAvailabilityTest' --tests '*GoogleBackupOwnerValidationTest' --tests '*GoogleBackupValidationUiTest' -PallowUnsignedRelease --console=plain
+          ./gradlew :app:assemblePlayOwnerValidation :app:lintPlayOwnerValidation -PallowUnsignedRelease --console=plain
+          python3 -I scripts/check_play_manifest.py --flavor play --manifest app/build/intermediates/merged_manifest/playOwnerValidation/processPlayOwnerValidationMainManifest/AndroidManifest.xml --apk app/build/outputs/apk/play/ownerValidation/app-play-ownerValidation-unsigned.apk
+          set -o pipefail
+          ./gradlew :app:printLitertlmNativeLibs -q --console=plain | python3 -I scripts/check_litertlm_packaging.py --libs-from-stdin --release app/build/outputs/apk/play/ownerValidation/app-play-ownerValidation-unsigned.apk
+      - name: Check the flavor classpaths
+        run: |
+          set -o pipefail
+          ./gradlew :app:printFlavorClasspaths -q --console=plain | python3 -I scripts/check_flavor_classpath.py
+      - name: Resolve the bundletool classpath
+        run: ./gradlew :app:printBundletoolClasspath -q --console=plain
+  # Single stable check name for the whole Android gate: the merge script greps `gh pr checks` for `android` and `brand`.
+  android:
+    needs: [test-oss, test-play, lint-assemble, release-gates]
+    if: ${{ always() }}
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every Android job to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "needs results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then echo "an Android job did not succeed"; exit 1; fi
+          done

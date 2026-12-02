@@ -1,0 +1,33 @@
+[project]
+name = "polish-eval"
+version = "0.1.0"
+description = "Evaluation set and desktop harness for on phone polishing models"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[project.optional-dependencies]
+run = ["litert-lm==0.19.1"]
+
+[dependency-groups]
+dev = ["pytest==9.0.3", "ruff==0.13.3", "mypy==1.18.2"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["polish_eval", "tests"]
+# litert_lm ships no type stubs
+[[tool.mypy.overrides]]
+module = ["litert_lm", "litert_lm.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,75 @@
+package dev.sudharsana.babbleflow
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.util.UUID
+import javax.crypto.KeyGenerator
+
+/** Settings, Delete all notes, through the real dialog. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class HistoryDeleteAllUiTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val app get() = RuntimeEnvironment.getApplication()
+    private lateinit var repo: TranscriptRepository
+    private val recordingId = "da-${UUID.randomUUID()}"
+    private val field get() = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
+    private lateinit var audio: VoiceRecordingStore
+
+    @Before fun setup() {
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "da-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
+        audio = VoiceRecordingStore(File(app.cacheDir, "da-audio-${UUID.randomUUID()}"), AesHistoryCipher { key })
+        field.set(null, audio)
+        audio.apply { create(recordingId, 48000); append(recordingId, ByteArray(9600)) }
+        runBlocking { repo.save(TranscriptEntry(id = "n1", text = "some words here", recordingId = recordingId), repo.policy()) }
+    }
+    @After fun cleanup() { field.set(null, null); audio.root.deleteRecursively() }
+
+    private fun show(studio: () -> StudioState?) = compose.setContent {
+        BabbleFlowTheme(false) { Column { HistorySettingsScreen(app, app.appPrefs(), repo, runBlocking { repo.entries() }, googleBackup = null, studio = studio) } }
+    }
+    private fun confirm() {
+        compose.onAllNodesWithText("Delete all notes").onLast().performClick()
+    }
+
+    @Test fun `delete all removes the notes and their audio`() {
+        show { null }
+        compose.onNodeWithText("Delete all notes").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.delete_all_includes_audio)).assertIsDisplayed()
+        confirm()
+        compose.waitUntilIdling { runBlocking { repo.entries().isEmpty() } }
+        compose.runOnIdle { assertFalse(VoiceRecordingStore.get(app).exists(recordingId)) }
+    }
+
+    @Test fun `delete all while a take runs closes the dialog and shows why nothing was deleted`() {
+        show { StudioState(phase = StudioPhase.PROCESSING) }
+        compose.onNodeWithText("Delete all notes").performClick()
+        confirm()
+        compose.waitUntilIdling { compose.onAllNodesWithText(compose.activity.getString(R.string.delete_note_busy)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(compose.activity.getString(R.string.delete_note_busy)).assertIsDisplayed()
+        assertTrue("the dialog stayed open", compose.onAllNodesWithText("Delete all notes?").fetchSemanticsNodes().isEmpty())
+        assertEquals(1, runBlocking { repo.entries() }.size)
+        assertTrue(VoiceRecordingStore.get(app).exists(recordingId))
+    }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Play build: HTTPS only (ADR-007 owner decisions). The Data safety form answers "encrypted in transit: Yes",
+  so the platform itself refuses cleartext, as a second line behind Distribution.requirePlainHttp and the
+  HTTPS-only client interceptor. The oss flavor keeps its own permissive copy.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

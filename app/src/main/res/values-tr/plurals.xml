@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="setup_steps_ready">
+        <item quantity="one">3 kurulum adımından %1$d tanesi tamamlandı</item>
+        <item quantity="other">3 kurulum adımından %1$d tanesi tamamlandı</item>
+    </plurals>
+    <plurals name="notes_match">
+        <item quantity="one">%1$d not eşleşiyor</item>
+        <item quantity="other">%1$d not eşleşiyor</item>
+    </plurals>
+    <plurals name="notes_week_count">
+        <item quantity="one">%1$d not</item>
+        <item quantity="other">%1$d not</item>
+    </plurals>
+    <plurals name="leftover_recordings">
+        <item quantity="one">Notu olmayan %1$d kayıt var</item>
+        <item quantity="other">Notu olmayan %1$d kayıt var</item>
+    </plurals>
+    <plurals name="leftover_confirm_title">
+        <item quantity="one">%1$d kayıt silinsin mi?</item>
+        <item quantity="other">%1$d kayıt silinsin mi?</item>
+    </plurals>
+    <plurals name="leftover_deleted_count">
+        <item quantity="one">Notu olmayan %1$d kayıt silindi.</item>
+        <item quantity="other">Notu olmayan %1$d kayıt silindi.</item>
+    </plurals>
+    <plurals name="share_sheet_title">
+        <item quantity="one">%1$d sesli notu yazıya dök</item>
+        <item quantity="other">%1$d sesli notu yazıya dök</item>
+    </plurals>
+    <plurals name="restore_incomplete">
+        <item quantity="one">%1$d kayıt geri yüklenemedi. Eklemek için yeniden geri yükleyin.</item>
+        <item quantity="other">%1$d kayıt geri yüklenemedi. Eklemek için yeniden geri yükleyin.</item>
+    </plurals>
+    <plurals name="insx_takes">
+        <item quantity="one">%1$d dikte</item>
+        <item quantity="other">%1$d dikte</item>
+    </plurals>
+    <plurals name="insx_days">
+        <item quantity="one">%1$d gün</item>
+        <item quantity="other">%1$d gün</item>
+    </plurals>
+    <plurals name="insx_active_days_count">
+        <item quantity="one">%1$d etkin gün</item>
+        <item quantity="other">%1$d etkin gün</item>
+    </plurals>
+    <plurals name="words_count">
+        <item quantity="one">%1$s sözcük</item>
+        <item quantity="other">%1$s sözcük</item>
+    </plurals>
+    <plurals name="prv_deleted_unused">
+        <item quantity="one">Kullanılmayan %1$d bağlantı silindi.</item>
+        <item quantity="other">Kullanılmayan %1$d bağlantı silindi.</item>
+    </plurals>
+    <plurals name="prv_connected_models">
+        <item quantity="one">Bağlandı · %1$d model bulundu. Her adım kendi modelini seçer.</item>
+        <item quantity="other">Bağlandı · %1$d model bulundu. Her adım kendi modelini seçer.</item>
+    </plurals>
+    <plurals name="insy_original_words">
+        <item quantity="one">%1$s özgün sözcük</item>
+        <item quantity="other">%1$s özgün sözcük</item>
+    </plurals>
+    <plurals name="insy_filters_applied">
+        <item quantity="one">Filtrelenmiş görünüm: %1$d filtre uygulandı, bu yüzden bu tüm geçmişiniz değil.</item>
+        <item quantity="other">Filtrelenmiş görünüm: %1$d filtre uygulandı, bu yüzden bu tüm geçmişiniz değil.</item>
+    </plurals>
+    <plurals name="insy_top_word">
+        <item quantity="one">En çok \"%1$s\" geçti, %2$d kez.</item>
+        <item quantity="other">En çok \"%1$s\" geçti, %2$d kez.</item>
+    </plurals>
+    <plurals name="insy_word_spoken">
+        <item quantity="one">%1$s, %2$d kez</item>
+        <item quantity="other">%1$s, %2$d kez</item>
+    </plurals>
+    <plurals name="insy_word_spoken_new">
+        <item quantity="one">%1$s, %2$d kez, bu dönemde yeni</item>
+        <item quantity="other">%1$s, %2$d kez, bu dönemde yeni</item>
+    </plurals>
+    <plurals name="insy_cleanup_ran">
+        <item quantity="one">Düzenleme %2$d notun %1$d tanesinde çalıştı ve %3$s kaldırdı.</item>
+        <item quantity="other">Düzenleme %2$d notun %1$d tanesinde çalıştı ve %3$s kaldırdı.</item>
+    </plurals>
+    <plurals name="l10n_bk_restore_title">
+        <item quantity="one">%1$d not geri yüklensin mi?</item>
+        <item quantity="other">%1$d not geri yüklensin mi?</item>
+    </plurals>
+    <plurals name="l10n_bk_versions_restored">
+        <item quantity="one">Notuyla birlikte en fazla %1$d önceki sürüm geri yüklenir.</item>
+        <item quantity="other">Notlarıyla birlikte en fazla %1$d önceki sürüm geri yüklenir.</item>
+    </plurals>
+    <plurals name="l10n_bk_includes_snippets">
+        <item quantity="one">%1$d metin parçacığı içerir. Aşağıdaki kutuyu işaretlerseniz bu telefondakilerle birleştirilir; çakışmada sizinkiler geçerli olur.</item>
+        <item quantity="other">%1$d metin parçacığı içerir. Aşağıdaki kutuyu işaretlerseniz bu telefondakilerle birleştirilir; çakışmada sizinkiler geçerli olur.</item>
+    </plurals>
+    <plurals name="l10n_bk_n_notes">
+        <item quantity="one">%1$d not</item>
+        <item quantity="other">%1$d not</item>
+    </plurals>
+    <plurals name="l10n_bk_n_recordings_size">
+        <item quantity="one">%1$d kayıt (%2$s)</item>
+        <item quantity="other">%1$d kayıt (%2$s)</item>
+    </plurals>
+    <plurals name="l10n_bk_recordings_left">
+        <item quantity="one">%1$d kayıt daha var. Wi-Fi üzerinden devam eder.</item>
+        <item quantity="other">%1$d kayıt daha var. Wi-Fi üzerinden devam eder.</item>
+    </plurals>
+    <plurals name="l10n_bk_skipped">
+        <item quantity="one">Hesaptaki %1$d yedek açılamadı ve listelenmiyor.</item>
+        <item quantity="other">Hesaptaki %1$d yedek açılamadı ve listelenmiyor.</item>
+    </plurals>
+    <plurals name="l10n_st_snippets_used">
+        <item quantity="one">%1$d parça kullanıldı</item>
+        <item quantity="other">%1$d parça kullanıldı</item>
+    </plurals>
+    <plurals name="l10n_st_recorded_seconds">
+        <item quantity="one">%1$d saniye kaydedildi</item>
+        <item quantity="other">%1$d saniye kaydedildi</item>
+    </plurals>
+    <plurals name="l10n_fin_b_calls">
+        <item quantity="one">%1$s çağrı</item>
+        <item quantity="other">%1$s çağrı</item>
+    </plurals>
+    <plurals name="l10n_fin_b_requests">
+        <item quantity="one">%1$d istek</item>
+        <item quantity="other">%1$d istek</item>
+    </plurals>
+    <plurals name="l10n_fin_c_notes_n">
+        <item quantity="one">%1$d not</item>
+        <item quantity="other">%1$d not</item>
+    </plurals>
+    <plurals name="l10n_fin_c_run_paused">
+        <item quantity="one">Duraklatıldı · %1$d not kaldı</item>
+        <item quantity="other">Duraklatıldı · %1$d not kaldı</item>
+    </plurals>
+    <plurals name="l10n_fin_c_too_short">
+        <item quantity="one">%1$d not, tema oluşturmak için çok kısa.</item>
+        <item quantity="other">%1$d not, tema oluşturmak için çok kısa.</item>
+    </plurals>
+    <plurals name="l10n_fin_c_lang_count">
+        <item quantity="one">%1$d dil</item>
+        <item quantity="other">%1$d dil</item>
+    </plurals>
+    <plurals name="lo_style_hidden_removed">
+        <item quantity="one">%1$d gizli karakter kaldırıldı</item>
+        <item quantity="other">%1$d gizli karakter kaldırıldı</item>
+    </plurals>
+    <plurals name="lo_snip_added">
+        <item quantity="one">%1$d parçacık eklendi</item>
+        <item quantity="other">%1$d parçacık eklendi</item>
+    </plurals>
+</resources>

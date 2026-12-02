@@ -1,0 +1,100 @@
+package dev.sudharsana.babbleflow.ui.components
+
+import android.graphics.Color
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+
+/**
+ * Makes a Compose dialog window a true edge to edge window. By default a dialog window is sized and inset by
+ * the system, so the navigation bar insets reach Compose as zero and the status bar area shows the dim.
+ * With this the window covers the whole screen and Compose receives the real system bar and keyboard insets.
+ *
+ * [dimAmount] is the backdrop dim (null keeps the dialog's own). [lightBarIcons] picks dark icons on light
+ * system bars (null leaves the icons alone). Never size anything here from a view listener.
+ */
+internal fun applyEdgeToEdgeWindow(window: Window, dimAmount: Float?, lightBarIcons: Boolean?) {
+    window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    WindowCompat.setDecorFitsSystemWindows(window, false)
+    // minSdk is 30, so the fit insets attributes always exist.
+    val attributes = window.attributes
+    attributes.fitInsetsTypes = 0
+    attributes.fitInsetsSides = 0
+    window.attributes = attributes
+    // Only deliver the keyboard as insets. An unspecified adjust mode lets Android pan the window while
+    // imePadding also moves the content, a double movement. Keep the state bits as they are.
+    window.setSoftInputMode(
+        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or (window.attributes.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE),
+    )
+    // Without this flag the system ignores the window's bar icon request, so a full screen dialog keeps the
+    // icon colour of the dim behind it (white on a light page).
+    window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+    if (dimAmount != null) window.setDimAmount(dimAmount)
+    @Suppress("DEPRECATION")
+    window.statusBarColor = Color.TRANSPARENT
+    @Suppress("DEPRECATION")
+    window.navigationBarColor = Color.TRANSPARENT
+    window.isNavigationBarContrastEnforced = false
+    if (lightBarIcons != null) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = lightBarIcons
+        controller.isAppearanceLightNavigationBars = lightBarIcons
+    }
+}
+
+/** Call inside a Compose `Dialog` content. Re-applies when the theme flips so the bar icons stay readable. */
+@Composable internal fun EdgeToEdgeDialogWindow(dimAmount: Float?, matchBarIcons: Boolean) {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    val lightBackground = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    if (window != null) SideEffect { applyEdgeToEdgeWindow(window, dimAmount, if (matchBarIcons) lightBackground else null) }
+}
+
+private tailrec fun Context.hostActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.hostActivity()
+    else -> null
+}
+
+/**
+ * Pads a dialog's bottom bar clear of the navigation bar. The dialog's own navigation bar inset is the first source.
+ * Some phones (a Samsung with three button navigation) hand a dialog window zero there while the window still reaches
+ * under the buttons, so the bar is also padded by the host activity's navigation bar height, which does not change with
+ * the keyboard. The larger of the two wins, so a correct dialog is never padded twice, and the keyboard (which covers
+ * the navigation bar) removes the padding through [WindowInsets.ime]. If both sources are wrong the bar only gains a gap.
+ */
+@Composable internal fun Modifier.dialogNavigationBarsPadding(): Modifier = windowInsetsPadding(dialogNavigationBarsInsets())
+
+/** The insets behind [dialogNavigationBarsPadding]: the dialog's navigation bar inset or the host's, whichever is larger. */
+@Composable internal fun dialogNavigationBarsInsets(): WindowInsets {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val host = remember(context, configuration) {
+        val bottom = context.hostActivity()?.window?.decorView
+            ?.let { ViewCompat.getRootWindowInsets(it)?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())?.bottom }
+            ?: 0
+        WindowInsets(bottom = bottom)
+    }
+    return WindowInsets.navigationBars.union(host.exclude(WindowInsets.ime))
+}

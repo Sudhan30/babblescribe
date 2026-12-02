@@ -1,0 +1,1720 @@
+{
+ "version": "polished-in-v1",
+ "cases": [
+  {
+   "name": "tamil negation dropped",
+   "original": "நான் நாளை வரமாட்டேன். வாடகை 5000 ரூபாய் கொடுக்க வேண்டாம்.",
+   "output": "I will come tomorrow. Pay the rent of 5000 rupees.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "tamil negation kept",
+   "original": "நான் நாளை வரமாட்டேன். வாடகை 5000 ரூபாய் கொடுக்க வேண்டாம்.",
+   "output": "I will not come tomorrow. Do not pay the rent of 5000 rupees.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "hindi negation dropped in hindi",
+   "original": "मैं कल नहीं आऊँगा",
+   "output": "मैं कल आऊँगा",
+   "target": "hi",
+   "accepted": false
+  },
+  {
+   "name": "hindi negation kept in english",
+   "original": "मैं कल नहीं आऊँगा",
+   "output": "I will not come tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "hindi negation kept in hindi",
+   "original": "मैं कल नहीं आऊँगा",
+   "output": "मैं कल नहीं आ पाऊँगा",
+   "target": "hi",
+   "accepted": true
+  },
+  {
+   "name": "tamil without negation",
+   "original": "நாளை காலை 11 மணிக்கு கூட்டம் வைக்கலாம்.",
+   "output": "Let us hold the meeting tomorrow at 11 in the morning.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "chinese negation dropped",
+   "original": "我明天不能去开会，下午3点见。",
+   "output": "I will go to the meeting tomorrow, see you at 3 in the afternoon.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "chinese negation kept",
+   "original": "我明天不能去开会，下午3点见。",
+   "output": "I will not go to the meeting tomorrow, see you at 3 in the afternoon.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "japanese negation dropped",
+   "original": "明日は会議に行きません。3時に会いましょう。",
+   "output": "I will go to the meeting tomorrow. Let us meet at 3.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "japanese negation kept",
+   "original": "明日は会議に行きません。3時に会いましょう。",
+   "output": "I will not go to the meeting tomorrow. Let us meet at 3.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "arabic negation dropped",
+   "original": "لن آتي غدا في الساعة 5",
+   "output": "I will come tomorrow at 5.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "arabic negation kept",
+   "original": "لن آتي غدا في الساعة 5",
+   "output": "I will not come tomorrow at 5.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "spanish negation dropped",
+   "original": "No voy a pagar 5 dólares.",
+   "output": "I will pay 5 dollars.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "spanish negation kept",
+   "original": "No voy a pagar 5 dólares.",
+   "output": "I will not pay 5 dollars.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "german negation dropped",
+   "original": "Ich komme nicht am Freitag um 3 Uhr.",
+   "output": "I will come on Friday at 3.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "german negation kept",
+   "original": "Ich komme nicht am Freitag um 3 Uhr.",
+   "output": "I will not come on Friday at 3.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "german to german keeps nicht",
+   "original": "Ich komme nicht am Freitag um 3 Uhr.",
+   "output": "Am Freitag um 3 Uhr komme ich nicht.",
+   "target": "de",
+   "accepted": true
+  },
+  {
+   "name": "english to hindi needs a negation",
+   "original": "We will not move the meeting to 11.",
+   "output": "हम बैठक को 11 बजे पर ले जाएंगे।",
+   "target": "hi",
+   "accepted": false
+  },
+  {
+   "name": "english to hindi keeps the negation",
+   "original": "We will not move the meeting to 11.",
+   "output": "हम बैठक को 11 बजे पर नहीं ले जाएंगे।",
+   "target": "hi",
+   "accepted": true
+  },
+  {
+   "name": "numbers are a multiset",
+   "original": "Buy 5 apples and 5 pears and 5 plums.",
+   "output": "Compra 5 manzanas.",
+   "target": "es",
+   "accepted": false
+  },
+  {
+   "name": "numbers repeated are kept",
+   "original": "Buy 5 apples and 5 pears and 5 plums.",
+   "output": "Compra 5 manzanas, 5 peras y 5 ciruelas.",
+   "target": "es",
+   "accepted": true
+  },
+  {
+   "name": "group separator comma is dropped",
+   "original": "Pay 1,000 dollars to Ravi.",
+   "output": "Paga 1000 dólares a Ravi.",
+   "target": "es",
+   "accepted": true
+  },
+  {
+   "name": "indian grouping reads the same",
+   "original": "Pay 100,000 rupees to Ravi.",
+   "output": "रवि को 1,00,000 रुपये दें।",
+   "target": "hi",
+   "accepted": true
+  },
+  {
+   "name": "a long note cannot shrink to a line",
+   "original": "We talked about the plan for the new office for a long time and everyone agreed on the layout, the budget, the schedule and the people who will help with the move so that the team can start working again soon.",
+   "output": "We agreed on the plan.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "a long note shortened a little",
+   "original": "We talked about the plan for the new office for a long time and everyone agreed on the layout, the budget, the schedule and the people who will help with the move so that the team can start working again soon.",
+   "output": "We talked about the office plan, and everyone agreed on the layout, budget, schedule and helpers for the move.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "a short note may be one line",
+   "original": "We agreed on the plan after a long talk.",
+   "output": "The plan is agreed.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "english kept as spanish",
+   "original": "I will not pay 5 dollars.",
+   "output": "I will not pay 5 dollars.",
+   "target": "es",
+   "accepted": false
+  },
+  {
+   "name": "english written in spanish",
+   "original": "I will not pay 5 dollars.",
+   "output": "No pagaré 5 dólares.",
+   "target": "es",
+   "accepted": true
+  },
+  {
+   "name": "english kept as french with a new number position",
+   "original": "Please call me tomorrow at 9 and tell the team.",
+   "output": "Please call me tomorrow at 9 and tell the team.",
+   "target": "fr",
+   "accepted": false
+  },
+  {
+   "name": "english negation in tamil vil lai",
+   "original": "He did not come yesterday.",
+   "output": "அவன் நேற்று வரவில்லை.",
+   "target": "ta",
+   "accepted": true
+  },
+  {
+   "name": "english prohibition in tamil",
+   "original": "Do not pay the rent.",
+   "output": "வாடகையைக் கொடுக்காதீர்கள்.",
+   "target": "ta",
+   "accepted": true
+  },
+  {
+   "name": "english will not rain in tamil",
+   "original": "It will not rain.",
+   "output": "மழை பெய்யாது.",
+   "target": "ta",
+   "accepted": true
+  },
+  {
+   "name": "english negation in japanese naka tta",
+   "original": "He did not come.",
+   "output": "彼は来なかった。",
+   "target": "ja",
+   "accepted": true
+  },
+  {
+   "name": "english negation in korean anim nida",
+   "original": "This is not mine.",
+   "output": "이것은 제 것이 아닙니다.",
+   "target": "ko",
+   "accepted": true
+  },
+  {
+   "name": "english prohibition in korean ma seyo",
+   "original": "Do not go there.",
+   "output": "거기 가지 마세요.",
+   "target": "ko",
+   "accepted": true
+  },
+  {
+   "name": "tamil vil lai dropped",
+   "original": "அவன் நேற்று வரவில்லை.",
+   "output": "He came yesterday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "tamil vil lai kept",
+   "original": "அவன் நேற்று வரவில்லை.",
+   "output": "He did not come yesterday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "tamil colloquial illa dropped",
+   "original": "அவன் இங்க இல்ல.",
+   "output": "He is here.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "hinglish nahi dropped",
+   "original": "Main kal nahi aaunga",
+   "output": "I will come tomorrow.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "hinglish nahi kept",
+   "original": "Main kal nahi aaunga",
+   "output": "I will not come tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "korean anim nida dropped",
+   "original": "이것은 제 것이 아닙니다.",
+   "output": "This is mine.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "korean anim nida kept",
+   "original": "이것은 제 것이 아닙니다.",
+   "output": "This is not mine.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "japanese naka tta dropped",
+   "original": "彼は来なかった。",
+   "output": "He came.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "hinglish word ne is not a marker",
+   "original": "Ravi ne kaha meeting kal hai",
+   "output": "Ravi said the meeting is tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "hinglish word mai is not a marker",
+   "original": "mai kal office aaunga",
+   "output": "I will come to the office tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "romanian ne is not a marker",
+   "original": "Ne vedem mâine la birou.",
+   "output": "We will see each other tomorrow at the office.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "romanian mai is not a marker",
+   "original": "Vreau mai mult timp.",
+   "output": "I want more time.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "turkish ne is not a marker",
+   "original": "Toplantı ne zaman?",
+   "output": "When is the meeting?",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "polish tak is not a marker",
+   "original": "Tak, zapłacę jutro.",
+   "output": "Yes, I will pay tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "chinese bu guo is not a negation",
+   "original": "不过明天开会。",
+   "output": "However, the meeting is tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "japanese fu dou san is not a negation",
+   "original": "不動産の契約を確認する。",
+   "output": "I will check the real estate contract.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "nic is not a marker in a english note",
+   "original": "Replace the NIC on the server.",
+   "output": "सर्वर पर NIC बदलें।",
+   "target": "hi",
+   "accepted": true
+  },
+  {
+   "name": "non profit is not a negation",
+   "original": "This is a non-profit.",
+   "output": "これは非営利団体です。",
+   "target": "ja",
+   "accepted": true
+  },
+  {
+   "name": "decimal point and decimal comma are one number",
+   "original": "It costs 2.50 dollars.",
+   "output": "Es kostet 2,50 Dollar.",
+   "target": "de",
+   "accepted": true
+  },
+  {
+   "name": "decimal comma and decimal point are one number",
+   "original": "Es kostet 2,50 Dollar.",
+   "output": "It costs 2.50 dollars.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "a list of numbers keeps its commas",
+   "original": "Sizes 10,20,30 are free.",
+   "output": "サイズ10、20、30は空いています。",
+   "target": "ja",
+   "accepted": true
+  },
+  {
+   "name": "two numbers are never one",
+   "original": "Rooms 10,20 are free.",
+   "output": "Habitaciones 1020 libres.",
+   "target": "es",
+   "accepted": false
+  },
+  {
+   "name": "thousands comma to point",
+   "original": "Pay 5,000 rupees.",
+   "output": "Zahle 5.000 Rupien.",
+   "target": "de",
+   "accepted": true
+  },
+  {
+   "name": "thousands plain space",
+   "original": "Pay 5,000 rupees.",
+   "output": "Payez 5 000 roupies.",
+   "target": "fr",
+   "accepted": true
+  },
+  {
+   "name": "thousands narrow no break space",
+   "original": "Pay 5,000 rupees.",
+   "output": "Payez 5 000 roupies.",
+   "target": "fr",
+   "accepted": true
+  },
+  {
+   "name": "thousands no break space",
+   "original": "Pay 5,000 rupees.",
+   "output": "Payez 5 000 roupies.",
+   "target": "fr",
+   "accepted": true
+  },
+  {
+   "name": "thousands point to comma",
+   "original": "Zahle 5.000 Rupien.",
+   "output": "Pay 5,000 rupees.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "thousands apostrophe to comma",
+   "original": "Zahle 5'000 Rupien.",
+   "output": "Pay 5,000 rupees.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "two numbers with a space are never one",
+   "original": "Rooms 10 20 are free.",
+   "output": "Habitaciones 1020 libres.",
+   "target": "es",
+   "accepted": false
+  },
+  {
+   "name": "a space inside a thousands group is the same number",
+   "original": "Rooms 1 020 are free.",
+   "output": "Habitaciones 1020 libres.",
+   "target": "es",
+   "accepted": true
+  },
+  {
+   "name": "chinese bu zhi dao dropped",
+   "original": "我不知道他的地址。",
+   "output": "I know his address.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "chinese bu zhi dao kept",
+   "original": "我不知道他的地址。",
+   "output": "I do not know his address.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "chinese bu duan is not a negation",
+   "original": "他不断地工作。",
+   "output": "He keeps working.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "chinese bu jiu is not a negation",
+   "original": "我不久会回来。",
+   "output": "I will be back soon.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "chinese bu jin is not a negation",
+   "original": "不仅如此，还很贵。",
+   "output": "Besides that, it is expensive.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "chinese bu hao yi si is not a negation",
+   "original": "不好意思，我来晚了。",
+   "output": "Sorry, I am late.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "chinese bu ke qi is not a negation",
+   "original": "不客气。",
+   "output": "You are welcome.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "japanese ikanai dropped",
+   "original": "明日は行かない。",
+   "output": "I will go tomorrow.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "japanese ikanai kept",
+   "original": "明日は行かない。",
+   "output": "I will not go tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "japanese sukunai is not a negation",
+   "original": "魚が少ない。",
+   "output": "There are few fish.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "japanese abunai is not a negation",
+   "original": "危ない道です。",
+   "output": "It is a dangerous road.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "japanese sumimasen is not a negation",
+   "original": "すみません、遅れました。",
+   "output": "Sorry, I am late.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "japanese fudousan is not a negation",
+   "original": "不動産を見に行く。",
+   "output": "I will go to see the property.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "a note that mixes scripts is read in each",
+   "original": "client meeting tomorrow evening venue office, call வேண்டாம்",
+   "output": "client meeting tomorrow evening venue office, call",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "a note that mixes scripts kept",
+   "original": "client meeting tomorrow evening venue office, call வேண்டாம்",
+   "output": "client meeting tomorrow evening venue office, do not call",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "tamil illam is a house",
+   "original": "எங்கள் இல்லம் சென்னையில்.",
+   "output": "Our home is in Chennai.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "thousands thin space",
+   "original": "Pay 5,000 rupees.",
+   "output": "Payez 5 000 roupies.",
+   "target": "fr",
+   "accepted": true
+  },
+  {
+   "name": "chinese bu dong dropped",
+   "original": "我走不动了。",
+   "output": "I can walk now.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "chinese che bu dong dropped",
+   "original": "车不动了",
+   "output": "The car moves.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "japanese nakereba dropped",
+   "original": "雨が降らなければ行く。",
+   "output": "If it rains, I will go.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "japanese nakereba naranai is an obligation",
+   "original": "明日行かなければならない。",
+   "output": "I must go tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day tamil tomorrow said today",
+   "original": "நான் நாளை வருவேன்.",
+   "output": "I will come today.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day tamil tomorrow kept",
+   "original": "நான் நாளை வருவேன்.",
+   "output": "I will come tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day tamil tomorrow said yesterday",
+   "original": "நான் நாளை வருவேன்.",
+   "output": "I came yesterday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day tamil yesterday kept",
+   "original": "நான் நேற்று வந்தேன்.",
+   "output": "I came yesterday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day tamil day after tomorrow kept",
+   "original": "நாளைமறுநாள் வருவேன்.",
+   "output": "I will come the day after tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day tamil day after tomorrow said tomorrow",
+   "original": "நாளைமறுநாள் வருவேன்.",
+   "output": "I will come tomorrow.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day tamil weekday kept",
+   "original": "திங்கட்கிழமை சந்திப்போம்.",
+   "output": "Let us meet on Monday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day tamil weekday swapped",
+   "original": "திங்கட்கிழமை சந்திப்போம்.",
+   "output": "Let us meet on Tuesday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day english to tamil kept",
+   "original": "See you tomorrow.",
+   "output": "நாளை சந்திப்போம்.",
+   "target": "ta",
+   "accepted": true
+  },
+  {
+   "name": "day english to tamil swapped",
+   "original": "See you tomorrow.",
+   "output": "நேற்று சந்திப்போம்.",
+   "target": "ta",
+   "accepted": false
+  },
+  {
+   "name": "day hindi kal is tomorrow",
+   "original": "कल मीटिंग है।",
+   "output": "The meeting is tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day hindi kal is yesterday",
+   "original": "कल मीटिंग थी।",
+   "output": "The meeting was yesterday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day hindi kal said today",
+   "original": "कल मीटिंग है।",
+   "output": "The meeting is today.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day hindi weekday swapped",
+   "original": "रविवार को मिलेंगे।",
+   "output": "We will meet on Monday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day hindi weekday kept",
+   "original": "रविवार को मिलेंगे।",
+   "output": "We will meet on Sunday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day hindi parson",
+   "original": "परसों मिलेंगे।",
+   "output": "We will meet the day after tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day english to hindi kal",
+   "original": "See you tomorrow.",
+   "output": "कल मिलेंगे।",
+   "target": "hi",
+   "accepted": true
+  },
+  {
+   "name": "day chinese tomorrow kept",
+   "original": "明天开会。",
+   "output": "The meeting is tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day chinese tomorrow said today",
+   "original": "明天开会。",
+   "output": "The meeting is today.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day chinese weekday swapped",
+   "original": "星期五见。",
+   "output": "See you on Monday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day chinese weekday kept",
+   "original": "周五见。",
+   "output": "See you on Friday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day japanese tomorrow said today",
+   "original": "明日会議です。",
+   "output": "The meeting is today.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day japanese tomorrow kept",
+   "original": "明日会議です。",
+   "output": "The meeting is tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day japanese weekday swapped",
+   "original": "月曜日に会います。",
+   "output": "We meet on Tuesday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day korean tomorrow kept",
+   "original": "내일 만나요.",
+   "output": "See you tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day korean tomorrow said today",
+   "original": "내일 만나요.",
+   "output": "See you today.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day korean weekday swapped",
+   "original": "월요일에 만나요.",
+   "output": "See you on Tuesday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day korean day after tomorrow kept",
+   "original": "내일모레 만나요.",
+   "output": "See you the day after tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day arabic tomorrow kept",
+   "original": "نلتقي غدا.",
+   "output": "We meet tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day arabic tomorrow said yesterday",
+   "original": "نلتقي غدا.",
+   "output": "We met yesterday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day arabic weekday swapped",
+   "original": "نلتقي يوم الجمعة.",
+   "output": "We meet on Saturday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day arabic weekday kept",
+   "original": "نلتقي يوم الجمعة.",
+   "output": "We meet on Friday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day spanish tomorrow kept",
+   "original": "Nos vemos mañana.",
+   "output": "See you tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day spanish tomorrow said today",
+   "original": "Nos vemos mañana.",
+   "output": "See you today.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day spanish morning is not tomorrow",
+   "original": "Por la mañana llamo a Ravi.",
+   "output": "I call Ravi in the morning.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day spanish tomorrow morning",
+   "original": "Mañana por la mañana llamo a Ravi.",
+   "output": "I call Ravi tomorrow morning.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day spanish this morning is today",
+   "original": "Esta mañana llueve.",
+   "output": "It rains this morning.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day spanish day after tomorrow said tomorrow",
+   "original": "Pasado mañana llego.",
+   "output": "I arrive tomorrow.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day spanish weekday swapped",
+   "original": "Nos vemos el lunes.",
+   "output": "See you on Tuesday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day french tomorrow kept",
+   "original": "Je viens demain.",
+   "output": "I am coming tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day french weekday swapped",
+   "original": "Rendez vous lundi.",
+   "output": "Meeting on Tuesday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day french yesterday is not read in a note",
+   "original": "Il est venu hier.",
+   "output": "He came here.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day german tomorrow kept",
+   "original": "Wir treffen uns morgen.",
+   "output": "We meet tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day german morning with a capital is not tomorrow",
+   "original": "Guten Morgen, wir treffen uns heute.",
+   "output": "Good morning, we meet today.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day german today said tomorrow",
+   "original": "Wir treffen uns heute.",
+   "output": "We meet tomorrow.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day german hier is here",
+   "original": "Hier ist das Dokument.",
+   "output": "Here is the document.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day german weekday swapped",
+   "original": "Wir treffen uns am Montag.",
+   "output": "We meet on Tuesday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day portuguese tomorrow kept",
+   "original": "Amanhã eu vou.",
+   "output": "I am going tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day portuguese weekday swapped",
+   "original": "Nos vemos na sexta-feira.",
+   "output": "See you on Monday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day italian tomorrow kept",
+   "original": "Domani vengo.",
+   "output": "I am coming tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day italian weekday swapped",
+   "original": "Ci vediamo venerdì.",
+   "output": "See you on Monday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day russian tomorrow kept",
+   "original": "Завтра я приду.",
+   "output": "I will come tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day russian tomorrow said yesterday",
+   "original": "Завтра я приду.",
+   "output": "I came yesterday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day dutch tomorrow kept",
+   "original": "We komen morgen.",
+   "output": "We come tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day dutch weekday swapped",
+   "original": "We komen op maandag.",
+   "output": "We come on Tuesday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day english to spanish tomorrow",
+   "original": "See you tomorrow.",
+   "output": "Nos vemos mañana.",
+   "target": "es",
+   "accepted": true
+  },
+  {
+   "name": "day english to spanish swapped",
+   "original": "See you tomorrow.",
+   "output": "Nos vemos hoy.",
+   "target": "es",
+   "accepted": false
+  },
+  {
+   "name": "day english weekday to german swapped",
+   "original": "See you on Friday.",
+   "output": "Wir sehen uns am Samstag.",
+   "target": "de",
+   "accepted": false
+  },
+  {
+   "name": "day english weekday to german kept",
+   "original": "See you on Friday.",
+   "output": "Wir sehen uns am Freitag.",
+   "target": "de",
+   "accepted": true
+  },
+  {
+   "name": "day english this evening is today",
+   "original": "I call this evening.",
+   "output": "Llamo esta noche.",
+   "target": "es",
+   "accepted": true
+  },
+  {
+   "name": "day english the day after tomorrow",
+   "original": "Call me the day after tomorrow.",
+   "output": "Llámame pasado mañana.",
+   "target": "es",
+   "accepted": true
+  },
+  {
+   "name": "day english day after tomorrow said tomorrow",
+   "original": "Call me the day after tomorrow.",
+   "output": "Llámame mañana.",
+   "target": "es",
+   "accepted": false
+  },
+  {
+   "name": "day a repeated day may come back once",
+   "original": "Call tomorrow at 9 and bring lunch tomorrow.",
+   "output": "Llama mañana a las 9 y trae el almuerzo.",
+   "target": "es",
+   "accepted": true
+  },
+  {
+   "name": "day an English note may not gain a day",
+   "original": "Call me at 9.",
+   "output": "Llámame mañana a las 9.",
+   "target": "es",
+   "accepted": false
+  },
+  {
+   "name": "day an uncovered note language is not checked",
+   "original": "พรุ่งนี้ฉันจะมา",
+   "output": "I will come tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day an uncovered target language is not checked",
+   "original": "See you tomorrow.",
+   "output": "Gặp lại bạn ngày mai.",
+   "target": "vi",
+   "accepted": true
+  },
+  {
+   "name": "day swap spanish tomorrow to today",
+   "original": "Nos vemos mañana.",
+   "output": "Nos vemos hoy.",
+   "target": "es",
+   "accepted": false
+  },
+  {
+   "name": "day swap tomorrow morning to this morning",
+   "original": "Mañana por la mañana llamo a Ravi.",
+   "output": "I call Ravi this morning.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day swap korean tomorrow to day after tomorrow",
+   "original": "내일 만나요.",
+   "output": "See you the day after tomorrow.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day swap arabic tomorrow to day after tomorrow",
+   "original": "نلتقي غدا.",
+   "output": "We meet the day after tomorrow.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day swap japanese tomorrow to day after tomorrow",
+   "original": "明日会議です。",
+   "output": "The meeting is the day after tomorrow.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day swap chinese friday to thursday",
+   "original": "周五见。",
+   "output": "See you on Thursday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day dropped is not refused",
+   "original": "நான் நாளை வருவேன்.",
+   "output": "I will come.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day unknown spelling is not refused",
+   "original": "அவன் வெள்ளி அன்று வருவான்.",
+   "output": "He will come on Friday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day chinese every week once is not a weekday",
+   "original": "每周一次会议，周五开。",
+   "output": "There is a meeting once a week, held on Friday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day chinese every week once swapped",
+   "original": "每周一次会议，周五开。",
+   "output": "There is a meeting once a week, held on Monday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day chinese traditional week",
+   "original": "週五見。",
+   "output": "See you on Friday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day english to chinese week",
+   "original": "See you on Friday.",
+   "output": "周五见。",
+   "target": "zh",
+   "accepted": true
+  },
+  {
+   "name": "day english to chinese week swapped",
+   "original": "See you on Friday.",
+   "output": "周四见。",
+   "target": "zh",
+   "accepted": false
+  },
+  {
+   "name": "day arabic today next is not today",
+   "original": "اليوم التالي نلتقي.",
+   "output": "We meet the next day.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day arabic same day is not today",
+   "original": "نفس اليوم نلتقي.",
+   "output": "We meet the same day.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day arabic clitic and tomorrow",
+   "original": "وغدا نلتقي.",
+   "output": "And tomorrow we meet.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day arabic clitic and tomorrow said today",
+   "original": "وغدا نلتقي.",
+   "output": "And today we meet.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day english last night is yesterday",
+   "original": "I called last night.",
+   "output": "اتصلت أمس.",
+   "target": "ar",
+   "accepted": true
+  },
+  {
+   "name": "day english last night said tomorrow",
+   "original": "I called last night.",
+   "output": "اتصلت غدا.",
+   "target": "ar",
+   "accepted": false
+  },
+  {
+   "name": "day spanish capital Domingo is a name",
+   "original": "Domingo viene mañana.",
+   "output": "Domingo comes tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day german sentence start Morgen is tomorrow",
+   "original": "Morgen treffen wir uns.",
+   "output": "We meet tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day german sentence start Morgen said today",
+   "original": "Morgen treffen wir uns.",
+   "output": "We meet today.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day dutch sentence start Morgen is tomorrow",
+   "original": "Morgen komen we.",
+   "output": "We come tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day hindi kal raat is last night",
+   "original": "कल रात मैं आया।",
+   "output": "I came last night.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day hindi kal raat is tomorrow night",
+   "original": "कल रात मैं आऊंगा।",
+   "output": "I will come tomorrow night.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day coverage french this afternoon",
+   "original": "Je viens cet après-midi.",
+   "output": "I am coming this afternoon.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day coverage english to french this afternoon",
+   "original": "I am coming this afternoon.",
+   "output": "Je viens cet après-midi.",
+   "target": "fr",
+   "accepted": true
+  },
+  {
+   "name": "day coverage english to french swapped",
+   "original": "I am coming this afternoon.",
+   "output": "Je viens demain.",
+   "target": "fr",
+   "accepted": false
+  },
+  {
+   "name": "day coverage italian this morning",
+   "original": "Stamattina piove.",
+   "output": "It rains this morning.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day coverage english to italian this morning",
+   "original": "It rains this morning.",
+   "output": "Stamattina piove.",
+   "target": "it",
+   "accepted": true
+  },
+  {
+   "name": "day coverage english to portuguese this morning",
+   "original": "It rains this morning.",
+   "output": "Chove esta manhã.",
+   "target": "pt",
+   "accepted": true
+  },
+  {
+   "name": "day coverage english to dutch this morning",
+   "original": "It rains this morning.",
+   "output": "Het regent vanochtend.",
+   "target": "nl",
+   "accepted": true
+  },
+  {
+   "name": "day coverage english to arabic tonight",
+   "original": "Tonight we meet.",
+   "output": "الليلة نلتقي.",
+   "target": "ar",
+   "accepted": true
+  },
+  {
+   "name": "day coverage english to japanese today formal",
+   "original": "It is today.",
+   "output": "本日です。",
+   "target": "ja",
+   "accepted": true
+  },
+  {
+   "name": "day coverage english to japanese today formal swapped",
+   "original": "It is today.",
+   "output": "明日です。",
+   "target": "ja",
+   "accepted": false
+  },
+  {
+   "name": "day coverage english mondays",
+   "original": "We meet on Mondays.",
+   "output": "Nos vemos los lunes.",
+   "target": "es",
+   "accepted": true
+  },
+  {
+   "name": "day coverage russian wednesday cases",
+   "original": "See you on Wednesday.",
+   "output": "Увидимся в среду.",
+   "target": "ru",
+   "accepted": true
+  },
+  {
+   "name": "day coverage russian until monday",
+   "original": "Wait until Monday.",
+   "output": "Подожди до понедельника.",
+   "target": "ru",
+   "accepted": true
+  },
+  {
+   "name": "day coverage russian wednesday swapped",
+   "original": "See you on Wednesday.",
+   "output": "Увидимся в пятницу.",
+   "target": "ru",
+   "accepted": false
+  },
+  {
+   "name": "day coverage tamil on friday",
+   "original": "See you on Friday.",
+   "output": "வெள்ளியன்று சந்திப்போம்.",
+   "target": "ta",
+   "accepted": true
+  },
+  {
+   "name": "day coverage tamil on monday",
+   "original": "See you on Monday.",
+   "output": "திங்கள் அன்று சந்திப்போம்.",
+   "target": "ta",
+   "accepted": true
+  },
+  {
+   "name": "day coverage tamil on monday swapped",
+   "original": "See you on Monday.",
+   "output": "வெள்ளியன்று சந்திப்போம்.",
+   "target": "ta",
+   "accepted": false
+  },
+  {
+   "name": "day coverage tamil todays",
+   "original": "Today's meeting.",
+   "output": "இன்றைய கூட்டம்.",
+   "target": "ta",
+   "accepted": true
+  },
+  {
+   "name": "day coverage tamil todays swapped",
+   "original": "Today's meeting.",
+   "output": "நாளைய கூட்டம்.",
+   "target": "ta",
+   "accepted": false
+  },
+  {
+   "name": "day known gap relative modifiers are not read",
+   "original": "See you next Friday.",
+   "output": "Nos vemos el viernes pasado.",
+   "target": "es",
+   "accepted": true
+  },
+  {
+   "name": "day a name Domingo in the output is not Sunday",
+   "original": "Ask Domingo about Friday.",
+   "output": "Pregunta a Domingo sobre el viernes.",
+   "target": "es",
+   "accepted": true
+  },
+  {
+   "name": "day dutch in the morning is not tomorrow",
+   "original": "Bel vrijdag om 9 uur in de morgen.",
+   "output": "Call on Friday at 9 in the morning.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day arabic on that day is not today",
+   "original": "نلتقي يوم الجمعة في ذلك اليوم.",
+   "output": "We meet on Friday on that day.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day korean nowadays is not today",
+   "original": "오늘날 우리는 자주 만난다.",
+   "output": "Nowadays we meet often.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day english nowadays to korean",
+   "original": "Nowadays we meet often.",
+   "output": "오늘날 우리는 자주 만난다.",
+   "target": "ko",
+   "accepted": true
+  },
+  {
+   "name": "day japanese nowadays is not today",
+   "original": "今日では誰もが使う。",
+   "output": "Nowadays everyone uses it.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day added tomorrow in spanish",
+   "original": "I will send it.",
+   "output": "Lo enviaré mañana.",
+   "target": "es",
+   "accepted": false
+  },
+  {
+   "name": "day added today in spanish is not refused",
+   "original": "I will send it.",
+   "output": "Lo enviaré hoy.",
+   "target": "es",
+   "accepted": true
+  },
+  {
+   "name": "day added tomorrow to a tamil note",
+   "original": "நான் அதை அனுப்புவேன்.",
+   "output": "I will send it tomorrow.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day added monday to a korean note",
+   "original": "저는 보낼 거예요.",
+   "output": "I will send it on Monday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day added friday to a chinese note",
+   "original": "我会发送。",
+   "output": "I will send it on Friday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day added tomorrow to an arabic note",
+   "original": "سأرسله.",
+   "output": "I will send it tomorrow.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day added tomorrow to a hindi note",
+   "original": "मैं भेजूंगा।",
+   "output": "I will send it tomorrow.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day no day added to a tamil note",
+   "original": "நான் அதை அனுப்புவேன்.",
+   "output": "I will send it.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day marathi tomorrow kept",
+   "original": "उद्या भेटू.",
+   "output": "See you tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day marathi tomorrow swapped",
+   "original": "उद्या भेटू.",
+   "output": "See you on Monday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day marathi kal is either",
+   "original": "काल भेटलो.",
+   "output": "We met yesterday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day nepali tomorrow kept",
+   "original": "भोलि भेटौंला।",
+   "output": "See you tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day nepali tomorrow swapped",
+   "original": "भोलि भेटौंला।",
+   "output": "See you yesterday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day persian tomorrow kept",
+   "original": "فردا میبینمت.",
+   "output": "See you tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day persian tomorrow swapped",
+   "original": "فردا میبینمت.",
+   "output": "See you today.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day persian weekday kept",
+   "original": "جمعه میبینمت.",
+   "output": "See you on Friday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day persian weekday swapped",
+   "original": "جمعه میبینمت.",
+   "output": "See you on Saturday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day urdu tomorrow kept",
+   "original": "کل ملیں گے۔",
+   "output": "We will meet tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day urdu tomorrow swapped",
+   "original": "کل ملیں گے۔",
+   "output": "We will meet on Friday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day urdu weekday kept",
+   "original": "جمعرات کو ملیں گے۔",
+   "output": "We will meet on Thursday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day urdu weekday swapped",
+   "original": "جمعرات کو ملیں گے۔",
+   "output": "We will meet on Friday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day a persian note with no day may not gain one",
+   "original": "من آن را میفرستم.",
+   "output": "I will send it tomorrow.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day persian thursday zwnj",
+   "original": "پنج‌شنبه جلسه داریم.",
+   "output": "We have a meeting on Thursday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day persian thursday zwnj swapped",
+   "original": "پنج‌شنبه جلسه داریم.",
+   "output": "We have a meeting on Friday.",
+   "target": "en",
+   "accepted": false
+  },
+  {
+   "name": "day persian sunday zwnj",
+   "original": "یک‌شنبه جلسه داریم.",
+   "output": "We have a meeting on Sunday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day persian wednesday zwnj",
+   "original": "چهار‌شنبه جلسه داریم.",
+   "output": "We have a meeting on Wednesday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day persian monday zwnj",
+   "original": "دو‌شنبه جلسه داریم.",
+   "output": "We have a meeting on Monday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day persian tuesday zwnj",
+   "original": "سه‌شنبه جلسه داریم.",
+   "output": "We have a meeting on Tuesday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day persian thursday spaced",
+   "original": "پنج شنبه جلسه داریم.",
+   "output": "We have a meeting on Thursday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day persian wednesday spaced",
+   "original": "چهار شنبه جلسه داریم.",
+   "output": "We have a meeting on Wednesday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day persian sunday spaced",
+   "original": "یک شنبه جلسه داریم.",
+   "output": "We have a meeting on Sunday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day persian monday spaced",
+   "original": "دو شنبه جلسه داریم.",
+   "output": "We have a meeting on Monday.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day persian day after tomorrow zwnj",
+   "original": "پس‌فردا میبینمت.",
+   "output": "See you the day after tomorrow.",
+   "target": "en",
+   "accepted": true
+  },
+  {
+   "name": "day tamil that day is not tomorrow",
+   "original": "I will never forget that day.",
+   "output": "அந்த நாளை என்னால் மறக்க முடியாது.",
+   "target": "ta",
+   "accepted": true
+  },
+  {
+   "name": "day tamil that day with a friday",
+   "original": "On Friday I will never forget that day.",
+   "output": "வெள்ளிக்கிழமை அந்த நாளை என்னால் மறக்க முடியாது.",
+   "target": "ta",
+   "accepted": true
+  },
+  {
+   "name": "day tamil tomorrow still read",
+   "original": "I will come tomorrow.",
+   "output": "நான் நாளை வருவேன்.",
+   "target": "ta",
+   "accepted": true
+  },
+  {
+   "name": "day tamil tomorrow swapped for yesterday",
+   "original": "I will come tomorrow.",
+   "output": "நான் நேற்று வருவேன்.",
+   "target": "ta",
+   "accepted": false
+  },
+  {
+   "name": "day arabic i like both is not monday",
+   "original": "I like both.",
+   "output": "أحب الاثنين.",
+   "target": "ar",
+   "accepted": true
+  },
+  {
+   "name": "day arabic monday after yom",
+   "original": "We meet on Monday.",
+   "output": "نلتقي يوم الاثنين.",
+   "target": "ar",
+   "accepted": true
+  },
+  {
+   "name": "day arabic monday after yom swapped",
+   "original": "We meet on Monday.",
+   "output": "نلتقي يوم الثلاثاء.",
+   "target": "ar",
+   "accepted": false
+  },
+  {
+   "name": "day arabic between is not monday",
+   "original": "The choice between both.",
+   "output": "الاختيار بين الاثنين.",
+   "target": "ar",
+   "accepted": true
+  },
+  {
+   "name": "day japanese diy is not sunday",
+   "original": "日曜大工が好きです。",
+   "output": "I like DIY.",
+   "target": "en",
+   "accepted": true
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash icon: 240dp canvas in the same 108 coordinate space as the launcher mark.
+     The mark radius is 28.8 of 108 units, about 64dp, inside the 80dp radius of the visible 160dp circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="VectorRaster"
+    android:width="240dp"
+    android:height="240dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:name="bubble"
+        android:pathData="M45 31.63H63A14.4 14.4 0 0 1 77.4 46.03V50.53A14.4 14.4 0 0 1 63 64.94H50.4L37.8 74.84V64.94A14.4 14.4 0 0 1 30.6 50.53V46.03A14.4 14.4 0 0 1 45 31.63Z"
+        android:strokeWidth="4.5"
+        android:strokeColor="@color/splash_mark"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:name="wave"
+        android:pathData="M37.8 48.73C40.5 39.73 45 39.73 47.7 48.73S54.9 57.73 57.6 48.73S63 39.73 65.7 48.73S69.3 54.13 71.1 50.53"
+        android:strokeWidth="4.5"
+        android:strokeColor="@color/splash_mark"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:trimPathEnd="1" />
+</vector>

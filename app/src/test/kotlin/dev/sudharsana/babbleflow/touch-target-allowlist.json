@@ -1,0 +1,14 @@
+{
+ "entries": [
+  {
+   "surface": "insights",
+   "label": "#",
+   "reason": "The control is laid out at 51x44dp, under 48dp in one direction. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "surface": "studio",
+   "label": "Alpha",
+   "reason": "The control is laid out at 37x48dp or 43x48dp, under 48dp in one direction. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
+  }
+ ]
+}

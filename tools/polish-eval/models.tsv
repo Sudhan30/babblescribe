@@ -1,0 +1,10 @@
+qwen3-0.6b	litert-community/Qwen3-0.6B	8d42ab5f1db14cad987fac57aeb17d070f9e180d	Qwen3-0.6B.litertlm	613722264	c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108
+qwen3-0.6b-int4-nothink	litert-community/Qwen3-0.6B-int4	01d8620f3233a158edc2aa2c84f5d5e3fa0c02c0	qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm	347251840	2df6821ec12702dafd33915e7a1a1adc7c4b053f3672fd9555dfaf3a114c4139
+lfm2.5-350m-int4	litert-community/LFM2.5-350M	e693f9e62b4a9186ec7fe66740161f07d3a1cb11	LFM2.5-350M_int4.litertlm	247808000	c29a41cdf4148ec9f4b6e57f8e598728a05a189fdc7ca0764b013b78f9dfd52f
+qwen3.5-0.8b-int8	litert-community/Qwen3.5-0.8B	99aad93c09c04a411e9eb886fb378f336618688b	Qwen3.5-0.8B_int8.litertlm	964657152	d6702088983b3a997db5299558a37d2fd924a94daf2b09bd42c4e618c6f694a4
+lfm2.5-1.2b-instruct-int8	litert-community/LFM2.5-1.2B-Instruct	a63c1f202f5ace9dba67aa4ca461b8666b5dd9ce	LFM2.5-1.2B-Instruct_int8.litertlm	1247091440	ed8201f88a1a116218bf03cf7cc5c33accdc2f6f502aa8d682f616beea1ec870
+qwen3-1.7b-int8	litert-community/Qwen3-1.7B	c421cc3775575372ac2ca4aa1bebc97300ae36b6	Qwen3_1.7B.litertlm	1754890240	e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461
+qwen2.5-1.5b-instruct	litert-community/Qwen2.5-1.5B-Instruct	60257f9f1d00ca1f24cc5ce3b829b4139be1ca2b	Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm	1597922856	c4a9b7289365ab80fe599b844b77ad253eb3c53fb0e5d963d699146a6f01255e
+qwen3.5-2b-int8	litert-community/Qwen3.5-2B	4570b205aae13ee0691350d0e94f7fd9cdaf3106	Qwen3.5-2B_int8.litertlm	2119843840	c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49
+gemma-4-e2b	litert-community/gemma-4-E2B-it-litert-lm	2d74ac41a33d7da82f39f7d5720a04c68514a103	gemma-4-E2B-it.litertlm	2588147712	181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
+gemma-4-e4b	litert-community/gemma-4-E4B-it-litert-lm	f254b5ba6e36f7d89cc7892e268e9877bc20f0a0	gemma-4-E4B-it.litertlm	3659530240	0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0

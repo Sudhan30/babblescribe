@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="setup_steps_ready">
+        <item quantity="one">Выполнен %1$d из 3 шагов настройки</item>
+        <item quantity="few">Выполнено %1$d из 3 шагов настройки</item>
+        <item quantity="many">Выполнено %1$d из 3 шагов настройки</item>
+        <item quantity="other">Выполнено %1$d из 3 шагов настройки</item>
+    </plurals>
+    <plurals name="notes_match">
+        <item quantity="one">Найдена %1$d заметка</item>
+        <item quantity="few">Найдено %1$d заметки</item>
+        <item quantity="many">Найдено %1$d заметок</item>
+        <item quantity="other">Найдено %1$d заметки</item>
+    </plurals>
+    <plurals name="notes_week_count">
+        <item quantity="one">%1$d заметка</item>
+        <item quantity="few">%1$d заметки</item>
+        <item quantity="many">%1$d заметок</item>
+        <item quantity="other">%1$d заметки</item>
+    </plurals>
+    <plurals name="leftover_recordings">
+        <item quantity="one">%1$d запись без заметки</item>
+        <item quantity="few">%1$d записи без заметок</item>
+        <item quantity="many">%1$d записей без заметок</item>
+        <item quantity="other">%1$d записи без заметки</item>
+    </plurals>
+    <plurals name="leftover_confirm_title">
+        <item quantity="one">Удалить %1$d запись?</item>
+        <item quantity="few">Удалить %1$d записи?</item>
+        <item quantity="many">Удалить %1$d записей?</item>
+        <item quantity="other">Удалить %1$d записи?</item>
+    </plurals>
+    <plurals name="leftover_deleted_count">
+        <item quantity="one">Удалена %1$d запись без заметки.</item>
+        <item quantity="few">Удалено %1$d записи без заметок.</item>
+        <item quantity="many">Удалено %1$d записей без заметок.</item>
+        <item quantity="other">Удалено %1$d записи без заметок.</item>
+    </plurals>
+    <plurals name="share_sheet_title">
+        <item quantity="one">Расшифровать %1$d голосовую заметку</item>
+        <item quantity="few">Расшифровать %1$d голосовые заметки</item>
+        <item quantity="many">Расшифровать %1$d голосовых заметок</item>
+        <item quantity="other">Расшифровать %1$d голосовой заметки</item>
+    </plurals>
+    <plurals name="restore_incomplete">
+        <item quantity="one">Не удалось восстановить %1$d запись. Восстановите ещё раз, чтобы добавить её.</item>
+        <item quantity="few">Не удалось восстановить %1$d записи. Восстановите ещё раз, чтобы добавить их.</item>
+        <item quantity="many">Не удалось восстановить %1$d записей. Восстановите ещё раз, чтобы добавить их.</item>
+        <item quantity="other">Не удалось восстановить %1$d записи. Восстановите ещё раз, чтобы добавить их.</item>
+    </plurals>
+    <plurals name="insx_takes">
+        <item quantity="one">%1$d запись</item>
+        <item quantity="few">%1$d записи</item>
+        <item quantity="many">%1$d записей</item>
+        <item quantity="other">%1$d записи</item>
+    </plurals>
+    <plurals name="insx_days">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дня</item>
+        <item quantity="many">%1$d дней</item>
+        <item quantity="other">%1$d дня</item>
+    </plurals>
+    <plurals name="insx_active_days_count">
+        <item quantity="one">%1$d активный день</item>
+        <item quantity="few">%1$d активных дня</item>
+        <item quantity="many">%1$d активных дней</item>
+        <item quantity="other">%1$d активного дня</item>
+    </plurals>
+    <plurals name="words_count">
+        <item quantity="one">%1$s слово</item>
+        <item quantity="few">%1$s слова</item>
+        <item quantity="many">%1$s слов</item>
+        <item quantity="other">%1$s слова</item>
+    </plurals>
+    <plurals name="prv_deleted_unused">
+        <item quantity="one">Удалено неиспользуемых подключений: %1$d.</item>
+        <item quantity="few">Удалено неиспользуемых подключений: %1$d.</item>
+        <item quantity="many">Удалено неиспользуемых подключений: %1$d.</item>
+        <item quantity="other">Удалено неиспользуемых подключений: %1$d.</item>
+    </plurals>
+    <plurals name="prv_connected_models">
+        <item quantity="one">Подключено · найдена %1$d модель. Каждый шаг выбирает свою.</item>
+        <item quantity="few">Подключено · найдено %1$d модели. Каждый шаг выбирает свою.</item>
+        <item quantity="many">Подключено · найдено %1$d моделей. Каждый шаг выбирает свою.</item>
+        <item quantity="other">Подключено · найдено %1$d модели. Каждый шаг выбирает свою.</item>
+    </plurals>
+    <plurals name="insy_original_words">
+        <item quantity="one">%1$s исходное слово</item>
+        <item quantity="few">%1$s исходных слова</item>
+        <item quantity="many">%1$s исходных слов</item>
+        <item quantity="other">%1$s исходных слова</item>
+    </plurals>
+    <plurals name="insy_filters_applied">
+        <item quantity="one">Фильтр: применён %1$d фильтр, поэтому это не вся ваша история.</item>
+        <item quantity="few">Фильтр: применено %1$d фильтра, поэтому это не вся ваша история.</item>
+        <item quantity="many">Фильтр: применено %1$d фильтров, поэтому это не вся ваша история.</item>
+        <item quantity="other">Фильтр: применено %1$d фильтра, поэтому это не вся ваша история.</item>
+    </plurals>
+    <plurals name="insy_top_word">
+        <item quantity="one">Чаще всего встречалось слово «%1$s»: %2$d раз.</item>
+        <item quantity="few">Чаще всего встречалось слово «%1$s»: %2$d раза.</item>
+        <item quantity="many">Чаще всего встречалось слово «%1$s»: %2$d раз.</item>
+        <item quantity="other">Чаще всего встречалось слово «%1$s»: %2$d раза.</item>
+    </plurals>
+    <plurals name="insy_word_spoken">
+        <item quantity="one">%1$s, %2$d раз</item>
+        <item quantity="few">%1$s, %2$d раза</item>
+        <item quantity="many">%1$s, %2$d раз</item>
+        <item quantity="other">%1$s, %2$d раза</item>
+    </plurals>
+    <plurals name="insy_word_spoken_new">
+        <item quantity="one">%1$s, %2$d раз, новое за период</item>
+        <item quantity="few">%1$s, %2$d раза, новое за период</item>
+        <item quantity="many">%1$s, %2$d раз, новое за период</item>
+        <item quantity="other">%1$s, %2$d раза, новое за период</item>
+    </plurals>
+    <plurals name="insy_cleanup_ran">
+        <item quantity="one">Улучшение применено к %1$d из %2$d заметки, удалено: %3$s.</item>
+        <item quantity="few">Улучшение применено к %1$d из %2$d заметок, удалено: %3$s.</item>
+        <item quantity="many">Улучшение применено к %1$d из %2$d заметок, удалено: %3$s.</item>
+        <item quantity="other">Улучшение применено к %1$d из %2$d заметки, удалено: %3$s.</item>
+    </plurals>
+    <plurals name="l10n_bk_restore_title">
+        <item quantity="one">Восстановить %1$d заметку?</item>
+        <item quantity="few">Восстановить %1$d заметки?</item>
+        <item quantity="many">Восстановить %1$d заметок?</item>
+        <item quantity="other">Восстановить %1$d заметки?</item>
+    </plurals>
+    <plurals name="l10n_bk_versions_restored">
+        <item quantity="one">Вместе с заметкой восстанавливается до %1$d прежней версии.</item>
+        <item quantity="few">Вместе с заметками восстанавливается до %1$d прежних версий.</item>
+        <item quantity="many">Вместе с заметками восстанавливается до %1$d прежних версий.</item>
+        <item quantity="other">Вместе с заметками восстанавливается до %1$d прежней версии.</item>
+    </plurals>
+    <plurals name="l10n_bk_includes_snippets">
+        <item quantity="one">Включён %1$d сниппет. Если отметить флажок ниже, он будет объединён со сниппетами на этом телефоне; при конфликте приоритет у ваших.</item>
+        <item quantity="few">Включено %1$d сниппета. Если отметить флажок ниже, они будут объединены со сниппетами на этом телефоне; при конфликте приоритет у ваших.</item>
+        <item quantity="many">Включено %1$d сниппетов. Если отметить флажок ниже, они будут объединены со сниппетами на этом телефоне; при конфликте приоритет у ваших.</item>
+        <item quantity="other">Включено %1$d сниппета. Если отметить флажок ниже, они будут объединены со сниппетами на этом телефоне; при конфликте приоритет у ваших.</item>
+    </plurals>
+    <plurals name="l10n_bk_n_notes">
+        <item quantity="one">%1$d заметка</item>
+        <item quantity="few">%1$d заметки</item>
+        <item quantity="many">%1$d заметок</item>
+        <item quantity="other">%1$d заметки</item>
+    </plurals>
+    <plurals name="l10n_bk_n_recordings_size">
+        <item quantity="one">%1$d запись (%2$s)</item>
+        <item quantity="few">%1$d записи (%2$s)</item>
+        <item quantity="many">%1$d записей (%2$s)</item>
+        <item quantity="other">%1$d записи (%2$s)</item>
+    </plurals>
+    <plurals name="l10n_bk_recordings_left">
+        <item quantity="one">Осталась %1$d запись. Она продолжится по Wi-Fi.</item>
+        <item quantity="few">Осталось %1$d записи. Они продолжатся по Wi-Fi.</item>
+        <item quantity="many">Осталось %1$d записей. Они продолжатся по Wi-Fi.</item>
+        <item quantity="other">Осталось %1$d записи. Они продолжатся по Wi-Fi.</item>
+    </plurals>
+    <plurals name="l10n_bk_skipped">
+        <item quantity="one">%1$d копию в аккаунте не удалось открыть, поэтому её нет в списке.</item>
+        <item quantity="few">%1$d копии в аккаунте не удалось открыть, поэтому их нет в списке.</item>
+        <item quantity="many">%1$d копий в аккаунте не удалось открыть, поэтому их нет в списке.</item>
+        <item quantity="other">%1$d копии в аккаунте не удалось открыть, поэтому их нет в списке.</item>
+    </plurals>
+    <plurals name="l10n_st_snippets_used">
+        <item quantity="one">Использован %1$d сниппет</item>
+        <item quantity="few">Использовано %1$d сниппета</item>
+        <item quantity="many">Использовано %1$d сниппетов</item>
+        <item quantity="other">Использовано %1$d сниппета</item>
+    </plurals>
+    <plurals name="l10n_st_recorded_seconds">
+        <item quantity="one">Записана %1$d секунда</item>
+        <item quantity="few">Записано %1$d секунды</item>
+        <item quantity="many">Записано %1$d секунд</item>
+        <item quantity="other">Записано %1$d секунды</item>
+    </plurals>
+    <plurals name="l10n_fin_b_calls">
+        <item quantity="one">%1$s обращение</item>
+        <item quantity="few">%1$s обращения</item>
+        <item quantity="many">%1$s обращений</item>
+        <item quantity="other">%1$s обращения</item>
+    </plurals>
+    <plurals name="l10n_fin_b_requests">
+        <item quantity="one">%1$d запрос</item>
+        <item quantity="few">%1$d запроса</item>
+        <item quantity="many">%1$d запросов</item>
+        <item quantity="other">%1$d запроса</item>
+    </plurals>
+    <plurals name="l10n_fin_c_notes_n">
+        <item quantity="one">%1$d заметка</item>
+        <item quantity="few">%1$d заметки</item>
+        <item quantity="many">%1$d заметок</item>
+        <item quantity="other">%1$d заметки</item>
+    </plurals>
+    <plurals name="l10n_fin_c_run_paused">
+        <item quantity="one">Пауза · осталась %1$d заметка</item>
+        <item quantity="few">Пауза · осталось %1$d заметки</item>
+        <item quantity="many">Пауза · осталось %1$d заметок</item>
+        <item quantity="other">Пауза · осталось %1$d заметки</item>
+    </plurals>
+    <plurals name="l10n_fin_c_too_short">
+        <item quantity="one">%1$d заметка слишком короткая, чтобы выделить тему.</item>
+        <item quantity="few">%1$d заметки слишком короткие, чтобы выделить тему.</item>
+        <item quantity="many">%1$d заметок слишком коротких, чтобы выделить тему.</item>
+        <item quantity="other">%1$d заметки слишком короткие, чтобы выделить тему.</item>
+    </plurals>
+    <plurals name="l10n_fin_c_lang_count">
+        <item quantity="one">%1$d язык</item>
+        <item quantity="few">%1$d языка</item>
+        <item quantity="many">%1$d языков</item>
+        <item quantity="other">%1$d языка</item>
+    </plurals>
+    <plurals name="lo_style_hidden_removed">
+        <item quantity="one">Удалён %1$d скрытый символ</item>
+        <item quantity="few">Удалены %1$d скрытых символа</item>
+        <item quantity="many">Удалено %1$d скрытых символов</item>
+        <item quantity="other">Удалено %1$d скрытого символа</item>
+    </plurals>
+    <plurals name="lo_snip_added">
+        <item quantity="one">Добавлен %1$d фрагмент</item>
+        <item quantity="few">Добавлено %1$d фрагмента</item>
+        <item quantity="many">Добавлено %1$d фрагментов</item>
+        <item quantity="other">Добавлено %1$d фрагмента</item>
+    </plurals>
+</resources>

@@ -1,0 +1,277 @@
+"""Fixture tests for scripts/check_play_manifest.py. Run: python3 -m unittest discover -s scripts/tests"""
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import check_play_manifest as check  # noqa: E402
+
+SERVICE = "dev.sudharsana.app.Overlay"
+GUARDED = '<service android:name=".Tile" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"/>'
+
+MANIFEST = """<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+{permissions}
+<application {application_attrs}>
+<activity android:name=".Main" android:exported="true"/>
+<service android:name="dev.sudharsana.app.Recording" android:exported="false"
+    android:foregroundServiceType="{recording_types}"/>
+<service android:name="{service}" android:exported="false" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+<meta-data android:name="android.accessibilityservice" android:resource="@xml/a11y"/>
+</service>
+{extra}
+</application>
+{queries}
+</manifest>"""
+
+A11Y = """<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="{events}"
+    android:accessibilityFlags="{flags}"
+    android:canRetrieveWindowContent="true"
+    android:notificationTimeout="100"
+    {extra}
+    android:description="@string/d"/>"""
+
+BASE = {
+    "permissions": ["android.permission.INTERNET", "android.permission.RECORD_AUDIO"],
+    "recording_types": "microphone|dataSync",
+    "events": "typeViewFocused|typeWindowsChanged",
+    "flags": "flagInputMethodEditor",
+    "a11y_extra": "",
+    "extra": "",
+    "queries": "",
+    "application_attrs": "",
+}
+
+
+def build(directory, **overrides):
+    """Write a manifest and accessibility config; return (manifest path, xml dir)."""
+    opts = {**BASE, **overrides}
+    permissions = "\n".join(f'<uses-permission android:name="{name}"/>' for name in opts["permissions"])
+    manifest = Path(directory) / "AndroidManifest.xml"
+    manifest.write_text(MANIFEST.format(permissions=permissions, recording_types=opts["recording_types"],
+                                        service=SERVICE, extra=opts["extra"], queries=opts["queries"],
+                                        application_attrs=opts["application_attrs"]))
+    xml_dir = Path(directory) / "xml"
+    xml_dir.mkdir(exist_ok=True)
+    (xml_dir / "a11y.xml").write_text(A11Y.format(events=opts["events"], flags=opts["flags"], extra=opts["a11y_extra"]))
+    return manifest, xml_dir
+
+
+class CheckPlayManifestTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        manifest, xml_dir = build(self.tmp.name)
+        self.allowed = check.collect(manifest, xml_dir)
+
+    def problems(self, **overrides):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest, xml_dir = build(directory, **overrides)
+            return check.diff(check.collect(manifest, xml_dir), self.allowed)
+
+    def test_identical_manifest_passes(self):
+        self.assertEqual([], self.problems())
+
+    def test_extra_permission_fails(self):
+        problems = self.problems(permissions=BASE["permissions"] + ["android.permission.SYSTEM_ALERT_WINDOW"])
+        self.assertEqual(["new permission: android.permission.SYSTEM_ALERT_WINDOW"], problems)
+
+    def test_new_foreground_service_type_fails(self):
+        problems = self.problems(recording_types="microphone|dataSync|specialUse")
+        self.assertEqual(["new foreground service type on dev.sudharsana.app.Recording: specialUse"], problems)
+
+    def test_compiled_foreground_service_type_matches_names(self):
+        # bundletool dump manifest prints microphone|dataSync as 0x00000081
+        self.assertEqual([], self.problems(recording_types="0x00000081"))
+
+    def test_compiled_foreground_service_type_with_new_bit_fails(self):
+        problems = self.problems(recording_types="0x40000081")
+        self.assertEqual(["new foreground service type on dev.sudharsana.app.Recording: specialUse"], problems)
+
+    def test_new_foreground_service_fails(self):
+        extra = '<service android:name=".Other" android:foregroundServiceType="location"/>'
+        self.assertEqual(["new foreground service: .Other (location)"], self.problems(extra=extra))
+
+    def test_new_accessibility_event_fails(self):
+        problems = self.problems(events="typeViewFocused|typeWindowsChanged|typeViewTextChanged")
+        self.assertEqual([f"new accessibility event type on {SERVICE}: typeViewTextChanged"], problems)
+
+    def test_new_accessibility_flag_fails(self):
+        problems = self.problems(flags="flagInputMethodEditor|flagRequestFilterKeyEvents")
+        self.assertEqual([f"new accessibility flag on {SERVICE}: flagRequestFilterKeyEvents"], problems)
+
+    def test_accessibility_tool_fails(self):
+        problems = self.problems(a11y_extra='android:isAccessibilityTool="true"')
+        self.assertEqual([f"new accessibility capability on {SERVICE}: isAccessibilityTool"], problems)
+
+    def test_accessibility_tool_false_passes(self):
+        self.assertEqual([], self.problems(a11y_extra='android:isAccessibilityTool="false"'))
+
+    def test_new_exported_component_fails(self):
+        extra = '<receiver android:name=".Boot" android:exported="true"/>'
+        self.assertEqual(["new exported component: receiver:.Boot"], self.problems(extra=extra))
+
+    def test_intent_filter_without_exported_counts_as_exported(self):
+        extra = '<receiver android:name=".Boot"><intent-filter/></receiver>'
+        self.assertEqual(["new exported component: receiver:.Boot"], self.problems(extra=extra))
+
+    def guarded_allowlist(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest, xml_dir = build(directory, extra=GUARDED)
+            return check.collect(manifest, xml_dir)
+
+    def test_exported_component_keeps_its_permission(self):
+        self.allowed = self.guarded_allowlist()
+        self.assertEqual([], self.problems(extra=GUARDED))
+
+    def test_dropping_an_exported_components_permission_fails(self):
+        self.allowed = self.guarded_allowlist()
+        self.assertEqual(["exported component permission changed: service:.Tile (android.permission.BIND_QUICK_SETTINGS_TILE to none)"],
+                         self.problems(extra=GUARDED.replace(' android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"', "")))
+
+    def test_changing_an_exported_components_permission_fails(self):
+        self.allowed = self.guarded_allowlist()
+        self.assertEqual(["exported component permission changed: service:.Tile (android.permission.BIND_QUICK_SETTINGS_TILE to android.permission.OTHER)"],
+                         self.problems(extra=GUARDED.replace("BIND_QUICK_SETTINGS_TILE", "OTHER")))
+
+    def test_new_meta_data_fails(self):
+        extra = '<meta-data android:name="com.google.android.gms.version" android:value="1"/>'
+        self.assertEqual(["new meta-data: com.google.android.gms.version"], self.problems(extra=extra))
+
+    def test_queries_package_entry_fails(self):
+        problems = self.problems(queries='<queries><package android:name="com.example"/></queries>')
+        self.assertEqual(["new <queries> entry: package[name=com.example] (package visibility needs a Play declaration and an ADR)"], problems)
+
+    def test_the_browser_panel_query_is_the_one_allowed_entry(self):
+        panel = '<intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent>'
+        with tempfile.TemporaryDirectory() as directory:
+            manifest, xml_dir = build(directory, queries=f"<queries>{panel}</queries>")
+            allowed = check.collect(manifest, xml_dir)
+        self.assertEqual(["intent[action=android.support.customtabs.action.CustomTabsService]"], allowed["queries"])
+        with tempfile.TemporaryDirectory() as directory:
+            manifest, xml_dir = build(directory, queries=f"<queries>{panel}</queries>")
+            self.assertEqual([], check.diff(check.collect(manifest, xml_dir), allowed))
+        # A second intent beside the allowed one, or the same action with another category, fails.
+        other = '<intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>'
+        with tempfile.TemporaryDirectory() as directory:
+            manifest, xml_dir = build(directory, queries=f"<queries>{panel}{other}</queries>")
+            problems = check.diff(check.collect(manifest, xml_dir), allowed)
+        self.assertEqual(1, len(problems))
+        self.assertIn("new <queries> entry: intent[", problems[0])
+        # Dropping the entry from the manifest is a removal and passes.
+        self.assertEqual([], self.problems())
+
+    def test_repo_allowlist_holds_exactly_the_browser_panel_query(self):
+        allowlist = json.loads((Path(__file__).resolve().parent.parent.parent / "play" / "manifest-allowlist.json").read_text())
+        self.assertEqual(["intent[action=android.support.customtabs.action.CustomTabsService]"], allowlist["queries"])
+
+    def test_oss_with_gms_entry_fails_even_when_allowlisted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            extra = '<meta-data android:name="com.google.android.gms.version" android:value="1"/>'
+            manifest, xml_dir = build(directory, extra=extra)
+            allowlist = Path(directory) / "allow.json"
+            allowlist.write_text(json.dumps(check.collect(manifest, xml_dir)))
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = check.main(["--manifest", str(manifest), "--allowlist", str(allowlist), "--xml-dir", str(xml_dir), "--flavor", "oss"])
+            self.assertEqual(1, code)
+            self.assertIn("com.google.android.gms", stderr.getvalue())
+
+    def test_removals_pass(self):
+        self.assertEqual([], self.problems(permissions=["android.permission.INTERNET"], flags="",
+                                           recording_types="microphone"))
+
+    def test_main_reports_every_addition_and_exits_one(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest, xml_dir = build(directory, permissions=BASE["permissions"] + ["android.permission.CAMERA"],
+                                      flags="flagInputMethodEditor|flagRequestFilterKeyEvents")
+            allowlist = Path(directory) / "allow.json"
+            allowlist.write_text(json.dumps(self.allowed))
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = check.main(["--manifest", str(manifest), "--allowlist", str(allowlist), "--xml-dir", str(xml_dir), "--flavor", "oss"])
+            self.assertEqual(1, code)
+            self.assertIn("android.permission.CAMERA", stderr.getvalue())
+            self.assertIn("flagRequestFilterKeyEvents", stderr.getvalue())
+
+    def test_main_passes_on_identical_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest, xml_dir = build(directory)
+            allowlist = Path(directory) / "allow.json"
+            allowlist.write_text(json.dumps(self.allowed))
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = check.main(["--manifest", str(manifest), "--allowlist", str(allowlist), "--xml-dir", str(xml_dir), "--flavor", "oss"])
+            self.assertEqual(0, code)
+
+    def cleartext(self, config, application_attrs='android:networkSecurityConfig="@xml/nsc"'):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest, xml_dir = build(directory, application_attrs=application_attrs)
+            if config is not None:
+                (xml_dir / "nsc.xml").write_text(config)
+            return check.cleartext_problems(manifest, [xml_dir])
+
+    def test_cleartext_off_passes(self):
+        self.assertEqual([], self.cleartext("<network-security-config><base-config cleartextTrafficPermitted=\"false\"/></network-security-config>"))
+
+    def test_cleartext_on_fails(self):
+        problems = self.cleartext("<network-security-config><base-config cleartextTrafficPermitted=\"true\"/></network-security-config>")
+        self.assertEqual(2, len(problems))
+        self.assertTrue(any("permits cleartext" in p for p in problems))
+
+    def test_cleartext_domain_exception_fails(self):
+        problems = self.cleartext("<network-security-config><base-config cleartextTrafficPermitted=\"false\"/>"
+                                  "<domain-config cleartextTrafficPermitted=\"true\"><domain>x.test</domain></domain-config></network-security-config>")
+        self.assertEqual(1, len(problems))
+
+    def test_missing_base_config_fails(self):
+        self.assertEqual(1, len(self.cleartext("<network-security-config/>")))
+
+    def test_uses_cleartext_traffic_attribute_fails(self):
+        problems = self.cleartext("<network-security-config><base-config cleartextTrafficPermitted=\"false\"/></network-security-config>",
+                                  'android:networkSecurityConfig="@xml/nsc" android:usesCleartextTraffic="true"')
+        self.assertEqual(1, len(problems))
+
+    def test_no_network_security_config_fails(self):
+        self.assertEqual(1, len(self.cleartext(None, "")))
+
+    def test_main_play_fails_on_cleartext_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest, xml_dir = build(directory, application_attrs='android:networkSecurityConfig="@xml/nsc"')
+            (xml_dir / "nsc.xml").write_text("<network-security-config><base-config cleartextTrafficPermitted=\"true\"/></network-security-config>")
+            allowlist = Path(directory) / "allow.json"
+            allowlist.write_text(json.dumps(self.allowed))
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = check.main(["--manifest", str(manifest), "--allowlist", str(allowlist), "--xml-dir", str(xml_dir), "--flavor", "play"])
+            self.assertEqual(1, code)
+            self.assertIn("cleartext", stderr.getvalue())
+
+    def test_repo_play_config_forbids_cleartext(self):
+        play = check.ROOT / "app/src/play/res/xml/network_security_config.xml"
+        self.assertIn('cleartextTrafficPermitted="false"', play.read_text())
+
+    def test_xml_dirs_follow_the_merge_order(self):
+        dirs = [d.parent.parent.name for d in check.flavor_xml_dirs("play", check.DEFAULT_XML_DIR)]
+        self.assertEqual(["playRelease", "release", "play", "main"], dirs)
+
+    def test_release_override_is_seen_before_the_flavor_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest, xml_dir = build(directory, application_attrs='android:networkSecurityConfig="@xml/nsc"')
+            release = Path(directory) / "release"
+            release.mkdir()
+            (release / "nsc.xml").write_text("<network-security-config><base-config cleartextTrafficPermitted=\"true\"/></network-security-config>")
+            (xml_dir / "nsc.xml").write_text("<network-security-config><base-config cleartextTrafficPermitted=\"false\"/></network-security-config>")
+            self.assertTrue(check.cleartext_problems(manifest, [release, xml_dir]))
+            self.assertEqual([], check.cleartext_problems(manifest, [xml_dir]))
+
+    def test_missing_manifest_exits_two(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(2, check.main(["--manifest", "/nonexistent/AndroidManifest.xml"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

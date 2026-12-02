@@ -1,0 +1,77 @@
+# Glossary
+
+One word for each idea, in every language the app ships in. Use these words in `strings.xml`, in the screens and in docs. Add a new word here before you use it.
+
+This file backs the Settings and routing design ([settings-and-routing](designs/settings-and-routing.md)). CI does not read it. `scripts/check_locales.py` and `LocalizationResourceTest` check the resources, and `LanguageNeutralWordingTest` checks the wording rules below.
+
+---
+
+## Rules for every locale
+
+* The app is language neutral. Never write wording about converting text between languages or about learning languages, and never name one language as the app's purpose. The tests reject the words in the `forbidden=` line of `scripts/check-listing.sh` and the matching word stems in Spanish, French, Russian, Chinese, Japanese and Turkish.
+* Use plain words. Prefer the word people already see in their phone's own apps.
+* No dashes as separators. Use a comma, a colon or a new sentence.
+* Keep placeholders (`%1$s`, `%2$d`) and their order rules intact. `check_locales.py` fails on a mismatch.
+* Escape apostrophes (`\'`) in Android resources.
+* The product name is BabbleScribe in every locale. Do not change it.
+* Frozen names (`kural-voice-v1`, `KURALBK1`, `BFLOW1` and the others in `AGENTS.md`) never appear in user facing text. <!-- brand-legacy -->
+
+---
+
+## Today's inconsistency
+
+"Polishing", "Tidy your words", "Light polish" and "Clean up" all name one thing. Use **Polishing** for the step and **Light polish** and **Polished** for the styles. Never use "Clean up": in several locales it reads as erase.
+
+---
+
+## Terms
+
+The English column is the source. The other columns are proposed words, not yet reviewed by a native speaker. The owner's locale review confirms or changes them.
+
+| Idea | English | es | fr | it | ja | pt-BR | ru | tr | zh-CN |
+|---|---|---|---|---|---|---|---|---|---|
+| note | Note | Nota | Note | Nota | ノート | Nota | Заметка | Not | 笔记 |
+| recording | Recording | Grabación | Enregistrement | Registrazione | 録音 | Gravação | Запись | Kayıt | 录音 |
+| pin | Pin | Fijar | Épingler | Fissa | ピン留め | Fixar | Закрепить | Sabitle | 置顶 |
+| speech | Speech | Voz | Voix | Voce | 音声 | Voz | Речь | Konuşma | 语音 |
+| polishing | Polishing | Pulido | Retouche | Rifinitura | 整形 | Refinamento | Улучшение текста | Metni düzenleme | 润色 |
+| writing | Writing | Redacción | Rédaction | Scrittura | 文章作成 | Escrita | Написание | Yazma | 写作 |
+| typing | Typing | Entrada | Saisie | Digitazione | 入力 | Digitação | Ввод | Yazı girişi | 输入 |
+| delete | Delete | Eliminar | Supprimer | Elimina | 削除 | Excluir | Удалить | Sil | 删除 |
+| status board | Status board | Panel de estado | Tableau d'état | Quadro di stato | 状態一覧 | Painel de status | Сводка состояния | Durum panosu | 状态面板 |
+| My GPU server | My GPU server | Mi servidor GPU | Mon serveur GPU | Il mio server GPU | 自分のGPUサーバー | Meu servidor GPU | Мой сервер GPU | GPU sunucum | 我的 GPU 服务器 |
+| detect automatically | Detect automatically | Detectar automáticamente | Détection automatique | Rileva automaticamente | 自動で検出 | Detectar automaticamente | Определять автоматически | Otomatik algıla | 自动检测 |
+| private session | Private session | Sesión privada | Session privée | Sessione privata | プライベートセッション | Sessão privada | Приватный сеанс | Özel oturum | 私密会话 |
+| shared audio | Shared audio | Audio compartido | Audio partagé | Audio condiviso | 共有された音声 | Áudio compartilhado | Полученное аудио | Paylaşılan ses | 共享音频 |
+| voice note | Voice note | Nota de voz | Note vocale | Nota vocale | 音声メモ | Nota de voz | Голосовая заметка | Sesli not | 语音笔记 |
+| writing connection | Writing connection | Conexión de redacción | Connexion de rédaction | Connessione di scrittura | 文章作成の接続 | Conexão de escrita | Подключение для написания | Yazma bağlantısı | 写作连接 |
+
+`delete` matches the existing `delete` resource in each locale. `voice note` matches `quick_tile_label`. The other rows are new.
+
+---
+
+## Notes for whoever writes a locale
+
+| Idea | What it means | Watch for |
+|---|---|---|
+| note | One saved dictation. | Not "message" and not "memo". |
+| recording | The audio before it becomes text. | A note can exist without its recording. |
+| pin | Keep a note at the top of History. | Not "favourite" and not "attach". |
+| speech | How the words are recognised, on the phone, on the user's server or with a connected provider. | Not "voice commands". That is part of Typing. |
+| polishing | Runs on every take and tidies the words: punctuation, filler, fixes. | Must not read as erase, shine or beautify. |
+| writing | Runs only when asked: voice commands and Shape your thoughts rewrite or draft. | Must differ from Typing in every locale. |
+| typing | Where words go outside the app: voice keyboard, floating mic, snippets, dictionary. | Not "keyboard layout". |
+| delete | Remove for good. | Pick the word the phone's own apps use for permanent removal. |
+| status board | The top Settings screen: one row per step with its current choice. | Short enough for a row title. |
+| My GPU server | The server the user pairs with a setup code. One name on every screen: First Run, Settings, More, Flows, notices and the status lines. | Not "GPU server", "Paired server" or "My server" in a label. "Your server" stays for a connection on the user's own network. In a sentence, "your server" is fine. Lower case after a preposition where the language needs it ("mi servidor GPU"). |
+| voice note | A take started from the Quick Settings tile, the home screen widget or the Voice note launcher shortcut. | Same word as the `quick_tile_label` string in every locale. |
+| writing connection | The connection that Voice commands and Shape your thoughts use. | Not "text model", "text connection" or "text service". Polishing has its own connections. |
+| detect automatically | The language choice that lets the model decide. | One phrase on Home, Settings and the share sheet. The keyboard key may say "Auto" because it is a few characters wide. |
+| private session | A take that is not saved or uploaded, set on the Recorder. | Never "private take" in a label or a trace line. |
+| shared audio | The notes made from a voice note shared in from another app, and the filter chip that lists them. | The chip is hidden when Share audio in is off. Other chips on Notes: All, Pinned, Meetings. |
+
+---
+
+## One name for each server
+
+Say **My GPU server** for the paired server in every label, notice and status line, including the First Run choice and the voice command lines. The words "GPU server" alone name the kind of server in a sentence ("Pair a GPU server") and in the stored trace names that code compares. Say "your server" only for a connection you added on your own network, and name the pairing token (never an API key) in GPU server errors.

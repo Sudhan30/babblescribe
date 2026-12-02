@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BabbleScribe" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/bf_accent</item>
+        <item name="colorOnPrimary">@color/bf_on_accent</item>
+        <item name="colorPrimaryContainer">@color/bf_accent_container</item>
+        <item name="colorOnPrimaryContainer">@color/bf_on_accent_container</item>
+        <item name="colorSecondary">@color/bf_secondary</item>
+        <item name="colorOnSecondary">@color/bf_on_accent</item>
+        <item name="colorTertiary">@color/bf_tertiary</item>
+        <item name="colorOnTertiary">@color/bf_on_accent</item>
+        <item name="colorError">@color/bf_recording</item>
+        <item name="colorOnError">@color/bf_on_accent</item>
+        <item name="colorSecondaryContainer">@color/bf_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/bf_on_secondary_container</item>
+        <item name="colorTertiaryContainer">@color/bf_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/bf_on_tertiary_container</item>
+        <item name="colorErrorContainer">@color/bf_error_container</item>
+        <item name="colorOnErrorContainer">@color/bf_on_error_container</item>
+        <item name="colorSurfaceVariant">@color/bf_surface_variant</item>
+        <item name="android:colorBackground">@color/bf_background</item>
+        <item name="colorOnBackground">@color/bf_ink</item>
+        <item name="colorSurface">@color/bf_surface</item>
+        <item name="colorOnSurface">@color/bf_ink</item>
+        <item name="colorOnSurfaceVariant">@color/bf_muted</item>
+        <item name="colorOutline">@color/bf_outline</item>
+        <item name="colorOutlineVariant">@color/bf_hairline</item>
+
+        <!-- Window and system bars: paper behind everything, icons that stay readable on it. -->
+        <item name="android:windowBackground">@color/bf_background</item>
+        <item name="android:statusBarColor">@color/bf_background</item>
+        <item name="android:navigationBarColor">@color/bf_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <!-- Transparent window for screens that only show a dialog, such as Add to dictionary. -->
+    <style name="Theme.BabbleScribe.Dialog" parent="Theme.BabbleScribe">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+
+    <!-- No screen at all, for an activity that decides and finishes, such as Use as connection key. -->
+    <style name="Theme.BabbleScribe.Transparent" parent="Theme.BabbleScribe.Dialog">
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
+    <!-- [ui] Launch theme for MainActivity. Identical to the app theme on
+         Android 11; values-v31 adds the animated splash for Android 12+. -->
+    <style name="Theme.BabbleScribe.Launch" parent="Theme.BabbleScribe" />
+</resources>

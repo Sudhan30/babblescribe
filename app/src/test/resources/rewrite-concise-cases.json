@@ -1,0 +1,1020 @@
+{
+ "version": "concise-v1",
+ "cases": [
+  {
+   "name": "shorter and faithful",
+   "input": "So basically I was thinking that we should probably move the meeting to 11 on Friday, you know.",
+   "output": "Move the meeting to 11 on Friday.",
+   "accepted": true,
+   "format": "concise"
+  },
+  {
+   "name": "equal length",
+   "input": "Send it today",
+   "output": "Send it today",
+   "accepted": false,
+   "format": "concise"
+  },
+  {
+   "name": "longer than input",
+   "input": "Send it today",
+   "output": "Please send it today without fail",
+   "accepted": false,
+   "format": "concise"
+  },
+  {
+   "name": "negation kept",
+   "input": "I really do not want to move the meeting to 11 at all.",
+   "output": "I do not want to move the meeting to 11.",
+   "accepted": true,
+   "format": "concise"
+  },
+  {
+   "name": "negation dropped",
+   "input": "I really do not want to move the meeting to 11 at all.",
+   "output": "I want to move the meeting to 11.",
+   "accepted": false,
+   "format": "concise"
+  },
+  {
+   "name": "no negation in input",
+   "input": "Please could you possibly send the report to Ravi by Friday evening.",
+   "output": "Send Ravi the report by Friday.",
+   "accepted": true,
+   "format": "concise"
+  },
+  {
+   "name": "number introduced",
+   "input": "Please could you possibly send the report to Ravi by Friday evening.",
+   "output": "Send Ravi the report by 5 Friday.",
+   "accepted": false,
+   "format": "concise"
+  },
+  {
+   "name": "tamil script kept",
+   "input": "நாளை காலை பத்து மணிக்கு கண்டிப்பாக கூட்டம் நடைபெறும் என்று சொன்னார்கள்",
+   "output": "நாளை காலை பத்து மணிக்கு கூட்டம்.",
+   "accepted": true,
+   "format": "concise"
+  },
+  {
+   "name": "tamil script lost by translating",
+   "input": "நாளை காலை பத்து மணிக்கு கண்டிப்பாக கூட்டம் நடைபெறும் என்று சொன்னார்கள்",
+   "output": "Meeting tomorrow at ten.",
+   "accepted": false,
+   "format": "concise"
+  },
+  {
+   "name": "code points not UTF-16 units: emoji input counts 5",
+   "format": "concise",
+   "input": "😀😀 ab",
+   "output": "abcdef",
+   "accepted": false
+  },
+  {
+   "name": "code points: shorter in code points though longer in UTF-16",
+   "format": "concise",
+   "input": "abcdef",
+   "output": "😀😀 a",
+   "accepted": true
+  },
+  {
+   "name": "whitespace is trimmed before comparing",
+   "format": "concise",
+   "input": "hello there friend  \n",
+   "output": "  hello friend",
+   "accepted": true
+  },
+  {
+   "name": "whitespace padding does not make it shorter",
+   "format": "concise",
+   "input": "abc def  \n",
+   "output": "  abc def",
+   "accepted": false
+  },
+  {
+   "name": "exactly one code point shorter is accepted",
+   "format": "concise",
+   "input": "abcdef",
+   "output": "abcde",
+   "accepted": true
+  },
+  {
+   "name": "capital NOT counts",
+   "format": "concise",
+   "input": "Please do NOT send the report to Ravi today.",
+   "output": "Send the report to Ravi.",
+   "accepted": false
+  },
+  {
+   "name": "capital NOT kept",
+   "format": "concise",
+   "input": "Please do NOT send the report to Ravi today.",
+   "output": "Do NOT send it to Ravi.",
+   "accepted": true
+  },
+  {
+   "name": "word boundary: nothing is a negation",
+   "format": "concise",
+   "input": "I did nothing about the report yesterday evening.",
+   "output": "I did the report yesterday evening.",
+   "accepted": false
+  },
+  {
+   "name": "word boundary: know is not a negation",
+   "format": "concise",
+   "input": "I know that Ravi will send the report tomorrow morning.",
+   "output": "Ravi will send the report tomorrow.",
+   "accepted": true
+  },
+  {
+   "name": "word boundary: knot is not a negation",
+   "format": "concise",
+   "input": "Tie the knot on the rope before you leave the house.",
+   "output": "Knot the rope before you leave.",
+   "accepted": true
+  },
+  {
+   "name": "the no token",
+   "format": "concise",
+   "input": "No, I do not want the second option at all.",
+   "output": "No second option.",
+   "accepted": true
+  },
+  {
+   "name": "the no token dropped",
+   "format": "concise",
+   "input": "He said no to the second option at all times.",
+   "output": "He took the second option.",
+   "accepted": false
+  },
+  {
+   "name": "did not to didn't",
+   "format": "concise",
+   "input": "I did not send the report to Ravi yesterday evening.",
+   "output": "I didn't send Ravi the report.",
+   "accepted": true
+  },
+  {
+   "name": "didn't to did not",
+   "format": "concise",
+   "input": "I didn't send the report to Ravi yesterday evening.",
+   "output": "I did not send Ravi the report.",
+   "accepted": true
+  },
+  {
+   "name": "contraction dropped",
+   "format": "concise",
+   "input": "I didn't send the report to Ravi yesterday evening.",
+   "output": "I sent Ravi the report.",
+   "accepted": false
+  },
+  {
+   "name": "curly apostrophe input, contraction output",
+   "format": "concise",
+   "input": "I can’t make the meeting on Friday afternoon.",
+   "output": "I can't make Friday.",
+   "accepted": true
+  },
+  {
+   "name": "curly apostrophe input, dropped",
+   "format": "concise",
+   "input": "I can’t make the meeting on Friday afternoon.",
+   "output": "I can make Friday.",
+   "accepted": false
+  },
+  {
+   "name": "curly apostrophe in output",
+   "format": "concise",
+   "input": "I can't make the meeting on Friday afternoon.",
+   "output": "I can’t make Friday.",
+   "accepted": true
+  },
+  {
+   "name": "modifier letter apostrophe",
+   "format": "concise",
+   "input": "We wonʼt ship the release on Friday afternoon.",
+   "output": "We won't ship Friday.",
+   "accepted": true
+  },
+  {
+   "name": "retraction: no then replacement is not a negation",
+   "format": "concise",
+   "input": "Send Ravi five kilos of rice, no, six kilos of rice.",
+   "output": "Send Ravi six kilos of rice.",
+   "accepted": true
+  },
+  {
+   "name": "cue retraction that repeats the main verb is accepted",
+   "format": "concise",
+   "input": "Do not send it to Ravi today, sorry, send it to him.",
+   "output": "Send it to Ravi.",
+   "accepted": true
+  },
+  {
+   "name": "a real I said no is still a negation",
+   "format": "concise",
+   "input": "He asked and I said no to him in the end.",
+   "output": "He asked and I said to him.",
+   "accepted": false
+  },
+  {
+   "name": "summary keeps the negation",
+   "format": "summary",
+   "input": "We talked for an hour and agreed that we will not move the launch from Friday.",
+   "output": "We will not move the launch.",
+   "accepted": true
+  },
+  {
+   "name": "summary drops the negation",
+   "format": "summary",
+   "input": "We talked for an hour and agreed that we will not move the launch from Friday.",
+   "output": "We will move the launch.",
+   "accepted": false
+  },
+  {
+   "name": "summary may be longer (only concise must shrink)",
+   "format": "summary",
+   "input": "Ship Friday.",
+   "output": "Decision: ship on Friday.",
+   "accepted": true
+  },
+  {
+   "name": "can't then sorry is refused",
+   "format": "concise",
+   "input": "I can't make Friday, sorry",
+   "output": "I can make Friday",
+   "accepted": false
+  },
+  {
+   "name": "can't then sorry kept",
+   "format": "concise",
+   "input": "I can't make Friday, sorry",
+   "output": "I can't make Friday",
+   "accepted": true
+  },
+  {
+   "name": "text-opening no wait",
+   "format": "concise",
+   "input": "no, wait, move it to Friday for me please",
+   "output": "Move it to Friday",
+   "accepted": true
+  },
+  {
+   "name": "no sorry is a retraction (not on the closed list: refused)",
+   "format": "concise",
+   "input": "No, sorry, move the review to Friday for everyone.",
+   "output": "Move the review to Friday.",
+   "accepted": false
+  },
+  {
+   "name": "doubled no mid-sentence repeating the verb",
+   "format": "concise",
+   "input": "Move it to Monday, no no, move it to Friday for me.",
+   "output": "Move it to Friday.",
+   "accepted": true
+  },
+  {
+   "name": "no I mean is a retraction (not on the closed list: refused)",
+   "format": "concise",
+   "input": "Send it to Ravi, no, I mean Priya, by tomorrow.",
+   "output": "Send it to Priya tomorrow.",
+   "accepted": false
+  },
+  {
+   "name": "no actually is a retraction (not on the closed list: refused)",
+   "format": "concise",
+   "input": "Send it today, no, actually send it tomorrow morning.",
+   "output": "Send it tomorrow morning.",
+   "accepted": false
+  },
+  {
+   "name": "never then wait is still a negation",
+   "format": "concise",
+   "input": "I will never agree to that, wait, let me think.",
+   "output": "I will agree.",
+   "accepted": false
+  },
+  {
+   "name": "without then actually is still a negation",
+   "format": "concise",
+   "input": "Ship it without the beta flag, actually keep it.",
+   "output": "Ship it.",
+   "accepted": false
+  },
+  {
+   "name": "trailing sorry with a clause (rewrite)",
+   "format": "summary",
+   "input": "I can't make Friday, sorry, I'm busy",
+   "output": "I can make Friday, sorry, I'm busy.",
+   "accepted": false
+  },
+  {
+   "name": "sorry guys (rewrite)",
+   "format": "summary",
+   "input": "I can't make Friday, sorry guys",
+   "output": "I can make Friday, sorry guys.",
+   "accepted": false
+  },
+  {
+   "name": "sorry everyone (rewrite)",
+   "format": "summary",
+   "input": "I can't make Friday, sorry everyone",
+   "output": "I can make Friday, sorry everyone.",
+   "accepted": false
+  },
+  {
+   "name": "sorry again (rewrite)",
+   "format": "summary",
+   "input": "I can't make Friday, sorry again",
+   "output": "I can make Friday, sorry again.",
+   "accepted": false
+  },
+  {
+   "name": "sorry maybe next week (rewrite)",
+   "format": "summary",
+   "input": "I can't make Friday, sorry, maybe next week",
+   "output": "I can make Friday, sorry, maybe next week.",
+   "accepted": false
+  },
+  {
+   "name": "wait for me is not a retraction (rewrite)",
+   "format": "summary",
+   "input": "Don't leave, wait for me",
+   "output": "Leave, wait for me.",
+   "accepted": false
+  },
+  {
+   "name": "I mean it is not a retraction (rewrite)",
+   "format": "summary",
+   "input": "Don't panic, I mean it",
+   "output": "Panic, I mean it.",
+   "accepted": false
+  },
+  {
+   "name": "actually opens a new sentence (rewrite)",
+   "format": "summary",
+   "input": "I didn't go. Actually, I stayed home.",
+   "output": "I did go. I stayed home.",
+   "accepted": false
+  },
+  {
+   "name": "said no then said yes (rewrite)",
+   "format": "summary",
+   "input": "Three of them said no. Two said yes.",
+   "output": "Three of them said yes. Two said yes.",
+   "accepted": false
+  },
+  {
+   "name": "semicolon before no 2 (rewrite)",
+   "format": "summary",
+   "input": "We sold 3 units; no 2 were alike",
+   "output": "We sold 3 units; 2 were alike.",
+   "accepted": false
+  },
+  {
+   "name": "period before No 3 (rewrite)",
+   "format": "summary",
+   "input": "I owe 2 dollars. No 3 dollars",
+   "output": "I owe 2 dollars. 3 dollars.",
+   "accepted": false
+  },
+  {
+   "name": "no, sorry as an answer (rewrite)",
+   "format": "summary",
+   "input": "Will you be there? No, sorry.",
+   "output": "Will you be there? Sorry.",
+   "accepted": false
+  },
+  {
+   "name": "no then a new sentence (rewrite)",
+   "format": "summary",
+   "input": "Can you come? No. I have work.",
+   "output": "Can you come? I have work.",
+   "accepted": false
+  },
+  {
+   "name": "cant without apostrophe (rewrite)",
+   "format": "summary",
+   "input": "I cant make it today",
+   "output": "I can make it today.",
+   "accepted": false
+  },
+  {
+   "name": "dont without apostrophe (rewrite)",
+   "format": "summary",
+   "input": "I dont like it",
+   "output": "I like it.",
+   "accepted": false
+  },
+  {
+   "name": "wont without apostrophe (rewrite)",
+   "format": "summary",
+   "input": "We wont ship it",
+   "output": "We ship it.",
+   "accepted": false
+  },
+  {
+   "name": "didnt without apostrophe (rewrite)",
+   "format": "summary",
+   "input": "I didnt send it",
+   "output": "I sent it.",
+   "accepted": false
+  },
+  {
+   "name": "isnt without apostrophe (rewrite)",
+   "format": "summary",
+   "input": "It isnt ready",
+   "output": "It is ready.",
+   "accepted": false
+  },
+  {
+   "name": "ain't (rewrite)",
+   "format": "summary",
+   "input": "He ain't coming today",
+   "output": "He is coming today.",
+   "accepted": false
+  },
+  {
+   "name": "neither (rewrite)",
+   "format": "summary",
+   "input": "Neither of us came",
+   "output": "Both of us came.",
+   "accepted": false
+  },
+  {
+   "name": "nor (rewrite)",
+   "format": "summary",
+   "input": "I have no time nor money",
+   "output": "I have time and money.",
+   "accepted": false
+  },
+  {
+   "name": "late actually does not erase an early negation (rewrite)",
+   "format": "summary",
+   "input": "I didn't go. I stayed home. Actually, I stayed late.",
+   "output": "I went. I stayed home. I stayed late.",
+   "accepted": false
+  },
+  {
+   "name": "coffee with milk, no sugar (rewrite)",
+   "format": "summary",
+   "input": "Coffee with milk, no sugar",
+   "output": "Coffee with milk, sugar.",
+   "accepted": false
+  },
+  {
+   "name": "okay, no problem (rewrite)",
+   "format": "summary",
+   "input": "Okay, no problem",
+   "output": "Okay, problem.",
+   "accepted": false
+  },
+  {
+   "name": "no attachments (rewrite)",
+   "format": "summary",
+   "input": "Send the deck, no attachments",
+   "output": "Send the deck, attachments.",
+   "accepted": false
+  },
+  {
+   "name": "No, sorry, no meeting today (rewrite)",
+   "format": "summary",
+   "input": "No, sorry, no meeting today",
+   "output": "Sorry, meeting today.",
+   "accepted": false
+  },
+  {
+   "name": "5 times, no one answered (rewrite)",
+   "format": "summary",
+   "input": "5 times, no one answered",
+   "output": "5 times, one answered.",
+   "accepted": false
+  },
+  {
+   "name": "no one answered, after a number word (rewrite)",
+   "format": "summary",
+   "input": "five times, no one answered the door",
+   "output": "Five times, one answered the door.",
+   "accepted": false
+  },
+  {
+   "name": "sorry opening a sentence repeats a topic word (rewrite)",
+   "format": "summary",
+   "input": "I can't make Friday. Sorry, Friday is booked",
+   "output": "I can make Friday. Friday is booked.",
+   "accepted": false
+  },
+  {
+   "name": "cue with a main verb not repeated (rewrite)",
+   "format": "summary",
+   "input": "I can't make Friday, sorry, Friday is booked",
+   "output": "I can make Friday. Friday is booked.",
+   "accepted": false
+  },
+  {
+   "name": "no no after a question mark (rewrite)",
+   "format": "summary",
+   "input": "Can you come Friday? No no, I'm busy",
+   "output": "Can you come Friday? I'm busy.",
+   "accepted": false
+  },
+  {
+   "name": "text-opening doubled no (rewrite)",
+   "format": "summary",
+   "input": "No no, I'm busy on Friday",
+   "output": "I'm busy on Friday.",
+   "accepted": true
+  },
+  {
+   "name": "text-opening No, answer (rewrite)",
+   "format": "summary",
+   "input": "No, I have work tonight",
+   "output": "Yes, I have work tonight.",
+   "accepted": false
+  },
+  {
+   "name": "text-opening no is not filler (rewrite)",
+   "format": "summary",
+   "input": "no, I want it on friday",
+   "output": "I want it on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "no no between two days with commas (rewrite)",
+   "format": "summary",
+   "input": "Come on Monday, no no, Tuesday",
+   "output": "Come on Tuesday.",
+   "accepted": true
+  },
+  {
+   "name": "month correction with commas (rewrite)",
+   "format": "summary",
+   "input": "Due in March, no, April",
+   "output": "Due in April.",
+   "accepted": true
+  },
+  {
+   "name": "day correction with commas (rewrite)",
+   "format": "summary",
+   "input": "It should arrive on Wednesday, no, Thursday.",
+   "output": "It should arrive on Thursday.",
+   "accepted": true
+  },
+  {
+   "name": "number correction with commas (rewrite)",
+   "format": "summary",
+   "input": "Send five kilos of rice, no, six kilos of rice",
+   "output": "Send six kilos of rice.",
+   "accepted": true
+  },
+  {
+   "name": "number words with commas (rewrite)",
+   "format": "summary",
+   "input": "Meet in twenty minutes, no, ten minutes",
+   "output": "Meet in ten minutes.",
+   "accepted": true
+  },
+  {
+   "name": "number correction, double no (rewrite)",
+   "format": "summary",
+   "input": "in 20 minutes? No, no. 10 minutes.",
+   "output": "In 10 minutes.",
+   "accepted": true
+  },
+  {
+   "name": "cue retraction repeating the verb (rewrite)",
+   "format": "summary",
+   "input": "do not send it, sorry, send it",
+   "output": "Send it.",
+   "accepted": true
+  },
+  {
+   "name": "near miss: 3 units, no 2 were alike (rewrite)",
+   "format": "summary",
+   "input": "We sold 3 units, no 2 were alike",
+   "output": "We sold 3 units, 2 were alike.",
+   "accepted": false
+  },
+  {
+   "name": "near miss: Friday, no no, I'm busy (rewrite)",
+   "format": "summary",
+   "input": "Friday, no no, I'm busy",
+   "output": "Friday, I'm busy.",
+   "accepted": false
+  },
+  {
+   "name": "number correction same unit (rewrite)",
+   "format": "summary",
+   "input": "Please meet in twenty minutes no ten minutes",
+   "output": "Meet in ten minutes.",
+   "accepted": true
+  },
+  {
+   "name": "No, I have work tonight (rewrite)",
+   "format": "summary",
+   "input": "No, I have work tonight",
+   "output": "Yes, I have work tonight.",
+   "accepted": false
+  },
+  {
+   "name": "LA: but opens the replacement (rewrite)",
+   "format": "summary",
+   "input": "I can't make it Friday, sorry, but I can make it Monday",
+   "output": "I can make it Friday, but I can make it Monday.",
+   "accepted": false
+  },
+  {
+   "name": "LA: contracted pronoun opens the replacement (rewrite)",
+   "format": "summary",
+   "input": "Don't send the report, sorry, I'll send the summary instead",
+   "output": "Send the report, I'll send the summary instead.",
+   "accepted": false
+  },
+  {
+   "name": "LA: have is a verb (rewrite)",
+   "format": "summary",
+   "input": "We don't have the budget, actually the budget was cut",
+   "output": "We have the budget, the budget was cut.",
+   "accepted": false
+  },
+  {
+   "name": "LA: noun after no (rewrite)",
+   "format": "summary",
+   "input": "No meeting today, sorry, the meeting moved to Monday",
+   "output": "Meeting today, the meeting moved to Monday.",
+   "accepted": false
+  },
+  {
+   "name": "LA: plain pronoun then the verb is accepted (rewrite)",
+   "format": "summary",
+   "input": "Don't send it, sorry, I send it",
+   "output": "I send it.",
+   "accepted": true
+  },
+  {
+   "name": "LA: modal then the verb is accepted (rewrite)",
+   "format": "summary",
+   "input": "Don't send it, actually, will send it",
+   "output": "Will send it.",
+   "accepted": true
+  },
+  {
+   "name": "cue after a full stop does not retract (rewrite)",
+   "format": "summary",
+   "input": "Do not send it. Sorry, send it.",
+   "output": "Send it.",
+   "accepted": false
+  },
+  {
+   "name": "LB: voted no (rewrite)",
+   "format": "summary",
+   "input": "Three voted no, two abstained",
+   "output": "Three voted, two abstained.",
+   "accepted": false
+  },
+  {
+   "name": "LB: said no, said yes (rewrite)",
+   "format": "summary",
+   "input": "Five people said no, three said yes",
+   "output": "Five people said, three said yes.",
+   "accepted": false
+  },
+  {
+   "name": "LB: votes no, votes yes (rewrite)",
+   "format": "summary",
+   "input": "Two votes no, three votes yes",
+   "output": "Two votes, three votes yes.",
+   "accepted": false
+  },
+  {
+   "name": "LB: no no then a sentence (rewrite)",
+   "format": "summary",
+   "input": "Two said no no. Three agreed",
+   "output": "Two said. Three agreed.",
+   "accepted": false
+  },
+  {
+   "name": "LC: no no answered with yes (rewrite)",
+   "format": "summary",
+   "input": "No no, I'm busy on Friday",
+   "output": "Yes, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "LC: no wait answered with yes (rewrite)",
+   "format": "summary",
+   "input": "No wait, that works",
+   "output": "Yes, that works.",
+   "accepted": false
+  },
+  {
+   "name": "LC: yes already in the input (rewrite)",
+   "format": "summary",
+   "input": "No no, yes I'm busy on Friday",
+   "output": "Yes, I'm busy on Friday.",
+   "accepted": true
+  },
+  {
+   "name": "nowhere (rewrite)",
+   "format": "summary",
+   "input": "I could go nowhere on Friday",
+   "output": "I could go on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "nope (rewrite)",
+   "format": "summary",
+   "input": "Nope, I am busy on Friday",
+   "output": "I am busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "day fix needs both commas: none (rewrite)",
+   "format": "summary",
+   "input": "Wednesday no Thursday",
+   "output": "Thursday.",
+   "accepted": false
+  },
+  {
+   "name": "day fix needs both commas: after only (rewrite)",
+   "format": "summary",
+   "input": "Wednesday no, Thursday",
+   "output": "Thursday.",
+   "accepted": false
+  },
+  {
+   "name": "day fix needs both commas: before only (rewrite)",
+   "format": "summary",
+   "input": "Wednesday, no Thursday",
+   "output": "Thursday.",
+   "accepted": false
+  },
+  {
+   "name": "no no needs a comma before it (rewrite)",
+   "format": "summary",
+   "input": "the meeting is with Sarah no no, with Priya",
+   "output": "The meeting is with Priya.",
+   "accepted": false
+  },
+  {
+   "name": "no no opener must not be the last word of the clause (rewrite)",
+   "format": "summary",
+   "input": "I'm free for lunch, no no, lunch works",
+   "output": "Lunch works.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no actually as an answer (rewrite)",
+   "format": "summary",
+   "input": "No, actually, it is still pending",
+   "output": "Actually, it is still pending.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: No, I mean it (rewrite)",
+   "format": "summary",
+   "input": "No, I mean it",
+   "output": "I mean it.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: No newline wait (rewrite)",
+   "format": "summary",
+   "input": "No\nwait",
+   "output": "Wait.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no wait after a question (rewrite)",
+   "format": "summary",
+   "input": "Will you be there? No wait",
+   "output": "Will you be there? Wait.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no I mean after a question (rewrite)",
+   "format": "summary",
+   "input": "Will you be there? No, I mean Tuesday",
+   "output": "Will you be there? Tuesday.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no no no emphasis (rewrite)",
+   "format": "summary",
+   "input": "No no no.",
+   "output": "Right.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no, no, no emphasis (rewrite)",
+   "format": "summary",
+   "input": "No, no, no",
+   "output": "Right.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: opening no wait with a pronoun reply (rewrite)",
+   "format": "summary",
+   "input": "No wait, that works",
+   "output": "That works.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: opening no I mean with a new phrase is accepted (rewrite)",
+   "format": "summary",
+   "input": "No, I mean Tuesday",
+   "output": "Tuesday.",
+   "accepted": true
+  },
+  {
+   "name": "app audit: 10 people and no one (rewrite)",
+   "format": "summary",
+   "input": "I invited 10 people and no one came.",
+   "output": "I invited 10 people and one came.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: at 9 no one (rewrite)",
+   "format": "summary",
+   "input": "At 9 no one answered.",
+   "output": "At 9 one answered.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no two days (rewrite)",
+   "format": "summary",
+   "input": "In 5 years no two days were alike.",
+   "output": "In 5 years two days were alike.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no 2 after a number (rewrite)",
+   "format": "summary",
+   "input": "I invited 10 people, no 2 came.",
+   "output": "I invited 10 people, 2 came.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no wait time (rewrite)",
+   "format": "summary",
+   "input": "There is no wait time",
+   "output": "There is a wait time.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: no wait noun (rewrite)",
+   "format": "summary",
+   "input": "There was no wait.",
+   "output": "There was a wait.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: U+2018 apostrophe dropped (rewrite)",
+   "format": "summary",
+   "input": "I can‘t go on Friday",
+   "output": "I can go on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: U+2018 apostrophe kept (rewrite)",
+   "format": "summary",
+   "input": "I can‘t go on Friday",
+   "output": "I can't go on Friday.",
+   "accepted": true
+  },
+  {
+   "name": "app audit: U+201B apostrophe dropped (rewrite)",
+   "format": "summary",
+   "input": "We won‛t go on Friday",
+   "output": "We go on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: mixed Tamil number correction (rewrite)",
+   "format": "summary",
+   "input": "5 கிலோ, no, 6 கிலோ",
+   "output": "6 கிலோ.",
+   "accepted": true
+  },
+  {
+   "name": "app audit: mixed Tamil different unit (rewrite)",
+   "format": "summary",
+   "input": "5 கிலோ, no, 6 கிலோமீட்டர்",
+   "output": "6 கிலோமீட்டர்.",
+   "accepted": false
+  },
+  {
+   "name": "app audit: mixed Tamil negation dropped (rewrite)",
+   "format": "summary",
+   "input": "வணக்கம், I do not want it",
+   "output": "வணக்கம், I want it.",
+   "accepted": false
+  },
+  {
+   "name": "N1: not today, sorry, today (rewrite)",
+   "format": "summary",
+   "input": "Not today, sorry, today is booked",
+   "output": "Today, sorry, today is booked.",
+   "accepted": false
+  },
+  {
+   "name": "N1: not tonight (rewrite)",
+   "format": "summary",
+   "input": "Not tonight, sorry, tonight I'm busy",
+   "output": "Tonight, sorry, tonight I'm busy.",
+   "accepted": false
+  },
+  {
+   "name": "N1: no meeting (rewrite)",
+   "format": "summary",
+   "input": "No meeting today, sorry, meeting moved",
+   "output": "Meeting today, sorry, meeting moved.",
+   "accepted": false
+  },
+  {
+   "name": "N1: we have no money (rewrite)",
+   "format": "summary",
+   "input": "We have no money, actually money is tight",
+   "output": "We have money, actually money is tight.",
+   "accepted": false
+  },
+  {
+   "name": "N1: never is a verbal negation (rewrite)",
+   "format": "summary",
+   "input": "never send it, sorry, send it",
+   "output": "Send it.",
+   "accepted": true
+  },
+  {
+   "name": "N1: auxiliary plus not is a verbal negation (rewrite)",
+   "format": "summary",
+   "input": "I will not send it, sorry, send it",
+   "output": "Send it.",
+   "accepted": true
+  },
+  {
+   "name": "pick 2, no 3 (rewrite)",
+   "format": "summary",
+   "input": "pick 2, no 3 is too many",
+   "output": "Pick 2, 3 is too many.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: yep (rewrite)",
+   "format": "summary",
+   "input": "No no, I'm busy on Friday",
+   "output": "Yep, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: yup (rewrite)",
+   "format": "summary",
+   "input": "No no, I'm busy on Friday",
+   "output": "Yup, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: of course (rewrite)",
+   "format": "summary",
+   "input": "No no, I'm busy on Friday",
+   "output": "Of course, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: absolutely (rewrite)",
+   "format": "summary",
+   "input": "No no, I'm busy on Friday",
+   "output": "Absolutely, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: okay (rewrite)",
+   "format": "summary",
+   "input": "No no, I'm busy on Friday",
+   "output": "Okay, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: sure as an answer (rewrite)",
+   "format": "summary",
+   "input": "No no, I'm busy on Friday",
+   "output": "Sure, I'm busy on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: make sure in the input does not disable it (rewrite)",
+   "format": "summary",
+   "input": "No no, make sure it is done on Friday",
+   "output": "Sure, it is done on Friday.",
+   "accepted": false
+  },
+  {
+   "name": "yes guard: make sure in the output is fine (rewrite)",
+   "format": "summary",
+   "input": "No no, send it on Friday",
+   "output": "Make sure to send it on Friday.",
+   "accepted": true
+  }
+ ]
+}

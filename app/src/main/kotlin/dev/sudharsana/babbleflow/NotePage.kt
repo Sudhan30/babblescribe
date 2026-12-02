@@ -1,0 +1,692 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
+package dev.sudharsana.babbleflow
+
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.FlowRow
+import dev.sudharsana.babbleflow.ui.components.ActionChip
+import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
+import android.content.Context
+import dev.sudharsana.babbleflow.ui.components.localizedContext
+import android.content.SharedPreferences
+import dev.sudharsana.babbleflow.ui.components.GroupStyle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.rememberUpdatedState
+import dev.sudharsana.babbleflow.ui.theme.BabbleMotion
+import dev.sudharsana.babbleflow.ui.rememberReducedMotion
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.material3.AssistChip
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
+import dev.sudharsana.babbleflow.ui.components.CardSlice
+import dev.sudharsana.babbleflow.ui.components.dialogNavigationBarsInsets
+import dev.sudharsana.babbleflow.ui.components.dialogNavigationBarsPadding
+import dev.sudharsana.babbleflow.ui.components.CardBody
+import dev.sudharsana.babbleflow.ui.components.AppTopBar
+import dev.sudharsana.babbleflow.ui.components.DocumentColumn
+import dev.sudharsana.babbleflow.ui.components.DocumentField
+import dev.sudharsana.babbleflow.ui.components.EditorialDialog
+import dev.sudharsana.babbleflow.ui.components.EmptyState
+import dev.sudharsana.babbleflow.ui.components.LearnMore
+import dev.sudharsana.babbleflow.ui.components.ListRow
+import dev.sudharsana.babbleflow.ui.components.NotesPage
+import dev.sudharsana.babbleflow.ui.components.PrimaryButton
+import dev.sudharsana.babbleflow.ui.components.SecondaryButton
+import dev.sudharsana.babbleflow.ui.components.FormField
+import dev.sudharsana.babbleflow.ui.components.Section
+import dev.sudharsana.babbleflow.ui.components.SectionTone
+import dev.sudharsana.babbleflow.ui.components.TextAction
+import dev.sudharsana.babbleflow.ui.theme.BabbleScribe
+import dev.sudharsana.babbleflow.ui.theme.Spacing
+import dev.sudharsana.babbleflow.ui.theme.tabular
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.UUID
+
+/**
+ * One note as a page (the [Routes.NOTE] destination). [noteId] names a note or, for a take without words, its recording; the id arrives as a
+ * route argument, so it survives process recreation. A meeting id hands over to the meeting view. Closing (Back, a finished delete or save) calls
+ * [onClose]; the caller pops the back stack, so Back returns to wherever the note was opened from.
+ */
+@Composable internal fun NotePage(
+    c: Context,
+    history: TranscriptRepository,
+    entries: List<TranscriptEntry>,
+    noteId: String,
+    navigate: (String) -> Unit,
+    onCloseRequest: () -> Unit,
+    controller: StudioViewModel? = null,
+    /** The join of notes, audio and meetings. Null resolves note rows only (a test without stores). */
+    index: NotesIndexHolder? = null,
+    /** True when the user chose "Open as note" on a meeting: the note page stays instead of handing over to the meeting view. */
+    openAsNote: Boolean = false,
+) {
+    // A save or delete finishes on a worker thread's continuation; popping the back stack must happen on the main thread.
+    val onClose: () -> Unit = {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) onCloseRequest()
+        else android.os.Handler(android.os.Looper.getMainLooper()).post(onCloseRequest)
+    }
+    val none = remember { MutableStateFlow<List<NoteRow>?>(null) }
+    val indexed by (index?.rows ?: none).collectAsState()
+    val rows = remember(entries, indexed) { NotesRows.overlay(entries, indexed) }
+    val row = remember(rows, noteId) { NotesRows.find(rows, noteId) }
+    // A meeting opens its own view, not the note page: the id may come from the floating mic, so it is resolved here as a row.
+    LaunchedEffect(row?.key, openAsNote) {
+        if (openAsNote) return@LaunchedEffect
+        val meeting = row?.meeting ?: return@LaunchedEffect
+        onClose()
+        navigate(Routes.meetingView(meeting.noteId))
+    }
+    val entry = row?.note?.let { note -> entries.firstOrNull { it.id == note.id } }
+    if (entry != null) TranscriptDetail(c, history, entry, controller, navigate, onClose, afterDelete = { if (openAsNote) navigate(Routes.HISTORY) })
+    else if (row != null && row.note == null && row.meeting == null) {
+        row.recording?.let { AudioOnlyDetail(c, it, row.state, controller, navigate, onClose) }
+    }
+}
+
+@Composable internal fun TranscriptDetail(
+    c: Context, history: TranscriptRepository, entry: TranscriptEntry, controller: StudioViewModel?, navigate: (String) -> Unit, close: () -> Unit,
+    /** Runs after the note was deleted from this page and the page closed. Open as note on a meeting sends the user to History from here. */
+    afterDelete: () -> Unit = {},
+) {
+    // Saveable: an Appearance change or a rotation recreates the activity, and unsaved edits must survive it.
+    var text by rememberSaveable(entry.id) { mutableStateOf(entry.text) }
+    var title by rememberSaveable(entry.id) { mutableStateOf(entry.title) }
+    // A title that lands from outside (a suggestion) shows up unless the user has typed over the field.
+    val savedTitle = remember(entry.id) { mutableStateOf(entry.title) }
+    LaunchedEffect(entry.title) { if (title == savedTitle.value) title = entry.title; savedTitle.value = entry.title }
+    var suggesting by remember(entry.id) { mutableStateOf(false) }
+    var suggestion by remember(entry.id) { mutableStateOf<String?>(null) }
+    var titleNote by remember(entry.id) { mutableStateOf("") }
+    // The route reads the key store, so it is read off the main thread.
+    var titleRoute by remember(entry.id) { mutableStateOf<TitleButtonRoute?>(null) }
+    val titleConfirm = rememberSendConfirm(entry.id)
+    val privateNowForTitle = controller?.state?.value?.let { it.gatesPrivate } ?: false
+    // Read again at the tap and just before the send, so a Private session started after the last composition still counts.
+    fun privateLiveForTitle() = controller?.state?.value?.let { it.gatesPrivate } ?: privateNowForTitle
+    LaunchedEffect(entry.id, entry.title, privateNowForTitle) { titleRoute = withContext(Dispatchers.IO) { TitleButtonRoute.capture(c, privateNowForTitle) } }
+    var pinned by remember(entry.id) { mutableStateOf(entry.pinned) }
+    var original by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var showVersions by remember { mutableStateOf(false) }
+    var moreOpen by remember { mutableStateOf(false) }
+    // The Tools sheet: opening or closing it never starts work. The tools' jobs live in [tools], not in the sheet.
+    var toolsOpen by rememberSaveable(entry.id) { mutableStateOf(false) }
+    // Only whether the sheet is open is saved (never the recording or anything from the sheet), so it comes back when Android closes the app behind a browser panel.
+    var rerunning by rememberSaveable(entry.id) { mutableStateOf(false) }
+    var switching by remember { mutableStateOf<NoteVersion?>(null) }
+    val revision by history.changes.collectAsState()
+    var versions by remember(entry.id) { mutableStateOf<List<NoteVersion>>(emptyList()) }
+    // One id per visit to this note; saves in the same visit coalesce into one "Your edit" version.
+    val visit = remember(entry.id) { UUID.randomUUID().toString() }
+    var ownBusy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    // The text as last saved, so a Save that changes it can offer the fixed words for the dictionary (ADR-010 BW-007).
+    var savedText by remember(entry.id) { mutableStateOf(entry.text) }
+    // The count follows the saved text, not the words as first recognised (those stay in the stored entry for the week's totals).
+    val savedWords = remember(savedText) { TranscriptWords.count(savedText) }
+    var offers by remember(entry.id) { mutableStateOf<List<CorrectionFinder.Correction>>(emptyList()) }
+    // False once the text was replaced by something other than typing (a version, a rewrite, a draft): the next Save offers nothing, then typing counts again.
+    var typedOnly by remember(entry.id) { mutableStateOf(true) }
+    fun external(next: String) { text = next; typedOnly = false }
+    // Text the history already saved (a version, a kept rewrite): the editor shows it and it counts as saved, so closing does not ask.
+    fun shownSaved(next: String) { external(next); savedText = next }
+    val scope = rememberCoroutineScope()
+    // The rewrite tools' work lives with this page on the back stack, not with the tools, so it survives them leaving composition.
+    val tools = rememberNoteToolsState(entry.id)
+    // Work in progress on this page: its own saves and switches, or a rewrite chip's claim, which lives in the state and survives a rotation.
+    val busy = ownBusy || tools.tidy.held
+    // The tools write the editor text they would work from, so an edit made while they are closed is seen. The page owns it, not the tools.
+    SideEffect { tools.editorText = if (tools.useOriginal) entry.original else text }
+    ApplyToolResults(tools, { shownSaved(it) }, { message = it })
+    LaunchedEffect(entry.id, revision) { versions = runCatching { history.versionsOf(entry.id) }.getOrDefault(emptyList()) }
+    fun switchTo(version: NoteVersion) {
+        if (busy) return
+        scope.launch {
+            ownBusy = true
+            runCatching { history.useVersion(entry.id, version.id) }
+                .onSuccess { next ->
+                    if (next != null) { shownSaved(next.text); message = c.getString(R.string.note_now_using, versionKindLabel(c, version, versions).lowercase(Locale.getDefault())) }
+                    else message = c.getString(R.string.note_version_gone)
+                }
+                .onFailure { message = if (it is VersionKeepException) userText(c, VersionKeepException.MESSAGE) else c.getString(R.string.note_switch_versions_failed) }
+            ownBusy = false
+        }
+    }
+
+    val studio = controller?.state?.collectAsState()?.value
+    val recordingId = entry.recordingId
+    var recording by remember(entry.id) { mutableStateOf<VoiceRecording?>(null) }
+    // Re-read after a run ends: a failed run still offers the saved recording again.
+    LaunchedEffect(entry.id, recordingId, revision, studio?.phase) {
+        recording = if (controller == null) null else withContext(Dispatchers.IO) {
+            recordingId?.takeIf { it.isNotBlank() }?.let { id ->
+                runCatching { VoiceRecordingStore.get(c).takeIf { s -> s.exists(id) }?.get(id) }.getOrNull()
+            }
+        }
+    }
+    val rerunAvailable = if (controller == null) RerunAvailability.HIDDEN else rerunAvailability(
+        recordingId, recording != null, c.appPrefs().getBoolean("save_history", true),
+    )
+    val offersBetter = rememberServerOffersBetter(c, entry)
+    val liveNow = LiveWork.jobs.collectAsState().value
+    val shareJobs = remember { ShareJobs.get(c) }
+    val shareRevision = shareJobs.changes.collectAsState().value
+    val shareUnfinished = remember(liveNow, shareRevision, entry.id, recordingId) { ShareWork.unfinished(listOfNotNull(entry.id, recordingId), shareJobs, liveNow) }
+    val rerunReason = if (rerunAvailable != RerunAvailability.AVAILABLE) null else when {
+        studio?.blocksRecover == true -> userText(c, StudioController.PRIVATE_RECOVER_MESSAGE)
+        studio?.phase in ACTIVE_PHASES -> stringResource(R.string.note_rerun_wait)
+        recording?.status in BUSY_STATES -> stringResource(R.string.note_rerun_saving)
+        shareUnfinished -> stringResource(R.string.note_rerun_share_wait)
+        else -> null
+    }
+
+    // Saves the text and title as typed. [thenClose] closes the note once the save worked; a failed save keeps it open.
+    fun save(thenClose: Boolean) {
+        scope.launch {
+            ownBusy = true
+            // Read before the save: a note that holds an expansion is never mined for corrections.
+            val usedSnippets = runCatching { history.entry(entry.id)?.snippetsUsed }.getOrNull() ?: entry.snippetsUsed
+            runCatching { history.update(entry.id, text, title, pinned, visit) }
+                .onSuccess {
+                    message = c.getString(R.string.note_saved)
+                    val privateNow = controller?.state?.value?.let { it.gatesPrivate } ?: false
+                    offers = if (typedOnly) CorrectionOffers.forSave(savedText, text, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
+                    savedText = text
+                    typedOnly = true
+                    if (thenClose) close()
+                }
+                .onFailure {
+                    message = if (it is VersionKeepException) userText(c, VersionKeepException.MESSAGE)
+                    else c.getString(R.string.note_save_failed)
+                }
+            ownBusy = false
+        }
+    }
+    // Unsaved edits: the text or the title differs from what is saved (the title is saved trimmed). Save is enabled only then, and Back asks first.
+    // Read at call time, never captured: a Back right after a keystroke must see that keystroke, before the page recomposes.
+    val isDirty = { text != savedText || title.trim() != savedTitle.value.trim() }
+    val dirty = isDirty()
+    var confirmClose by remember { mutableStateOf(false) }
+    val requestClose = { if (isDirty()) confirmClose = true else close() }
+
+    // A page, not a window: system Back goes through the same guard as the arrow. The app shell already applies the system bar and keyboard insets.
+    BackHandler(onBack = requestClose)
+    Box(Modifier.fillMaxSize()) {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = {
+                    Surface(color = MaterialTheme.colorScheme.surface) {
+                        Column(Modifier.fillMaxWidth().testTag("note-dock")) {
+                            HorizontalDivider(color = BabbleScribe.colors.hairline)
+                            if (rerunAvailable == RerunAvailability.HISTORY_OFF || rerunReason != null) {
+                                Text(
+                                    if (rerunAvailable == RerunAvailability.HISTORY_OFF) TranscribeAgainPlan.historyOff(c) else rerunReason.orEmpty(),
+                                    Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.s8)
+                                        .testTag(if (rerunAvailable == RerunAvailability.HISTORY_OFF) "rerun-history-off" else "rerun-reason"),
+                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            // While the keyboard is up the dock keeps one slim row of icons (each still named for TalkBack), so the text keeps its room.
+                            // Otherwise, at a large font the four labels cannot share one row without cutting a word, so they take two rows of two.
+                            val compact = WindowInsets.isImeVisible
+                            val items = buildList<@Composable RowScope.() -> Unit> {
+                                add { DockAction(Icons.Rounded.ContentCopy, stringResource(R.string.note_copy), { TranscriptActions.copy(c, text) }, Modifier.weight(1f).testTag("dock-copy"), enabled = text.isNotBlank(), compact = compact) }
+                                add { DockAction(Icons.Rounded.Share, stringResource(R.string.note_share), { TranscriptActions.share(c, text, subject = title) }, Modifier.weight(1f).testTag("dock-share"), enabled = text.isNotBlank(), compact = compact) }
+                                if (rerunAvailable == RerunAvailability.AVAILABLE) {
+                                    add {
+                                        DockAction(
+                                            Icons.Rounded.GraphicEq, stringResource(R.string.note_transcribe_again), { rerunning = true },
+                                            Modifier.weight(1f).testTag("transcribe-again"), enabled = rerunReason == null, compact = compact,
+                                        )
+                                    }
+                                }
+                                add { DockAction(Icons.Rounded.Tune, stringResource(R.string.note_tools), { toolsOpen = true }, Modifier.weight(1f).testTag("dock-tools"), compact = compact) }
+                            }
+                            val perRow = if (!compact && LocalDensity.current.fontScale > 1.3f) 2 else items.size
+                            Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.s8, vertical = Spacing.s4)) {
+                                // Q9: the phone wrote this note and the paired server answers its health check. Never automatic: only this tap runs it.
+                                if (offersBetter && recording != null && rerunAvailable == RerunAvailability.AVAILABLE) {
+                                    Text(
+                                        stringResource(R.string.shared_better_hint), Modifier.padding(horizontal = Spacing.s8).testTag("shared-better-hint"),
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    SecondaryButton(
+                                        stringResource(R.string.shared_better_transcript),
+                                        {
+                                            val record = recording ?: return@SecondaryButton
+                                            controller?.recover(record, SharedNoteLines.betterOverride(entry), entry.id)
+                                            // Like Transcribe again: the take runs in Studio, so the note closes first and Back does not return to a stale copy.
+                                            close()
+                                            navigate(Routes.STUDIO)
+                                        },
+                                        Modifier.fillMaxWidth().padding(vertical = Spacing.s4).testTag("shared-better"), enabled = rerunReason == null,
+                                    )
+                                }
+                                items.chunked(perRow).forEach { rowItems ->
+                                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                                        rowItems.forEach { it() }
+                                        repeat(perRow - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                topBar = {
+                    AppTopBar(
+                        stringResource(R.string.note_title), onBack = requestClose, backDescription = stringResource(R.string.notes_back_to_list),
+                        actions = {
+                            IconButton({
+                                scope.launch {
+                                    val next = !pinned
+                                    runCatching { history.pin(entry.id, next) }
+                                        .onSuccess { pinned = next }
+                                        .onFailure { message = c.getString(R.string.note_pin_failed) }
+                                }
+                            }) {
+                                Icon(
+                                    Icons.Rounded.PushPin, stringResource(if (pinned) R.string.note_unpin else R.string.note_pin),
+                                    tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Box {
+                                IconButton({ moreOpen = true }, Modifier.testTag("note-more")) {
+                                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.note_more_options))
+                                }
+                                DropdownMenu(moreOpen, { moreOpen = false }) {
+                                    if (versions.isNotEmpty()) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.note_versions)) },
+                                            onClick = { moreOpen = false; showVersions = true },
+                                            modifier = Modifier.testTag("menu-versions"),
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
+                                        // Only opens the confirmation; nothing is deleted from the menu.
+                                        onClick = { moreOpen = false; deleting = true },
+                                        modifier = Modifier.testTag("menu-delete"),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                },
+            ) { padding ->
+                Box(Modifier.padding(padding)) {
+                    NotesPage(lifts = true) {
+                        DocumentColumn(Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s24)) {
+                                // The title, its action and its hint are one group (s4 apart); the transcript is a new group, s24 below.
+                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                                    val titleLabel = stringResource(R.string.note_cd_title)
+                                    DocumentField(
+                                        title, { title = it.take(200) },
+                                        Modifier.testTag("transcript-title").semantics { contentDescription = titleLabel },
+                                        textStyle = MaterialTheme.typography.headlineSmall, placeholder = stringResource(R.string.note_title_hint),
+                                    )
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                                        TextAction(
+                                            {
+                                                // On a note kept off the cloud, a title call to a cloud connection asks first (design share-audio-in, Q5).
+                                                val cloudAtTap = SharedNoteSend.cloudName((titleRoute as? TitleButtonRoute.Ready)?.route)
+                                                titleConfirm.gate(entry.source, cloudAtTap) {
+                                                scope.launch {
+                                                    suggesting = true; titleNote = ""; suggestion = null
+                                                    val route = (withContext(Dispatchers.IO) { TitleButtonRoute.capture(c, privateLiveForTitle()) } as? TitleButtonRoute.Ready)?.route
+                                                    val saved = history.entry(entry.id)
+                                                    if (route == null || saved == null) { suggesting = false; return@launch }
+                                                    if (SharedNoteSend.applies(entry.source) && !SharedNoteSend.sameAsConfirmed(cloudAtTap, SharedNoteSend.cloudName(route))) {
+                                                        titleNote = c.getString(R.string.shared_destination_changed); suggesting = false; return@launch
+                                                    }
+                                                    // A Private session or a gate switched on since the tap's capture changes the route: send nothing and say why.
+                                                    val recheck = withContext(Dispatchers.IO) { TitleButtonRoute.capture(c, privateLiveForTitle()) }
+                                                    if ((recheck as? TitleButtonRoute.Ready)?.route != route) {
+                                                        titleNote = (recheck as? TitleButtonRoute.Unavailable)?.reason ?: c.getString(R.string.shared_destination_changed)
+                                                        suggesting = false; return@launch
+                                                    }
+                                                    val epoch = history.policy().epoch
+                                                    val result = withContext(Dispatchers.IO) {
+                                                        TitleSuggester.serviceFor(c).suggest(route.copy(report = CleanupReport(UUID.randomUUID().toString(), TidyRun.privateNow(privateLiveForTitle()), epoch)), saved.text, NoteTitleLanguage.of(saved, LanguagePair.current(c) != null))
+                                                    }
+                                                    // A title typed or saved while the call ran counts: the suggestion then only offers itself as a chip.
+                                                    suspend fun typedNow(): Boolean {
+                                                        val now = history.entry(saved.id)
+                                                        return now != null && (now.title.isNotBlank() && now.titleSource != TranscriptEntry.TITLE_SUGGESTED || title != now.title)
+                                                    }
+                                                    when {
+                                                        result == null -> titleNote = c.getString(R.string.note_title_none)
+                                                        typedNow() -> suggestion = result
+                                                        history.applySuggestedTitle(saved.id, result, NoteLabels.hash(saved.text), epoch, overwriteSuggested = true) -> title = result
+                                                        typedNow() -> suggestion = result
+                                                        else -> titleNote = c.getString(R.string.note_title_changed)
+                                                    }
+                                                    suggesting = false
+                                                }
+                                                }
+                                            },
+                                            Modifier.testTag("suggest-title"), enabled = !suggesting && titleRoute is TitleButtonRoute.Ready && text.isNotBlank(),
+                                        ) { Text(stringResource(if (suggesting) R.string.note_suggesting else R.string.note_suggest_title)) }
+                                        suggestion?.let { s ->
+                                            ActionChip(
+                                                {
+                                                    scope.launch {
+                                                        // Only the title is written, so no stale text from this screen can reach the note.
+                                                        if (history.setTypedTitle(entry.id, s)) { title = s; suggestion = null } else titleNote = c.getString(R.string.note_title_save_failed)
+                                                    }
+                                                },
+                                                { Text(stringResource(R.string.note_use_title, s)) }, Modifier.testTag("title-chip"),
+                                            )
+                                        }
+                                    }
+                                    (titleNote.ifBlank { (titleRoute as? TitleButtonRoute.Unavailable)?.reason.orEmpty() }).takeIf { it.isNotBlank() }?.let {
+                                        Text(it, Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    SendConfirmLine(titleConfirm)
+                                }
+                                // The language tabs sit directly above the text; they change which version the text shows.
+                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                                    PolishedInTabs(
+                                        c, history, entry.id, text, busy, { ownBusy = it }, { shownSaved(it) }, { message = it },
+                                        privateSession = controller?.state?.value?.let { it.gatesPrivate } ?: false,
+                                        source = entry.source,
+                                    )
+                                    val textLabel = stringResource(R.string.note_cd_text)
+                                    DocumentField(
+                                        text, { text = it },
+                                        Modifier.heightIn(min = 72.dp).testTag("transcript-text")
+                                            .semantics { contentDescription = textLabel },
+                                        enabled = !busy, placeholder = stringResource(R.string.note_text_hint),
+                                    )
+                                }
+                                // Save sits directly under the text and is enabled only while there are unsaved edits.
+                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                                    PrimaryButton(
+                                        stringResource(if (busy) R.string.note_saving else R.string.note_save),
+                                        { save(false) },
+                                        Modifier.fillMaxWidth().testTag("note-save"), enabled = dirty && text.isNotBlank() && !busy,
+                                    )
+                                    if (message.isNotBlank()) {
+                                        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (offers.isNotEmpty()) CorrectionCard(offers, c.appPrefs(), { offers = emptyList() })
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                                    Text(
+                                        transcriptMeta(localizedContext(), entry, savedWords), style = MaterialTheme.typography.bodySmall.tabular(),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    SharedNoteStatus(c, entry.id, entry.source)
+                                    SharedNotePlayerSlot(c, entry.id, entry.source, recording)
+                                    if (cleanupNeedsRetry(entry.cleanupOutcome)) {
+                                        Text(
+                                            entry.cleanupWarning?.let { userText(c, it) } ?: stringResource(R.string.note_polish_unavailable),
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (entry.speechSteps.isNotEmpty()) {
+                            DocumentColumn(Modifier.fillMaxWidth()) {
+                                Section(stringResource(R.string.note_how_title), style = GroupStyle.Primary) {
+                                    CardBody(Modifier.testTag("how-transcribed"), spacing = Spacing.s8) {
+                                        if (entry.mixed) {
+                                            Text(
+                                                stringResource(R.string.note_how_mixed),
+                                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        entry.speechSteps.forEach {
+                                            Text(speechStepLine(localizedContext(), it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        DocumentColumn(Modifier.fillMaxWidth()) {
+                            Section(stringResource(R.string.note_recognition), style = GroupStyle.Primary) {
+                                val styleLine = polishStyleLine(localizedContext(), entry)
+                                ListRow(
+                                    entry.provider.ifBlank { stringResource(R.string.note_speech_recognition) },
+                                    supporting = recognitionMeta(localizedContext(), entry),
+                                    divider = styleLine != null,
+                                )
+                                styleLine?.let { ListRow(stringResource(R.string.note_polishing), Modifier.testTag("polish-style-line"), supporting = it, divider = false) }
+                                // With versions, the Versions item of More options shows every earlier text, original included.
+                                if (versions.isEmpty()) {
+                                    TextAction({ original = !original }) {
+                                        Text(stringResource(if (original) R.string.note_hide_original else R.string.note_show_original))
+                                    }
+                                    if (original) {
+                                        Text(entry.original, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (toolsOpen) {
+            NoteToolsSheet({ toolsOpen = false }) {
+                // As recognised only switches the saved note, so nothing typed and unsaved can be lost or mixed in.
+                val studioNow = controller?.state?.collectAsState()?.value
+                NoteTidyActions(
+                    c, history, entry.id, entry.text, text, busy,
+                    privateSession = studioNow?.let { it.gatesPrivate } ?: false,
+                    tools = tools, source = entry.source,
+                    leadingChip = {
+                        ActionChip(
+                            {
+                                if (busy) return@ActionChip
+                                scope.launch {
+                                    ownBusy = true
+                                    runCatching { history.useRaw(entry.id) }
+                                        .onSuccess { next ->
+                                            if (next != null) { shownSaved(next.text); message = c.getString(R.string.note_now_using_recognised) }
+                                            else message = c.getString(R.string.note_nothing_back)
+                                        }
+                                        .onFailure { message = if (it is VersionKeepException) userText(c, VersionKeepException.MESSAGE) else c.getString(R.string.note_switch_failed) }
+                                    ownBusy = false
+                                }
+                            },
+                            { Text(stringResource(R.string.note_as_recognised)) }, Modifier.testTag("as-recognised"),
+                            enabled = !busy && text == entry.text && entry.original.isNotBlank() && entry.text != entry.original,
+                        )
+                    },
+                )
+                // The rewrite also reads the Private session switch itself at call time.
+                TextTools(
+                    c, text, { external(it) }, privateSession = false, originalText = entry.original, savedText = savedText,
+                    tools = tools, source = entry.source,
+                    base = {
+                        withContext(Dispatchers.IO) { history.entry(entry.id)?.let { DraftBase(it.text, it.original, history.policy().epoch) } }
+                    },
+                    keep = { draft, style, model, base ->
+                        if (busy) return@TextTools c.getString(R.string.note_tool_wait)
+                        ownBusy = true
+                        try {
+                            val kept = history.keepRewrite(entry.id, draft, style, model, NoteLabels.hash(base.text), NoteLabels.hash(base.raw), base.epoch)
+                            if (kept != null) { shownSaved(kept.text); null } else c.getString(R.string.note_keep_changed)
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: VersionKeepException) { userText(c, VersionKeepException.MESSAGE) }
+                        catch (e: Exception) { c.getString(R.string.note_keep_failed) }
+                        finally { ownBusy = false }
+                    },
+                )
+            }
+        }
+        // The recording is read again after a restore, so the sheet opens once it is back.
+        recording?.takeIf { rerunning }?.let { record ->
+            TranscribeAgainSheetFor(c, record, entry.source, { rerunning = false }) { override ->
+                rerunning = false
+                controller?.recover(record, override, entry.id)
+                // Like the audio only view: the take runs in Studio, so the note closes first and Back does not return to a stale copy.
+                close()
+                navigate(Routes.STUDIO)
+            }
+        }
+        if (showVersions && versions.isNotEmpty()) {
+            VersionsDialog(
+                versions, entry.activeVersionId, { showVersions = false }, canUse = !busy,
+                onUse = { version ->
+                    showVersions = false
+                    if (text != entry.text) switching = version else switchTo(version)
+                },
+            )
+        }
+        switching?.let { version ->
+            // The Versions dialog's Use this version sits where this confirm lands, so the confirm waits out the double tap timeout too.
+            val armed = rememberArmedAfterTap()
+            AdaptiveAlertDialog(
+                onDismissRequest = { switching = null },
+                title = { Text(stringResource(R.string.note_switch_title)) },
+                text = { Text(stringResource(R.string.note_switch_body)) },
+                confirmButton = { TextButton({ switching = null; switchTo(version) }, Modifier.testTag("switch-confirm"), enabled = armed) { Text(stringResource(R.string.note_switch_use)) } },
+                dismissButton = { TextButton({ switching = null }) { Text(stringResource(R.string.note_unsaved_keep)) } },
+            )
+        }
+        if (confirmClose) {
+            AdaptiveAlertDialog(
+                onDismissRequest = { confirmClose = false },
+                title = { Text(stringResource(R.string.note_unsaved_title)) },
+                text = { Text(stringResource(R.string.note_unsaved_body)) },
+                confirmButton = {
+                    TextButton({ confirmClose = false; save(true) }, Modifier.testTag("unsaved-save"), enabled = text.isNotBlank() && !busy) { Text(stringResource(R.string.note_unsaved_save)) }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton({ confirmClose = false }, Modifier.testTag("unsaved-keep")) { Text(stringResource(R.string.note_unsaved_keep)) }
+                        TextButton({ confirmClose = false; close() }, Modifier.testTag("unsaved-discard")) { Text(stringResource(R.string.note_unsaved_discard)) }
+                    }
+                },
+            )
+        }
+        if (deleting) {
+            // The recording is read off the main thread: the server choice shows when its manifest names a server and no other note uses the audio.
+            val facts by produceState<NoteDeletion.Facts?>(null, entry.id) { value = NoteDeletion.facts(c, entry.id, history) }
+            var alsoServer by remember { mutableStateOf(false) }
+            var refusal by remember { mutableStateOf<DeleteRefusal?>(null) }
+            var working by remember { mutableStateOf(false) }
+            val phoneOnly = remember { PhoneOnly.isOn(c) }
+            // The menu's Delete item sits where this dialog's button can land, so the confirm waits out the double tap timeout (as the send buttons do).
+            val armed = rememberArmedAfterTap()
+            NoteDeleteDialog(
+                offerServer = facts?.offerServer == true, alsoServer = alsoServer, refusal = refusal, enabled = facts != null && !working && armed, working = working,
+                onAlsoServer = { if (armed) { alsoServer = it; refusal = null } },
+                sharedAudio = facts?.shared == true, uncheckedAudio = facts?.unchecked == true, serverWaits = phoneOnly,
+                onConfirm = {
+                    working = true
+                    scope.launch {
+                        // delete() reads the recording again, so a first upload that began after the dialog opened is still deleted.
+                        runCatching { NoteDeletion.delete(c, entry.id, alsoServer, controller?.state?.value ?: RecordingRuntime.peek()?.state?.value, history) }
+                            .onSuccess { result -> if (result == null) { close(); afterDelete() } else { refusal = result; working = false } }
+                            .onFailure { message = c.getString(R.string.note_delete_failed); deleting = false }
+                    }
+                },
+                onDismiss = { deleting = false },
+            )
+    }
+}
+
+/** One dock action: an icon over a label, at least 48dp tall, wrapping its label rather than cutting it. [compact] shows the icon alone, named for TalkBack. */
+@Composable private fun DockAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, compact: Boolean = false) {
+    val tint = MaterialTheme.colorScheme.onSurface.let { if (enabled) it else it.copy(alpha = 0.38f) }
+    Column(
+        modifier.fillMaxHeight().heightIn(min = if (compact) 48.dp else 56.dp).clip(MaterialTheme.shapes.medium)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.s4, vertical = if (compact) Spacing.s12 else Spacing.s8),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, if (compact) label else null, Modifier.size(24.dp), tint = tint)
+        if (!compact) Text(label, style = MaterialTheme.typography.labelMedium, color = tint, textAlign = TextAlign.Center, maxLines = 2)
+    }
+}

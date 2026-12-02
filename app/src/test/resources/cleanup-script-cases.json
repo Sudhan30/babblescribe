@@ -1,0 +1,732 @@
+{
+ "version": "cleanup-script-v1",
+ "cases": [
+  {
+   "name": "tamil punctuated is accepted",
+   "input": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு",
+   "output": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு. நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "tamil answered in english is refused",
+   "input": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு",
+   "output": "Yesterday it rained so the bus came late and it was ten by the time I reached the office",
+   "accepted": false,
+   "reason": "lost TAMIL"
+  },
+  {
+   "name": "hindi with danda is accepted",
+   "input": "कल बारिश हुई इसलिए बस देर से आई और मैं दफ्तर पहुंचा तो दस बज चुके थे",
+   "output": "कल बारिश हुई, इसलिए बस देर से आई और मैं दफ्तर पहुंचा तो दस बज चुके थे।",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "hindi romanized is refused",
+   "input": "कल बारिश हुई इसलिए बस देर से आई और मैं दफ्तर पहुंचा तो दस बज चुके थे",
+   "output": "kal baarish hui isliye bus der se aayi aur main daftar pahuncha to das baj chuke the",
+   "accepted": false,
+   "reason": "lost DEVANAGARI"
+  },
+  {
+   "name": "arabic punctuated is accepted",
+   "input": "أمس هطلت الأمطار فتأخر الحافلة ووصلت إلى المكتب في العاشرة",
+   "output": "أمس هطلت الأمطار، فتأخرت الحافلة ووصلت إلى المكتب في العاشرة.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "arabic answered in english is refused",
+   "input": "أمس هطلت الأمطار فتأخر الحافلة ووصلت إلى المكتب في العاشرة",
+   "output": "Yesterday it rained so the bus was late and I reached the office at ten",
+   "accepted": false,
+   "reason": "lost ARABIC"
+  },
+  {
+   "name": "stray malayalam letter inside a tamil word is refused",
+   "input": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு",
+   "output": "நேத்து மழை பெஞ்சതால பஸ் லேட்டா வந்துச்சு. நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு.",
+   "accepted": false,
+   "reason": "added MALAYALAM"
+  },
+  {
+   "name": "devanagari word in tamil text is refused",
+   "input": "ம் இன்னைக்கு standup ல நான் சொன்னேன் அந்த deployment நாளைக்கு தான் போகும்னு ஆனா QA இன்னும் sign off பண்ணல",
+   "output": "ம், இன்னைக்கு standup ல நான் சொன்னேன். அந்த डिप्लॉयमेंट நாளைக்கு தான் போகும்னு, ஆனா QA இன்னும் sign off பண்ணல.",
+   "accepted": false,
+   "reason": "added DEVANAGARI"
+  },
+  {
+   "name": "english words moved into tamil letters are refused",
+   "input": "ம் இன்னைக்கு standup ல நான் சொன்னேன் அந்த deployment நாளைக்கு தான் போகும்னு ஆனா QA இன்னும் sign off பண்ணல",
+   "output": "ம், இன்னைக்கு ஸ்டாண்ட்அப்ல நான் சொன்னேன், அந்த டெப்ளாய்மென்ட் நாளைக்கு தான் போகும்னு, ஆனா QA இன்னும் சிக்ன ஆஃப் பண்ணல.",
+   "accepted": false,
+   "reason": "lost LATIN"
+  },
+  {
+   "name": "sign off alone rewritten in tamil letters is refused",
+   "input": "ஆனா QA இன்னும் sign off பண்ணல",
+   "output": "ஆனா QA இன்னும் சைகை கொடுக்கல.",
+   "accepted": false,
+   "reason": "lost LATIN"
+  },
+  {
+   "name": "mixed tamil and english kept as spoken is accepted",
+   "input": "ம் இன்னைக்கு standup ல நான் சொன்னேன் அந்த deployment நாளைக்கு தான் போகும்னு ஆனா QA இன்னும் sign off பண்ணல",
+   "output": "ம், இன்னைக்கு standup ல நான் சொன்னேன். அந்த deployment நாளைக்கு தான் போகும்னு, ஆனா QA இன்னும் sign off பண்ணல.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "english punctuated is accepted",
+   "input": "so I told them the release is slipping to tomorrow because QA has not signed off yet",
+   "output": "So I told them the release is slipping to tomorrow because QA has not signed off yet.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "english answered in tamil is refused",
+   "input": "so I told them the release is slipping to tomorrow because QA has not signed off yet",
+   "output": "அதனால நான் அவங்ககிட்ட சொன்னேன் ரிலீஸ் நாளைக்கு தள்ளிப்போகுது",
+   "accepted": false,
+   "reason": "lost LATIN"
+  },
+  {
+   "name": "english plus OK is accepted",
+   "input": "so I told them the release is slipping to tomorrow because QA has not signed off yet",
+   "output": "So I told them the release is slipping to tomorrow because QA has not signed off yet. OK",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "english with more english words added is accepted by this guard",
+   "input": "so I told them the release is slipping to tomorrow because QA has not signed off yet",
+   "output": "So I told them the release is slipping to tomorrow because QA has not signed off yet. Done",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "japanese with a digit for a kanji number is accepted",
+   "input": "明日の会議は午後三時からです資料は昨日送りました",
+   "output": "明日の会議は午後3時からです。資料は昨日送りました。",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "japanese kanji moved to kana is accepted",
+   "input": "会議は明日の午後三時からです",
+   "output": "かいぎはあしたのごごさんじからです",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "japanese answered in english is refused",
+   "input": "明日の会議は午後三時からです資料は昨日送りました",
+   "output": "The meeting tomorrow starts at three in the afternoon and I sent the documents yesterday",
+   "accepted": false,
+   "reason": "lost JAPANESE_CJK"
+  },
+  {
+   "name": "cyrillic punctuated is accepted",
+   "input": "вчера шёл дождь поэтому автобус опоздал и я пришёл в офис в десять",
+   "output": "Вчера шёл дождь, поэтому автобус опоздал, и я пришёл в офис в десять.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "cyrillic answered in latin letters is refused",
+   "input": "вчера шёл дождь поэтому автобус опоздал и я пришёл в офис в десять",
+   "output": "vchera shyol dozhd poetomu avtobus opozdal i ya prishyol v ofis v desyat",
+   "accepted": false,
+   "reason": "lost CYRILLIC"
+  },
+  {
+   "name": "greek punctuated is accepted",
+   "input": "χθες έβρεξε γι αυτό το λεωφορείο άργησε και έφτασα στο γραφείο στις δέκα",
+   "output": "Χθες έβρεξε, γι' αυτό το λεωφορείο άργησε και έφτασα στο γραφείο στις δέκα.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "greek with a cyrillic word is refused",
+   "input": "χθες έβρεξε γι αυτό το λεωφορείο άργησε και έφτασα στο γραφείο στις δέκα",
+   "output": "χθες έβρεξε γι αυτό το автобус άργησε και έφτασα στο γραφείο στις δέκα",
+   "accepted": false,
+   "reason": "added CYRILLIC"
+  },
+  {
+   "name": "tamil digits to ascii digits are neutral",
+   "input": "ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு ஒரு ௧௦ நிமிஷம்",
+   "output": "ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு. ஒரு 10 நிமிஷம்.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "hindi digits to ascii digits are neutral",
+   "input": "बस दस बजे आई कमरा १२ नंबर है",
+   "output": "बस दस बजे आई। कमरा 12 नंबर है।",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "arabic indic digits to ascii digits are neutral",
+   "input": "وصلت إلى المكتب في الساعة ١٠ صباحا",
+   "output": "وصلت إلى المكتب في الساعة 10 صباحا.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "emoji and punctuation are neutral",
+   "input": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு",
+   "output": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு. நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு. 🙂 !!!",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "emoji only added to english is accepted",
+   "input": "so I told them the release is slipping to tomorrow because QA has not signed off yet",
+   "output": "So I told them the release is slipping to tomorrow because QA has not signed off yet. 👍",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "original with no letters accepts any output",
+   "input": "12345 ...",
+   "output": "12345.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "original with no letters refuses words added in latin",
+   "input": "12345",
+   "output": "twelve thousand",
+   "accepted": false,
+   "reason": "added LATIN"
+  },
+  {
+   "name": "original with no letters accepts two latin letters",
+   "input": "12345",
+   "output": "12345 OK",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "empty original and empty output is accepted",
+   "input": "",
+   "output": "",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "empty output for a long tamil original is refused",
+   "input": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு",
+   "output": "",
+   "accepted": false,
+   "reason": "lost TAMIL"
+  },
+  {
+   "name": "empty output for a short original is refused",
+   "input": "ok",
+   "output": "",
+   "accepted": false,
+   "reason": "lost LATIN"
+  },
+  {
+   "name": "one tamil letter and ok then ok only is accepted",
+   "input": "க ok",
+   "output": "ok",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "five tamil letters lost entirely is refused",
+   "input": "கடலோரம் ok",
+   "output": "ok",
+   "accepted": false,
+   "reason": "lost TAMIL"
+  },
+  {
+   "name": "short section keeps forty percent is accepted",
+   "input": "நான் வந்தேன் சரி",
+   "output": "நான் வந்தேன்",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "short single script section cut down is accepted",
+   "input": "நான் வந்தேன் இப்போ சரி",
+   "output": "நான்",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "single script retraction removed is accepted",
+   "input": "do not send it, sorry, send it",
+   "output": "Send it.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "single script filler heavy tamil shortened is accepted",
+   "input": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு",
+   "output": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு. நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "mixed text at the sixty percent edge is accepted",
+   "input": "aaaaaaaaaaaaaaaaaaaaகககககககககககககககககககக",
+   "output": "aaaaaaaaaகககககககககககககககககககக",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "mixed text just under the sixty percent edge is refused",
+   "input": "aaaaaaaaaaaaaaaaaaaaகககககககககககககககககககக",
+   "output": "aaaaaaaaகககககககககககககககககககக",
+   "accepted": false,
+   "reason": "lost LATIN"
+  },
+  {
+   "name": "mixed text with a short group at the forty percent edge is accepted",
+   "input": "aaaaaaaaகககககககககககககககககககக",
+   "output": "aaaகககககககககககககககககககக",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "mixed text with a short group just under the forty percent edge is refused",
+   "input": "aaaaaaaaகககககககககககககககககககக",
+   "output": "aaகககககககககககககககககககக",
+   "accepted": false,
+   "reason": "lost LATIN"
+  },
+  {
+   "name": "mixed text with a short group at the twelve letter edge needs sixty percent",
+   "input": "aaaaaaaaaaaaகககககககககககககககககககக",
+   "output": "aaaaaகககககககககககககககககககக",
+   "accepted": false,
+   "reason": "lost LATIN"
+  },
+  {
+   "name": "mixed text with a short group below the twelve letter edge needs forty percent",
+   "input": "aaaaaaaaaaaகககககககககககககககககககக",
+   "output": "aaaaaகககககககககககககககககககக",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "mixed text shortened evenly is accepted",
+   "input": "aaaaaaaaaaaaaaaaaaaaகககககககககககககககககககக",
+   "output": "aaaaaaaaaaகககககககககக",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "number word written as a digit is accepted",
+   "input": "seven",
+   "output": "7",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "number words written as digits with a separator are accepted",
+   "input": "twenty five thousand",
+   "output": "25,000",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "number words written as native digits are accepted",
+   "input": "ten",
+   "output": "१०",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "tamil answered with only an emoji is refused",
+   "input": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு",
+   "output": "👍",
+   "accepted": false,
+   "reason": "lost TAMIL"
+  },
+  {
+   "name": "tamil sentence answered with only a number is refused",
+   "input": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு",
+   "output": "10",
+   "accepted": false,
+   "reason": "lost TAMIL"
+  },
+  {
+   "name": "short english kept with a time is accepted",
+   "input": "meet at seven thirty",
+   "output": "Meet at 7:30.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "tamil sentence with a digit answered with only that digit is refused",
+   "input": "நாளைக்கு 3 மணிக்கு மீட்டிங் இருக்கு அதை கேன்சல் பண்ணாதே",
+   "output": "3",
+   "accepted": false,
+   "reason": "lost TAMIL"
+  },
+  {
+   "name": "tamil with a digit answered in math sans letters is refused",
+   "input": "நாளைக்கு 3 மணிக்கு மீட்டிங் இருக்கு",
+   "output": "𝖬𝖾𝖾𝗃𝗂𝗇𝗀 𝖺𝗃 3 𝗃𝗈𝗆𝗈𝗋𝗋𝗈𝗐",
+   "accepted": false,
+   "reason": "lost TAMIL"
+  },
+  {
+   "name": "fullwidth letters in english text count as latin",
+   "input": "meeting at three tomorrow",
+   "output": "Ｍｅｅｔｉｎｇ at three tomorrow.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "short tamil answered ok is refused",
+   "input": "சரி",
+   "output": "OK",
+   "accepted": false,
+   "reason": "lost TAMIL"
+  },
+  {
+   "name": "short tamil answered with a full stop is refused",
+   "input": "சரி",
+   "output": ".",
+   "accepted": false,
+   "reason": "lost TAMIL"
+  },
+  {
+   "name": "short tamil negation answered in english is refused",
+   "input": "இல்லை",
+   "output": "No.",
+   "accepted": false,
+   "reason": "lost TAMIL"
+  },
+  {
+   "name": "short tamil kept is accepted",
+   "input": "சரி",
+   "output": "சரி.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "chinese answered in japanese kana is refused",
+   "input": "我们明天在办公室开会",
+   "output": "私は明日オフィスに行きません",
+   "accepted": false,
+   "reason": "added HIRAGANA"
+  },
+  {
+   "name": "chinese answered with hiragana only is refused",
+   "input": "我们明天在办公室开会",
+   "output": "わたしはあした",
+   "accepted": false,
+   "reason": "added HIRAGANA"
+  },
+  {
+   "name": "japanese with kana moved to kanji is accepted",
+   "input": "かいぎはあしたのごごさんじからです",
+   "output": "会議は明日の午後三時からです",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "number words with a letter left over answered with only a digit is refused",
+   "input": "seven thanks",
+   "output": "7",
+   "accepted": false,
+   "reason": "lost LATIN"
+  },
+  {
+   "name": "tamil text with math sans latin words added is refused",
+   "input": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு",
+   "output": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு. நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு. 𝖬𝖾𝖾𝗃𝗂𝗇𝗀 𝖺𝗃 𝗃𝗈𝗆𝗈𝗋𝗋𝗈𝗐",
+   "accepted": false,
+   "reason": "added LATIN"
+  },
+  {
+   "name": "math sans word in the original is read as latin",
+   "input": "meeting at three 𝖬𝖾𝖾𝗃𝗂𝗇𝗀 𝖺𝗃 𝗃𝗈𝗆𝗈𝗋𝗋𝗈𝗐",
+   "output": "Meeting at three meeting at tomorrow.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "japanese answered in chinese is refused",
+   "input": "私は明日オフィスに行きません",
+   "output": "我明天不去办公室",
+   "accepted": false,
+   "reason": "lost HIRAGANA"
+  },
+  {
+   "name": "japanese meeting answered in chinese is refused",
+   "input": "明日の会議は午後三時からです資料は昨日送りました",
+   "output": "明天的会议从下午三点开始资料昨天已经发送",
+   "accepted": false,
+   "reason": "lost HIRAGANA"
+  },
+  {
+   "name": "japanese with the kana kept is accepted",
+   "input": "私は明日オフィスに行きません",
+   "output": "私は明日、オフィスに行きません。",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "japanese with kanji only answered in chinese is refused when kana were in the original",
+   "input": "会議は明日の午後三時からです",
+   "output": "会议在明天下午三点",
+   "accepted": false,
+   "reason": "lost HIRAGANA"
+  },
+  {
+   "name": "chinese with one stray kana answered in japanese is refused",
+   "input": "我们明天在办公室开会の",
+   "output": "私は明日オフィスに行きません",
+   "accepted": false,
+   "reason": "added HIRAGANA"
+  },
+  {
+   "name": "chinese with three kana answered in japanese is refused",
+   "input": "我们明天在办公室开会です",
+   "output": "私は明日オフィスに行きません",
+   "accepted": false,
+   "reason": "added HIRAGANA"
+  },
+  {
+   "name": "chinese kept is accepted",
+   "input": "我们明天在办公室开会",
+   "output": "我们明天在办公室开会。",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "number word to a circled digit that is a different number is refused by the number check",
+   "input": "seven",
+   "output": "⑧",
+   "accepted": true,
+   "reason": null,
+   "cleanup_accepted": false
+  },
+  {
+   "name": "number word to the circled digit of the same number is accepted",
+   "input": "seven",
+   "output": "⑦",
+   "accepted": true,
+   "reason": null,
+   "cleanup_accepted": true
+  },
+  {
+   "name": "number words to a circled number that is different is refused by the number check",
+   "input": "twenty five",
+   "output": "㉚",
+   "accepted": true,
+   "reason": null,
+   "cleanup_accepted": false
+  },
+  {
+   "name": "number words to the circled number of the same value are accepted",
+   "input": "twenty five",
+   "output": "㉕",
+   "accepted": true,
+   "reason": null,
+   "cleanup_accepted": true
+  },
+  {
+   "name": "number word to a digit with a full stop that is different is refused by the number check",
+   "input": "seven",
+   "output": "⒏",
+   "accepted": true,
+   "reason": null,
+   "cleanup_accepted": false
+  },
+  {
+   "name": "number word to the plain digit that is different is refused by the number check",
+   "input": "seven",
+   "output": "8",
+   "accepted": true,
+   "reason": null,
+   "cleanup_accepted": false
+  },
+  {
+   "name": "number word to the plain digit of the same value is accepted",
+   "input": "seven",
+   "output": "7",
+   "accepted": true,
+   "reason": null,
+   "cleanup_accepted": true
+  },
+  {
+   "name": "japanese with one kana keeps its kana punctuated is accepted",
+   "input": "明日会議です",
+   "output": "明日会議です。",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "japanese with a single kana keeps it is accepted",
+   "input": "明日は雨",
+   "output": "明日は雨。",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "japanese with three kana moved a kanji number to a digit is accepted by the guard",
+   "input": "会議は三時から",
+   "output": "会議は3時から。",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "chinese with one kana keeping that kana is accepted",
+   "input": "我们明天开会の",
+   "output": "我们明天开会の。",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "the room in square metres keeps its superscript",
+   "input": "the room is five square metres",
+   "output": "The room is 5 m².",
+   "accepted": true,
+   "reason": null,
+   "cleanup_accepted": true
+  },
+  {
+   "name": "cubic centimetres keep their superscript",
+   "input": "add ten cubic centimetres of water",
+   "output": "Add 10 cm³ of water.",
+   "accepted": true,
+   "reason": null,
+   "cleanup_accepted": true
+  },
+  {
+   "name": "a footnote mark is not a number",
+   "input": "see the second paper",
+   "output": "See the second paper¹.",
+   "accepted": true,
+   "reason": null,
+   "cleanup_accepted": true
+  },
+  {
+   "name": "a squared number keeps its superscript",
+   "input": "ten squared is a hundred",
+   "output": "10² is 100.",
+   "accepted": true,
+   "reason": null,
+   "cleanup_accepted": true
+  },
+  {
+   "name": "number word to a superscript digit is refused by the guard",
+   "input": "seven",
+   "output": "⁸",
+   "accepted": false,
+   "reason": "lost LATIN",
+   "cleanup_accepted": false
+  },
+  {
+   "name": "number word to a subscript digit is refused by the guard",
+   "input": "seven",
+   "output": "₃",
+   "accepted": false,
+   "reason": "lost LATIN",
+   "cleanup_accepted": false
+  },
+  {
+   "name": "three letters of a script are exempt from the kept rule",
+   "input": "கடல ok",
+   "output": "ok",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "two latin letters added to tamil text are accepted",
+   "input": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு",
+   "output": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு. நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு. OK",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "three latin letters added to tamil text are refused",
+   "input": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு",
+   "output": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு. நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு. Yes",
+   "accepted": false,
+   "reason": "added LATIN"
+  },
+  {
+   "name": "hebrew punctuated is accepted",
+   "input": "אתמול ירד גשם ולכן האוטובוס איחר והגעתי למשרד בעשר",
+   "output": "אתמול ירד גשם, ולכן האוטובוס איחר והגעתי למשרד בעשר.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "thai added to english is refused",
+   "input": "so I told them the release is slipping to tomorrow because QA has not signed off yet",
+   "output": "So I told them the release is slipping to tomorrow because QA has not signed off yet. สวัสดี",
+   "accepted": false,
+   "reason": "added THAI"
+  },
+  {
+   "name": "hangul added to japanese is refused",
+   "input": "明日の会議は午後三時からです資料は昨日送りました",
+   "output": "明日の会議は午後3時からです。資料は昨日送りました。 안녕",
+   "accepted": false,
+   "reason": "added HANGUL"
+  },
+  {
+   "name": "arabic injected into hindi is refused",
+   "input": "कल बारिश हुई इसलिए बस देर से आई और मैं दफ्तर पहुंचा तो दस बज चुके थे",
+   "output": "कल बारिश हुई, इसलिए बस देर से आई और मैं दफ्तर पहुंचा तो दस बज चुके थे। مرحبا",
+   "accepted": false,
+   "reason": "added ARABIC"
+  },
+  {
+   "name": "combining marks alone do not count as letters",
+   "input": "ஆனா QA இன்னும் sign off பண்ணல",
+   "output": "ஆனா QA இன்னும் sign off பண்ணல்",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "zero width joiners are neutral",
+   "input": "நேத்து மழை பெஞ்சதால பஸ் லேட்டா வந்துச்சு நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு",
+   "output": "நேத்து மழை பெஞ்சதால பஸ்‌ லேட்டா வந்துச்சு. நான் ஆபீஸ் போறதுக்குள்ள பத்து மணி ஆயிடுச்சு.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "fullwidth latin letters count as latin",
+   "input": "ＡＢＣＤ ＥＦＧＨ ＩＪＫＬ",
+   "output": "ABCD EFGH IJKL",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "curly quotes and dashes are neutral",
+   "input": "so I told them the release is slipping to tomorrow because QA has not signed off yet",
+   "output": "“So I told them the release is slipping to tomorrow because QA has not signed off yet.” — ok",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "tamil text with a latin brand name kept is accepted",
+   "input": "ம் நாளைக்கு Kubernetes deploy பண்ணனும் அப்புறம் monitoring பாக்கணும்",
+   "output": "ம், நாளைக்கு Kubernetes deploy பண்ணனும். அப்புறம் monitoring பாக்கணும்.",
+   "accepted": true,
+   "reason": null
+  },
+  {
+   "name": "tamil text with a latin brand name transliterated is refused",
+   "input": "ம் நாளைக்கு Kubernetes deploy பண்ணனும் அப்புறம் monitoring பாக்கணும்",
+   "output": "ம், நாளைக்கு குபர்நெட்டீஸ் டிப்ளாய் பண்ணனும். அப்புறம் மானிட்டரிங் பாக்கணும்.",
+   "accepted": false,
+   "reason": "lost LATIN"
+  }
+ ]
+}

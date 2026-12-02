@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="provider_profiles_migrated" value="true" />
+    <boolean name="use_local" value="false" />
+    <boolean name="use_post_processing" value="true" />
+    <boolean name="server_enabled" value="true" />
+    <boolean name="server_allow_http" value="false" />
+    <boolean name="server_allow_no_key" value="false" />
+    <boolean name="voice_commands_enabled" value="true" />
+    <int name="weekly_word_goal" value="1500" />
+    <string name="provider_profiles">[{&quot;id&quot;:&quot;configured-server&quot;,&quot;name&quot;:&quot;My GPU server&quot;,&quot;role&quot;:&quot;speech&quot;,&quot;protocol&quot;:&quot;transcription&quot;,&quot;base_url&quot;:&quot;https://voice.example.com&quot;,&quot;model&quot;:&quot;whisper-large-v3&quot;,&quot;language&quot;:&quot;auto&quot;,&quot;allow_http&quot;:false,&quot;allow_no_key&quot;:false},{&quot;id&quot;:&quot;or-speech&quot;,&quot;name&quot;:&quot;OpenRouter speech&quot;,&quot;role&quot;:&quot;speech&quot;,&quot;protocol&quot;:&quot;transcription&quot;,&quot;base_url&quot;:&quot;https://openrouter.ai/api/v1&quot;,&quot;model&quot;:&quot;openai/whisper-large-v3&quot;,&quot;language&quot;:&quot;auto&quot;,&quot;allow_http&quot;:false,&quot;allow_no_key&quot;:false},{&quot;id&quot;:&quot;or-text&quot;,&quot;name&quot;:&quot;OpenRouter&quot;,&quot;role&quot;:&quot;text&quot;,&quot;protocol&quot;:&quot;chat&quot;,&quot;base_url&quot;:&quot;https://openrouter.ai/api/v1&quot;,&quot;model&quot;:&quot;meta-llama/llama-3.3-70b-instruct&quot;,&quot;language&quot;:&quot;auto&quot;,&quot;allow_http&quot;:false,&quot;allow_no_key&quot;:false},{&quot;id&quot;:&quot;groq-speech&quot;,&quot;name&quot;:&quot;Groq speech&quot;,&quot;role&quot;:&quot;speech&quot;,&quot;protocol&quot;:&quot;transcription&quot;,&quot;base_url&quot;:&quot;https://api.groq.com/openai/v1&quot;,&quot;model&quot;:&quot;whisper-large-v3&quot;,&quot;language&quot;:&quot;ta&quot;,&quot;allow_http&quot;:false,&quot;allow_no_key&quot;:false},{&quot;id&quot;:&quot;home-speech&quot;,&quot;name&quot;:&quot;Home&quot;,&quot;role&quot;:&quot;speech&quot;,&quot;protocol&quot;:&quot;transcription&quot;,&quot;base_url&quot;:&quot;https://home-a.example.com/v1&quot;,&quot;model&quot;:&quot;m-home&quot;,&quot;language&quot;:&quot;en&quot;,&quot;allow_http&quot;:false,&quot;allow_no_key&quot;:true},{&quot;id&quot;:&quot;home-text&quot;,&quot;name&quot;:&quot;Home&quot;,&quot;role&quot;:&quot;text&quot;,&quot;protocol&quot;:&quot;chat&quot;,&quot;base_url&quot;:&quot;https://home-b.example.com/v1&quot;,&quot;model&quot;:&quot;llama3.2&quot;,&quot;language&quot;:&quot;auto&quot;,&quot;allow_http&quot;:false,&quot;allow_no_key&quot;:true},{&quot;id&quot;:&quot;gemini-text&quot;,&quot;name&quot;:&quot;Google Gemini&quot;,&quot;role&quot;:&quot;text&quot;,&quot;protocol&quot;:&quot;gemini&quot;,&quot;base_url&quot;:&quot;https://generativelanguage.googleapis.com/v1beta&quot;,&quot;model&quot;:&quot;gemini-2.5-flash&quot;,&quot;language&quot;:&quot;auto&quot;,&quot;allow_http&quot;:false,&quot;allow_no_key&quot;:false}]</string>
+    <string name="speech_flow">{&quot;version&quot;:1,&quot;steps&quot;:[{&quot;target&quot;:&quot;configured-server&quot;,&quot;enabled&quot;:true,&quot;skip_in_private&quot;:false,&quot;added_at&quot;:1700000000000,&quot;held&quot;:false},{&quot;target&quot;:&quot;or-speech&quot;,&quot;enabled&quot;:true,&quot;skip_in_private&quot;:false,&quot;added_at&quot;:1700000000000,&quot;held&quot;:false},{&quot;target&quot;:&quot;groq-speech&quot;,&quot;enabled&quot;:false,&quot;skip_in_private&quot;:false,&quot;added_at&quot;:1700000000000,&quot;held&quot;:false},{&quot;target&quot;:&quot;home-speech&quot;,&quot;enabled&quot;:true,&quot;skip_in_private&quot;:false,&quot;added_at&quot;:1700000000000,&quot;held&quot;:true}],&quot;on_empty&quot;:&quot;stop&quot;,&quot;cloud_allowed&quot;:true}</string>
+    <string name="selected_speech_profile">configured-server</string>
+    <string name="cleanup_route">profile</string>
+    <string name="selected_cleanup_profile">or-text</string>
+    <string name="selected_text_profile">gemini-text</string>
+    <string name="server_url">https://voice.example.com</string>
+    <string name="server_model">whisper-large-v3</string>
+    <string name="server_language">auto</string>
+    <string name="model_name">sherpa-onnx-whisper-small</string>
+    <string name="custom_instructions">Keep it casual.</string>
+</map>

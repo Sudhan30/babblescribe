@@ -1,0 +1,407 @@
+package dev.sudharsana.babbleflow
+
+import android.content.Context
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+
+/** Decodes the staged bytes of [ShareJob.id] and commits them as the recording of the same id. Blocking: call it off the main thread. */
+internal interface ShareDecoder {
+    /** [DecodeResult.Ok] only after the recording is committed into the library. Any other result leaves no recording behind. */
+    fun decode(job: ShareJob, cancelled: () -> Boolean): DecodeResult
+}
+
+/** The note a job writes, through the history rules (Clear history, history off, edits the user made meanwhile). */
+internal interface ShareNotes {
+    /** The text the note holds now, or null when there is no such note. */
+    suspend fun text(id: String): String?
+    /** [epoch] is the job's own history epoch, never a fresh one: a Clear history after the job began makes every save refuse. */
+    suspend fun save(entry: TranscriptEntry, expectedText: String?, epoch: Long): TranscriptRepository.ProgressSave
+    /** The history epoch now. */
+    suspend fun epoch(): Long
+    /** History is on and still in [epoch]: nothing was cleared since the job began. */
+    suspend fun valid(epoch: Long): Boolean
+}
+
+/** The real [ShareNotes], on the history repository. */
+internal class RepositoryShareNotes(private val repo: TranscriptRepository) : ShareNotes {
+    override suspend fun text(id: String): String? = repo.entry(id)?.text
+    override suspend fun save(entry: TranscriptEntry, expectedText: String?, epoch: Long) = repo.saveProgress(entry, HistoryPolicy(true, epoch), expectedText)
+    override suspend fun epoch(): Long = repo.policy().epoch
+    override suspend fun valid(epoch: Long): Boolean = repo.policy().let { it.enabled && it.epoch == epoch }
+}
+
+/** What the runner needs from the world. Every one is a seam: the tests pass fakes, [ShareImportDeps.create] builds the real ones. */
+internal class ShareDeps(
+    val jobs: ShareJobs,
+    val recordings: VoiceRecordingStore,
+    val decoder: ShareDecoder,
+    /** The route of one job, or null when none can be built (no flow step can run, no phone model, no server). */
+    val route: (ShareJob) -> ShareRoute?,
+    val notes: ShareNotes,
+    val gate: ShareGate,
+    /** The note title for a file of this many milliseconds, in the user's language. */
+    val noteTitle: (durationMs: Long) -> String,
+    /** Gives back the staged bytes of a job. */
+    val dropStaged: (String) -> Unit,
+    /** Returns when the network changed or after at most 15 minutes, whichever is first. */
+    val waitForServer: suspend () -> Unit,
+    val sleep: suspend (Long) -> Unit = { delay(it) },
+    val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    /** Called with every state change of a job, for the notification. */
+    val onChange: (ShareJob) -> Unit = {},
+    /** Android ended the service's time: the job stops after the current piece and waits for the user's tap. */
+    val abandoned: () -> Boolean = { false },
+    /** The user cancelled this job. */
+    val cancelRequested: (String) -> Boolean = { false },
+    /**
+     * Where the job's route would go if it were built now ([ShareRoute.fingerprint] of that route), or null when none can be built. Asked before every
+     * piece: a change means a connection or switch was edited, so the route is rebuilt from the settings as they are. Null for this seam: no check.
+     */
+    val currentFingerprint: ((ShareJob) -> String?)? = null,
+    /** The steps of a route that failed, when the job ends on a failure: the Speech flow then says why that step did not work last time (W-013). */
+    val stepsFailed: (List<SpeechStepRow>) -> Unit = {},
+    /** A step of this name produced words: whatever was said about its last failure is out of date. */
+    val stepWorked: (String) -> Unit = {},
+)
+
+/** How one run of a job ended. */
+internal sealed interface ShareRunResult {
+    object Done : ShareRunResult
+    class Failed(val code: String) : ShareRunResult
+    /** Stopped on purpose or by Android: the job waits for the user's tap. */
+    object PausedAsk : ShareRunResult
+    /** The job is gone (cancelled by the user or removed). */
+    object Gone : ShareRunResult
+}
+
+/**
+ * Runs one shared file from its staged bytes to a saved note, in the import lane that is outside the dictation controller (design share-audio-in,
+ * section 5). Dictation comes first: before every piece it asks [ShareGate.takeActive] (a take that is recording or processing, not the whole studio
+ * session), and while one is live it gives the phone model back, sends nothing and waits. The job is in [LiveWork] as [LiveKind.SHARE_IMPORT] for
+ * exactly as long as this call runs, however it ends, so Library never calls its audio interrupted and Delete waits.
+ *
+ * A shared file is someone else's voice. The note this saves is written here, not through the dictation controller, so the "own voice" rules are applied
+ * here: no snippet expansion, no voice command check, polishing off and no automatic title, a fixed localised title, and source `shared` or
+ * `shared_local` by destination.
+ */
+internal class ShareImportRunner(private val d: ShareDeps) {
+
+    suspend fun run(jobId: String): ShareRunResult = LiveWork.run(jobId, LiveKind.SHARE_IMPORT) { withContext(Dispatchers.IO) { runLive(jobId) } }
+
+    private fun set(id: String, change: (ShareJob) -> ShareJob): ShareJob? = d.jobs.update(id, change)?.also { d.onChange(it) }
+
+    private fun fail(id: String, code: String): ShareRunResult {
+        set(id) { it.copy(state = ShareState.FAILED, failure = code) }
+        d.dropStaged(id)
+        return ShareRunResult.Failed(code)
+    }
+
+    private fun pauseAsk(id: String, code: String = ""): ShareRunResult {
+        set(id) { it.copy(state = ShareState.PAUSED_ASK, failure = code) }
+        return ShareRunResult.PausedAsk
+    }
+
+    private suspend fun runLive(id: String): ShareRunResult {
+        val box = RouteBox()
+        try {
+            // A job that is gone, or finished (done, or failed and so cancelled and waiting for its audio to be deleted), is never started or brought back.
+            if (d.jobs.get(id)?.state?.finished != false) return ShareRunResult.Gone
+            set(id) { it.copy(state = if (d.recordings.exists(id)) ShareState.RUNNING else ShareState.DECODING, failure = "") }
+            // 1. Decode, unless an earlier run already committed the recording (a kill between the commit and the first piece).
+            if (!d.recordings.exists(id)) {
+                val job = d.jobs.get(id) ?: return ShareRunResult.Gone
+                when (val decoded = d.decoder.decode(job) { d.abandoned() || d.cancelRequested(id) }) {
+                    is DecodeResult.Ok -> set(id) { it.copy(cutAt40 = decoded.cutAt40, durationMs = decoded.durationMs) }
+                    DecodeResult.NoAudio -> return fail(id, ShareFailure.DECODE_NO_AUDIO)
+                    DecodeResult.HasVideo -> return fail(id, ShareFailure.DECODE_HAS_VIDEO)
+                    DecodeResult.Stalled -> return fail(id, ShareFailure.DECODE_STALLED)
+                    DecodeResult.Failed -> return if (d.abandoned()) pauseAsk(id, ShareFailure.SERVICE_TIMEOUT) else fail(id, ShareFailure.DECODE_FAILED)
+                }
+                d.dropStaged(id)
+            }
+            currentCoroutineContext().ensureActive()
+            val record = d.recordings.get(id)
+            val pieces = ((record.frames + PIECE_FRAMES - 1) / PIECE_FRAMES).toInt().coerceAtLeast(1)
+            set(id) { it.copy(state = ShareState.RUNNING, piecesTotal = pieces, durationMs = record.durationMs) }
+            val job = d.jobs.get(id) ?: return ShareRunResult.Gone
+            box.route = d.route(job) ?: return pauseAsk(id, ShareFailure.ROUTE_NONE)
+            return transcribe(job, record, box)
+        } catch (cancelled: CancellationException) {
+            // Cancelled by the user: the job goes. Cancelled by the service ending: the job waits for the user's tap, and nothing else is written.
+            withContext(NonCancellable) {
+                if (d.cancelRequested(id)) { cancelledJob(id) } else if (d.jobs.get(id)?.state?.finished == false) pauseAsk(id, if (d.abandoned()) ShareFailure.SERVICE_TIMEOUT else "")
+            }
+            throw cancelled
+        } catch (e: Exception) {
+            // Never leave a job RUNNING with the service gone: it waits for the user's tap, and a repeat of the same fault is then the user's to see.
+            // The same endings as a cancellation: a user Cancel removes the job, a time limit says so, anything else is a fault.
+            return withContext(NonCancellable) {
+                if (d.cancelRequested(id)) { cancelledJob(id); ShareRunResult.Gone }
+                else if (d.jobs.get(id)?.state?.finished == false) pauseAsk(id, if (d.abandoned()) ShareFailure.SERVICE_TIMEOUT else ShareFailure.ROUTE_ALL_FAILED)
+                else ShareRunResult.PausedAsk
+            }
+        } finally {
+            withContext(NonCancellable) { box.route?.close() }
+        }
+    }
+
+    /**
+     * The user cancelled. The job stays, as failed (so it is never run and its recording stays hidden), until the caller has deleted the recording:
+     * only then is the job removed. A delete that fails leaves the job for Dismiss to try again.
+     */
+    private fun cancelledJob(id: String) {
+        set(id) { it.copy(state = ShareState.FAILED, failure = ShareFailure.CANCELLED) }
+        d.dropStaged(id)
+    }
+
+    private class RouteBox { var route: ShareRoute? = null }
+
+    /**
+     * The route as the settings say now. A connection edited, deleted or turned off, or a switch changed, while the job ran must not keep receiving audio
+     * through the route that was built before. A changed fingerprint rebuilds the route; none that can be built pauses the job with ROUTE_NONE.
+     * Returns null when the job paused.
+     */
+    private fun freshRoute(job: ShareJob, box: RouteBox): ShareRoute? {
+        val current = d.currentFingerprint ?: return box.route
+        val old = box.route ?: return null
+        val now = current(job)
+        if (now != null && now == old.fingerprint) return old
+        old.close()
+        box.route = null
+        val rebuilt = if (now == null) null else d.route(job)
+        box.route = rebuilt
+        return rebuilt
+    }
+
+    private suspend fun transcribe(start: ShareJob, record: VoiceRecording, box: RouteBox): ShareRunResult {
+        val id = start.id
+        // The history this job belongs to. A file from before the field existed takes the epoch seen now.
+        val epoch = start.historyEpoch.takeIf { it != ShareJob.NO_EPOCH } ?: d.notes.epoch().also { seen -> set(id) { it.copy(historyEpoch = seen) } }
+        val parts = mutableListOf<String>()      // the original text of every piece, in order; "" for a piece without speech
+        var previous = ""
+        var recognitionMs = 0L
+        var language: String? = null
+        var provider = start.provider
+        var model = ""
+        var phoneProduced = start.phoneProduced
+        // The text the note holds, as this job last wrote it. Null before the first write. A note the user edited meanwhile is never overwritten.
+        var written: String? = d.notes.text(id)
+        var noteLocked = false
+        val resumeFrom = record.transcriptChunks
+        for ((index, pcm) in d.recordings.speechChunks(record).withIndex()) {
+            currentCoroutineContext().ensureActive()
+            if (index < resumeFrom) {
+                // Cached by an earlier run: its text is kept, and the piece is not sent again.
+                val cached = d.recordings.text(id, index)
+                parts += cached.original; previous = cached.original; language = language ?: cached.language
+                continue
+            }
+            if (index == resumeFrom) {
+                // The note must be the one this job wrote. An edited note stays the user's; a note that is gone (deleted while paused) is never recreated.
+                if (written != null && written != joined(parts)) noteLocked = true
+                if (written == null && joined(parts).isNotBlank()) noteLocked = true
+            }
+            // Clear history or turning history off ends the job before any more audio is sent.
+            if (!d.notes.valid(epoch)) return fail(id, ShareFailure.HISTORY_OFF)
+            val route = freshRoute(d.jobs.get(id) ?: start, box) ?: return pauseAsk(id, ShareFailure.ROUTE_NONE)
+            val startedAt = d.clock()
+            val result = pieceFor(id, route, pcm, index) ?: return pauseAsk(id, ShareFailure.SERVICE_TIMEOUT)
+            recognitionMs += (d.clock() - startedAt).coerceAtLeast(0)
+            var spoken = ""
+            when (result) {
+                is PieceResult.Text -> {
+                    // Engines invent tags like [Music] for pieces without speech: a tag only piece is empty.
+                    spoken = if (NonSpeechTags.isOnlyTags(result.text)) "" else result.text
+                    d.stepWorked(result.provider)
+                    provider = result.provider; model = result.model; language = language ?: result.language; phoneProduced = phoneProduced || result.onPhone
+                    // The switch is written into the job, so the notification can say who stopped answering and who took over.
+                    result.switched?.let { (from, _) -> set(id) { it.copy(switchedFrom = from) } }
+                }
+                PieceResult.Empty -> {}
+                is PieceResult.Failed -> {
+                    if (result.code != ShareFailure.ROUTE_NONE) runCatching { d.stepsFailed(route.trace().filter { it.outcome == SpeechStepRow.FAILED }) }
+                    return if (result.code == ShareFailure.ROUTE_NONE) pauseAsk(id, result.code) else fail(id, result.code)
+                }
+                PieceResult.Paused, PieceResult.Waiting -> error("handled in pieceFor")
+            }
+            val deduplicated = if (spoken.isBlank()) "" else removeSpeechOverlap(previous, spoken)
+            previous = spoken
+            d.recordings.text(id, index, StudioText(deduplicated, deduplicated, language))
+            parts += deduplicated
+            set(id) { it.copy(piecesDone = index + 1, provider = provider, phoneProduced = phoneProduced, state = ShareState.RUNNING) }
+            if (!noteLocked && joined(parts).isNotBlank()) {
+                val text = joined(parts)
+                val entry = noteEntry(d.jobs.get(id) ?: start, record, text, route, recognitionMs, language, provider, model)
+                when (d.notes.save(entry, written, epoch)) {
+                    TranscriptRepository.ProgressSave.SAVED -> written = text
+                    TranscriptRepository.ProgressSave.REFUSED -> return fail(id, ShareFailure.HISTORY_OFF)
+                    TranscriptRepository.ProgressSave.CHANGED -> noteLocked = true
+                }
+            }
+        }
+        box.route?.releasePhone()
+        if (joined(parts).isBlank()) return fail(id, ShareFailure.NO_SPEECH)
+        set(id) { it.copy(state = ShareState.DONE, failure = "", piecesDone = it.piecesTotal) }
+        // A kill between the commit and the first piece can leave the staged bytes behind; every terminal state gives them back.
+        d.dropStaged(id)
+        d.recordings.modify(id) { it.copy(status = "complete") }
+        return ShareRunResult.Done
+    }
+
+    /**
+     * One piece through the route: waits out a dictation first, waits for the server when no route can take the piece yet, and gives the piece's audio
+     * back to zeros however it ends. Null means Android ended the service's time while waiting. A route that answers [PieceResult.Paused] is asked again
+     * at the same piece once the take has ended.
+     */
+    private suspend fun pieceFor(id: String, route: ShareRoute, pcm: ByteArray, index: Int): PieceResult? {
+        try {
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                awaitTakeEnd(id, route)
+                if (d.abandoned()) return null
+                when (val result = route.piece(pcm, index)) {
+                    PieceResult.Paused -> d.sleep(IDLE_POLL_MS)
+                    PieceResult.Waiting -> {
+                        route.releasePhone()
+                        set(id) { it.copy(state = ShareState.WAITING_FOR_SERVER) }
+                        d.waitForServer()
+                        set(id) { it.copy(state = ShareState.RUNNING) }
+                    }
+                    else -> return result
+                }
+            }
+        } finally { pcm.fill(0) }
+    }
+
+    private fun joined(parts: List<String>) = parts.filter { it.isNotBlank() }.joinToString("\n").take(MAX_TEXT)
+
+    /** While a take is recording or processing: the phone model goes back, nothing is sent, and the job waits. It resumes at this same piece. */
+    private suspend fun awaitTakeEnd(id: String, route: ShareRoute) {
+        if (!d.gate.takeActive()) return
+        route.releasePhone()
+        set(id) { it.copy(state = ShareState.PAUSED_FOR_DICTATION) }
+        while (d.gate.takeActive()) {
+            d.sleep(IDLE_POLL_MS)
+            currentCoroutineContext().ensureActive()
+        }
+        set(id) { it.copy(state = ShareState.RUNNING) }
+    }
+
+    /** The note as it reads after piece N. The "own voice" rules are applied here: fixed title, polishing off, no snippets, no voice commands. */
+    private fun noteEntry(
+        job: ShareJob, record: VoiceRecording, text: String, route: ShareRoute, recognitionMs: Long, language: String?, provider: String, model: String,
+    ): TranscriptEntry = TranscriptEntry(
+        id = job.noteId, createdAt = job.createdAt, text = text, original = text,
+        title = d.noteTitle(record.durationMs),
+        durationMs = record.durationMs, model = model, provider = provider,
+        source = if (job.destination == ShareDestination.NO_CLOUD) TranscriptSource.SHARED_LOCAL else TranscriptSource.SHARED,
+        // "phone" once this phone wrote at least one piece: the note then offers a better transcript from the paired server (Q9).
+        speechMode = if (job.phoneProduced) "phone" else "remote",
+        recognitionMs = recognitionMs.coerceIn(0, MAX_RECOGNITION_MS), requestedLanguage = job.language.takeIf { it.isNotBlank() }, reportedLanguage = language,
+        recordingId = job.recordingId, segmentCount = job.piecesDone, cleanupOutcome = "none", snippetsUsed = 0,
+        speechSteps = route.trace(), usageRunId = null,
+    )
+
+    companion object {
+        /** One piece is 30 seconds of 16 kHz audio. */
+        const val PIECE_FRAMES = 16_000L * 30
+        const val IDLE_POLL_MS = 500L
+        private const val MAX_TEXT = 100_000
+        /** What a backup accepts for a note's recognition time: one slow 40 minute run on the phone must not fail every later backup. */
+        internal const val MAX_RECOGNITION_MS = 3_600_000L
+    }
+}
+
+/** The real pieces: the Keystore backed stores, the real decoder in the `:import` process, and the real routes. */
+internal object ShareImportDeps {
+    fun create(c: Context, abandoned: () -> Boolean, cancelRequested: (String) -> Boolean): ShareDeps {
+        val app = c.applicationContext
+        val gate = RealShareGate(probe = { LabelRoute.capture(app)?.let { LabelsClient(it).available() } })
+        val recordings = VoiceRecordingStore.get(app)
+        val staging = ImportStaging.android(app)
+        val client = ImportDecodeClient(ServiceImportDecodeConnector(app))
+        return ShareDeps(
+            jobs = ShareJobs.get(app), recordings = recordings,
+            decoder = RealShareDecoder(recordings, staging, client),
+            route = { job -> ShareRoutes.create(app, job, gate) }, currentFingerprint = { job -> ShareRoutes.fingerprint(app, job) },
+            notes = RepositoryShareNotes(TranscriptRepository.get(app)), gate = gate,
+            noteTitle = { ms -> ShareTitles.title(app, ms) },
+            dropStaged = { id -> runCatching { staging.delete(id) } },
+            waitForServer = { NetworkChange.awaitOrTimeout(app, WAIT_MS) },
+            onChange = { ShareImportRuntime.changed(app, it) },
+            stepsFailed = ShareStepFailures::record, stepWorked = ShareStepFailures::clear,
+            abandoned = abandoned, cancelRequested = cancelRequested,
+        )
+    }
+
+    /** The longest the job waits for the paired server before it asks again. */
+    const val WAIT_MS = 15L * 60 * 1000
+}
+
+/** The real [ShareDecoder]: the staged file goes through [ImportDecodeClient] into [ImportRecordingStaging], which commits it in one move. */
+internal class RealShareDecoder(
+    private val recordings: VoiceRecordingStore, private val staging: ImportStaging, private val client: ImportDecodeClient,
+) : ShareDecoder {
+    override fun decode(job: ShareJob, cancelled: () -> Boolean): DecodeResult {
+        if (!staging.exists(job.id)) return DecodeResult.Failed
+        val target = try { ImportRecordingStaging(recordings, job.id) } catch (_: Exception) { return DecodeResult.Failed }
+        try {
+            val result = client.decode(job.id, target, cancelled)
+            if (result is DecodeResult.Ok) {
+                // The commit moves the whole recording into the library in one rename; a failure here leaves nothing behind.
+                try { target.commit() } catch (_: Exception) { return DecodeResult.Failed }
+            }
+            return result
+        } finally { target.close() }
+    }
+}
+
+/** Builds the real route for a job from the settings as they are now. */
+internal object ShareRoutes {
+    private class NoCloudParts(val server: RouteStep?, val phone: PhoneSide?, val fingerprint: String)
+
+    private fun noCloudParts(c: Context, language: String?): NoCloudParts {
+        val server = runCatching {
+            val connection = Connections.get(c, PAIRED_SERVER_ID) ?: return@runCatching null
+            SpeechFlows.routeStepWith(FlowStep(PAIRED_SERVER_ID, addedAt = 1, id = "share-server"), connection, SecureKeyStorage.profileApiKey(c, connection.id))
+        }.getOrNull()
+        val phone = runCatching {
+            val step = SpeechFlows.routeStep(c, FlowStep(PHONE_TARGET, addedAt = 0, id = "share-phone", language = language ?: "auto"), emptyList(), language)
+            if (step.engine is NoLanguageModelEngine) null else PhoneSide(step) { PhoneEngine.openSession(c, step.model, language.orEmpty()) }
+        }.getOrNull()
+        val fingerprint = FlowFingerprint.ofSteps(listOfNotNull(server, phone?.step), FlowFingerprint.salt(c.appPrefs()))
+        return NoCloudParts(server, phone, fingerprint)
+    }
+
+    /** Where the audio of [job] would go if its route were built now, or null when no route can be built. Compared with [ShareRoute.fingerprint] before every piece. */
+    fun fingerprint(c: Context, job: ShareJob): String? {
+        val language = job.language.takeIf { it.isNotBlank() }
+        return when (job.destination) {
+            ShareDestination.FLOW -> runCatching { StudioRoute.capture(c, language).fingerprint }.getOrNull()
+            ShareDestination.NO_CLOUD -> noCloudParts(c, language).let { if (it.server == null && it.phone == null) null else it.fingerprint }
+        }
+    }
+
+    fun create(c: Context, job: ShareJob, gate: ShareGate): ShareRoute? {
+        val language = job.language.takeIf { it.isNotBlank() }
+        val executor = FlowExecutor(UsageSinks.sink(c), UsageSinks.prices(c))
+        return when (job.destination) {
+            ShareDestination.FLOW -> runCatching {
+                val captured = StudioRoute.capture(c, language)
+                StickyFlowRoute(
+                    captured, gate, executor, fingerprint = captured.fingerprint, openPhone = { model, lang -> PhoneEngine.openSession(c, model, lang) },
+                    cloudAllowedNow = { SpeakerFlows.cloudAllowed(c) },
+                )
+            }.getOrNull()
+            ShareDestination.NO_CLOUD -> {
+                val parts = noCloudParts(c, language)
+                NoCloudRoute(parts.server, parts.phone, language?.let { setOf(it) } ?: emptySet(), Dictionary.load(c.appPrefs()), gate, executor, fingerprint = parts.fingerprint)
+            }
+        }
+    }
+}

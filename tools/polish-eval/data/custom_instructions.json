@@ -1,0 +1,9 @@
+{
+  "reviewer_status": "unreviewed",
+  "applies_to_slices": ["english", "spanish"],
+  "instructions": [
+    {"id": "shorter", "text": "Make it shorter"},
+    {"id": "bullets", "text": "Turn it into a bullet list"},
+    {"id": "formal", "text": "Make the tone formal"}
+  ]
+}

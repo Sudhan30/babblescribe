@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DEBUG BUILDS ONLY (src/debug is never in a release build). Turns the share entry on so it can be tried before release. -->
+    <bool name="share_audio_enabled">true</bool>
+</resources>

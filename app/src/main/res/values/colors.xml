@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Warm studio palette. Mirrors ui/theme/Color.kt (PaletteParityTest enforces it). -->
+<resources>
+    <color name="bf_background">#FAF8F3</color>
+    <color name="bf_surface">#FFFEFB</color>
+    <color name="bf_ink">#243832</color>
+    <color name="bf_muted">#586C64</color>
+    <color name="bf_hairline">#DCE2D9</color>
+    <color name="bf_outline">#899C92</color>
+    <color name="bf_accent">#156B60</color>
+    <color name="bf_on_accent">#FFFEFB</color>
+    <color name="bf_accent_container">#DCEFE8</color>
+    <color name="bf_on_accent_container">#154D43</color>
+    <color name="bf_recording">#B3362B</color>
+
+    <!-- Secondary (lavender), tertiary (peach), error container and surface variant: the XML side of the Compose scheme, for system surfaces. -->
+    <color name="bf_secondary">#695780</color>
+    <color name="bf_secondary_container">#EEE7F7</color>
+    <color name="bf_on_secondary_container">#49375F</color>
+    <color name="bf_tertiary">#925138</color>
+    <color name="bf_tertiary_container">#FAE6D9</color>
+    <color name="bf_on_tertiary_container">#663921</color>
+    <color name="bf_error_container">#F3DEDA</color>
+    <color name="bf_on_error_container">#5C1A14</color>
+    <color name="bf_surface_variant">#EEEFE7</color>
+
+    <!-- Brand (branding/README.md) -->
+    <color name="ic_launcher_background">#156B60</color>
+    <color name="splash_background">#FAF8F3</color>
+    <color name="splash_mark">#156B60</color>
+
+    <!-- Floating overlay button: teal square with a paper mark, identical in light and dark. -->
+    <color name="overlay_button_fill">#156B60</color>
+    <color name="overlay_button_mark">#FAF8F3</color>
+</resources>

@@ -1,0 +1,345 @@
+package dev.sudharsana.babbleflow
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONObject
+import java.io.File
+import java.io.OutputStream
+import java.security.MessageDigest
+
+data class VoiceRecording(val id:String,val createdAt:Long,val sampleRate:Int,val chunks:Int=0,
+    val frames:Long=0,val peak:Int=0,val status:String="recording",val syncedChunks:Int=0,
+    val transcriptChunks:Int=0,val originalWords:Int=0,val serverUrl:String="",val message:String="",
+    val cleanupRevision:String="",val cleanupParts:Int=0,val cleanupOutcome:String="none",val cleanupModel:String="",
+    /** The language the recording was made in, when the language toggle chose one (language-toggle D1). Blank for every other recording, and then the manifest has no such key. */
+    val language:String="") {
+    val durationMs get()=frames*1000/sampleRate
+    fun json()=JSONObject().put("id",id).put("created_at",createdAt).put("sample_rate",sampleRate)
+        .put("chunks",chunks).put("frames",frames).put("peak",peak).put("status",status)
+        .put("synced_chunks",syncedChunks).put("transcript_chunks",transcriptChunks).put("original_words",originalWords)
+        .put("server_url",serverUrl).put("message",message)
+        .put("cleanup_revision",cleanupRevision).put("cleanup_parts",cleanupParts).put("cleanup_outcome",cleanupOutcome).put("cleanup_model",cleanupModel)
+        .apply {if(language.isNotBlank())put("language",language)}
+    /** The manifest as the paired server gets it: the language stays on the phone in this version. */
+    fun syncJson()=json().apply {remove("language")}
+    companion object {
+        fun parse(j:JSONObject)=VoiceRecording(j.getString("id"),j.getLong("created_at"),j.getInt("sample_rate"),
+            j.getInt("chunks"),j.getLong("frames"),j.getInt("peak"),j.getString("status"),j.optInt("synced_chunks"),
+            j.optInt("transcript_chunks"),j.optInt("original_words"),j.optString("server_url"),j.optString("message"),j.optString("cleanup_revision"),j.optInt("cleanup_parts"),j.optString("cleanup_outcome","none"),j.optString("cleanup_model"),j.optString("language"))
+    }
+}
+
+/** Bounded independently authenticated segments. Neither audio nor transcripts are stored in plaintext. */
+class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private val requireManifest:Boolean=true) {
+    val changes=MutableStateFlow(0L)
+    private fun dir(id:String):File {require(ID_SHAPE.matches(id));return File(root,id)}
+    private fun aad(id:String,name:String)="${LegacyFormat.VOICE_RECORDING_AAD_PREFIX}:$id:$name".toByteArray()
+    @Synchronized private fun write(id:String,name:String,plain:ByteArray) {
+        // A folder that was deleted stays deleted: only the manifest may create one, so a late writer cannot bring back an orphan.
+        check(name=="manifest" || !requireManifest || File(dir(id),"manifest").isFile) {"Recording does not exist"}
+        val directory=dir(id).apply {mkdirs()};val file=File(directory,name);val tmp=File(directory,"$name.tmp")
+        val encrypted=cipher.encrypt(plain,aad(id,name))
+        tmp.outputStream().use {it.write(encrypted);it.fd.sync()}
+        check(tmp.renameTo(file)) {"Could not commit recording segment"}
+    }
+    @Synchronized fun read(id:String,name:String):ByteArray {
+        require(name.matches(Regex("(?:manifest|audio-[0-9]+|text-[0-9]+|clean-[a-f0-9]{64}-[0-9]+|rewrite-[0-9]+)")))
+        return cipher.decrypt(File(dir(id),name).readBytes(),aad(id,name))
+    }
+    @Synchronized fun create(id:String,rate:Int):VoiceRecording {
+        require(rate in setOf(16000,24000,32000,44100,48000))
+        check(!dir(id).exists()) {"Recording already exists"}
+        return VoiceRecording(id,System.currentTimeMillis(),rate).also(::update)
+    }
+    /**
+     * Continues an interrupted recording: it must exist, be `interrupted` and have exactly [rate] as its sample rate, so new audio lines up
+     * with the old. Returns it marked `recording` again, or null for anything else (a finished or running recording, another rate).
+     */
+    @Synchronized fun reopen(id:String,rate:Int):VoiceRecording? {
+        val old=runCatching {get(id)}.getOrNull() ?: return null
+        if(old.status!="interrupted" || old.sampleRate!=rate)return null
+        return old.copy(status="recording",message=NO_MESSAGE).also(::update)
+    }
+    /** When the newest audio part was written (milliseconds since 1970), or 0 when there is none. Reads no audio. */
+    fun lastAudioWriteAt(id:String):Long=runCatching {dir(id).listFiles().orEmpty().filter {it.name.startsWith("audio-") && !it.name.endsWith(".tmp")}.maxOfOrNull {it.lastModified()}}.getOrNull() ?: 0L
+    /** Whether a recording is on disk. Reads no bytes and decrypts nothing, so it is cheap on the main thread. */
+    fun exists(id:String):Boolean=runCatching {File(dir(id),"manifest").isFile}.getOrDefault(false)
+    @Synchronized fun get(id:String):VoiceRecording=VoiceRecording.parse(JsonGuard.objectValue(String(read(id,"manifest"),Charsets.UTF_8)))
+    @Synchronized fun update(record:VoiceRecording) {
+        write(record.id,"manifest",record.json().toString().toByteArray());changes.value++
+    }
+    /** Reads, changes and writes one manifest under one lock hold, so a concurrent writer of another field (the language, the audio count) is never overwritten by a stale copy. */
+    @Synchronized fun modify(id:String,change:(VoiceRecording)->VoiceRecording):VoiceRecording=change(get(id)).also(::update)
+    /** Like [modify], but [change] may return null to leave the recording alone: nothing is written (no fsync, no change signal) and null is returned. */
+    @Synchronized fun modifyIf(id:String,change:(VoiceRecording)->VoiceRecording?):VoiceRecording? = change(get(id))?.also(::update)
+    /** Sets the recording's language. Reads, changes and writes under the lock the capture thread's audio writes use, so neither overwrites the other. */
+    @Synchronized fun setLanguage(id:String,code:String) {
+        val old=get(id)
+        if(old.language!=code)update(old.copy(language=code))
+    }
+    @Synchronized fun append(id:String,pcm:ByteArray):VoiceRecording {
+        val old=get(id);require(pcm.isNotEmpty() && pcm.size%2==0 && pcm.size<=old.sampleRate*2*30)
+        write(id,"audio-${old.chunks}",pcm)
+        return old.copy(chunks=old.chunks+1,frames=old.frames+pcm.size/2,peak=maxOf(old.peak,StudioPcm.peak(pcm))).also(::update)
+    }
+    @Synchronized fun text(id:String,index:Int,text:StudioText) {
+        val old=get(id)
+        require(index in 0..old.transcriptChunks) {"Transcript parts must be saved in order"}
+        val prior=if(index<old.transcriptChunks)TranscriptWords.count(text(id,index).original) else 0
+        val part=JSONObject().put("original",text.original).put("text",text.text).put("language",text.language)
+        PartTimes.put(part,text.words,text.segments)   // only when the part has times: a part without them is the file it always was
+        write(id,"text-$index",part.toString().toByteArray())
+        update(old.copy(cleanupOutcome="none",transcriptChunks=maxOf(old.transcriptChunks,index+1),originalWords=old.originalWords-prior+TranscriptWords.count(text.original)))
+    }
+    fun text(id:String,index:Int):StudioText {
+        val j=JsonGuard.objectValue(String(read(id,"text-$index"),Charsets.UTF_8))
+        return StudioText(j.getString("original"),j.getString("text"),j.optString("language").takeIf {it.isNotEmpty() && it!="null"},
+            words=PartTimes.readWords(j),segments=PartTimes.readSegments(j))
+    }
+    /**
+     * Starts a new transcription pass (Transcribe again): the count goes back to 0, so every reader, which is bounded by
+     * [VoiceRecording.transcriptChunks], sees only this pass's parts. Older parts stay on disk until they are overwritten in order.
+     * Call it only after the note's current text has been kept.
+     */
+    @Synchronized fun restartPass(id:String):VoiceRecording =
+        get(id).copy(transcriptChunks=0,originalWords=0,status="transcribing",cleanupOutcome="none").also(::update)
+    /** The parts joined the way the note text is: first every part's `original`, then every part's `text` (page edits included). */
+    fun joinedPages(id:String):Pair<String,String> {
+        val count=get(id).transcriptChunks
+        val parts=(0 until count).map {text(id,it)}
+        return parts.joinToString("\n") {it.original}.take(100_000) to parts.joinToString("\n") {it.text}.take(100_000)
+    }
+    fun clean(id:String,revision:String,index:Int):String {
+        require(revision.matches(Regex("[a-f0-9]{64}")) && index>=0)
+        return String(read(id,"clean-$revision-$index"),Charsets.UTF_8)
+    }
+    @Synchronized fun clean(id:String,revision:String,index:Int,text:String) {
+        require(revision.matches(Regex("[a-f0-9]{64}")) && index>=0 && text.length<=10_000)
+        write(id,"clean-$revision-$index",text.toByteArray())
+    }
+    /** Private-session audio is discarded once ASR finishes; text survives only until this take closes. */
+    @Synchronized fun discardAudio(id:String) {dir(id).listFiles().orEmpty().filter {it.name.startsWith("audio-")}.forEach {check(it.delete())}}
+    @Synchronized fun entries():List<VoiceRecording> = root.listFiles().orEmpty().filter {it.isDirectory && File(it,"manifest").exists()}
+        .map {get(it.name)}.sortedByDescending {it.createdAt}
+    /** Like [entries], but a folder whose manifest cannot be read is left out instead of failing the whole list. */
+    @Synchronized fun readableEntries():List<VoiceRecording> = root.listFiles().orEmpty().filter {it.isDirectory && File(it,"manifest").exists()}
+        .mapNotNull {runCatching {get(it.name)}.getOrNull()}.sortedByDescending {it.createdAt}
+    @Synchronized fun delete(id:String) {check(dir(id).deleteRecursively());changes.value++}
+    /**
+     * Recording ids from the folder names. Decrypts nothing and takes no lock, so it never waits on a capture write. Folders without a manifest
+     * and names that are not a valid id are left out.
+     */
+    fun ids():List<String> = root.listFiles().orEmpty().filter {it.isDirectory && ID_SHAPE.matches(it.name) && File(it,"manifest").isFile}.map {it.name}
+    /** Changes whenever the recording's manifest is rewritten. Reads the file's size and time only: no decrypt and no lock. 0 when there is no manifest. */
+    fun manifestStamp(id:String):Long {
+        val file=File(dir(id),"manifest")
+        return if(file.isFile)file.lastModified()*31+file.length() else 0L
+    }
+    /** Deletes every recording folder under [root] and nothing outside it. Bumps [changes] once. */
+    @Synchronized fun clearAll() {
+        root.listFiles().orEmpty().forEach {check(it.deleteRecursively())}
+        changes.value++
+    }
+    internal fun staging(directory:File)=VoiceRecordingStore(directory,cipher,requireManifest=false)
+    fun pcm(record:VoiceRecording):Sequence<ByteArray> = sequence {
+        for(index in 0 until record.chunks)yield(read(record.id,"audio-$index"))
+    }
+    /** ASR gets 16 kHz derivatives, the original reference remains untouched. */
+    fun speechChunks(record:VoiceRecording):Sequence<ByteArray> = sequence {
+        var previous=ByteArray(0);val group=java.io.ByteArrayOutputStream(record.sampleRate*2*30)
+        for(original in pcm(record)) {
+            group.write(original);original.fill(0)
+            if(group.size()>=record.sampleRate*2*30) {
+                val current=resamplePcm(group.toByteArray(),record.sampleRate,16000);group.reset()
+                yield(previous+current);previous=current.takeLast(minOf(32000,current.size)).toByteArray();current.fill(0)
+            }
+        }
+        if(group.size()>0)yield(previous+resamplePcm(group.toByteArray(),record.sampleRate,16000))
+    }
+    fun exportText(id:String,out:OutputStream,original:Boolean=false) {
+        val entry=get(id)
+        if(!original && entry.cleanupOutcome in setOf("cleaned","empty")) {
+            for(i in 0 until entry.cleanupParts) {if(i>0)out.write('\n'.code);out.write(clean(id,entry.cleanupRevision,i).toByteArray())}
+            return
+        }
+        if(!original && entry.cleanupOutcome=="partial") {
+            // Cleaned sections where they succeeded, the spoken words for the rest.
+            val raw=(0 until entry.transcriptChunks).asSequence().map {text(id,it).original}
+            for((i,section) in FaithfulCleanup.sections(raw).withIndex()) {if(i>0)out.write('\n'.code);out.write(runCatching {clean(id,entry.cleanupRevision,i)}.getOrDefault(section.target).toByteArray())}
+            return
+        }
+        for(i in 0 until entry.transcriptChunks) {
+            if(i>0)out.write('\n'.code)
+            val text=text(id,i);out.write((if(original)text.original else text.text).toByteArray())
+        }
+    }
+    fun exportWav(id:String,out:OutputStream,startMs:Long=0,endMs:Long?=null) {
+        val record=get(id)
+        val start=(startMs*record.sampleRate/1000).coerceIn(0,record.frames)
+        val end=if(endMs==null)record.frames else (endMs*record.sampleRate/1000).coerceIn(start,record.frames)
+        val size=(end-start)*2
+        val synthetic=record.status=="synthetic"
+        val header=wavHeader(size,record.sampleRate,synthetic=synthetic)
+        // The RIFF size covers everything after its first 8 bytes, including the INFO chunk.
+        require(size+header.size-8<=0xffff_ffffL) {"Export recordings longer than 4 GB as an encrypted voice archive"}
+        out.write(header)
+        var offset=0L
+        for(chunk in pcm(record)) {
+            val chunkEnd=offset+chunk.size/2
+            if(chunkEnd>start && offset<end) {
+                val from=((start-offset).coerceAtLeast(0)*2).toInt()
+                val until=((end-offset).coerceAtMost(chunk.size/2L)*2).toInt()
+                out.write(chunk,from,until-from)
+            }
+            offset=chunkEnd
+            if(offset>=end)break
+        }
+    }
+    /** Used by portable archives; each member is bounded, never an entire recording in RAM. */
+    fun members(record:VoiceRecording):Sequence<Pair<String,ByteArray>> = sequence {
+        yield("manifest" to read(record.id,"manifest"))
+        for(i in 0 until record.chunks)yield("audio-$i" to read(record.id,"audio-$i"))
+        for(i in 0 until record.transcriptChunks)yield("text-$i" to read(record.id,"text-$i"))
+        if(record.cleanupOutcome in setOf("cleaned","empty"))for(i in 0 until record.cleanupParts) {
+            val member="clean-${record.cleanupRevision}-$i";yield(member to read(record.id,member))
+        }
+    }
+    @Synchronized fun importMember(id:String,name:String,bytes:ByteArray) {
+        require(name.matches(Regex("(?:manifest|audio-[0-9]+|text-[0-9]+|clean-[a-f0-9]{64}-[0-9]+)")))
+        require(bytes.size<=3_000_000)
+        write(id,name,bytes)
+    }
+    companion object {
+        private val ID_SHAPE=Regex("[A-Za-z0-9_-]{1,128}")
+        @Volatile private var instance:VoiceRecordingStore?=null
+        fun get(c:Context):VoiceRecordingStore=instance ?: synchronized(this) {
+            instance ?: VoiceRecordingStore(File(c.noBackupFilesDir,"voice-library"),AesHistoryCipher.android()).also {
+                deleteLeftoverStaging(c.noBackupFilesDir);instance=it
+            }
+        }
+        @androidx.annotation.VisibleForTesting internal fun createForTest(root:File,cipher:HistoryCipher):VoiceRecordingStore=synchronized(this) {VoiceRecordingStore(root,cipher).also {instance=it}}
+        @androidx.annotation.VisibleForTesting internal fun resetForTest() {synchronized(this) {instance=null}}
+        /** A restore interrupted by a crash or a kill leaves encrypted staging data behind; nothing else uses these directories. */
+        internal fun deleteLeftoverStaging(directory:File) {
+            directory.listFiles().orEmpty().filter {it.isDirectory && (it.name.startsWith("voice-restore-") || it.name.startsWith(ImportRecordingStaging.PREFIX))}.forEach {it.deleteRecursively()}
+        }
+        fun sha(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {"%02x".format(it)}
+    }
+}
+
+/**
+ * A shared file being decoded (share audio in). The decoded 16 kHz audio is written here, into a `voice-import-*` folder beside the library and
+ * never into it, as sealed segments exactly like a recording. [commit] checks the whole recording and then moves the folder into the library in one
+ * rename, so sync, archives, playback and the Library list never see half a file. The status is set before the move, so a recording that appears
+ * is never one that looks as if a take is still running. Closing deletes the folder, whatever happened, so a failed or cancelled decode leaves nothing.
+ */
+internal class ImportRecordingStaging(private val store:VoiceRecordingStore,private val id:String):AutoCloseable {
+    private val directory=File(store.root.parentFile,"$PREFIX${java.util.UUID.randomUUID()}")
+    private val staging=store.staging(directory)
+    private var committed=false
+    init {staging.create(id,RATE)}
+    /** Frames written so far. */
+    val frames:Long get()=staging.get(id).frames
+    /** Adds the next piece of 16 kHz mono 16 bit audio, at most 30 seconds. */
+    fun append(pcm:ByteArray) {
+        check(!committed) {"Staging was already committed"}
+        staging.append(id,pcm)
+    }
+    /** Moves the finished recording into the library as [status]. Single use. Throws, and leaves the library alone, when there is no audio or the recording already exists. */
+    fun commit(status:String="saved",message:String=""):VoiceRecording {
+        check(!committed) {"Staging was already committed"}
+        committed=true
+        val record=staging.get(id)
+        require(record.frames>0) {"Nothing was decoded"}
+        VoiceManifest.validate(record,VoiceManifest.MAX_ARCHIVE_CLEANUP_PARTS)
+        VoiceManifest.verifyStaged(staging,record)
+        staging.update(record.copy(status=status,message=message))
+        check(!store.exists(id)) {"Recording already exists"}
+        store.root.mkdirs()
+        check(File(directory,id).renameTo(File(store.root,id))) {"Could not commit the imported recording"}
+        return store.modify(id) {it}
+    }
+    override fun close() {directory.deleteRecursively()}
+    companion object {
+        const val PREFIX="voice-import-"
+        const val RATE=16000
+    }
+}
+
+internal fun wavHeader(size:Long,rate:Int,synthetic:Boolean=false,created:java.time.LocalDate=java.time.LocalDate.now(java.time.ZoneOffset.UTC)):ByteArray {
+    val info=if(synthetic)syntheticInfoChunk(created) else ByteArray(0)
+    val b=java.nio.ByteBuffer.allocate(44+info.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+    b.put("RIFF".toByteArray()).putInt((size+36+info.size).toInt()).put("WAVEfmt ".toByteArray()).putInt(16)
+        .putShort(1).putShort(1).putInt(rate).putInt(rate*2).putShort(2).putShort(16).put(info).put("data".toByteArray()).putInt(size.toInt())
+    return b.array()
+}
+
+/** RIFF LIST/INFO marker that the server also writes: this audio is synthetic speech. */
+internal fun syntheticInfoChunk(created:java.time.LocalDate):ByteArray {
+    fun field(tag:String,text:String):ByteArray {
+        val body=text.toByteArray()+0.toByte();val padded=if(body.size%2==1)body+0.toByte() else body
+        return java.nio.ByteBuffer.allocate(8+padded.size).order(java.nio.ByteOrder.LITTLE_ENDIAN).put(tag.toByteArray()).putInt(padded.size).put(padded).array()
+    }
+    val body="INFO".toByteArray()+field("ICMT","Synthetic speech generated by BabbleScribe")+field("ISFT","BabbleScribe")+field("ICRD",created.toString())
+    return java.nio.ByteBuffer.allocate(8+body.size).order(java.nio.ByteOrder.LITTLE_ENDIAN).put("LIST".toByteArray()).putInt(body.size).put(body).array()
+}
+
+/** Walks the RIFF chunks up to the data chunk. Returns the sample rate and the byte length of the audio. */
+internal fun readWavHeader(input:java.io.InputStream):Pair<Int,Long> {
+    val head=input.readVoiceBytes(12)
+    check(head.size==12 && String(head,0,4)=="RIFF" && String(head,8,4)=="WAVE") {"Invalid generated audio"}
+    var rate=0;var metadata=0
+    while(true) {
+        val chunk=input.readVoiceBytes(8);check(chunk.size==8) {"Invalid generated audio"}
+        val name=String(chunk,0,4);val size=java.nio.ByteBuffer.wrap(chunk,4,4).order(java.nio.ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xffffffffL
+        if(name=="data") {check(rate>0) {"Invalid generated audio"};return rate to size}
+        val padded=size+size%2;metadata+=8+padded.toInt().coerceAtMost(1 shl 20)
+        check(padded<=65_536 && metadata<=131_072) {"Invalid generated audio"}
+        val body=input.readVoiceBytes(padded.toInt());check(body.size==padded.toInt()) {"Invalid generated audio"}
+        if(name=="fmt ") {
+            check(size>=16) {"Invalid generated audio"}
+            val fmt=java.nio.ByteBuffer.wrap(body).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            rate=fmt.getInt(4)
+            // PCM, mono, 16 bit and a rate the app plays. Anything else is refused rather than stored as garbage.
+            check(fmt.getShort(0).toInt()==1 && fmt.getShort(2).toInt()==1 && fmt.getShort(14).toInt()==16 &&
+                rate in setOf(16000,24000,44100,48000)) {"Invalid generated audio"}
+        }
+    }
+}
+
+/** Windowed-sinc low-pass resampler prevents high-frequency aliasing in 48 -> 16 kHz ASR derivatives. */
+internal fun resamplePcm(pcm:ByteArray,sourceRate:Int,targetRate:Int):ByteArray {
+    if(sourceRate==targetRate)return pcm.copyOf()
+    val input=StudioPcm.samples(pcm);val count=(input.size.toLong()*targetRate/sourceRate).toInt()
+    val result=ByteArray(count*2);val cutoff=minOf(1.0,targetRate.toDouble()/sourceRate)*.92
+    fun gcd(a:Int,b:Int):Int=if(b==0)a else gcd(b,a%b)
+    val phases=targetRate/gcd(sourceRate,targetRate)
+    val filters=Array(phases) {phase->
+        val fraction=phase.toDouble()/phases
+        DoubleArray(33) {tap->
+            val x=fraction-(tap-16);val z=Math.PI*x*cutoff
+            (if(kotlin.math.abs(z)<1e-9)1.0 else kotlin.math.sin(z)/z)*(.5+.5*kotlin.math.cos(Math.PI*x/17))
+        }
+    }
+    for(i in 0 until count) {
+        val numerator=i.toLong()*sourceRate;val center=(numerator/targetRate).toInt()
+        val phase=((numerator%targetRate)*phases/targetRate).toInt();val filter=filters[phase]
+        var sum=0.0;var weights=0.0
+        for(tap in 0..32) {
+            val n=center+tap-16;if(n !in input.indices)continue
+            val weight=filter[tap];sum+=input[n]*weight;weights+=weight
+        }
+        val sample=((if(weights==0.0)0.0 else sum/weights)*32767).toInt().coerceIn(-32768,32767)
+        result[2*i]=sample.toByte();result[2*i+1]=(sample shr 8).toByte()
+    }
+    return result
+}
+
+/** Deduplicate only the bounded prefix produced by the one-second overlap. */
+internal fun removeSpeechOverlap(previous:String,current:String):String {
+    val a=previous.trim().split(Regex("\\s+"));val b=current.trim().split(Regex("\\s+"))
+    fun normalized(s:String)=s.lowercase(java.util.Locale.ROOT).replace(Regex("[^\\p{L}\\p{M}\\p{N}]"),"")
+    for(n in minOf(12,a.size,b.size) downTo 2)
+        if(a.takeLast(n).map(::normalized)==b.take(n).map(::normalized))return b.drop(n).joinToString(" ")
+    return current
+}

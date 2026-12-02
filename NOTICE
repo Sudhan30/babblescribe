@@ -1,0 +1,136 @@
+BabbleScribe
+Copyright 2026 BabbleScribe contributors
+
+BabbleScribe is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+UPSTREAM WORK
+
+BabbleScribe is a modified version of the following Apache 2.0 projects:
+
+  OpenWhispr
+  Copyright 2026 the OpenWhispr contributors (EdiBianco)
+  https://github.com/EdiBianco/OpenWhispr
+  (derived from commit 6d36b7820c99d47976d470e5ea586065e4dc7ac7)
+
+  phone-whisper, from which OpenWhispr is derived
+  Copyright 2026 Pol Avec (kafkasl)
+  https://github.com/kafkasl/phone-whisper
+
+BabbleScribe modified the upstream files. Changes include: a separate application
+identity and branding; runtime configuration of the speech endpoint, model and
+language; an encrypted pairing token; setup code import and connection
+discovery; target bound text insertion; bounded microphone capture; independent
+speech and text provider profiles with native Anthropic, Responses and Chat
+Completions adapters; per profile encrypted keys; and a redesigned interface.
+Per file change history is in the git log.
+
+BabbleScribe does not install upstream APK updates. Dependencies and downloaded
+model weights keep their original licences.
+
+SPEECH MODELS
+
+The app can download these models on the user's request. The weights are not
+included in the APK. Each keeps its publisher's licence. All are run through
+sherpa-onnx (Apache 2.0, https://github.com/k2-fsa/sherpa-onnx), using the
+ONNX conversions published at https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models.
+
+  Parakeet 110M (parakeet_tdt_ctc_110m)
+  Copyright NVIDIA Corporation. Licensed under CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/).
+  Source: https://huggingface.co/nvidia/parakeet_tdt_ctc_110m
+  Changes: converted to ONNX and quantized to int8 for on device use.
+
+  Parakeet 0.6B (parakeet-tdt-0.6b-v3)
+  Copyright NVIDIA Corporation. Licensed under CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/).
+  Source: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+  Changes: converted to ONNX and quantized to int8 for on device use.
+
+  Whisper Base, Whisper Base (multilingual), Whisper Small (multilingual) and Whisper Turbo (multilingual)
+  Copyright OpenAI. Licensed under the MIT License.
+  Source: https://github.com/openai/whisper
+  Changes: converted to ONNX for on device use.
+
+  Moonshine Tiny
+  Copyright Useful Sensors. Licensed under the MIT License.
+  Source: https://github.com/moonshine-ai/moonshine
+  Changes: converted to ONNX and quantized to int8 for on device use.
+
+  IndicConformer Tamil
+  Copyright AI4Bharat. Licensed under the MIT License.
+  Source: https://huggingface.co/ai4bharat/indicconformer_stt_ta_hybrid_ctc_rnnt_large
+  Conversion: https://huggingface.co/csndhanasekar/sherpa-onnx-indicconformer-ta-int8
+  (community export, also MIT; pinned to commit a41ba03ed8e489eda5e108cb49099b7c9cf83e8b)
+  Changes: CTC decoder only, Tamil vocabulary only, converted to ONNX and quantized
+  to int8 for on device use. This one is downloaded from Hugging Face, not from
+  the sherpa-onnx release.
+
+  Omnilingual 300M (omniASR_CTC_300M)
+  Copyright (c) Meta Platforms, Inc. and affiliates. Licensed under the Apache
+  License, Version 2.0 (the licence file ships with the downloaded model).
+  Source: https://github.com/facebookresearch/omnilingual-asr
+  Conversion: https://huggingface.co/csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12
+  (pinned to commit ff094bffac7d92c3f3a9f318e760317e21cb69b8). This one is
+  downloaded from Hugging Face, not from the sherpa-onnx release.
+  Changes: converted to ONNX and quantized to int8 for on device use.
+
+  Nemotron 3.5 (nemotron-3.5-asr-streaming-0.6b)
+  Copyright NVIDIA Corporation. Licensed under the OpenMDW License,
+  Version 1.1 (https://openmdw.ai/license/1-1/, licenses/OpenMDW-1.1.txt).
+  Source: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+  Conversion: https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-1120ms-int8-2026-06-11
+  (pinned to commit d2f58fb3c1ae44829133de74c1b5aa6e3e6dda04). This one is
+  downloaded from Hugging Face, not from the sherpa-onnx release.
+  Changes: streaming model with 1120 ms chunks, converted to ONNX and quantized
+  to int8 for on device use.
+
+SPEAKER MODELS
+
+The app can download these two models on the user's request, to tell voices
+apart in a meeting recording. The weights are not included in the APK. Both run
+through sherpa-onnx. Audio stays on the phone.
+
+  pyannote segmentation 3.0
+  Copyright (c) 2022 CNRS. Licensed under the MIT License
+  (licenses/pyannote-segmentation-MIT.txt).
+  Source: https://huggingface.co/pyannote/segmentation-3.0
+  Changes: converted to ONNX and quantized to int8 for on device use, as
+  published at https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0
+  (pinned to commit 9403a6902bb58e3d5ae8c7e77c3422de279db2e0).
+
+  3D-Speaker CAM++ (speech_campplus_sv_zh_en_16k-common_advanced)
+  Copyright Alibaba Group. Licensed under the Apache License 2.0
+  (licenses/sherpa-onnx-Apache-2.0.txt, the same licence text).
+  Source: https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced
+  Changes: converted to ONNX, as published at
+  https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models.
+
+BUNDLED NATIVE LIBRARIES
+
+  sherpa-onnx, Copyright k2-fsa contributors. Apache License 2.0
+  (licenses/sherpa-onnx-Apache-2.0.txt). https://github.com/k2-fsa/sherpa-onnx
+
+  ONNX Runtime, Copyright (c) Microsoft Corporation. MIT License
+  (licenses/onnxruntime-MIT.txt). https://github.com/microsoft/onnxruntime
+
+PASSWORD CHECKS (PLAY BUILD)
+
+  The Google account backup (play build only) refuses passwords found in the
+  10k-most-common.txt list from SecLists, Copyright (c) 2018 Daniel Miessler. MIT License
+  (licenses/SecLists-MIT.txt). https://github.com/danielmiessler/SecLists
+
+  zxcvbn4j 1.9.0, Copyright (c) 2014 Nulab Inc. MIT License
+  (licenses/zxcvbn4j-MIT.txt). https://github.com/nulab/zxcvbn4j
+  The play build estimates how many guesses a backup password needs with
+  zxcvbn4j, a port of zxcvbn by Dropbox, Inc. (MIT, Copyright (c) 2012-2016).
+  The library ships the zxcvbn word lists: frequent words from English
+  Wikipedia, name lists from US census data, words from US TV and film
+  subtitles, and common passwords. They stay under the library's licence.
+
+FONTS
+
+Bundled font (full licence text in licenses/), under the SIL Open Font
+License 1.1 and taken from the google/fonts repository (ofl/inter):
+
+  Inter, Copyright 2016 The Inter Project Authors
+

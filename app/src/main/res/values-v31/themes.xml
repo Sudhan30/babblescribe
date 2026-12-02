@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- [ui] Launch theme for MainActivity: the app theme plus an animated
+         splash (Android 12+). Being a child of Theme.BabbleScribe, light/dark
+         resolve exactly as before. The splash is paper (light) or charcoal
+         (dark, via values-night colours); the wave stroke draws on in
+         under 800 ms while the bubble stays still. -->
+    <style name="Theme.BabbleScribe.Launch" parent="Theme.BabbleScribe">
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark_animated</item>
+        <item name="android:windowSplashScreenAnimationDuration">700</item>
+    </style>
+</resources>

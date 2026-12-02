@@ -1,0 +1,212 @@
+package dev.sudharsana.babbleflow
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.view.View
+import android.view.WindowManager
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+import java.util.UUID
+import javax.crypto.KeyGenerator
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35])
+class RecordingServiceTest {
+    private val app get()=RuntimeEnvironment.getApplication()
+    private lateinit var controller:StudioController
+    private var service:RecordingService?=null
+    private var overlay:DictationOverlayService?=null
+    private var activity:Activity?=null
+    private val runtimeField get()=RecordingRuntime::class.java.getDeclaredField("controller").apply {isAccessible=true}
+    private class Mic:StudioAudioSource {
+        var stops=0;var pauses=0;var resumes=0
+        override fun start(onLevel:(Float,Long)->Unit,onComplete:(CapturedAudio)->Unit,onError:(String)->Unit) {onLevel(.5f,4000)}
+        override fun stop() {stops++}
+        override fun pause() {pauses++}
+        override fun resume() {resumes++}
+        override fun cancel() {}
+    }
+    private val mic=Mic()
+    @Before fun setup() {
+        app.appPrefs().edit().clear().putBoolean("use_local",false).commit()
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO,Manifest.permission.POST_NOTIFICATIONS)
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
+        val repo=TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app,"notification-${UUID.randomUUID()}.db"),AesHistoryCipher {key}))
+        controller=StudioController(app,repo,{mic},StudioSpeechProcessor {_,_->StudioText("Hello")},
+            {StudioRoute(false,"whisper-large-v3","Fixture",ServerConfig("https://speech.example",allowNoKey=true))},{true})
+        runtimeField.set(null,controller)
+    }
+    @After fun cleanup() {
+        activity?.let {AppVisibility.visible(it,false)}
+        overlay?.onDestroy();service?.onDestroy();controller.close();runtimeField.set(null,null)
+    }
+    private fun idle()=shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(450))
+    @Test fun `notification exposes pause resume and stop for the same background session`() {
+        controller.start(copyOnReady=true);controller.lock();controller.onHidden()
+        val running=Robolectric.buildService(RecordingService::class.java).create().get();service=running;idle()
+        val notification=shadowOf(running).lastForegroundNotification
+        assertTrue(notification.actions.any {it.title.toString()=="Pause"})
+        assertTrue(notification.actions.any {it.title.toString()=="Stop & Transcribe"})
+        assertTrue(notification.flags and android.app.Notification.FLAG_ONGOING_EVENT!=0)
+        running.onStartCommand(Intent().setAction("pause"),0,1);idle()
+        assertTrue(controller.state.value.paused);assertEquals(1,mic.pauses)
+        assertTrue(shadowOf(running).lastForegroundNotification.actions.any {it.title.toString()=="Resume"})
+        running.onStartCommand(Intent().setAction("pause"),0,2);idle()
+        assertFalse(controller.state.value.paused);assertEquals(1,mic.resumes)
+        running.onStartCommand(Intent().setAction("stop"),0,3)
+        running.onStartCommand(Intent().setAction("stop"),0,4)
+        assertEquals(1,mic.stops);assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+    }
+    @Test fun `the body never holds a frozen duration while recording but keeps it when paused`() {
+        controller.start(copyOnReady=true);idle()
+        val running=Robolectric.buildService(RecordingService::class.java).create().get();service=running;idle()
+        val live=shadowOf(running).lastForegroundNotification
+        assertFalse(live.extras.getString(android.app.Notification.EXTRA_TEXT)!!.contains("captured"))
+        assertTrue(live.extras.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER))
+        running.onStartCommand(Intent().setAction("pause"),0,1);idle()
+        assertTrue(shadowOf(running).lastForegroundNotification.extras.getString(android.app.Notification.EXTRA_TEXT)!!.contains("captured"))
+    }
+    @Test fun `a notification action with no live take does nothing and a service that dies mid take stops it once`() {
+        val idleService=Robolectric.buildService(RecordingService::class.java).create().get();service=idleService;idle()
+        idleService.onStartCommand(Intent().setAction("stop"),0,1);idleService.onStartCommand(Intent().setAction("pause"),0,2)
+        assertEquals(0,mic.stops);assertEquals(0,mic.pauses);assertEquals(StudioPhase.IDLE,controller.state.value.phase)
+        service=null
+        controller.start(copyOnReady=true);idle()
+        val running=Robolectric.buildService(RecordingService::class.java).create().get();idle()
+        running.onDestroy()
+        assertEquals(1,mic.stops);assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+    }
+    @Test fun `an old service going away never stops a newer take`() {
+        controller.start(copyOnReady=true);idle()
+        val old=Robolectric.buildService(RecordingService::class.java).create().get();idle()
+        controller.cancel();controller.start(copyOnReady=true);idle()
+        old.onDestroy()
+        assertEquals(0,mic.stops);assertEquals(StudioPhase.RECORDING,controller.state.value.phase)
+    }
+    @Test fun `a timeout for an old session never stops or cancels a newer take`() {
+        controller.start(copyOnReady=true);idle()
+        val old=Robolectric.buildService(RecordingService::class.java).create().get();service=old;idle()
+        controller.cancel();controller.start(copyOnReady=true);idle()
+        old.onTimeout(1,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);idle()
+        assertEquals(0,mic.stops);assertEquals(StudioPhase.RECORDING,controller.state.value.phase)
+    }
+    @Test fun `the system timing out the microphone service ends the take instead of leaving it recording`() {
+        controller.start(copyOnReady=true);idle()
+        val running=Robolectric.buildService(RecordingService::class.java).create().get();service=running;idle()
+        running.onTimeout(1,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);idle()
+        // G-007: the take is stopped and handed on, never cancelled, so what was captured is kept.
+        assertEquals(1,mic.stops)
+        assertNotEquals(StudioPhase.RECORDING,controller.state.value.phase)
+        assertNotNull(shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).getNotification(43))
+    }
+    @Test fun `a timeout while the app is on screen saves the take without a notice`() {
+        controller.start(copyOnReady=true);idle()
+        val running=Robolectric.buildService(RecordingService::class.java).create().get();service=running;idle()
+        val screen=Robolectric.buildActivity(Activity::class.java).setup().get();activity=screen;AppVisibility.visible(screen,true)
+        running.onTimeout(1,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);idle()
+        assertEquals(1,mic.stops)
+        assertNull(shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).getNotification(43))
+    }
+    @Test fun `overlay hides and becomes untouchable inside BabbleScribe without stopping recording`() {
+        val floating=Robolectric.buildService(DictationOverlayService::class.java).create().get();overlay=floating
+        val appWindow=android.view.accessibility.AccessibilityWindowInfo.obtain().apply {
+            shadowOf(this).setType(android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION)
+            shadowOf(this).setActive(true)
+            shadowOf(this).setRoot(android.view.accessibility.AccessibilityNodeInfo.obtain().apply {packageName="com.example.other"})
+        }
+        val keyboard=android.view.accessibility.AccessibilityWindowInfo.obtain().apply {shadowOf(this).setType(android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD)}
+        shadowOf(floating).setWindows(listOf(appWindow,keyboard))
+        DictationOverlayService::class.java.getDeclaredMethod("onServiceConnected").apply {isAccessible=true}.invoke(floating);idle()
+        val view=DictationOverlayService::class.java.getDeclaredField("overlayView").apply {isAccessible=true}.get(floating) as View
+        assertEquals(View.VISIBLE,view.visibility)
+        controller.start();idle()
+        val own=Robolectric.buildActivity(Activity::class.java).create().start().resume().get();activity=own
+        AppVisibility.visible(own,true);idle()
+        assertEquals(View.INVISIBLE,view.visibility)
+        assertTrue((view.layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE!=0)
+        assertEquals(StudioPhase.RECORDING,controller.state.value.phase);assertEquals(0,mic.stops)
+        shadowOf(floating).setWindows(listOf(appWindow,keyboard))
+        shadowOf(floating).setRootInActiveWindow(android.view.accessibility.AccessibilityNodeInfo.obtain().apply {packageName="com.example.other"})
+        AppVisibility.visible(own,false);idle()
+        assertEquals(View.VISIBLE,view.visibility)
+        assertEquals(StudioPhase.RECORDING,controller.state.value.phase)
+        shadowOf(floating).setWindows(listOf(appWindow))
+        floating.onAccessibilityEvent(android.view.accessibility.AccessibilityEvent.obtain(android.view.accessibility.AccessibilityEvent.TYPE_WINDOWS_CHANGED));idle()
+        assertEquals(View.INVISIBLE,view.visibility)
+        assertEquals(StudioPhase.RECORDING,controller.state.value.phase);assertEquals(0,mic.stops)
+    }
+    private fun readyTake(source:String):String {
+        var done:((CapturedAudio)->Unit)?=null
+        val capture=object:StudioAudioSource {
+            override fun start(onLevel:(Float,Long)->Unit,onComplete:(CapturedAudio)->Unit,onError:(String)->Unit) {done=onComplete}
+            override fun stop() {}
+            override fun cancel() {}
+        }
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
+        val repo=TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app,"ready-${UUID.randomUUID()}.db"),AesHistoryCipher {key}))
+        controller.close()
+        controller=StudioController(app,repo,{capture},StudioSpeechProcessor {_,_->StudioText("Hello there")},
+            {StudioRoute(false,"whisper-large-v3","Fixture",ServerConfig("https://speech.example",allowNoKey=true))},{true})
+        runtimeField.set(null,controller)
+        controller.start(copyOnReady=true,source=source)
+        done!!(CapturedAudio(TestPcm.speech1s()))
+        for(attempt in 0 until 200) {
+            idle()
+            if(controller.state.value.phase==StudioPhase.READY)break
+            Thread.sleep(25)
+        }
+        assertEquals(StudioPhase.READY,controller.state.value.phase)
+        return controller.state.value.sessionId
+    }
+    private fun notified()=app.getSystemService(android.app.NotificationManager::class.java).activeNotifications.any {it.id==43}
+    @Test fun `a ready take owned by the voice keyboard posts no transcript ready notification`() {
+        val id=readyTake("keyboard")
+        VoiceKeyboardPresence.ownedSession=id
+        try {
+            service=Robolectric.buildService(RecordingService::class.java).create().get();idle()
+            assertFalse(notified())
+        } finally {VoiceKeyboardPresence.ownedSession=null}
+    }
+    @Test fun `unowned keyboard studio and overlay takes still post the notification`() {
+        for(source in listOf("keyboard","studio","overlay")) {
+            app.getSystemService(android.app.NotificationManager::class.java).cancelAll()
+            readyTake(source)
+            val running=Robolectric.buildService(RecordingService::class.java).create().get();idle()
+            assertTrue(source,notified())
+            running.onDestroy()
+        }
+    }
+
+    private fun resultScreen(state:StudioState):String? {
+        val manager=app.getSystemService(android.app.NotificationManager::class.java)
+        postResultNotification(app,state)
+        val posted=shadowOf(manager).allNotifications.single()
+        manager.cancelAll()
+        return shadowOf(posted.contentIntent).savedIntent.getStringExtra("screen")
+    }
+
+    @Test fun `a meeting result notification opens the Meeting screen and a take opens the Recorder`() {
+        assertEquals(Routes.MEETING,resultScreen(StudioState(phase=StudioPhase.READY,source="meeting")))
+        assertEquals("studio",resultScreen(StudioState(phase=StudioPhase.READY,source="studio")))
+    }
+
+    @Test fun `a result notification is tagged with its note so deleting the note can take it away`() {
+        val manager=app.getSystemService(android.app.NotificationManager::class.java)
+        postResultNotification(app,StudioState(phase=StudioPhase.READY,entryId="n1"))
+        assertNotNull(shadowOf(manager).getNotification("n1",43))
+        StaleNotices.forget(app,"other")
+        assertNotNull(shadowOf(manager).getNotification("n1",43))
+        StaleNotices.forget(app,"n1")
+        assertNull(shadowOf(manager).getNotification("n1",43))
+    }
+}

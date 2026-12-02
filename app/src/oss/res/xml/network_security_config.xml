@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Why cleartext is permitted here at all: Android 9+ blocks plain HTTP unless the config allows it, and
+  domain-config can only match host names (exact or subdomain), never IP ranges. Users reach their own
+  speech and text servers by raw LAN or Tailscale addresses (192.168.x.x, 10.x.x.x, 100.64.x.x), so no set of
+  domain entries can cover them. The platform setting is therefore permissive and the real gate lives in code:
+  PrivateNetwork.isPrivateHost, applied by ServerConfig and CleanupProviderConfig. HTTP is refused unless the
+  user turned it on AND the host is loopback, private, CGNAT, IPv6 ULA or link-local, or a local name.
+  Every built-in endpoint (Groq, model downloads, backups) is a hardcoded HTTPS URL.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

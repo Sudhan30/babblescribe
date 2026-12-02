@@ -1,0 +1,109 @@
+package dev.sudharsana.babbleflow
+
+import android.content.Context
+
+/**
+ * The words the user reads for the fixed English messages that tidy, rewrite, version keeping and the phone only switch produce. The
+ * constants stay English because code compares them and stores them in results; the screens show them through [userText], which returns the
+ * phone's language for every message it knows and the text itself for any other (a server's own words, a provider error).
+ */
+internal object UserText {
+    private val exact: Map<String, Int> = mapOf(
+        TidyRun.TOO_BIG to R.string.tdy_too_big,
+        TidyRun.NOTHING_TO_TIDY to R.string.tdy_nothing_to_tidy,
+        TidyRun.NOTHING_CHANGED to R.string.tdy_nothing_changed,
+        TidyRun.UNCHANGED to R.string.tdy_already_tidy,
+        TidyRun.TOO_SLOW to R.string.tdy_too_slow,
+        TidyRun.PLAN_FAILED to R.string.tdy_plan_failed,
+        RewriteRun.NEEDS_ROUTE to R.string.tdy_needs_route,
+        RewriteRun.NEEDS_SERVER to R.string.tdy_needs_server,
+        RewriteRun.SERVER_CANNOT_POLISH to R.string.tdy_server_cannot_polish,
+        TranscriptRewrite.SERVER_CANNOT to R.string.tdy_server_cannot,
+        PhoneOnly.REWRITE_PAUSED to R.string.tdy_rewrite_paused,
+        PolishSample.PHONE_ONLY_SAMPLE to R.string.tdy_phone_only_sample,
+        PolishSample.ON_PHONE to R.string.tdy_on_phone,
+        PolishSample.NOTHING_LEFT to R.string.tdy_nothing_left,
+        PolishSample.CLOUD_OFF_GATE to R.string.lo_sample_cloud_off_gate,
+        PolishSample.CLOUD_OFF_PRIVATE to R.string.lo_sample_cloud_off_private,
+        PolishSample.EMPTY_SAMPLE to R.string.lo_sample_empty,
+        PolishSample.TOO_BIG to R.string.lo_sample_too_big,
+        PolishSample.TOO_SLOW to R.string.lo_sample_too_slow,
+        PolishFlows.HELD to R.string.lo_polish_held,
+        RouteRefused.CLOUD_OFF to R.string.lo_route_refused_cloud_off,
+        RouteRefused.PHONE_ONLY to R.string.lo_route_refused_phone_only,
+        RouteRefused.NEEDS_CONSENT to R.string.lo_route_refused_needs_consent,
+        VoicePlayer.TOO_LONG to R.string.lo_play_too_long,
+        VoicePlayer.PLAY_FAILED to R.string.lo_play_failed,
+        VoicePlayer.PLAY_FAILED_GENERIC to R.string.lo_play_failed_generic,
+        MEETING_WAIT_DICTATING to R.string.lo_meeting_wait_dictating,
+        MEETING_WAIT_FINISHING to R.string.lo_meeting_wait_finishing,
+        MeetingCapture.CANNOT_CONTINUE to R.string.lo_meeting_cannot_continue,
+        MeetingGate.NOT_VISIBLE to R.string.lo_meeting_gate_not_visible,
+        MeetingGate.NO_MICROPHONE to R.string.lo_meeting_gate_no_microphone,
+        MeetingGate.PRIVATE_SESSION to R.string.lo_meeting_gate_private,
+        MeetingGate.HISTORY_OFF to R.string.lo_meeting_gate_history_off,
+        MeetingGate.BUSY to R.string.lo_meeting_gate_busy,
+        MeetingGate.DICTATION to R.string.lo_meeting_gate_dictation,
+        MeetingGate.NO_STORE to R.string.lo_meeting_gate_no_store,
+        MeetingLimits.LIMIT_MESSAGE to R.string.lo_meeting_limit,
+        MeetingLimits.PAUSE_LIMIT_MESSAGE to R.string.lo_meeting_pause_limit,
+        VersionKeepException.MESSAGE to R.string.tdy_keep_failed,
+        UNSAVED_DRAFT to R.string.tdy_unsaved_draft,
+        PhoneOnly.RELATIONSHIP to R.string.tdy_relationship,
+        "Accepted" to R.string.tdy_accepted,
+        "Nothing to change" to R.string.tdy_nothing_to_change,
+        "Nothing came back · your original is kept" to R.string.tdy_nothing_came_back,
+        "Could not finish · your original is kept" to R.string.tdy_could_not_finish,
+        CLOUD_OFF_PRIVATE to R.string.tdy_cloud_off_private,
+        CLOUD_OFF_PHONE_ONLY to R.string.tdy_cloud_off_phone_only,
+        TextMeaning.MESSAGE to R.string.rewrite_negation_changed,
+        POLISH_CHOICE_NEEDED to R.string.tdy_choose_polish_model,
+        MODEL_LIST_HINT to R.string.step_no_model_list,
+        "Could not load models" to R.string.step_err_load_models,
+        "Choose a model" to R.string.step_err_choose_model,
+        "Enter a language code" to R.string.step_err_language_code,
+        StudioController.PRIVATE_RECOVER_MESSAGE to R.string.studio_private_recover,
+        StudioController.RECOVER_WAIT_MESSAGE to R.string.studio_private_wait,
+        StudioController.RERUN_KEEP_MESSAGE to R.string.studio_rerun_keep_failed,
+        StudioController.RERUN_SAVED_MESSAGE to R.string.studio_rerun_saved,
+        StudioController.RERUN_SAME_MESSAGE to R.string.studio_rerun_same,
+        StudioController.RERUN_SWITCHED_MESSAGE to R.string.studio_rerun_switched,
+        "Polishing setup needed · original words kept" to R.string.tdy_polish_setup_needed,
+        "Polishing settings changed or unavailable · original words kept" to R.string.tdy_polish_settings_changed,
+        "Could not polish the sample · original words kept" to R.string.tdy_sample_polish_failed,
+        AndroidDictationCleaner.LONG_CUSTOM_NOTICE to R.string.tdy_long_custom,
+        CleanupRouting.CLOUD_OFF_NOTICE to R.string.tdy_cloud_off_notice,
+        CleanupRouting.PHONE_ONLY_NOTICE to R.string.tdy_polish_paused_notice,
+    )
+    internal const val POLISH_CHOICE_NEEDED = "Choose a polishing model or turn polishing off"
+    internal const val UNSAVED_DRAFT = "Save your changes first, then create the draft again."
+    internal const val CLOUD_OFF_PRIVATE = "Cloud writing is off while a Private session is on. Finish or discard the private take or turn the switch off on the Recorder, or choose a writing connection on your own network."
+    internal const val CLOUD_OFF_PHONE_ONLY = "Cloud writing is off while Phone and my server only is on. Choose a writing connection on your own network."
+
+    private class Shape(val regex: Regex, val build: (Context, MatchResult) -> String)
+    private val shapes = listOf(
+        Shape(Regex("""^Goes to your server \((.*)\)\.$""")) { c, m -> c.getString(R.string.tdy_goes_to_server, m.groupValues[1]) },
+        Shape(Regex("""^Sends this note to (.*)\. It stays on your own network\.$""")) { c, m -> c.getString(R.string.tdy_sends_own_network, m.groupValues[1]) },
+        Shape(Regex("""^Sends this note to (.*)\. Their terms apply\. May be charged\.$""")) { c, m -> c.getString(R.string.tdy_sends_terms, m.groupValues[1]) },
+        Shape(Regex("""^Sends this sample to (.*)\. It stays on your own network\.$""")) { c, m -> c.getString(R.string.lo_sample_sends_own_network, m.groupValues[1]) },
+        Shape(Regex("""^Sends this sample to (.*)\. Their terms apply\. May be charged\.$""")) { c, m -> c.getString(R.string.lo_sample_sends_terms, m.groupValues[1]) },
+        Shape(Regex("""^Where this goes changed\. (.*) Tap again to continue\.$""")) { c, m -> c.getString(R.string.tdy_destination_changed, show(c, m.groupValues[1])) },
+        Shape(Regex("""^Accepted · this phone ran (.*) instead$""")) { c, m -> c.getString(R.string.tdy_accepted_phone, m.groupValues[1]) },
+        Shape(Regex("""^Accepted · your paired server ran (.*) instead$""")) { c, m -> c.getString(R.string.tdy_accepted_server, m.groupValues[1]) },
+        Shape(Regex("""^Stopped early · (.*)$""")) { c, m -> c.getString(R.string.tdy_stopped_early, show(c, m.groupValues[1])) },
+        Shape(Regex("""^(\d+) of (\d+) polished · (\d+) kept as spoken$""")) { c, m -> c.getString(R.string.tdy_partial_polished, m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()) },
+        Shape(Regex("""^(\d+) of (\d+) polished · (\d+) kept as spoken · your style ran on each part separately$""")) { c, m -> c.getString(R.string.tdy_partial_polished_split, m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()) },
+        Shape(Regex("""^(\d+) of (\d+) parts tidied · the rest kept as it was$""")) { c, m -> c.getString(R.string.tdy_parts_tidied, m.groupValues[1].toInt(), m.groupValues[2].toInt()) },
+    )
+
+    fun show(c: Context, text: String): String {
+        exact[text]?.let { return c.getString(it) }
+        // The same sentence, followed by the localised note that the audio was kept.
+        if (text.startsWith(StudioController.NOTHING_TO_TRANSCRIBE)) return c.getString(R.string.studio_nothing_to_transcribe) + text.removePrefix(StudioController.NOTHING_TO_TRANSCRIBE)
+        for (shape in shapes) shape.regex.matchEntire(text)?.let { return shape.build(c, it) }
+        return RecordingMessages.show(c, text)
+    }
+}
+
+/** See [UserText]. */
+internal fun userText(c: Context, text: String): String = UserText.show(c, text)

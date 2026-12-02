@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bubble is static; the wave stroke draws on over 600 ms. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/splash_mark">
+    <target
+        android:name="wave"
+        android:animation="@animator/splash_wave_draw" />
+</animated-vector>

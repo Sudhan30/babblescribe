@@ -1,0 +1,254 @@
+package dev.sudharsana.babbleflow
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * AGENTS.md invariant 4: nothing the user reads may single out one language. This scans every string literal in the main Kotlin
+ * sources and every values resource file for "Tamil". Comments and identifiers are ignored. A literal that is not user facing (a model
+ * prompt, for instance) opts out with `language-neutral-ok` in a comment on its own line or the line above.
+ */
+class LanguageNeutralWordingTest {
+    private val marker = "language-neutral-ok"
+
+    /** (line, text, marked) of every string literal outside comments. Handles comments, "..." and """...""" literals. [marked] is true when `language-neutral-ok` sits on the literal's line or the line above. */
+    internal fun literals(source: String): List<Triple<Int, String, Boolean>> {
+        val lines = source.lines()
+        val found = mutableListOf<Triple<Int, String, Boolean>>()
+        var i = 0
+        var line = 1
+        fun allowed(at: Int) = lines.getOrNull(at - 1)?.contains(marker) == true || lines.getOrNull(at - 2)?.contains(marker) == true
+        fun add(text: String, startLine: Int) { found += Triple(startLine, text, allowed(startLine)) }
+        while (i < source.length) {
+            val ch = source[i]
+            when {
+                ch == '\n' -> { line++; i++ }
+                source.startsWith("//", i) -> while (i < source.length && source[i] != '\n') i++
+                source.startsWith("/*", i) -> {
+                    val end = source.indexOf("*/", i + 2).let { if (it < 0) source.length else it + 2 }
+                    line += source.substring(i, end).count { it == '\n' }
+                    i = end
+                }
+                source.startsWith("\"\"\"", i) -> {
+                    val end = source.indexOf("\"\"\"", i + 3).let { if (it < 0) source.length else it }
+                    val body = source.substring(i + 3, end)
+                    add(body, line)
+                    line += body.count { it == '\n' }
+                    i = minOf(end + 3, source.length)
+                }
+                ch == '"' -> {
+                    var j = i + 1
+                    while (j < source.length && source[j] != '"' && source[j] != '\n') j += if (source[j] == '\\') 2 else 1
+                    add(source.substring(i + 1, minOf(j, source.length)), line)
+                    i = j + 1
+                }
+                ch == '\'' -> { // a char literal such as '"' must not open a string
+                    i += if (source.startsWith("'\\", i)) 4 else 3
+                }
+                else -> i++
+            }
+        }
+        return found
+    }
+
+    /** (line, text) of each string literal that names Tamil and is not marked. */
+    internal fun offendingLiterals(source: String): List<Pair<Int, String>> =
+        literals(source).filter { (_, text, marked) -> text.contains("tamil", ignoreCase = true) && !marked }.map { it.first to it.second.trim().take(80) }
+
+    @Test fun noUserVisibleStringSinglesOutOneLanguage() {
+        val bad = File("src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.flatMap { f ->
+            offendingLiterals(f.readText()).map { "${f.name}:${it.first} ${it.second}" }
+        }.toList() + File("src/main/res").walkTopDown().filter { it.isFile && it.parentFile.name.startsWith("values") && it.extension == "xml" }.flatMap { f ->
+            f.readLines().withIndex().filter { (_, l) -> l.contains("tamil", ignoreCase = true) && !l.contains(marker) }.map { "${f.parentFile.name}/${f.name}:${it.index + 1}" }
+        }.toList()
+        assertTrue("Language neutral wording broken:\n" + bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    @Test fun theScannerFlagsLiteralsAndIgnoresCommentsIdentifiersAndMarkedPrompts() {
+        val src = """
+            // a Tamil comment is fine
+            /** Tamil in a doc comment is fine */
+            val hasTamil = true
+            val a = "Choose Tamil alone"
+            val c = '"'
+            val b = "fine"
+            // language-neutral-ok: prompt
+            const val P = ${"\"\"\""}Tamil stays in script
+            second line${"\"\"\""}
+            val d = ${"\"\"\""}raw Tamil, not marked${"\"\"\""}
+        """.trimIndent()
+        assertEquals(listOf(4, 10), offendingLiterals(src).map { it.first })
+    }
+
+    // ---- Resource wording guards (design settings-and-routing, Part 6) ----
+
+    private val legacyMarker = "brand-legacy"
+
+    /** The `forbidden=` pattern from scripts/check-listing.sh, so the listing and the app share one list. */
+    private fun forbiddenPattern(): Regex {
+        val line = File("../scripts/check-listing.sh").readLines().first { it.startsWith("forbidden='") }
+        return Regex(line.removePrefix("forbidden='").removeSuffix("'"), RegexOption.IGNORE_CASE)
+    }
+
+    /** Stems of the word for turning text into another language, in the app's locales. Spelled as escapes so this file stays clean. */
+    private val localeStems = Regex("traduc|\u043f\u0435\u0440\u0435\u0432|\u7ffb\u8bd1|\u7ffb\u8a33|\u00e7evir", RegexOption.IGNORE_CASE)
+
+    /** An em dash, en dash, horizontal bar, figure dash, or a spaced or doubled hyphen used as a separator. */
+    private val separatorDash = Regex("[\u2012\u2013\u2014\u2015]|\\s-{1,2}\\s|--")
+
+    private fun resourceFiles(): List<File> = File("src/main/res").walkTopDown()
+        .filter { it.isFile && it.parentFile.name.startsWith("values") && it.name in setOf("strings.xml", "plurals.xml") }
+        .sortedBy { it.path }.toList()
+
+    internal fun wordingProblems(file: String, lines: List<String>, forbidden: Regex): List<String> {
+        val out = mutableListOf<String>()
+        lines.forEachIndexed { index, text ->
+            if (text.contains(legacyMarker) || text.contains(marker)) return@forEachIndexed
+            val at = "$file:${index + 1}"
+            forbidden.find(text)?.let { out += "$at forbidden term \"${it.value}\"" }
+            localeStems.find(text)?.let { out += "$at locale stem \"${it.value}\"" }
+            // Only prose between tags counts; an XML comment or a resource name is not shown to the user.
+            val prose = text.substringAfter('>', "").substringBeforeLast('<', "")
+            separatorDash.find(prose)?.let { out += "$at dash used as a separator" }
+        }
+        return out
+    }
+
+    @Test fun noStringOrPluralResourceUsesForbiddenWordsLocaleStemsOrSeparatorDashes() {
+        val forbidden = forbiddenPattern()
+        val files = resourceFiles()
+        assertTrue("Expected 9 strings.xml and 9 plurals.xml, found ${files.size}", files.size == 18)
+        val bad = files.flatMap { f -> wordingProblems("${f.parentFile.name}/${f.name}", f.readLines(), forbidden) }
+        assertTrue("Wording rules broken:\n" + bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    @Test fun theWordingScannerFlagsEachRuleAndSkipsMarkedLines() {
+        val forbidden = forbiddenPattern()
+        fun hits(line: String) = wordingProblems("t.xml", listOf(line), forbidden)
+        assertEquals(1, hits("<string name=\"a\">Learn languages fast</string>").size)
+        assertEquals(1, hits("<string name=\"a\">Try the lesson</string>").size)
+        assertEquals(1, hits("<string name=\"a\">Se ha traducido</string>").size)
+        assertEquals(1, hits("<string name=\"a\">\u7ffb\u8bd1\u3057\u307e\u3059</string>").size)
+        assertEquals(1, hits("<string name=\"a\">Slow \u2014 but steady</string>").size)
+        assertEquals(1, hits("<string name=\"a\">Slow - but steady</string>").size)
+        assertEquals(0, hits("<string name=\"a\">Offline-first, no account</string>").size)
+        assertEquals(0, hits("<string name=\"a\">Plain words</string>").size)
+        assertEquals(0, hits("<string name=\"a\">kural-voice-v1 <!-- brand-legacy --></string>").size)
+    }
+
+    /**
+     * Hardcoded English literals in the Kotlin sources, per file: text passed to `Text(`, `title =`, `contentDescription =`, as the first argument to the
+     * app's own components (`Section`, `NavRow`, `ListRow`, `SwitchRow`, `AppTopBar`, the dialogs, the buttons, `FormField`, `EmptyState` and the like), and
+     * as `confirmText`, `dismissText`, `confirmLabel`, `dismissLabel`, `supporting` or `message`. Every user facing string belongs in a resource in all nine
+     * languages. A file that is not listed has a ceiling of 0. A count may fall, never grow, and the files the finished look design touches must reach 0
+     * in the PR that touches them (design finished look, G5). The numbers are the true counts on the day this list was reset (2026-11-25, lowered after the Settings and pickers milestones merged, and again when the flow screens, Insights, the Tools sheet and the model list reached 0).
+     */
+    private val literalCeiling = emptyMap<String, Int>()
+    private val components = listOf(
+        "Section", "NavRow", "ListRow", "SwitchRow", "NoteSwitchRow", "AppTopBar", "QuietDialog", "EditorialDialog", "ChoiceListDialog", "ModelPickerDialog",
+        "PrimaryButton", "SecondaryButton", "FormField", "EmptyState", "InlineStatus", "DialogText", "LearnMoreSettings", "LearnMore", "DisclosureRow",
+    ).joinToString("|")
+    private val literalPattern = Regex(
+        """\bText\(\s*(?:text\s*=\s*)?"|\btitle\s*=\s*"|\bcontentDescription\s*=\s*"|\b(?:$components)\(\s*"|\b(?:confirmText|dismissText|confirmLabel|dismissLabel|supporting|message)\s*=\s*"""",
+    )
+
+    internal fun countLiterals(source: String) = literalPattern.findAll(source).count()
+
+    @Test fun hardcodedLiteralCountsDoNotGrow() {
+        val sources = File("src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.groupBy { it.name }
+        val counts = sources.mapValues { (_, files) -> files.sumOf { countLiterals(it.readText()) } }
+        val grown = counts.mapNotNull { (name, count) ->
+            val ceiling = literalCeiling[name] ?: 0
+            if (count > ceiling) "$name has $count hardcoded literals, the ceiling is $ceiling (use a string resource)" else null
+        }.sorted()
+        assertTrue("Hardcoded literals grew:\n" + grown.joinToString("\n"), grown.isEmpty())
+        val stale = literalCeiling.keys.filter { it !in sources }
+        assertTrue("The ceiling list names files that no longer exist (delete the entries): $stale", stale.isEmpty())
+        // A ceiling above the true count hides a later regrowth: lower it when a file improves.
+        val slack = literalCeiling.filter { (name, ceiling) -> (counts[name] ?: 0) < ceiling }.map { (name, ceiling) -> "$name: ceiling $ceiling, true count ${counts[name]}" }.sorted()
+        assertTrue("Lower these ceilings to the true count:\n" + slack.joinToString("\n"), slack.isEmpty())
+    }
+
+    @Test fun theLiteralCounterCountsEveryFormAndIgnoresResources() {
+        val src = "Text(\"a\")\nText(text = \"b\")\nText(stringResource(R.string.x))\nIcon(contentDescription = \"c\")\nfoo(title = \"d\")\nfoo(title = t)\n" +
+            "Section(\"e\")\nNavRow(\"f\", null, {})\nListRow(\"g\")\nSwitchRow(\"h\", null, true, {})\nAppTopBar(\"i\")\nQuietDialog(\"j\", {}, \"k\") {}\n" +
+            "EditorialDialog(\"l\", {}, \"m\", {}) {}\nChoiceListDialog(\"n\", emptyList(), \"\", {}, {})\nPrimaryButton(\"o\", {})\nSecondaryButton(\"p\", {})\n" +
+            "x(confirmText = \"q\", dismissText = \"r\")\nEmptyState(\"s\")\nSection(stringResource(R.string.x))\nNavRow(c.getString(R.string.y), null, {})\nFormField(\"t\", \"\", {})"
+        // 4 earlier forms, 5 rows and bars, 4 dialogs, 2 buttons, confirmText and dismissText, EmptyState, FormField. The resource forms add nothing.
+        assertEquals(18, countLiterals(src))
+    }
+
+    // ---- English sentences hiding in constants and helpers (Neon E-005) ----
+
+    /**
+     * Matches a literal that reads as an English sentence: after `${x}` and `$x` are blanked, two words of three or more letters in a row, with a space
+     * between. Ids, test tags, pref keys and log tags have no such pair. A raw multi line literal (a model prompt) is skipped.
+     */
+    private val sentencePair = Regex("[A-Za-z]{3,}\\s+[A-Za-z]{3,}")
+    private val interpolation = Regex("""\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*""")
+
+    internal fun englishSentences(source: String): List<Pair<Int, String>> = literals(source).filter { (_, text, marked) ->
+        !marked && !text.contains('\n') && sentencePair.containsMatchIn(text.replace(interpolation, "\u00a7"))
+    }.map { it.first to it.second.trim().take(60) }
+
+    /**
+     * The screens, sheets and helpers whose English lived in constants and helper functions, which the literal counter above cannot see. Each count may fall,
+     * never grow: a new sentence goes into a string resource in all nine languages. What is left in these files is not shown as written: a fixed message that
+     * code stores or compares (shown through `userText`), a log line, or an error message that never reaches a screen.
+     */
+    private val sentenceCeiling = mapOf(
+        "PolishStyleScreen.kt" to 0,
+        "TranscribeAgainSheet.kt" to 0,
+        "Connections.kt" to 39,
+        "MeetingScreen.kt" to 2,
+        "SnippetBackup.kt" to 0,
+        "AutomaticCleanup.kt" to 59,
+        "RecordingRows.kt" to 4,
+        "VoicePlayback.kt" to 3,
+        "NotePage.kt" to 0,
+        "AudioOnlyDetail.kt" to 0,
+        "PolishedInTabs.kt" to 1,
+        "HomeScreen.kt" to 0,
+        "HistoryScreen.kt" to 0,
+        // What is left in TranscriptHistory.kt: SQL, exception and backup failure messages, and field name fragments the scanner reads as sentences. Not note screen text.
+        "TranscriptHistory.kt" to 11,
+    )
+
+    @Test fun englishSentencesInTheLocalisedFilesDoNotGrow() {
+        val sources = File("src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.associateBy { it.name }
+        val missing = sentenceCeiling.keys.filter { it !in sources }
+        assertTrue("These files no longer exist (delete the entries): $missing", missing.isEmpty())
+        val counts = sentenceCeiling.keys.associateWith { englishSentences(sources.getValue(it).readText()).size }
+        val grown = counts.filter { (name, count) -> count > sentenceCeiling.getValue(name) }.map { (name, count) -> "$name has $count English sentences, the ceiling is ${sentenceCeiling.getValue(name)} (use a string resource)" }.sorted()
+        assertTrue("English sentences grew:\n" + grown.joinToString("\n"), grown.isEmpty())
+        val slack = counts.filter { (name, count) -> count < sentenceCeiling.getValue(name) }.map { (name, count) -> "$name: ceiling ${sentenceCeiling.getValue(name)}, true count $count" }.sorted()
+        assertTrue("Lower these ceilings to the true count:\n" + slack.joinToString("\n"), slack.isEmpty())
+    }
+
+    /** `ChoiceListRows(...)` and `ChoiceListDialog(...)` take (id to label) pairs: the label is never a literal. */
+    internal fun choiceLabelLiterals(source: String): Int =
+        Regex("""\bChoiceList(?:Rows|Dialog)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)""").findAll(source).sumOf { call -> Regex("""\bto\s+"[A-Za-z]""").findAll(call.value).count() }
+
+    @Test fun choiceListLabelsAreNeverLiterals() {
+        val bad = File("src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.map { it.name to choiceLabelLiterals(it.readText()) }.filter { it.second > 0 }.map { "${it.first}: ${it.second}" }.toList()
+        assertTrue("Literal labels passed to ChoiceListRows or ChoiceListDialog (use a string resource):\n" + bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    @Test fun theSentenceScannerFindsSentencesAndSkipsIdsTagsAndMarkedPrompts() {
+        val src = """
+            const val A = "Turn on Save history to keep versions"
+            val b = "sample-refusal"
+            val c = "${'$'}{n} min kept"
+            val d = "${'$'}seconds s"
+            // language-neutral-ok: prompt
+            val e = "Rewrite this note in plain words"
+            val f = "demo-voice-v1"
+            val g = "Goes to your server (${'$'}host)."
+        """.trimIndent()
+        assertEquals(listOf(1, 3, 8), englishSentences(src).map { it.first })
+        assertEquals(1, choiceLabelLiterals("ChoiceListRows(listOf(\"now\" to \"As now\", \"off\" to label(c)), \"\") {}"))
+        assertEquals(0, choiceLabelLiterals("ChoiceListRows(listOf(\"now\" to label(c)), \"\") {}"))
+    }
+}

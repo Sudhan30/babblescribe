@@ -1,0 +1,367 @@
+package dev.sudharsana.babbleflow
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.graphics.asAndroidBitmap
+import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.UUID
+import javax.crypto.KeyGenerator
+
+/** The language tabs above the note text, on the real note screen. The writing call is a seam; nothing here uses a network. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class PolishedInTabsScreenTest {
+    // The v2 rule runs the screen's coroutines on a StandardTestDispatcher: they resume on the test thread when it idles. The older rule used an
+    // UnconfinedTestDispatcher, which resumed a recomposition on whichever thread finished the work (here the IO thread of a repository save), so
+    // a frame was measured on that thread while the test thread was laying out too ("DepthSortedSet.add called on an unattached node"), now and then, under load.
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val app get() = compose.activity
+    private val prefs get() = app.appPrefs()
+    private val oldCall = RewriteRun.polishedCall
+    private val source = "Treffen um 11 Uhr am Freitag."
+    private var calls = 0
+    private var delayMs = 0L
+    private var answer = "Meeting at 11 on Friday."
+    private lateinit var repo: TranscriptRepository
+    private lateinit var note: TranscriptEntry
+
+    @Before fun setup() {
+        prefs.edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        app.saveConnection(ProviderProfile("or", "OpenRouter", "text", "chat", "https://openrouter.ai/api/v1", "m", allowNoKey = true), "")
+        app.activateText(ProviderProfile("or", "OpenRouter", "text", "chat", "https://openrouter.ai/api/v1", "m", allowNoKey = true), true)
+        gate(true)
+        RewriteRun.polishedCall = { _, text, code, _, _ ->
+            calls++; assertEquals("the run reads the original words", source, text); assertEquals("en", code)
+            if (delayMs > 0) kotlinx.coroutines.delay(delayMs)
+            answer
+        }
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); val cipher = AesHistoryCipher { key }
+        repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "pt-${UUID.randomUUID()}.db"), cipher), null, NoteVersions(NoteVersionDatabase(app, "pv-${UUID.randomUUID()}.db"), cipher))
+        note = TranscriptEntry(id = "n", text = source, original = source, title = "Mine", reportedLanguage = "de")
+        runBlocking { assertTrue(repo.save(note, repo.policy())) }
+    }
+    @After fun teardown() { RewriteRun.polishedCall = oldCall }
+
+    private fun gate(allowed: Boolean) {
+        app.saveConnection(ProviderProfile("sp", "Speech", "speech", "transcription", "https://nas.local/v1", "w", allowNoKey = true), "")
+        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")), cloudAllowed = allowed))
+    }
+    private fun open(dark: Boolean = false, fontScale: Float = 1f) {
+        compose.setContent {
+            BabbleFlowTheme(dark) {
+                val d = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fontScale)) {
+                    NotePage(app, repo, listOf(note), note.id, {}, {})
+                }
+            }
+        }
+        compose.waitForIdle()
+        // The writing route is read off the main thread, and when it lands the page changes above the tab row: the Suggest title button turns on, or a
+        // line saying why it is off is inserted and moves the tabs down. A tap pressed before that move and released after it ends outside the tab and is
+        // dropped. Wait for the route so the layout is settled before any tap.
+        compose.waitUntilIdling { exists("title-note") || enabled("suggest-title") }
+    }
+    private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    private fun text(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
+    /** Tapping a tab with no version opens the panel; the panel's button is what runs. */
+    private fun openPanel() { tap("tab-lang-en"); idle { exists("polish-offer") && !exists("polish-offer-checking") } }
+    private fun runFromPanel() { openPanel(); tap("polish-offer-run") }
+    private fun shown() = compose.onNodeWithTag("transcript-text").fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+    private fun status() = compose.onAllNodesWithTag("polish-status").fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
+    /**
+     * Whether the node is on screen and not disabled. The screen turns controls off while a change is running and while the writing route is read
+     * again (it is read again after every save), so a tap or an edit must wait for this, never assume it: a click on a disabled control is silently dropped.
+     */
+    private fun enabled(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull()?.config?.contains(SemanticsProperties.Disabled) == false
+    private fun tap(tag: String) { idle { enabled(tag) }; compose.onNodeWithTag(tag).performScrollTo().performClick() }
+    private fun typeInEditor(value: String) { idle { enabled("transcript-text") }; compose.onNodeWithTag("transcript-text").performTextReplacement(value) }
+    /** A change has fully landed: no run in progress, the editor is usable, and with [again] a version is shown and Polish again is ready. */
+    private fun settled(again: Boolean = false) = idle { !exists("polish-progress") && enabled("transcript-text") && (!again || enabled("polish-again")) }
+    private fun idle(condition: () -> Boolean) = compose.waitUntilIdling(condition = condition)
+    private fun versions() = runBlocking { repo.versionsOf(note.id) }
+    private fun savedText() = runBlocking { repo.entry(note.id)!!.text }
+    private fun generateEnglish() { runFromPanel(); idle { shown() == answer }; idle { selected("tab-lang-en") }; settled(again = true) }
+    private fun selected(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true
+
+    @Test fun `the tab row sits directly above the note text on one line and the rest of the page keeps its order`() {
+        open()
+        val title = compose.onNodeWithTag("transcript-title").fetchSemanticsNode().boundsInRoot
+        val tabs = compose.onNodeWithTag("polish-tabs").fetchSemanticsNode().boundsInRoot
+        val text = compose.onNodeWithTag("transcript-text").fetchSemanticsNode().boundsInRoot
+        val save = compose.onNodeWithText("Save changes").fetchSemanticsNode().boundsInRoot
+        assertTrue("below the title", title.bottom <= tabs.top); assertTrue("above the text", tabs.bottom <= text.top + 1); assertTrue(text.bottom <= save.top)
+        assertTrue("one compact line", tabs.height <= 56f * 3f)
+        val tops = listOf("tab-original", "tab-lang-en", "tab-add").map { compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.top }
+        assertEquals("all tabs share one line", 1, tops.toSet().size)
+        compose.onNodeWithTag("tab-original").assertIsSelected(); compose.onNodeWithTag("tab-lang-en").assertTextContains("English ✦")
+        compose.onNodeWithTag("tab-add").assertTextContains("＋")
+        assertEquals(source, shown())
+    }
+    @Test fun `the first tap makes the version, the second is instant from the cache, Original returns and Polish again makes a new one`() {
+        open()
+        generateEnglish()
+        assertEquals(1, calls); assertEquals(answer, savedText())
+        val v1 = versions()
+        assertEquals(listOf(VersionKind.TRANSCRIPTION, VersionKind.REWRITE), v1.map { it.kind })
+        assertEquals("polished_in_en", v1.last().style); assertEquals(true, v1.first().baseline); assertEquals(source, v1.first().text)
+        compose.onNodeWithTag("tab-lang-en").assertIsSelected()
+        // Original
+        tap("tab-original"); idle { shown() == source }; idle { selected("tab-original") }
+        assertEquals(source, savedText())
+        // Cached: no second call, no new version
+        tap("tab-lang-en"); idle { shown() == answer }; idle { selected("tab-lang-en") }; settled(again = true)
+        assertEquals("instant from the cache", 1, calls); assertEquals(2, versions().size)
+        // Polish again
+        answer = "The meeting is at 11 on Friday."
+        tap("polish-again"); idle { shown() == answer }; idle { versions().size == 3 }
+        assertEquals(2, calls); assertEquals(3, versions().size); assertEquals("polished_in_en", versions().last().style)
+        assertEquals(source, versions().first { it.baseline }.text)
+        // The third version is saved before the screen has finished the run (progress, selected tab, controls). A tap now can land in that last recomposition and be undone by it.
+        idle { selected("tab-lang-en") }
+        settled(again = true)
+        tap("tab-original"); idle { shown() == source }
+    }
+    @Test fun `after a saved edit the word count follows the text and the first tab stops calling it Original (W-022)`() {
+        open()
+        assertEquals("a fresh note says Original", "Original", text("tab-original"))
+        assertTrue(metaLine().contains("6 words"))
+        typeInEditor("$source Und noch drei Wörter.")
+        tap("note-save"); idle { savedText().endsWith("Wörter.") }; settled()
+        idle { metaLine().contains("10 words") }
+        assertFalse("the old count is gone", metaLine().contains("6 words"))
+        idle { text("tab-original") != "Original" }
+        assertEquals("Your edit", text("tab-original"))
+    }
+    @Test fun `the Original label names the version kind once the note was changed`() {
+        val baseline = NoteVersion("b", "n", VersionKind.TRANSCRIPTION, source, source, null, baseline = true, createdAt = 1)
+        assertEquals("Original", originalTabLabel(app, baseline, listOf(baseline)))
+        assertEquals("Original", originalTabLabel(app, null, emptyList()))
+        val edit = baseline.copy(id = "e", kind = VersionKind.EDIT, text = "$source more", parent = "b", baseline = false, createdAt = 2)
+        assertEquals("Your edit", originalTabLabel(app, edit, listOf(baseline, edit)))
+    }
+    private fun metaLine() = collect(compose.onRoot(useUnmergedTree = true).fetchSemanticsNode()).firstOrNull { Regex("\\d+ words?").containsMatchIn(it) && it.contains("·") }.orEmpty()
+    @Test fun `an unsaved edit asks before switching and Keep editing changes nothing`() {
+        open()
+        typeInEditor("$source Edited.")
+        openPanel()
+        compose.onNodeWithText("Switch version?").assertDoesNotExist()
+        tap("polish-offer-run")
+        compose.onNodeWithText("Switch version?").assertExists()
+        compose.onNodeWithTag("polish-switch-keep").performClick()
+        compose.waitForIdle()
+        assertEquals("$source Edited.", shown()); assertEquals(0, calls); assertTrue(versions().isEmpty())
+        // Use this version: the editor is replaced by the made version
+        tap("polish-offer-run"); compose.onNodeWithTag("polish-switch-confirm").performClick()
+        idle { shown() == answer }; idle { selected("tab-lang-en") }; settled(again = true)
+        assertEquals(1, calls)
+        // On a language tab, an edit also asks before going back to Original
+        typeInEditor("$answer Typed.")
+        tap("tab-original"); compose.onNodeWithText("Switch version?").assertExists()
+        compose.onNodeWithTag("polish-switch-keep").performClick(); compose.waitForIdle()
+        assertEquals("$answer Typed.", shown())
+    }
+    @Test fun `where the note goes is shown before the button, and a moved route sends nothing`() {
+        open()
+        openPanel()
+        compose.onNodeWithTag("polish-line").assertTextContains("Sends this note to OpenRouter (openrouter.ai)", substring = true)
+        assertEquals(0, calls)
+        // The route changes after the line was shown: the tap sends nothing and says where it goes now.
+        app.saveConnection(ProviderProfile("or2", "Elsewhere", "text", "chat", "https://api.groq.com/openai/v1", "m", allowNoKey = true), "")
+        app.activateText(ProviderProfile("or2", "Elsewhere", "text", "chat", "https://api.groq.com/openai/v1", "m", allowNoKey = true), true)
+        tap("polish-offer-run")
+        idle { status().startsWith("Where this goes changed") }
+        assertEquals(0, calls); assertTrue(versions().isEmpty())
+    }
+    @Test fun `two taps in one frame send once`() {
+        delayMs = 1_500
+        open()
+        openPanel()
+        compose.onNodeWithTag("polish-offer-run").performScrollTo().performTouchInput { click(); click() }
+        idle { shown() == answer }
+        assertEquals(1, calls)
+    }
+    @Test fun `Cancel leaves a note on a language version exactly as it was`() {
+        open()
+        generateEnglish()
+        val before = versions().map { it.id }; val active = runBlocking { repo.entry(note.id)!!.activeVersionId }
+        delayMs = 5_000; answer = "A different version."
+        tap("polish-again")
+        idle { compose.onAllNodesWithTag("polish-cancel").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("polish-cancel").performClick()
+        idle { compose.onAllNodesWithTag("polish-cancel").fetchSemanticsNodes().isEmpty() }
+        assertEquals(before, versions().map { it.id }); assertEquals(active, runBlocking { repo.entry(note.id)!!.activeVersionId })
+        assertEquals("Meeting at 11 on Friday.", savedText())
+    }
+    @Test fun `phone and my server only refuses cloud and nothing is sent`() {
+        gate(false)
+        open()
+        tap("tab-lang-en")
+        idle { exists("polish-offer-refused") }
+        assertTrue(text("polish-offer-refused"), text("polish-offer-refused").startsWith("Cloud writing is off"))
+        assertFalse("a refusal has no button", exists("polish-offer-run"))
+        assertEquals(0, calls); assertEquals(source, shown()); assertTrue(versions().isEmpty())
+    }
+    @Test fun `a note with no writing connection says to choose one`() {
+        prefs.edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        open()
+        tap("tab-lang-en")
+        idle { exists("polish-offer-refused") }
+        assertTrue(text("polish-offer-refused"), text("polish-offer-refused").contains("writing connection")); assertEquals(0, calls)
+        assertFalse("a refusal has no button", exists("polish-offer-run"))
+    }
+    @Test fun `a refused result keeps the original and shows why`() {
+        RewriteRun.polishedCall = { _, _, _, _, _ -> throw IllegalArgumentException(PolishedIn.NOT_IN_LANGUAGE) }
+        open()
+        runFromPanel()
+        idle { status() == PolishedIn.NOT_IN_LANGUAGE }
+        assertEquals(source, shown()); assertTrue(versions().isEmpty()); assertEquals(source, savedText())
+    }
+    @Test fun `progress shows in place and Cancel stops the run without a version`() {
+        delayMs = 5_000
+        open()
+        runFromPanel()
+        idle { compose.onAllNodesWithTag("polish-cancel").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("polish-progress").assertExists(); compose.onNodeWithTag("tab-lang-en").assertIsNotEnabled()
+        compose.onNodeWithTag("polish-cancel").performClick()
+        idle { compose.onAllNodesWithTag("polish-cancel").fetchSemanticsNodes().isEmpty() }
+        assertTrue(versions().isEmpty()); assertEquals(source, savedText()); assertEquals(source, shown())
+        compose.onNodeWithTag("tab-lang-en").assertIsEnabled()
+    }
+    @Test fun `tapping a language tab with no version does not call the engine and shows the panel`() {
+        open()
+        tap("tab-lang-en")
+        idle { exists("polish-offer") && !exists("polish-offer-checking") }
+        compose.waitForIdle()
+        assertEquals("tapping only views", 0, calls); assertTrue(versions().isEmpty()); assertEquals(source, shown()); assertEquals(source, savedText())
+        assertEquals("No English version yet.", text("polish-offer-title"))
+        assertTrue(text("polish-line"), text("polish-line").startsWith("Sends this note to OpenRouter (openrouter.ai)") && text("polish-line").endsWith("Their terms apply. May be charged."))
+        assertEquals("Uses your writing connection: OpenRouter · m", text("polish-offer-uses"))
+        compose.onNodeWithTag("polish-offer-change").assertTextContains("Change")
+        compose.onNodeWithTag("polish-offer-run").assertTextContains("Polish in English").assertIsEnabled()
+        compose.onNodeWithTag("tab-lang-en").assertIsSelected(); compose.onNodeWithTag("tab-original").assertIsNotSelected()
+        // Going back to Original closes the panel and still sends nothing.
+        tap("tab-original"); compose.waitForIdle()
+        assertFalse(exists("polish-offer")); assertEquals(0, calls)
+    }
+    @Test fun `only the panel button runs it, and the result says which model and connection made it`() {
+        open()
+        openPanel()
+        assertEquals(0, calls)
+        tap("polish-offer-run")
+        idle { shown() == answer }; idle { selected("tab-lang-en") }
+        assertEquals(1, calls); assertFalse("the panel is gone once a version exists", exists("polish-offer"))
+        idle { text("polish-status") == "Polished in English by m · OpenRouter." }
+        compose.onNodeWithTag("polish-again").assertExists()
+    }
+    private fun description(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString("").orEmpty()
+
+    @Test @Config(qualifiers = "ja-w412dp-h892dp-xhdpi") fun `in Japanese the refusal, the tab words and the result line are localised`() {
+        gate(false)
+        open()
+        assertEquals("元のテキスト", text("tab-original"))
+        assertEquals("Englishで整形済み", description("tab-lang-en"))
+        tap("tab-lang-en")
+        idle { exists("polish-offer-refused") }
+        assertEquals(app.getString(R.string.tdy_cloud_off_phone_only), text("polish-offer-refused"))
+        assertFalse(text("polish-offer-refused"), text("polish-offer-refused").startsWith("Cloud writing"))
+    }
+    @Test @Config(qualifiers = "ja-w412dp-h892dp-xhdpi") fun `in Japanese the result line and the route line are not English`() {
+        open()
+        generateEnglish()
+        idle { text("polish-status") == resultLine(app, "English", "m", "OpenRouter") }
+        assertEquals("Englishで整形済み、m · OpenRouterによる。", text("polish-status"))
+        assertFalse(text("polish-line").startsWith("Language tabs"))
+        assertTrue(text("polish-line"), text("polish-line").startsWith("言語タブ: "))
+    }
+    @Test @Config(qualifiers = "ja-w412dp-h892dp-xhdpi") fun `in Japanese a cancelled run on a language version hides the stopped line and shows the result line again`() {
+        open()
+        generateEnglish()
+        delayMs = 5_000; answer = "A different version."
+        tap("polish-again")
+        idle { exists("polish-cancel") }
+        compose.onNodeWithTag("polish-cancel").performClick()
+        idle { !exists("polish-cancel") && !exists("polish-progress") }
+        idle { status().isNotEmpty() }
+        assertNotEquals(app.getString(R.string.lo_pit_stopped), status())
+        assertEquals(resultLine(app, "English", "m", "OpenRouter"), status())
+    }
+    @Test fun `the result line names the model and the connection when they are known`() {
+        assertEquals("Polished in English by m.", resultLine(app, "English", "m", ""))
+        assertEquals("Polished in English.", resultLine(app, "English", " ", ""))
+        assertEquals("Polished in English by m · OpenRouter.", resultLine(app, "English", "m", "OpenRouter"))
+    }
+    @Test fun `Change opens the writing connection chooser and a new choice is read again`() {
+        open(); openPanel()
+        tap("polish-offer-change")
+        compose.waitUntilIdling { compose.onAllNodesWithText("Choose later").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("My GPU server, or choose later").assertCountEquals(0)
+        compose.onNodeWithText("Choose later").performClick()
+        idle { exists("polish-offer-refused") }
+        assertFalse("no connection and no server: no button", exists("polish-offer-run")); assertEquals(0, calls)
+    }
+    private fun shoot(dark: Boolean, scale: Float) {
+        val tag = "${if (dark) "dark" else "light"}-${if (scale == 1f) "1.0" else "1.3"}"
+        val out = java.io.File("../artifacts/screenshots").apply { mkdirs() }
+        fun snap(name: String) {
+            compose.waitForIdle()
+            val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(out, "polish-$name-$tag.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        open(dark, scale)
+        openPanel(); snap("panel")
+        tap("polish-offer-run"); idle { shown() == answer }; idle { text("polish-status").startsWith("Polished in English by") }; snap("result")
+    }
+    @Test fun screenshotLight10() = shoot(false, 1f)
+    @Test fun screenshotDark10() = shoot(true, 1f)
+    @Test fun screenshotLight13() = shoot(false, 1.3f)
+    @Test fun screenshotDark13() = shoot(true, 1.3f)
+    @Test fun `the picker adds a tab, keeps the last three, and a long press removes one`() {
+        open()
+        tap("tab-add")
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-search").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("polish-search").performTextInput("hind")
+        compose.onAllNodesWithTag("polish-lang-ta").assertCountEquals(0)
+        compose.onNodeWithTag("polish-lang-hi").assertTextContains("हिन्दी")
+        compose.onNodeWithTag("polish-lang-hi").performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("tab-lang-hi").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("hi", "en"), PolishedIn.tabs(prefs))
+        for (code in listOf("ja", "zh")) {
+            tap("tab-add"); compose.waitUntilIdling { compose.onAllNodesWithTag("polish-lang-$code").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("polish-lang-$code").performClick()
+            compose.waitUntilIdling { compose.onAllNodesWithTag("tab-lang-$code").fetchSemanticsNodes().isNotEmpty() }
+        }
+        assertEquals(listOf("zh", "ja", "hi"), PolishedIn.tabs(prefs)); compose.onAllNodesWithTag("tab-lang-en").assertCountEquals(0)
+        compose.onNodeWithTag("tab-lang-ja").performScrollTo().performTouchInput { longClick() }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("tab-lang-ja").fetchSemanticsNodes().isEmpty() }
+        assertEquals(listOf("zh", "hi"), PolishedIn.tabs(prefs))
+        assertEquals("choosing a language sends nothing", 0, calls)
+    }
+    @Test fun `no visible text on the tabs or the language list uses the retired words`() {
+        open()
+        tap("tab-add")
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-search").fetchSemanticsNodes().isNotEmpty() }
+        val all = compose.onAllNodes(isRoot()).fetchSemanticsNodes().flatMap { collect(it) }
+        assertTrue(all.isNotEmpty() && all.any { it.contains("Search languages") })
+        assertTrue(all.toString(), all.none { it.contains("translat", true) || it.contains("language learning", true) })
+    }
+    private fun collect(node: androidx.compose.ui.semantics.SemanticsNode): List<String> =
+        (node.config.getOrNull(SemanticsProperties.Text)?.map { it.text }.orEmpty() + node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()) +
+            node.children.flatMap { collect(it) }
+}

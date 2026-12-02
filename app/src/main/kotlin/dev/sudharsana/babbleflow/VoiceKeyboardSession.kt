@@ -1,0 +1,455 @@
+package dev.sudharsana.babbleflow
+
+import android.view.inputmethod.EditorInfo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/** What the session needs from the input method service. Keeps the coordinator testable on the JVM. */
+internal interface KeyboardHost {
+    /** One batch edit, chunked. False when the connection is gone or refused the edit. */
+    fun commit(text: String): Boolean
+    /** getTextBeforeCursor(1, 0): one character, to add a joining space. The only other read is [undoInsert], on an Undo tap. */
+    fun textBeforeCursor(): CharSequence?
+    fun panelVisible(): Boolean
+    fun switchBack(): Boolean
+    fun openMicPermission()
+    fun openApp(screen: String)
+    /** Opens the app on the Models screen filtered to [language]. Nothing is downloaded from the keyboard. */
+    fun openModels(language: String) {}
+    fun postResultNotification(state: StudioState, kept: Boolean)
+    fun micGranted(): Boolean
+    fun keyguardLocked(): Boolean
+    fun autoReturn(): Boolean
+    /**
+     * Undo (ADR-010 BW-008): in one batch edit, read the text before the cursor up to the length of [inserted], and delete exactly that
+     * many units only when it equals [inserted]. The read text is compared and dropped at once; it is never logged or kept.
+     */
+    fun undoInsert(inserted: String): UndoOutcome = UndoOutcome.NO_CONNECTION
+}
+
+/**
+ * Coordinates one voice keyboard with the shared [StudioController]. All calls happen on the main thread.
+ * It never logs, stores or displays dictated text and never touches the clipboard.
+ */
+internal class VoiceKeyboardSession(
+    private val controller: StudioController,
+    private val host: KeyboardHost,
+    private val scope: CoroutineScope,
+    private val clock: () -> Long = android.os.SystemClock::elapsedRealtime,
+    private val onOwnership: (String?) -> Unit = { VoiceKeyboardPresence.ownedSession = it },
+    /** Reads the field's autofill id. Replaceable because the platform getter is missing on older versions. */
+    private val autofill: (EditorInfo?) -> android.view.autofill.AutofillId? = ::autofillOf,
+) {
+    private val gesture = MicGesture()
+    private val _ui = MutableStateFlow(PanelUi())
+    val ui: StateFlow<PanelUi> get() = _ui
+
+    private var field = FieldPolicy()
+    private var enter = EnterAction(EnterAction.Kind.KEY_EVENT)
+    private var target = EditorTarget(0, null, -1, 0)
+    private var inputActive = false
+    private var sessionTarget: EditorTarget? = null
+    private var ephemeral = false
+    private var ownSession: String? = null
+    private var notice: LocalNotice? = null
+    private var cancelArmed = false
+    private var stalled = false
+    private var delivered = ""
+    private var handledError = ""
+    private var noticeJob: Job? = null
+    private var armJob: Job? = null
+    private var stallJob: Job? = null
+    private var stallKey = ""
+    private var returnJob: Job? = null
+    private var collector: Job? = null
+    private var caret: Caret? = null
+    private val undo = KeyboardUndo(clock)
+    private var undoJob: Job? = null
+    private var undoWaitJob: Job? = null
+
+    fun begin() {
+        collector?.cancel()
+        collector = scope.launch { controller.state.collect { onState(it) } }
+    }
+
+    // --- editor lifecycle ---
+
+    fun onStartInput(info: EditorInfo?, restarting: Boolean) {
+        val inputType = info?.inputType ?: 0
+        val next = EditorTarget(target.generation, info?.packageName, info?.fieldId ?: -1, inputType, autofill(info))
+        val fresh = FieldPolicy.from(inputType, info?.imeOptions ?: 0, info?.privateImeOptions)
+        val phase = controller.state.value.phase
+        val takeInFlight = own() && (phase == StudioPhase.RECORDING || phase == StudioPhase.PROCESSING)
+        // Android restarts input (restarting = true) when focus moves between views in one window, so a restart alone
+        // proves nothing. Continuity needs a real field id and matching autofill id, no pending take, and no password.
+        val same = restarting && !takeInFlight && !fresh.password &&
+            next.packageName == target.packageName && next.fieldId == target.fieldId && next.fieldId != android.view.View.NO_ID &&
+            next.autofill == target.autofill
+        target = if (same) next else next.copy(generation = target.generation + 1)
+        dropUndo()
+        // The caret is known only when the app reported one: -1 means it did not.
+        caret = if (info != null && info.initialSelStart >= 0 && info.initialSelEnd >= 0) Caret(info.initialSelStart, info.initialSelEnd) else null
+        inputActive = true
+        // Moving to another field, or from an incognito field to a normal one, ends the incognito field's language choice.
+        if (!(same && fresh.incognito)) releaseIncognitoChoice()
+        field = fresh
+        enter = EnterKey.resolve(info?.imeOptions ?: 0, inputType, info?.actionLabel)
+        if (sessionTarget != null && sessionTarget != target && takeInFlight) {
+            if (phase == StudioPhase.RECORDING) stopOrCancel()
+            // An incognito take must not keep sending audio to the provider once its field is gone.
+            else if (ephemeral) controller.cancel()
+        }
+        refresh()
+    }
+
+    /** The target the next result must match. Exposed for tests. */
+    internal val currentTarget: EditorTarget get() = target
+
+    fun onFinishInput() {
+        releaseIncognitoChoice()
+        dropUndo()
+        inputActive = false
+        refresh()
+    }
+
+    /** The panel is about to be visible. */
+    fun onPanelShown() {
+        dropUndo()
+        notice = null
+        refresh()
+    }
+
+    /** The panel was hidden or the input view finished. Recording never continues unseen. */
+    fun onPanelHidden() {
+        dropUndo()
+        gesture.reset()
+        if (own() && controller.state.value.phase == StudioPhase.RECORDING) stopOrCancel()
+        refresh()
+    }
+
+    fun onDestroy() {
+        undo.drop(); undoJob?.cancel(); undoWaitJob?.cancel()
+        returnJob?.cancel(); noticeJob?.cancel(); armJob?.cancel(); stallJob?.cancel(); collector?.cancel()
+        val s = controller.state.value
+        if (own() && s.phase in setOf(StudioPhase.RECORDING, StudioPhase.PROCESSING)) {
+            if (ephemeral) controller.cancel()
+            else {
+                if (s.phase == StudioPhase.RECORDING) controller.stop()
+                // The take outlives the keyboard. Ownership stays so the app never copies it to the clipboard on its next
+                // open, and it is marked orphaned so the "Transcript ready" notification is still posted. The text is
+                // kept in History (or the Recorder), never on the clipboard.
+                VoiceKeyboardPresence.orphanedSession = s.sessionId
+                return
+            }
+        } else if (own() && ephemeral && s.phase == StudioPhase.READY) controller.cancel()
+        // Clear only what this instance set. A later keyboard instance must not clear another instance's orphaned take.
+        val mine = ownSession
+        ownSession = null
+        if (mine != null && VoiceKeyboardPresence.ownedSession == mine) onOwnership(null)
+    }
+
+    // --- mic ---
+
+    fun micDown() = act(when (_ui.value.mic) {
+        MicAction.START, MicAction.STOP -> gesture.down(clock())
+        MicAction.STOP_OTHER -> { stopForeign(); MicCommand.NONE }
+        MicAction.ALLOW -> { host.openMicPermission(); MicCommand.NONE }
+        MicAction.DISABLED -> MicCommand.NONE
+        MicAction.OPEN_MEETING -> { host.openApp(Routes.MEETING); MicCommand.NONE }
+    })
+
+    fun micUp() = act(gesture.up(clock()))
+    fun micCancel() = act(gesture.cancel())
+
+    /** Screen reader activation: a single click toggles. */
+    fun micClick() {
+        when (_ui.value.mic) {
+            MicAction.START, MicAction.STOP -> act(gesture.click())
+            MicAction.STOP_OTHER -> stopForeign()
+            MicAction.ALLOW -> host.openMicPermission()
+            MicAction.DISABLED -> {}
+            MicAction.OPEN_MEETING -> host.openApp(Routes.MEETING)
+        }
+    }
+
+    /** Defence in depth: a meeting is never ended from the keyboard, even if the panel state was stale when the tap landed. */
+    private fun stopForeign() { if (controller.state.value.source != "meeting") controller.stop() }
+
+    private fun act(command: MicCommand) {
+        when (command) {
+            MicCommand.NONE -> {}
+            MicCommand.START -> startTake()
+            MicCommand.LOCK -> controller.lock()
+            MicCommand.STOP -> stopForeign()
+            MicCommand.CANCEL -> discardOwn()
+        }
+        refresh()
+    }
+
+    private fun startTake() {
+        if (!allowedToStart()) { gesture.reset(); return }
+        dropUndo()
+        clearNotice()
+        returnJob?.cancel()
+        sessionTarget = target
+        ephemeral = field.incognito
+        controller.start(copyOnReady = true, source = "keyboard", ephemeral = ephemeral)
+        val s = controller.state.value
+        if (s.phase == StudioPhase.RECORDING && s.source == "keyboard") {
+            ownSession = s.sessionId
+            onOwnership(s.sessionId)
+        } else {
+            gesture.reset()
+            ownSession = null
+            if (s.phase == StudioPhase.ERROR) showNotice(LocalNotice(PillKind.ERROR, StatusId.LITERAL, s.message.take(90), OverlayPill.ERROR_MS))
+        }
+    }
+
+    private fun allowedToStart() = !host.keyguardLocked() && !field.password && !field.noMic && host.micGranted() && inputActive
+
+    private fun stopOrCancel() {
+        gesture.reset()
+        if (ephemeral) controller.cancel() else controller.stop()
+    }
+
+    fun discard() = discardOwn().also { refresh() }
+
+    private fun discardOwn() {
+        gesture.reset()
+        if (own()) controller.cancel()
+    }
+
+    /** Tapping the status while working arms a cancel, a second tap cancels. */
+    fun statusTap() {
+        val s = controller.state.value
+        if (!(own() && s.phase == StudioPhase.PROCESSING)) return
+        if (cancelArmed) {
+            cancelArmed = false
+            controller.cancel()
+            showNotice(LocalNotice(PillKind.NOTICE, if (ephemeral) StatusId.CANCELLED else StatusId.CANCELLED_KEPT, holdMs = OverlayPill.NOTICE_MS))
+        } else {
+            cancelArmed = true
+            armJob?.cancel()
+            armJob = scope.launch { delay(OverlayPill.CONFIRM_MS); cancelArmed = false; refresh() }
+        }
+        refresh()
+    }
+
+    fun openApp(screen: String) = host.openApp(screen)
+
+    /**
+     * A tap on a side of the language toggle. While a hold to talk gesture is active the flip sets the next recording, otherwise the one in
+     * progress (or the next one when idle). Only the controller decides whether the code is in the pair.
+     */
+    fun setLanguage(code: String) {
+        // Checked live, not from the last drawn panel: a lock or a field change can land between the draw and the tap.
+        val s = controller.state.value
+        if (host.keyguardLocked() || field.password || field.noMic) return
+        if (s.phase == StudioPhase.RECORDING && !KeyboardPanel.own(s, ownSession)) return
+        val before = s.nextLanguage
+        controller.setLanguage(code, forNext = gesture.holding)
+        // A choice made for the next recording while an incognito field is open must not outlive that field.
+        if (field.incognito && controller.state.value.nextLanguage == code && before != code) incognitoNext = code
+        refresh()
+    }
+
+    /** The language chosen for the next recording while an incognito field was open, to be dropped when that field closes. */
+    private var incognitoNext: String? = null
+    private fun releaseIncognitoChoice() {
+        incognitoNext?.let { controller.clearNextLanguage(it) }
+        incognitoNext = null
+    }
+
+    /** The "not downloaded" marker. Refused during a recording, so a tap can never take the user out of the keyboard and end the take. */
+    fun openModels(language: String) {
+        // Opening the app would lose a result in progress or cancel an incognito take, and must not happen from a locked phone or a blocked field.
+        val phase = controller.state.value.phase
+        if (phase == StudioPhase.RECORDING || phase == StudioPhase.PROCESSING) return
+        if (host.keyguardLocked() || field.password || field.noMic) return
+        if (language !in TranscriptionLanguages.CODES) return
+        host.openModels(language)
+    }
+
+    // --- undo (ADR-010 BW-008) ---
+
+    /** `onUpdateSelection`: the caret is tracked, and the Undo token learns whether the move was the one it expected. */
+    fun onSelection(newStart: Int, newEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
+        caret = Caret(newStart, newEnd, composing = candidatesStart >= 0 && candidatesEnd >= 0)
+        when (undo.onSelection(newStart, newEnd)) {
+            UndoEvent.ARMED -> {
+                undoWaitJob?.cancel()
+                showNotice(LocalNotice(PillKind.DONE, StatusId.INSERTED, holdMs = KeyboardUndoRules.UNDO_MS, undo = true))
+                undoJob?.cancel()
+                undoJob = scope.launch { delay(KeyboardUndoRules.UNDO_MS); undo.timedOut(); undoExpired() }
+            }
+            UndoEvent.DROPPED -> endUndoNotice()
+            // The words were deleted but the caret did not come back to where they began: say so rather than showing nothing.
+            UndoEvent.REMOVAL_UNCONFIRMED -> { undoWaitJob?.cancel(); showNotice(LocalNotice(PillKind.ERROR, StatusId.UNDO_UNCONFIRMED, holdMs = OverlayPill.ERROR_MS)) }
+            UndoEvent.REMOVED_CONFIRMED -> {
+                undoWaitJob?.cancel()
+                showNotice(LocalNotice(PillKind.NOTICE, if (removedEphemeral) StatusId.UNDONE else StatusId.UNDONE_KEPT, holdMs = OverlayPill.NOTICE_MS))
+            }
+            UndoEvent.NONE -> {}
+        }
+    }
+
+    private var removedEphemeral = false
+
+    /** The Undo button. Two checks in order: the token is live, then the words read back equal what was inserted. Otherwise nothing changes. */
+    fun undo() {
+        val live = undo.token()
+        if (host.keyguardLocked() || live == null || !KeyboardUndoRules.mayUndoHere(live.generation, target.generation, inputActive, field)) {
+            dropUndo(); refresh(); return
+        }
+        val token = undo.beginRemoval() ?: run { endUndoNotice(); return }
+        undoJob?.cancel()
+        removedEphemeral = token.ephemeral
+        when (host.undoInsert(token.inserted)) {
+            UndoOutcome.DELETED -> {
+                clearNotice()
+                undoWaitJob?.cancel()
+                undoWaitJob = scope.launch {
+                    delay(KeyboardUndoRules.CONFIRM_MS + 50)
+                    if (undo.waitingForRemoval && undo.timedOut() == UndoEvent.REMOVAL_UNCONFIRMED) showNotice(LocalNotice(PillKind.ERROR, StatusId.UNDO_UNCONFIRMED, holdMs = OverlayPill.ERROR_MS))
+                }
+                refresh()
+            }
+            UndoOutcome.MISMATCH -> { undo.drop(); showNotice(LocalNotice(PillKind.NOTICE, StatusId.UNDO_CHANGED, holdMs = OverlayPill.NOTICE_MS)) }
+            UndoOutcome.REFUSED, UndoOutcome.NO_CONNECTION -> { undo.drop(); showNotice(LocalNotice(PillKind.NOTICE, StatusId.UNDO_REFUSED, holdMs = OverlayPill.NOTICE_MS)) }
+        }
+    }
+
+    /** Any key on the panel drops the token: typing or moving the caret after an insertion makes Undo unsafe. */
+    fun keyPressed() { dropUndo(); refresh() }
+
+    private fun undoExpired() = endUndoNotice()
+
+    private fun endUndoNotice() {
+        if (notice?.undo == true) clearNotice()
+        refresh()
+    }
+
+    private fun dropUndo() {
+        undo.drop()
+        undoJob?.cancel(); undoWaitJob?.cancel()
+        if (notice?.undo == true) clearNotice()
+    }
+
+    // --- shared session events ---
+
+    private fun own() = KeyboardPanel.own(controller.state.value, ownSession)
+
+    private fun onState(s: StudioState) {
+        val mine = KeyboardPanel.own(s, ownSession)
+        if (mine && s.phase == StudioPhase.READY && delivered != s.sessionId) {
+            delivered = s.sessionId
+            deliver(s)
+        } else if (mine && s.phase == StudioPhase.ERROR && handledError != s.sessionId) {
+            handledError = s.sessionId
+            gesture.reset()
+            showNotice(LocalNotice(PillKind.ERROR, StatusId.LITERAL, s.message.ifBlank { "Something went wrong" }.take(90), OverlayPill.ERROR_MS))
+            if (!host.panelVisible() && !ephemeral) host.postResultNotification(s, false)
+            if (ephemeral) controller.cancel()
+        }
+        watchStall(s, mine)
+        if (!mine && ownSession != null && s.phase == StudioPhase.IDLE) gesture.reset()
+        refresh()
+    }
+
+    private fun watchStall(s: StudioState, mine: Boolean) {
+        if (!(mine && s.phase == StudioPhase.PROCESSING)) {
+            stallJob?.cancel(); stallKey = ""; stalled = false; return
+        }
+        val key = OverlayPill.progressKey(s)
+        if (key == stallKey) return
+        stallKey = key; stalled = false
+        stallJob?.cancel()
+        stallJob = scope.launch { delay(OverlayPill.STALL_MS); stalled = true; refresh() }
+    }
+
+    private fun deliver(s: StudioState) {
+        val text = controller.consumeClipboardText()
+        val wasEphemeral = ephemeral
+        if (text == null) {
+            val pill = OverlayPill.forSession(s, null, "keyboard")
+            showNotice(LocalNotice(PillKind.NOTICE, StatusId.LITERAL, pill.text.ifBlank { "Nothing to insert" }, OverlayPill.NOTICE_MS))
+            if (wasEphemeral) controller.cancel()
+            return
+        }
+        val sane = sanitizeInsertedText(text)
+        // Single line fields and terminals turn a line break into Enter, so only multi line fields keep them.
+        val clean = if (field.multiLine) sane else sane.replace(Regex("[\\n\\t\\u2028\\u2029]+"), " ").trim()
+        // A second insertion replaces the token: Undo removes only the latest words.
+        dropUndo()
+        val allowed = clean.isNotBlank() && !host.keyguardLocked() && sessionTarget != null && sessionTarget == target && inputActive && !field.password
+        val toCommit = if (allowed) joinSpace(host.textBeforeCursor(), clean) else null
+        val startCaret = caret
+        // Undo shows only when the panel stays: with auto return the panel is gone before the button could be tapped.
+        val armable = toCommit != null && KeyboardUndoRules.mayArm(startCaret, field, toCommit.length) && host.panelVisible() && !host.autoReturn()
+        val ok = toCommit != null && host.commit(toCommit)
+        val pill = OverlayPill.forSession(s, if (ok) "Inserted" else null, "keyboard")
+        controller.keyboardDelivered(ok)
+        val kept = controller.state.value
+        val flow = s.flowNotice?.takeIf { ok && pill.kind == PillKind.NOTICE && pill.text.endsWith(it.text()) }
+        when {
+            flow != null -> showNotice(
+                LocalNotice(PillKind.NOTICE, if (flow.kind == FlowNotice.Kind.BACK) StatusId.FLOW_BACK else StatusId.FLOW_SWITCHED, holdMs = pill.holdMs, flow = flow, session = s.sessionId),
+                then = pill.then?.let { LocalNotice(PillKind.NOTICE, StatusId.LITERAL, it.text, it.holdMs) },
+            )
+            !ok -> showNotice(
+                LocalNotice(PillKind.NOTICE, if (wasEphemeral) StatusId.PRIVATE_DISCARDED else StatusId.KEPT, holdMs = OverlayPill.NOTICE_MS),
+                then = s.flowNotice?.let { f ->
+                    LocalNotice(PillKind.NOTICE, if (f.kind == FlowNotice.Kind.BACK) StatusId.FLOW_BACK else StatusId.FLOW_SWITCHED, holdMs = OverlayPill.FLOW_NOTICE_MS, flow = f, session = s.sessionId)
+                },
+            )
+            pill.kind == PillKind.NOTICE -> showNotice(LocalNotice(PillKind.NOTICE, StatusId.LITERAL, pill.text, pill.holdMs))
+            else -> showNotice(LocalNotice(PillKind.DONE, StatusId.INSERTED, holdMs = OverlayPill.DONE_MS))
+        }
+        // Undo replaces only the plain "Inserted" notice. A provider switch notice or a cleanup warning must still be read first, so those
+        // insertions get no Undo.
+        if (ok && armable && flow == null && pill.kind != PillKind.NOTICE) {
+            undo.inserted(s.sessionId, startCaret!!.start, toCommit!!, wasEphemeral, target.generation)
+            undoWaitJob?.cancel()
+            undoWaitJob = scope.launch { delay(KeyboardUndoRules.ARM_MS + 50); undo.timedOut() }
+        }
+        if (wasEphemeral) controller.cancel()
+        else if (!ok && !host.panelVisible() && !wasEphemeral) host.postResultNotification(kept, true)
+        if (ok && host.autoReturn() && host.panelVisible()) {
+            returnJob?.cancel()
+            returnJob = scope.launch {
+                delay(if (flow != null) pill.holdMs + (pill.then?.holdMs ?: 0) else AUTO_RETURN_MS) // let a switch notice be read first
+                if (_ui.value.mode == PanelMode.RESULT || _ui.value.mode == PanelMode.IDLE) host.switchBack()
+            }
+        }
+    }
+
+    // --- notices and panel state ---
+
+    private fun showNotice(n: LocalNotice, then: LocalNotice? = null) {
+        notice = n
+        if (n.flow != null) controller.noticeShown(n.session) // on screen now, so the next take compares against this one
+        noticeJob?.cancel()
+        if (n.holdMs > 0) noticeJob = scope.launch { delay(n.holdMs); if (then != null) showNotice(then) else { notice = null; refresh() } }
+        refresh()
+    }
+
+    private fun clearNotice() { noticeJob?.cancel(); notice = null }
+
+    fun refresh() {
+        _ui.value = KeyboardPanel.map(
+            PanelInput(controller.state.value, ownSession, field, host.micGranted(), host.keyguardLocked(), notice, cancelArmed, stalled)
+        ).copy(enter = enter)
+    }
+
+    companion object {
+        const val AUTO_RETURN_MS = 600L
+    }
+}
+
+/** The autofill id helps tell two fields with the same id apart. Not available on every platform version. */
+internal fun autofillOf(info: EditorInfo?): android.view.autofill.AutofillId? =
+    if (info == null || android.os.Build.VERSION.SDK_INT < 36) null else runCatching { info.autofillId }.getOrNull()

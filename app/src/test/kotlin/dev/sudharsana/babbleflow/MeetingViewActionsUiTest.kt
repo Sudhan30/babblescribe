@@ -1,0 +1,117 @@
+package dev.sudharsana.babbleflow
+
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.UUID
+
+/** A finished meeting can be copied, shared and opened as a note, with speaker names, and none of it is offered before the transcript exists (G-001). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w360dp-h780dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class MeetingViewActionsUiTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val sent = mutableListOf<String>()
+    private val key = MeetingTestSupport.key()
+
+    @Before fun setup() {
+        val app = compose.activity
+        app.appPrefs().edit().clear().commit()
+        TranscriptRepository.createForTest(app, AesHistoryCipher { key })
+        MeetingRuntime.createForTest(app, AesHistoryCipher { key })
+        VoiceRecordingStore.createForTest(java.io.File(app.noBackupFilesDir, "mva-${UUID.randomUUID()}/voice-library"), AesHistoryCipher { key })
+    }
+    @After fun tearDown() { MeetingRuntime.resetForTest(); TranscriptRepository.resetForTest(); VoiceRecordingStore.resetForTest() }
+
+    private fun seed(status: String, withPass: Boolean, plainText: String = "Plain meeting words"): String {
+        val app = compose.activity
+        val id = "m" + UUID.randomUUID().toString().take(8)
+        val repo = TranscriptRepository.get(app)
+        val epoch = runBlocking { repo.policy() }.epoch
+        VoiceRecordingStore.get(app).let { r -> r.create(id, 16000); r.append(id, ByteArray(9600)); r.modify(id) { it.copy(status = "complete") } }
+        if (status == MeetingStatus.READY) runBlocking { repo.save(TranscriptEntry(id = id, text = plainText, recordingId = id, source = "meeting", title = "Planning"), repo.policy()) }
+        val meetings = MeetingRuntime.get(app)
+        meetings.putMeeting(MeetingRecord(id, status, updatedAt = 5, names = if (withPass) mapOf("p1" to mapOf("A" to "Priya")) else emptyMap()), epoch)
+        if (withPass) meetings.putPass(id, SpeakerPass("p1", 1, speakers = listOf(SpeakerInfo("A", "s0", 5_000), SpeakerInfo("B", "s1", 3_000)),
+            segments = listOf(SpeakerSegment("A", 0, 5_000, "Hello all."), SpeakerSegment("B", 6_000, 9_000, "Hi Priya."))), epoch, emptySet())
+        return id
+    }
+
+    private fun open(id: String) {
+        val app = compose.activity
+        compose.setContent { BabbleFlowTheme(false) { MeetingViewScreen(app, id) { sent += it } } }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-delete").fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun clip() = (compose.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip!!.getItemAt(0).text.toString()
+    private val expected = "Priya · 00:00:00\nHello all.\n\nSpeaker B · 00:00:06\nHi Priya."
+
+    @Test fun `Copy puts the whole meeting with speaker names on the clipboard`() {
+        open(seed(MeetingStatus.READY, withPass = true))
+        compose.onNodeWithTag("meeting-view-copy").performScrollTo().performClick()
+        assertEquals(expected, clip())
+    }
+
+    @Test fun `Share offers the same text through the share sheet and nothing else`() {
+        open(seed(MeetingStatus.READY, withPass = true))
+        compose.onNodeWithTag("meeting-view-share").performScrollTo().performClick()
+        val chooser = shadowOf(compose.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        val send = chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals(Intent.ACTION_SEND, send.action); assertEquals("text/plain", send.type)
+        assertEquals(expected, send.getStringExtra(Intent.EXTRA_TEXT)); assertNull("text only, no stream", send.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java))
+    }
+
+    @Test fun `Open as note navigates to the note route that stays a note`() {
+        val id = seed(MeetingStatus.READY, withPass = true)
+        open(id)
+        compose.onNodeWithTag("meeting-view-open-note").performScrollTo().performClick()
+        assertEquals(listOf(Routes.meetingNote(id)), sent)
+    }
+
+    @Test fun `a meeting without speaker labels copies its plain transcript`() {
+        open(seed(MeetingStatus.READY, withPass = false))
+        compose.onNodeWithTag("meeting-view-copy").performScrollTo().performClick()
+        assertEquals("Plain meeting words", clip())
+        compose.onNodeWithTag("meeting-view-open-note").assertExists()
+    }
+
+    @Test fun `none of the three is offered before the transcript exists`() {
+        open(seed(MeetingStatus.RECORDED, withPass = false))
+        for (t in listOf("meeting-view-copy", "meeting-view-share", "meeting-view-open-note")) compose.onAllNodesWithTag(t).assertCountEquals(0)
+    }
+
+    @Test fun `the text helper applies moves and merges and names`() {
+        val pass = SpeakerPass("p", 1, speakers = listOf(SpeakerInfo("A", "s", 1), SpeakerInfo("B", "t", 1)),
+            segments = listOf(SpeakerSegment("A", 0, 1, "one"), SpeakerSegment("B", 61_000, 62_000, "two")), moves = listOf(SpeakerMove(1, "A")))
+        assertEquals("Ann · 00:00:00\none\n\nAnn · 00:01:01\ntwo", MeetingViewModel.text(pass) { if (it == "A") "Ann" else "x" })
+    }
+
+    /** The real NavHost: a tap on a meeting row in Notes must open the Meeting view and stay there, not fall back to Home. */
+    @Test fun `tapping a meeting row in Notes opens the Meeting view and stays on it`() {
+        val id = seed(MeetingStatus.READY, withPass = false)
+        val app = compose.activity
+        compose.setContent { BabbleFlowApp(app, "history") }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("transcript-$id").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("transcript-$id").performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-delete").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        // Still there after the navigation settles: it did not bounce to Home.
+        compose.onNodeWithTag("meeting-view-delete").assertExists()
+        assertEquals(0, compose.onAllNodesWithTag("transcript-$id").fetchSemanticsNodes().size)
+    }
+}

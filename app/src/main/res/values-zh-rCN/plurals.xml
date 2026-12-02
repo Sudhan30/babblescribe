@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="setup_steps_ready">
+        <item quantity="one">已完成 %1$d/3 个设置步骤</item>
+        <item quantity="other">已完成 %1$d/3 个设置步骤</item>
+    </plurals>
+    <plurals name="notes_match">
+        <item quantity="one">%1$d 条笔记匹配</item>
+        <item quantity="other">%1$d 条笔记匹配</item>
+    </plurals>
+    <plurals name="notes_week_count">
+        <item quantity="one">%1$d 条笔记</item>
+        <item quantity="other">%1$d 条笔记</item>
+    </plurals>
+    <plurals name="leftover_recordings">
+        <item quantity="one">有 %1$d 段录音没有笔记</item>
+        <item quantity="other">有 %1$d 段录音没有笔记</item>
+    </plurals>
+    <plurals name="leftover_confirm_title">
+        <item quantity="one">删除 %1$d 段录音?</item>
+        <item quantity="other">删除 %1$d 段录音?</item>
+    </plurals>
+    <plurals name="leftover_deleted_count">
+        <item quantity="one">已删除 %1$d 段没有笔记的录音。</item>
+        <item quantity="other">已删除 %1$d 段没有笔记的录音。</item>
+    </plurals>
+    <plurals name="share_sheet_title">
+        <item quantity="one">转写 %1$d 条语音笔记</item>
+        <item quantity="other">转写 %1$d 条语音笔记</item>
+    </plurals>
+    <plurals name="restore_incomplete">
+        <item quantity="one">有 %1$d 段录音无法恢复。请再恢复一次以添加。</item>
+        <item quantity="other">有 %1$d 段录音无法恢复。请再恢复一次以添加。</item>
+    </plurals>
+    <plurals name="insx_takes">
+        <item quantity="one">%1$d 次听写</item>
+        <item quantity="other">%1$d 次听写</item>
+    </plurals>
+    <plurals name="insx_days">
+        <item quantity="one">%1$d 天</item>
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <plurals name="insx_active_days_count">
+        <item quantity="one">%1$d 个活跃日</item>
+        <item quantity="other">%1$d 个活跃日</item>
+    </plurals>
+    <plurals name="words_count">
+        <item quantity="one">%1$s 个词</item>
+        <item quantity="other">%1$s 个词</item>
+    </plurals>
+    <plurals name="prv_deleted_unused">
+        <item quantity="one">已删除 %1$d 个未使用的连接。</item>
+        <item quantity="other">已删除 %1$d 个未使用的连接。</item>
+    </plurals>
+    <plurals name="prv_connected_models">
+        <item quantity="one">已连接 · 找到 %1$d 个模型。每个步骤会选择自己的模型。</item>
+        <item quantity="other">已连接 · 找到 %1$d 个模型。每个步骤会选择自己的模型。</item>
+    </plurals>
+    <plurals name="insy_original_words">
+        <item quantity="one">%1$s 个原始词</item>
+        <item quantity="other">%1$s 个原始词</item>
+    </plurals>
+    <plurals name="insy_filters_applied">
+        <item quantity="one">已筛选视图:应用了 %1$d 个筛选条件,因此这不是你的全部历史记录。</item>
+        <item quantity="other">已筛选视图:应用了 %1$d 个筛选条件,因此这不是你的全部历史记录。</item>
+    </plurals>
+    <plurals name="insy_top_word">
+        <item quantity="one">“%1$s”出现最多,共 %2$d 次。</item>
+        <item quantity="other">“%1$s”出现最多,共 %2$d 次。</item>
+    </plurals>
+    <plurals name="insy_word_spoken">
+        <item quantity="one">%1$s,%2$d 次</item>
+        <item quantity="other">%1$s,%2$d 次</item>
+    </plurals>
+    <plurals name="insy_word_spoken_new">
+        <item quantity="one">%1$s,%2$d 次,本期新出现</item>
+        <item quantity="other">%1$s,%2$d 次,本期新出现</item>
+    </plurals>
+    <plurals name="insy_cleanup_ran">
+        <item quantity="one">%2$d 条笔记中有 %1$d 条运行了润色,共删除 %3$s。</item>
+        <item quantity="other">%2$d 条笔记中有 %1$d 条运行了润色,共删除 %3$s。</item>
+    </plurals>
+    <plurals name="l10n_bk_restore_title">
+        <item quantity="one">恢复 %1$d 条笔记？</item>
+        <item quantity="other">恢复 %1$d 条笔记？</item>
+    </plurals>
+    <plurals name="l10n_bk_versions_restored">
+        <item quantity="one">最多会连同笔记一起恢复 %1$d 个早期版本。</item>
+        <item quantity="other">最多会连同笔记一起恢复 %1$d 个早期版本。</item>
+    </plurals>
+    <plurals name="l10n_bk_includes_snippets">
+        <item quantity="one">包含 %1$d 个文本片段。勾选下方的复选框会将其与此手机上的片段合并；发生冲突时以你手机上的为准。</item>
+        <item quantity="other">包含 %1$d 个文本片段。勾选下方的复选框会将其与此手机上的片段合并；发生冲突时以你手机上的为准。</item>
+    </plurals>
+    <plurals name="l10n_bk_n_notes">
+        <item quantity="one">%1$d 条笔记</item>
+        <item quantity="other">%1$d 条笔记</item>
+    </plurals>
+    <plurals name="l10n_bk_n_recordings_size">
+        <item quantity="one">%1$d 条录音（%2$s）</item>
+        <item quantity="other">%1$d 条录音（%2$s）</item>
+    </plurals>
+    <plurals name="l10n_bk_recordings_left">
+        <item quantity="one">还有 %1$d 条录音。将通过 Wi-Fi 继续。</item>
+        <item quantity="other">还有 %1$d 条录音。将通过 Wi-Fi 继续。</item>
+    </plurals>
+    <plurals name="l10n_bk_skipped">
+        <item quantity="one">账号中有 %1$d 个备份无法打开，因此未列出。</item>
+        <item quantity="other">账号中有 %1$d 个备份无法打开，因此未列出。</item>
+    </plurals>
+    <plurals name="l10n_st_snippets_used">
+        <item quantity="one">已使用 %1$d 个片段</item>
+        <item quantity="other">已使用 %1$d 个片段</item>
+    </plurals>
+    <plurals name="l10n_st_recorded_seconds">
+        <item quantity="one">已录制 %1$d 秒</item>
+        <item quantity="other">已录制 %1$d 秒</item>
+    </plurals>
+    <plurals name="l10n_fin_b_calls">
+        <item quantity="one">%1$s 次调用</item>
+        <item quantity="other">%1$s 次调用</item>
+    </plurals>
+    <plurals name="l10n_fin_b_requests">
+        <item quantity="one">%1$d 个请求</item>
+        <item quantity="other">%1$d 个请求</item>
+    </plurals>
+    <plurals name="l10n_fin_c_notes_n">
+        <item quantity="one">%1$d 条笔记</item>
+        <item quantity="other">%1$d 条笔记</item>
+    </plurals>
+    <plurals name="l10n_fin_c_run_paused">
+        <item quantity="one">已暂停 · 还剩 %1$d 条笔记</item>
+        <item quantity="other">已暂停 · 还剩 %1$d 条笔记</item>
+    </plurals>
+    <plurals name="l10n_fin_c_too_short">
+        <item quantity="one">%1$d 条笔记太短，无法形成主题。</item>
+        <item quantity="other">%1$d 条笔记太短，无法形成主题。</item>
+    </plurals>
+    <plurals name="l10n_fin_c_lang_count">
+        <item quantity="one">%1$d 种语言</item>
+        <item quantity="other">%1$d 种语言</item>
+    </plurals>
+    <plurals name="lo_style_hidden_removed">
+        <item quantity="one">已删除 %1$d 个隐藏字符</item>
+        <item quantity="other">已删除 %1$d 个隐藏字符</item>
+    </plurals>
+    <plurals name="lo_snip_added">
+        <item quantity="one">已添加 %1$d 个文本片段</item>
+        <item quantity="other">已添加 %1$d 个文本片段</item>
+    </plurals>
+</resources>

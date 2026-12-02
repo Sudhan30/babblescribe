@@ -1,0 +1,73 @@
+package dev.sudharsana.babbleflow
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class UserTextTest {
+    private val c get() = RuntimeEnvironment.getApplication()
+
+    @Test fun `in English every known message reads as it always did and an unknown one passes through`() {
+        listOf(
+            TidyRun.TOO_BIG, TidyRun.NOTHING_TO_TIDY, TidyRun.UNCHANGED, TidyRun.PLAN_FAILED, RewriteRun.NEEDS_ROUTE, TranscriptRewrite.SERVER_CANNOT,
+            PhoneOnly.REWRITE_PAUSED, PolishSample.ON_PHONE, VersionKeepException.MESSAGE, PhoneOnly.RELATIONSHIP, "Accepted",
+            "Goes to your server (a.example).", "Sends this note to Groq (api.groq.com). Their terms apply. May be charged.",
+            "Where this goes changed. Goes to your server (a.example). Tap again to continue.", "Accepted · this phone ran Polished instead",
+            "Stopped early · Accepted", "2 of 5 parts tidied · the rest kept as it was", "A provider said no",
+        ).forEach { assertEquals(it, userText(c, it)) }
+    }
+
+    @Test @Config(qualifiers = "es") fun `in Spanish the known messages change and the host and counts survive`() {
+        assertNotEquals(TidyRun.NOTHING_TO_TIDY, userText(c, TidyRun.NOTHING_TO_TIDY))
+        assertNotEquals(VersionKeepException.MESSAGE, userText(c, VersionKeepException.MESSAGE))
+        assertNotEquals(PhoneOnly.RELATIONSHIP, userText(c, PhoneOnly.RELATIONSHIP))
+        assert(userText(c, "Goes to your server (a.example).").contains("a.example"))
+        assert(userText(c, "Where this goes changed. Goes to your server (a.example). Tap again to continue.").contains("a.example"))
+        assert(userText(c, "2 of 5 parts tidied · the rest kept as it was").let { it.contains("2") && it.contains("5") && !it.contains("parts") })
+        assertEquals("A provider said no", userText(c, "A provider said no"))
+    }
+
+    @Test fun `in English the studio, step and polishing messages read as they always did`() {
+        listOf(
+            StudioController.PRIVATE_RECOVER_MESSAGE, StudioController.RERUN_KEEP_MESSAGE, StudioController.RERUN_SAVED_MESSAGE,
+            StudioController.RERUN_SAME_MESSAGE, StudioController.RERUN_SWITCHED_MESSAGE, UserText.POLISH_CHOICE_NEEDED, MODEL_LIST_HINT,
+            "Could not load models", "Choose a model", "Enter a language code", AndroidDictationCleaner.LONG_CUSTOM_NOTICE,
+            "Polishing setup needed · original words kept", "3 of 5 polished · 2 kept as spoken",
+            "3 of 5 polished · 2 kept as spoken · your style ran on each part separately",
+            StudioController.NOTHING_TO_TRANSCRIBE, StudioController.NOTHING_TO_TRANSCRIBE + " " + c.getString(R.string.studio_nothing_kept),
+        ).forEach { assertEquals(it, userText(c, it)) }
+    }
+
+    @Test @Config(qualifiers = "es") fun `in Spanish those messages change and the counts survive`() {
+        listOf(
+            StudioController.RERUN_SAVED_MESSAGE, UserText.POLISH_CHOICE_NEEDED, MODEL_LIST_HINT, "Choose a model", StudioController.PRIVATE_RECOVER_MESSAGE,
+            AndroidDictationCleaner.LONG_CUSTOM_NOTICE, "Polishing setup needed · original words kept",
+        ).forEach { assertNotEquals(it, userText(c, it)) }
+        val partial = userText(c, "3 of 5 polished · 2 kept as spoken")
+        assertTrue(partial, partial.contains("3") && partial.contains("5") && partial.contains("2") && !partial.contains("polished"))
+        val none = userText(c, StudioController.NOTHING_TO_TRANSCRIBE + " tail")
+        assertTrue(none, none.endsWith(" tail") && !none.startsWith("Nothing"))
+    }
+
+    @Test fun `in English the cleanup notices read as they always did`() {
+        listOf(CleanupRouting.CLOUD_OFF_NOTICE, CleanupRouting.PHONE_ONLY_NOTICE).forEach { assertEquals(it, userText(c, it)) }
+    }
+
+    @Test @Config(qualifiers = "ja") fun `in Japanese the cleanup notices, the tidy and rewrite blocks and the refusals are localised`() {
+        listOf(CleanupRouting.CLOUD_OFF_NOTICE, CleanupRouting.PHONE_ONLY_NOTICE, RewriteRun.NEEDS_ROUTE, RewriteRun.NEEDS_SERVER, RewriteRun.SERVER_CANNOT_POLISH)
+            .forEach { assertNotEquals(it, userText(c, it)) }
+        val ready = null
+        assertNotEquals(RewriteRun.NEEDS_ROUTE, rewriteBlock(c, "Saved", "Saved", RewritePlan.Refused(RewriteRun.NEEDS_ROUTE)))
+        assertNotEquals(TidyRun.NOTHING_TO_TIDY, rewriteBlock(c, " ", " ", ready))
+        assertNotEquals(TidyRun.NOTHING_TO_TIDY, tidyBlock(c, " ", " ", ready))
+        assertNotEquals(TidyRun.TOO_BIG, tidyBlock(c, "x".repeat(TidyRun.MAX_CHARS + 5), "x".repeat(TidyRun.MAX_CHARS + 5), ready))
+        assertNotEquals(PolishSample.CLOUD_OFF_GATE, tidyBlock(c, "Saved", "Saved", SamplePlan.Refused(PolishSample.CLOUD_OFF_GATE)))
+    }
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Share audio in: whether the Share menu entry (the ShareAudioEntry alias) is on. Off in release until the owner flips it in a release PR (design share-audio-in, PR 7). The debug build type overrides it. -->
+    <bool name="share_audio_enabled">false</bool>
+</resources>

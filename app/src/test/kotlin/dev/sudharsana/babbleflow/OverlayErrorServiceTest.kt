@@ -1,0 +1,149 @@
+package dev.sudharsana.babbleflow
+
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.TextView
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+import java.util.UUID
+import javax.crypto.KeyGenerator
+
+/** The real overlay service driven by a real controller: an error stays until the user acts on it. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class OverlayErrorServiceTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+    private val runtimeField get() = RecordingRuntime::class.java.getDeclaredField("controller").apply { isAccessible = true }
+    private lateinit var controller: StudioController
+    private var service: DictationOverlayService? = null
+    private var complete: ((CapturedAudio) -> Unit)? = null
+    private var hang = false
+    private var requests = 0
+    private val audio = CapturedAudio(TestPcm.speech1s())
+
+    private val mic = object : StudioAudioSource {
+        override fun start(onLevel: (Float, Long) -> Unit, onComplete: (CapturedAudio) -> Unit, onError: (String) -> Unit) { complete = onComplete; onLevel(.5f, 1000) }
+        override fun stop() {}
+        override fun cancel() {}
+    }
+
+    @Before fun setup() {
+        app.appPrefs().edit().clear().putBoolean("use_local", false).commit()
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "overlay-error-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
+        controller = StudioController(app, repo, { mic },
+            StudioSpeechProcessor { _, _ ->
+                requests++
+                if (hang) kotlinx.coroutines.awaitCancellation()
+                throw SpeechFailed(FailureKind.OFFLINE, Delivery.NOT_SENT, "No connection to your server")
+            },
+            { StudioRoute(false, "whisper-large-v3", "Fixture", ServerConfig("https://speech.example", allowNoKey = true)) }, { true })
+        runtimeField.set(null, controller)
+        service = Robolectric.buildService(DictationOverlayService::class.java).create().get().also {
+            DictationOverlayService::class.java.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(it)
+        }
+    }
+
+    @After fun cleanup() { service?.onDestroy(); controller.close(); runtimeField.set(null, null) }
+
+    private fun idleFor(ms: Long) = shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+    private fun waitFor(phase: StudioPhase) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (controller.state.value.phase != phase && System.currentTimeMillis() < deadline) { idleFor(50); Thread.sleep(10) }
+        idleFor(50)
+        assertEquals(phase, controller.state.value.phase)
+    }
+
+    private fun fail() {
+        controller.start(copyOnReady = true, fromOverlay = true)
+        complete!!(audio)
+        waitFor(StudioPhase.ERROR)
+    }
+
+    private fun overlay() = DictationOverlayService::class.java.getDeclaredField("overlayView").apply { isAccessible = true }.get(service) as FrameLayout
+    private fun panel() = DictationOverlayService::class.java.getDeclaredField("errorPanel").apply { isAccessible = true }.get(service) as View?
+    private fun pillText() = (DictationOverlayService::class.java.getDeclaredField("pillText").apply { isAccessible = true }.get(service) as TextView).text.toString()
+
+    private fun labels(view: View?): List<TextView> = when (view) {
+        is TextView -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { labels(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+    private fun row(label: String) = labels(panel()).firstOrNull { it.text.toString() == label && it.isClickable }
+
+    @Test fun `an error is read then waits as a chip for as long as it takes, and a tap opens its options`() {
+        fail()
+        val first = service!!.pillSnapshot()
+        assertEquals(PillKind.ERROR, first.kind);assertTrue(first.recoverable);assertFalse(first.collapsed)
+        assertEquals(Problems.speech(FailureKind.OFFLINE, "No connection to your server"), pillText())
+        idleFor(OverlayPill.ERROR_READ_MS + 100)
+        assertTrue("settled into the chip", service!!.pillSnapshot().collapsed);assertEquals(OverlayPill.CHIP_TEXT, pillText())
+        idleFor(60 * 60 * 1000L)
+        assertEquals(PillKind.ERROR, service!!.pillSnapshot().kind);assertTrue(service!!.pillSnapshot().collapsed)
+        assertEquals(StudioPhase.ERROR, controller.state.value.phase)
+        assertNull(panel())
+        overlay().performClick()
+        assertNotNull("tap opens the panel", panel())
+        assertEquals(PillKind.ERROR, service!!.pillSnapshot().kind)
+        overlay().performClick()
+        assertNull("a second tap closes it, the error stays", panel());assertEquals(PillKind.ERROR, service!!.pillSnapshot().kind)
+    }
+
+    @Test fun `with no live text field the panel offers no retry and the audio is not resent`() {
+        fail()
+        val sent = requests
+        overlay().performClick()
+        assertNull("the field the take began in is gone", row("Retry"))
+        assertNotNull(row("Dismiss"))
+        // Even a forced Retry action is refused: the field check is repeated at the tap.
+        service!!.performErrorAction(ErrorAction.RETRY, controller.state.value.sessionId, OverlayErrors.classify(controller.state.value, ErrorFacts(), overlayTestText))
+        idleFor(200)
+        assertEquals(sent, requests);assertEquals(StudioPhase.ERROR, controller.state.value.phase)
+    }
+
+    @Test fun `the panel never takes focus from the keyboard or the field`() {
+        assertTrue(DictationOverlayService.ERROR_PANEL_FLAGS and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
+        assertEquals(0, DictationOverlayService.ERROR_PANEL_FLAGS and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
+    }
+
+    @Test fun `dismiss ends the error, removes the panel and leaves nothing covering the field`() {
+        fail()
+        overlay().performClick()
+        row("Dismiss")!!.performClick()
+        idleFor(300)
+        assertNull(panel());assertEquals(PillKind.HIDDEN, service!!.pillSnapshot().kind)
+        assertEquals(StudioPhase.IDLE, controller.state.value.phase)
+        // A later take starts clean: the old failure is gone.
+        controller.start(copyOnReady = true, fromOverlay = true)
+        assertEquals(StudioPhase.RECORDING, controller.state.value.phase);assertNull(controller.state.value.failure)
+        controller.cancel()
+    }
+
+    @Test fun `a processing pill that stalls says so, and a double tap cancels it`() {
+        hang = true
+        controller.start(copyOnReady = true, fromOverlay = true)
+        complete!!(audio)
+        waitFor(StudioPhase.PROCESSING)
+        assertEquals(PillKind.PROGRESS, service!!.pillSnapshot().kind)
+        idleFor(OverlayPill.STALL_MS - 1000)
+        assertNotEquals(OverlayPill.STALLED_TEXT, pillText())
+        idleFor(2000)
+        assertEquals(OverlayPill.STALLED_TEXT, pillText())
+        overlay().performClick();idleFor(50)
+        assertEquals(OverlayPill.CONFIRM_TEXT, pillText())
+        overlay().performClick();idleFor(300)
+        assertEquals(StudioPhase.IDLE, controller.state.value.phase);assertEquals(PillKind.HIDDEN, service!!.pillSnapshot().kind)
+    }
+}

@@ -1,0 +1,412 @@
+{
+ "entries": [
+  {
+   "route": "backup",
+   "kind": "midword",
+   "text": "Save an encrypted .babbleflow file to Google Drive or anywhe",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
+  },
+  {
+   "route": "history",
+   "kind": "cutoff",
+   "text": "# DATE · #:# · #:# · English",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the note page milestones (finished look PR 6 and PR 8)."
+  },
+  {
+   "route": "history",
+   "kind": "cutoff",
+   "text": "#:# · #:# · English",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the note page milestones (finished look PR 6 and PR 8)."
+  },
+  {
+   "route": "history",
+   "kind": "cutoff",
+   "text": "A sample note with a longer title to exercise wrapping and e",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the note page milestones (finished look PR 6 and PR 8)."
+  },
+  {
+   "route": "home",
+   "kind": "cutoff",
+   "text": "A sample note with a longer title to exercise wrapping and e",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Home milestone (finished look PR 9)."
+  },
+  {
+   "route": "home",
+   "kind": "cutoff",
+   "text": "DAY #:# · #:# · English",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Home milestone (finished look PR 9)."
+  },
+  {
+   "route": "insights",
+   "kind": "cutoff",
+   "text": "#",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "cutoff",
+   "text": "At # words/minute. This estimate excludes editing, review an",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "cutoff",
+   "text": "Unspecified model · # takes · speech wait #s (# measured)",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "height",
+   "text": "#",
+   "reason": "The last line of this text is clipped because its box is too short in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "ACTIVITY",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "Copy summary",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "Mon",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0 and in a 640 by 320 landscape window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "Share summary",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "Sun",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0 and in a 640 by 320 landscape window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "Thu",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0 and in a 640 by 320 landscape window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "Tue",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0 and in a 640 by 320 landscape window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "Unspecified connection",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "Unspecified model · # takes · speech wait #s (# measured)",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "Wed",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0 and in a 640 by 320 landscape window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "controls",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "paragraph",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "recognition",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "reviewing",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "insights",
+   "kind": "midword",
+   "text": "synthetic",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the flows, First Run and Insights milestone (finished look PR 10)."
+  },
+  {
+   "route": "licences",
+   "kind": "cutoff",
+   "text": "AboutLibraries Compose Material # Library",
+   "reason": "A line limit cuts this text at the owner font scale 1.15. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
+  },
+  {
+   "route": "licences",
+   "kind": "cutoff",
+   "text": "Apache License #, speaker labels",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
+  },
+  {
+   "route": "licences",
+   "kind": "cutoff",
+   "text": "MIT License, speaker labels",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
+  },
+  {
+   "route": "licences",
+   "kind": "cutoff",
+   "text": "OpenMDW License #, speech model",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
+  },
+  {
+   "route": "licences",
+   "kind": "cutoff",
+   "text": "SIL Open Font License #",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
+  },
+  {
+   "route": "licences",
+   "kind": "cutoff",
+   "text": "Upstream projects, fonts and speech models",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
+  },
+  {
+   "route": "models",
+   "kind": "cutoff",
+   "text": "Start here · ~# MB · # languages",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "cutoff",
+   "text": "~# MB · # languages",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "cutoff",
+   "text": "~# MB · # languages Needs a phone with about # GB of memory",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "cutoff",
+   "text": "~# MB · English only",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "cutoff",
+   "text": "~# MB · Tamil only",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "cutoff",
+   "text": "~# MB · Tells voices apart",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "midword",
+   "text": "IndicConformer Tamil",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "midword",
+   "text": "Moonshine Tiny",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "midword",
+   "text": "Nemotron # (#B)",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "midword",
+   "text": "Omnilingual #M",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "midword",
+   "text": "Parakeet #B",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "midword",
+   "text": "Parakeet #M",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "midword",
+   "text": "Speaker labels",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "midword",
+   "text": "Whisper Base",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "midword",
+   "text": "Whisper Base (multilingual)",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "midword",
+   "text": "Whisper Small (multilingual)",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "models",
+   "kind": "midword",
+   "text": "Whisper Turbo (multilingual)",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "more",
+   "kind": "midword",
+   "text": "Dark",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "more",
+   "kind": "width",
+   "text": "Dark",
+   "reason": "A line is wider than the box it sits in in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "more-privacy-dialog",
+   "kind": "midword",
+   "text": "Dark",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "more-privacy-dialog",
+   "kind": "width",
+   "text": "Dark",
+   "reason": "A line is wider than the box it sits in in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "polish-flow",
+   "kind": "cutoff",
+   "text": "Needs a #-bit ARM phone",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "polish-flow",
+   "kind": "cutoff",
+   "text": "Not in your flow · Add",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "polish-style",
+   "kind": "cutoff",
+   "text": "Punctuation, capitals and fewer fillers. Keeps your wording.",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "polish-style",
+   "kind": "cutoff",
+   "text": "Smoother sentences and grammar. Keeps your meaning and facts",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "polish-style",
+   "kind": "cutoff",
+   "text": "Takes out hesitation sounds such as um and uh. Every other w",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "polish-style",
+   "kind": "cutoff",
+   "text": "Your own instructions, such as make it bullet points. Result",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "polish-style",
+   "kind": "midword",
+   "text": "Punctuation, capitals and fewer fillers. Keeps your wording.",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "providers",
+   "kind": "cutoff",
+   "text": "Speech and text · alpha.example.com · In use for audio",
+   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
+  },
+  {
+   "route": "setup",
+   "kind": "midword",
+   "text": "Allow microphone",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
+  },
+  {
+   "route": "setup",
+   "kind": "midword",
+   "text": "Allow notifications",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
+  },
+  {
+   "route": "setup",
+   "kind": "midword",
+   "text": "Open Accessibility settings",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
+  },
+  {
+   "route": "speaker-flow",
+   "kind": "cutoff",
+   "text": "Needs the speaker pack from Models on this phone (# MB). Not",
+   "reason": "A line limit cuts this text at font scale 1.0 and at the owner font scale 1.15 and in a 320dp wide window at font scale 2.0 and in a 640 by 320 landscape window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "typing",
+   "kind": "midword",
+   "text": "Right",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "typing",
+   "kind": "width",
+   "text": "Right",
+   "reason": "A line is wider than the box it sits in in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "typing-size-dialog",
+   "kind": "midword",
+   "text": "Right",
+   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  },
+  {
+   "route": "typing-size-dialog",
+   "kind": "width",
+   "text": "Right",
+   "reason": "A line is wider than the box it sits in in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
+  }
+ ]
+}

@@ -1,0 +1,108 @@
+# BabbleScribe visual theme
+
+## Direction
+
+Warm cream and teal, chosen by the owner on 3 November 2026. equiSplit is the reference for warmth, soft accent panels and clear hierarchy. BabbleScribe keeps its speech bubble mark, Inter typeface and familiar navigation.
+
+The feeling is a comfortable writing studio. Most of each screen is warm paper with readable ink. Colour identifies a task or highlights the next action. It does not rotate by list index, note title, language or provider.
+
+## Colour roles
+
+| Role | Light | Dark | Placement |
+| --- | --- | --- | --- |
+| Paper | `#FAF8F3` | `#121C19` | Screen background |
+| Surface | `#FFFEFB` | `#1B2823` | Reading areas, grouped rows, navigation |
+| Ink | `#243832` | `#F3F1E9` | Titles and body text |
+| Teal | `#156B60` | `#92D5C4` | Primary actions, selected navigation, capture badges |
+| Soft teal | `#DCEFE8` | `#234B40` | Home recording panel, selected controls |
+| Lavender | `#695780` | `#D1BAEC` | Writing badges |
+| Soft lavender | `#EEE7F7` | `#393047` | Writing badge backgrounds |
+| Peach ink | `#925138` | `#F1B899` | Weekly progress and insight badges |
+| Soft peach | `#FAE6D9` | `#493429` | Weekly recap and insight badge backgrounds |
+| Recording red | `#B3362B` | `#E5786D` | Active recording and errors, always with a label or icon |
+
+Primary buttons stay teal even in a writing or insights section. Lavender and peach identify content rather than competing with the main action. Ordinary settings and saved text keep neutral surfaces. Secondary text uses the theme's readable muted ink, never a pastel foreground.
+
+## Screen plan
+
+| Area | Treatment |
+| --- | --- |
+| Home | Soft teal panel around the existing headline, compact speech status chips and single action. Lavender Recent badge, peach weekly badge and progress, peach recap. |
+| Settings | Teal badges for Dictation, Floating mic and Voice keyboard. Peach badge for Your data. Appearance and About stay neutral. |
+| Providers | Teal Speech badge. Lavender Polishing and Writing badges. Connection forms stay neutral. |
+| Writing styles | Lavender section badges. Editable samples remain neutral and readable. |
+| History | Neutral notes with a peach This week badge and teal Recordings badge. |
+| Recorder | Teal recording section badges and controls. Active recording retains its red state. |
+| Insights | Peach Activity, Weekly goal and Rhythm badges. Charts retain the primary teal series for clear selection and continuity. |
+| Keyboard and floating mic | Shared teal, cream and dark tokens. Recording red remains recognisable. |
+| Launcher and splash | Teal identity colour with the existing speech bubble artwork. |
+
+## Component rules
+
+Use Material colour roles from the shared theme. XML window and overlay tokens must match Compose. Do not add screen specific hex literals.
+
+`SectionTone` has four explicit roles: neutral, capture, writing and insights. A coloured section has an icon badge as well as its existing text heading, so meaning does not depend on hue. Status chips keep their existing settings destinations and wrap within the panel at larger text sizes. Headings retain their screen reader semantics. Decorative icons have no spoken label.
+
+Keep Inter, the established type scale, 24dp page gutters, 48dp action targets and the existing rounded shapes. The Home panel uses the larger shared shape.
+
+**Grouping (amended).** Primary, tappable groups keep the card and its hairline border. Secondary and read only groups are unboxed and sit under a heading. A quiet group is made by removing the box, never by adding a fill colour. The earlier rule read: "grouped rows keep their existing corners and hairline borders". In code `Section` is quiet by default and a card group asks for `GroupStyle.Primary` by name.
+
+**Empty states (amended).** An empty state may show a 48dp tonal icon medallion above its words, using existing container colours. The earlier rule was plain words with no illustration. Text must wrap, and content must scroll at large font sizes. Do not force headings or status lines into fixed heights. In code `EmptyState` shows the medallion by default; an error passes `icon = null` and stays plain words.
+
+Dark mode uses the same roles with deep green surfaces and lighter accents. It never reuses a light pastel as a large dark background. System, Light and Dark appearance preferences continue to work. Wallpaper colours do not override the palette.
+
+## Delivery and acceptance
+
+1. Apply shared light and dark tokens and keep XML parity.
+2. Apply the Home panel and task badges without changing navigation or recording behaviour.
+3. Render existing Home, settings, notes, insights, keyboard and overlay screenshot cases in both modes. Inspect actual app renders.
+4. Check text and icon contrast, including secondary and tertiary pairs and status text on the Home panel. Run the repository's full local gate for both flavors before pushing.
+5. Review narrow layouts, large fonts and recording states. A phone check remains necessary for real keyboard and floating mic appearance and interaction.
+
+This change concerns presentation. Backup activation, provider routing, permissions, accessibility behaviour, privacy disclosures and the paired server are outside its implementation scope. Existing owner device gates in `docs/HANDOFF.md` still apply.
+
+## App renders
+
+These are native app renders from the existing Robolectric screenshot suite with synthetic sample notes. They are review images rather than phone acceptance evidence.
+
+| Home light | Home dark |
+| --- | --- |
+| ![Home in light mode](screenshots/theme/home-light.png) | ![Home in dark mode](screenshots/theme/home-dark.png) |
+
+| Settings light | Settings dark |
+| --- | --- |
+| ![Settings in light mode](screenshots/theme/settings-light.png) | ![Settings in dark mode](screenshots/theme/settings-dark.png) |
+
+The narrow Home examples use a 360dp viewport and 150% text: [light](screenshots/theme/home-large-text-light.png) and [dark](screenshots/theme/home-large-text-dark.png).
+
+## Motion
+
+Motion explains a change. It is allowed in six places and nowhere else: the record button's state, the bottom bar's selected item, Notes rows that are added or removed, the swipe to pin gesture on Notes rows, the bottom sheet slide, and the live level waveform. Colours, type and theme tokens do not change.
+
+*Amended.* The earlier rule read: "It is allowed in four places and nowhere else: the record button's state, the bottom bar's selected item, Notes rows that are added or removed, and the swipe to pin gesture on Notes rows."
+
+**Bottom sheet.** Sheets use the standard Material slide. It is off when the phone's Remove animations setting is on, like every other motion.
+
+**Level waveform.** The recording level waveform is data, not decoration: it shows the live microphone level. It shows level 0 while paused and is never a repeating decorative animation.
+
+**Top bar hairline.** The top bar hairline appears and disappears with the scroll state, without animation.
+
+**Existing motion stays.** Page entry uses a 180ms fade and a 12dp rise. Back navigation reverses the small movement with a 120ms exit. Home recording headlines crossfade over 180ms.
+
+**Record button.** Its state change (idle, recording, locked, working) uses Expressive springs from `BabbleMotion`. It reuses the corner and scallop animation that `MicOrb` already has. Recording never waits for an animation to finish.
+
+**Bottom bar.** The selected item uses the built in Material indicator motion at standard durations.
+
+**Notes rows.** Rows that are added or removed use standard motion through `animateItem`. Swipe to pin moves a row from start to end with `SwipeToDismissBox`, and only rows that have a note can be pinned.
+
+**Reduce motion.** Every animation reads the phone's reduce motion setting through `BabbleMotion` and `rememberReducedMotion()`. With it on, every spec snaps, `animateItem` gets no spec, and nothing moves. The Android animator duration scale still applies, including zero.
+
+**Motion is never the only signal.** Every state also has a colour, an icon and text, and state changes are announced to TalkBack. Every swipe has a matching named action, such as Pin and Unpin.
+
+**Still not allowed.** Repeating decorative animations and new animation dependencies. Buttons keep their existing hit targets and Material press feedback. Transcript scrolling stays outside these changes.
+
+**Note action area (amended).** The note page's action area is in scope for the finished look design. The earlier rule read: "Transcript scrolling and its fixed action area stay outside these changes."
+
+## Amendment approval
+
+The grouping, motion, note action area and empty state amendments above were approved by the owner on 2026-11-24 in `docs/designs/finished-look.md`.

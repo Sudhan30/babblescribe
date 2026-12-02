@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android 14 and newer: lets a model download the user started keep running with the screen off. -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+    <!-- Android 17 only: reaching a server on the home network. Requested at pairing time, see LocalNetworkAccess. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <!-- Package visibility for exactly one thing: asking which browsers offer the browser panel (ADR 0013). Not a permission; it names no app. -->
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".BabbleFlowApplication"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:localeConfig="@xml/locales_config"
+        android:theme="@style/Theme.BabbleScribe">
+
+        <!-- LiteRT LM GPU backend (design onphone-polishing section 5): optional system libraries, no permission. -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.BabbleScribe.Launch"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Voice note and Meeting on the icon's long press menu (design launcher-shortcuts). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity>
+
+        <activity android:name=".ProviderSettingsActivity" android:exported="false" />
+        <activity android:name=".ServerSettingsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".AddToDictionaryActivity"
+            android:exported="true"
+            android:label="@string/process_text_label"
+            android:theme="@style/Theme.BabbleScribe.Dialog">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- Share audio in (design share-audio-in, section 1). The activity is private: it is reachable only through the alias below, whose intent
+             filters take audio files only (no video types). Everything it receives is untrusted and is checked before any file is read. -->
+        <activity
+            android:name=".ShareAudioActivity"
+            android:exported="false"
+            android:theme="@style/Theme.BabbleScribe.Dialog"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|locale|layoutDirection|fontScale" />
+        <!-- Opens one note from the ready notice of a shared voice note. Not exported: the note id it carries is only ever the app's own. -->
+        <activity
+            android:name=".OpenNoteActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
+        <!-- The Share menu entry. Off in release builds until the owner flips bool/share_audio_enabled in a release PR; on in debug builds. A Kotlin flag cannot hide a manifest entry, the alias can. -->
+        <activity-alias
+            android:name=".ShareAudioEntry"
+            android:targetActivity=".ShareAudioActivity"
+            android:exported="true"
+            android:enabled="@bool/share_audio_enabled">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+        </activity-alias>
+        <!-- Off until a guided key setup opens the browser panel (BrowserPanel turns it on, and off again after Save, close, 15 minutes or app start). Exported because the browser sends the selected text. -->
+        <activity
+            android:name=".KeyFromTextMenuActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:label="@string/text_menu_key_label"
+            android:theme="@style/Theme.BabbleScribe.Transparent">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- The App Link behind Sign in with OpenRouter (ADR 0014). Exported because the browser opens it. It acts only on a sign in this app started and still holds in memory. -->
+        <activity
+            android:name=".ConnectReturnActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.BabbleScribe.Transparent">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="babblescribe.com" android:path="/connect/openrouter" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data android:name="autoStoreLocales" android:value="true" />
+        </service>
+
+        <receiver android:name=".MeetingActionReceiver" android:exported="false" />
+        <!-- On phone polishing engine (design onphone-polishing section 6): its own process, bound with a Messenger, never exported. -->
+        <service android:name=".LocalPolishService" android:exported="false" android:process=":polish" />
+
+
+        <!-- The speaker pass runs in its own process: native model code may end it, and the app must live. Not exported; no foreground type. -->
+        <service android:name=".SpeakerService" android:process=":speaker" android:exported="false" />
+        <!-- Decoding a shared audio file (design share-audio-in, section 3): its own process, so a malformed file costs one failed job and never the app. Bound with a Messenger, never exported, no foreground type. -->
+        <service android:name=".ImportDecodeService" android:process=":import" android:exported="false" />
+        <service android:name=".RecordingService" android:exported="false" android:foregroundServiceType="microphone|dataSync" />
+        <!-- Finding who spoke after a meeting (ADR-011 M6): a foreground service of type dataSync, started only from a screen the user is looking at, with its own Cancel. -->
+        <service android:name=".MeetingPassService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <!-- Shared audio files (design share-audio-in, section 5): the import lane, a foreground service of type dataSync that runs the jobs in ShareJobs. Never exported; it runs only what the user already confirmed, and a job that Android cut short waits for a tap. -->
+        <service android:name=".ShareImportService" android:exported="false" android:foregroundServiceType="dataSync" />
+
+        <!-- Model downloads: a foreground service of type dataSync on Android 11 to 13 (also handles the notification's Cancel action). -->
+        <service android:name=".ModelDownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <receiver android:name=".ModelDownloadCancelReceiver" android:exported="false" />
+        <!-- The on phone polishing model download (design onphone-polishing section 3): a foreground service of type dataSync started from a tap, with its own Cancel. -->
+        <service android:name=".LocalPolishDownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <receiver android:name=".LocalPolishDownloadCancelReceiver" android:exported="false" />
+        <!-- Model downloads on Android 14 and newer: a user initiated data transfer job. -->
+        <service android:name=".ModelDownloadJobService" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name=".LocalPolishDownloadJobService" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".DictationOverlayService"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <service
+            android:name=".VoiceKeyboardService"
+            android:label="@string/voice_keyboard_label"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/method" />
+        </service>
+
+        <activity
+            android:name=".VoiceKeyboardSettingsActivity"
+            android:exported="true"
+            android:label="@string/voice_keyboard_settings_label" />
+
+        <activity
+            android:name=".MicPermissionActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:taskAffinity="" />
+
+        <!-- Quick Settings tile, home screen widget and the two launcher shortcuts (designs quick-tile-and-widget, launcher-shortcuts). The activity is private: only this app's own PendingIntents and launcher shortcuts reach it. -->
+        <activity
+            android:name=".QuickRecordActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="" />
+
+        <service
+            android:name=".QuickRecordTileService"
+            android:exported="true"
+            android:label="@string/quick_tile_label"
+            android:icon="@drawable/ic_mic"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".QuickRecordWidgetProvider"
+            android:exported="true"
+            android:label="@string/quick_tile_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/quick_record_widget_info" />
+        </receiver>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Binds the On this phone only switch before any component or worker runs, so the gate is never unbound. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="dev.sudharsana.babbleflow.PhoneOnlyInitializer"
+                android:value="androidx.startup" />
+        </provider>
+
+    </application>
+</manifest>

@@ -1,0 +1,349 @@
+package dev.sudharsana.babbleflow
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
+import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+/** Server supplied text is shown to the user, so it loses control characters, is cut to 200 characters and says where it came from. */
+internal fun serverSays(text:String):String="Server says: "+text.filter {!isHiddenControl(it)}.trim().take(200)
+
+/** C0 and C1 controls and the bidirectional overrides and isolates that can disguise text. */
+internal fun isBasicHiddenControl(c:Char)=c<' ' || c.code in 0x7F..0x9F || c.code in 0x202A..0x202E || c.code in 0x2066..0x2069
+
+/**
+ * [isBasicHiddenControl] plus the line and paragraph separators, the zero width space, the left to right and right to left marks, the byte order mark
+ * and the Arabic letter mark. The zero width joiner and non-joiner (U+200D, U+200C) stay: Tamil and other Indic scripts, Persian and emoji sequences need them.
+ */
+internal fun isHiddenControl(c:Char)=isBasicHiddenControl(c) || c.code == 0x2028 || c.code == 0x2029 || c.code == 0x200B || c.code == 0x200E || c.code == 0x200F || c.code == 0xFEFF || c.code == 0x061C
+
+/** Reads at most [limit] bytes as text and fails instead of buffering more. */
+internal fun ResponseBody.boundedString(limit:Long):String {
+    val input=source();input.request(limit+1);check(input.buffer.size<=limit) {"Response is too large"}
+    return input.readString(Charsets.UTF_8)
+}
+
+/** A server refusal that keeps the machine readable error code beside a message in plain words. */
+class VoiceServerError(val code:String?,message:String,val status:Int=0):IllegalStateException(message)
+/** The paired server is missing, or is not the one that holds this recording. */
+class NotPairedException(message:String):IllegalStateException(message)
+
+/** Uses only the explicitly paired server. Never follows redirects with a pairing credential. */
+class VoiceServerClient(private val context:Context,
+    private val config:ServerConfig=PairedServer.capture(context).first,private val key:String=PairedServer.capture(context).second,
+    /** Phone and my server only: every call, the capability probe included, needs the address to resolve to the user's own network. Built per client so the resolver in force is the one used. */
+    private val ownNetworkOnly:Boolean=false) {
+    private val http=if(ownNetworkOnly)TextCall.client(180,ownNetworkOnly=true) else client
+    private val base=config.endpoint().removeSuffix("/audio/transcriptions")
+    val serverUrl:String get()=base
+    private fun request(path:String)=Request.Builder().url(base+path).header("Authorization","Bearer $key")
+    private suspend fun bytes(request:Request,limit:Long=1_000_000):ByteArray=withContext(Dispatchers.IO) {
+        currentCoroutineContext().ensureActive()
+        PhoneOnly.require()
+        http.newCall(request).execute().use {response->
+            if(!response.isSuccessful)throw refusal(response.code,runCatching {response.body?.boundedString(MAX_ERROR_BODY)}.getOrNull())
+            val input=response.body?.source() ?: error("Empty server response")
+            input.request(limit+1);check(input.buffer.size<=limit) {"Server response is too large"};input.readByteArray()
+        }
+    }
+    /** A server refusal in plain words, from the status and, when it could be read, the error body. */
+    private fun refusal(status:Int,errorBody:String?):VoiceServerError {
+        var code:String?=null;var detail:String?=null
+        runCatching {
+            errorBody?.let {
+                val j = JsonGuard.objectValue(it)
+                code=j.optJSONObject("error")?.optString("code","")?.takeIf {c->c.isNotBlank()}
+                val detailStr = j.optString("detail", "")
+                detail=(if(detailStr.isNotBlank()) detailStr else j.optJSONObject("error")?.optString("message", "").orEmpty()).takeIf {m->m.isNotBlank()}
+            }
+        }
+        val safe=detail?.let {serverSays(it)}
+        return VoiceServerError(status=status,code=code,message=voiceErrorMessage(code,safe) ?: safe ?: when(status) {
+            401->context.getString(R.string.l10n_srv_vs_repair)
+            404,503->context.getString(R.string.l10n_srv_vs_needs_update)
+            410->context.getString(R.string.l10n_srv_vs_deleted)
+            else->context.getString(R.string.l10n_srv_vs_http,status)
+        })
+    }
+    private suspend fun json(path:String,method:String="GET",data:JSONObject?=null):JSONObject {
+        val builder=request(path)
+        when(method) {"POST","PUT"->builder.method(method,data!!.toString().toRequestBody("application/json".toMediaType()));"DELETE"->builder.delete()}
+        return JsonGuard.objectValue(String(bytes(builder.build()),Charsets.UTF_8))
+    }
+    suspend fun capabilities()=json("/capabilities")
+    suspend fun sync(store:VoiceRecordingStore,id:String)=syncMutex.withLock {
+        try {
+            if(!context.appPrefs().getBoolean("voice_server_sync",true))return@withLock
+            val caps=capabilities();check(caps.optBoolean("recording_library")) {"Recording library is not activated on your server"}
+            val record=store.get(id)
+            check(record.status!="recording") {"Stop recording before syncing"}
+            check(record.serverUrl.isBlank() || record.serverUrl==base) {"This recording belongs to a different paired server"}
+            // Marked as this server's before the first request: a delete that reads the record while the upload is in flight must see a copy may exist.
+            if(record.serverUrl.isBlank())store.modify(id) {it.copy(serverUrl=base)}
+            json("/recordings","POST",record.syncJson())
+            val remote=json("/recordings/$id").getJSONArray("uploaded").let {a->(0 until a.length()).map {a.getInt(it)}.toSet()}
+            for(index in 0 until record.chunks) {
+                currentCoroutineContext().ensureActive()
+                if(index !in remote) {
+                    val audio=store.read(id,"audio-$index");val digest=VoiceRecordingStore.sha(audio)
+                    val ack=JsonGuard.objectValue(String(bytes(request("/recordings/$id/chunks/$index").header("X-Content-SHA256",digest)
+                        .put(audio.toRequestBody("application/octet-stream".toMediaType())).build()),Charsets.UTF_8))
+                    check(ack.getString("sha256")==digest) {"Server did not verify the audio segment"}
+                    audio.fill(0)
+                }
+                store.modify(id) {it.copy(syncedChunks=index+1,serverUrl=base,message=NO_MESSAGE)}
+            }
+            val completed=store.get(id)
+            json("/recordings","POST",completed.syncJson())
+            for(index in 0 until completed.transcriptChunks) {
+                val text=store.read(id,"text-$index")
+                bytes(request("/recordings/$id/transcript/$index").put(text.toRequestBody("application/json".toMediaType())).build())
+            }
+            if(completed.cleanupOutcome in setOf("cleaned","empty"))for(index in 0 until completed.cleanupParts) {
+                val revision=completed.cleanupRevision
+                val text=store.read(id,"clean-$revision-$index")
+                bytes(request("/recordings/$id/cleanup/$revision/$index").put(text.toRequestBody("text/plain; charset=utf-8".toMediaType())).build())
+            }
+            store.modify(id) {it.copy(serverUrl=base,message=context.getString(R.string.l10n_srv_vs_synced))}
+        } catch(e:Exception) {
+            runCatching {store.modify(id) {it.copy(message=e.message ?: context.getString(R.string.l10n_srv_vs_sync_pending))}}
+            throw e
+        }
+    }
+    suspend fun remoteRecordings():List<VoiceRecording> {
+        val records=mutableListOf<VoiceRecording>();var offset=0
+        do {
+            val page=json("/recordings?offset=$offset&limit=100");val data=page.getJSONArray("data")
+            for(i in 0 until data.length()) {
+                // A malformed or hostile entry is skipped here and would be refused again by restore().
+                runCatching {VoiceRecording.parse(data.getJSONObject(i)).also {VoiceManifest.validate(it,VoiceManifest.MAX_REMOTE_CLEANUP_PARTS)}}.getOrNull()?.let {records+=it}
+            }
+            offset+=data.length()
+            check(offset<=MAX_REMOTE_RECORDINGS) {"Server lists too many recordings"}
+        } while(data.length()>0 && offset<page.getInt("total"))
+        return records
+    }
+    /** Fetches into a staging directory, verifies it exactly as an encrypted archive restore would, and only then moves it into the store. */
+    suspend fun restore(store:VoiceRecordingStore,record:VoiceRecording) {
+        // A server never sets the language in this version: clear it first, so a bad value cannot fail an otherwise good restore.
+        val record=record.copy(language="")
+        VoiceManifest.validate(record,VoiceManifest.MAX_REMOTE_CLEANUP_PARTS)
+        val existing=runCatching {store.get(record.id)}.getOrNull()
+        check(existing==null || existing.sampleRate==record.sampleRate && existing.createdAt==record.createdAt) {"Local recording identity conflicts with server copy"}
+        if(existing!=null && existing.status!="restoring")return
+        val temporary=File(store.root.parentFile,"voice-restore-${UUID.randomUUID()}")
+        val staging=store.staging(temporary)
+        try {
+            staging.update(record.copy(status="restoring",serverUrl=base))
+            val segmentLimit=VoiceManifest.maxSegmentBytes(record.sampleRate).toLong()
+            for(index in 0 until record.chunks)staging.importMember(record.id,"audio-$index",bytes(request("/recordings/${record.id}/chunks/$index").build(),segmentLimit))
+            for(index in 0 until record.transcriptChunks)staging.importMember(record.id,"text-$index",bytes(request("/recordings/${record.id}/transcript/$index").build(),200_000))
+            if(record.cleanupOutcome in setOf("cleaned","empty"))for(index in 0 until record.cleanupParts) {
+                val revision=record.cleanupRevision
+                staging.importMember(record.id,"clean-$revision-$index",bytes(request("/recordings/${record.id}/cleanup/$revision/$index").build(),40_000))
+            }
+            VoiceManifest.verifyStaged(staging,record)
+            if(existing!=null)store.delete(record.id)
+            store.root.mkdirs();check(File(temporary,record.id).renameTo(File(store.root,record.id))) {"Could not commit the restored recording"}
+            store.update(record.copy(status="saved",syncedChunks=record.chunks,serverUrl=base,message=context.getString(R.string.l10n_srv_vs_restored)))
+        } finally {temporary.deleteRecursively()}
+    }
+    suspend fun deleteRemote(id:String) {json("/recordings/$id","DELETE")}
+    suspend fun voices():List<JSONObject> {
+        Distribution.requirePersonalVoice()
+        return json("/voices").getJSONArray("data").let {a->(0 until a.length()).map {a.getJSONObject(it)}}
+    }
+    suspend fun speechEnabled()=Distribution.personalVoice && speechEnabled(capabilities())
+    /** A sentence the owner must read aloud. English for both languages for now. */
+    suspend fun consentChallenge(language:String="en"):ConsentChallenge {
+        Distribution.requirePersonalVoice()
+        return ConsentChallenge.parse(json("/voices/consent","POST",JSONObject().put("language",language)))
+    }
+    /** Creates the voice only after the server heard [consentWav] read the challenge sentence. */
+    suspend fun approveVoice(record:VoiceRecording,start:Long,end:Long,language:String,transcript:String,challengeId:String,consentWav:ByteArray):JSONObject {
+        Distribution.requirePersonalVoice()
+        return json("/voices","POST",JSONObject()
+        .put("recording_id",record.id).put("name","My ${TranscriptionLanguages.displayName(language,java.util.Locale.ENGLISH)} voice")
+        .put("start_ms",start).put("end_ms",end).put("language",language).put("transcript",transcript)
+        .put("challenge_id",challengeId).put("consent_audio",java.util.Base64.getEncoder().encodeToString(consentWav)))
+    }
+    suspend fun deleteVoice(id:String) {
+        Distribution.requirePersonalVoice()
+        json("/voices/$id","DELETE")
+    }
+    suspend fun submit(task:String,text:String,language:String="auto",voiceId:String="",style:String="clean",id:String=UUID.randomUUID().toString()):JSONObject {
+        if(task=="speech")Distribution.requirePersonalVoice()
+        return json("/jobs","POST",JSONObject().put("id",id).put("task",task).put("text",text).put("language",language).put("voice_id",voiceId).put("style",style))
+    }
+    suspend fun job(id:String)=json("/jobs/$id")
+    suspend fun cancel(id:String)=json("/jobs/$id","DELETE")
+    suspend fun waitForJob(id:String,onStatus:(String)->Unit={}):JSONObject {
+        val deadline=System.nanoTime()+MAX_JOB_WAIT_S*1_000_000_000L
+        while(true) {
+            check(System.nanoTime()<deadline) {"The server did not finish within 30 minutes"}
+            val state=job(id);onStatus(state.getString("status"))
+            when(state.getString("status")) {
+                "complete"->return state
+                "failed","interrupted","cancelled"->error(serverSays(state.optString("error","Processing did not complete")))
+            }
+            delay(1000)
+        }
+    }
+    /** Sent through [TextCall] and logged (time only, as for every paired call). [privateTake] adds to the usage totals only. */
+    suspend fun rewrite(text:String,style:String,format:String="note",instructions:String="",privateTake:Boolean,callSeconds:Long=RewriteCapability.BASE_SECONDS,targetLanguage:String?=null,feature:String="rewrite"):String {
+        val data=JSONObject().put("text",text).put("style",style).put("format",format).put("instructions",instructions).apply {targetLanguage?.let {put("target_language",it)}}
+        val request=request("/text/rewrites").method("POST",data.toString().toRequestBody("application/json".toMediaType())).build()
+        val usage=runCatching {TextUsage.paired(context,feature,privateTake)}.getOrNull()
+        var rewritten=""
+        // Phone and my server only: the address must resolve to the user's own network. Built per call (a rare path) so the resolver in force is the one used.
+        val chosen=if(ownNetworkOnly)TextCall.client(180,ownNetworkOnly=true) else textClient
+        val sender=if(callSeconds>RewriteCapability.BASE_SECONDS)chosen.newBuilder().callTimeout(callSeconds,TimeUnit.SECONDS).build() else chosen
+        return when(val r=TextCall.send(sender,request,usage,maxBody=1_000_000,maxErrorBody=MAX_ERROR_BODY) {body->rewritten=JsonGuard.objectValue(body).getString("text")}) {
+            is TextResult.Ok->rewritten
+            is TextResult.Http->throw refusal(r.status,r.body.takeUnless {r.bodyLost})
+            is TextResult.TooLarge->error("Server response is too large")
+            is TextResult.Failed->throw r.error
+        }
+    }
+    suspend fun downloadSpeech(id:String):VoiceRecording=withContext(Dispatchers.IO) {
+        Distribution.requirePersonalVoice()
+        val encryptedOutput=VoiceRecordingStore(File(context.noBackupFilesDir,"generated-speech"),AesHistoryCipher.android())
+        val done=job(id);check(done.getString("status")=="complete") {"Speech is not ready"}
+        val existing=runCatching {encryptedOutput.get(id)}.getOrNull()
+        if(existing?.status=="synthetic")return@withContext existing
+        PhoneOnly.require()
+        http.newCall(request("/jobs/$id/audio").build()).execute().use {response->
+            check(response.isSuccessful) {"Could not download generated speech"}
+            response.body!!.byteStream().use {input->
+                val (rate,expected)=readWavHeader(input)
+                require(expected in 0..MAX_SPEECH_BYTES) {"Generated audio is too large"}
+                if(runCatching {encryptedOutput.get(id)}.isSuccess)encryptedOutput.delete(id)
+                encryptedOutput.create(id,rate)
+                val buffer=ByteArray(rate*2*5);var received=0L
+                while(true) {
+                    currentCoroutineContext().ensureActive();val n=input.readVoiceBlock(buffer);if(n==0)break
+                    require(n%2==0 && received+n<=expected) {"Invalid generated audio"}
+                    encryptedOutput.append(id,buffer.copyOf(n));received+=n
+                }
+                check(received==expected) {"Generated audio download was interrupted; retry download"}
+                encryptedOutput.modify(id) {it.copy(status="synthetic",message=context.getString(R.string.l10n_srv_vs_generated))}
+            }
+        }
+        encryptedOutput.get(id)
+    }
+    companion object {
+        private val syncMutex=Mutex()
+        /** Runs [block] while no upload or other drain runs, so a delete never races a sync of the same recording. */
+        internal suspend fun <T> withSyncLock(block:suspend ()->T):T=syncMutex.withLock {block()}
+        const val MAX_REMOTE_RECORDINGS=10_000
+        const val MAX_ERROR_BODY=64L*1024
+        const val MAX_JOB_WAIT_S=30*60L
+        const val MAX_SPEECH_BYTES=200L*1024*1024
+        private val client=OkHttpClient.Builder().privateHttpOnly().followRedirects(false).followSslRedirects(false).callTimeout(180,TimeUnit.SECONDS).build()
+        /** Text requests (rewrite) go through [TextCall]'s builder, with the same rules and the same 180 s call timeout. */
+        internal val textClient by lazy {TextCall.client(180)}
+    }
+}
+
+/** Deletion survives offline periods, keeps its original server identity, and is excluded from exports. */
+object VoiceDeletionQueue {
+    private fun store(c:Context)=VoiceRecordingStore(File(c.noBackupFilesDir,"voice-deletions"),AesHistoryCipher.android())
+    /** Throws [NotPairedException] when the paired server is missing or is not the one that holds [record]. */
+    fun enqueue(c:Context,record:VoiceRecording)=enqueue(c,record,store(c))
+    /** The recordings whose server copy is queued for deletion. A restore never brings these back. */
+    fun queuedIds(c:Context):Set<String> = queuedIds(store(c))
+    internal fun queuedIds(queue:VoiceRecordingStore):Set<String> = queue.root.listFiles().orEmpty().filter {it.isDirectory}.map {it.name}.toSet()
+    /** [remote] without what is queued for server delete. */
+    internal fun restorable(remote:List<VoiceRecording>,queued:Set<String>):List<VoiceRecording> = remote.filter {it.id !in queued}
+    internal fun enqueue(c:Context,record:VoiceRecording,queue:VoiceRecordingStore) {
+        val (server,serverKey)=try {PairedServer.capture(c)} catch(cancelled:kotlinx.coroutines.CancellationException) {throw cancelled} catch(_:Exception) {throw NotPairedException("Pair your GPU server first")}
+        val endpoint=server.endpoint().removeSuffix("/audio/transcriptions")
+        if(!(record.serverUrl.isBlank() || record.serverUrl==endpoint))throw NotPairedException("Pair with this recording’s original server before deleting its remote copy")
+        val payload=JSONObject().put("id",record.id).put("server",server.baseUrl).put("key",serverKey).put("http",server.allowHttp)
+        queue.importMember(record.id,"manifest",payload.toString().toByteArray())
+        VoiceSyncWorker.schedule(c)
+    }
+    /** Runs while no upload runs. A server that answers 404 or 410 has no copy left, so that entry is done. */
+    suspend fun drain(c:Context):Boolean=drain(c,store(c))
+    internal suspend fun drain(c:Context,queue:VoiceRecordingStore):Boolean {
+        // Paused, not dropped: the queue stays as it is and runs when the switch goes off.
+        if(PhoneOnly.isOn(c))return false
+        return VoiceServerClient.withSyncLock {
+            var completed=true
+            for(file in queue.root.listFiles().orEmpty().filter {it.isDirectory}) {
+                try {
+                    val s=queue;val j=JsonGuard.objectValue(String(s.read(file.name,"manifest")))
+                    val original=ServerConfig(j.getString("server"),allowHttp=j.getBoolean("http"))
+                    val current=runCatching {PairedServer.capture(c)}.getOrNull()
+                    val credential=if(current!=null && current.first.endpoint()==original.endpoint())current.second else j.getString("key")
+                    try {VoiceServerClient(c,original,credential).deleteRemote(file.name)}
+                    catch(e:VoiceServerError) {if(e.status!=404 && e.status!=410)throw e}
+                    s.delete(file.name)
+                } catch(cancelled:kotlinx.coroutines.CancellationException) {throw cancelled}
+                catch(_:Exception) {completed=false}
+            }
+            completed
+        }
+    }
+}
+
+/**
+ * What the paired server's `rewrite` capability block lists under `formats`, read when a note action is drawn and again before a send.
+ * An answer is kept for a minute. An empty set means the server answered but lists none (an older server); null means it did not answer.
+ */
+object RewriteCapability {
+    const val TTL_MS=60_000L
+    /** The call limit when the server does not say how long a cold start takes. A warm 12B model answers in 31 to 37 s. */
+    const val BASE_SECONDS=180L
+    class Answer(val formats:Set<String>,val startupSeconds:Double?,val languages:Set<String> = emptySet())
+    private val cache=java.util.concurrent.ConcurrentHashMap<String,Pair<Long,Answer>>()
+    /** A seam for tests that serve their own clock. */
+    internal var now:()->Long={System.currentTimeMillis()}
+    internal fun parse(capabilities:JSONObject):Set<String> {
+        val list=capabilities.optJSONObject("rewrite")?.optJSONArray("formats") ?: return emptySet()
+        return (0 until list.length()).mapNotNull {list.optString(it).takeIf {s->s.isNotBlank()}}.toSet()
+    }
+    /** The codes the server lists under `rewrite.polished_in_languages` for the polished_in format. */
+    internal fun parseLanguages(capabilities:JSONObject):Set<String> {
+        val list=capabilities.optJSONObject("rewrite")?.optJSONArray("polished_in_languages") ?: return emptySet()
+        return (0 until list.length()).mapNotNull {list.optString(it).takeIf {s->s.isNotBlank()}}.toSet()
+    }
+    /** The server's cold start budget (its `cleanup.startup_seconds`, at most 10 minutes), when it states one. */
+    internal fun startup(capabilities:JSONObject):Double? =
+        capabilities.optJSONObject("cleanup")?.optDouble("startup_seconds",Double.NaN)?.takeIf {it.isFinite() && it>0}?.coerceAtMost(600.0)
+    /** The whole call may take the base time plus the server's cold start: never less than [BASE_SECONDS]. */
+    internal fun callSeconds(startupSeconds:Double?)=BASE_SECONDS+Math.ceil(startupSeconds ?: 0.0).toLong()
+    fun clearCache() {cache.clear()}
+    private suspend fun answer(c:Context):Answer? {
+        val (config,key)=runCatching {PairedServer.capture(c)}.getOrNull() ?: return null
+        // The paired server is trusted at any address under "Phone and my server only", so the capability probe is not limited to the own network.
+        val own=false
+        val id=config.endpoint()
+        cache[id]?.takeIf {now()-it.first<TTL_MS}?.let {return it.second}
+        return try {
+            val caps=VoiceServerClient(c,config,key,own).capabilities()
+            Answer(parse(caps),startup(caps),parseLanguages(caps)).also {cache[id]=now() to it}
+        } catch(cancelled:kotlinx.coroutines.CancellationException) {throw cancelled} catch(_:Exception) {null}
+    }
+    suspend fun formats(c:Context):Set<String>? = answer(c)?.formats
+    /** The languages the server can write a polished version in, or null when it did not answer. */
+    suspend fun languages(c:Context):Set<String>? = answer(c)?.languages
+    /** The call limit for a paired rewrite, from the server's own cold start budget. */
+    suspend fun callSeconds(c:Context):Long = callSeconds(answer(c)?.startupSeconds)
+    /** The same from the last answer this phone heard, however old, and never from the network: a rewrite adds no request of its own. */
+    fun callSecondsKnown(c:Context):Long {
+        val id=runCatching {PairedServer.capture(c).first.endpoint()}.getOrNull() ?: return BASE_SECONDS
+        return callSeconds(cache[id]?.second?.startupSeconds)
+    }
+}
