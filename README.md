@@ -1,28 +1,83 @@
-# BabbleScribe
+<p align="center">
+  <img src="branding/babblescribe-mark.svg" width="96" alt="BabbleScribe logo">
+</p>
 
-Private voice typing.
+<h1 align="center">BabbleScribe</h1>
 
-<img src="docs/screenshots/home.png" width="200" alt="BabbleScribe home"> <img src="docs/screenshots/first-run.png" width="200" alt="First run: choose how BabbleScribe hears you"> <img src="docs/screenshots/history.png" width="200" alt="Notes"> <img src="docs/screenshots/floating-pill.png" width="200" alt="Floating mic states"> <img src="docs/screenshots/home-dark.png" width="200" alt="Home, dark theme">
+<p align="center"><b>Private voice typing for Android</b></p>
 
-*Screenshots are rendered from the app with synthetic test transcripts.*
+<p align="center">
+  <a href="https://github.com/Sudhan30/babblescribe/releases/latest"><img src="https://img.shields.io/github/v/release/Sudhan30/babblescribe?include_prereleases" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache%202.0-blue" alt="Apache 2.0 licence"></a>
+  <img src="https://img.shields.io/badge/Android-11%2B-3DDC84" alt="Android 11 or newer">
+  <img src="https://img.shields.io/badge/tracking-none-brightgreen" alt="No tracking">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Sudhan30/babblescribe/releases/latest"><b>Download the APK</b></a>
+  &nbsp;|&nbsp;
+  <a href="https://babblescribe.com">babblescribe.com</a>
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/screenshots/readme/home.png" width="200" alt="BabbleScribe home"><br><sub>Home</sub></td>
+    <td align="center"><img src="docs/screenshots/readme/notes.png" width="200" alt="Notes list"><br><sub>Notes</sub></td>
+    <td align="center"><img src="docs/screenshots/readme/voice-keyboard.png" width="200" alt="Voice keyboard after inserting text"><br><sub>Voice keyboard</sub></td>
+    <td align="center"><img src="docs/screenshots/readme/speech-flow.png" width="200" alt="Speech flow with three connected steps"><br><sub>Speech flow</sub></td>
+  </tr>
+</table>
+
+<p align="center"><i>Screenshots are rendered from the app and use invented content.</i></p>
+
+## Why BabbleScribe
+
+* **Your speech stays where you choose.** On the phone, with a cloud key you own, or on your own server.
+* **Nothing to sign up for.** No account and no server needed to start.
+* **No ads and no analytics.** There is no developer-run server.
+* **Open source.** Read the code, build it yourself and check what it does.
+
+## Three ways to be heard
+
+| Mode | Where your audio goes | What you need |
+|---|---|---|
+| **On this phone** | Nowhere. Offline models run on the phone. | A model download. No key or account. |
+| **My cloud key** | To the provider you pick, using your own key. | An API key from that provider. |
+| **My GPU server** | To your own server. | A server with an OpenAI-compatible speech API. |
 
 ## Features
 
-* **Dictate anywhere.** Record inside BabbleScribe, use the optional voice keyboard (a keyboard with a microphone and no typing keys), or use the optional floating mic to insert text into the field you are typing in.
-* **On-phone speech models.** Download Parakeet, Whisper, Nemotron, Omnilingual, IndicConformer or Moonshine models and dictate offline. Many languages are supported, including English and Tamil.
-* **Bring your own speech service.** Use OpenAI, Groq, OpenRouter, ElevenLabs, Sarvam, Deepgram, Google Gemini (a free AI Studio key works), another compatible API, or your own server.
-* **Optional text polishing.** Punctuation, fewer filler words and light grammar, using a text connection you choose. Off by default. A failure always keeps your raw transcript.
-* **Encrypted notes.** Transcripts and original audio stay on the phone, encrypted, in the Notes tab. Search, edit, pin, share or export them, or use a private session.
-* **Insights.** Weekly words, recording time, streaks and goals, computed on the phone. Open them from the This week card on Home.
-* **Encrypted backup and restore** to any location you pick, with a recovery key only you hold.
-* **Your keys stay yours.** API keys live in the Android Keystore. No analytics, no ads, no account.
+**Dictate anywhere**
+* Record inside BabbleScribe, use the optional voice keyboard (a keyboard with a microphone and no typing keys), or use the optional floating mic to insert text into the field you are typing in.
+
+**Speech**
+* On-phone models: Parakeet, Whisper, Nemotron, Omnilingual, IndicConformer and Moonshine. They work offline and cover many languages, including English and Tamil.
+* Bring your own speech service: OpenAI, Groq, OpenRouter, ElevenLabs, Sarvam, Deepgram, Google Gemini (a free AI Studio key works), another compatible API, or your own server.
+
+**Polishing**
+* Optional punctuation, fewer filler words and light grammar, using a text connection you choose. Off by default. A failure always keeps your raw transcript.
+
+**Notes**
+* Transcripts and original audio stay on the phone, encrypted, in the Notes tab. Search, edit, pin, share or export them, or use a private session.
+* Insights show weekly words, recording time, streaks and goals, computed on the phone. Open them from the This week card on Home.
+
+**Backup**
+* Encrypted backup and restore to any location you pick, with a recovery key only you hold.
+
+**Keys**
+* API keys live in the Android Keystore. No analytics, no ads, no account.
 
 ## Get started
 
-You do not need a server.
+You do not need a server. BabbleScribe is not on Google Play yet: install the APK from GitHub.
 
 1. Download the APK from [Releases](https://github.com/Sudhan30/babblescribe/releases/latest) and install it. Android 11 or newer on an ARM64 phone is required. To check the download, run `sha256sum -c BabbleScribe-<version>-SHA256SUMS` next to the APK from the same release.
-   **Coming from BabbleFlow?** BabbleFlow is now BabbleScribe. It installs as a new app and does not share data with the old one, so move your notes first: in BabbleFlow open **Settings, Backup & restore** and tap **Create encrypted backup**, save the recovery key, then in BabbleScribe open **Settings, More, Backup & restore**, tap **Restore from backup file** and enter the key. Keep BabbleFlow installed until the restore finishes. <!-- brand-legacy -->
+   <details>
+   <summary>Coming from BabbleFlow?</summary> <!-- brand-legacy -->
+
+   BabbleFlow is now BabbleScribe. It installs as a new app and does not share data with the old one, so move your notes first: in BabbleFlow open **Settings, Backup & restore** and tap **Create encrypted backup**, save the recovery key, then in BabbleScribe open **Settings, More, Backup & restore**, tap **Restore from backup file** and enter the key. Keep BabbleFlow installed until the restore finishes. <!-- brand-legacy -->
+
+   </details>
 2. Pick how speech is recognised:
    * **On this phone:** open **Settings, Speech, Models on this phone**, tap **Download** on a model, then **Use**. The row then says **In use**. On first run, **On my phone** leads you there. No key or account is needed, and speech works offline afterwards.
    * **Your own cloud key:** pick **My cloud key** on first run, or open **Settings, More, Connections**. Tap **Add a connection**, choose a service such as OpenAI, Groq, OpenRouter, ElevenLabs, Sarvam or Deepgram, then add its key. Guided setup helps: **Get a key** opens the provider's own key page in a browser panel over the app, **Paste key** fills in the key from your clipboard and checks it with that provider, and **Sign in with OpenRouter** gets an OpenRouter key without copying anything. Nothing is saved until you tap **Save**. Then open **Settings, Speech, Speech flow**, tap **Add a connection**, pick that connection, choose a model and tap **Add to flow**. Your audio goes only to connections in the flow.
@@ -46,18 +101,32 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 ./gradlew :app:testOssDebugUnitTest
 ```
 
-The debug APK is written to `app/build/outputs/apk/oss/debug/`. There are two build flavors: `oss` (this APK, the default) and `play` (the Google Play build, which connects over HTTPS only and hides personal voice). See [CONTRIBUTING.md](CONTRIBUTING.md). See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the app is put together. More guides: [providers](docs/PROVIDERS.md), [backup](docs/BACKUP.md), [API contract](docs/API.md), [notes history](docs/HISTORY.md) and [insights](docs/INSIGHTS.md). Release notes are in [CHANGELOG.md](CHANGELOG.md).
+The debug APK is written to `app/build/outputs/apk/oss/debug/`. There are two build flavors: `oss` (this APK, the default) and `play` (the Google Play build, which connects over HTTPS only and hides personal voice). See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the app is put together. More guides: [providers](docs/PROVIDERS.md), [backup](docs/BACKUP.md), [API contract](docs/API.md), [notes history](docs/HISTORY.md) and [insights](docs/INSIGHTS.md). Release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Privacy
 
 BabbleScribe has no analytics and no developer-run server. Audio or text leaves the phone only for a speech or text service you configure. Read the [privacy policy](PRIVACY.md).
 
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. To report a security problem, follow [SECURITY.md](SECURITY.md). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). If something is unclear or broken, [open an issue](https://github.com/Sudhan30/babblescribe/issues).
+
 ## Licence and trademark
 
-The code is licensed under the [Apache License 2.0](LICENSE). Upstream credits and third party notices are in [NOTICE](NOTICE). The BabbleScribe name and logo are not covered by that licence: see [TRADEMARK.md](TRADEMARK.md). To report a security issue, see [SECURITY.md](SECURITY.md). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+The code is licensed under the [Apache License 2.0](LICENSE). Upstream credits and third party notices are in [NOTICE](NOTICE). The BabbleScribe name and logo are not covered by that licence: see [TRADEMARK.md](TRADEMARK.md).
 
 BabbleScribe is an independent project and is not affiliated with any other dictation product.
 
 ## Not affiliated
 
 BabbleScribe is not affiliated with ElevenLabs, Sarvam, Deepgram, OpenAI, OpenRouter, Groq, Anthropic or Google.
+
+## More screens
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/screenshots/readme/first-run.png" width="180" alt="First run: choose how BabbleScribe hears you"><br><sub>First run</sub></td>
+    <td align="center"><img src="docs/screenshots/readme/note.png" width="180" alt="Note detail with audio player"><br><sub>Note detail</sub></td>
+    <td align="center"><img src="docs/screenshots/readme/home-dark.png" width="180" alt="Home, dark theme"><br><sub>Dark home</sub></td>
+  </tr>
+</table>
