@@ -16,7 +16,7 @@ fun envOrLegacy(name: String, vararg legacy: String): String? {
 
 // One place for the on phone polishing runtime version: the dependency and BuildConfig.LITERTLM_VERSION both read it.
 // Design onphone-polishing section 1: pinned exactly; a bump is its own PR and repeats the network check.
-val litertlmVersion = "0.19.1"
+val litertlmVersion = "0.20.0"
 
 plugins {
     id("com.android.application")
