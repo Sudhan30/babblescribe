@@ -68,6 +68,12 @@ object StudioPcm {
  * and the microphone is released, so a take's writer may still be finishing while the next take records. Each take has its own writer and its
  * own id, and the store is synchronized, so the two do not touch each other's audio or status.
  *
+ * Known gap, not closed here: the take is NOT always marked as live work until its status is written. After Stop and then Cancel on the
+ * processing screen the controller clears its session id, so the take leaves the live work record while this writer still appends. Each append
+ * rewrites the manifest, and the notes index may then mark the take interrupted until the capture thread writes saved. In between the row
+ * can show Interrupted and Transcribe can start on a take that is still being written. Main has the same window for its one final flush;
+ * here it can last for the queued writes. The follow up is to keep the take marked as live until its status is written.
+ *
  * A failed write keeps its segment, and every segment after it, in [unsaved] in order. The owner of the take stores them again after [finish]
  * (the microphone is already released by then), exactly as the final flush always retried a failed write.
  */
@@ -209,7 +215,9 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
                  * Gives the recording lease back, once. The lease guards the MICROPHONE and the capture, not the store writes: it is given back as
                  * soon as the reader has stopped and the microphone is released, as it always was, so the next take can start while this take's
                  * writer is still finishing (each take has its own id and the store is synchronized). Once, so a take that started after that is
-                 * never released by this thread.
+                 * never released by this thread. This does not mean the take is finished: its status is written only after the writes, and until
+                 * then a take the controller has already reset (Stop, then Cancel) is not live work, so the library can show it as interrupted
+                 * (see the known gap in [SegmentWriter]).
                  */
                 var leased=true
                 fun giveBack() {if(leased) {leased=false;RecordingLease.release(owner)}}

@@ -176,14 +176,15 @@ class StudioAudioWriterTest {
     @Test fun `a slow store never holds up the microphone and every frame arrives in order`() {
         val total = 3 * segmentBytes + 16_384
         val outcomes = LinkedBlockingQueue<Any>()
+        cipher.holdPart = "audio-0"   // the first part's write stops half way until released
         val (audio, mic) = record(total, outcomes)
-        cipher.delayMs = 500   // set after start, which already wrote the first manifest
         try {
-            assertTrue("the microphone was read to the end", mic.exhausted.await(30, TimeUnit.SECONDS))
-            // A segment takes a second to store (two encrypts), so with the three full segments queued the store is far behind the reader.
-            // If the reader wrote the segments itself it could not have read this far before they were all stored.
-            val storedWhenReadEnded = storedParts()
-            assertTrue("the reader waited for the store: $storedWhenReadEnded parts were stored", storedWhenReadEnded < 3)
+            awaitTrue("the microphone was read to the end", seen = { "${mic.sent.size()} of $total bytes read, ${cipher.written.size} writes begun" }) { mic.exhausted.count == 0L }
+            // The first write is held in progress and never ends until the test lets it go. If the reader stored the segments itself it would be
+            // stuck in that write and could not have reached the end of the microphone. No clock decides this: the write is held, not slow.
+            awaitTrue("the first write is in progress", seen = { cipher.written.toList() }) { cipher.entered.count == 0L }
+            assertEquals("nothing is stored while the first write is held", 0, storedParts())
+            cipher.release.countDown()
         } finally { audio.stop() }
         val done = outcomes.poll(60, TimeUnit.SECONDS) as CapturedAudio
         val record = done.recording!!
