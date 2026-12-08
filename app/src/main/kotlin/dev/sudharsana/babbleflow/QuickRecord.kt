@@ -134,7 +134,7 @@ import kotlin.math.sin
                         if(state.phase==StudioPhase.PROCESSING)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp)
                         else Icon(when(state.phase) {StudioPhase.ERROR->Icons.Rounded.ErrorOutline;else->Icons.Rounded.CheckCircle},null,Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
-                        Text(if(state.phase==StudioPhase.PROCESSING)state.message.ifBlank {stringResource(R.string.bar_banner_processing)} else state.message,
+                        Text(if(state.phase==StudioPhase.PROCESSING)state.message.ifBlank {stringResource(R.string.bar_banner_processing)} else userText(androidx.compose.ui.platform.LocalContext.current,state.message),
                             Modifier.weight(1f).semantics {liveRegion=LiveRegionMode.Polite}.testTag("bar-banner-text"),style=MaterialTheme.typography.bodySmall)
                         if(state.phase in setOf(StudioPhase.READY,StudioPhase.ERROR))TextButton({navigate("studio")}) {Text(stringResource(R.string.bar_banner_open))}
                         TextButton({dismissed=true;if(state.phase==StudioPhase.ERROR)dismissError(state.sessionId)},Modifier.testTag("bar-banner-dismiss")) {Text(stringResource(R.string.bar_banner_dismiss))}
