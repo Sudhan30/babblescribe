@@ -23,7 +23,6 @@ class NoteVersionsStudioTest {
     private lateinit var repo:TranscriptRepository
     private lateinit var versions:NoteVersions
     private val route=StudioRoute(false,"whisper-large-v3","Fixture GPU",ServerConfig("https://speech.example","whisper-large-v3","auto",true,allowNoKey=true))
-    private val storeField get()=VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}
     private val controllers=mutableListOf<StudioController>()
     @Before fun setup() {
         runCatching {androidx.work.WorkManager.initialize(app,androidx.work.Configuration.Builder().build())}
@@ -32,7 +31,7 @@ class NoteVersionsStudioTest {
         versions=NoteVersions(NoteVersionDatabase(app,"sv-${UUID.randomUUID()}.db"),cipher)
         repo=TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app,"studio-v-${UUID.randomUUID()}.db"),cipher),null,versions)
     }
-    @After fun cleanup() {controllers.forEach {it.close()};storeField.set(null,null)}
+    @After fun cleanup() {controllers.forEach {it.close()};VoiceRecordingStore.resetForTest()}
     /** The work runs on real IO threads, so the deadline is on the real clock, not on the test's virtual time. */
     private fun waitUntil(what:String,test:()->Boolean) {
         val deadline=System.nanoTime()+10_000_000_000L
@@ -44,9 +43,9 @@ class NoteVersionsStudioTest {
 
     @Test fun cancellingARecoveryNeverDeletesTheNoteThatAlreadyExists()=runTest(dispatcher) {
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
-        val store=VoiceRecordingStore(File(app.cacheDir,"studio-v-${UUID.randomUUID()}"),AesHistoryCipher {key})
+        val store=VoiceRecordingStore.createForTest(File(app.cacheDir,"studio-v-${UUID.randomUUID()}"),AesHistoryCipher {key})
         val id=UUID.randomUUID().toString();store.create(id,16000);store.append(id,TestPcm.speech1s())
-        store.update(store.get(id).copy(status="complete"));storeField.set(null,store)
+        store.update(store.get(id).copy(status="complete"))
         val note=TranscriptEntry(id=id,text="first words",recordingId=id,title="Mine")
         assertTrue(repo.save(note,repo.policy()))
         repo.update(id,"edited words","Mine",false,"v")

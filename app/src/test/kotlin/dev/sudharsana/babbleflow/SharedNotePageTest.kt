@@ -37,7 +37,6 @@ class SharedNotePageTest {
     private lateinit var repo: TranscriptRepository
     private lateinit var store: VoiceRecordingStore
     private lateinit var controller: StudioController
-    private val storeField get() = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
     private val oldService = TitleSuggester.serviceFor
     private val oldPolished = RewriteRun.polishedCall
     private val oldAnswers = SharedNoteLines.serverAnswers
@@ -50,7 +49,7 @@ class SharedNotePageTest {
         ShareJobs.resetForTest()
         File(app.noBackupFilesDir, "share-jobs.json").delete()
         repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "snp-h-${UUID.randomUUID()}.db"), cipher), null, NoteVersions(NoteVersionDatabase(app, "snp-v-${UUID.randomUUID()}.db"), cipher))
-        store = VoiceRecordingStore(File(app.cacheDir, "snp-${UUID.randomUUID()}"), cipher); storeField.set(null, store)
+        store = VoiceRecordingStore.createForTest(File(app.cacheDir, "snp-${UUID.randomUUID()}"), cipher)
         controller = StudioController(app, repo, { error("no mic") }, StudioSpeechProcessor { _, _ -> StudioText("x") }, { error("unused") }, { true })
         TitleSuggester.serviceFor = { TitleService { _, _, _ -> titleCalls.incrementAndGet(); "Friday meeting" } }
         RewriteRun.polishedCall = { _, _, _, _, _ -> polishedCalls.incrementAndGet(); "Meeting at 11 on Friday." }
@@ -59,7 +58,7 @@ class SharedNotePageTest {
     }
     @After fun cleanup() {
         TitleSuggester.serviceFor = oldService; RewriteRun.polishedCall = oldPolished; SharedNoteLines.serverAnswers = oldAnswers
-        controller.close(); storeField.set(null, null); store.root.deleteRecursively(); File(app.noBackupFilesDir, "share-jobs.json").delete(); ShareJobs.resetForTest()
+        controller.close(); VoiceRecordingStore.resetForTest(); store.root.deleteRecursively(); File(app.noBackupFilesDir, "share-jobs.json").delete(); ShareJobs.resetForTest()
     }
 
     private fun cloud() {

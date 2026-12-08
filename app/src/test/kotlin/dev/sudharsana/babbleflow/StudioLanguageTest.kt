@@ -39,7 +39,6 @@ class StudioLanguageTest {
     private lateinit var store: VoiceRecordingStore
     private lateinit var privateStore: VoiceRecordingStore
     private lateinit var cipher: HistoryCipher
-    private val storeField get() = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
     private val controllers = mutableListOf<StudioController>()
     private lateinit var ctl: StudioController
 
@@ -60,14 +59,14 @@ class StudioLanguageTest {
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         cipher = AesHistoryCipher { key }
         repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "lang-${UUID.randomUUID()}.db"), cipher))
-        store = VoiceRecordingStore(File(app.cacheDir, "lang-${UUID.randomUUID()}"), cipher); storeField.set(null, store)
+        store = VoiceRecordingStore.createForTest(File(app.cacheDir, "lang-${UUID.randomUUID()}"), cipher)
         privateStore = VoiceRecordingStore(File(app.cacheDir, "lang-private-${UUID.randomUUID()}"), cipher)
         assertTrue(LanguagePair.setPair(app, "en", "ta"))
     }
 
     @After fun tearDown() {
         controllers.forEach { it.close() }
-        storeField.set(null, null); store.root.deleteRecursively(); privateStore.root.deleteRecursively()
+        VoiceRecordingStore.resetForTest(); store.root.deleteRecursively(); privateStore.root.deleteRecursively()
         support.tearDown()
         awaitNoRecognizers()
     }

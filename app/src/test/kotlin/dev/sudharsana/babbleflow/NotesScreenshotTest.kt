@@ -62,8 +62,7 @@ class NotesScreenshotTest {
         val route = StudioRoute(false, profile.model, profile.name, profile.speechConfig())
         studio = StudioViewModel(c, history, { Mic() }, StudioSpeechProcessor { _, _ -> gate.await(); StudioText(spoken, language = "en") }, { route }, { true })
         val key2 = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        val store = VoiceRecordingStore(File(c.cacheDir, "notes-shot-voices-${UUID.randomUUID()}"), AesHistoryCipher { key2 })
-        VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, store)
+        val store = VoiceRecordingStore.createForTest(File(c.cacheDir, "notes-shot-voices-${UUID.randomUUID()}"), AesHistoryCipher { key2 })
     }
 
     private fun capture(name: String, appearance: String) {
