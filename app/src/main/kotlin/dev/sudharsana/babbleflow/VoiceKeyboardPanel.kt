@@ -333,7 +333,7 @@ private val PanelCorner = 28.dp
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         if (ui.showDiscard) {
             Box(
-                Modifier.size(40.dp).clip(CircleShape)
+                Modifier.size(48.dp).clip(CircleShape)
                     .combinedClickableSafe(stringResource(R.string.vk_cd_discard), actions.discard).testTag("vk-discard"),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.Close, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }

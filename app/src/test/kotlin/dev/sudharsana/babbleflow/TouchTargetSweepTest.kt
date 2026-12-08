@@ -1,6 +1,21 @@
 package dev.sudharsana.babbleflow
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -71,6 +86,80 @@ class TouchTargetSweepTest {
 
     @Config(fontScale = 1.15f)
     @Test fun everyControlIsAtLeast48dpAtTheOwnerFontScale() = sweep(1.15f)
+
+    /**
+     * The voice keyboard is its own surface, not a screen of the app, so [AuditApp] never reaches it. It is rendered the way [VoiceKeyboardScreenshotTest] does,
+     * in its idle, recording and inserted states, and measured with the same check. Findings are keyed "keyboard-<state>|<label>" in the same allow list.
+     */
+    private fun keyboardSweep(scale: Float) {
+        assertEquals("The test must set @Config(fontScale = $scale)", scale, compose.activity.resources.configuration.fontScale)
+        val send = EnterAction(EnterAction.Kind.EDITOR_ACTION, android.view.inputmethod.EditorInfo.IME_ACTION_SEND)
+        val states = linkedMapOf(
+            "keyboard-idle" to PanelUi(enter = send),
+            "keyboard-recording" to PanelUi(PanelMode.LISTENING, StatusId.HINT_TAP, mic = MicAction.STOP, timer = "0:42", level = .6f, showDiscard = true, enter = send),
+            "keyboard-inserted" to PanelUi(PanelMode.RESULT, StatusId.INSERTED, icon = PillKind.DONE, enter = send),
+        )
+        var current by androidx.compose.runtime.mutableStateOf(states.getValue("keyboard-idle"))
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.BottomCenter) {
+                    VoiceKeyboardPanel(current, PanelActions(), SpeechPreview("en", true))
+                }
+            }
+        }
+        val density = compose.activity.resources.displayMetrics.density
+        val allowed = TouchTargetAllowList.load()
+        val found = linkedMapOf<String, String>()
+        states.forEach { (surface, ui) ->
+            current = ui
+            compose.waitForIdle()
+            TouchTargets.small(compose, density).forEach { (label, size) -> found.putIfAbsent("$surface|$label", size) }
+        }
+        val unexpected = found.filterKeys { it !in allowed.keys }
+        assertTrue(
+            "Touch target sweep found ${unexpected.size} voice keyboard control(s) under 48dp that are not in touch-target-allowlist.json. Make them 48dp; do not add entries.\n" +
+                unexpected.entries.joinToString("\n") { "${it.key} (${it.value})" },
+            unexpected.isEmpty(),
+        )
+    }
+
+    @Config(fontScale = 1f)
+    @Test fun keyboardIsAtLeast48dpAtNormalText() = keyboardSweep(1f)
+
+    @Config(fontScale = 1.15f)
+    @Test fun keyboardIsAtLeast48dpAtTheOwnerFontScale() = keyboardSweep(1.15f)
+
+    /** The discard control is named on its own, so the failure says what it is and a loosened allow list cannot hide it. */
+    @Config(fontScale = 1.15f)
+    @Test fun keyboardDiscardIs48dpWideAndTall() {
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    VoiceKeyboardPanel(PanelUi(PanelMode.LISTENING, StatusId.HINT_TAP, mic = MicAction.STOP, timer = "0:42", level = .6f, showDiscard = true), PanelActions(), SpeechPreview("en", true))
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("vk-discard").assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+    }
+
+    /** The bigger discard control sits left of the status words: at the narrowest width and the largest text size neither overlaps the other nor leaves the screen. */
+    @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 2f)
+    @Test fun keyboardDiscardFitsBesideTheStatusAtTheNarrowestWidthAndLargestText() {
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    VoiceKeyboardPanel(PanelUi(PanelMode.LISTENING, StatusId.HINT_TAP, mic = MicAction.STOP, timer = "0:42", level = .6f, showDiscard = true), PanelActions(), SpeechPreview("en", true))
+                }
+            }
+        }
+        compose.waitForIdle()
+        val discard = compose.onNodeWithTag("vk-discard").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val status = compose.onNodeWithTag("vk-status").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("discard $discard must not overlap status $status", discard.right <= status.left)
+        assertTrue("discard $discard must stay on the 320dp wide screen", discard.left >= 0.dp && discard.right <= 320.dp)
+        assertTrue("status $status must stay on the 320dp wide screen", status.left >= 0.dp && status.right <= 320.dp)
+    }
 
     @Test fun theAllowListOnlyShrinks() {
         val entries = TouchTargetAllowList.entries()
