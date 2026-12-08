@@ -18,6 +18,7 @@ class UsageHardeningTest {
     private val app get()=RuntimeEnvironment.getApplication()
     private lateinit var db:UsageDatabase
     private lateinit var log:UsageLog
+    @get:org.junit.Rule val cleanUsage = CleanUsageSinkRule()
     @Before fun setup() {db=UsageDatabase(app,"h-${UUID.randomUUID()}.db");log=UsageLog(db);app.appPrefs().edit().clear().commit()}
     @After fun reset() {UsageSinks.resetForTest();TranscriptRepository.resetForTest()}
     private fun call(epoch:Long?=null)=UsageCall("run1","speech","c1","openai_compatible","CLOUD","whisper-1","ok",100,costSource="none",epoch=epoch)

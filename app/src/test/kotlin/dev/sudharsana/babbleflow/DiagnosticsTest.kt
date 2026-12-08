@@ -22,6 +22,7 @@ import javax.crypto.KeyGenerator
 class DiagnosticsTest {
     private val dispatcher=StandardTestDispatcher()
     @get:Rule val main = MainDispatcherRule(dispatcher)
+    @get:Rule val cleanUsage = CleanUsageSinkRule()
     private val c get()=RuntimeEnvironment.getApplication()
     private val KEY="sk-live-SECRETKEY-9f8e7d6c"
     private val HOST="secret-speech.internal.example.net"
