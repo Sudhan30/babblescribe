@@ -64,6 +64,10 @@ object StudioPcm {
  * encryption, an fsync or the store lock. Segments reach the store in the order they were [submit]ted. The queue is bounded: when it is full
  * [submit] blocks the reader, which is what writing inline did, so audio is never dropped and memory never grows without bound.
  *
+ * The recording lease covers the microphone and the capture, not these writes: the capture thread gives it back once the reader has stopped
+ * and the microphone is released, so a take's writer may still be finishing while the next take records. Each take has its own writer and its
+ * own id, and the store is synchronized, so the two do not touch each other's audio or status.
+ *
  * A failed write keeps its segment, and every segment after it, in [unsaved] in order. The owner of the take stores them again after [finish]
  * (the microphone is already released by then), exactly as the final flush always retried a failed write.
  */

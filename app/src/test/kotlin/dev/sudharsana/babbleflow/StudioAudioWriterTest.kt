@@ -303,6 +303,19 @@ class StudioAudioWriterTest {
         assertNull(writer.error)
     }
 
+    @Test fun `finish keeps a segment that was queued and never written`() {
+        val original = pattern(1)[0]
+        val handed = original.copyOf()
+        store.create(id, rate)
+        // Never started, so there is no thread to write it and nothing for submit to drain: the segment fits the queue and submit returns.
+        val writer = writer(capacity = 2)
+        writer.submit(handed)
+        writer.finish()
+        assertEquals("the queued segment is kept", 1, writer.unsaved.size)
+        assertTrue("it is the segment that was handed over, intact", writer.unsaved[0] === handed && handed.contentEquals(original))
+        assertNull(writer.error)
+    }
+
     @Test fun `a write that fails once is retried and the take ends interrupted with the kept audio message`() {
         // Room for the segment in hand and a full queue beyond the failed write: the reader cannot run out of microphone before it sees the error.
         val total = (2 + SegmentWriter.QUEUE_SEGMENTS + 2) * segmentBytes
@@ -355,7 +368,7 @@ class StudioAudioWriterTest {
         assertTrue(noCaptureThreads())
     }
 
-    /** Starts a take with [takeId] on an instance a test already made, as the app does when it reuses one. Every outcome lands in [outcomes]. */
+    /** Starts a take with [takeId] on an instance a test already made, as the personal voice screen does when it reuses one. Every outcome lands in [outcomes]. */
     private fun startAgain(audio: AndroidStudioAudio, takeId: String, mic: Mic, outcomes: LinkedBlockingQueue<Any>, save: Boolean = true) {
         ShadowAudioRecord.setSourceProvider { opened -> recorders.add(opened); mic }
         audio.configure(takeId, save)
@@ -443,7 +456,7 @@ class StudioAudioWriterTest {
         cipher.holdPart = null   // the held write stays held; the second take's writes are not held
         audio.stop()
         awaitWaitingForWriter()
-        audio.cancel()           // Cancel on the processing screen, while the old take's writer is still working
+        audio.cancel()           // a cancel on this AndroidStudioAudio after Stop (the personal voice screen's consentMic being disposed, for example), while the old take's writer is still working
         val oldThreads = threads("babblescribe-microphone")
         // Record again at once, on the same instance, with the old take's write still held.
         assertFalse("the lease is free for the next take", RecordingLease.held())
@@ -541,8 +554,8 @@ class StudioAudioWriterTest {
     }
 
     @Test fun `a take started from the callback of the one before is never released by the old capture thread`() {
-        // RecordingRuntime and the personal voice screen reuse one AndroidStudioAudio, so both takes share one owner id: the old thread's last
-        // lease release must not free the lease the new take holds.
+        // Only the personal voice screen (consentMic) reuses one AndroidStudioAudio; Studio builds a new one for every take. On a reused instance
+        // both takes share one owner id, so the old thread's last lease release must not free the lease the new take holds.
         val outcomes = LinkedBlockingQueue<Any>()
         val firstThread = LinkedBlockingQueue<Thread>()
         val startFailure = LinkedBlockingQueue<Throwable>()
