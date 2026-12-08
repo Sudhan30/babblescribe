@@ -118,7 +118,6 @@ class UserAgentTest {
     @Test fun `the neutral download value names no app, no library and no version of either`() {
         assertEquals("Mozilla/5.0", DOWNLOAD_USER_AGENT)
         assertEquals(false, DOWNLOAD_USER_AGENT.contains("babblescribe", ignoreCase = true))
-        assertEquals(false, DOWNLOAD_USER_AGENT.contains("babbleflow", ignoreCase = true))
         assertEquals(false, DOWNLOAD_USER_AGENT.contains("android", ignoreCase = true))
         assertEquals(false, DOWNLOAD_USER_AGENT.contains("okhttp", ignoreCase = true))
         assertEquals(false, DOWNLOAD_USER_AGENT.contains(BuildConfig.VERSION_NAME))
@@ -135,14 +134,6 @@ class UserAgentTest {
     }
 
     @Test fun `a request that sets its own User-Agent keeps it`() {
-        val held = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
-        val serverTls = HandshakeCertificates.Builder().heldCertificate(held).build()
-        val clientTls = HandshakeCertificates.Builder().addTrustedCertificate(held.certificate).build()
-        MockWebServer().use { server ->
-            server.useHttps(serverTls.sslSocketFactory(), false)
-            server.enqueue(MockResponse().setBody("{}")); server.start()
-            clientsTrusting(clientTls).getValue("the shared gate").newCall(Request.Builder().url(server.url("/")).header("User-Agent", "custom/1").build()).execute().close()
-            assertEquals("custom/1", server.takeRequest().getHeader("User-Agent"))
-        }
+        assertEquals("custom/1", arrivedWith(appClients().getValue("the shared gate")) { Request.Builder().url(it).header("User-Agent", "custom/1").build() })
     }
 }
