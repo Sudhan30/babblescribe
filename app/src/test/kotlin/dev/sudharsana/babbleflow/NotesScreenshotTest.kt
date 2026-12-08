@@ -145,7 +145,7 @@ class NotesScreenshotTest {
         app("studio", appearance)
         compose.onNodeWithText("Ready to record.").assertIsDisplayed()
         capture("studio-idle", appearance)
-        compose.onNodeWithContentDescription("Start recording").performClick()
+        compose.startRecordingOnScreen(compose.activity, studio)
         compose.onNodeWithText("Listening…").assertIsDisplayed()
         capture("studio-recording", appearance)
         compose.onNodeWithContentDescription("Stop and transcribe").performClick()
@@ -214,7 +214,7 @@ class NotesScreenshotTest {
 
     @Test fun recorderHidesTheAppPanelWhileRecording() {
         app("studio", "Light")
-        compose.onNodeWithContentDescription("Start recording").performClick()
+        compose.startRecordingOnScreen(compose.activity, studio)
         compose.onNodeWithText("Listening…").assertIsDisplayed()
         compose.onNodeWithTag("bar-panel-cue").assertDoesNotExist()
         compose.runOnIdle { studio.cancel() }
