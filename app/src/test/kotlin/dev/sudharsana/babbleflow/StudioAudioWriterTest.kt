@@ -42,11 +42,24 @@ class StudioAudioWriterTest {
         @Volatile var failPart: String? = null
         @Volatile var failuresLeft = 0
         @Volatile var failure: IOException = IOException("write failed: ENOSPC (No space left on device)")
+        /** When set, the first write of this audio part throws an [OutOfMemoryError] (an [Error], not an exception) once. */
+        @Volatile var errorPart: String? = null
+        /** When set, the write of this audio part stops in [entered] until [release] is counted down: one write held in progress. */
+        @Volatile var holdPart: String? = null
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
         val encrypts = AtomicInteger()
         val failed = CountDownLatch(1)
         override fun encrypt(bytes: ByteArray, aad: ByteArray): ByteArray {
             encrypts.incrementAndGet()
             if (delayMs > 0) Thread.sleep(delayMs)
+            val hold = holdPart
+            if (hold != null && aad.decodeToString().endsWith(":$hold")) {
+                entered.countDown()
+                check(release.await(30, TimeUnit.SECONDS)) { "the held write was never released" }
+            }
+            val error = errorPart
+            if (error != null && aad.decodeToString().endsWith(":$error")) { errorPart = null; failed.countDown(); throw OutOfMemoryError("test: no memory for the ciphertext") }
             val part = failPart
             if (part != null && aad.decodeToString().endsWith(":$part") && failuresLeft != 0) {
                 if (failuresLeft > 0) failuresLeft--
@@ -200,18 +213,64 @@ class StudioAudioWriterTest {
     @Test fun `cancel with segments still queued leaves no thread and no recording`() {
         val total = 3 * segmentBytes
         val outcomes = LinkedBlockingQueue<Any>()
+        cipher.holdPart = "audio-0"   // the first write stops half way, so exactly one write is in progress and two segments wait behind it
         val (audio, mic) = record(total, outcomes)
-        cipher.delayMs = 500
         assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        assertTrue("the first write is in progress", cipher.entered.await(30, TimeUnit.SECONDS))
         val before = cipher.encrypts.get()
         audio.cancel()
+        // The capture thread drops the queue before it frees the microphone, so once the lease is free the held write may go on.
+        val deadline = System.currentTimeMillis() + 15_000
+        while (RecordingLease.held() && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertFalse(RecordingLease.held())
+        cipher.release.countDown()
         assertTrue("no capture thread is left running", noCaptureThreads())
         assertTrue("the take is gone", store.ids().isEmpty())
         assertFalse(File(store.root, id).exists())
         assertNull("a cancelled take reports nothing", outcomes.poll(300, TimeUnit.MILLISECONDS))
+        // Queued segments are dropped, not written: only the manifest update of the write in progress may follow (1 encrypt), not two more segments (4).
+        assertTrue("the queued segments were still written: ${cipher.encrypts.get() - before} encrypts after cancel", cipher.encrypts.get() - before <= 2)
+    }
+
+    @Test fun `an error while writing is reported like a failed write and nothing that was read is lost`() {
+        // More segments than the queue holds: a writer that died on the Error would leave the reader blocked for good.
+        val total = 7 * segmentBytes + 4_096
+        cipher.errorPart = "audio-0"
+        val outcomes = LinkedBlockingQueue<Any>()
+        val (audio, mic) = record(total, outcomes)
+        val outcome = outcomes.poll(60, TimeUnit.SECONDS)
+        audio.stop()
+        assertTrue("the take ended with a stored recording, got $outcome", outcome is CapturedAudio)
+        val record = (outcome as CapturedAudio).recording!!
+        assertEquals("interrupted", record.status)
+        assertEquals("Microphone interrupted; the captured audio has been kept.", record.message)
+        val stored = storedPcm(outcome)
+        val sent = mic.sent.toByteArray()
+        assertTrue("everything that was stored is the start of what was read, in order", stored.isNotEmpty() && stored.contentEquals(sent.copyOf(stored.size)))
+        assertTrue("every segment that was handed over is stored", stored.size >= segmentBytes)
+        assertTrue(noCaptureThreads())
         assertFalse(RecordingLease.held())
-        // Queued segments are dropped, not written: at most the one write already in progress finishes (2 encrypts), not all three (6).
-        assertTrue("the queued segments were still written: ${cipher.encrypts.get() - before} encrypts after cancel", cipher.encrypts.get() - before <= 4)
+    }
+
+    @Test fun `a full queue blocks the reader and no segment is dropped`() {
+        val sentSegments = List(3) { n -> ByteArray(segmentBytes) { (n * 31 + it).toByte() } }
+        store.create(id, rate)
+        cipher.holdPart = "audio-0"
+        val writer = SegmentWriter(store, id, capacity = 1).also { it.start() }
+        writer.submit(sentSegments[0].copyOf())
+        assertTrue("the first write is in progress", cipher.entered.await(30, TimeUnit.SECONDS))
+        writer.submit(sentSegments[1].copyOf())   // fills the queue
+        val third = CountDownLatch(1)
+        val helper = Thread({ writer.submit(sentSegments[2].copyOf()); third.countDown() }, "test-submit").apply { isDaemon = true; start() }
+        assertFalse("a full queue holds the reader back", third.await(500, TimeUnit.MILLISECONDS))
+        cipher.release.countDown()
+        assertTrue("the reader goes on once there is room", third.await(30, TimeUnit.SECONDS))
+        helper.join(10_000)
+        writer.finish()
+        assertNull(writer.error)
+        assertTrue(writer.unsaved.isEmpty())
+        val stored = ByteArrayOutputStream().also { out -> store.pcm(store.get(id)).forEach { out.write(it) } }.toByteArray()
+        assertTrue("all three segments are stored in order", stored.contentEquals(sentSegments.fold(ByteArray(0)) { a, b -> a + b }))
     }
 
     @Test fun `stopping with segments still queued waits for all of them`() {
@@ -223,7 +282,7 @@ class StudioAudioWriterTest {
         audio.stop()
         val done = outcomes.poll(60, TimeUnit.SECONDS) as CapturedAudio
         assertEquals("saved", done.recording!!.status)
-        assertEquals(3, done.recording!!.chunks)
+        assertEquals(3, done.recording.chunks)
         assertTrue(mic.sent.toByteArray().contentEquals(storedPcm(done)))
         assertTrue(noCaptureThreads())
     }

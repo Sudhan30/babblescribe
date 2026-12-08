@@ -71,7 +71,8 @@ internal class SegmentWriter(private val store:VoiceRecordingStore,private val i
     private val queue=java.util.concurrent.ArrayBlockingQueue<ByteArray>(capacity)
     @Volatile private var abandoned=false
     @Volatile private var failed:Exception?=null
-    private val held=ArrayList<ByteArray>()
+    /** Written by the writer thread, and by the capture thread only once that thread has ended; the lock covers the hand over. */
+    private val held=java.util.Collections.synchronizedList(ArrayList<ByteArray>())
     private val finished=java.util.concurrent.atomic.AtomicBoolean(false)
     private val thread=Thread({run()},"babblescribe-microphone-writer").apply {isDaemon=true}
     /** The first write that failed, or null. Safe to read from the capture thread at any time. */
@@ -79,27 +80,52 @@ internal class SegmentWriter(private val store:VoiceRecordingStore,private val i
     /** The segments that were handed over but not stored, oldest first. Read only after [finish]. */
     val unsaved:List<ByteArray> get()=held
     fun start() {thread.start()}
-    /** Hands [segment] to the writer. Blocks while the queue is full. The writer owns the array from here and wipes it after writing. */
-    fun submit(segment:ByteArray) {queue.put(segment)}
+    /**
+     * Hands [segment] to the writer. Blocks while the queue is full, but never past the writer's death: if the thread has ended (even by an
+     * [Error]) nothing would ever make room, so the segment is kept in [unsaved] instead. The writer owns the array from here.
+     */
+    fun submit(segment:ByteArray) {
+        try {
+            while(!queue.offer(segment,POLL_MS,java.util.concurrent.TimeUnit.MILLISECONDS)) {if(!thread.isAlive) {keep(segment);return}}
+        } catch(e:InterruptedException) {keep(segment);throw e}
+    }
     /** Drops what is still queued instead of writing it (a cancelled take). The write in progress, if any, still completes. */
     fun abandon() {abandoned=true}
     /** Waits until every submitted segment was stored, or kept in [unsaved] after a failure, and the thread has ended. Safe to call twice. */
     fun finish() {
-        if(finished.compareAndSet(false,true))queue.put(END)
+        if(finished.compareAndSet(false,true)) {while(thread.isAlive && !queue.offer(END,POLL_MS,java.util.concurrent.TimeUnit.MILLISECONDS)) {}}
         thread.join()
+        drainQueue()   // anything handed over after the thread ended
+    }
+    private fun keep(segment:ByteArray) {if(abandoned)segment.fill(0) else held.add(segment)}
+    private fun drainQueue() {
+        val rest=ArrayList<ByteArray>()
+        queue.drainTo(rest)
+        rest.forEach {if(it!==END)keep(it)}
     }
     private fun run() {
-        while(true) {
-            val segment=queue.take()
-            if(segment===END)return
-            if(abandoned) {segment.fill(0);continue}
-            if(failed!=null) {held.add(segment);continue}
-            try {store.append(id,segment);segment.fill(0)} catch(e:Exception) {failed=e;held.add(segment)}
+        try {
+            while(true) {
+                val segment=queue.take()
+                if(segment===END)return
+                if(abandoned) {segment.fill(0);continue}
+                if(failed!=null) {held.add(segment);continue}
+                // Throwable, not Exception: an OutOfMemoryError while encrypting must be reported like any failed write, not end this thread.
+                try {store.append(id,segment);segment.fill(0)} catch(e:Throwable) {failed=asFailure(e);held.add(segment)}
+            }
+        } catch(e:Throwable) {
+            if(failed==null)failed=asFailure(e)
+        } finally {
+            // However the thread ends, what is still queued is kept in order and the reader is told, so nothing waits for a writer that is gone.
+            drainQueue()
         }
     }
+    /** An [Error] has no message fit to show, so it becomes an exception with none: the capture thread then shows the kept audio message. */
+    private fun asFailure(e:Throwable):Exception=e as? Exception ?: RuntimeException(null as String?,e)
     companion object {
         /** About 20 seconds of audio: enough to ride out a slow write, small enough that the memory stays bounded. */
         const val QUEUE_SEGMENTS=4
+        private const val POLL_MS=50L
         private val END=ByteArray(0)
     }
 }
@@ -138,15 +164,17 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
             discarded=false;paused=false;running=true
             Thread({
                 val segment=ByteArrayOutputStream(rate*2*5);var failure:String?=null
+                var writer:SegmentWriter?=null
                 var frames=metadata.frames
                 var limitHit=false
-                // Finished segments go to the writer thread: this loop only reads the microphone and never waits on the store.
-                val writer=SegmentWriter(store,sessionId).also {it.start()}
                 fun describe(e:Exception)=if(e is LowStorage)e.message else if(Problems.isOutOfSpace(e))Problems.lowStorageDuring(frames,retain) else e.message ?: "Microphone interrupted; the captured audio has been kept."
-                fun hand() {if(segment.size()>0) {writer.submit(segment.toByteArray());segment.reset()}}
+                fun hand() {if(segment.size()>0) {writer?.submit(segment.toByteArray());segment.reset()}}
                 /** The take's last piece, stored on this thread once the microphone is released. */
                 fun flush() {if(segment.size()>0) {val bytes=segment.toByteArray();store.append(sessionId,bytes);bytes.fill(0);segment.reset()}}
                 try {
+                    // Finished segments go to the writer thread: this loop only reads the microphone and never waits on the store.
+                    // Created inside the try, so the microphone and the lease are released even if the thread cannot start.
+                    writer=SegmentWriter(store,sessionId).also {it.start()}
                     val buffer=ByteArray(8192)
                     while(running) {
                         val writeError=writer.error
@@ -169,15 +197,18 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
                 } catch(e:Exception) {if(!discarded)failure=describe(e)}
                 finally {
                     running=false
+                    if(discarded)writer?.abandon()   // before the lease is released: a cancelled take writes nothing more
                     runCatching {capture.stop()};capture.release();recorder=null;RecordingLease.release(owner)
                 }
-                if(discarded) {writer.abandon();runCatching {writer.finish()};runCatching {store.delete(sessionId)};return@Thread}
+                val tail=writer
+                if(discarded) {tail?.abandon();runCatching {tail?.finish()};tail?.unsaved?.forEach {it.fill(0)};runCatching {store.delete(sessionId)};return@Thread}
                 try {
                     // Wait for every queued segment before the status is written. A write that failed left its segment and the later ones in
                     // order in unsaved: store them now (the microphone is free), so nothing that was read is lost without a message.
-                    writer.finish()
-                    writer.error?.let {if(failure==null)failure=describe(it)}
-                    for(held in writer.unsaved) {store.append(sessionId,held);held.fill(0)}
+                    tail?.finish()
+                    tail?.error?.let {if(failure==null)failure=describe(it)}
+                    // The plain text of a segment that could not be stored is wiped whether or not the retry works.
+                    try {for(held in tail?.unsaved.orEmpty())store.append(sessionId,held)} finally {tail?.unsaved?.forEach {it.fill(0)}}
                     flush()
                     val completed=store.modify(sessionId) {it.copy(status=if(failure==null)"saved" else "interrupted",message=if(limitHit)MeetingLimits.LIMIT_MESSAGE else failure.orEmpty())}
                     if(completed.frames==0L) {store.delete(sessionId);Problems.discardPrivateCache(store.root,retain);onError(failure ?: "No audio was captured")}
