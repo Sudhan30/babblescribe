@@ -11,6 +11,15 @@ import java.io.File
  * Robolectric builds a new application for every test, and its startup thread calls `VoiceRecordingStore.get`, which writes the field under the
  * companion lock. A reflective write takes no lock, so that thread can overwrite the test's store a moment after the test installed it, and the test
  * then runs against the real, empty store. `VoiceRecordingStore.createForTest` and `resetForTest` take the lock, so the test's write always wins.
+ *
+ * What the scan covers, line by line: a class literal of the store (other than its method list), `forName` with the store's name, `getDeclaredField("instance")`
+ * on anything but an allow listed singleton, a line that holds the string "instance" together with `declaredFields`, `companionObject`, `memberProperties` or
+ * `declaredMemberProperties` (a name filter, or Kotlin reflection reached through an instance), and `getDeclaredField(...)` whose argument is not one plain
+ * string or one plain identifier (a name built at run time, such as `"inst" + "ance"`).
+ *
+ * What it does NOT cover, because a line scan cannot see it: the name and the reflective call on different lines, a field name passed to a helper that
+ * forwards it (`field(target, name)` in `MainDispatcherRule` is such a helper, read only, and the scan accepts a plain identifier argument), and a name
+ * assembled in one place and looked up in another. Review catches those; the scan is a guard against the common forms, not a proof.
  */
 class StoreSingletonScanTest {
     /** Singletons a test may still set by reflection on a field named `instance`: the application's start up threads never create them. */
@@ -31,7 +40,13 @@ class StoreSingletonScanTest {
         val instance = Regex("""getDeclaredField\(\s*"instance"\s*\)""").find(line)
         val receiver = instance?.let { line.substring(0, it.range.first).trimEnd() }.orEmpty()
         val byInstance = instance != null && ALLOWED_INSTANCE_RECEIVERS.none { receiver.endsWith("$it::class.java.") }
-        if (reflective || byName || byInstance) "${i + 1}: ${line.trim()}" else null
+        val allowedLine = ALLOWED_INSTANCE_RECEIVERS.any { line.contains("$it::class") }
+        // The field listed rather than asked for by name (`declaredFields.first { it.name == "instance" }`), or found through Kotlin reflection
+        // (`companionObject`, `memberProperties`): the line holds the field's name as a string and one of those calls.
+        val byListing = Regex(""""instance"""").containsMatchIn(line) && Regex("""declaredFields|getDeclaredFields|companionObject|memberProperties|declaredMemberProperties""").containsMatchIn(line) && !allowedLine
+        // A field name built at run time (`"inst" + "ance"`, a template): the argument is neither one plain string nor one plain identifier.
+        val byBuiltName = Regex("""getDeclaredField\(\s*(?!"[^"$]*"\s*\)|[A-Za-z_]\w*\s*\))""").containsMatchIn(line) && !allowedLine
+        if (reflective || byName || byInstance || byListing || byBuiltName) "${i + 1}: ${line.trim()}" else null
     }
 
     @Test fun `no test file reflects on the recording store's class`() {
@@ -50,6 +65,14 @@ class StoreSingletonScanTest {
         assertEquals("through a local's class", 1, violations("""local::class.java.getDeclaredField( "instance" ).apply { isAccessible = true }""").size)
         assertEquals("a receiver on the line before", 1, violations("""    .getDeclaredField("instance")""").size)
         assertEquals("the allow listed meeting singleton", 0, violations("""val f = MeetingRuntime::class.java.getDeclaredField("instance").apply { isAccessible = true }""").size)
+        assertEquals("a name filter over declaredFields", 1, violations("""val f = store.javaClass.declaredFields.first { it.name == "instance" }""").size)
+        assertEquals("Kotlin reflection through the companion", 1, violations("""val c = store::class.companionObject!!.declaredMemberProperties.first { it.name == "instance" }""").size)
+        assertEquals("Kotlin reflection through the companion instance", 1, violations("""val c = store::class.companionObjectInstance; val f = "instance"""").size)
+        assertEquals("a field name built at run time", 1, violations("""val f = local::class.java.getDeclaredField("inst" + "ance")""").size)
+        assertEquals("a field name from a template", 1, violations("""val f = local::class.java.getDeclaredField("${'$'}{prefix}ance")""").size)
+        assertEquals("the allow listed meeting singleton listed by name", 0, violations("""val f = MeetingRuntime::class.java.declaredFields.first { it.name == "instance" }""").size)
+        assertEquals("another class's field list stays allowed", 0, violations("""val n = LocalReplyTimings::class.java.declaredFields.map { it.name }""").size)
+        assertEquals("a read only helper taking a plain identifier stays allowed", 0, violations("""target::class.java.getDeclaredField(name).apply { isAccessible = true }""").size)
         assertEquals("a method list is read only and stays allowed", 0, violations("assertTrue(VoiceRecordingStore::class.java.methods.none { it.name == \"staging\" })").size)
         assertEquals(0, violations("VoiceRecordingStore.createForTest(root, cipher)").size)
     }

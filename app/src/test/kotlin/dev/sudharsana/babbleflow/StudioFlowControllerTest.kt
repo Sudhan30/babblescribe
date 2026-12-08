@@ -383,7 +383,9 @@ class StudioFlowControllerTest {
         assertTrue("the job after READY is still alive and queued after close",job.isActive && !job.isCancelled && held.size==1)
         held.runAll();runCurrent()
         assertTrue("the job ran to its end and was never cancelled",job.isCompleted && !job.isCancelled)
-        assertTrue("the job's body ran: it scheduled the sync",work.getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().any {it.state==androidx.work.WorkInfo.State.ENQUEUED})
+        // Any state but CANCELLED: WorkManager runs on real executors here, so a met constraint could move the work on to RUNNING or SUCCEEDED, and
+        // the line above already showed no live work existed before the job ran.
+        assertTrue("the job's body ran: it scheduled the sync",work.getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().any {it.state!=androidx.work.WorkInfo.State.CANCELLED})
         assertTrue("the audio buffer is wiped",buffer.all {it==0.toByte()})
     }
     @Test fun closingTheSessionRightAfterReadyStillEndsTheWorkAfterReadyForAPrivateTake()=runTest(dispatcher) {

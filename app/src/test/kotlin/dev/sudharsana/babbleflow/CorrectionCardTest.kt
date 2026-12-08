@@ -183,10 +183,10 @@ class CorrectionCardTest {
      * Types [fixed] into the open note and taps Save; with [waitForSavedLine] it also waits for the saved line. Every Save flow in this class goes through
      * here, so a timeout always names the step and prints the field text and the Save state.
      *
-     * The cause of the timeouts seen in CI, where the Save tap produced no save, is NOT established. Waiting before the tap for the editor, the new text
-     * and an enabled Save has been seen NOT to prevent it: it happened again after all three were waited for, so a tap lost before it reached an enabled
-     * Save does not explain it, and the lost step is after the tap. The waits stay because a tap on a disabled control is dropped without a sound; the
-     * point of the step names is that the next occurrence says which wait gave up and what the screen held at that moment.
+     * The cause of the timeouts seen in CI, where the Save tap produced no save, is NOT established. The first helper waited for an enabled editor and an
+     * enabled Save before the tap, but never for the field to hold the new text, and the timeout happened again with it. So the lost step is probably
+     * after the tap. The waits stay because a tap on a disabled control is dropped without a sound; the point of the step names is that the next
+     * occurrence says which wait gave up and what the screen held at that moment.
      */
     private fun typeFixAndTapSave(fixed: String, waitForSavedLine: Boolean = false) {
         waitStep("the editor to be enabled") { compose.onAllNodes(hasTestTag("transcript-text") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
