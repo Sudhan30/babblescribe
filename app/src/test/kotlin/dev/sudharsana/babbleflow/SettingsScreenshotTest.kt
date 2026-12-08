@@ -305,7 +305,7 @@ class SettingsScreenshotTest {
         themed(dark) {
             androidx.compose.material3.Scaffold(
                 containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
-                topBar = { dev.sudharsana.babbleflow.ui.components.AppTopBar("Backup & restore", onBack = {}, backDescription = "Back to settings") },
+                topBar = { dev.sudharsana.babbleflow.ui.components.AppTopBar("Backup & restore", onBack = {}, backDescription = c.getString(R.string.routes_back_to, c.getString(R.string.routes_back_settings))) },
             ) { padding -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(padding)) { BackupScreen(c, controller) } }
         }
         return controller

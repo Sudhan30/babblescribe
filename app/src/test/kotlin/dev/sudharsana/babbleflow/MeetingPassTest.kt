@@ -577,6 +577,228 @@ class MeetingPassTest {
         assertEquals(MeetingStatus.FAILED, record.status); assertTrue(record.pending!!.maybeBilled); assertNotNull(record.pending!!.flow)
     }
 
+    // ---- the phone speech model loads once per pass ----
+
+    /** What a fake phone loader saw: model loads by the session, loads a part made on its own, and the wake lock of the session. */
+    private class PhoneLoads {
+        val sessionLoads = java.util.concurrent.atomic.AtomicInteger(); val ownLoads = java.util.concurrent.atomic.AtomicInteger()
+        val wake = FakeWake(); val decodes = java.util.concurrent.atomic.AtomicInteger()
+        /** True while the model of a session is in memory (loaded and not yet closed). */
+        val inMemory = java.util.concurrent.atomic.AtomicInteger()
+        val transcriber = object : SpeechTranscriber {
+            override fun close() { inMemory.decrementAndGet() }
+            override fun transcribeDetailed(samples: FloatArray, sampleRate: Int, wantTimes: Boolean, language: String, cancelled: () -> Boolean): LocalTranscriber.Recognition {
+                decodes.incrementAndGet()
+                return if (wantTimes) LocalTranscriber.Recognition("hello there", "en", listOf("\u2581hello", "\u2581there"), floatArrayOf(1.5f, 2.0f), floatArrayOf(0.4f, 0.4f))
+                else LocalTranscriber.Recognition("hello there", "en")
+            }
+        }
+    }
+
+    private fun phoneSpeech(loads: PhoneLoads, model: String = "phone-model"): RoutedMeetingSpeech {
+        val engine = PhoneEngine(app, model, { 1 }) { _, _, _ -> loads.ownLoads.incrementAndGet(); loads.inMemory.incrementAndGet(); loads.transcriber }
+        val route = StudioRoute(false, model, "p", steps = listOf(routeStep("This phone", engine, phone = true, model = model)), run = FlowRun(), cloudAllowed = true, languages = setOf("en"))
+        return RoutedMeetingSpeech(route) { m, l -> PhoneEngine.openSession(app, m, l, loads.wake) { _, _ -> loads.sessionLoads.incrementAndGet(); loads.inMemory.incrementAndGet(); loads.transcriber } }
+    }
+
+    private fun runPlain(r: MeetingPassRunner, id: String = "m1") = runBlocking { r.runPlain(id) }
+
+    @Test fun `a plain pass of five parts loads the phone model once and gives it back at the end`() {
+        meeting(seconds = 150)
+        val loads = PhoneLoads()
+        val result = runPlain(runner(emptyList(), phoneSpeech(loads)))
+        assertTrue(result is PassResult.Saved)
+        assertEquals("five parts were decoded", 5, loads.decodes.get())
+        assertEquals("one model load for the pass", 1, loads.sessionLoads.get()); assertEquals("no part loaded its own", 0, loads.ownLoads.get())
+        assertEquals(1, loads.wake.acquires); assertEquals("the model is given back with its wake lock", 1, loads.wake.releases)
+        assertEquals("nothing is left in memory", 0, loads.inMemory.get())
+    }
+
+    @Test fun `a words pass loads the phone model once, and it is given back before the result is returned`() {
+        meeting(seconds = 60)
+        val loads = PhoneLoads()
+        val result = run(runner(listOf(speaker(FixedTurns(twoTurns, 2))), phoneSpeech(loads)))
+        assertTrue(result is PassResult.Saved)
+        assertEquals(1, loads.sessionLoads.get()); assertEquals(0, loads.ownLoads.get())
+        assertTrue("every part asked the loaded model", loads.decodes.get() >= 2)
+        assertEquals(1, loads.wake.releases); assertEquals(0, loads.inMemory.get())
+    }
+
+    @Test fun `words that come back without times restart in turn mode on the same loaded model`() {
+        meeting(seconds = 60)
+        val loads = PhoneLoads()
+        // The model reports no tokens, so the words stage finds no times and the pass restarts in turn mode.
+        val untimed = object : SpeechTranscriber {
+            override fun close() { loads.inMemory.decrementAndGet() }
+            override fun transcribeDetailed(samples: FloatArray, sampleRate: Int, wantTimes: Boolean, language: String, cancelled: () -> Boolean) = LocalTranscriber.Recognition("hello there", "en")
+        }
+        val engine = PhoneEngine(app, "phone-model", { 1 }) { _, _, _ -> loads.ownLoads.incrementAndGet(); untimed }
+        val route = StudioRoute(false, "phone-model", "p", steps = listOf(routeStep("This phone", engine, phone = true, model = "phone-model")), run = FlowRun(), cloudAllowed = true, languages = setOf("en"))
+        val speech = RoutedMeetingSpeech(route) { m, l -> PhoneEngine.openSession(app, m, l, loads.wake) { _, _ -> loads.sessionLoads.incrementAndGet(); loads.inMemory.incrementAndGet(); untimed } }
+        val result = run(runner(listOf(speaker(FixedTurns(twoTurns, 2))), speech)) as PassResult.Saved
+        assertEquals(PassMode.PHONE_TURNS, result.mode)
+        assertEquals("the restart did not load again", 1, loads.sessionLoads.get()); assertEquals(0, loads.ownLoads.get())
+        assertEquals(1, loads.wake.releases)
+    }
+
+    /** Records what happens in order: the speech flow's close, and the speaker step's call. */
+    private class OrderSpeech(val events: MutableList<String>, private val inner: MeetingSpeech) : MeetingSpeech by inner {
+        override fun close() { events += "speech.close"; inner.close() }
+    }
+    private class OrderTurns(val events: MutableList<String>, private val turns: List<SpeakerTurn>) : SpeakerEngine {
+        override val caps = SpeakerCaps(EngineNetwork.NONE, 28_800, null, allInOne = false)
+        override suspend fun label(audio: MeetingAudio, speakers: Int?, deadline: StepDeadline): SpeakerOutcome { events += "speaker"; return SpeakerOutcome.Turns(turns, 2) }
+    }
+
+    @Test fun `the speech flow is closed before the speaker step starts and again when the pass ends`() {
+        meeting(seconds = 60)
+        val events = mutableListOf<String>()
+        val speech = OrderSpeech(events, ScriptedSpeech(listOf(phoneInfo)) { _, c, _, _ -> wordsFor(c, "x") })
+        assertTrue(run(runner(listOf(speaker(OrderTurns(events, twoTurns))), speech)) is PassResult.Saved)
+        assertEquals(listOf("speech.close", "speaker", "speech.close"), events)
+    }
+
+    @Test fun `a phone model that is already loaded is let go before the speaker model loads`() {
+        meeting(seconds = 60)
+        val loads = PhoneLoads(); val speech = phoneSpeech(loads)
+        // A part that ran before the speaker step (a resumed pass, or any caller that warmed the flow) leaves the model loaded.
+        runBlocking { speech.part(ByteArray(32_000) { if (it % 2 == 0) 0 else 8 }, 0, true, Subset.TIMED) }
+        assertEquals(1, loads.inMemory.get())
+        var inMemoryAtSpeaker = -1
+        val engine = object : SpeakerEngine {
+            override val caps = SpeakerCaps(EngineNetwork.NONE, 28_800, null, allInOne = false)
+            override suspend fun label(audio: MeetingAudio, speakers: Int?, deadline: StepDeadline): SpeakerOutcome { inMemoryAtSpeaker = loads.inMemory.get(); return SpeakerOutcome.Turns(twoTurns, 2) }
+        }
+        assertTrue(run(runner(listOf(speaker(engine)), speech)) is PassResult.Saved)
+        assertEquals("the speech model was not in memory when the speaker step ran", 0, inMemoryAtSpeaker)
+        assertEquals("the parts then loaded it again, once", 2, loads.sessionLoads.get())
+    }
+
+    @Test fun `the phone model is given back after a failed part`() {
+        meeting(seconds = 150)
+        val loads = PhoneLoads(); val real = phoneSpeech(loads); var n = 0
+        val failing = object : MeetingSpeech by real {
+            override suspend fun part(pcm: ByteArray, chunk: Int, wantTimes: Boolean, subset: Subset): PartResult =
+                if (n++ == 2) PartResult.Failed(FailureKind.SERVER_ERROR, Delivery.NOT_SENT, "The model stopped.") else real.part(pcm, chunk, wantTimes, subset)
+        }
+        val result = runPlain(runner(emptyList(), failing))
+        assertTrue(result is PassResult.Failed)
+        assertEquals(2, loads.decodes.get()); assertEquals(1, loads.sessionLoads.get())
+        assertEquals(1, loads.wake.releases); assertEquals(0, loads.inMemory.get())
+    }
+
+    @Test fun `the phone model is given back after a cancel, and a part that throws`() {
+        for (cancel in listOf(true, false)) {
+            meeting("m-$cancel", seconds = 150)
+            val loads = PhoneLoads(); val real = phoneSpeech(loads); var n = 0
+            val stopped = object : MeetingSpeech by real {
+                override suspend fun part(pcm: ByteArray, chunk: Int, wantTimes: Boolean, subset: Subset): PartResult {
+                    if (n++ == 2) { if (cancel) throw CancellationException("stop") else throw IllegalStateException("boom") }
+                    return real.part(pcm, chunk, wantTimes, subset)
+                }
+            }
+            val outcome = try { runPlain(runner(emptyList(), stopped), "m-$cancel") } catch (_: CancellationException) { null }
+            assertEquals(cancel, outcome == null)
+            assertEquals("cancel=$cancel", 1, loads.sessionLoads.get())
+            assertEquals("cancel=$cancel", 1, loads.wake.releases); assertEquals("cancel=$cancel", 0, loads.inMemory.get())
+        }
+    }
+
+    @Test fun `a part that starts at a different phone model never reuses the held session`() {
+        val events = mutableListOf<String>(); val sessionLoads = mutableMapOf<String, Int>(); val ownLoads = mutableMapOf<String, Int>()
+        fun engine(model: String, works: Boolean) = PhoneEngine(app, model, { 1 }) { m, _, _ -> if (works) { ownLoads[m] = (ownLoads[m] ?: 0) + 1; LoadsTranscriber } else null }
+        val steps = listOf(routeStep("Phone a", engine("model-a", false), phone = true, model = "model-a"), routeStep("Phone b", engine("model-b", true), phone = true, model = "model-b"))
+        val route = StudioRoute(false, "m", "p", steps = steps, run = FlowRun(), cloudAllowed = true, languages = setOf("en"))
+        val speech = RoutedMeetingSpeech(route) { m, l ->
+            events += "open $m $l"
+            val wake = object : WakeLockPort { override fun acquire() {}; override fun release() { events += "close $m" } }
+            PhoneEngine.openSession(app, m, l, wake) { _, _ -> sessionLoads[m] = (sessionLoads[m] ?: 0) + 1; if (m == "model-b") LoadsTranscriber else null }
+        }
+        val pcm = ByteArray(32_000) { if (it % 2 == 0) 0 else 8 }
+        // Part 0 starts at the first step, whose model cannot load: the second step answers with a model of its own.
+        repeat(3) { assertTrue(runBlocking { speech.part(pcm, it, false, Subset.ALL) } is PartResult.Text) }
+        assertEquals(listOf("open model-a en", "close model-a", "open model-b en"), events)
+        assertEquals("the second step's model loaded once for the session, and once on its own for the part that fell back", 1, sessionLoads["model-b"])
+        assertEquals(1, ownLoads["model-b"])
+        speech.close(); speech.close()
+        assertEquals("closing twice gives it back once", listOf("open model-a en", "close model-a", "open model-b en", "close model-b"), events)
+    }
+
+    /** A flow of one phone step whose sessions are recorded, so a test can reach the held session's holder. */
+    private fun phoneSpeechWithSessions(loads: PhoneLoads, sessions: MutableList<PhoneEngine.Session>): RoutedMeetingSpeech {
+        val engine = PhoneEngine(app, "phone-model", { 1 }) { _, _, _ -> loads.ownLoads.incrementAndGet(); loads.inMemory.incrementAndGet(); loads.transcriber }
+        val route = StudioRoute(false, "phone-model", "p", steps = listOf(routeStep("This phone", engine, phone = true, model = "phone-model")), run = FlowRun(), cloudAllowed = true, languages = setOf("en"))
+        return RoutedMeetingSpeech(route) { m, l ->
+            PhoneEngine.openSession(app, m, l, loads.wake) { _, _ -> loads.sessionLoads.incrementAndGet(); loads.inMemory.incrementAndGet(); loads.transcriber }?.also { sessions += it }
+        }
+    }
+
+    @Test fun `a held session whose holder already ended is opened again, once, and the parts after it load nothing of their own`() {
+        val loads = PhoneLoads(); val sessions = mutableListOf<PhoneEngine.Session>(); val speech = phoneSpeechWithSessions(loads, sessions)
+        val pcm = ByteArray(32_000) { if (it % 2 == 0) 0 else 8 }
+        assertTrue(runBlocking { speech.part(pcm, 0, false, Subset.ALL) } is PartResult.Text)
+        // Whatever ends the holder (a request whose key does not match closes it), the next part must not keep asking a dead holder.
+        sessions.single().recognizer.closeNow()
+        assertEquals(0, loads.inMemory.get())
+        repeat(2) { assertTrue(runBlocking { speech.part(pcm, it + 1, false, Subset.ALL) } is PartResult.Text) }
+        assertEquals("one load for the first session and one for the reopened one", 2, loads.sessionLoads.get())
+        assertEquals("no part loaded a model of its own", 0, loads.ownLoads.get())
+        assertEquals(2, sessions.size); assertEquals("the dead session was given back with its lock", 1, loads.wake.releases)
+        speech.close()
+        assertEquals(0, loads.inMemory.get()); assertEquals(loads.wake.acquires, loads.wake.releases)
+    }
+
+    @Test fun `a personal dictionary that changes during a pass costs one own load, then the model is held again`() {
+        val loads = PhoneLoads(); val sessions = mutableListOf<PhoneEngine.Session>(); val speech = phoneSpeechWithSessions(loads, sessions)
+        val pcm = ByteArray(32_000) { if (it % 2 == 0) 0 else 8 }
+        assertTrue(runBlocking { speech.part(pcm, 0, false, Subset.ALL) } is PartResult.Text)
+        app.appPrefs().edit().putString(Dictionary.PREF_KEY, "Kubernetes").commit()
+        // This part meets the mismatch: the held model is closed and the part loads its own for this one part.
+        assertTrue(runBlocking { speech.part(pcm, 1, false, Subset.ALL) } is PartResult.Text)
+        assertEquals(1, loads.ownLoads.get()); assertEquals("the mismatch closed the held model", 0, loads.inMemory.get())
+        repeat(3) { assertTrue(runBlocking { speech.part(pcm, it + 2, false, Subset.ALL) } is PartResult.Text) }
+        assertEquals("a second session was opened for the new dictionary", 2, loads.sessionLoads.get())
+        assertEquals("the parts after the mismatch loaded nothing of their own", 1, loads.ownLoads.get())
+        speech.close()
+        assertEquals(0, loads.inMemory.get()); assertEquals(loads.wake.acquires, loads.wake.releases)
+    }
+
+    @Test fun `a held session that is still loaded is closed before a different phone model opens`() {
+        val events = mutableListOf<String>()
+        val steps = listOf("model-a", "model-b").map { m -> routeStep("Phone $m", PhoneEngine(app, m, { 1 }) { _, _, _ -> LoadsTranscriber }, phone = true, model = m) }
+        val route = StudioRoute(false, "m", "p", steps = steps, run = FlowRun(), cloudAllowed = true, languages = setOf("en"))
+        val speech = RoutedMeetingSpeech(route) { m, l ->
+            events += "open $m $l"
+            PhoneEngine.openSession(app, m, l, object : WakeLockPort { override fun acquire() {}; override fun release() { events += "close $m" } }) { _, _ -> LoadsTranscriber }
+        }
+        val pcm = ByteArray(32_000) { if (it % 2 == 0) 0 else 8 }
+        assertTrue(runBlocking { speech.part(pcm, 0, false, Subset.ALL) } is PartResult.Text)
+        assertTrue(runBlocking { speech.part(pcm, 1, false, Subset.ALL) } is PartResult.Text)
+        assertEquals("the same model is reused", listOf("open model-a en"), events)
+        // The user was shown only the second step (the flow rule changed what a part may use): the next part starts at a model of its own.
+        speech.restrictTo(setOf(PassModeChoice.keyName(speech.steps[1])))
+        assertTrue(runBlocking { speech.part(pcm, 2, false, Subset.ALL) } is PartResult.Text)
+        assertEquals(listOf("open model-a en", "close model-a", "open model-b en"), events)
+        speech.close()
+        assertEquals(listOf("open model-a en", "close model-a", "open model-b en", "close model-b"), events)
+    }
+
+    private object LoadsTranscriber : SpeechTranscriber {
+        override fun close() {}
+        override fun transcribeDetailed(samples: FloatArray, sampleRate: Int, wantTimes: Boolean, language: String, cancelled: () -> Boolean) = LocalTranscriber.Recognition("hello there", "en")
+    }
+
+    @Test fun `a flow with no phone step opens no session`() {
+        var opened = 0
+        val route = StudioRoute(false, "m", "p", steps = listOf(routeStep("Server", object : SpeechEngine {
+            override val caps = EngineCaps(null, null, true, true, null, EngineNetwork.PRIVATE, wordTimes = true)
+            override suspend fun transcribe(req: SpeechRequest, deadline: StepDeadline) = SpeechOutcome.Text("hi", "en", words = listOf(TimedWord("hi", 0, 400)))
+        })), run = FlowRun(), cloudAllowed = true, languages = setOf("en"))
+        val speech = RoutedMeetingSpeech(route) { _, _ -> opened++; null }
+        assertTrue(runBlocking { speech.part(ByteArray(32_000) { if (it % 2 == 0) 0 else 8 }, 0, true, Subset.TIMED) } is PartResult.Text)
+        assertEquals(0, opened)
+    }
+
     // ---- insights and truncation helpers ----
 
     @Test fun `insights ignore a meeting note`() {

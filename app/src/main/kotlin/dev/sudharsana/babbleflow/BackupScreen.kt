@@ -35,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import dev.sudharsana.babbleflow.ui.components.DialogText
 import dev.sudharsana.babbleflow.ui.components.CardBody
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
@@ -103,7 +105,7 @@ import java.time.format.DateTimeFormatter
     SettingsColumn {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
             Text(
-                stringResource(R.string.l10n_bk_headline),
+                stringResource(R.string.l10n_bk_headline), Modifier.semantics { heading() },
                 style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
