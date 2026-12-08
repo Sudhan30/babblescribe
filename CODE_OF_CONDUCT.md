@@ -61,7 +61,7 @@ representative at an online or offline event.
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement through GitHub
 private vulnerability reporting on this repository (the **Security** tab, then
-**Report a vulnerability**), or by opening a private security advisory. Mark the report as a Code of Conduct matter. Email is not used for conduct or security reports. The private report form is the one way to send them.
+**Report a vulnerability**), or by opening a private security advisory. Mark the report as a Code of Conduct matter. Email is not used for conduct or security reports; they go through the private report form.
 
 All complaints will be reviewed and investigated promptly and fairly.
 
