@@ -93,7 +93,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -135,8 +134,23 @@ internal fun studioHeadline(c: Context, state: StudioState, microphone: Boolean)
     StudioPhase.ERROR -> R.string.studio_head_error
 })
 
-/** What a screen reader says for [studioHeadline]: the phase without a step counter. */
+/** What a screen reader announces when [studioHeadline] changes: the phase without a step counter. */
 internal fun studioAnnouncement(c: Context, state: StudioState, microphone: Boolean): String = studioHeadline(c, state.copy(chunk = 0, section = 0), microphone)
+
+/**
+ * The Recorder headline. Two things a screen reader does with it, kept apart:
+ * * Touching it reads the visible words in full, step counter included ("Transcribing 2 of 5"). The text is not a live region, so a tick of the counter says nothing by itself.
+ * * Starting, pausing or failing is announced once, politely, by the box around it: a live region whose description is the phase alone ([studioAnnouncement]).
+ *
+ * The box is not a second stop when swiping: it has a child, does not merge its children, so the reader lands on the text and not on the box.
+ */
+@Composable
+internal fun StudioHeadline(state: StudioState, microphone: Boolean, modifier: Modifier = Modifier) {
+    val context = localizedContext()
+    Box(modifier.testTag("studio-headline").semantics { liveRegion = LiveRegionMode.Polite; contentDescription = studioAnnouncement(context, state, microphone) }) {
+        Text(studioHeadline(context, state, microphone), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
 
 private fun resultLabel(c: Context, outcome: String): String = c.getString(when (outcome) {
     "cleaned" -> R.string.l10n_dr_st_polished_text
@@ -221,12 +235,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     NotesPage(lifts = true) {
       RecorderPanes(landscape, left = {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-            val headlineContext = localizedContext()
-            // Starting, pausing or failing changes this line; a screen reader says so without a second look at the screen.
-            // The reader hears the phase, never the step counter, so a long take is not read out step by step.
-            Box(Modifier.testTag("studio-headline").semantics { liveRegion = LiveRegionMode.Polite; contentDescription = studioAnnouncement(headlineContext, state, microphone) }) {
-                Text(studioHeadline(headlineContext, state, microphone), Modifier.semantics { hideFromAccessibility() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-            }
+            StudioHeadline(state, microphone)
             StatusLine(listOf(StatusSegment(model.substringBefore(" ("), { navigate(if (local) "models" else "providers") })))
         }
 

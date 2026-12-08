@@ -274,10 +274,11 @@ internal fun homeState(
             val context = localizedContext()
             val current = ui.headline(context)
             // One node that stays put and changes in place, so the reader sees a change to a live region (a new Text per line would not raise one).
-            // The fading lines are hidden from the reader; it hears the phase, never the step counter.
+            // The box announces the phase alone (no step counter), once per change. The visible line is plain text the reader reads in full when touched, counter included.
+            // A line fading out is hidden from the reader so only the current line is ever read.
             Box(Modifier.testTag("home-headline").semantics { liveRegion = LiveRegionMode.Polite; contentDescription = ui.announcement(context) }) {
                 Crossfade(current, animationSpec = tween(180), label = "recording-headline") { headline ->
-                    Text(headline, Modifier.semantics { hideFromAccessibility() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text(headline, if (headline == current) Modifier else Modifier.semantics { hideFromAccessibility() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
             FlowRow(
