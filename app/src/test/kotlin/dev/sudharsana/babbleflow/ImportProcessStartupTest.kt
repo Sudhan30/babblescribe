@@ -19,12 +19,12 @@ class ImportProcessStartupTest {
     private fun start(name: String): Pair<BabbleFlowApplication, File> {
         val base = RuntimeEnvironment.getApplication()
         // Robolectric already started the real application: its startup sweep runs on a thread and would delete the folder made below. Let it end first.
-        (base as? BabbleFlowApplication)?.newestStampThread?.join(10_000)
+        awaitStartupStamp(base)
         val app = AppIn(name)
         Application::class.java.getDeclaredMethod("attach", Context::class.java).apply { isAccessible = true }.invoke(app, base)
         val private = File(base.cacheDir, "private-voice-live").apply { mkdirs(); File(this, "x").writeText("y") }
         app.onCreate()
-        app.newestStampThread?.join(5_000)
+        awaitStartupWork(app)
         return app to private
     }
 

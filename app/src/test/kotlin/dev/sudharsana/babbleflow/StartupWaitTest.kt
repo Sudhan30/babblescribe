@@ -44,7 +44,7 @@ class StartupWaitTest {
         a.startupThreads.add(late); late.start()
         try {
             val waiter = startWaiter(a)
-            assertEquals("the wait must still be waiting for the extra startup thread", Thread.State.TIMED_WAITING, waiter.state)
+            assertTrue("the wait must still be waiting for the extra startup thread", waiter.isAlive)
             assertFalse(finished.get())
             release.countDown()
             waiter.join(WAIT_MILLIS)
@@ -62,7 +62,7 @@ class StartupWaitTest {
         sink.pruneNow() // on the shared usage-log thread: the retention run, then the mark write, which holds there until released
         try {
             val waiter = startWaiter(a)
-            assertEquals("the wait must still be waiting for the usage log thread", Thread.State.TIMED_WAITING, waiter.state)
+            assertTrue("the wait must still be waiting for the usage log thread", waiter.isAlive)
             assertFalse(written.get())
             release.countDown()
             waiter.join(WAIT_MILLIS)

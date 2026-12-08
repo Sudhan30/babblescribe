@@ -14,7 +14,13 @@ import android.content.Context
  * puzzle. The name stays `awaitStartupStamp` so every test that already calls it is covered.
  */
 internal fun awaitStartupStamp(c: Context) {
-    val app = c.applicationContext as? BabbleFlowApplication ?: return
+    val app = c.applicationContext as? BabbleFlowApplication
+        ?: error("awaitStartupStamp needs the BabbleFlowApplication, got ${c.applicationContext.javaClass.name}")
+    awaitStartupWork(app)
+}
+
+/** The join, check and drain loop of [awaitStartupStamp], for an application a test built and started by hand (it has threads of its own). */
+internal fun awaitStartupWork(app: BabbleFlowApplication) {
     for (thread in app.startupThreads.toList()) {
         thread.join(WAIT_MILLIS)
         check(!thread.isAlive) { "a startup thread was still running after $WAIT_MILLIS ms:\n${thread.stackTrace.joinToString("\n") { "    at $it" }}" }
