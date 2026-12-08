@@ -24,6 +24,8 @@ class UxNotificationsTest {
     private val notes get() = shadowOf(app.getSystemService(NotificationManager::class.java))
 
     private fun screenOf(n: Notification): String? = shadowOf(n.contentIntent).savedIntent.getStringExtra("screen")
+    /** The route the app opens when the notification is tapped: the extra goes through MainActivity's own resolution. */
+    private fun routeOf(n: Notification): String = Routes.resolve(requestedScreen("home", shadowOf(n.contentIntent).savedIntent))
 
     @org.junit.After fun restoreRationale() { MicPermissionActivity.rationale = { it.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) } }
 
@@ -32,13 +34,18 @@ class UxNotificationsTest {
         assertEquals(Routes.MODELS, intent.getStringExtra("screen"))
         assertTrue(Routes.isKnown(intent.getStringExtra("screen")))
         assertEquals(Routes.MODELS, requestedScreen("home", intent))
+        // What the app does with the tap: Models itself, with Settings under it, not the Speech step.
+        assertEquals(Routes.MODELS, Routes.resolve(requestedScreen("home", intent)))
+        assertEquals(listOf(Routes.SETTINGS), Routes.parents(Routes.MODELS))
     }
 
     @Test fun `the polishing model notices have a tap target that opens Models`() {
         val model = LocalPolishModels.GEMMA_4_E4B
         assertEquals(Routes.MODELS, screenOf(LocalPolishNotices.ongoing(app)))
+        assertEquals(Routes.MODELS, routeOf(LocalPolishNotices.ongoing(app)))
         LocalPolishNotices.finished(app, model, DownloadState.Done)
         assertEquals(Routes.MODELS, screenOf(notes.allNotifications.single()))
+        assertEquals(Routes.MODELS, routeOf(notes.allNotifications.single()))
     }
 
     @Test fun `a download service timeout says it paused and a tap opens Models`() {
@@ -48,6 +55,7 @@ class UxNotificationsTest {
         val n = notes.allNotifications.single()
         assertEquals(app.getString(R.string.model_download_paused_text), n.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(Routes.MODELS, screenOf(n))
+        assertEquals(Routes.MODELS, routeOf(n))
     }
 
     @Test fun `a polishing download service timeout says it paused and a tap opens Models`() {
@@ -56,6 +64,7 @@ class UxNotificationsTest {
         assertTrue(shadowOf(service).isStoppedBySelf)
         val n = notes.allNotifications.single { it.extras.getString(Notification.EXTRA_TEXT) == app.getString(R.string.model_download_paused_text) }
         assertEquals(Routes.MODELS, screenOf(n))
+        assertEquals(Routes.MODELS, routeOf(n))
     }
 
     @Test fun `a meeting pass timeout says it paused with no meeting text and a tap opens the meeting`() {
@@ -148,6 +157,7 @@ class UxNotificationsTest {
         val n = notes.allNotifications.single()
         assertEquals(app.getString(R.string.model_download_paused_text), n.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(Routes.MODELS, screenOf(n))
+        assertEquals(Routes.MODELS, routeOf(n))
     }
     @Test @Config(sdk = [34, 35]) fun `a system stop of the polishing job posts one paused notice and no stopped notice`() {
         val model = LocalPolishModels.GEMMA_4_E4B
@@ -159,6 +169,7 @@ class UxNotificationsTest {
         val n = notes.allNotifications.single()
         assertEquals(app.getString(R.string.model_download_paused_text), n.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(Routes.MODELS, screenOf(n))
+        assertEquals(Routes.MODELS, routeOf(n))
         assertNotEquals(app.getString(R.string.phone_model_notice_stopped), n.extras.getString(Notification.EXTRA_TEXT))
         LocalPolishDownloads.abandonQueued()
     }
