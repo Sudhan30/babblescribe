@@ -406,6 +406,7 @@ class PhoneOnlyGateTest : PolishStylesFixture() {
     @Test fun `downloading the recommended model changes no saved setting, and while on any installed phone model is used without saving`() {
         speechConnection()
         SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w"))))
+        awaitStartupStamp(c)
         val before = c.appPrefs().all.toMap()
         val savedFlow = SpeechFlows.load(c)
         startRecommendedDownload(c)
