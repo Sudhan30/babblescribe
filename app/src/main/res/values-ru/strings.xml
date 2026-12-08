@@ -269,6 +269,8 @@
     <string name="vk_mic_needed">BabbleScribe нужен микрофон</string>
     <string name="vk_allow_mic">Разрешить микрофон</string>
     <string name="vk_open_app">Открыть BabbleScribe</string>
+    <string name="vk_error_generic">Что-то пошло не так</string>
+    <string name="vk_nothing_to_insert">Нечего вставлять</string>
     <string name="vk_busy_overlay">Плавающий микрофон записывает</string>
     <string name="vk_busy_studio">Идёт запись в BabbleScribe</string>
     <string name="vk_busy_processing">Завершается другая диктовка…</string>
