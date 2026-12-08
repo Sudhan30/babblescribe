@@ -18,7 +18,7 @@ permissions:
 # The ./gradlew --stop before each save is safe only on these ephemeral GitHub hosted runners (one job, one machine). Remove it if a job ever runs on a shared
 # or self hosted runner, where it would kill other jobs' daemons (the repo forbids --stop everywhere else, see AGENTS.md).
 # The four Android jobs restore a warm cache with a per job prefix fallback, except release-gates, which has no fallback so it stays the cold dependency check.
-# The Gradle build cache is off (no org.gradle.caching), so ~/.gradle/caches holds no build outputs. actions/cache cannot exclude files inside a cached directory.
+# The Gradle build cache is off (no org.gradle.caching), so ~/.gradle/caches holds no task outputs, but it does hold compiled build scripts and dependency transforms produced on main. actions/cache cannot exclude files inside a cached directory.
 # Bump the v1 in the cache keys to force a fresh cache, and also when the set of Android SDK levels the tests ask Robolectric for changes (per test @Config sdk values are not part of the key).
 # Failure artifacts hold test and lint reports only; the workflow has no secrets to leak.
 concurrency:
