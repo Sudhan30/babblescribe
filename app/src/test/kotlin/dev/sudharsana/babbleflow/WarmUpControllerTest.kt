@@ -66,7 +66,7 @@ class WarmUpControllerTest {
         meetingStore:(()->MeetingStore?)?=null)=
         main.own(StudioController(c,history,{mic},speechProcessor,{route},{true},cleaner,
             recognizerLoader=loader,lowMemory={false},warmUpSender=sender,memoryFacts={memory},warmSkip={skip}))
-    private fun TestScope.awaitSent(n:Int) {repeat(500) {runCurrent();if(sent.size>=n)return;Thread.sleep(10)};fail("warm-up not sent: ${sent.size}")}
+    private fun TestScope.awaitSent(n:Int) {awaitTrue("$n warm-up(s) sent",seen={"sent ${sent.toList()}"}) {runCurrent();sent.size>=n}}
     private fun TestScope.assertNoneSent() {Thread.sleep(200);runCurrent();Thread.sleep(50);runCurrent();assertTrue("a warm-up was sent: $sent",sent.isEmpty())}
 
     @Test fun `a take whose first polishing step is This phone sends one warm-up for that model`()=runTest(dispatcher) {
@@ -141,7 +141,7 @@ class WarmUpControllerTest {
         val started=CountDownLatch(1);var cancelled=false
         val hang:suspend (String,String,()->Boolean)->Unit={_,_,_->started.countDown();try {awaitCancellation()} catch(e:CancellationException) {cancelled=true;throw e}}
         val a=controller(route(phoneStep),sender=hang);a.start()
-        repeat(500) {runCurrent();if(started.count==0L)return@repeat;Thread.sleep(10)}
+        awaitTrue("the warm-up started",seen={"started.count=${started.count}"}) {runCurrent();started.count==0L}
         assertEquals(0L,started.count);a.cancel();runCurrent();assertTrue("the warm-up was cancelled with the take",cancelled);a.close()
         val b=controller(route(phoneStep),sender={id,_,_->sent+=id;error("engine failed")});b.start();awaitSent(1);runCurrent()
         assertEquals(StudioPhase.RECORDING,b.state.value.phase);assertNull(b.state.value.failure);b.close()
@@ -157,7 +157,7 @@ class WarmUpControllerTest {
             override fun conditions()=LocalPolishPlan.Conditions(0,80,false,false,false)
         }
         val mic=Mic();val ctl=controller(route(phoneStep),mic,sender={id,style,wanted->LocalPolishWarmup.send(runner,id,style,wanted)})
-        ctl.start();repeat(500) {runCurrent();if(checking.count==0L)return@repeat;Thread.sleep(10)}
+        ctl.start();awaitTrue("the readiness check started",seen={"checking.count=${checking.count}"}) {runCurrent();checking.count==0L}
         assertEquals(0L,checking.count);ctl.stop();mic.finish(CapturedAudio(TestPcm.speech1s()))
         gate.complete(Unit);Thread.sleep(200);runCurrent();Thread.sleep(50);runCurrent()
         assertEquals("nothing was sent after Stop",0,polished.get());ctl.close()
@@ -167,9 +167,9 @@ class WarmUpControllerTest {
         val started=CountDownLatch(1);var cancelled=false
         val hang:suspend (String,String,()->Boolean)->Unit={_,_,_->started.countDown();try {awaitCancellation()} catch(e:CancellationException) {cancelled=true;throw e}}
         val mic=Mic();val ctl=controller(route(phoneStep),mic,speechProcessor=StudioSpeechProcessor {_,_->error("speech failed")},sender=hang)
-        ctl.start();repeat(500) {runCurrent();if(started.count==0L)return@repeat;Thread.sleep(10)}
+        ctl.start();awaitTrue("the warm-up started",seen={"started.count=${started.count}"}) {runCurrent();started.count==0L}
         assertEquals(0L,started.count);ctl.stop();mic.finish(CapturedAudio(TestPcm.speech1s()))
-        repeat(500) {runCurrent();if(ctl.state.value.phase==StudioPhase.ERROR)return@repeat;Thread.sleep(10)}
+        awaitTrue("the take to end in ERROR",seen={"${ctl.state.value.phase} ${ctl.state.value.message}"}) {runCurrent();ctl.state.value.phase==StudioPhase.ERROR}
         runCurrent();assertEquals(StudioPhase.ERROR,ctl.state.value.phase)
         assertTrue("polishing will not run, so the warm-up was cancelled",cancelled);ctl.close()
     }

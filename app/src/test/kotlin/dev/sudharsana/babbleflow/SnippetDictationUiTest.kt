@@ -44,7 +44,7 @@ class SnippetDictationUiTest {
             snippets={SnippetIndex.build(listOf(link),"snippet")})
     }
     private fun idleUntil(what:String,test:()->Boolean) {
-        try {compose.waitUntil(10_000) {shadowOf(android.os.Looper.getMainLooper()).idle();test()}} catch(t:Throwable) {fail("$what; phase ${studio.state.value.phase}: ${studio.state.value.message}")}
+        try {compose.waitUntilIdling {test()}} catch(t:Throwable) {fail("$what; phase ${studio.state.value.phase}: ${studio.state.value.message}")}
     }
 
     @Test fun `Studio says a snippet was used and Show as spoken saves the spoken words as an edit`() {

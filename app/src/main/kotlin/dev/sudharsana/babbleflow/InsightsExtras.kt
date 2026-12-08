@@ -306,7 +306,7 @@ private fun dayLabel(date: LocalDate): String = date.format(DateTimeFormatter.of
                         ) {
                             Text(
                                 date.dayOfMonth.toString(), style = MaterialTheme.typography.labelSmall.tabular(),
-                                fontWeight = if (picked == date) FontWeight.Bold else null,
+                                fontWeight = if (picked == date) FontWeight.SemiBold else null,
                                 color = if (bucket.upcoming) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .5f) else heatTextColor(band),
                             )
                         }

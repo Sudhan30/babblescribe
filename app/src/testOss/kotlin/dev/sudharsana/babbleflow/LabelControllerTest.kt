@@ -60,7 +60,6 @@ class LabelControllerTest {
         (1..3).forEach {i->repo.save(TranscriptEntry(text=(1..20).joinToString(" ") {"zz${i}zz$it"},createdAt=1000L*i),repo.policy())}
         return repo.entries()
     }
-    private fun waitUntil(ms:Long=10_000,block:()->Boolean) {val end=System.currentTimeMillis()+ms;while(!block() && System.currentTimeMillis()<end)Thread.sleep(20)}
 
     @Test fun `Forget waits for the run to stop so nothing is written after the wipe`()=runBlocking {
         val entries=noteList()
@@ -76,7 +75,7 @@ class LabelControllerTest {
         LabelRunController.start(app,entries)
         assertTrue(arrived.await(10,TimeUnit.SECONDS))
         repo.clear()
-        waitUntil {!LabelRunController.running()}
+        awaitTrue("the run to stop",seen={LabelRunController.state.value}) {!LabelRunController.running()}
         assertFalse(LabelRunController.running());Thread.sleep(500)
         assertEquals(1,bodies.size);assertTrue(labels.all().isEmpty())
     }
@@ -85,7 +84,7 @@ class LabelControllerTest {
         val entries=noteList()
         repo.delete(entries.first {it.text.startsWith("zz1zz")}.id)
         LabelRunController.start(app,repo.entries())
-        waitUntil {LabelRunController.state.value.phase==RunPhase.DONE}
+        awaitTrue("the run to be DONE",seen={LabelRunController.state.value}) {LabelRunController.state.value.phase==RunPhase.DONE}
         assertEquals(RunPhase.DONE,LabelRunController.state.value.phase)
         assertTrue(bodies.toString(),bodies.none {it.contains("zz1zz")});assertEquals(LabelRunController.state.value.toString(),2,labels.all().size)
     }
