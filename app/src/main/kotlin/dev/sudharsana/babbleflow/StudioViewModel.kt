@@ -141,7 +141,7 @@ class StudioController(
     private val languageRoute:(String,FlowRun?)->StudioRoute = {language,run->StudioRoute.capture(context,language=language,run=run)},
     /** The route for a Transcribe again run that has no chosen speech route, captured for one language of the pair. */
     private val languageOverrideRoute:(RouteOverride,String)->StudioRoute = {override,language->StudioRoute.capture(context,override,language=language)},
-    /** Where the bookkeeping after READY runs (never the main thread). Tests pass a held one, to act between READY and that work. */
+    /** Where the recording's "complete" mark is written (before READY) and the rest of the bookkeeping runs (after READY); never the main thread. Tests pass a held one, to act at either point. */
     private val bookkeeping:kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val sessionScope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
@@ -161,23 +161,6 @@ class StudioController(
     }
     val state:StateFlow<StudioState> get()=mutable
     @Volatile private var generation=0L
-    /**
-     * The newest pass over each recording (a first take, a recover, a Transcribe again) that has written a status of its own. A pass takes ownership only
-     * in the same store lock as a status write that succeeded (see [writeStatus]), so a pass that ends before it wrote anything (a Transcribe again that
-     * could not keep the earlier version) leaves the older pass owning the recording. A cancel or a failure does write a status, so it takes ownership.
-     * A pass's own bookkeeping marks its recording complete only while it still owns it, checked under the same lock, so an older pass can never
-     * overwrite what a newer one wrote.
-     */
-    private val newestPass=java.util.concurrent.ConcurrentHashMap<String,Long>()
-    private val passSerial=java.util.concurrent.atomic.AtomicLong()
-    /** The pass number of the take the controller holds now (null for a throwaway take or none); a cancel writes its status under it. */
-    @Volatile private var currentPass:Long?=null
-    /** Makes [pass] the pass that owns recording [id], unless a newer one does. Call it only under the store lock, after a write that succeeded. */
-    private fun claim(id:String,pass:Long?) {pass?.let {n->newestPass.merge(id,n) {a,b->maxOf(a,b)}}}
-    /** Writes a status change to a recording and, under the same store lock and only once that write succeeded, makes [pass] the pass that owns it. */
-    private fun writeStatus(store:VoiceRecordingStore,id:String,pass:Long?,change:(VoiceRecording)->VoiceRecording) {
-        synchronized(store) {store.modify(id,change);claim(id,pass)}
-    }
     private var active=AtomicBoolean(false)
     private var source:StudioAudioSource?=null
     private var processing:Job?=null
@@ -392,8 +375,6 @@ class StudioController(
         mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,durationMs=pcm.durationMs,message=context.getString(R.string.l10n_fin_a_turning),retry=false,failure=null,flowNotice=null,stage=StudioStage.TRANSCRIBING,cleanupRetry=false,
             chunk=0,chunks=pcm.recording?.let {r->((r.durationMs+29_999)/30_000).toInt().coerceAtLeast(1)} ?: 1,section=0,sections=0,loadingLanguage=loading)}
         val permit=active
-        val pass=pcm.recording?.takeIf {!pcm.temporary}?.let {r->passSerial.incrementAndGet()}
-        currentPass=pass
         ownsNote=false;rerunMessage=null
         var polishRan=false
         // On this phone only is read live when a chunk is sent. If the first step that can run the take is no longer This phone (or another model),
@@ -413,11 +394,11 @@ class StudioController(
                             val pages=runCatching {pcm.store.joinedPages(pcm.recording.id)}.getOrElse {throw VersionKeepException(it)}
                             history.keepBeforeRerun(id,pages,policy ?: history.policy()) {permit.get()}
                         }
-                        synchronized(pcm.store) {pcm.store.restartPass(pcm.recording.id);claim(pcm.recording.id,pass)}
+                        pcm.store.restartPass(pcm.recording.id)
                     }
                     rerunBefore=before?.text
                     rerunVersionIds=if(rerunSession && before!=null)history.versionsOf(id).map {it.id}.toSet() else emptySet()
-                    if(pcm.recording!=null && pcm.store!=null)writeStatus(pcm.store,pcm.recording.id,pass) {it.copy(status="transcribing",cleanupOutcome="none")}
+                    if(pcm.recording!=null && pcm.store!=null)pcm.store.modify(pcm.recording.id) {it.copy(status="transcribing",cleanupOutcome="none")}
                     val original=StringBuilder();val final=StringBuilder();var language:String?=null
                     var recognition=0L;var cleanup=0L;var previous="";var warning:String?=pcm.recording?.message?.takeIf {it.isNotBlank()}
                     val record=pcm.recording;val store=pcm.store
@@ -486,6 +467,17 @@ class StudioController(
                     else if(history.entry(id)?.activeVersionId in rerunVersionIds)RERUN_SWITCHED_MESSAGE else RERUN_SAVED_MESSAGE
                 } else null
                 if(ticket!=generation || !permit.get())return@launch
+                // The recording is marked complete BEFORE READY is published, so nothing (the recording service ending, Android ending the process of
+                // a take made in the background) can see a finished take that is still "transcribing". The write runs off the main thread and is waited for.
+                // It is the ownership check too: under the store lock it writes only while this take is still the live one (the ticket and permit),
+                // and a cancel or a newer start changes them before it writes its own status, so a late write never overwrites a newer status.
+                // A Notes refresh that reconciled this take in the meantime (it was no longer held, still "transcribing") wrote "stopped": that heals too.
+                // A failure is swallowed on purpose: the text is saved, so READY still shows, and it can never reach the catch that marks the take failed.
+                val markComplete=pcm.recording!=null && pcm.store!=null && !pcm.temporary
+                if(markComplete)withContext(bookkeeping) {runCatching {pcm.store!!.modifyIf(pcm.recording!!.id) {r->
+                    if(ticket==generation && permit.get())r.copy(status="complete",message=if(r.message==RecordingMessages.TRANSCRIPTION_STOPPED)NO_MESSAGE else r.message) else null}}}
+                // A cancel that arrived during the write ends the take as a cancel does.
+                if(ticket!=generation || !permit.get())return@launch
                 // A one off choice must not change the "Back on X" notice that normal takes compare against.
                 val notice=if(rerunSession)null else FlowNotice.decide(selected.run,selected.steps.firstOrNull()?.let {FlowNotice.nameOf(it)},context.appPrefs())
                 // A private take shows its notice but never writes where audio went. Otherwise a shown notice is remembered by noticeShown.
@@ -501,13 +493,10 @@ class StudioController(
                         it.privateResult->if(it.ephemeral)context.getString(R.string.l10n_fin_a_private_field) else context.getString(R.string.l10n_fin_a_private_session)
                         else->context.getString(R.string.l10n_fin_a_not_saved)},retry=false,cleanupRetry=cleanupNeedsRetry(text.cleanupOutcome),copyPending=it.quickCapture && text.text.isNotBlank())}
                 if(!rerunSession && mutable.value.source!="meeting")runCatching {flavorReviewPrompt().dictationFinished(context,text.text.isNotBlank(),mutable.value.privateResult)}
-                // The take is finished and shown. What follows is bookkeeping: it runs in its own job off the main thread, so this job still ends
-                // at READY (failIfStuck must not see it end later, after a newer step of the same take began). The job is not cancelled with the
+                // The take is finished, marked complete and shown. What follows is bookkeeping: it runs in its own job off the main thread, so this job
+                // still ends at READY (failIfStuck must not see it end later, after a newer step of the same take began). The job is not cancelled with the
                 // session, because it ends with the audio wipe, and a failure in it can never reach the catch below.
-                // Whether the recording is marked complete is decided here, on the main thread, where the ticket and permit were just checked: a cancel,
-                // close or new start between now and the job must not lose a finished take's "complete" mark (the recording would later show as stopped).
-                val markComplete=pcm.recording!=null && pcm.store!=null && !pcm.temporary
-                sessionScope.launch(bookkeeping+kotlinx.coroutines.NonCancellable) {runCatching {finishTakeBookkeeping(markComplete,pass,pcm)}}
+                sessionScope.launch(bookkeeping+kotlinx.coroutines.NonCancellable) {runCatching {finishTakeBookkeeping(markComplete,pcm)}}
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(_:VersionKeepException) {
                 // Nothing was changed, so the recording, its manifest and the note stay exactly as they were.
@@ -516,7 +505,7 @@ class StudioController(
             catch(failure:Exception) {if(ticket==generation) {
                 cancelWarmUp()
                 if(pcm.recording!=null && pcm.store!=null && !pcm.temporary) {
-                    runCatching {writeStatus(pcm.store,pcm.recording.id,pass) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_FAILED_KEPT)};VoiceSyncWorker.schedule(context)}
+                    runCatching {pcm.store.modify(pcm.recording.id) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_FAILED_KEPT)};VoiceSyncWorker.schedule(context)}
                 }
                 val spoke=failure as? SpeechFailed
                 val shown=if(spoke?.kind==FailureKind.NO_LANGUAGE_MODEL)noLanguageModelMessage(selected) else Problems.speech(spoke?.kind,(failure as? UserFacing)?.message)
@@ -528,26 +517,20 @@ class StudioController(
         failIfStuck(processing,ticket)
     }
     /**
-     * The work after READY. It touches only this take's own recording and audio, never the screen state, so an older take cannot change a newer one.
-     * Each step is separate: one that throws does not stop the next, and the audio in memory is always wiped. Failures are swallowed on purpose: the
-     * text was produced and saved, and the app has no per take diagnostics code for this, so nothing (no exception text, no dictated text) is shown or logged.
+     * The work after READY (the "complete" mark was written before it). It touches only this take's own recording and audio, never the screen state, so an
+     * older take cannot change a newer one. Each step is separate: one that throws does not stop the next, and the audio in memory is always wiped. Failures
+     * are swallowed on purpose: the text was produced and saved, and the app has no per take diagnostics code for this, so nothing (no exception text, no
+     * dictated text) is shown or logged.
      *
      * A private take's stored audio is deleted here. If that fails twice, the audio is not lost track of: [audio] still holds the take, so the next
      * [resetAudio] (a new take, cancel, discard, recover or close) calls [CapturedAudio.dispose], which deletes the whole throwaway recording; and
      * [PrivateTakeRoots.sweepStale] at the next app start deletes the whole private-voice cache folder. Its AES key lives only in this process, so
      * until then the leftover is ciphertext nobody can read.
      */
-    private fun finishTakeBookkeeping(markComplete:Boolean,pass:Long?,pcm:CapturedAudio) {
+    private fun finishTakeBookkeeping(scheduleSync:Boolean,pcm:CapturedAudio) {
         val record=pcm.recording;val store=pcm.store
         try {
-            if(markComplete && record!=null && store!=null) {
-                // Under the store lock, and only while this is still the newest pass over the recording: a recover or Transcribe again that has written a status since
-                // owns the status now ("transcribing"), and an older pass must not write "complete" over it.
-                // A Notes refresh that reconciled this take in the meantime (it was no longer held, still "transcribing") wrote "stopped": that heals too.
-                runCatching {store.modifyIf(record.id) {r->if(newestPass[record.id]==pass)r.copy(status="complete",message=if(r.message==RecordingMessages.TRANSCRIPTION_STOPPED)NO_MESSAGE else r.message) else null}}
-                pass?.let {newestPass.remove(record.id,it)}
-                runCatching {VoiceSyncWorker.schedule(context)}
-            }
+            if(scheduleSync)runCatching {VoiceSyncWorker.schedule(context)}
         } finally {
             pcm.pcm.fill(0)
             if(pcm.temporary && record!=null && store!=null) {
@@ -854,7 +837,7 @@ class StudioController(
             if(ownsNote)history.discardPending(id)
             val captured=audio
             if(captured?.recording!=null && captured.store!=null && !captured.temporary)runCatching {
-                writeStatus(captured.store,captured.recording.id,currentPass) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_STOPPED_KEPT)}
+                captured.store.modify(captured.recording.id) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_STOPPED_KEPT)}
                 VoiceSyncWorker.schedule(context)
             }
         }

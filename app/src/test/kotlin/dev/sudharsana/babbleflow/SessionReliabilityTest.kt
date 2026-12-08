@@ -55,8 +55,7 @@ class SessionReliabilityTest {
     }
     @After fun cleanup() {controllers.forEach {it.close()};runtimeField.set(null,null);storeField.set(null,null)}
     private fun controller(mics:Mics,speech:StudioSpeechProcessor=StudioSpeechProcessor {_,_->StudioText("Hello there")}):StudioController =
-        // The bookkeeping after READY (marking the recording complete) runs on the unconfined dispatcher, so it has already run when READY shows: no waiting.
-        main.own(StudioController(app,repo,{mics.factory()},speech,{route},{true},bookkeeping=Dispatchers.Unconfined)).also {controllers+=it}
+        main.own(StudioController(app,repo,{mics.factory()},speech,{route},{true})).also {controllers+=it}
     private suspend fun settle(c:StudioController) {while(c.state.value.phase==StudioPhase.PROCESSING) {delay(10);yield()}}
 
     /** Each way the app can ask for a take: Recorder, Home CTA and bottom mic (quick take), floating mic, voice keyboard, guided practice. */

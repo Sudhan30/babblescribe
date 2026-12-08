@@ -40,45 +40,58 @@ class StudioFlowControllerTest {
         return CapturedAudio(recording=into.get(id).copy(status="saved"),store=into)
     }
     /**
-     * Notes every manifest write that marks a recording complete (the bookkeeping after READY) and whether it ran on the main thread; fails it when asked.
+     * Notes every manifest write that marks a recording complete (written before READY) and which thread ran it; fails it when asked.
      * Failing on the plaintext keeps the text parts and every earlier manifest write working, so only the write after the last part breaks.
      */
     private class ProbeCipher(private val inner:HistoryCipher,private val failComplete:Boolean):HistoryCipher {
         val completeAttempts=java.util.concurrent.CopyOnWriteArrayList<Boolean>()
         /** The name of the thread of each such write. */
         val completeThreads=java.util.concurrent.CopyOnWriteArrayList<String>()
-        /** While set, every manifest write that sets "transcribing" or "saved" fails (a disk that fills up under a newer pass). */
-        @Volatile var failStatusWrites=false
         override fun encrypt(bytes:ByteArray,aad:ByteArray):ByteArray {
             if(String(aad).endsWith(":manifest") && String(bytes).contains("\"status\":\"complete\"")) {
                 completeAttempts+=(android.os.Looper.getMainLooper().thread===Thread.currentThread())
                 completeThreads+=Thread.currentThread().name
                 if(failComplete)throw java.io.IOException("disk full")
             }
-            if(failStatusWrites && String(aad).endsWith(":manifest") && (String(bytes).contains("\"status\":\"transcribing\"") || String(bytes).contains("\"status\":\"saved\"")))
-                throw java.io.IOException("disk full")
             return inner.encrypt(bytes,aad)
         }
-        override fun decrypt(bytes:ByteArray,aad:ByteArray)=inner.decrypt(bytes,aad)
+        /** Runs once, on the next manifest read: a way to act while the "complete" write is running (the write reads the manifest first). */
+        @Volatile var onNextManifestRead:(()->Unit)?=null
+        override fun decrypt(bytes:ByteArray,aad:ByteArray):ByteArray {
+            if(String(aad).endsWith(":manifest")) {val hook=onNextManifestRead;onNextManifestRead=null;hook?.invoke()}
+            return inner.decrypt(bytes,aad)
+        }
     }
     private fun probeStore(failComplete:Boolean):Pair<VoiceRecordingStore,ProbeCipher> {
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
         val cipher=ProbeCipher(AesHistoryCipher {key},failComplete)
         return VoiceRecordingStore(File(c.cacheDir,"flow-${UUID.randomUUID()}"),cipher) to cipher
     }
-    /** Waits for the controller's own pass (the speech engine runs on another thread, like in [untilReady]) to reach [done]. Not used for the bookkeeping. */
-    private fun TestScope.until(what:String,done:()->Boolean) {
-        repeat(500) {runCurrent();if(done())return;Thread.sleep(10)}
-        fail("did not happen: $what")
-    }
     private fun nonZeroPcm()=ByteArray(32_000) {1}
-    /** A dispatcher that keeps the bookkeeping job until the test runs it, so the test can act between READY and that work. */
+    /**
+     * A dispatcher that keeps the work given to it until the test runs it, so the test can act between steps: the "complete" write before READY is the
+     * first item, the bookkeeping job after READY the next. [arrived] is released on every dispatch, so a wait wakes the moment work is queued.
+     */
     private class Held:CoroutineDispatcher() {
         private val queue=java.util.ArrayDeque<Runnable>()
+        val arrived=java.util.concurrent.Semaphore(0)
         val size get()=synchronized(queue) {queue.size}
-        override fun dispatch(context:kotlin.coroutines.CoroutineContext,block:Runnable) {synchronized(queue) {queue.add(block)}}
+        override fun dispatch(context:kotlin.coroutines.CoroutineContext,block:Runnable) {synchronized(queue) {queue.add(block)};arrived.release()}
         fun runNext() {synchronized(queue) {queue.poll()}?.run()}
         fun runAll() {while(size>0)runNext()}
+    }
+    /**
+     * Waits until [held] has [n] items queued. The speech engine runs on its own thread and its result comes back through the test's main dispatcher,
+     * so the test must keep pumping that dispatcher; the wait is on the dispatcher's signal and ends the moment work is queued, up to a generous limit.
+     */
+    private fun TestScope.untilQueued(held:Held,n:Int) {
+        val end=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(20)
+        while(held.size<n) {
+            runCurrent()
+            if(held.size>=n)return
+            if(System.nanoTime()>end)fail("the bookkeeping dispatcher never got $n items, it has ${held.size}")
+            held.arrived.tryAcquire(50,java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
     }
 
     private suspend fun settle(controller:StudioController) {
@@ -93,9 +106,10 @@ class StudioFlowControllerTest {
         @Synchronized override fun recordPrivate(usage:PrivateUsage) {privates+=usage}
     }
     /** The engine runs off the test dispatcher, so wait on the real clock until the take is done. */
-    private fun TestScope.untilReady(controller:StudioController) {
-        repeat(500) {runCurrent();if(controller.state.value.phase==StudioPhase.READY)return;Thread.sleep(10)}
-        fail("take did not finish: ${controller.state.value.phase} ${controller.state.value.message}")
+    private fun TestScope.untilReady(controller:StudioController)=untilPhase(controller,StudioPhase.READY)
+    private fun TestScope.untilPhase(controller:StudioController,phase:StudioPhase) {
+        repeat(500) {runCurrent();if(controller.state.value.phase==phase)return;Thread.sleep(10)}
+        fail("take did not reach $phase: ${controller.state.value.phase} ${controller.state.value.message}")
     }
     @Test fun recoverRefusesUnderPrivateSessionAndTouchesNothing()=runTest(dispatcher) {
         val probe=UsageProbe();val engine=FakeEngine {SpeechOutcome.Text("part",null)};val r=route(engine)
@@ -169,23 +183,77 @@ class StudioFlowControllerTest {
         assertEquals(Problems.speech(FailureKind.KEY_REJECTED,"Step 1: Server rejected the pairing token"),controller.state.value.message);assertEquals(FailureKind.KEY_REJECTED,controller.state.value.failure?.kind);assertTrue(controller.state.value.retry);controller.close()
     }
 
-    @Test fun aFailedWriteAfterReadyLeavesTheFinishedTakeFinished()=runTest(dispatcher) {
-        val (local,cipher)=probeStore(failComplete=true);val mic=Mic();val held=Held()
-        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
-        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=held))
-        val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer)}
-        controller.start();mic.done(captured);untilReady(controller)
-        assertEquals("the bookkeeping job is queued and has not run",1,held.size)
+    private fun controllerWith(local:VoiceRecordingStore,mic:Mic,bookkeeping:CoroutineDispatcher,engine:SpeechEngine=FakeEngine {SpeechOutcome.Text("hello there",null)}):StudioController {
+        val r=route(engine)
+        VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}.set(null,local)
+        return main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=bookkeeping))
+    }
+    /** Runs the held "complete" write and lets the take go on to READY; the bookkeeping job after READY is then the one item left in [held]. */
+    private fun TestScope.finishWriteAndShowReady(held:Held) {held.runNext();runCurrent()}
+
+    @Test fun theRecordingIsCompleteWhenReadyShowsOnTheNormalPath()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer)};val id=captured.recording!!.id
+        controller.start();mic.done(captured);untilQueued(held,1)
+        assertEquals("READY waits for the write",StudioPhase.PROCESSING,controller.state.value.phase)
+        assertEquals("transcribing",local.get(id).status)
+        finishWriteAndShowReady(held)
+        assertEquals(StudioPhase.READY,controller.state.value.phase)
+        assertEquals("complete is already written when READY shows","complete",local.get(id).status)
+        assertEquals("only the bookkeeping job after READY is left",1,held.size)
+        assertTrue("the audio buffer is still there until that job runs",buffer.any {it!=0.toByte()})
         held.runAll();runCurrent()
-        assertEquals("the manifest write was tried and failed",1,cipher.completeAttempts.size)
+        assertTrue("the audio buffer is wiped after READY",buffer.all {it==0.toByte()})
+        assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals("complete",local.get(id).status)
+        controller.close()
+    }
+    @Test fun theRecordingIsCompleteWhenReadyShowsOnTheRetryPath()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held();var fail=true
+        val controller=controllerWith(local,mic,held,FakeEngine {if(fail)failed(FailureKind.SERVER_ERROR,note="Transcription server returned HTTP 503") else SpeechOutcome.Text("hello there",null)})
+        val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer)};val id=captured.recording!!.id
+        controller.start();mic.done(captured)
+        // The failed pass writes no complete mark: nothing reaches the held dispatcher.
+        untilPhase(controller,StudioPhase.ERROR);assertEquals(0,held.size)
+        fail=false;controller.retry();untilQueued(held,1)
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase);assertEquals("transcribing",local.get(id).status)
+        finishWriteAndShowReady(held)
+        assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals("complete",local.get(id).status)
+        held.runAll();runCurrent()
+        assertTrue("the audio buffer is wiped after READY",buffer.all {it==0.toByte()})
+        controller.close()
+    }
+    @Test fun theRecordingIsCompleteWhenReadyShowsOnTheRecoverPath()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val record=take(1,local).recording!!
+        controller.recover(record);untilQueued(held,1)
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase);assertEquals("transcribing",local.get(record.id).status)
+        finishWriteAndShowReady(held)
+        assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals("complete",local.get(record.id).status)
+        assertNotNull(controller.state.value.entryId)
+        held.runAll();runCurrent()
+        assertEquals(StudioPhase.READY,controller.state.value.phase)
+        controller.close()
+    }
+    @Test fun aFailedCompleteWriteStillEndsReadyWithTheNoteAndTextIntact()=runTest(dispatcher) {
+        val (local,cipher)=probeStore(failComplete=true);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer)};val id=captured.recording!!.id
+        controller.start();mic.done(captured);untilQueued(held,1)
+        finishWriteAndShowReady(held)
+        assertEquals("the write was tried and failed",1,cipher.completeAttempts.size)
         val state=controller.state.value
         assertEquals(StudioPhase.READY,state.phase);assertNotNull(state.entryId);assertTrue(state.text!!.text.contains("hello there"))
         assertEquals("the saved note keeps the text",state.text!!.text,history.entries().single().text)
-        assertNotEquals(RecordingMessages.TRANSCRIPTION_FAILED_KEPT,local.get(captured.recording!!.id).message)
+        assertNotEquals("the failure did not reach the catch that marks the take failed",RecordingMessages.TRANSCRIPTION_FAILED_KEPT,local.get(id).message)
+        assertNotEquals("saved",local.get(id).status)
+        held.runAll();runCurrent()
+        assertEquals(StudioPhase.READY,controller.state.value.phase)
         assertTrue("the audio in memory is wiped although the write failed",buffer.all {it==0.toByte()})
         controller.close()
     }
-    @Test fun noStoreWriteAfterReadyRunsOnTheMainThread()=runTest(dispatcher) {
+    @Test fun noStoreWriteRunsOnTheMainThread()=runTest(dispatcher) {
         val (local,cipher)=probeStore(failComplete=false);val mic=Mic()
         // The bookkeeping gets a thread of the test's own. It runs jobs in order, so a task queued behind the job returns only once the job has ended: no polling.
         val worker=java.util.concurrent.Executors.newSingleThreadExecutor {task->Thread(task,"bookkeeping-test")}
@@ -202,16 +270,68 @@ class StudioFlowControllerTest {
             controller.close()
         } finally {worker.shutdownNow()}
     }
+    @Test fun aCancelDuringTheCompleteWriteDoesNotPublishReady()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=take(1,local);val id=captured.recording!!.id
+        controller.start();mic.done(captured);untilQueued(held,1)
+        controller.cancel()
+        held.runAll();runCurrent()
+        assertNotEquals(StudioPhase.READY,controller.state.value.phase)
+        assertEquals("the write saw the cancel and left the status to it","saved",local.get(id).status)
+        assertEquals(RecordingMessages.TRANSCRIPTION_STOPPED_KEPT,local.get(id).message)
+        assertEquals("no bookkeeping job follows a take that never became READY",0,held.size)
+        controller.close()
+    }
+    @Test fun aCancelWhileTheCompleteWriteIsRunningLeavesTheCancelsStatus()=runTest(dispatcher) {
+        val (local,cipher)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=take(1,local);val id=captured.recording!!.id
+        controller.start();mic.done(captured);untilQueued(held,1)
+        // The cancel arrives after the write started (it reads the manifest first) and before it decides: the write must then do nothing.
+        cipher.onNextManifestRead={controller.cancel()}
+        held.runNext();runCurrent()
+        assertNull("the hook ran",cipher.onNextManifestRead)
+        assertEquals("the cancel's status stands","saved",local.get(id).status)
+        assertEquals(RecordingMessages.TRANSCRIPTION_STOPPED_KEPT,local.get(id).message)
+        assertTrue("the write never reached the disk",cipher.completeAttempts.isEmpty())
+        assertNotEquals(StudioPhase.READY,controller.state.value.phase);assertEquals(0,held.size)
+        controller.close()
+    }
+    @Test fun aCancelAfterTheCompleteWriteButBeforeReadyDoesNotPublishReady()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=take(1,local);val id=captured.recording!!.id
+        controller.start();mic.done(captured);untilQueued(held,1)
+        held.runNext()
+        assertEquals("the write ran","complete",local.get(id).status)
+        controller.cancel();runCurrent()
+        assertNotEquals(StudioPhase.READY,controller.state.value.phase)
+        assertEquals("the cancel wrote its status after the write","saved",local.get(id).status)
+        assertEquals(0,held.size)
+        controller.close()
+    }
+    @Test fun aNotesRefreshThatCalledTheTakeStoppedIsHealedByTheCompleteWrite()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=take(1,local);val id=captured.recording!!.id
+        controller.start();mic.done(captured);untilQueued(held,1)
+        // The Notes list reconciles the take before the write runs: it was still "transcribing" and no live session held it, so it is shown as stopped.
+        local.modify(id) {it.copy(status="interrupted",message=RecordingMessages.TRANSCRIPTION_STOPPED)}
+        finishWriteAndShowReady(held)
+        val healed=local.get(id)
+        assertEquals("complete",healed.status);assertEquals("the stale 'stopped' sentence is gone",NO_MESSAGE,healed.message)
+        held.runAll();runCurrent()
+        controller.close()
+    }
     @Test fun aPrivateTakesAudioIsDeletedOffMainAfterReady()=runTest(dispatcher) {
         val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
-        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
-        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=held))
+        val controller=controllerWith(local,mic,held)
         val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer,temporary=true)}
         val folder=File(local.root,captured.recording!!.id)
         fun audioParts()=folder.listFiles().orEmpty().filter {it.name.startsWith("audio-")}
-        controller.privateSession(true);controller.start();mic.done(captured);untilReady(controller)
-        assertEquals("the bookkeeping job is queued and has not run",1,held.size)
-        // READY is shown and the delete has not run: it did not happen inline on the main thread.
+        controller.privateSession(true);controller.start();mic.done(captured);untilQueued(held,1)
+        // A private take has no recording to mark complete: READY shows with only the bookkeeping job queued.
         assertEquals(StudioPhase.READY,controller.state.value.phase)
         assertTrue("the audio is still there before the held job runs",audioParts().isNotEmpty())
         held.runAll()
@@ -221,14 +341,12 @@ class StudioFlowControllerTest {
     }
     @Test fun aFailedDiscardOfPrivateAudioStillEndsReadyAndIsCleanedUpLater()=runTest(dispatcher) {
         val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
-        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
-        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=held))
+        val controller=controllerWith(local,mic,held)
         val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer,temporary=true)}
         val folder=File(local.root,captured.recording!!.id)
         // A non empty folder named like an audio part cannot be deleted with File.delete, so discardAudio throws.
         val stuck=File(folder,"audio-99").apply {mkdirs();File(this,"x").writeText("x")}
-        controller.privateSession(true);controller.start();mic.done(captured);untilReady(controller)
-        assertEquals("the bookkeeping job is queued and has not run",1,held.size)
+        controller.privateSession(true);controller.start();mic.done(captured);untilQueued(held,1)
         held.runAll();runCurrent()
         assertTrue("the audio in memory is wiped",buffer.all {it==0.toByte()})
         assertEquals(StudioPhase.READY,controller.state.value.phase);assertTrue(controller.state.value.text!!.text.contains("hello there"))
@@ -236,85 +354,6 @@ class StudioFlowControllerTest {
         // The cleanup path: closing the take disposes it, which deletes the whole throwaway recording.
         controller.cancel()
         assertFalse("cancel deletes the whole private recording",folder.exists());assertFalse(local.exists(captured.recording!!.id))
-        controller.close()
-    }
-    @Test fun aCancelBetweenReadyAndTheBookkeepingStillMarksTheTakeComplete()=runTest(dispatcher) {
-        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
-        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
-        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=held))
-        val captured=take(1,local)
-        controller.start();mic.done(captured);untilReady(controller)
-        assertEquals("the bookkeeping job is queued and has not run",1,held.size)
-        assertEquals("transcribing",local.get(captured.recording!!.id).status)
-        controller.cancel();held.runAll()
-        assertEquals("a finished take is not left transcribing (Notes would show it stopped)","complete",local.get(captured.recording!!.id).status)
-        controller.close()
-    }
-    @Test fun aNotesRefreshThatCalledTheFinishedTakeStoppedIsHealedByTheBookkeeping()=runTest(dispatcher) {
-        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
-        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
-        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=held))
-        val captured=take(1,local);val id=captured.recording!!.id
-        controller.start();mic.done(captured);untilReady(controller)
-        assertEquals("the bookkeeping job is queued and has not run",1,held.size)
-        // The Notes list reconciles the take before the job runs: it was still "transcribing" and no live session held it, so it is shown as stopped.
-        local.modify(id) {it.copy(status="interrupted",message=RecordingMessages.TRANSCRIPTION_STOPPED)}
-        held.runAll()
-        val healed=local.get(id)
-        assertEquals("complete",healed.status);assertEquals("the stale 'stopped' sentence is gone",NO_MESSAGE,healed.message)
-        controller.close()
-    }
-    @Test fun anOlderPassCannotMarkCompleteOverANewerPass()=runTest(dispatcher) {
-        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
-        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
-        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=held))
-        VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}.set(null,local)
-        val captured=take(1,local);val record=captured.recording!!
-        controller.start();mic.done(captured);untilReady(controller)
-        assertEquals("the bookkeeping job is queued and has not run",1,held.size)
-        // A second pass over the same recording (a recover) ends before the first pass's bookkeeping runs.
-        controller.recover(local.get(record.id));until("the second bookkeeping is queued") {held.size==2}
-        held.runNext()
-        assertEquals("the older pass leaves the newer pass's status alone","transcribing",local.get(record.id).status)
-        held.runNext()
-        assertEquals("complete",local.get(record.id).status)
-        controller.close()
-    }
-    @Test fun aRerunThatCouldNotKeepTheEarlierVersionGivesTheRecordingBackToTheOlderPass()=runTest(dispatcher) {
-        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
-        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
-        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},overrideRoute={r},bookkeeping=held))
-        VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}.set(null,local)
-        val captured=take(1,local);val record=captured.recording!!
-        controller.start();mic.done(captured);untilReady(controller)
-        assertEquals("the bookkeeping job is queued and has not run",1,held.size)
-        val noteId=history.entries().single().id
-        assertEquals("transcribing",local.get(record.id).status)
-        // Transcribe again, while the first pass's bookkeeping is still queued. History is off now, so keeping the earlier version fails and nothing is touched.
-        c.appPrefs().edit().putBoolean("save_history",false).commit()
-        controller.recover(local.get(record.id),RouteOverride(null),noteId)
-        until("the rerun was refused") {controller.state.value.message==StudioController.RERUN_KEEP_MESSAGE}
-        assertEquals("the refused pass wrote nothing",1,held.size)
-        assertEquals("transcribing",local.get(record.id).status)
-        held.runAll()
-        assertEquals("the older pass still owns the recording, so the saved note is not shown as interrupted","complete",local.get(record.id).status)
-        controller.close()
-    }
-    @Test fun aNewerPassWhoseStatusWritesFailDoesNotTakeTheRecordingFromTheOlderPass()=runTest(dispatcher) {
-        val (local,cipher)=probeStore(failComplete=false);val mic=Mic();val held=Held()
-        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
-        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=held))
-        VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}.set(null,local)
-        val captured=take(1,local);val record=captured.recording!!
-        controller.start();mic.done(captured);untilReady(controller)
-        assertEquals("the bookkeeping job is queued and has not run",1,held.size)
-        // A recover starts while that job is queued, and neither of its status writes ("transcribing", then "saved") reaches the disk.
-        cipher.failStatusWrites=true
-        controller.recover(local.get(record.id));until("the recover failed") {controller.state.value.phase==StudioPhase.ERROR}
-        cipher.failStatusWrites=false
-        assertEquals("the recover wrote nothing",1,held.size)
-        held.runAll()
-        assertEquals("a pass that wrote no status leaves the recording to the older pass","complete",local.get(record.id).status)
         controller.close()
     }
 }
