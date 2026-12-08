@@ -97,6 +97,10 @@ class MeetingViewActionsUiTest {
 
     @Test fun `a recorded meeting offers the transcript without speakers and sends nothing until the confirm button`() {
         val id = seed(MeetingStatus.RECORDED, withPass = false)
+        // With the speaker pack installed a speaker step can run, so the speaker line and the plain line differ and the sheet must pick the plain one.
+        SpeakerPack.dir(compose.activity).let { dir -> dir.mkdirs(); SpeakerPack.FILES.forEach { f -> java.io.RandomAccessFile(java.io.File(dir, f.name), "rw").use { it.setLength(f.bytes) } } }
+        val profile = ProviderProfile("fixture", "My GPU", "speech", "transcription", "https://speech.example/v1", "whisper-large-v3", allowNoKey = true)
+        compose.activity.saveConnection(profile, ""); compose.activity.activateSpeech(profile)
         AppVisibility.visible(compose.activity, true)
         open(id)
         compose.onNodeWithTag("meeting-view-find").assertExists()
@@ -104,7 +108,10 @@ class MeetingViewActionsUiTest {
         compose.waitUntilIdling { compose.onAllNodesWithTag("confirm-line").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("confirm-sheet").assertExists()
         val line = compose.onNodeWithTag("confirm-line").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") { it.text }
-        assertTrue("the plain line is shown before anything is sent", line.isNotBlank())
+        val audioMs = VoiceRecordingStore.get(compose.activity).get(id).durationMs
+        val plan = MeetingPassPlanner.describe(compose.activity, audioMs, MeetingPassPlanner.languageOf(compose.activity, id))
+        assertNotEquals("the two lines differ here, so this test can tell them apart", plan.line, plan.plainLine)
+        assertEquals("the sheet shows the plain flow's own line before anything is sent", plan.plainLine, line)
         assertFalse("nothing runs before the confirm button", MeetingPassRuntime.state.value.running)
         assertNull("no pass is queued before the confirm button", shadowOf(compose.activity).nextStartedService)
         compose.onNodeWithTag("confirm-go").performClick()

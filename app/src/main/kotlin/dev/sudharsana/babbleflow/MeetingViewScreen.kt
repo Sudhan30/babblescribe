@@ -48,6 +48,7 @@ import dev.sudharsana.babbleflow.ui.components.AppSheet
 import dev.sudharsana.babbleflow.ui.components.PrimaryButton
 import dev.sudharsana.babbleflow.ui.components.SecondaryButton
 import dev.sudharsana.babbleflow.ui.components.TextAction
+import dev.sudharsana.babbleflow.ui.theme.BabbleScribe
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -260,7 +261,7 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
     }
     val view = data ?: run {
         // Until the first read lands there is nothing to show: a bar says the screen is working, where an empty page looks broken.
-        LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.s16).testTag("meeting-view-loading"))
+        LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.s16).testTag("meeting-view-loading"), color = MaterialTheme.colorScheme.primary, trackColor = BabbleScribe.colors.hairline)
         return
     }
     val mode = viewMode(view.record, view.recording, running)
