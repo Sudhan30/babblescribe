@@ -258,9 +258,7 @@ class MeetingPassServiceTest {
         service.send(Intent(app, MeetingPassService::class.java), 1)
         waitUntilIdle()
         val manager = app.getSystemService(android.app.NotificationManager::class.java)
-        // The pass reports "not running" just before the service thread posts its notice, so wait for the notice itself.
-        val end = System.currentTimeMillis() + 20_000
-        while (shadowOf(manager).getNotification("m1", MeetingPassService.RESULT_ID) == null && System.currentTimeMillis() < end) Thread.sleep(20)
+        // waitUntilIdle joined the whole service job, and the notice is posted inside it, so the notice is already there.
         val posted = shadowOf(manager).getNotification("m1", MeetingPassService.RESULT_ID)
         assertNotNull("the result is tagged with its meeting", posted)
         assertEquals(Routes.MEETING, shadowOf(posted.contentIntent).savedIntent.getStringExtra("screen"))

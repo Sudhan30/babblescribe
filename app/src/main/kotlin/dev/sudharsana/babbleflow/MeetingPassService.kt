@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import androidx.annotation.VisibleForTesting
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
@@ -125,7 +126,7 @@ internal object MeetingPassRuntime {
     internal fun resetForTest() { synchronized(this) { pending = null; job = null; mutable.value = PassUi(); abandoned.set(false); depsFactory = null; cancelRequested = false } }
     internal fun abandonedForTest() = abandoned.get()
     /** Test seam: the job the service attached, so a test can join the whole job tail (not only [PassUi.running], which turns false before the tail ends). Reads only. */
-    internal fun jobForTest(): Job? = synchronized(this) { job }
+    @VisibleForTesting internal fun jobForTest(): Job? = synchronized(this) { job }
 }
 
 /**
