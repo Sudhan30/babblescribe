@@ -42,15 +42,14 @@ class NoRawMessagesOnNoteScreensTest {
     private val cipher = AesHistoryCipher { key }
     private lateinit var repo: TranscriptRepository
     private lateinit var store: VoiceRecordingStore
-    private val storeField get() = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
 
     @Before fun setup() {
         app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
         repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "nr-h-${UUID.randomUUID()}.db"), cipher), null,
             NoteVersions(NoteVersionDatabase(app, "nr-v-${UUID.randomUUID()}.db"), cipher))
-        store = VoiceRecordingStore(File(app.cacheDir, "nr-${UUID.randomUUID()}"), cipher); storeField.set(null, store)
+        store = VoiceRecordingStore.createForTest(File(app.cacheDir, "nr-${UUID.randomUUID()}"), cipher)
     }
-    @After fun cleanup() { storeField.set(null, null); store.root.deleteRecursively() }
+    @After fun cleanup() { VoiceRecordingStore.resetForTest(); store.root.deleteRecursively() }
 
     private fun text(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
 

@@ -43,8 +43,6 @@ internal class AuditApp(
     private val dark: Boolean, private val scale: Float, private val populated: Boolean,
 ) {
     private val c get() = compose.activity
-    private val voiceField = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
-    private var previousVoice: Any? = null
     private var route by mutableStateOf(Routes.HOME)
     private var generation by mutableIntStateOf(0)
     private var shareSheet by mutableStateOf(false)
@@ -52,7 +50,7 @@ internal class AuditApp(
     /** The name of this configuration, for the output folder. */
     val name: String get() = "${if (dark) "dark" else "light"}-${c.resources.configuration.screenWidthDp}x${c.resources.configuration.screenHeightDp}-$scale-${if (populated) "populated" else "empty"}"
 
-    fun restore() { voiceField.set(null, previousVoice); UsageSinks.resetForTest(); BrowserPanel.resetForTest() }
+    fun restore() { VoiceRecordingStore.resetForTest(); UsageSinks.resetForTest(); BrowserPanel.resetForTest() }
 
     fun start() {
         // The editor shows Get a key only when a browser panel exists; Robolectric has none, so name one (nothing is ever opened).
@@ -65,9 +63,7 @@ internal class AuditApp(
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val cipher = AesHistoryCipher { key }
         val history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "audit-${UUID.randomUUID()}.db"), cipher))
-        previousVoice = voiceField.get(null)
-        val recordings = VoiceRecordingStore(File(c.cacheDir, "audit-recordings-${UUID.randomUUID()}"), cipher)
-        voiceField.set(null, recordings)
+        val recordings = VoiceRecordingStore.createForTest(File(c.cacheDir, "audit-recordings-${UUID.randomUUID()}"), cipher)
         if (populated) populate(history, recordings)
         // The font scale is the activity's real configuration (`@Config(fontScale = ...)` on the test), not a fake LocalDensity: a dialog or a sheet is its
         // own window with its own density, and a faked scale never reaches it (design finished look, Q7).
