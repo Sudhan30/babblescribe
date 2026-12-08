@@ -2,17 +2,9 @@
 <resources>
     <string name="app_name">BabbleScribe</string>
     <string name="accessibility_description">Плавающий микрофон BabbleScribe. Показывает микрофон поверх других приложений, пока открыта клавиатура, и вводит надиктованные слова в поле, где вы находились. Это не инструмент специальных возможностей. Пропускает поля, которые приложения помечают как пароли.</string>
-    <string name="language">Язык</string>
-    <string name="english">Английский</string>
-    <string name="french">Французский</string>
     <string name="cancel">Отмена</string>
 
-    <string name="checking">Проверка…</string>
 
-    <string name="about">О приложении</string>
-    <string name="version">Версия</string>
-    <string name="granted">Разрешено</string>
-    <string name="enabled">Включено</string>
     <string name="save">Сохранить</string>
     <string name="connection_key_cleared_note">Вы изменили адрес, поэтому сохранённый ключ удалён. Введите ключ для нового адреса.</string>
     <string name="server_save_and_use">Сохранить и использовать мой сервер GPU</string>
@@ -25,14 +17,8 @@
     <string name="insights_goal_that_week">%1$s за ту неделю</string>
     <string name="insights_goal_reached_that_week">На той неделе вы достигли недельной цели.</string>
     <string name="insights_goal_short_that_week">Та неделя закончилась в %1$s от вашей цели.</string>
-    <string name="transcription_languages">Предпочитаемые языки</string>
     <string name="delete">Удалить</string>
-    <string name="later">Позже</string>
 
-    <string name="setup">Настройка</string>
-    <string name="engine">Движок</string>
-    <string name="groq_api_key">Ключ API Groq</string>
-    <string name="github">GitHub</string>
     <string name="model_quality_best_value">★★★ Лучшее соотношение</string>
     <string name="model_quality_stars">★★★</string>
     <string name="model_quality_best">★★★★ Лучшее качество</string>
@@ -274,7 +260,6 @@
     <string name="vk_busy_overlay">Плавающий микрофон записывает</string>
     <string name="vk_busy_studio">Идёт запись в BabbleScribe</string>
     <string name="vk_busy_processing">Завершается другая диктовка…</string>
-    <string name="vk_stop">Стоп</string>
     <string name="vk_cd_start">Начать диктовку</string>
     <string name="vk_cd_stop">Остановить диктовку</string>
     <string name="vk_cd_discard">Отбросить запись</string>
@@ -426,12 +411,6 @@
     <string name="rerun_choose_hint">Выберите загруженную модель или модель речевого API для этого запуска.</string>
     <string name="rerun_current_hint">Для этого запуска используются сохранённые настройки речи.</string>
     <string name="rerun_model_title">Речевая модель</string>
-    <string name="google_backup_owner_validation">Сборка для проверки владельцем. Проверьте скорость обработки пароля до включения резервного копирования, затем проверьте вход, копирование и восстановление на телефоне. В обычных выпусках функция отключена.</string>
-    <string name="google_backup_check_speed">Проверить скорость обработки пароля</string>
-    <string name="google_backup_check_running">Проверка скорости…</string>
-    <string name="google_backup_check_passed">Проверка пройдена: %1$d мс.</string>
-    <string name="google_backup_check_slow">Проверка заняла %1$d мс, больше 3 секунд. Оставьте резервное копирование выключенным.</string>
-    <string name="google_backup_check_failed">Не удалось проверить скорость. Закройте другие приложения и повторите попытку.</string>
 
     <!-- On phone polishing (design onphone-polishing, PR 6) -->
     <string name="phone_this_phone">Этот телефон</string>
@@ -623,7 +602,6 @@
     <string name="meeting_charging_text">Ваша встреча готова для меток говорящих.</string>
     <string name="meeting_view_status_recorded">Сохранена на этом телефоне · %1$d мин</string>
     <string name="meeting_view_status_failed">Говорящие не определены</string>
-    <string name="meeting_view_status_interrupted">Запись остановилась раньше времени</string>
     <string name="meeting_view_title">Встреча</string>
     <string name="meeting_view_provider_unknown">Служба распознавания речи</string>
     <string name="meeting_view_gone">Этой встречи больше нет на этом телефоне.</string>
@@ -643,7 +621,6 @@
     <string name="meeting_view_plain">Расшифровка без говорящих</string>
     <string name="meeting_view_charged">Возможно, %1$s уже взял плату за эту встречу.</string>
     <string name="meeting_view_charged_cost">Возможно, %1$s уже взял плату за эту встречу (около %2$s).</string>
-    <string name="meeting_view_working">Определяем, кто говорил</string>
     <string name="history_no_match">Нет заметок, подходящих под ваш поиск.</string>
     <string name="notes_search_clear">Очистить поиск</string>
 
@@ -687,7 +664,6 @@
     <string name="diagnostics_saving">Сохранение…</string>
     <string name="problem_network">Не удалось связаться с сервером. Проверьте подключение и повторите попытку.</string>
     <string name="problem_unlock">Не удалось разблокировать. Проверьте ключ восстановления.</string>
-    <string name="notes_this_week_title">Эта неделя</string>
     <string name="home_week_title">Эта неделя</string>
     <string name="home_week_goal">Цель %1$s</string>
     <string name="home_week_open">Открыть недельный прогресс в разделе «Аналитика»</string>
@@ -1674,7 +1650,6 @@
     <string name="l10n_bk_note_frozen">Настройки в последней копии от %1$s: %2$s. Заметки актуальны.</string>
     <string name="l10n_bk_recordings">Записи</string>
     <string name="l10n_bk_recordings_count">Записи (%1$d · %2$s)</string>
-    <string name="l10n_bk_debug_only">Только в отладочной сборке: резервное копирование не попадёт в релизы, пока не будет готово восстановление.</string>
     <string name="l10n_bk_what_to_back_up">Что копировать</string>
     <string name="l10n_bk_notes">Заметки</string>
     <string name="l10n_bk_settings">Настройки</string>
