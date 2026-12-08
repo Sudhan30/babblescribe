@@ -269,6 +269,8 @@
     <string name="vk_mic_needed">BabbleScribe 需要使用麦克风</string>
     <string name="vk_allow_mic">允许使用麦克风</string>
     <string name="vk_open_app">打开 BabbleScribe</string>
+    <string name="vk_error_generic">出了点问题</string>
+    <string name="vk_nothing_to_insert">没有可插入的内容</string>
     <string name="vk_busy_overlay">悬浮麦克风正在录音</string>
     <string name="vk_busy_studio">正在 BabbleScribe 中录音</string>
     <string name="vk_busy_processing">正在完成另一次听写…</string>
