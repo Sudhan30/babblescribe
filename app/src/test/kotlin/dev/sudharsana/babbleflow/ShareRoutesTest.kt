@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -118,15 +119,19 @@ class ShareRoutesTest {
     }
 
     @Test fun `the phone model is loaded once for many pieces and given back on release`() {
-        var opened = 0; val wake = FakeWake()
-        val phone = PhoneSide(routeStep("This phone", FakeEngine(EngineNetwork.NONE), phone = true)) { opened++; fakeSession(wake) }
+        var opened = 0; val wake = FakeWake(); val sessions = mutableListOf<PhoneEngine.Session>()
+        val phone = PhoneSide(routeStep("This phone", FakeEngine(EngineNetwork.NONE), phone = true)) { opened++; fakeSession(wake).also { sessions += it } }
         val route = noCloud(null, phone)
         repeat(4) { piece(route, it) }
         assertEquals(1, opened); assertEquals(0, wake.releases)
-        route.releasePhone(); awaitReleases(wake, 1); assertEquals(1, wake.releases)
+        route.releasePhone(); awaitModelsGone(sessions); assertEquals(1, wake.releases)
         piece(route, 4); assertEquals("a piece after a pause loads it again", 2, opened)
-        route.close(); route.close(); awaitReleases(wake, 2); assertEquals("closing twice releases once", 2, wake.releases)
+        route.close(); route.close(); awaitModelsGone(sessions); assertEquals("closing twice releases once", 2, wake.releases)
     }
+
+    /** Every session's model is out of memory and its lock given back (the session's own signal), however long its load took on the shared thread. */
+    private fun awaitModelsGone(sessions: List<PhoneEngine.Session>) =
+        runBlocking { withTimeout(WAIT_MILLIS) { sessions.forEach { it.recognizer.awaitReleased() } } }
 
     // ---- StickyFlowRoute (Q6) ----------------------------------------------------------------------------------------------------------------------
 

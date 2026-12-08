@@ -317,4 +317,47 @@ class MeetingPassWakeLockTest {
         assertEquals("nothing is left in memory", 0, model.inMemory.get())
         assertFalse(PhoneEngine.Session.anyLate())
     }
+    @Test fun `a plain pass started right after a cancel waits for the late model before its first part`() {
+        // Pass one is cancelled while its phone model is still loading (the load is parked), exactly as above.
+        MeetingPassRuntime.depsFactory = { depsWith(realSpeech(), NotingTurns(model)) }
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {}))
+        val first = Robolectric.buildService(MeetingPassService::class.java).create()
+        first.get().onStartCommand(Intent(app, MeetingPassService::class.java), 0, 1)
+        jobs += MeetingPassRuntime.jobForTest()!!
+        dispatcher.runUntil("the pass waiting for its model to load") { model.opened.get() == 1 && model.started.await(20, TimeUnit.SECONDS) }
+        MeetingPassRuntime.cancel()
+        dispatcher.runUntil("the cancelled pass ending without waiting for the load") { jobs.last().isCompleted }
+        assertEquals("the model load is still parked", 1L, model.release.count)
+        assertTrue(PhoneEngine.Session.anyLate())
+
+        // The person starts "the transcript without speakers" at once. It has no speaker step, so nothing else waits for the late model.
+        var reachedWait = false; val partStarted = AtomicBoolean(false); val inMemoryAtPart = AtomicInteger(-1); val lateAtPart = AtomicBoolean(true)
+        MeetingPassRuntime.depsFactory = {
+            val real = realSpeech()
+            depsWith(object : MeetingSpeech by real {
+                override suspend fun awaitReleased() { reachedWait = true; real.awaitReleased() }
+                override suspend fun part(pcm: ByteArray, chunk: Int, wantTimes: Boolean, subset: Subset): PartResult {
+                    inMemoryAtPart.set(model.inMemory.get()); lateAtPart.set(PhoneEngine.Session.anyLate()); partStarted.set(true)
+                    return real.part(pcm, chunk, wantTimes, subset)
+                }
+            }, WakeTurns())
+        }
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 2), plain = true, visible = { true }, starter = {}))
+        val second = Robolectric.buildService(MeetingPassService::class.java).create()
+        second.get().onStartCommand(Intent(app, MeetingPassService::class.java), 0, 2)
+        jobs += MeetingPassRuntime.jobForTest()!!
+        dispatcher.runUntil("the plain pass reaching its wait, or its first part") { reachedWait || partStarted.get() }
+        assertFalse("the first part has not started: the late model is still loading", partStarted.get())
+        assertEquals("the plain pass opened no model yet", 1, model.opened.get())
+
+        // The load ends, the late model is closed by its own load, and only then does the first part start.
+        model.release.countDown()
+        dispatcher.runUntil("the first part") { partStarted.get() }
+        assertEquals("no speech model was in memory when the first part started", 0, inMemoryAtPart.get())
+        assertFalse("and none was loading", lateAtPart.get())
+        dispatcher.runUntil("the plain pass ending") { jobs.last().isCompleted }
+        assertTrue("the plain pass finished with a note", MeetingPassRuntime.state.value.result is PassResult.Saved)
+        assertEquals("no part loaded a model of its own", 0, model.own.get())
+        assertEquals("nothing is left in memory", 0, model.inMemory.get())
+    }
 }
