@@ -141,4 +141,23 @@ class VoiceKeyboardPolicyTest {
         assertEquals(50, RepeatSchedule.delayBefore(1))
         assertEquals(50, RepeatSchedule.delayBefore(30))
     }
+
+    @Test fun `the link to the app stays set while an error notice with no timeout shows`() {
+        val idle = StudioState(phase = StudioPhase.IDLE)
+        val error = LocalNotice(PillKind.ERROR, StatusId.LITERAL, "Could not reach your speech connection")
+        assertEquals(0L, error.holdMs)
+        val ui = KeyboardPanel.map(PanelInput(idle, null, FieldPolicy(), true, false, error))
+        assertEquals(PillKind.ERROR, ui.icon)
+        assertEquals("studio", ui.openApp)
+        assertFalse(ui.audioKept)
+        assertEquals("studio", KeyboardPanel.map(PanelInput(idle, null, FieldPolicy(), true, false, error.copy(audioKept = true))).openApp)
+        // The same state without the notice has no link.
+        assertNull(KeyboardPanel.map(PanelInput(idle, null, FieldPolicy(), true, false, null)).openApp)
+    }
+
+    @Test fun `the kept line is carried only by an error notice`() {
+        val idle = StudioState(phase = StudioPhase.IDLE)
+        assertTrue(KeyboardPanel.map(PanelInput(idle, null, FieldPolicy(), true, false, LocalNotice(PillKind.ERROR, StatusId.ERROR_GENERIC, audioKept = true))).audioKept)
+        assertFalse(KeyboardPanel.map(PanelInput(idle, null, FieldPolicy(), true, false, LocalNotice(PillKind.NOTICE, StatusId.KEPT, audioKept = true))).audioKept)
+    }
 }
