@@ -17,6 +17,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 import java.util.UUID
 import javax.crypto.KeyGenerator
@@ -162,12 +163,7 @@ class RecordingServiceTest {
         runtimeField.set(null,controller)
         controller.start(copyOnReady=true,source=source)
         done!!(CapturedAudio(TestPcm.speech1s()))
-        for(attempt in 0 until 200) {
-            idle()
-            if(controller.state.value.phase==StudioPhase.READY)break
-            Thread.sleep(25)
-        }
-        assertEquals(StudioPhase.READY,controller.state.value.phase)
+        waitFor(StudioPhase.READY)
         return controller.state.value.sessionId
     }
     private fun notified()=app.getSystemService(android.app.NotificationManager::class.java).activeNotifications.any {it.id==43}
@@ -197,7 +193,14 @@ class RecordingServiceTest {
         override fun cancel() {}
     }
     private val types=mutableListOf<Int>()
-    private fun lockHeld()=ShadowPowerManager.getLatestWakeLock()?.isHeld==true
+    /** The processing wake lock only: a meeting lock never counts. */
+    private fun lockHeld():Boolean {
+        val lock=ShadowPowerManager.getLatestWakeLock() ?: return false
+        return shadowOf(lock).tag=="babblescribe:processing" && lock.isHeld
+    }
+    /** The speech step for a test that must hold a take in PROCESSING with its audio in hand. Released by [releaseSpeech], and always at the end of the test. */
+    private val speechGate=java.util.concurrent.CountDownLatch(1)
+    private fun releaseSpeech() {speechGate.countDown()}
     /** A take that has been stopped and is PROCESSING, with no service yet. [speech] decides how it ends. */
     private fun processingTake(capture:Capture,speech:StudioSpeechProcessor=StudioSpeechProcessor {_,_->StudioText("Hello there")}) {
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
@@ -213,15 +216,19 @@ class RecordingServiceTest {
     private fun processingService():RecordingService {
         val running=Robolectric.buildService(RecordingService::class.java).create().get();service=running;idle();return running
     }
+    /**
+     * The one bounded wait of this file. The speech work runs on the real IO dispatcher inside the controller and has no test seam, so a take can only be
+     * seen to finish by letting the main looper run until the result is posted back to it. The wait ends at once when the phase is reached.
+     */
     private fun waitFor(phase:StudioPhase) {
         for(attempt in 0 until 200) {idle();if(controller.state.value.phase==phase)break;Thread.sleep(25)}
         assertEquals(phase,controller.state.value.phase)
     }
-    @After fun clearStarter() {RecordingService.foregroundStarter=null}
+    @After fun clearStarter() {RecordingService.foregroundStarter=null;releaseSpeech()}
     @Test fun `a service created while a take is processing promotes as data sync and holds a wake lock`() {
         processingTake(Capture());processingService()
         assertTrue("types $types",types.isNotEmpty() && types.all {it==ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC})
-        assertTrue(lockHeld());assertEquals("babblescribe:processing",shadowOf(ShadowPowerManager.getLatestWakeLock()!!).tag)
+        assertTrue(lockHeld())
     }
     @Test fun `the wake lock is released when the take becomes READY`() {
         val capture=Capture();processingTake(capture);processingService();assertTrue(lockHeld())
@@ -243,10 +250,14 @@ class RecordingServiceTest {
         running.onDestroy();service=null
         assertFalse(lockHeld())
     }
-    @Test fun `the wake lock has a time cap`() {
-        processingTake(Capture());processingService()
-        assertEquals(2L*60*60_000,ProcessingWakeLock.TIMEOUT_MS)
-        assertTrue(ProcessingWakeLock.TIMEOUT_MS>0)
+    @Test fun `the wake lock lets go on its own after its cap and a repeat start never extends it`() {
+        processingTake(Capture());val running=processingService();assertTrue(lockHeld())
+        // Most of the cap passes, a repeat start arrives (a Retry, say), then the cap passes: the lock must be gone, not renewed by the repeat start.
+        ShadowSystemClock.advanceBy(Duration.ofMillis(ProcessingWakeLock.TIMEOUT_MS-60_000))
+        assertTrue("still inside the cap",lockHeld())
+        running.onStartCommand(Intent(),0,2);assertTrue(lockHeld())
+        ShadowSystemClock.advanceBy(Duration.ofMillis(120_000))
+        assertFalse("the cap ran from the first acquire",lockHeld())
     }
     @Test fun `a second start on a running service promotes it again while processing and never when finished`() {
         val capture=Capture();processingTake(capture);val running=processingService()
@@ -269,6 +280,18 @@ class RecordingServiceTest {
         RecordingService.foregroundStarter={_,_,_,_->throw IllegalStateException("not allowed from the background")}
         running.onStartCommand(Intent(),0,2)
         assertFalse(lockHeld());assertTrue(shadowOf(running).isStoppedBySelf)
+    }
+    @Test fun `a processing keyboard take whose audio is not saved survives the service timing out`() {
+        val capture=Capture()
+        processingTake(capture,StudioSpeechProcessor {_,_->speechGate.await(30,java.util.concurrent.TimeUnit.SECONDS);StudioText("Hello there")})
+        val running=processingService();assertTrue(lockHeld())
+        capture.done!!(CapturedAudio(TestPcm.speech1s()));idle()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        running.onTimeout(1,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        assertFalse(lockHeld());assertTrue(shadowOf(running).isStoppedBySelf)
+        assertEquals("the words are not discarded",StudioPhase.PROCESSING,controller.state.value.phase)
+        releaseSpeech();waitFor(StudioPhase.READY)
+        assertEquals("Hello there",controller.state.value.text?.text)
     }
 
     private fun resultScreen(state:StudioState):String? {

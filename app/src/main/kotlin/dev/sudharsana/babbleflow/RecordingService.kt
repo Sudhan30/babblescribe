@@ -81,8 +81,8 @@ object RecordingRuntime {
                     capture.configure(state.sessionId,meeting!=null || TranscriptRepository.get(c).policy(state.privateResult).enabled,meeting)
                     // Fallback B for the voice keyboard: no microphone foreground service, because Android may refuse one
                     // started from an input method (device gate G1). Recording is only safe while the keyboard panel is
-                    // showing, so the session stops it on hide, screen off and destroy. Every take that enters PROCESSING (after Stop, Retry,
-                    // a recovered recording, polishing again) asks for the data sync service and its wake lock through processingStarted.
+                    // showing, so the session stops it on hide, screen off and destroy. Every take that enters PROCESSING (at Stop, Retry,
+                    // a recovered recording, polishing again) asks for the data sync service and its wake lock through processingStarted, and asks again when it reaches speech to text.
                     if(meeting!=null) {
                         // A meeting starts the service only after the microphone is open: a start that fails (no storage, microphone busy) then never
                         // creates a service that would have to be promoted as something else. A refused service start keeps the audio (startRefused).
@@ -110,7 +110,6 @@ object RecordingRuntime {
  */
 internal class ProcessingWakeLock(private val context:Context) {
     private var lock:android.os.PowerManager.WakeLock?=null
-    val held:Boolean @Synchronized get()=lock?.isHeld==true
     @Synchronized fun acquire() {
         if(lock!=null)return
         val manager=context.getSystemService(android.os.PowerManager::class.java) ?: return
@@ -221,7 +220,7 @@ class RecordingService:Service() {
     }
     /**
      * Android gave this service's time budget to someone else. What was captured is kept: a take being recorded is stopped (as [onDestroy] does), so the
-     * audio is saved and recoverable, never cancelled. After Stop only processing is left and cancel keeps the saved audio. The scope ends first so no
+     * audio is saved and recoverable, never cancelled. After Stop only processing is left: cancel keeps saved audio, and a take whose audio is not saved is left to finish. The scope ends first so no
      * late state update can promote the service again after the timeout. When the app is not on screen a short notice says what happened.
      */
     override fun onTimeout(startId:Int,fgsType:Int) {
@@ -230,7 +229,9 @@ class RecordingService:Service() {
         val mine=state.sessionId==originalSessionId
         val recording=state.phase==StudioPhase.RECORDING && mine
         // A service of an older session must not touch a newer take (as onDestroy), so it leaves the controller alone.
-        if(recording)controller.stop(measured=false) else if(mine)controller.cancel()
+        // A take that is only processing is cancelled only when its audio is a saved recording, which cancel keeps. Temporary audio (history off, an
+        // ephemeral keyboard take) or audio not finished yet would be lost, so that take carries on without the service, as a keyboard take did before.
+        if(recording)controller.stop(measured=false) else if(mine && (state.phase!=StudioPhase.PROCESSING || controller.audioIsSaved()))controller.cancel()
         if(recording && !AppVisibility.isVisible)postResultNotification(this,controller.state.value,getString(R.string.recording_timeout_title),getString(R.string.recording_timeout_text))
         stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
     }

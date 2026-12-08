@@ -159,8 +159,57 @@ class StudioFlowControllerTest {
         val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},processingStarted={asked++}))
         controller.start(source="keyboard");runCurrent()
         assertEquals("recording asks for nothing",0,asked)
+        controller.stop()
+        assertEquals("Stop asks at once, before the audio is even finished",1,asked)
+        mic.done(take(1));runCurrent();settle(controller)
+        assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals("process() asks once more, which is harmless",2,asked)
+        controller.close()
+    }
+    /** A language pair take: a route that is captured again at the end of the recording, held so the test can look between Stop and process(). */
+    private fun pairController(mic:Mic,asked:()->Unit,languageRoute:(String,FlowRun?)->StudioRoute):StudioController {
+        BilingualFlags.feature=true
+        LanguagePair.install(c);assertTrue(LanguagePair.setPair(c,"en","ta"))
+        val r=route(FakeEngine {SpeechOutcome.Text("part",null)})
+        return main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},processingStarted=asked,languageRoute=languageRoute))
+    }
+    @After fun cleanupPair() {BilingualFlags.feature=true;LanguagePair.refresh()}
+    @Test fun aPairTakeAsksWhileItsRouteIsStillBeingCapturedAfterStop()=runTest(dispatcher) {
+        val mic=Mic();var asked=0;val gate=java.util.concurrent.CountDownLatch(1);val calls=java.util.concurrent.atomic.AtomicInteger()
+        val base=route(FakeEngine {SpeechOutcome.Text("part",null)})
+        val controller=pairController(mic,{asked++}) {language,run->
+            // The first call is the route at the start of the take. The second is the capture at the end, held here: process() cannot run yet.
+            if(calls.incrementAndGet()>1)gate.await(20,java.util.concurrent.TimeUnit.SECONDS)
+            base.copy(languages=setOf(language),pairLanguage=language,run=run ?: FlowRun())
+        }
+        try {
+            controller.start(source="keyboard");runCurrent()
+            // A take that ends in another language than it began in: the route is captured again.
+            controller.setLanguage(if(controller.state.value.startLanguage=="en")"ta" else "en")
+            controller.stop();assertEquals(1,asked)
+            mic.done(take(1));runCurrent()
+            assertEquals("still capturing the route: only finishPairTake could have asked",2,asked)
+            assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        } finally {gate.countDown()}
+        settle(controller);assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals(3,asked)
+        controller.close()
+    }
+    @Test fun theRetryThatCapturesTheFrozenLanguageAsksAtOnce()=runTest(dispatcher) {
+        val mic=Mic();var asked=0;val calls=java.util.concurrent.atomic.AtomicInteger()
+        val base=route(FakeEngine {SpeechOutcome.Text("part",null)})
+        val controller=pairController(mic,{asked++}) {language,run->
+            // The capture at the end of the recording (the second call) fails once, so the language is frozen and Retry has to capture again.
+            if(calls.incrementAndGet()==2)throw IllegalStateException("connection removed")
+            base.copy(languages=setOf(language),pairLanguage=language,run=run ?: FlowRun())
+        }
+        controller.start(source="keyboard");runCurrent()
+        controller.setLanguage(if(controller.state.value.startLanguage=="en")"ta" else "en")
         controller.stop();mic.done(take(1));runCurrent();settle(controller)
-        assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals(1,asked)
+        assertEquals(StudioPhase.ERROR,controller.state.value.phase);assertTrue(controller.state.value.retry)
+        val before=asked
+        controller.retry()
+        assertEquals("the frozen language Retry asks before handOver, not only in process()",before+1,asked)
+        runCurrent();settle(controller)
+        assertEquals(StudioPhase.READY,controller.state.value.phase)
         controller.close()
     }
     @Test fun retryAfterAnErrorAsksForTheProcessingServiceOnce()=runTest(dispatcher) {

@@ -319,6 +319,8 @@ class StudioController(
     private var frozenLanguage:String?=null
     private fun finishPairTake(ticket:Long,pcm:CapturedAudio,start:StudioRoute) {
         mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,message=context.getString(R.string.l10n_fin_a_turning))}
+        // The take is processing from here, but process() runs only after the route is captured again and a speech model may have loaded. Ask now so a keyboard take stopped by screen off is never unprotected in between.
+        runCatching(processingStarted)
         val state=mutable.value
         val lang=state.takeLanguage ?: start.pairLanguage!!
         val refresh=PhoneOnly.isOn() && start.steps.any {it.engine.caps.network!=EngineNetwork.NONE}
@@ -368,14 +370,18 @@ class StudioController(
         }
         // The Stop mark. A private take is not measured at all.
         timing=if(measured && route?.privateTake==false)TakeTimings(stopAt=now()) else null
-        mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,message=context.getString(R.string.l10n_fin_a_turning))};source?.stop()
+        mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,message=context.getString(R.string.l10n_fin_a_turning))}
+        // The moment Stop enters PROCESSING, before the audio is finished: a keyboard take has no microphone service and may be stopped by screen off. A repeat ask from process() is harmless, and covers a service that was ending just now.
+        runCatching(processingStarted)
+        source?.stop()
     }
     /** [rerun] is set only for the first pass of Transcribe again: it keeps the note's current text, then starts a fresh pass of parts. */
     private fun process(ticket:Long,pcm:CapturedAudio,selected:StudioRoute,resume:Boolean=false,rerun:Boolean=false,loading:String?=null) {
         mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,durationMs=pcm.durationMs,message=context.getString(R.string.l10n_fin_a_turning),retry=false,failure=null,flowNotice=null,stage=StudioStage.TRANSCRIBING,cleanupRetry=false,
             chunk=0,chunks=pcm.recording?.let {r->((r.durationMs+29_999)/30_000).toInt().coerceAtLeast(1)} ?: 1,section=0,sections=0,loadingLanguage=loading)}
         // Every take that enters PROCESSING here (the end of a recording, Retry, a recovered recording) asks for the foreground service and its wake lock.
-        // A keyboard take starts no service while recording, so this is its first call. Android may refuse it, and a refused start never stops the work.
+        // Stop, the frozen language Retry and the language pair take ask earlier, as soon as the phase changes; this repeat call is harmless and is the only one
+        // for Retry and a recovered recording. Android may refuse it, and a refused start never stops the work.
         runCatching(processingStarted)
         val permit=active
         ownsNote=false;rerunMessage=null
@@ -759,6 +765,8 @@ class StudioController(
             frozenLanguage=null;route=fresh;timing=null
             val ticket=generation
             mutable.update {it.copy(phase=StudioPhase.PROCESSING,message=context.getString(R.string.l10n_fin_a_turning),retry=false,failure=null)}
+            // handOver() below can load a phone speech model for seconds before process() asks again.
+            runCatching(processingStarted)
             val job=sessionScope.launch(start=kotlinx.coroutines.CoroutineStart.LAZY) {
                 try {
                     val loading=handOver(selected,fresh,frozen)
@@ -930,6 +938,8 @@ class StudioController(
         // Transcribe again never resumes: it starts a fresh pass, so a later Retry continues from this pass's parts only.
         process(++generation,audio!!,shown,resume=override==null && record.status!="complete" && record.transcriptChunks>0,rerun=override!=null)
     }
+    /** Whether the take's audio is a saved recording, so a cancel while processing keeps it. Audio that is temporary, or not finished yet, is not: cancelling would lose the words. */
+    internal fun audioIsSaved():Boolean=audio?.let {it.recording!=null && it.store!=null && !it.temporary}==true
     private fun resetAudio() {awaitingPhoneModel=false;audio?.dispose();audio=null;document=null;abandonTake()}
     /** A take that ends or is dropped before polishing: its speech model closes and a warm-up that is still running is stopped. */
     private fun abandonTake() {endTakeRecognizer();warmUp?.cancel();warmUp=null}
