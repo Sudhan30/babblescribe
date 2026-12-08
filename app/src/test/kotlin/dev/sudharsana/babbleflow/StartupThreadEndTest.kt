@@ -111,6 +111,9 @@ class StartupThreadEndTest {
     }
 
     @Test fun `the Robolectric reset drops a commit queued behind another write and its thread stays parked`() {
+        // The start up hook ends this test's own start up work before the body, so this is already done; the wait stays so the test is right on its own: a start
+        // up write that landed on the held queue below would be dropped by the reset and fail the assertions about the committing thread.
+        awaitStartupStamp(RuntimeEnvironment.getApplication())
         val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("probe-${UUID.randomUUID()}", Context.MODE_PRIVATE)
         val probe = QueuedWorkProbe()
         probe.hold()
@@ -154,7 +157,8 @@ class StartupThreadEndTest {
         awaitStartupStamp(RuntimeEnvironment.getApplication())
         val release = CountDownLatch(1)
         val interrupts = java.util.concurrent.atomic.AtomicInteger()
-        val stubborn = Thread { while (true) { try { release.await(); return@Thread } catch (e: InterruptedException) { interrupts.incrementAndGet() } } }.apply { isDaemon = true }
+        val caught = CountDownLatch(1) // counts down once the thread has caught its first interrupt: the join of the wait does not say that
+        val stubborn = Thread { while (true) { try { release.await(); return@Thread } catch (e: InterruptedException) { interrupts.incrementAndGet(); caught.countDown() } } }.apply { isDaemon = true }
         BabbleFlowApplication.startupThreads.add(stubborn); stubborn.start()
         StartupThreads.markEarlier(stubborn)
         val reports = StartupThreads.reports.size
@@ -165,6 +169,8 @@ class StartupThreadEndTest {
             assertEquals(reports + 1, StartupThreads.reports.size)
             awaitStartupWork(waitMillis = 100, interruptMillis = 100) // no new wait, no new report
             assertEquals(reports + 1, StartupThreads.reports.size)
+            // The wait gave up on the thread after its join budget, which a starved runner can spend before the thread has run its catch block: wait for the signal, then count.
+            assertTrue("the thread caught the interrupt", caught.await(WAIT_MILLIS, TimeUnit.MILLISECONDS))
             assertEquals("interrupted exactly once", 1, interrupts.get())
         } finally { release.countDown(); stubborn.join(WAIT_MILLIS); BabbleFlowApplication.startupThreads.remove(stubborn) }
     }
@@ -286,10 +292,73 @@ class StartupThreadEndTest {
         assertTrue("it is still the application of the manifest", RuntimeEnvironment.getApplication() is BabbleFlowApplication)
     }
 
+    @Test fun `the start up hook fails the test that owns a start up thread that needed an interrupt, before its body, and leaves the end seam alone`() {
+        awaitStartupStamp(RuntimeEnvironment.getApplication())
+        val release = CountDownLatch(1)
+        val hung = Thread { try { release.await() } catch (e: InterruptedException) { /* gives up */ } }.apply { isDaemon = true; name = "hung-before-body" }
+        BabbleFlowApplication.startupThreads.add(hung); hung.start()
+        val endSeamCalls = java.util.concurrent.atomic.AtomicInteger()
+        StartupThreads.beforeEnding = { endSeamCalls.incrementAndGet() }
+        try {
+            val failure = try { StartupThreads.awaitThreadsBeforeTest(waitMillis = 100); null } catch (e: AssertionError) { e }
+            assertNotNull("a start up thread that is still alive when the test is about to start fails the test, even when an interrupt frees it", failure)
+            assertTrue(failure!!.message!!.contains("hung-before-body"))
+            assertTrue("with its stack", failure.message!!.contains("StartupThreadEndTest.kt"))
+            assertTrue(failure.message!!.contains("ended only after an interrupt"))
+            assertTrue("it says the thread was still running before the body, not after the test", failure.message!!.contains("before its test body ran"))
+            assertFalse(failure.message!!.contains("after its test ended"))
+            assertFalse("the interrupt freed it", hung.isAlive)
+            assertEquals("the seam of the end of a test belongs to the end hook", 0, endSeamCalls.get())
+            StartupThreads.awaitThreadsBeforeTest(waitMillis = 100) // not again
+        } finally { StartupThreads.beforeEnding = null; release.countDown(); hung.join(WAIT_MILLIS); BabbleFlowApplication.startupThreads.remove(hung) }
+    }
+
+    @Test fun `the start up hook fails the test that owns a usage log thread that needed an interrupt, before its body`() {
+        val app = RuntimeEnvironment.getApplication()
+        awaitStartupStamp(app)
+        val started = CountDownLatch(1)
+        val gaveUp = AtomicBoolean(false)
+        val release = CountDownLatch(1)
+        // A task on the shared usage log thread that waits for ever and gives up on an interrupt, as a commit parked in a dropped write does.
+        val sink = UsageLogSink(UsageLog(UsageDatabase(app, "w-${UUID.randomUUID()}.db")), setLastPruned = { started.countDown(); try { release.await() } catch (e: InterruptedException) { gaveUp.set(true) } })
+        try {
+            sink.pruneNow()
+            assertTrue(started.await(WAIT_MILLIS, TimeUnit.MILLISECONDS))
+            val failure = try { StartupThreads.awaitThreadsBeforeTest(waitMillis = 100, drainMillis = 100); null } catch (e: AssertionError) { e }
+            assertNotNull("a usage log thread that is still busy when the test is about to start fails the test", failure)
+            assertTrue(failure!!.message!!.contains("usage log thread"))
+            assertTrue(failure.message!!.contains("before its test body ran"))
+            assertTrue("the interrupt freed the task", gaveUp.get() || UsageLogSink.awaitQueuedWork(WAIT_MILLIS))
+            assertFalse("it ended on the interrupt, so it is not left out", StartupThreads.usageLogStuck())
+        } finally { release.countDown(); assertTrue(UsageLogSink.awaitQueuedWork(WAIT_MILLIS)) }
+    }
+
+    @Test fun `both hooks put the interrupt flag of the test thread back and do not throw on it`() {
+        awaitStartupStamp(RuntimeEnvironment.getApplication())
+        // A test can leave the flag set (it interrupted itself, or a runner did). join throws at once when it is, so the hook must wait with the flag cleared.
+        for (hook in listOf("end", "start")) {
+            val release = CountDownLatch(1)
+            val worker = Thread { try { release.await() } catch (e: InterruptedException) { /* not expected */ } }.apply { isDaemon = true; name = "worker-$hook" }
+            BabbleFlowApplication.startupThreads.add(worker); worker.start()
+            // The hook reaches the thread, then the thread is let go: the join has to wait for a thread that is still running, which is what throws.
+            if (hook == "end") StartupThreads.beforeEnding = { release.countDown() } else StartupThreads.beforeStarting = { if (it is Thread) release.countDown() }
+            Thread.currentThread().interrupt()
+            try {
+                if (hook == "end") StartupThreads.endThreadsOfThisTest() else StartupThreads.awaitThreadsBeforeTest()
+                assertTrue("the $hook hook gave the flag back", Thread.currentThread().isInterrupted)
+                assertFalse("the $hook hook waited for the thread", worker.isAlive)
+            } finally { Thread.interrupted(); release.countDown(); worker.join(WAIT_MILLIS); BabbleFlowApplication.startupThreads.remove(worker) }
+        }
+    }
+
     companion object {
         private var leftBehind: Thread? = null
         private var held: QueuedWorkProbe? = null
         private var reportsBefore = 0
+        // Step 3 arms, step 4 reads.
+        private var gatedWarm: AtomicReference<Thread?>? = null
+        private var usageTaskDone: AtomicBoolean? = null
+        private var releases: List<CountDownLatch> = emptyList()
     }
 
     @Test fun `step 1 a start up thread is queued behind another write when its test ends`() {
@@ -318,5 +387,50 @@ class StartupThreadEndTest {
             assertFalse("the thread of the test before it was ended by its test, not left parked by the reset", scan.isAlive)
             assertEquals("it ended by finishing its write, not by an interrupt", reportsBefore, StartupThreads.reports.size)
         } finally { held?.release(); scan.interrupt() }
+    }
+
+    /** What the start up hook promises, as plain assertions about the state of the application of the running test. Called on the first line of a test. */
+    private fun assertStartUpWorkEnded(app: BabbleFlowApplication) {
+        val alive = BabbleFlowApplication.startupThreads.filter { it.isAlive && !StartupThreads.isEarlier(it) }
+        assertTrue("start up threads of this application are still running: ${alive.map { it.name }}", alive.isEmpty())
+        for ((name, thread) in listOf("stamp" to app.newestStampThread, "native warm" to app.nativeWarmThread)) {
+            assertNotNull("the $name thread exists", thread)
+            assertFalse("the $name thread has ended", thread!!.isAlive)
+        }
+    }
+
+    @Test fun `step 3 the next application holds its start up work open until its test is about to start`() {
+        val app = RuntimeEnvironment.getApplication()
+        awaitStartupStamp(app)
+        UsageSinks.resetForTest() // so the next application creates its sink at start and queues the retention run itself
+        val warmRelease = CountDownLatch(1)
+        val usageRelease = CountDownLatch(1)
+        val gated = AtomicReference<Thread?>(null)
+        val written = AtomicBoolean(false)
+        // The native warm thread of the next application queues a task on the shared usage log thread, which holds until the hook reaches the drain, then holds itself.
+        StartupThreads.armWarmGate { context ->
+            gated.set(Thread.currentThread())
+            UsageLogSink(UsageLog(UsageDatabase(context, "w-${UUID.randomUUID()}.db")), setLastPruned = { usageRelease.await(WAIT_MILLIS, TimeUnit.MILLISECONDS); written.set(true) }).pruneNow()
+            warmRelease.await(WAIT_MILLIS, TimeUnit.MILLISECONDS)
+        }
+        // Only the start up hook of that test calls this: it is the signal that the hook is about to wait for the thread, or for the usage log.
+        StartupThreads.beforeStarting = { if (it === UsageLogSink) usageRelease.countDown() else warmRelease.countDown() }
+        gatedWarm = gated; usageTaskDone = written; releases = listOf(warmRelease, usageRelease)
+    }
+
+    @Test fun `step 4 no start up thread of the application is alive and the usage log is drained when the test starts`() {
+        // Skipped, not failed, when it runs alone: it looks at the application step 3 armed.
+        val gated = gatedWarm ?: run { Assume.assumeTrue("step 3 did not run before this test", false); return }
+        val app = RuntimeEnvironment.getApplication() as BabbleFlowApplication
+        try {
+            // The first line of the body. Without the hook before the test, the warm thread is still parked at its gate and the queued usage task is still held:
+            // nothing but the hook releases either, because the hook is what reaches them.
+            assertStartUpWorkEnded(app)
+            assertNotNull("the warm thread of this application ran the gate", gated.get())
+            assertTrue("the usage log task queued ahead of the drain has run", usageTaskDone!!.get())
+            assertTrue("and so has the retention run the application queued at start", app.appPrefs().getLong("usage_last_pruned", 0L) > 0L)
+            assertNull("the hook took the seam", StartupThreads.beforeStarting)
+            assertFalse("the gate was taken", StartupThreads.isWarmGateArmed())
+        } finally { releases.forEach { it.countDown() }; UsageSinks.resetForTest() }
     }
 }

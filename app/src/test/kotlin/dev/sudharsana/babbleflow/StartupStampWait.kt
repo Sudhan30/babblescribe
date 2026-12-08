@@ -9,6 +9,10 @@ import android.content.Context
  * thread). A test that reads, clears or sets those values, or compares a snapshot of the preferences or the app's files, must call this first, or a
  * thread can write after the test's own write (or after the snapshot) and change the outcome.
  *
+ * [TestBabbleFlowApplication] now ends the start up threads of the test's own application, and drains the usage log, before the test body, its rules and
+ * its `@Before` methods run, so for the application Robolectric builds this call returns at once. It stays for what the hook does not cover: a thread
+ * a test starts itself (an application built by hand, a thread added to the list), and a thread of an earlier test that is still alive.
+ *
  * Joins every thread any application started in this process, kept in [BabbleFlowApplication.startupThreads], then waits for the usage-log thread to finish what is queued on
  * it. Each wait has the [WAIT_MILLIS] budget and fails loudly, naming where a stuck thread is, so a stuck scan is a clear failure and not a later
  * puzzle. The name stays `awaitStartupStamp` so every test that already calls it is covered.
@@ -32,7 +36,11 @@ internal fun awaitStartupStamp(c: Context, beforeWaiting: (Any) -> Unit = {}) {
  * shortens [waitMillis] for a fake thread that never ends must not make that drain race the clock) and a thread of the running test that is still alive then fails the wait. [TestBabbleFlowApplication] already ends the
  * threads of a test before Robolectric resets, so a thread of an earlier test that is still alive here was parked in a write the reset dropped: it is
  * interrupted once and reported with its stack, and one that ignores the interrupt is left out of every later wait ([StartupThreads]). A thread that ends on the
- * interrupt gets [interruptMillis] to do so (it ends at once, so this is no margin a test depends on); only a test that holds a thread that never ends lowers it. While a usage log worker that an earlier test left stuck has not taken work again, the drain is skipped.
+ * interrupt gets [interruptMillis] to do so (it ends at once, so this is no margin a test depends on); only a test that holds a thread that never ends lowers it.
+ *
+ * An interrupt does not always end a thread. `commit()` returns false and a thread with several steps goes on to its remaining steps, and through the process
+ * wide singletons it can reach a later test. While a usage log worker that an earlier test left stuck has not taken work again, the drain is skipped, and every
+ * usage log task queued behind the stuck one, the running test's own included, can still write until the worker frees.
  */
 internal fun awaitStartupWork(waitMillis: Long = WAIT_MILLIS, interruptMillis: Long = StartupThreads.INTERRUPT_MILLIS, drainMillis: Long = WAIT_MILLIS, beforeWaiting: (Any) -> Unit = {}) {
     for (thread in BabbleFlowApplication.startupThreads.toList()) {
