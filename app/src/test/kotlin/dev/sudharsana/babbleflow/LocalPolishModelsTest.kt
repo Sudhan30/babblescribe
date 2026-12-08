@@ -44,9 +44,10 @@ class LocalPolishModelsTest {
 
     @Test fun `the Models card names the styles as the rest of the app does`() {
         val c = RuntimeEnvironment.getApplication()
-        val text = PolishingList.stylesText(LocalPolishModels.GEMMA_4_E4B, c)
-        assertEquals("Light polish, Polished", text)
+        val m = model(styles = PolishStyles.IDS.toSet())
+        val text = PolishingList.stylesText(m, c)
+        assertEquals("Remove fillers only, Light polish, Polished, Custom", text)
         assertFalse(text.contains("Fillers only"))
-        assertEquals(text, PolishingList.stylesText(LocalPolishModels.GEMMA_4_E4B))
+        assertEquals(text, PolishingList.stylesText(m))
     }
 }
