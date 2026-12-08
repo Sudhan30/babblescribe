@@ -142,6 +142,10 @@ enum class StatusId {
     LOADING_LANGUAGE_MODEL,
     /** The take ran on another flow step ([PanelUi.flow] holds the parts) or came back to the first. */
     FLOW_SWITCHED, FLOW_BACK,
+    /** The take failed and the controller gave no message. */
+    ERROR_GENERIC,
+    /** The take ended with no words to put into the field. */
+    NOTHING_TO_INSERT,
     /** Controller text (errors, cleanup warnings). Stays English like the overlay. */
     LITERAL,
 }
@@ -156,7 +160,9 @@ enum class MicAction {
 /** A result the keyboard shows after its own take ends. Cleared after [holdMs]. */
 data class LocalNotice(val kind: PillKind, val status: StatusId, val literal: String = "", val holdMs: Long = 0, val flow: FlowNotice? = null, val session: String = "",
     /** The notice carries the Undo button (ADR-010 BW-008). */
-    val undo: Boolean = false)
+    val undo: Boolean = false,
+    /** The take's audio is kept in Notes: the panel says so under the message. Set only for a take that is not private. */
+    val audioKept: Boolean = false)
 
 data class PanelUi(
     val mode: PanelMode = PanelMode.IDLE,
@@ -173,6 +179,8 @@ data class PanelUi(
     val showDiscard: Boolean = false,
     val privateBadge: Boolean = false,
     val openApp: String? = null,
+    /** Say under the message that the audio is kept in Notes. */
+    val audioKept: Boolean = false,
     val actionLabel: String? = null,
     /** Show the Undo button next to the inserted notice. */
     val undo: Boolean = false,
@@ -214,7 +222,7 @@ internal object KeyboardPanel {
         val notice = i.notice
         if (notice != null && !(own && s.phase == StudioPhase.RECORDING)) {
             return PanelUi(PanelMode.RESULT, notice.status, notice.literal.take(90), flow = notice.flow, mic = idleMic, icon = notice.kind, privateBadge = privateBadge,
-                openApp = if (notice.kind == PillKind.ERROR) "studio" else null, undo = notice.undo)
+                openApp = if (notice.kind == PillKind.ERROR) "studio" else null, audioKept = notice.audioKept && notice.kind == PillKind.ERROR, undo = notice.undo)
         }
         if (own && s.phase == StudioPhase.RECORDING) {
             return PanelUi(PanelMode.LISTENING,

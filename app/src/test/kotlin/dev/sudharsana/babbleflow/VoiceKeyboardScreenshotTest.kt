@@ -39,6 +39,7 @@ class VoiceKeyboardScreenshotTest {
         "inserted" to PanelUi(PanelMode.RESULT, StatusId.INSERTED, icon = PillKind.DONE, enter = send),
         "undo" to PanelUi(PanelMode.RESULT, StatusId.INSERTED, icon = PillKind.DONE, undo = true, enter = send),
         "error" to PanelUi(PanelMode.RESULT, StatusId.LITERAL, literal = "Could not reach your speech connection", icon = PillKind.ERROR, openApp = "studio", enter = send),
+        "error-kept" to PanelUi(PanelMode.RESULT, StatusId.LITERAL, literal = "Could not reach your speech connection", icon = PillKind.ERROR, openApp = "studio", audioKept = true, enter = send),
         "private" to PanelUi(privateBadge = true, enter = send),
         "password" to PanelUi(PanelMode.BLOCKED, StatusId.PASSWORD, mic = MicAction.DISABLED, enter = EnterAction(EnterAction.Kind.KEY_EVENT)),
     )
