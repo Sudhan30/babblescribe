@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -273,12 +274,14 @@ internal fun homeState(
         ) {
             val context = localizedContext()
             val current = ui.headline(context)
+            // A line already fading out keeps the lambda it was made with, so ask the latest line through state, not a captured value.
+            val latest by rememberUpdatedState(current)
             // One node that stays put and changes in place, so the reader sees a change to a live region (a new Text per line would not raise one).
             // The box announces the phase alone (no step counter), once per change. The visible line is plain text the reader reads in full when touched, counter included.
             // A line fading out is hidden from the reader so only the current line is ever read.
             Box(Modifier.testTag("home-headline").semantics { liveRegion = LiveRegionMode.Polite; contentDescription = ui.announcement(context) }) {
                 Crossfade(current, animationSpec = tween(180), label = "recording-headline") { headline ->
-                    Text(headline, if (headline == current) Modifier else Modifier.semantics { hideFromAccessibility() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text(headline, if (headline == latest) Modifier else Modifier.semantics { hideFromAccessibility() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
             FlowRow(

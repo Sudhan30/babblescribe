@@ -262,7 +262,23 @@ class RecorderLiveRegionTest {
         assertTrue("the words are a stop", first.isScreenReaderFocusable)
         assertFalse("the live box is not a second stop", log.info(id).isScreenReaderFocusable)
         log.events.clear()
+        // Step the clock a frame at a time through the fade, so the old line can be looked at while it is still in the tree: it must be hidden from the reader, so only the new line is ever read.
+        compose.mainClock.autoAdvance = false
         compose.runOnUiThread { ui = ui.copy(studio = ui.studio.copy(chunk = 2)) }
+        fun oldLine() = compose.onAllNodesWithText("Transcribing 1 of 4", useUnmergedTree = true).fetchSemanticsNodes()
+        fun newLine() = compose.onAllNodesWithText("Transcribing 2 of 4", useUnmergedTree = true).fetchSemanticsNodes()
+        fun frameUntil(what: String, done: () -> Boolean) {
+            var frames = 0
+            while (!done()) {
+                assertTrue("never reached: $what", frames++ < 40)
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                compose.mainClock.advanceTimeByFrame()
+            }
+        }
+        frameUntil("the new line is on screen") { newLine().isNotEmpty() }
+        frameUntil("the old line is still fading out and is hidden from the reader") { oldLine().let { it.isNotEmpty() && it.all { n -> n.config.contains(SemanticsProperties.HideFromAccessibility) } } }
+        assertTrue("the new line is a stop for the reader", newLine().none { it.config.contains(SemanticsProperties.HideFromAccessibility) })
+        compose.mainClock.autoAdvance = true
         compose.waitUntilIdling { compose.onAllNodesWithText("Transcribing 2 of 4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() && compose.onAllNodesWithText("Transcribing 1 of 4", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
         // The zero events check needs the accessibility event batch to flush, so this one waits a fixed time.
         flushEvents()
