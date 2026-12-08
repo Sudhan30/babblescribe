@@ -272,12 +272,12 @@ class GoogleBackupScheduleTest {
         val cloud = GoogleCloudBackup(h.link, CoroutineScope(Dispatchers.Unconfined), h.engine, h.index, backupOffered = true, running = running, enqueueRun = { enqueued++ })
         cloud.refresh()
         running.value = true
-        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(5_000) { while (!cloud.backup.value.running) kotlinx.coroutines.delay(10) } }
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(WAIT_MILLIS) { while (!cloud.backup.value.running) kotlinx.coroutines.delay(10) } }
         cloud.backUpNow()
         assertEquals("no duplicate is queued behind the automatic run", 0, enqueued)
         h.run("OK")
         running.value = false
-        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(5_000) { while (cloud.backup.value.running || cloud.backup.value.lastResult != "OK") kotlinx.coroutines.delay(10) } }
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(WAIT_MILLIS) { while (cloud.backup.value.running || cloud.backup.value.lastResult != "OK") kotlinx.coroutines.delay(10) } }
         assertEquals(h.now, cloud.backup.value.lastRunAt)
         cloud.backUpNow(); assertEquals(1, enqueued)
     }

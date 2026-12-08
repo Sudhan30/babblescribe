@@ -251,7 +251,7 @@ class TextCallTest {
             assertThrows(TimeoutCancellationException::class.java) { runBlocking { withTimeout(300) { TextCall.send(TextCall.client(30), get(server), spec()) } } }
             val job = launch(Dispatchers.Default) { TextCall.send(TextCall.client(30), get(server), spec()) }
             withContext(Dispatchers.IO) { server.takeRequest(3, TimeUnit.SECONDS); server.takeRequest(3, TimeUnit.SECONDS) }
-            withTimeout(3000) { job.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { job.cancelAndJoin() }
             assertEquals(listOf("failed", "cancelled"), sink.rows.map { it.status })
             assertEquals(listOf("DEADLINE_OR_BAD_RESPONSE", "CANCELLED"), sink.rows.map { it.failure })
         }
@@ -387,7 +387,7 @@ class TextCallTest {
             val route = route(server); server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
             val job = launch(Dispatchers.Default) { AndroidDictationCleaner(c).clean(CleanupDocument({ sequenceOf("hello") }), route, "en", emptyList()) {} }
             withContext(Dispatchers.IO) { assertNotNull(server.takeRequest(3, TimeUnit.SECONDS)) }
-            withTimeout(3000) { job.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { job.cancelAndJoin() }
             assertEquals("cancelled", sink.rows.single().status)
         }
     }
@@ -438,7 +438,7 @@ class TextCallTest {
             writing(server); server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
             val job = launch(Dispatchers.Default) { TranscriptRewrite.rewrite(c, "hello", "formal", false, privateTake = false) }
             withContext(Dispatchers.IO) { assertNotNull(server.takeRequest(3, TimeUnit.SECONDS)) }
-            withTimeout(3000) { job.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { job.cancelAndJoin() }
             assertEquals("cancelled", sink.rows.single().status)
         }
     }
@@ -489,7 +489,7 @@ class TextCallTest {
             server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
             val job = launch(Dispatchers.Default) { TranscriptRewrite.rewrite(c, "hello", "formal", true, privateTake = false) }
             withContext(Dispatchers.IO) { server.takeRequest(3, TimeUnit.SECONDS); server.takeRequest(3, TimeUnit.SECONDS) }
-            withTimeout(3000) { job.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { job.cancelAndJoin() }
             assertEquals("cancelled", sink.rows.single().status)
         }
     }
@@ -555,7 +555,7 @@ class TextCallTest {
             var called = false
             val job = CommandProcessor.process("hello", "summarize", "", commandConfig(server), spec(feature = "command"), false) { called = true }!!
             withContext(Dispatchers.IO) { assertNotNull(server.takeRequest(3, TimeUnit.SECONDS)) }
-            withTimeout(3000) { job.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { job.cancelAndJoin() }
             assertFalse(called); assertEquals("cancelled", sink.rows.single().status)
         }
     }
@@ -601,7 +601,7 @@ class TextCallTest {
             server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
             val job = launch(Dispatchers.Default) { client.label(oneNote, 30) }
             repeat(3) { withContext(Dispatchers.IO) { server.takeRequest(3, TimeUnit.SECONDS) } }
-            withTimeout(3000) { job.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { job.cancelAndJoin() }
             assertEquals("cancelled", sink.rows.last().status)
         } }
     }
