@@ -2,17 +2,9 @@
 <resources>
     <string name="app_name">BabbleScribe</string>
     <string name="accessibility_description">Micro flottant de BabbleScribe. Affiche un micro au-dessus des autres applications tant que votre clavier est ouvert et saisit vos mots dictés dans le champ où vous étiez. Ce n’est pas un outil d’accessibilité. Ignore les champs que les applications marquent comme mots de passe.</string>
-    <string name="language">Langue</string>
-    <string name="english">Anglais</string>
-    <string name="french">Français</string>
     <string name="cancel">Annuler</string>
 
-    <string name="checking">Vérification…</string>
 
-    <string name="about">À propos</string>
-    <string name="version">Version</string>
-    <string name="granted">Accordée</string>
-    <string name="enabled">Activé</string>
     <string name="save">Enregistrer</string>
     <string name="connection_key_cleared_note">Vous avez changé l’adresse, donc la clé enregistrée a été effacée. Saisissez la clé de la nouvelle adresse.</string>
     <string name="server_save_and_use">Enregistrer et utiliser mon serveur GPU</string>
@@ -25,14 +17,8 @@
     <string name="insights_goal_that_week">%1$s cette semaine-là</string>
     <string name="insights_goal_reached_that_week">Vous avez atteint votre objectif hebdomadaire cette semaine-là.</string>
     <string name="insights_goal_short_that_week">Cette semaine-là s’est terminée à %1$s de votre objectif.</string>
-    <string name="transcription_languages">Langues préférées</string>
     <string name="delete">Supprimer</string>
-    <string name="later">Plus tard</string>
 
-    <string name="setup">Configuration</string>
-    <string name="engine">Moteur</string>
-    <string name="groq_api_key">Clé API Groq</string>
-    <string name="github">GitHub</string>
     <string name="model_quality_best_value">★★★ Meilleur rapport qualité-prix</string>
     <string name="model_quality_stars">★★★</string>
     <string name="model_quality_best">★★★★ Meilleure qualité</string>
@@ -277,7 +263,6 @@
     <string name="vk_busy_overlay">Le micro flottant enregistre</string>
     <string name="vk_busy_studio">Enregistrement dans BabbleScribe</string>
     <string name="vk_busy_processing">Fin d\'une autre dictée…</string>
-    <string name="vk_stop">Arrêter</string>
     <string name="vk_cd_start">Démarrer la dictée</string>
     <string name="vk_cd_stop">Arrêter la dictée</string>
     <string name="vk_cd_discard">Abandonner l\'enregistrement</string>
@@ -429,12 +414,6 @@
     <string name="rerun_choose_hint">Choisissez un modèle téléchargé ou proposé par une API vocale pour cette exécution.</string>
     <string name="rerun_current_hint">Utilise vos paramètres vocaux enregistrés pour cette exécution.</string>
     <string name="rerun_model_title">Modèle vocal</string>
-    <string name="google_backup_owner_validation">Version de validation du propriétaire. Vérifiez les performances du mot de passe avant d’activer la sauvegarde, puis testez la connexion, la sauvegarde et la restauration sur votre téléphone. Cette fonction reste désactivée dans les versions normales.</string>
-    <string name="google_backup_check_speed">Vérifier la vitesse du mot de passe</string>
-    <string name="google_backup_check_running">Vérification en cours…</string>
-    <string name="google_backup_check_passed">Vérification réussie : %1$d ms.</string>
-    <string name="google_backup_check_slow">La vérification a pris %1$d ms, au delà de 3 secondes. Gardez la sauvegarde désactivée.</string>
-    <string name="google_backup_check_failed">Impossible de vérifier la vitesse. Fermez les autres applications et réessayez.</string>
 
     <!-- On phone polishing (design onphone-polishing, PR 6) -->
     <string name="phone_this_phone">Ce téléphone</string>
@@ -626,7 +605,6 @@
     <string name="meeting_charging_text">Votre réunion est prête pour les étiquettes d\'intervenants.</string>
     <string name="meeting_view_status_recorded">Enregistrée sur ce téléphone · %1$d min</string>
     <string name="meeting_view_status_failed">Intervenants non trouvés</string>
-    <string name="meeting_view_status_interrupted">L\'enregistrement s\'est arrêté trop tôt</string>
     <string name="meeting_view_title">Réunion</string>
     <string name="meeting_view_provider_unknown">Le service vocal</string>
     <string name="meeting_view_gone">Cette réunion n\'est plus sur ce téléphone.</string>
@@ -646,7 +624,6 @@
     <string name="meeting_view_plain">Transcription sans intervenants</string>
     <string name="meeting_view_charged">%1$s a peut-être déjà facturé cette réunion.</string>
     <string name="meeting_view_charged_cost">%1$s a peut-être déjà facturé cette réunion (environ %2$s).</string>
-    <string name="meeting_view_working">Recherche de qui a parlé</string>
     <string name="history_no_match">Aucune note ne correspond à votre recherche.</string>
     <string name="notes_search_clear">Effacer la recherche</string>
 
@@ -690,7 +667,6 @@
     <string name="diagnostics_saving">Enregistrement…</string>
     <string name="problem_network">Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.</string>
     <string name="problem_unlock">Déverrouillage impossible. Vérifiez la clé de récupération.</string>
-    <string name="notes_this_week_title">Cette semaine</string>
     <string name="home_week_title">Cette semaine</string>
     <string name="home_week_goal">Objectif %1$s</string>
     <string name="home_week_open">Ouvrir votre progression hebdomadaire dans Aperçus</string>
@@ -1677,7 +1653,6 @@
     <string name="l10n_bk_note_frozen">Les Réglages de votre dernière sauvegarde datent du %1$s : %2$s. Les notes sont à jour.</string>
     <string name="l10n_bk_recordings">Enregistrements</string>
     <string name="l10n_bk_recordings_count">Enregistrements (%1$d · %2$s)</string>
-    <string name="l10n_bk_debug_only">Version de débogage uniquement : la sauvegarde n’est pas dans les versions publiées tant que la restauration ne l’est pas.</string>
     <string name="l10n_bk_what_to_back_up">Que sauvegarder</string>
     <string name="l10n_bk_notes">Notes</string>
     <string name="l10n_bk_settings">Réglages</string>

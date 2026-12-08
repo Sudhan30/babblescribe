@@ -13,7 +13,7 @@ class BrandStyleTest {
         val files = resDir.listFiles { f -> f.isDirectory && f.name.startsWith("values") }!!.map { File(it, "strings.xml") }.filter { it.exists() }
         assertTrue("expected the 9 locale files", files.size >= 9)
         val hits = files.flatMap { f ->
-            f.readLines().withIndex().filter { (_, line) -> line.contains("translat", ignoreCase = true) && !line.contains("do not translate", ignoreCase = true) }
+            f.readLines().withIndex().filter { (_, line) -> line.replace(" translatable=\"false\"", "").contains("translat", ignoreCase = true) && !line.contains("do not translate", ignoreCase = true) }
                 .map { "${f.parentFile.name}/${f.name}:${it.index + 1}" }
         }
         assertEquals("translation wording in user facing strings", emptyList<String>(), hits)

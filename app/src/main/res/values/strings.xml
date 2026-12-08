@@ -2,17 +2,9 @@
 <resources>
     <string name="app_name">BabbleScribe</string>
     <string name="accessibility_description">Floating mic for BabbleScribe. Shows a mic over other apps while your keyboard is open and types your dictated words into the field you were in. Not an accessibility tool. Skips fields that apps mark as passwords.</string>
-    <string name="language">Language</string>
-    <string name="english">English</string>
-    <string name="french">French</string>
     <string name="cancel">Cancel</string>
 
-    <string name="checking">Checking...</string>
 
-    <string name="about">About</string>
-    <string name="version">Version</string>
-    <string name="granted">Granted</string>
-    <string name="enabled">Enabled</string>
     <string name="save">Save</string>
     <string name="connection_key_cleared_note">You changed the address, so the saved key was cleared. Enter the key for the new address.</string>
     <string name="server_save_and_use">Save and use my GPU server</string>
@@ -25,14 +17,8 @@
     <string name="insights_goal_that_week">%1$s that week</string>
     <string name="insights_goal_reached_that_week">You reached your weekly goal that week.</string>
     <string name="insights_goal_short_that_week">That week ended %1$s short of your goal.</string>
-    <string name="transcription_languages">Preferred languages</string>
     <string name="delete">Delete</string>
-    <string name="later">Later</string>
 
-    <string name="setup">Setup</string>
-    <string name="engine">Engine</string>
-    <string name="groq_api_key">Groq API key</string>
-    <string name="github">GitHub</string>
     <string name="model_quality_best_value">★★★ Best value</string>
     <string name="model_quality_stars">★★★</string>
     <string name="model_quality_best">★★★★ Best quality</string>
@@ -272,7 +258,6 @@
     <string name="vk_busy_overlay">The floating mic is recording</string>
     <string name="vk_busy_studio">Recording in BabbleScribe</string>
     <string name="vk_busy_processing">Finishing another dictation…</string>
-    <string name="vk_stop">Stop</string>
     <string name="vk_cd_start">Start dictation</string>
     <string name="vk_cd_stop">Stop dictation</string>
     <string name="vk_cd_discard">Discard recording</string>
@@ -425,12 +410,12 @@
     <string name="rerun_choose_hint">Choose a downloaded model or any model offered by a speech API for this run.</string>
     <string name="rerun_current_hint">Uses your saved speech settings for this run.</string>
     <string name="rerun_model_title">Speech model</string>
-    <string name="google_backup_owner_validation">Owner validation build. Check password performance before turning on backup, then test sign in, backup and restore on your phone. This is not enabled in normal releases.</string>
-    <string name="google_backup_check_speed">Check backup password speed</string>
-    <string name="google_backup_check_running">Checking password speed…</string>
-    <string name="google_backup_check_passed">Password check passed: %1$d ms.</string>
-    <string name="google_backup_check_slow">Password check took %1$d ms, above the 3 second budget. Keep backup off.</string>
-    <string name="google_backup_check_failed">Could not check password speed. Close other apps and try again.</string>
+    <string name="google_backup_owner_validation" translatable="false">Owner validation build. Check password performance before turning on backup, then test sign in, backup and restore on your phone. This is not enabled in normal releases.</string>
+    <string name="google_backup_check_speed" translatable="false">Check backup password speed</string>
+    <string name="google_backup_check_running" translatable="false">Checking password speed…</string>
+    <string name="google_backup_check_passed" translatable="false">Password check passed: %1$d ms.</string>
+    <string name="google_backup_check_slow" translatable="false">Password check took %1$d ms, above the 3 second budget. Keep backup off.</string>
+    <string name="google_backup_check_failed" translatable="false">Could not check password speed. Close other apps and try again.</string>
 
     <!-- On phone polishing (design onphone-polishing, PR 6) -->
     <string name="phone_this_phone">This phone</string>
@@ -622,7 +607,6 @@
     <string name="meeting_charging_text">Your meeting is ready for speaker labels.</string>
     <string name="meeting_view_status_recorded">Saved on this phone · %1$d min</string>
     <string name="meeting_view_status_failed">Speakers not found</string>
-    <string name="meeting_view_status_interrupted">Recording stopped early</string>
     <string name="meeting_view_title">Meeting</string>
     <string name="meeting_view_provider_unknown">The speech service</string>
     <string name="meeting_view_gone">This meeting is no longer on this phone.</string>
@@ -642,7 +626,6 @@
     <string name="meeting_view_plain">Transcript without speakers</string>
     <string name="meeting_view_charged">%1$s may already have charged for this meeting.</string>
     <string name="meeting_view_charged_cost">%1$s may already have charged for this meeting (about %2$s).</string>
-    <string name="meeting_view_working">Finding who spoke</string>
     <string name="history_no_match">No notes match your search.</string>
     <string name="notes_search_clear">Clear search</string>
 
@@ -686,7 +669,6 @@
     <string name="diagnostics_saving">Saving…</string>
     <string name="problem_network">Could not reach the server. Check your connection and try again.</string>
     <string name="problem_unlock">Could not unlock it. Check the recovery key.</string>
-    <string name="notes_this_week_title">This week</string>
     <string name="home_week_title">This week</string>
     <string name="home_week_goal">Goal %1$s</string>
     <string name="home_week_open">Open your weekly progress in Insights</string>
@@ -1673,7 +1655,7 @@
     <string name="l10n_bk_note_frozen">Settings in your latest backup are from %1$s: %2$s. Notes are up to date.</string>
     <string name="l10n_bk_recordings">Recordings</string>
     <string name="l10n_bk_recordings_count">Recordings (%1$d · %2$s)</string>
-    <string name="l10n_bk_debug_only">Debug build only: backing up is not in releases until restore is.</string>
+    <string name="l10n_bk_debug_only" translatable="false">Debug build only: backing up is not in releases until restore is.</string>
     <string name="l10n_bk_what_to_back_up">What to back up</string>
     <string name="l10n_bk_notes">Notes</string>
     <string name="l10n_bk_settings">Settings</string>

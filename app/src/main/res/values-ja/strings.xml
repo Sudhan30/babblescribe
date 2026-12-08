@@ -2,17 +2,9 @@
 <resources>
     <string name="app_name">BabbleScribe</string>
     <string name="accessibility_description">BabbleScribe のフローティングマイク。キーボードが開いている間、他のアプリの上にマイクを表示し、音声入力した言葉を入力中の欄に入力します。ユーザー補助ツールではありません。アプリがパスワードとして指定した欄は読み取りません。</string>
-    <string name="language">言語</string>
-    <string name="english">英語</string>
-    <string name="french">フランス語</string>
     <string name="cancel">キャンセル</string>
 
-    <string name="checking">確認中…</string>
 
-    <string name="about">概要</string>
-    <string name="version">バージョン</string>
-    <string name="granted">許可済み</string>
-    <string name="enabled">有効</string>
     <string name="save">保存</string>
     <string name="connection_key_cleared_note">アドレスを変更したため、保存されていたキーは消去されました。新しいアドレスのキーを入力してください。</string>
     <string name="server_save_and_use">保存して自分のGPUサーバーを使う</string>
@@ -25,14 +17,8 @@
     <string name="insights_goal_that_week">その週は %1$s</string>
     <string name="insights_goal_reached_that_week">その週は週間目標に達しました。</string>
     <string name="insights_goal_short_that_week">その週は目標まであと %1$s でした。</string>
-    <string name="transcription_languages">優先言語</string>
     <string name="delete">削除</string>
-    <string name="later">後で</string>
 
-    <string name="setup">セットアップ</string>
-    <string name="engine">エンジン</string>
-    <string name="groq_api_key">Groq API キー</string>
-    <string name="github">GitHub</string>
     <string name="model_quality_best_value">★★★ コストパフォーマンス最良</string>
     <string name="model_quality_stars">★★★</string>
     <string name="model_quality_best">★★★★ 最高品質</string>
@@ -274,7 +260,6 @@
     <string name="vk_busy_overlay">フローティングマイクが録音中です</string>
     <string name="vk_busy_studio">BabbleScribe で録音中</string>
     <string name="vk_busy_processing">別の音声入力を完了しています…</string>
-    <string name="vk_stop">停止</string>
     <string name="vk_cd_start">音声入力を開始</string>
     <string name="vk_cd_stop">音声入力を停止</string>
     <string name="vk_cd_discard">録音を破棄</string>
@@ -426,12 +411,6 @@
     <string name="rerun_choose_hint">今回の実行では、ダウンロード済みモデルまたは音声 API のモデルを選択できます。</string>
     <string name="rerun_current_hint">今回の実行では保存済みの音声設定を使用します。</string>
     <string name="rerun_model_title">音声モデル</string>
-    <string name="google_backup_owner_validation">所有者向け検証ビルド。バックアップを有効にする前にパスワード処理の速度を確認し、スマートフォンでログイン、バックアップ、復元をテストしてください。通常のリリースでは無効です。</string>
-    <string name="google_backup_check_speed">バックアップのパスワード処理速度を確認</string>
-    <string name="google_backup_check_running">処理速度を確認中…</string>
-    <string name="google_backup_check_passed">パスワード処理の確認に合格：%1$d ミリ秒。</string>
-    <string name="google_backup_check_slow">確認に %1$d ミリ秒かかり、3 秒の上限を超えました。バックアップは無効のままにしてください。</string>
-    <string name="google_backup_check_failed">処理速度を確認できませんでした。他のアプリを閉じて再試行してください。</string>
 
     <!-- On phone polishing (design onphone-polishing, PR 6) -->
     <string name="phone_this_phone">このスマートフォン</string>
@@ -623,7 +602,6 @@
     <string name="meeting_charging_text">会議の話者ラベルを付ける準備ができました。</string>
     <string name="meeting_view_status_recorded">このスマートフォンに保存済み · %1$d分</string>
     <string name="meeting_view_status_failed">話者が見つかりませんでした</string>
-    <string name="meeting_view_status_interrupted">録音が途中で止まりました</string>
     <string name="meeting_view_title">会議</string>
     <string name="meeting_view_provider_unknown">音声サービス</string>
     <string name="meeting_view_gone">この会議はこのスマートフォンにはもうありません。</string>
@@ -643,7 +621,6 @@
     <string name="meeting_view_plain">話者なしの文字起こし</string>
     <string name="meeting_view_charged">この会議について、%1$sはすでに料金を請求した可能性があります。</string>
     <string name="meeting_view_charged_cost">この会議について、%1$sはすでに料金を請求した可能性があります（約%2$s）。</string>
-    <string name="meeting_view_working">話した人を判別中</string>
     <string name="history_no_match">検索に一致するノートはありません。</string>
     <string name="notes_search_clear">検索をクリア</string>
 
@@ -687,7 +664,6 @@
     <string name="diagnostics_saving">保存中…</string>
     <string name="problem_network">サーバーに接続できませんでした。接続を確認してもう一度お試しください。</string>
     <string name="problem_unlock">ロックを解除できませんでした。復元キーを確認してください。</string>
-    <string name="notes_this_week_title">今週</string>
     <string name="home_week_title">今週</string>
     <string name="home_week_goal">目標 %1$s</string>
     <string name="home_week_open">週ごとの進み具合をインサイトで開く</string>
@@ -1674,7 +1650,6 @@
     <string name="l10n_bk_note_frozen">最新のバックアップの設定は %1$s のものです。理由: %2$s。ノートは最新です。</string>
     <string name="l10n_bk_recordings">録音</string>
     <string name="l10n_bk_recordings_count">録音（%1$d 件 · %2$s）</string>
-    <string name="l10n_bk_debug_only">デバッグビルドのみ: 復元が公開されるまで、バックアップはリリース版に含まれません。</string>
     <string name="l10n_bk_what_to_back_up">バックアップする内容</string>
     <string name="l10n_bk_notes">ノート</string>
     <string name="l10n_bk_settings">設定</string>
