@@ -89,7 +89,7 @@ class TouchTargetSweepTest {
 
     /**
      * The voice keyboard is its own surface, not a screen of the app, so [AuditApp] never reaches it. It is rendered the way [VoiceKeyboardScreenshotTest] does,
-     * in its idle, recording and inserted states, and measured with the same check. Findings are keyed "keyboard-<state>|<label>" in the same allow list.
+     * in every panel mode that has something to tap (idle, recording, working, inserted with Undo, error, blocked and busy), and measured with the same check. Findings are keyed "keyboard-<state>|<label>" in the same allow list.
      */
     private fun keyboardSweep(scale: Float) {
         assertEquals("The test must set @Config(fontScale = $scale)", scale, compose.activity.resources.configuration.fontScale)
@@ -98,6 +98,13 @@ class TouchTargetSweepTest {
             "keyboard-idle" to PanelUi(enter = send),
             "keyboard-recording" to PanelUi(PanelMode.LISTENING, StatusId.HINT_TAP, mic = MicAction.STOP, timer = "0:42", level = .6f, showDiscard = true, enter = send),
             "keyboard-inserted" to PanelUi(PanelMode.RESULT, StatusId.INSERTED, icon = PillKind.DONE, enter = send),
+            // The status words are tappable only while the keyboard is working (a tap arms the cancel), so they need their own state.
+            "keyboard-working" to PanelUi(PanelMode.WORKING, StatusId.TRANSCRIBING_PROGRESS, index = 3, total = 12, mic = MicAction.DISABLED, spinner = true, enter = send),
+            // The other modes that carry a tappable control: Undo, Open app, the allow microphone orb and the busy meeting orb.
+            "keyboard-undo" to PanelUi(PanelMode.RESULT, StatusId.INSERTED, icon = PillKind.DONE, undo = true, enter = send),
+            "keyboard-error" to PanelUi(PanelMode.RESULT, StatusId.LITERAL, literal = "Could not reach your speech connection", icon = PillKind.ERROR, openApp = "studio", audioKept = true, enter = send),
+            "keyboard-blocked" to PanelUi(PanelMode.BLOCKED, StatusId.MIC_NEEDED, mic = MicAction.ALLOW, enter = send),
+            "keyboard-busy" to PanelUi(PanelMode.BUSY, StatusId.BUSY_MEETING, mic = MicAction.OPEN_MEETING, timer = "0:42", level = .6f, openApp = Routes.MEETING, enter = send),
         )
         var current by androidx.compose.runtime.mutableStateOf(states.getValue("keyboard-idle"))
         compose.setContent {
@@ -145,12 +152,13 @@ class TouchTargetSweepTest {
 
     /** The keyboard must not change height when recording starts or stops: a taller panel moves its top edge and shifts the app behind it. */
     @Config(fontScale = 1f)
-    @Test fun keyboardKeepsOneHeightInIdleRecordingAndInserted() {
+    @Test fun keyboardKeepsOneHeightInIdleRecordingWorkingAndInserted() {
         val send = EnterAction(EnterAction.Kind.EDITOR_ACTION, android.view.inputmethod.EditorInfo.IME_ACTION_SEND)
         val states = linkedMapOf(
             "idle" to PanelUi(enter = send),
             "recording" to PanelUi(PanelMode.LISTENING, StatusId.HINT_TAP, mic = MicAction.STOP, timer = "0:42", level = .6f, showDiscard = true, enter = send),
             "inserted" to PanelUi(PanelMode.RESULT, StatusId.INSERTED, icon = PillKind.DONE, enter = send),
+            "working" to PanelUi(PanelMode.WORKING, StatusId.TRANSCRIBING_PROGRESS, index = 3, total = 12, mic = MicAction.DISABLED, spinner = true, enter = send),
         )
         var current by androidx.compose.runtime.mutableStateOf(states.getValue("idle"))
         compose.setContent {
@@ -186,6 +194,45 @@ class TouchTargetSweepTest {
         assertTrue("discard $discard must not overlap status $status", discard.right <= status.left)
         assertTrue("discard $discard must stay on the 320dp wide screen", discard.left >= 0.dp && discard.right <= 320.dp)
         assertTrue("status $status must stay on the 320dp wide screen", status.left >= 0.dp && status.right <= 320.dp)
+    }
+
+    /** The status words are a button while the keyboard is working, so they are named on their own: one line of text still gets a 48dp tall target. */
+    @Config(fontScale = 1f)
+    @Test fun keyboardWorkingStatusIs48dpTall() {
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    VoiceKeyboardPanel(PanelUi(PanelMode.WORKING, StatusId.TRANSCRIBING_PROGRESS, index = 3, total = 12, mic = MicAction.DISABLED, spinner = true), PanelActions(), SpeechPreview("en", true))
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("vk-status").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+    }
+
+    /**
+     * The taller target must not push anything off the panel at the narrowest width and the largest text: the working panel is exactly as tall as the recording
+     * panel, the status stays on the 320dp screen and inside the panel, and it is still 48dp tall.
+     */
+    @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 2f)
+    @Test fun keyboardWorkingStatusDoesNotGrowThePanelAtTheNarrowestWidthAndLargestText() {
+        val recording = PanelUi(PanelMode.LISTENING, StatusId.HINT_TAP, mic = MicAction.STOP, timer = "0:42", level = .6f, showDiscard = true)
+        val working = PanelUi(PanelMode.WORKING, StatusId.TRANSCRIBING_PROGRESS, index = 3, total = 12, mic = MicAction.DISABLED, spinner = true)
+        var current by androidx.compose.runtime.mutableStateOf(recording)
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { VoiceKeyboardPanel(current, PanelActions(), SpeechPreview("en", true)) }
+            }
+        }
+        compose.waitForIdle()
+        val recordingPanel = compose.onNodeWithTag("voice-keyboard").getUnclippedBoundsInRoot()
+        current = working
+        compose.waitForIdle()
+        val panel = compose.onNodeWithTag("voice-keyboard").getUnclippedBoundsInRoot()
+        val status = compose.onNodeWithTag("vk-status").assertIsDisplayed().assertHeightIsAtLeast(48.dp).getUnclippedBoundsInRoot()
+        assertEquals("The working panel must be as tall as the recording panel", recordingPanel.bottom - recordingPanel.top, panel.bottom - panel.top)
+        assertTrue("status $status must stay on the 320dp wide screen", status.left >= 0.dp && status.right <= 320.dp)
+        assertTrue("status $status must stay inside the panel $panel", status.top >= panel.top && status.bottom <= panel.bottom)
     }
 
     @Test fun theAllowListOnlyShrinks() {

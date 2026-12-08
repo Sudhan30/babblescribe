@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -349,7 +350,8 @@ private val PanelCorner = 28.dp
             shown,
             Modifier.padding(horizontal = 8.dp).weight(1f, fill = false)
                 .semantics { liveRegion = LiveRegionMode.Polite }
-                .let { if (working) it.combinedClickableSafe(null, actions.statusTap) else it }
+                // While working the words are a button (a tap arms the cancel), so the target is 48dp tall; the words stay centred in it, where they already sat.
+                .let { if (working) it.combinedClickableSafe(null, actions.statusTap).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically) else it }
                 .testTag("vk-status"),
             style = MaterialTheme.typography.bodyMedium,
             color = if (orb == MicOrbState.ERROR) BabbleScribe.colors.recording else MaterialTheme.colorScheme.onSurface,
