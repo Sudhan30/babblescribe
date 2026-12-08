@@ -213,7 +213,9 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
                         onLevel((StudioPcm.peak(buffer.copyOf(size))/16000f).coerceIn(0f,1f),frames*1000/rate)
                         if(meet!=null && MeetingLimits.reached(frames,rate)) {limitHit=true;break}
                     }
-                } catch(e:Exception) {if(!discarded)failure=describe(e)}
+                // Throwable, not Exception: an Error on this thread (no memory for a segment, no thread for the writer) must still reach the code
+                // below, which stores what the writer holds and marks the take interrupted. Letting it end the thread would lose that audio.
+                } catch(e:Throwable) {if(!discarded)failure=try {describe(SegmentWriter.asFailure(e))} catch(t:Throwable) {"Microphone interrupted; the captured audio has been kept."}}
                 finally {
                     running=false
                     if(discarded)writer?.abandon()   // before the lease is released: a cancelled take writes nothing more

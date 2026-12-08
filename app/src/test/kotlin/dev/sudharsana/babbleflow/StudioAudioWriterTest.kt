@@ -246,7 +246,8 @@ class StudioAudioWriterTest {
     }
 
     @Test fun `a write that fails once is retried and the take ends interrupted with the kept audio message`() {
-        val total = 3 * segmentBytes
+        // Room for the segment in hand and a full queue beyond the failed write: the reader cannot run out of microphone before it sees the error.
+        val total = (2 + SegmentWriter.QUEUE_SEGMENTS + 2) * segmentBytes
         cipher.failPart = "audio-1"; cipher.failuresLeft = 1
         val outcomes = LinkedBlockingQueue<Any>()
         val mic = Mic(total)
@@ -334,6 +335,27 @@ class StudioAudioWriterTest {
         val sent = mic.sent.toByteArray()
         assertTrue("everything that was stored is the start of what was read, in order", stored.isNotEmpty() && stored.contentEquals(sent.copyOf(stored.size)))
         assertTrue("every segment that was handed over is stored", stored.size >= segmentBytes)
+        assertTrue(noCaptureThreads())
+        assertFalse(RecordingLease.held())
+    }
+
+    @Test fun `an error on the capture thread itself still stores everything that was read`() {
+        val total = 7 * segmentBytes + 4_096
+        cipher.delayMs = 100   // the writer is behind, so segments are still queued when the error comes
+        val outcomes = LinkedBlockingQueue<Any>()
+        val mic = Mic(total)
+        mic.onRead = { if (it == 300) throw OutOfMemoryError("test: no memory on the capture thread") }   // after about five segments were handed over
+        val (audio, _) = record(total, outcomes, mic)
+        val outcome = outcomes.poll(60, TimeUnit.SECONDS)
+        audio.stop()
+        assertTrue("the take ended with a stored recording, got $outcome", outcome is CapturedAudio)
+        val record = (outcome as CapturedAudio).recording!!
+        assertEquals("interrupted", record.status)
+        assertEquals("Microphone interrupted; the captured audio has been kept.", record.message)
+        val stored = storedPcm(outcome)
+        val sent = mic.sent.toByteArray()
+        assertTrue("the read that failed added nothing, so five segments or more were read", sent.size > 5 * segmentBytes)
+        assertTrue("every byte that was read is stored, in the order it was read", stored.contentEquals(sent))
         assertTrue(noCaptureThreads())
         assertFalse(RecordingLease.held())
     }
