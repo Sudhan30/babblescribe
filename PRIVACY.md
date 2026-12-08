@@ -86,7 +86,7 @@ The optional floating microphone needs BabbleScribe's Accessibility service, whi
 * **Your agreement:** before opening Android's Accessibility settings, BabbleScribe shows a screen that explains this and asks you to agree. It stores only which version of that screen you agreed to, on the phone.
 * **What it never reads:** password fields. It skips fields that apps mark as passwords, so a field an app does not mark that way cannot be recognised. Dictation is refused in a marked password field, both when recording starts and at insertion.
 * **What it does with it:** apart from the field text that voice commands send to your writing connection or paired server, the screen information is processed on the phone, is not saved and is not sent to any server. Only the audio you record (and text you route to a text connection) leaves the phone, as described above.
-* If text cannot be inserted safely, it is copied to the clipboard instead, marked sensitive. Android decides which apps may read the clipboard.
+* If text cannot be inserted safely, it is copied to the clipboard instead, marked sensitive, with one exception: a dictation that finishes while the phone is locked or the screen is off is never inserted, and if it is already saved in Notes nothing is copied. Android decides which apps may read the clipboard.
 
 Recording and copying inside BabbleScribe work without the Accessibility service.
 
