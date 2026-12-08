@@ -42,7 +42,7 @@ python3 -I scripts/render_privacy.py --check
 
 * `.github/workflows/build-apk.yml` runs on GitHub hosted runners (`ubuntu-latest`) with JDK 21.
 * The Android gate is split into parallel jobs (`test-oss`, `test-play`, `lint-assemble`, `release-gates`) that fan in to a final `android` check; `brand` is separate. A newer push cancels the older run for the same pull request or branch, but never on `main` or a tag (`concurrency`).
-* The four Android jobs restore the Gradle and Robolectric caches; only a push to `main` saves them, so a pull request never writes a cache. A failed Android job uploads its test and lint reports as a 7 day artifact named `reports-<job>`.
+* The four Android jobs restore the Gradle and Robolectric caches; only a push to `main` saves them; a pull request (including a fork) can never write a cache that `main` or a tag restores, because caches are scoped to the ref that saved them. A failed Android job uploads its test and lint reports as a 7 day artifact named `reports-<job>`.
 * GitHub does not run PR checks on a PR that conflicts with `main`. If checks never start, look for a conflict first.
 
 ---

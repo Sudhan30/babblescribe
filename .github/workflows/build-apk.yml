@@ -12,6 +12,10 @@ permissions:
 # their group includes the run id, so every main commit gets its own result.
 # Caches: the four Android jobs restore the Gradle and Robolectric caches on every run, but only a push to main saves them. A pull request, including one
 # from a fork, never writes a cache that main can read. The workflow has no secrets and its token is read only.
+# TRUST BOUNDARY: the push to main condition on each save step is what keeps the cache safe. Never extend saving to pull_request, pull_request_target,
+# workflow_run, issue_comment or workflow_dispatch. If release signing or publishing ever moves into CI, build those artifacts from a fresh home with no
+# cache restore on tag runs, or re-check the wrapper distribution and Robolectric jars (for example against a sha256 list) before use.
+# Bump the v1 in the cache keys to force a fresh cache. Failure artifacts hold test and lint reports only; the workflow has no secrets to leak.
 concurrency:
   group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
@@ -44,12 +48,18 @@ jobs:
           path: |
             ~/.gradle/caches
             !~/.gradle/caches/build-cache-*
+            !~/.gradle/caches/**/*.lock
+            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
-          key: gradle-${{ runner.os }}-test-oss-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
+          key: gradle-v1-${{ runner.os }}-test-oss-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
           restore-keys: |
-            gradle-${{ runner.os }}-test-oss-
+            gradle-v1-${{ runner.os }}-test-oss-
       - run: ./gradlew :app:testOssDebugUnitTest --console=plain
+      # TRUST BOUNDARY: saving only on a push to main keeps the cache safe. Never widen it (see the header comment).
+      - name: Stop the Gradle daemon before saving
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        run: ./gradlew --stop
       - name: Save the caches (push to main only)
         if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -57,6 +67,8 @@ jobs:
           path: |
             ~/.gradle/caches
             !~/.gradle/caches/build-cache-*
+            !~/.gradle/caches/**/*.lock
+            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -70,6 +82,7 @@ jobs:
             app/build/test-results/**
             app/build/reports/lint-results-*
           retention-days: 7
+          overwrite: true
           if-no-files-found: ignore
   test-play:
     timeout-minutes: 45
@@ -87,12 +100,18 @@ jobs:
           path: |
             ~/.gradle/caches
             !~/.gradle/caches/build-cache-*
+            !~/.gradle/caches/**/*.lock
+            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
-          key: gradle-${{ runner.os }}-test-play-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
+          key: gradle-v1-${{ runner.os }}-test-play-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
           restore-keys: |
-            gradle-${{ runner.os }}-test-play-
+            gradle-v1-${{ runner.os }}-test-play-
       - run: ./gradlew :app:testPlayDebugUnitTest --console=plain
+      # TRUST BOUNDARY: saving only on a push to main keeps the cache safe. Never widen it (see the header comment).
+      - name: Stop the Gradle daemon before saving
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        run: ./gradlew --stop
       - name: Save the caches (push to main only)
         if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -100,6 +119,8 @@ jobs:
           path: |
             ~/.gradle/caches
             !~/.gradle/caches/build-cache-*
+            !~/.gradle/caches/**/*.lock
+            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -113,6 +134,7 @@ jobs:
             app/build/test-results/**
             app/build/reports/lint-results-*
           retention-days: 7
+          overwrite: true
           if-no-files-found: ignore
   lint-assemble:
     timeout-minutes: 45
@@ -130,12 +152,18 @@ jobs:
           path: |
             ~/.gradle/caches
             !~/.gradle/caches/build-cache-*
+            !~/.gradle/caches/**/*.lock
+            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
-          key: gradle-${{ runner.os }}-lint-assemble-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
+          key: gradle-v1-${{ runner.os }}-lint-assemble-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
           restore-keys: |
-            gradle-${{ runner.os }}-lint-assemble-
+            gradle-v1-${{ runner.os }}-lint-assemble-
       - run: ./gradlew :app:assembleOssDebug :app:assemblePlayDebug :app:lintOssDebug :app:lintPlayDebug --console=plain
+      # TRUST BOUNDARY: saving only on a push to main keeps the cache safe. Never widen it (see the header comment).
+      - name: Stop the Gradle daemon before saving
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        run: ./gradlew --stop
       - name: Save the caches (push to main only)
         if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -143,6 +171,8 @@ jobs:
           path: |
             ~/.gradle/caches
             !~/.gradle/caches/build-cache-*
+            !~/.gradle/caches/**/*.lock
+            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -156,6 +186,7 @@ jobs:
             app/build/test-results/**
             app/build/reports/lint-results-*
           retention-days: 7
+          overwrite: true
           if-no-files-found: ignore
   release-gates:
     timeout-minutes: 45
@@ -173,11 +204,13 @@ jobs:
           path: |
             ~/.gradle/caches
             !~/.gradle/caches/build-cache-*
+            !~/.gradle/caches/**/*.lock
+            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
-          key: gradle-${{ runner.os }}-release-gates-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
+          key: gradle-v1-${{ runner.os }}-release-gates-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
           restore-keys: |
-            gradle-${{ runner.os }}-release-gates-
+            gradle-v1-${{ runner.os }}-release-gates-
       - name: Pin the release manifests
         run: |
           ./gradlew :app:processPlayReleaseMainManifest :app:processOssReleaseMainManifest :app:assemblePlayRelease :app:assembleOssRelease -PallowUnsignedRelease --console=plain
@@ -201,6 +234,10 @@ jobs:
           ./gradlew :app:printFlavorClasspaths -q --console=plain | python3 -I scripts/check_flavor_classpath.py
       - name: Resolve the bundletool classpath
         run: ./gradlew :app:printBundletoolClasspath -q --console=plain
+      # TRUST BOUNDARY: saving only on a push to main keeps the cache safe. Never widen it (see the header comment).
+      - name: Stop the Gradle daemon before saving
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        run: ./gradlew --stop
       - name: Save the caches (push to main only)
         if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -208,6 +245,8 @@ jobs:
           path: |
             ~/.gradle/caches
             !~/.gradle/caches/build-cache-*
+            !~/.gradle/caches/**/*.lock
+            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -221,6 +260,7 @@ jobs:
             app/build/test-results/**
             app/build/reports/lint-results-*
           retention-days: 7
+          overwrite: true
           if-no-files-found: ignore
   # Single stable check name for the whole Android gate: the merge script greps `gh pr checks` for `android` and `brand`.
   android:
