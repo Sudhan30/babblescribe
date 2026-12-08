@@ -2,17 +2,9 @@
 <resources>
     <string name="app_name">BabbleScribe</string>
     <string name="accessibility_description">Microfone flutuante do BabbleScribe. Mostra um microfone sobre outros apps enquanto o teclado está aberto e digita as palavras ditadas no campo em que você estava. Não é uma ferramenta de acessibilidade. Ignora campos que os apps marcam como senhas.</string>
-    <string name="language">Idioma</string>
-    <string name="english">Inglês</string>
-    <string name="french">Francês</string>
     <string name="cancel">Cancelar</string>
 
-    <string name="checking">Verificando…</string>
 
-    <string name="about">Sobre</string>
-    <string name="version">Versão</string>
-    <string name="granted">Concedida</string>
-    <string name="enabled">Ativado</string>
     <string name="save">Salvar</string>
     <string name="connection_key_cleared_note">Você mudou o endereço, então a chave salva foi apagada. Digite a chave do novo endereço.</string>
     <string name="server_save_and_use">Salvar e usar meu servidor GPU</string>
@@ -25,14 +17,8 @@
     <string name="insights_goal_that_week">%1$s naquela semana</string>
     <string name="insights_goal_reached_that_week">Você atingiu sua meta semanal naquela semana.</string>
     <string name="insights_goal_short_that_week">Aquela semana terminou a %1$s da sua meta.</string>
-    <string name="transcription_languages">Idiomas preferidos</string>
     <string name="delete">Excluir</string>
-    <string name="later">Depois</string>
 
-    <string name="setup">Configuração</string>
-    <string name="engine">Mecanismo</string>
-    <string name="groq_api_key">Chave de API da Groq</string>
-    <string name="github">GitHub</string>
     <string name="model_quality_best_value">★★★ Melhor custo-benefício</string>
     <string name="model_quality_stars">★★★</string>
     <string name="model_quality_best">★★★★ Melhor qualidade</string>
@@ -274,7 +260,6 @@
     <string name="vk_busy_overlay">O microfone flutuante está gravando</string>
     <string name="vk_busy_studio">Gravando no BabbleScribe</string>
     <string name="vk_busy_processing">Finalizando outro ditado…</string>
-    <string name="vk_stop">Parar</string>
     <string name="vk_cd_start">Iniciar ditado</string>
     <string name="vk_cd_stop">Parar ditado</string>
     <string name="vk_cd_discard">Descartar gravação</string>
@@ -426,12 +411,6 @@
     <string name="rerun_choose_hint">Escolha um modelo baixado ou oferecido por uma API de voz para esta execução.</string>
     <string name="rerun_current_hint">Usa suas configurações de voz salvas para esta execução.</string>
     <string name="rerun_model_title">Modelo de voz</string>
-    <string name="google_backup_owner_validation">Versão de validação do proprietário. Verifique o desempenho da senha antes de ativar o backup e teste o acesso, o backup e a restauração no telefone. O recurso não está ativado nas versões normais.</string>
-    <string name="google_backup_check_speed">Verificar velocidade da senha</string>
-    <string name="google_backup_check_running">Verificando velocidade…</string>
-    <string name="google_backup_check_passed">Verificação aprovada: %1$d ms.</string>
-    <string name="google_backup_check_slow">A verificação levou %1$d ms, acima de 3 segundos. Mantenha o backup desativado.</string>
-    <string name="google_backup_check_failed">Não foi possível verificar a velocidade. Feche outros apps e tente novamente.</string>
 
     <!-- On phone polishing (design onphone-polishing, PR 6) -->
     <string name="phone_this_phone">Este celular</string>
@@ -623,7 +602,6 @@
     <string name="meeting_charging_text">Sua reunião está pronta para os rótulos de falantes.</string>
     <string name="meeting_view_status_recorded">Salva neste celular · %1$d min</string>
     <string name="meeting_view_status_failed">Falantes não encontrados</string>
-    <string name="meeting_view_status_interrupted">A gravação parou antes da hora</string>
     <string name="meeting_view_title">Reunião</string>
     <string name="meeting_view_provider_unknown">O serviço de voz</string>
     <string name="meeting_view_gone">Esta reunião não está mais neste celular.</string>
@@ -643,7 +621,6 @@
     <string name="meeting_view_plain">Transcrição sem falantes</string>
     <string name="meeting_view_charged">%1$s pode já ter cobrado por esta reunião.</string>
     <string name="meeting_view_charged_cost">%1$s pode já ter cobrado por esta reunião (cerca de %2$s).</string>
-    <string name="meeting_view_working">Descobrindo quem falou</string>
     <string name="history_no_match">Nenhuma nota corresponde à sua busca.</string>
     <string name="notes_search_clear">Limpar pesquisa</string>
 
@@ -687,7 +664,6 @@
     <string name="diagnostics_saving">Salvando…</string>
     <string name="problem_network">Não foi possível acessar o servidor. Verifique sua conexão e tente novamente.</string>
     <string name="problem_unlock">Não foi possível desbloquear. Verifique a chave de recuperação.</string>
-    <string name="notes_this_week_title">Esta semana</string>
     <string name="home_week_title">Esta semana</string>
     <string name="home_week_goal">Meta %1$s</string>
     <string name="home_week_open">Abrir seu progresso semanal em Insights</string>
@@ -1674,7 +1650,6 @@
     <string name="l10n_bk_note_frozen">As Configurações do seu último backup são de %1$s: %2$s. As notas estão atualizadas.</string>
     <string name="l10n_bk_recordings">Gravações</string>
     <string name="l10n_bk_recordings_count">Gravações (%1$d · %2$s)</string>
-    <string name="l10n_bk_debug_only">Somente na versão de depuração: o backup não estará nas versões publicadas até que a restauração esteja.</string>
     <string name="l10n_bk_what_to_back_up">O que incluir no backup</string>
     <string name="l10n_bk_notes">Notas</string>
     <string name="l10n_bk_settings">Configurações</string>
