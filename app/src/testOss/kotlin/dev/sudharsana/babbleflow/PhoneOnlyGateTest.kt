@@ -132,9 +132,11 @@ class PhoneOnlyGateTest : PolishStylesFixture() {
             var failure: Throwable? = null
             val call = Thread { try { client.newCall(Request.Builder().url(server.url("/up")).post(body).build()).execute().close() } catch (e: Throwable) { failure = e } }
             call.start()
-            while (written.get() < 2) Thread.sleep(20)
+            awaitTrue("the upload to write two chunks", seen = { "written=${written.get()} failure=$failure alive=${call.isAlive}" }) { written.get() >= 2 || !call.isAlive }
+            assertTrue("the upload ended before it wrote two chunks: written=${written.get()} failure=$failure", call.isAlive)
             on()
-            call.join(10_000)
+            call.join(WAIT_MILLIS)
+            assertFalse("the cancelled upload ended", call.isAlive)
             assertTrue("the upload failed", failure is IOException)
             assertTrue("it stopped early: ${written.get()} of 20 chunks", written.get() < 20)
             val request = server.takeRequest(1, java.util.concurrent.TimeUnit.SECONDS)

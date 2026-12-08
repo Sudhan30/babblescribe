@@ -37,7 +37,8 @@ class SharedRecoverSourceTest {
     @After fun cleanup() { controllers.forEach { it.close() }; storeField.set(null, null); store.root.deleteRecursively(); ShareJobs.resetForTest(); File(app.noBackupFilesDir, "share-jobs.json").delete() }
 
     private fun recording(): String { val id = UUID.randomUUID().toString(); store.create(id, 16000); store.append(id, TestPcm.speech1s()); store.update(store.get(id).copy(status = "complete")); return id }
-    private fun waitUntil(what: String, test: () -> Boolean) { val end = System.nanoTime() + 10_000_000_000L; while (System.nanoTime() < end) { if (test()) return; Thread.sleep(5) }; fail(what) }
+    private fun waitUntil(what: String, test: () -> Boolean) = awaitTrue(what, seen = { controllers.lastOrNull()?.state?.value?.let { "${it.phase} message=${it.message} privateSession=${it.privateSession}" } }, condition = test)
+    private fun recoverPending(c: StudioController) = (StudioController::class.java.getDeclaredField("recoverPending").apply { isAccessible = true }.get(c) as java.util.concurrent.atomic.AtomicBoolean).get()
     private var cleanups = 0
 
     private fun controller(): StudioController {
@@ -119,8 +120,9 @@ class SharedRecoverSourceTest {
         val c = controller()
         c.recover(store.get(id), RouteOverride(null, PolishChoice.AsNow), id)
         c.setPrivateSessionForTest(true)
-        val end = System.nanoTime() + 1_500_000_000L
-        while (System.nanoTime() < end) { dispatcher.scheduler.runCurrent(); Thread.sleep(10) }
+        // The note's source is read on an IO thread and the answer comes back through the test dispatcher: wait for the refusal itself.
+        awaitTrue("the Private refusal message", seen = { "${c.state.value.phase} message=${c.state.value.message}" }) { dispatcher.scheduler.runCurrent(); c.state.value.message == StudioController.PRIVATE_RECOVER_MESSAGE }
+        dispatcher.scheduler.runCurrent()
         assertEquals(StudioPhase.IDLE, c.state.value.phase)
         assertEquals(StudioController.PRIVATE_RECOVER_MESSAGE, c.state.value.message)
         assertEquals("no run started, so nothing was polished", 0, cleanups)
@@ -139,8 +141,9 @@ class SharedRecoverSourceTest {
         val c = controller()
         c.recover(store.get(id), RouteOverride(null, PolishChoice.AsNow), id)
         c.cancel()
-        val end = System.nanoTime() + 1_500_000_000L
-        while (System.nanoTime() < end) { dispatcher.scheduler.runCurrent(); Thread.sleep(10) }
+        // The read still ends on its IO thread; wait for it, so that a run that wrongly started after the Cancel would show here.
+        awaitTrue("the pending source read to end", seen = { "${c.state.value.phase} pending=${recoverPending(c)}" }) { dispatcher.scheduler.runCurrent(); !recoverPending(c) }
+        dispatcher.scheduler.runCurrent()
         assertEquals(StudioPhase.IDLE, c.state.value.phase)
     }
 }

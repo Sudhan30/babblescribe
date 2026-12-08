@@ -69,11 +69,21 @@ class NoteLayoutTest {
         compose.onNodeWithContentDescription("Close sheet").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntilIdling { compose.onAllNodesWithTag("note-tools-sheet").fetchSemanticsNodes().isEmpty() }
     }
-    /** With the clock paused, advances it one frame at a time until [condition] holds (a window or a recomposition needs frames, not wall time). */
-    private fun frames(condition: () -> Boolean) {
-        repeat(200) { if (condition()) return; compose.mainClock.advanceTimeByFrame(); shadowOf(Looper.getMainLooper()).idle() }
-        assertTrue("never appeared within 200 frames", condition())
+    /**
+     * With the clock paused, advances it one frame at a time (and idles the main looper) until [condition] holds. A window or a recomposition needs
+     * frames, but some of what a frame shows also waits for work on an IO thread, so the bound is [WAIT_MILLIS] of wall time, not a count of frames.
+     * Not for a wait that must stay inside a frame budget (see the server toggle test): every pass here costs a frame.
+     */
+    private fun frames(what: String, condition: () -> Boolean) {
+        awaitTrue(what, seen = { "frames advanced: $framesAdvanced" }) {
+            val done = condition()
+            if (!done) { compose.mainClock.advanceTimeByFrame(); framesAdvanced++; shadowOf(Looper.getMainLooper()).idle() }
+            done
+        }
     }
+    private var framesAdvanced = 0
+    /** The double tap wait is 300 ms of the paused clock, about 18 frames of 16 ms; the toggle must show well inside it. */
+    private val MAX_FRAMES_BEFORE_TAP = 12
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     // The dialog's button, not the menu item of the same name (the menu can still be closing).
     private val confirmDelete get() = hasText(app.getString(R.string.delete)) and !hasTestTag("menu-delete") and hasClickAction()
@@ -136,13 +146,13 @@ class NoteLayoutTest {
         compose.waitUntilIdling { exists("menu-delete") }
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("menu-delete").performClick()
-        frames { compose.onAllNodesWithText(app.getString(R.string.delete_note_title)).fetchSemanticsNodes().isNotEmpty() }
+        frames("the Delete dialog") { compose.onAllNodesWithText(app.getString(R.string.delete_note_title)).fetchSemanticsNodes().isNotEmpty() }
         // Let the recording facts load on their thread (wall time), so only the double tap wait can still be holding the button off.
         Thread.sleep(700); shadowOf(Looper.getMainLooper()).idle()
         repeat(2) { compose.mainClock.advanceTimeByFrame() }
         compose.onNode(confirmDelete).assertIsNotEnabled()
         compose.mainClock.advanceTimeBy(1_000)
-        frames { compose.onAllNodes(confirmDelete and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        frames("the Delete confirm button to be enabled") { compose.onAllNodes(confirmDelete and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(confirmDelete and isEnabled()).performClick()
         compose.mainClock.autoAdvance = true
         compose.waitUntilIdling { stored() == null && closed == 1 }
@@ -171,14 +181,14 @@ class NoteLayoutTest {
         show()
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("dock-tools").performClick()
-        frames { exists("note-tools-sheet") && exists("tidy-light") }
+        frames("the Tools sheet") { exists("note-tools-sheet") && exists("tidy-light") }
         compose.onAllNodesWithTag("note-tools-guard").assertCountEquals(1)
         // A tap inside the guard window lands on the guard, not on the chip under it.
         compose.onNodeWithTag("tidy-light").performTouchInput { click() }
         repeat(5) { compose.mainClock.advanceTimeByFrame() }
         assertEquals("a tap in the guard window started nothing", 0, fake.calls)
         compose.mainClock.advanceTimeBy(1_000)
-        frames { !exists("note-tools-guard") }
+        frames("the Tools guard to go") { !exists("note-tools-guard") }
         compose.mainClock.autoAdvance = true
         closeTools()
         Thread.sleep(300); compose.waitForIdle()
@@ -254,18 +264,30 @@ class NoteLayoutTest {
             compose.waitUntilIdling { exists("menu-delete") }
             compose.mainClock.autoAdvance = false
             compose.onNodeWithTag("menu-delete").performClick()
-            frames { compose.onAllNodesWithText(app.getString(R.string.delete_note_title)).fetchSemanticsNodes().isNotEmpty() }
-            // One frame per real 150 ms until the recording facts arrive: far fewer frames than the 300 ms wait needs.
-            var tries = 0
-            while (!exists("delete-also-server") && tries++ < 12) { Thread.sleep(150); shadowOf(Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeByFrame() }
-            assertTrue("the server toggle was never offered", exists("delete-also-server"))
+            frames("the Delete dialog") { compose.onAllNodesWithText(app.getString(R.string.delete_note_title)).fetchSemanticsNodes().isNotEmpty() }
+            // The recording facts load on an IO thread, so wait in wall time (up to WAIT_MILLIS), but spend frames sparingly: the toggle must show in far
+            // fewer frames than the 300 ms double tap wait needs, however long the load takes. Every pass idles the main looper (that delivers the
+            // result), but a frame is spent only when the gap since the last one is up, and the gap doubles each time, so 20 s of waiting costs about a
+            // dozen frames. A result that reaches the looper earns a frame at once. MAX_FRAMES_BEFORE_TAP is the most it may spend in all.
+            val looper = shadowOf(Looper.getMainLooper())
+            var advanced = 0; var gapMillis = 5L; var nextFrameAt = System.nanoTime()
+            awaitTrue("the server delete toggle to be offered", seen = { "frames advanced: $advanced of at most $MAX_FRAMES_BEFORE_TAP, looperIdle=${looper.isIdle}" }) {
+                val arrived = !looper.isIdle
+                looper.idle()
+                if (exists("delete-also-server")) return@awaitTrue true
+                if ((arrived || System.nanoTime() >= nextFrameAt) && advanced < MAX_FRAMES_BEFORE_TAP) {
+                    compose.mainClock.advanceTimeByFrame(); advanced++; looper.idle()   // the idle drains what the frame itself posted
+                    gapMillis *= 2; nextFrameAt = System.nanoTime() + gapMillis * 1_000_000
+                }
+                false
+            }
             compose.onNodeWithTag("delete-also-server").performClick()
             repeat(2) { compose.mainClock.advanceTimeByFrame() }
             compose.onNodeWithTag("delete-also-server").assertIsOff()
             compose.mainClock.advanceTimeBy(1_000)
             repeat(5) { compose.mainClock.advanceTimeByFrame() }
             compose.onNodeWithTag("delete-also-server").performClick()
-            frames { runCatching { compose.onNodeWithTag("delete-also-server").assertIsOn() }.isSuccess }
+            frames("the server delete toggle to be on") { runCatching { compose.onNodeWithTag("delete-also-server").assertIsOn() }.isSuccess }
         } finally { compose.mainClock.autoAdvance = true; field.set(null, null); store.root.deleteRecursively() }
     }
 
@@ -283,10 +305,10 @@ class NoteLayoutTest {
         val older = runBlocking { repo.versionsOf("n") }.first { it.text != "Hello there." }
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("use-${older.id}").performClick()
-        frames { exists("switch-confirm") }
+        frames("the Switch confirm") { exists("switch-confirm") }
         compose.onNodeWithTag("switch-confirm").assertIsNotEnabled()
         compose.mainClock.advanceTimeBy(1_000)
-        frames { compose.onAllNodes(hasTestTag("switch-confirm") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        frames("the Switch confirm to be enabled") { compose.onAllNodes(hasTestTag("switch-confirm") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.mainClock.autoAdvance = true
     }
 }

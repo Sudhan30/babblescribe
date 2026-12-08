@@ -58,7 +58,9 @@ class SpeechPreloadTest {
         main.own(StudioController(c,history,{mic},processor,{route},{true},cleaner,
             recognizerLoader={_,_->Fake().also {made+=it}},lowMemory={low}))
     private fun TestScope.settle(controller:StudioController) {
-        repeat(500) {runCurrent();if(controller.state.value.phase!=StudioPhase.PROCESSING && controller.state.value.phase!=StudioPhase.RECORDING)return;Thread.sleep(10)}
+        awaitTrue("the take to leave PROCESSING and RECORDING",seen={"${controller.state.value.phase} ${controller.state.value.message}"}) {
+            runCurrent();controller.state.value.phase!=StudioPhase.PROCESSING && controller.state.value.phase!=StudioPhase.RECORDING
+        }
     }
     private fun awaitLoaded(n:Int) {val end=System.nanoTime()+60_000_000_000L;while(made.size<n && System.nanoTime()<end)Thread.sleep(10);assertEquals(n,made.size)}
     private fun awaitClosed(f:Fake) {val end=System.nanoTime()+60_000_000_000L;while(!f.closed && System.nanoTime()<end)Thread.sleep(10);assertTrue("closed",f.closed)}
