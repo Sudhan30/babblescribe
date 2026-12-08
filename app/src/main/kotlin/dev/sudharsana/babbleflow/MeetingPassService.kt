@@ -14,14 +14,14 @@ import androidx.annotation.VisibleForTesting
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -106,8 +106,6 @@ internal object MeetingPassRuntime {
         // Live for exactly the run, however it ends: the Library must not call this note's audio interrupted, and Delete must wait.
         return LiveWork.run(request.noteId, LiveKind.MEETING_PASS) {
             val result = try {
-                // A Cancel that landed before this pass began stops it here, before any engine is called and before the meeting is touched.
-                currentCoroutineContext().ensureActive()
                 if (plain) runner.runPlain(request.noteId, progress, request.confirmed, request.flow) else runner.run(request, progress)
             } catch (e: CancellationException) { finish(request.noteId, plain, null); throw e }
             catch (e: Exception) { PassResult.Failed(MeetingPassRunner.UNEXPECTED, offerPlain = !plain) }
@@ -155,13 +153,16 @@ class MeetingPassService : Service() {
         const val ACTION_CANCEL = "dev.sudharsana.babblescribe.MEETING_PASS_CANCEL"
         /** Test seam: replaces the call that promotes the service to the foreground. */
         @Volatile internal var foregroundStarter: ((MeetingPassService, Int, Notification, Int) -> Unit)? = null
+        /** Test seam: the dispatcher the next service instance runs its job on, so a test can hold the job's first step until the job is attached. */
+        @Volatile internal var dispatcherForTest: CoroutineDispatcher? = null
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + (dispatcherForTest ?: Dispatchers.Default))
     @Volatile private var started = false
     @Volatile private var lastStartId = 0
     override fun onBind(intent: Intent?): IBinder? = null
 
+    @OptIn(DelicateCoroutinesApi::class)
     @Synchronized override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         if (intent?.action == ACTION_CANCEL) { MeetingPassRuntime.cancel(); return START_NOT_STICKY }

@@ -280,6 +280,25 @@ class MeetingPassTest {
         assertEquals(MeetingStatus.FAILED, record.status); assertEquals(MeetingPassRunner.STOPPED, record.pending?.failure)
     }
 
+    @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
+    @Test fun `a resume cancelled before it begins calls no engine and settles the meeting like any other Cancel`() {
+        meeting()
+        val killed = ScriptedSpeech(listOf(phoneInfo)) { call, c, _, _ -> if (call == 1) throw Error("process killed") else wordsFor(c, "x") }
+        try { run(runner(listOf(speaker(FixedTurns(twoTurns, 2))), killed)); fail("the kill must escape") } catch (_: Error) {}
+        assertEquals(MeetingStatus.FINDING, meetings.getMeeting("m1", 0)!!.status)
+        val resumed = ScriptedSpeech(listOf(phoneInfo)) { _, c, _, _ -> wordsFor(c, "x") }
+        val r = runner(listOf(speaker(FixedTurns(twoTurns, 2))), resumed)
+        runBlocking {
+            // ATOMIC: the body runs although the job was cancelled before its first step, as the service's job does for a Cancel that came first.
+            val job = launch(start = kotlinx.coroutines.CoroutineStart.ATOMIC) { r.run(PassRequest("m1", resume = true)) }
+            job.cancel(); job.join()
+            assertTrue(job.isCancelled)
+        }
+        assertTrue("no engine was called", resumed.calls.isEmpty())
+        val record = meetings.getMeeting("m1", 0)!!
+        assertEquals(MeetingStatus.FAILED, record.status); assertEquals(MeetingPassRunner.STOPPED, record.pending?.failure)
+    }
+
     @Test fun `a pass refuses to start from a meeting that is not closed and changes nothing`() {
         for (status in listOf(MeetingStatus.RECORDING, MeetingStatus.INTERRUPTED)) {
             meeting("n-$status", status = status)
