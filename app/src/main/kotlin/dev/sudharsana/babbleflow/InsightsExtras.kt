@@ -110,7 +110,7 @@ internal fun contrastRatio(a: Color, b: Color): Double {
     var tab by rememberSaveable { mutableStateOf("en") }
     val showTamil = hasTamil && (tab == "ta" || !hasEnglish)
     val list = if (showTamil) lists.tamil else lists.english
-    Section(stringResource(R.string.insy_your_words), action = {
+    Section(stringResource(R.string.insy_your_words), stackActionAtLargeText = true, action = {
         if (hiddenCount > 0) {
             TextButton(onManageHidden, Modifier.heightIn(min = 48.dp).testTag("insight-hidden-words"), contentPadding = PaddingValues(0.dp)) {
                 Text(stringResource(R.string.insy_hidden_count, hiddenCount), style = MaterialTheme.typography.labelLarge)
@@ -204,7 +204,7 @@ internal fun contrastRatio(a: Color, b: Color): Double {
     var asList by rememberSaveable { mutableStateOf(false) }
     var selected by remember(h) { mutableStateOf(h.busiest) }
     val nonZero = remember(h) { h.cells.flatten().filter { it > 0 }.sorted() }
-    Section(stringResource(R.string.insy_when_you_speak), card = false, action = { if (h.total > 0) ListToggle(asList, stringResource(R.string.insy_chart_grid), "insight-heatmap-list") { asList = !asList } }, style = GroupStyle.Primary) {
+    Section(stringResource(R.string.insy_when_you_speak), card = false, stackActionAtLargeText = true, action = { if (h.total > 0) ListToggle(asList, stringResource(R.string.insy_chart_grid), "insight-heatmap-list") { asList = !asList } }, style = GroupStyle.Primary) {
         Column(Modifier.padding(top = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
             Text(h.sentence(ctx), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("insight-heatmap-summary"))
             if (h.total == 0L) return@Column

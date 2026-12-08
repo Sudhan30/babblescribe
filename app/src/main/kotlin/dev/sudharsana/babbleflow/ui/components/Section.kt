@@ -57,6 +57,7 @@ internal enum class GroupStyle { Quiet, Primary }
  * The label is a heading for screen readers. Pass [card] = false for content that is free text or a chart.
  * The default [style] [GroupStyle.Quiet] draws no box and no rule under the heading, and the rows keep their own hairlines; [GroupStyle.Primary] draws the card.
  * [icon] picks the badge glyph; a badge shows when [icon] is set or [tone] is not neutral, and [tone] alone picks its colours.
+ * [stackActionAtLargeText] puts the [action] on its own line under the heading above font scale 1.3; it is off by default so other screens keep their layout.
  * The label is upper cased in the phone's current language, so a Turkish dotted i stays correct.
  */
 @Composable internal fun Section(
@@ -67,13 +68,14 @@ internal enum class GroupStyle { Quiet, Primary }
     tone: SectionTone = SectionTone.NEUTRAL,
     style: GroupStyle = GroupStyle.Quiet,
     icon: ImageVector? = null,
+    stackActionAtLargeText: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         // A blank label draws no heading row: a page whose title already names the group does not repeat it.
         val hasHeader = label.isNotBlank() || tone != SectionTone.NEUTRAL || icon != null || action != null
-        // At large text a heading and its action no longer fit side by side on a narrow phone: the action drops under the heading instead of squeezing it.
-        val stacked = action != null && label.isNotBlank() && LocalDensity.current.fontScale > 1.3f
+        // Opt in ([stackActionAtLargeText]): at large text a heading and its action no longer fit side by side on a narrow phone, so the action drops under the heading instead of squeezing it.
+        val stacked = stackActionAtLargeText && action != null && label.isNotBlank() && LocalDensity.current.fontScale > 1.3f
         if (hasHeader) {
             val heading: @Composable RowScope.() -> Unit = {
                 if (tone != SectionTone.NEUTRAL || icon != null) {
@@ -89,7 +91,7 @@ internal enum class GroupStyle { Quiet, Primary }
             }
             if (stacked) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, content = heading)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { action?.invoke(this) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { action.invoke(this) }
             } else Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                 heading()
                 action?.invoke(this)

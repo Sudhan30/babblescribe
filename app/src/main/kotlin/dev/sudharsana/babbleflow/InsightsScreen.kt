@@ -586,7 +586,7 @@ private val InsightFilterSaver = listSaver<InsightFilter, Any>(
             )
         }
     }
-    Section(stringResource(R.string.insx_activity), tone = SectionTone.INSIGHTS, card = false, action = {
+    Section(stringResource(R.string.insx_activity), tone = SectionTone.INSIGHTS, card = false, stackActionAtLargeText = true, action = {
         ListToggle(asList, stringResource(if (showCalendar) R.string.insy_chart_calendar else R.string.insy_chart_chart), "insight-activity-list") { asList = !asList }
     }, style = GroupStyle.Primary) {
         Column(Modifier.padding(top = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
@@ -644,7 +644,7 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
 
 @Composable internal fun GoalSection(s: InsightStats, goal: Int, onEdit: () -> Unit) {
     val ctx = localizedContext()
-    Section(stringResource(R.string.insx_weekly_goal), tone = SectionTone.INSIGHTS, action = {
+    Section(stringResource(R.string.insx_weekly_goal), tone = SectionTone.INSIGHTS, stackActionAtLargeText = true, action = {
         TextButton(onEdit, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.insx_edit_goal), style = MaterialTheme.typography.labelLarge) }
     }) {
         Column(Modifier.padding(vertical = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
