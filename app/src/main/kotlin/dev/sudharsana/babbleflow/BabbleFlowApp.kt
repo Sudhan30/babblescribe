@@ -241,7 +241,7 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                     }
                     composable(Routes.MEETING) {MeetingScreen(activity,studio,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
                     composable(Routes.MEETING_VIEW,arguments=listOf(navArgument(Routes.NOTE_ARG) {type=NavType.StringType})) {entry->
-                        MeetingViewScreen(activity,entry.arguments?.getString(Routes.NOTE_ARG).orEmpty(),::navigate)
+                        MeetingViewScreen(activity,entry.arguments?.getString(Routes.NOTE_ARG).orEmpty(),navigate=::navigate)
                     }
                     composable(Routes.STUDIO) {StudioScreen(activity,prefs,history,studio,micGranted(activity),{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
                     composable(Routes.PERSONAL_VOICE) {PersonalVoiceScreen(activity)}
