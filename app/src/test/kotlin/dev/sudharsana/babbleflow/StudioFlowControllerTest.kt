@@ -65,6 +65,14 @@ class StudioFlowControllerTest {
         fail("did not happen: $what")
     }
     private fun nonZeroPcm()=ByteArray(32_000) {1}
+    /** A dispatcher that keeps the bookkeeping job until the test runs it, so the test can act between READY and that work. */
+    private class Held:CoroutineDispatcher() {
+        private val queue=java.util.ArrayDeque<Runnable>()
+        val size get()=synchronized(queue) {queue.size}
+        override fun dispatch(context:kotlin.coroutines.CoroutineContext,block:Runnable) {synchronized(queue) {queue.add(block)}}
+        fun runNext() {synchronized(queue) {queue.poll()}?.run()}
+        fun runAll() {while(size>0)runNext()}
+    }
 
     private suspend fun settle(controller:StudioController) {
         while(controller.state.value.phase==StudioPhase.PROCESSING || controller.state.value.phase==StudioPhase.RECORDING) {delay(10);yield()}
@@ -155,13 +163,14 @@ class StudioFlowControllerTest {
     }
 
     @Test fun aFailedWriteAfterReadyLeavesTheFinishedTakeFinished()=runTest(dispatcher) {
-        val (local,cipher)=probeStore(failComplete=true);val mic=Mic()
+        val (local,cipher)=probeStore(failComplete=true);val mic=Mic();val held=Held()
         val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
-        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true}))
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=held))
         val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer)}
         controller.start();mic.done(captured);untilReady(controller)
-        until("the failing manifest write") {cipher.completeAttempts.isNotEmpty()}
-        runCurrent();Thread.sleep(100);runCurrent()
+        until("the bookkeeping is queued") {held.size==1}
+        held.runAll();runCurrent()
+        assertEquals("the manifest write was tried and failed",1,cipher.completeAttempts.size)
         val state=controller.state.value
         assertEquals(StudioPhase.READY,state.phase);assertNotNull(state.entryId);assertTrue(state.text!!.text.contains("hello there"))
         assertEquals("the saved note keeps the text",state.text!!.text,history.entries().single().text)
@@ -192,21 +201,50 @@ class StudioFlowControllerTest {
         controller.close()
     }
     @Test fun aFailedDiscardOfPrivateAudioStillEndsReadyAndIsCleanedUpLater()=runTest(dispatcher) {
-        val (local,_)=probeStore(failComplete=false);val mic=Mic()
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
         val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
-        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true}))
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=held))
         val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer,temporary=true)}
         val folder=File(local.root,captured.recording!!.id)
         // A non empty folder named like an audio part cannot be deleted with File.delete, so discardAudio throws.
         val stuck=File(folder,"audio-99").apply {mkdirs();File(this,"x").writeText("x")}
         controller.privateSession(true);controller.start();mic.done(captured);untilReady(controller)
-        until("the audio in memory is wiped") {buffer.all {it==0.toByte()}}
-        runCurrent();Thread.sleep(100);runCurrent()
+        until("the bookkeeping is queued") {held.size==1}
+        held.runAll();runCurrent()
+        assertTrue("the audio in memory is wiped",buffer.all {it==0.toByte()})
         assertEquals(StudioPhase.READY,controller.state.value.phase);assertTrue(controller.state.value.text!!.text.contains("hello there"))
         assertTrue("the failed discard left the folder behind for now",stuck.exists())
         // The cleanup path: closing the take disposes it, which deletes the whole throwaway recording.
         controller.cancel()
         assertFalse("cancel deletes the whole private recording",folder.exists());assertFalse(local.exists(captured.recording!!.id))
+        controller.close()
+    }
+    @Test fun aCancelBetweenReadyAndTheBookkeepingStillMarksTheTakeComplete()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=held))
+        val captured=take(1,local)
+        controller.start();mic.done(captured);untilReady(controller)
+        until("the bookkeeping is queued") {held.size==1}
+        assertEquals("transcribing",local.get(captured.recording!!.id).status)
+        controller.cancel();held.runAll()
+        assertEquals("a finished take is not left transcribing (Notes would show it stopped)","complete",local.get(captured.recording!!.id).status)
+        controller.close()
+    }
+    @Test fun anOlderPassCannotMarkCompleteOverANewerPass()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=held))
+        VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}.set(null,local)
+        val captured=take(1,local);val record=captured.recording!!
+        controller.start();mic.done(captured);untilReady(controller)
+        until("the first bookkeeping is queued") {held.size==1}
+        // A second pass over the same recording (a recover) ends before the first pass's bookkeeping runs.
+        controller.recover(local.get(record.id));until("the second bookkeeping is queued") {held.size==2}
+        held.runNext()
+        assertEquals("the older pass leaves the newer pass's status alone","transcribing",local.get(record.id).status)
+        held.runNext()
+        assertEquals("complete",local.get(record.id).status)
         controller.close()
     }
 }
