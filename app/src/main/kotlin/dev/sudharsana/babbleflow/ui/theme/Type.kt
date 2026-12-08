@@ -30,6 +30,9 @@ internal val Inter = FontFamily(
 internal const val TABULAR = "tnum"
 internal fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = TABULAR)
 
+/** Tracking for ALL CAPS labels only (section labels). Mixed case labels use labelSmall as is, untracked. */
+val CapsTracking = 0.96.sp
+
 private val medium = FontWeight.Medium
 
 /** One scale, all Inter. Display and headline are SemiBold with slight negative tracking on large sizes; titles are Medium. */
@@ -48,5 +51,5 @@ internal val BabbleFlowTypography = Typography(
     bodySmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
     labelLarge = TextStyle(fontFamily = Inter, fontWeight = medium, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
     labelMedium = TextStyle(fontFamily = Inter, fontWeight = medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
-    labelSmall = TextStyle(fontFamily = Inter, fontWeight = medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.96.sp),
+    labelSmall = TextStyle(fontFamily = Inter, fontWeight = medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
 )
