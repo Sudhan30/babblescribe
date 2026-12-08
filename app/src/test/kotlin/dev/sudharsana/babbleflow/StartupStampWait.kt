@@ -9,19 +9,23 @@ import android.content.Context
  * thread). A test that reads, clears or sets those values, or compares a snapshot of the preferences or the app's files, must call this first, or a
  * thread can write after the test's own write (or after the snapshot) and change the outcome.
  *
- * Joins every thread the application kept in [BabbleFlowApplication.startupThreads], then waits for the usage-log thread to finish what is queued on
+ * Joins every thread any application started in this process, kept in [BabbleFlowApplication.startupThreads], then waits for the usage-log thread to finish what is queued on
  * it. Each wait has the [WAIT_MILLIS] budget and fails loudly, naming where a stuck thread is, so a stuck scan is a clear failure and not a later
  * puzzle. The name stays `awaitStartupStamp` so every test that already calls it is covered.
  */
 internal fun awaitStartupStamp(c: Context) {
-    val app = c.applicationContext as? BabbleFlowApplication
+    c.applicationContext as? BabbleFlowApplication
         ?: error("awaitStartupStamp needs the BabbleFlowApplication, got ${c.applicationContext.javaClass.name}")
-    awaitStartupWork(app)
+    awaitStartupWork()
 }
 
-/** The join, check and drain loop of [awaitStartupStamp], for an application a test built and started by hand (it has threads of its own). */
-internal fun awaitStartupWork(app: BabbleFlowApplication) {
-    for (thread in app.startupThreads.toList()) {
+/**
+ * The join, check and drain loop of [awaitStartupStamp]. It covers the threads of every application this process started, not only the current one:
+ * Robolectric builds a new application per test and most tests never wait, so an earlier test's startup thread can still be running now, and a late
+ * one would rebuild the process wide usage sink or touch the share jobs under this test. It also covers applications a test built and started by hand.
+ */
+internal fun awaitStartupWork() {
+    for (thread in BabbleFlowApplication.startupThreads.toList()) {
         thread.join(WAIT_MILLIS)
         check(!thread.isAlive) { "a startup thread was still running after $WAIT_MILLIS ms:\n${thread.stackTrace.joinToString("\n") { "    at $it" }}" }
     }

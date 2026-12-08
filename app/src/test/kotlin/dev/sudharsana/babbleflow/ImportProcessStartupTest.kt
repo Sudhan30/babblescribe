@@ -24,7 +24,7 @@ class ImportProcessStartupTest {
         Application::class.java.getDeclaredMethod("attach", Context::class.java).apply { isAccessible = true }.invoke(app, base)
         val private = File(base.cacheDir, "private-voice-live").apply { mkdirs(); File(this, "x").writeText("y") }
         app.onCreate()
-        awaitStartupWork(app)
+        awaitStartupWork()
         return app to private
     }
 

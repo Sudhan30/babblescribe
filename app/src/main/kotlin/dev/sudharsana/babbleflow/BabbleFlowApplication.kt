@@ -12,14 +12,10 @@ open class BabbleFlowApplication:Application() {
     /** The startup scan that stamps the newest recording time. Kept so a test can wait for it instead of racing it. */
     @Volatile internal var newestStampThread: Thread? = null
 
-    /**
-     * Every background thread [onCreate] starts, in start order, so a test can join them all instead of racing the files and preferences they write.
-     * Filled before each thread starts; nothing in the app reads it. (The home screen widget watcher is not here: it writes nothing and, when a widget exists, lives for the whole process.)
-     */
-    @VisibleForTesting internal val startupThreads: MutableList<Thread> = CopyOnWriteArrayList()
-
     private fun startDaemon(thread: Thread): Thread {
         thread.isDaemon = true
+        // Forget threads that already ended, so the list never holds more than the live ones plus this one.
+        startupThreads.removeAll { it.state == Thread.State.TERMINATED }
         startupThreads.add(thread)
         thread.start()
         return thread
@@ -73,6 +69,17 @@ open class BabbleFlowApplication:Application() {
             runCatching { ShareImportRuntime.recoverAfterKill(this, startedAt) }
             runCatching { ShareStaging.sweep(ImportStaging.android(this), ShareJobs.get(this)) }
         })
+    }
+
+    companion object {
+        /**
+         * Every background thread [onCreate] has started in this process, in start order, so a test can join them all instead of racing the files and
+         * preferences they write. Process wide on purpose: a Robolectric test builds a new application each time, and an earlier test's threads can still be
+         * running during the next test. Production has one application per process, so there it holds the five threads of that one start. Filled before each
+         * thread starts; nothing in the app reads it. (The home screen widget watcher is not here: it writes nothing and, when a widget exists, lives for the
+         * whole process.)
+         */
+        @VisibleForTesting internal val startupThreads: MutableList<Thread> = CopyOnWriteArrayList()
     }
 }
 

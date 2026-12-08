@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNotNull
+import android.app.Application
+import android.content.Context
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.Description
@@ -41,7 +43,7 @@ class StartupWaitTest {
         val release = CountDownLatch(1)
         val finished = AtomicBoolean(false)
         val late = Thread { release.await(WAIT_MILLIS, TimeUnit.MILLISECONDS); finished.set(true) }.apply { isDaemon = true }
-        a.startupThreads.add(late); late.start()
+        BabbleFlowApplication.startupThreads.add(late); late.start()
         try {
             val waiter = startWaiter(a)
             assertTrue("the wait must still be waiting for the extra startup thread", waiter.isAlive)
@@ -71,11 +73,48 @@ class StartupWaitTest {
         } finally { release.countDown() }
     }
 
+    /** An application built and started by hand, the way a test's own application would be, whose native warm check [hold]s until released. */
+    private fun startAnother(hold: CountDownLatch): BabbleFlowApplication {
+        val base = RuntimeEnvironment.getApplication()
+        val other = object : BabbleFlowApplication() {
+            override fun processNameOf() = base.packageName
+            override fun phoneModelInstalled(): Boolean { hold.await(WAIT_MILLIS, TimeUnit.MILLISECONDS); return false }
+        }
+        Application::class.java.getDeclaredMethod("attach", Context::class.java).apply { isAccessible = true }.invoke(other, base)
+        other.onCreate()
+        return other
+    }
+
+    @Test fun `the wait covers a thread an earlier application started`() {
+        awaitStartupStamp(app)
+        val release = CountDownLatch(1)
+        val earlier = startAnother(release) // its warm thread stays open, as an earlier test's late thread would
+        try {
+            val waiter = startWaiter(app) // the wait of the application this test runs on, not of the earlier one
+            assertTrue("the wait must still be waiting for the earlier application's thread", waiter.isAlive)
+            assertTrue(earlier.nativeWarmThread!!.isAlive)
+            release.countDown()
+            waiter.join(WAIT_MILLIS)
+            assertFalse("the wait returned", waiter.isAlive)
+            assertFalse("the earlier thread had ended when the wait returned", earlier.nativeWarmThread!!.isAlive)
+        } finally { release.countDown() }
+    }
+
+    @Test fun `the list forgets threads that ended`() {
+        awaitStartupStamp(app)
+        val ended = startAnother(CountDownLatch(0)).also { awaitStartupStamp(app) }.nativeWarmThread
+        startAnother(CountDownLatch(0)) // starting a thread drops the ones that have ended
+        assertFalse("an ended thread is not kept for the rest of the run", ended in BabbleFlowApplication.startupThreads)
+        awaitStartupStamp(app)
+    }
+
     @Test fun `the application keeps every thread it starts at launch`() {
         val a = app
-        assertTrue("the stamp thread is kept", a.newestStampThread in a.startupThreads)
-        assertTrue("the native warm thread is kept", a.nativeWarmThread in a.startupThreads)
-        assertNotNull(a.newestStampThread)
+        // A thread that has already ended is dropped when a later one starts, so "kept" means: in the list, or already finished.
+        for ((name, thread) in listOf("stamp" to a.newestStampThread, "native warm" to a.nativeWarmThread)) {
+            assertNotNull("the $name thread exists", thread)
+            assertTrue("the $name thread is kept until it ends", thread in BabbleFlowApplication.startupThreads || thread!!.state == Thread.State.TERMINATED)
+        }
         val source = File("src/main/kotlin/dev/sudharsana/babbleflow/BabbleFlowApplication.kt").readLines()
             .filterNot { it.contains("fun startDaemon") }.joinToString("\n") { it.substringBefore("//") }
         val created = Regex("""\bThread\s*[({]""").findAll(source).count()
