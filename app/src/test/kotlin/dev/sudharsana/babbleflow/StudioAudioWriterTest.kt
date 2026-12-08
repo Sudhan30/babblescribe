@@ -477,6 +477,7 @@ class StudioAudioWriterTest {
         // own state, before the old take has even noticed the cancel. The old take must still end deleted, and the new one must still save whole.
         val first = LinkedBlockingQueue<Any>()
         val secondOutcomes = LinkedBlockingQueue<Any>()
+        roomFor(app.cacheDir.apply { mkdirs() })   // the not kept take is recorded under the cache folder
         cipher.holdPart = "audio-0"
         val (audio, mic) = record(3 * segmentBytes, first)
         assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
