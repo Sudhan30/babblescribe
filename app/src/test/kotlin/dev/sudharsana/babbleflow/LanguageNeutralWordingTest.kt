@@ -213,7 +213,7 @@ class LanguageNeutralWordingTest {
         "VoicePlayback.kt" to 3,
         "NotePage.kt" to 0,
         "AudioOnlyDetail.kt" to 0,
-        "PolishedInTabs.kt" to 1,
+        "PolishedInTabs.kt" to 0,
         "HomeScreen.kt" to 0,
         "HistoryScreen.kt" to 0,
         // What is left in TranscriptHistory.kt: SQL, exception and backup failure messages, and field name fragments the scanner reads as sentences. Not note screen text.
