@@ -4,7 +4,16 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -61,5 +70,27 @@ class ThemeTokensTest {
                 assertEquals(CardShape, MaterialTheme.shapes.medium)
             }
         }
+    }
+
+    // The bundled Inter ships 400, 500 and 600 only. Bold has no cut of its own, so it must draw exactly as SemiBold (no synthetic smear);
+    // that is why LanguageToggle and the Insights day number say SemiBold.
+    @Test fun `Bold draws the same as SemiBold in the bundled Inter`() {
+        var weight by mutableStateOf(FontWeight.SemiBold)
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                Text("Deutsch 28", Modifier.testTag("w"), style = MaterialTheme.typography.labelLarge, fontWeight = weight)
+            }
+        }
+        fun draw(w: FontWeight): List<Int> {
+            weight = w
+            compose.waitForIdle()
+            val map = compose.onNodeWithTag("w").captureToImage().toPixelMap()
+            return (0 until map.height).flatMap { y -> (0 until map.width).map { x -> map[x, y].hashCode() } }
+        }
+        val semi = draw(FontWeight.SemiBold)
+        val bold = draw(FontWeight.Bold)
+        val medium = draw(FontWeight.Medium)
+        assertEquals("Medium must differ from SemiBold or this test cannot tell weights apart", false, medium == semi)
+        assertEquals(semi, bold)
     }
 }
