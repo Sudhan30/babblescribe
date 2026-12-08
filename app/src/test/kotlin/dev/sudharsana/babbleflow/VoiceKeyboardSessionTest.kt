@@ -4,6 +4,7 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -606,6 +607,32 @@ class VoiceKeyboardSessionTest {
         assertTrue(session.ui.value.audioKept)
         session.keyPressed()
         assertFalse(session.ui.value.audioKept)
+    }
+
+    @Test fun `an interrupted take says where the audio is once, not twice`() = runTest(dispatcher) {
+        host.kept = true
+        focus(); holdTake(); runCurrent()
+        // The controller reaches this state when its processing job dies; no public path produces it in a unit test.
+        @Suppress("UNCHECKED_CAST")
+        val flow = StudioController::class.java.getDeclaredField("mutable").apply { isAccessible = true }.get(controller) as MutableStateFlow<StudioState>
+        flow.value = flow.value.copy(phase = StudioPhase.ERROR, message = "Processing stopped unexpectedly. Your audio is kept in Notes.", failure = StudioFailure(fault = StudioFault.INTERRUPTED))
+        runCurrent()
+        assertEquals(PillKind.ERROR, session.ui.value.icon)
+        assertEquals("Processing stopped unexpectedly. Your audio is kept in Notes.", session.ui.value.literal)
+        assertFalse(session.ui.value.audioKept)
+        assertTrue(host.keptAsked.isEmpty())
+    }
+
+    @Test fun `a take started by another surface clears the error and the mic never stops it by surprise`() = runTest(dispatcher) {
+        host.kept = true
+        failedTake(); runCurrent()
+        assertEquals(PillKind.ERROR, session.ui.value.icon)
+        controller.start(source = "studio"); runCurrent()
+        assertEquals(PanelMode.BUSY, session.ui.value.mode)
+        assertEquals(MicAction.STOP_OTHER, session.ui.value.mic)
+        assertNull(session.ui.value.openApp)
+        assertFalse(session.ui.value.audioKept)
+        assertNotEquals(PillKind.ERROR, session.ui.value.icon)
     }
 
     @Test fun `no kept line when the recording is not there`() = runTest(dispatcher) {

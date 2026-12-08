@@ -227,7 +227,7 @@ private val PanelCorner = 28.dp
         ) {
             TopRow(ui, actions, preview, orb)
             if (ui.audioKept) Text(
-                stringResource(R.string.notes_audio_kept), Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 8.dp).testTag("vk-audio-kept"),
+                stringResource(R.string.notes_audio_kept), Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("vk-audio-kept"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
             )
             ui.toggle?.let { toggle ->

@@ -374,12 +374,15 @@ internal class VoiceKeyboardSession(
             val shown = LocalNotice(PillKind.ERROR, if (s.message.isBlank()) StatusId.ERROR_GENERIC else StatusId.LITERAL, s.message.take(90))
             showNotice(shown)
             // The recording store is read off the main thread. A private take never keeps audio, so it is never asked.
-            if (!ephemeral && !s.privateResult && s.sessionId.isNotBlank()) markAudioKept(shown, s.sessionId)
+            // An interrupted take's own message already says where the audio is, so the line would repeat it.
+            if (!ephemeral && !s.privateResult && s.sessionId.isNotBlank() && s.failure?.fault != StudioFault.INTERRUPTED) markAudioKept(shown, s.sessionId)
             if (!host.panelVisible() && !ephemeral) host.postResultNotification(s, false)
             if (ephemeral) controller.cancel()
         }
         watchStall(s, mine)
         if (!mine && ownSession != null && s.phase == StudioPhase.IDLE) gesture.reset()
+        // A take that starts anywhere (this keyboard, Studio, the floating mic) ends the old failure, so the panel shows the busy take and a tap never stops a recording by surprise.
+        if (s.phase == StudioPhase.RECORDING || s.phase == StudioPhase.PROCESSING) clearStickyError()
         refresh()
     }
 
