@@ -11,9 +11,9 @@ class NotesIndexSpeedTest {
     private val meetings=(0 until 40).associate {"note-$it" to MeetingRecord("note-$it",MeetingStatus.READY)}
 
     private fun once():Pair<Long,Int> {
-        val start=System.nanoTime()
+        val start=threadCpuNanos()   // CPU time of this thread: a wall clock also counts GC pauses and waits for a core on a shared runner
         val rows=NotesIndex.build(notes,recordings.map {it.id},{byId[it]},meetings)
-        return (System.nanoTime()-start)/1_000_000 to rows.size
+        return (threadCpuNanos()-start)/1_000_000 to rows.size
     }
 
     @Test fun `2000 notes and 2000 recordings build in under 300 ms`() {

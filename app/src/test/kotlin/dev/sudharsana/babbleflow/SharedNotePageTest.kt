@@ -45,6 +45,7 @@ class SharedNotePageTest {
     private val text = "Treffen um 11 Uhr am Freitag."
 
     @Before fun setup() {
+        awaitStartupStamp(app) // the startup share recovery must not flip a job this test seeds
         app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
         ShareJobs.resetForTest()
         File(app.noBackupFilesDir, "share-jobs.json").delete()
