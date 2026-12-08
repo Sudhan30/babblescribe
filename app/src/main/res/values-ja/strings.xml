@@ -2104,6 +2104,14 @@
     <string name="l10n_set_polish_details">詳細</string>
     <string name="l10n_set_model_licences_empty">このスマートフォンには仕上げモデルがありません。ダウンロードすると、そのライセンスがここに表示されます。</string>
     <string name="l10n_set_licences_libraries">ライブラリ</string>
+    <string name="l10n_set_licences_doc_of">%1$s のライセンス</string>
+    <string name="l10n_set_licences_font_of">%1$s フォントのライセンス</string>
+    <string name="l10n_set_licences_notices">表示事項とクレジット</string>
+    <string name="l10n_set_licences_notices_sub">上流プロジェクト、フォント、音声モデル</string>
+    <string name="l10n_set_licences_with_speakers">%1$s、話者ラベル</string>
+    <string name="l10n_set_licences_with_speech_model">%1$s、音声モデル</string>
+    <string name="l10n_set_licences_not_affiliated">BabbleScribe は ElevenLabs、OpenAI、OpenRouter、Groq、Anthropic、Google とは提携していません。</string>
+    <string name="l10n_set_licences_unavailable">ライセンス全文を表示できません。</string>
     <string name="l10n_set_themes_cancel">キャンセル</string>
     <string name="l10n_set_themes_continue">続ける</string>
     <string name="l10n_set_themes_retry_failed">失敗したノートを再試行</string>
@@ -2281,6 +2289,10 @@
     <string name="l10n_fin_c_bk_server_change">Google ドライブが変更を完了しませんでした。失われたものはありません。もう一度お試しください。</string>
     <string name="l10n_fin_c_bk_memory">このスマートフォンのメモリが足りません。他のアプリを閉じて、もう一度お試しください。</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Google のバックアップが別のスマートフォンでリセットされました。</string>
+    <string name="l10n_fin_c_bk_notice_title">BabbleScribe のバックアップ</string>
+    <string name="l10n_fin_c_bk_notice_channel">バックアップ</string>
+    <string name="l10n_fin_c_bk_notice_quota">Google のストレージがいっぱいのため、BabbleScribe はバックアップできません。</string>
+    <string name="l10n_fin_c_bk_notice_key_files">Google ドライブ内の BabbleScribe のバックアップキーの保管場所に、想定外のファイルが非常に多くあるため、バックアップを停止しました。バックアップの設定を開いてください。</string>
     <string name="l10n_fin_c_bk_save_change">このスマートフォンに変更を保存できませんでした。もう一度お試しください。</string>
     <string name="l10n_fin_c_bk_restore_not_offered">このバージョンでは復元はまだ利用できません。</string>
     <string name="l10n_fin_c_bk_drive_answer">Google ドライブから想定どおりの応答がありませんでした。しばらくしてからもう一度お試しください。</string>
