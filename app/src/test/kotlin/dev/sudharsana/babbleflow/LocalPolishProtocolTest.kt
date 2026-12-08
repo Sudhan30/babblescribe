@@ -68,8 +68,8 @@ class LocalPolishProtocolTest {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val client = LocalPolishClient(app, bindMs = 300)
         val shadow = org.robolectric.Shadows.shadowOf(app)
-        // A wall clock on purpose: the gate guards against waiting (a bind wait of bindMs, or a hang on the deadline), which thread CPU time cannot see.
-        // 10 s is far above the work of a refusal and above the 300 ms bind wait, so only a refusal that waits out a bind or a deadline can miss it.
+        // A wall clock on purpose: the time gate guards against a refusal that hangs on the (huge) deadline, which thread CPU time cannot see.
+        // 10 s is far above the work of a refusal. A refusal that binds (and so could wait out the 300 ms bind) is caught by the boundServiceConnections assertion below, not by this gate.
         val t0 = System.nanoTime()
         val refused = kotlinx.coroutines.runBlocking { client.polish("m", "s", "u", 100, 999_999_999L) }
         assertEquals(LocalPolishHost.Kind.REFUSED, refused.kind); assertTrue((System.nanoTime() - t0) / 1_000_000 < 10_000)
