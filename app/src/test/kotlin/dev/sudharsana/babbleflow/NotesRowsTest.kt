@@ -98,10 +98,53 @@ class NotesRowsTest {
         val keys = items.map { it.key }
         assertEquals("every key is unique", keys.size, keys.toSet().size)
         assertEquals(rows.size, items.count { it is NotesRows.Item.Line })
-        assertTrue("audio only rows key by their take", "take:only" in keys && "take:other" in keys && "take:r2" in keys)
+        assertTrue("audio only rows key by their take", "take:only" in keys && "take:other" in keys)
+        assertTrue("a note with audio keys by its note, not by its take", "note:n2" in keys && "take:r2" !in keys)
         assertTrue("a shared recording keys each note by its own id", "note:n3" in keys && "note:n4" in keys)
         assertEquals("head:pinned", keys.first())
         assertTrue(items.filterIsInstance<NotesRows.Item.Heading>().let { it.first().first && it.drop(1).none { h -> h.first } })
+    }
+    /** A list with every kind of row: meeting, shared audio, a note with and without audio, two notes on one recording, a take without a note, a pin. */
+    private fun everyKind(): Pair<List<TranscriptEntry>, List<VoiceRecording>> {
+        val day = 86_400_000L
+        val notes = listOf(
+            note("pin", at = 9 * day, recordingId = "pr", pinned = true), note("plain", at = 9 * day + 5),
+            TranscriptEntry(id = "meet", createdAt = 8 * day, text = "Speaker A", source = "meeting", recordingId = "meet"),
+            TranscriptEntry(id = "share", createdAt = 8 * day + 9, text = "shared", source = TranscriptSource.SHARED, recordingId = "sr"),
+            note("two-a", at = 7 * day, recordingId = "both"), note("two-b", at = 7 * day + 1, recordingId = "both"),
+            note("gone", at = 7 * day + 2, recordingId = "deleted-audio"),
+        )
+        val recs = listOf(rec("pr"), rec("meet", status = "complete"), rec("sr"), rec("both"), rec("only", at = 6 * day), rec("stuck", at = 6 * day + 1, status = "interrupted"))
+        return notes to recs
+    }
+
+    @Test fun `every item key is unique in every filter, with every kind of row and a search`() {
+        val (notes, recs) = everyKind()
+        val rows = NotesRows.overlay(notes, indexed(notes, recs, mapOf("meet" to MeetingRecord("meet", MeetingStatus.READY, 1))))
+        for (chip in NotesFilter.entries) for (search in listOf("", "words")) {
+            val items = NotesRows.items(NotesRows.group(NotesRows.filter(rows, search, chip), ZoneId.of("UTC")))
+            val keys = items.map { it.key }
+            assertEquals("$chip/$search: every key is unique", keys.size, keys.toSet().size)
+            assertTrue("$chip/$search: a heading key never looks like a row key", items.all { (it is NotesRows.Item.Heading) == it.key.startsWith("head:") })
+        }
+        val all = NotesRows.items(NotesRows.group(NotesRows.filter(rows, ""), ZoneId.of("UTC"))).map { it.key }
+        assertEquals("a row with a note is its note, whatever the join made of its key", setOf("pin", "plain", "meet", "share", "two-a", "two-b", "gone").map { "note:$it" }.toSet(), all.filter { it.startsWith("note:") }.toSet())
+        assertEquals("a take without a note is its take", setOf("take:only", "take:stuck"), all.filter { it.startsWith("take:") }.toSet())
+    }
+
+    @Test fun `a row keeps its item key when the audio join lands, when it is rebuilt and when a second note joins the recording`() {
+        val n = note("n1", at = 5_000, recordingId = "r1")
+        fun key(rows: List<NoteRow>) = NotesRows.items(NotesRows.group(NotesRows.filter(rows, ""), ZoneId.of("UTC"))).filterIsInstance<NotesRows.Item.Line>()
+            .single { it.row.note?.id == "n1" }.key
+        val before = NotesRows.overlay(listOf(n), null)
+        val joined = NotesRows.overlay(listOf(n), indexed(listOf(n), listOf(rec("r1"))))
+        assertEquals("the test tag follows the join, as before", listOf("note:n1", "take:r1"), listOf(before, joined).map { r -> r.single().key })
+        assertEquals("the list item does not", key(before), key(joined))
+        val other = note("n2", at = 4_000, recordingId = "r1")
+        assertEquals("a second note on the recording re-keys the tag only", key(before), key(NotesRows.overlay(listOf(n, other), indexed(listOf(n, other), listOf(rec("r1"))))))
+        assertEquals("the audio leaving the disk re-keys the tag only", key(before), key(NotesRows.overlay(listOf(n), indexed(listOf(n)))))
+        val meeting = indexed(listOf(n), listOf(rec("r1")), mapOf("n1" to MeetingRecord("n1", MeetingStatus.READY, 1)))
+        assertEquals("the meeting record landing does not", key(before), key(NotesRows.overlay(listOf(n), meeting)))
     }
     @Test fun `each group marks its first and last row so a card can be drawn per row`() {
         val rows = listOf(note("a", 3_000), note("b", 2_000), note("c", 1_000)).map {
