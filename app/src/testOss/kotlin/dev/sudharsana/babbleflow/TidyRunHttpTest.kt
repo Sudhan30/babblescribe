@@ -71,6 +71,7 @@ class TidyRunHttpTest : PolishStylesFixture() {
     @Test fun `nothing is stored by a tidy run`() {
         MockWebServer().use { server ->
             server.dispatcher = Echo { "Buy milk." }; route(server)
+            awaitStartupStamp(c)
             val before = c.appPrefs().all.toMap()
             run(PolishStyles.LIGHT, "um buy milk")
             assertEquals(before, c.appPrefs().all.toMap())

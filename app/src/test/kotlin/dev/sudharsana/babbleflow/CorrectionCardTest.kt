@@ -30,7 +30,7 @@ class CorrectionCardTest {
     private var done = 0
 
     private val originalExpansions = CorrectionOffers.expansionSource
-    @Before fun setup() { prefs.edit().clear().putBoolean("provider_profiles_migrated", true).commit() }
+    @Before fun setup() { awaitStartupStamp(app); prefs.edit().clear().putBoolean("provider_profiles_migrated", true).commit() }
     @org.junit.After fun restoreSeams() { CorrectionOffers.expansionSource = originalExpansions }
 
     private fun show(vararg offers: CorrectionFinder.Correction) {

@@ -107,8 +107,10 @@ class LanguageNeutralWordingTest {
         lines.forEachIndexed { index, text ->
             if (text.contains(legacyMarker) || text.contains(marker)) return@forEachIndexed
             val at = "$file:${index + 1}"
-            forbidden.find(text)?.let { out += "$at forbidden term \"${it.value}\"" }
-            localeStems.find(text)?.let { out += "$at locale stem \"${it.value}\"" }
+            // The attribute that keeps a developer only string out of the locales is not wording.
+            val shown = text.replace(" translatable=\"false\"", "")
+            forbidden.find(shown)?.let { out += "$at forbidden term \"${it.value}\"" }
+            localeStems.find(shown)?.let { out += "$at locale stem \"${it.value}\"" }
             // Only prose between tags counts; an XML comment or a resource name is not shown to the user.
             val prose = text.substringAfter('>', "").substringBeforeLast('<', "")
             separatorDash.find(prose)?.let { out += "$at dash used as a separator" }
@@ -127,6 +129,8 @@ class LanguageNeutralWordingTest {
     @Test fun theWordingScannerFlagsEachRuleAndSkipsMarkedLines() {
         val forbidden = forbiddenPattern()
         fun hits(line: String) = wordingProblems("t.xml", listOf(line), forbidden)
+        assertEquals(0, hits("<string name=\"a\" translatable=\"false\">Debug build only</string>").size)
+        assertEquals(1, hits("<string name=\"a\" translatable=\"false\">Learn languages fast</string>").size)
         assertEquals(1, hits("<string name=\"a\">Learn languages fast</string>").size)
         assertEquals(1, hits("<string name=\"a\">Try the lesson</string>").size)
         assertEquals(1, hits("<string name=\"a\">Se ha traducido</string>").size)
