@@ -110,12 +110,25 @@ internal class AuditApp(
     }
 
     /**
-     * Scrolls the Notes list to the first seeded note. The rows come from stores read on another thread and the join with the audio index lands later, so right
+     * Scrolls the Notes list to the row tagged [tag]. The rows come from stores read on another thread and the join with the audio index lands later, so right
      * after a screen opens the list may be empty or hold only part of the rows, and scrolling to the tag then fails with "No node found". Wait until the scroll
      * finds it, idling the paused main looper on every poll, within the shared wall-clock budget.
      */
-    private fun scrollToFirstAuditNote() = compose.waitUntilIdling {
-        runCatching { compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasTestTag("transcript-audit-0")) }.isSuccess
+    private fun scrollToAuditRow(tag: String) = compose.waitUntilIdling {
+        runCatching { compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasTestTag(tag)) }.isSuccess
+    }
+
+    /**
+     * Scrolls the Notes list to the first seeded note, once the list has stopped changing under it. Until the audio index joins, the list shows note rows only,
+     * and the join re-keys a note that has audio (`note:audit-0` becomes `take:audit-take`), so its row is removed and drawn again under the new key. A tap
+     * that lands in between is lost and the note never opens. The audio only take exists only after the join, so waiting for it proves the join landed;
+     * the idle waits let the rows that were just added finish their fade in.
+     */
+    private fun scrollToFirstAuditNote() {
+        scrollToAuditRow("take-audit-take-only")
+        compose.waitForIdle()
+        scrollToAuditRow("transcript-audit-0")
+        compose.waitForIdle()
     }
 
     /** A screen reached from [start] by tapping each of [taps] in turn. */
@@ -145,8 +158,9 @@ internal class AuditApp(
         Visit(Routes.POLISH_STYLE, Routes.POLISHING, listOf("Polishing style")), Visit(Routes.POLISH_FLOW, Routes.POLISHING, listOf("Polishing flow")),
         Visit(Routes.SNIPPETS, Routes.TYPING, listOf(c.getString(R.string.snippets_title))),
     ) + (if (populated) listOf(Visit(AUDIO_ONLY, Routes.HISTORY, then = {
-        compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasTestTag("take-audit-take-only"))
-        compose.awaitTag("take-audit-take-only")
+        // The audio only take comes from the audio index, which joins the list after the notes are on screen.
+        scrollToAuditRow("take-audit-take-only")
+        compose.waitForIdle()
         compose.onNodeWithTag("take-audit-take-only").performScrollTo().performClick()
         compose.awaitTag("audio-only-detail")
     })) else emptyList()) + listOf(
