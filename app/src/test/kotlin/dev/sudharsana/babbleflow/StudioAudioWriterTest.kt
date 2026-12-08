@@ -352,7 +352,30 @@ class StudioAudioWriterTest {
         assertTrue(noCaptureThreads())
     }
 
-    @Test fun `cancel with segments still queued keeps the lease until the writer is done, then leaves no thread and no recording`() {
+    /** Starts a take with [takeId] on an instance a test already made, as the app does when it reuses one. Every outcome lands in [outcomes]. */
+    private fun startAgain(audio: AndroidStudioAudio, takeId: String, mic: Mic, outcomes: LinkedBlockingQueue<Any>) {
+        ShadowAudioRecord.setSourceProvider { opened -> recorders.add(opened); mic }
+        audio.configure(takeId, true)
+        audio.start({ _, _ -> }, { outcomes.add(it) }, { outcomes.add(it) })
+    }
+
+    /**
+     * Starts the next take on another thread: opening it takes the store's lock, which the old take's held write has, so the call waits until
+     * the test lets that write go. What the test needs from the start is that the second take got the lease while the old write was still held.
+     */
+    private fun startAsync(audio: AndroidStudioAudio, takeId: String, mic: Mic, outcomes: LinkedBlockingQueue<Any>): Pair<Thread, LinkedBlockingQueue<Throwable>> {
+        val failures = LinkedBlockingQueue<Throwable>()
+        val helper = Thread({ try { startAgain(audio, takeId, mic, outcomes) } catch (t: Throwable) { failures.add(t) } }, "test-start").apply { isDaemon = true; start() }
+        return helper to failures
+    }
+    private fun awaitLeaseHeld(failures: LinkedBlockingQueue<Throwable>) {
+        val deadline = System.currentTimeMillis() + 15_000
+        while (!RecordingLease.held() && failures.isEmpty() && System.currentTimeMillis() < deadline) Thread.onSpinWait()
+        assertTrue("the second take could not start: ${failures.peek()}", failures.isEmpty())
+        assertTrue("the second take holds the lease", RecordingLease.held())
+    }
+
+    @Test fun `cancel with segments still queued gives the microphone and the lease back at once, then leaves no thread and no recording`() {
         val total = 3 * segmentBytes
         val outcomes = LinkedBlockingQueue<Any>()
         cipher.holdPart = "audio-0"   // the first write stops half way, so exactly one write is in progress and two segments wait behind it
@@ -361,22 +384,19 @@ class StudioAudioWriterTest {
         assertTrue("the first write is in progress", cipher.entered.await(30, TimeUnit.SECONDS))
         val before = cipher.encrypts.get()
         audio.cancel()
-        // The reader has stopped and the microphone is released; the old take is still writing, so nobody may start a new one yet.
         awaitWaitingForWriter()
-        assertTrue("the lease is held while the old take's write is in progress", RecordingLease.held())
+        // The lease covers the microphone, not the store writes: the old take's writer may still be finishing while a new take records.
+        assertFalse("the lease is free while the old take's write is still in progress", RecordingLease.held())
         assertTrue("the write is still held", cipher.release.count == 1L)
-        assertTrue("the microphone is already released although the write is still going", recorders.isNotEmpty() && recorders.all { released(it) })
+        assertTrue("the microphone is released although the write is still going", recorders.isNotEmpty() && recorders.all { released(it) })
         cipher.release.countDown()
-        awaitLeaseFree()
-        val leftBehind = store.ids()
-        val folderExists = File(store.root, id).exists()
-        assertTrue("the take is already deleted when the lease is free: $leftBehind", leftBehind.isEmpty())
-        assertFalse("the take's folder is already gone when the lease is free", folderExists)
         assertTrue("no capture thread is left running", noCaptureThreads())
+        assertTrue("the take is deleted: ${store.ids()}", store.ids().isEmpty())
+        assertFalse("the take's folder is gone", File(store.root, id).exists())
         assertNull("a cancelled take reports nothing", outcomes.poll(300, TimeUnit.MILLISECONDS))
         // Queued segments are dropped, not written: only the manifest update of the write in progress may follow (1 encrypt), not two more segments (4).
         assertTrue("the queued segments were still written: ${cipher.encrypts.get() - before} encrypts after cancel", cipher.encrypts.get() - before <= 2)
-        // A second take can start now, and is stored whole.
+        // A second take works, and is stored whole.
         cipher.holdPart = null
         val second = LinkedBlockingQueue<Any>()
         val (again, secondMic) = record(4_096, second)
@@ -389,7 +409,7 @@ class StudioAudioWriterTest {
         assertFalse(RecordingLease.held())
     }
 
-    @Test fun `stopping while a write is in progress keeps the lease until every segment is stored`() {
+    @Test fun `stopping while a write is in progress frees the microphone and the lease and reports only when every segment is stored`() {
         val total = 2 * segmentBytes + 4_096
         val outcomes = LinkedBlockingQueue<Any>()
         cipher.holdPart = "audio-0"
@@ -398,8 +418,8 @@ class StudioAudioWriterTest {
         assertTrue("the first write is in progress", cipher.entered.await(30, TimeUnit.SECONDS))
         audio.stop()
         awaitWaitingForWriter()
-        assertTrue("the lease is held while the take's writes go on", RecordingLease.held())
-        // The hardware is free for a call or an assistant while the disk catches up: only the lease waits for the writer.
+        // As on main, where the lease was given back before the last write: the hardware and the lease are free while the disk catches up.
+        assertFalse("the lease is free while the take's writes go on", RecordingLease.held())
         assertTrue("the microphone is released while a write is still in progress (${recorders.map { it.state }})", recorders.isNotEmpty() && recorders.all { released(it) })
         assertNull("nothing is reported before the writes are done", outcomes.poll(200, TimeUnit.MILLISECONDS))
         cipher.release.countDown()
@@ -407,7 +427,80 @@ class StudioAudioWriterTest {
         assertEquals("saved", done.recording!!.status)
         assertTrue(mic.sent.toByteArray().contentEquals(storedPcm(done)))
         assertTrue(noCaptureThreads())
-        assertFalse("the lease is free once the take is reported", RecordingLease.held())
+        assertFalse(RecordingLease.held())
+    }
+
+    @Test fun `stop, cancel, then record again at once starts a whole second take while the first take's writer is still finishing`() {
+        val first = LinkedBlockingQueue<Any>()
+        val secondOutcomes = LinkedBlockingQueue<Any>()
+        cipher.holdPart = "audio-0"   // the first take's first write is held in progress; two more segments wait behind it
+        val (audio, mic) = record(3 * segmentBytes, first)
+        assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        assertTrue("the first take's write is in progress", cipher.entered.await(30, TimeUnit.SECONDS))
+        cipher.holdPart = null   // the held write stays held; the second take's writes are not held
+        audio.stop()
+        awaitWaitingForWriter()
+        audio.cancel()           // Cancel on the processing screen, while the old take's writer is still working
+        val oldThreads = threads("babblescribe-microphone")
+        // Record again at once, on the same instance, with the old take's write still held.
+        assertFalse("the lease is free for the next take", RecordingLease.held())
+        val secondMic = Mic(segmentBytes + 4_096)
+        val (starter, startFailures) = startAsync(audio, "take-writer-test-second", secondMic, secondOutcomes)
+        awaitLeaseHeld(startFailures)
+        assertTrue("the first take's write is still held when the second one has the lease", cipher.release.count == 1L)
+        assertNull("the first take reports nothing", first.poll(200, TimeUnit.MILLISECONDS))
+        cipher.release.countDown()
+        starter.join(30_000)
+        assertTrue("the second take started: ${startFailures.peek()}", startFailures.isEmpty())
+        assertTrue("the second take is recording", secondMic.exhausted.await(30, TimeUnit.SECONDS))
+        audio.stop()
+        val done = secondOutcomes.poll(60, TimeUnit.SECONDS)
+        assertTrue("the second take saved, got $done", done is CapturedAudio)
+        val second = (done as CapturedAudio).recording!!
+        assertEquals("take-writer-test-second", second.id)
+        assertEquals("saved", second.status)
+        assertEquals("", second.message)
+        assertTrue("the second take is stored whole and in order", secondMic.sent.toByteArray().contentEquals(storedPcm(done)))
+        oldThreads.forEach { it.join(15_000) }
+        assertTrue("no capture thread is left running", noCaptureThreads())
+        // The first take ends the way a cancel leaves it: deleted, nothing reported, and its writer touched nothing of the second take.
+        assertNull("the cancelled first take reports nothing", first.poll(300, TimeUnit.MILLISECONDS))
+        assertTrue("only the second take is in the store: ${store.ids()}", store.ids() == listOf("take-writer-test-second"))
+        assertFalse(File(store.root, id).exists())
+        assertEquals("saved", store.get("take-writer-test-second").status)
+        assertTrue(secondOutcomes.isEmpty())
+        assertFalse(RecordingLease.held())
+    }
+
+    @Test fun `two takes back to back on the same instance both save whole, the second starting while the first is still writing`() {
+        val firstOutcomes = LinkedBlockingQueue<Any>()
+        val secondOutcomes = LinkedBlockingQueue<Any>()
+        cipher.holdPart = "audio-0"
+        val (audio, mic) = record(2 * segmentBytes + 4_096, firstOutcomes)
+        assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        assertTrue("the first take's write is in progress", cipher.entered.await(30, TimeUnit.SECONDS))
+        cipher.holdPart = null
+        audio.stop()
+        awaitLeaseFree()   // given back with the microphone, before the take's writes are done, as on main
+        val secondMic = Mic(8_192)
+        val (starter, startFailures) = startAsync(audio, "take-writer-test-second", secondMic, secondOutcomes)
+        awaitLeaseHeld(startFailures)
+        assertNull("the first take is still writing when the second one has the lease", firstOutcomes.poll(200, TimeUnit.MILLISECONDS))
+        cipher.release.countDown()
+        starter.join(30_000)
+        assertTrue("the second take started: ${startFailures.peek()}", startFailures.isEmpty())
+        assertTrue(secondMic.exhausted.await(30, TimeUnit.SECONDS))
+        val firstDone = firstOutcomes.poll(60, TimeUnit.SECONDS) as CapturedAudio
+        audio.stop()
+        val secondDone = secondOutcomes.poll(60, TimeUnit.SECONDS) as CapturedAudio
+        assertEquals("saved", firstDone.recording!!.status)
+        assertEquals(id, firstDone.recording.id)
+        assertEquals("saved", secondDone.recording!!.status)
+        assertEquals("take-writer-test-second", secondDone.recording.id)
+        assertTrue("the first take is stored whole", mic.sent.toByteArray().contentEquals(storedPcm(firstDone)))
+        assertTrue("the second take is stored whole", secondMic.sent.toByteArray().contentEquals(storedPcm(secondDone)))
+        assertTrue(noCaptureThreads())
+        assertFalse(RecordingLease.held())
     }
 
     @Test fun `a take started from the callback of the one before is never released by the old capture thread`() {
