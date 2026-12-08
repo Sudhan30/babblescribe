@@ -311,13 +311,19 @@ class ScribeSpeakerEngineTest {
     }
 
     @Test fun `a call that times out after the upload is maybe billed, not a user cancel, and the flow moves on`() {
-        val server = serve(always { json(goodAnswer).setHeadersDelay(5, TimeUnit.SECONDS) })
-        // The pause comes before the read clock starts, so the whole call limit (not the read limit) runs out first.
+        // The server holds its answer far longer than either limit below, so the call limit is what ends the call.
+        val server = serve(always { json(goodAnswer).setHeadersDelay(10, TimeUnit.SECONDS) })
+        // The call limit is the upload time plus waitMs (about 190 ms plus 3 s for this recording) and starts before the interceptor runs. The pause makes
+        // the upload finish later than 190 ms, so the call limit (not the read limit, which is waitMs after the upload) is the one that runs out. waitMs is
+        // wide so the body always leaves, over a connection and a handshake, long before that limit even on a starved runner: the order "body sent, then
+        // time out" does not depend on how fast the machine is. Only a stall of nearly 3 s after the pause could break it.
         val slow = client.newBuilder().addInterceptor(Interceptor { chain -> Thread.sleep(300); chain.proceed(chain.request()) }).build()
-        val scribe = ScribeSpeakerEngine(config(server), key, slow, MeetingAudioEncoder(codec), waitMs = 300)
+        val scribe = ScribeSpeakerEngine(config(server), key, slow, MeetingAudioEncoder(codec), waitMs = 3_000)
         val (phone, phoneCalls) = nextPhoneStep()
         val step = SpeakerRouteStep(FlowStep("el", addedAt = 1, id = "k1", model = "scribe_v2"), "ElevenLabs", "scribe_v2", scribe, "https://x")
         val result = runBlocking { SpeakerFlowExecutor().execute(route(), listOf(step, phone), audio(), null) }
+        // takeRequest waits for the server thread to have read the upload; requestCount alone is a plain read that can run ahead of it.
+        assertNotNull("the upload reached the server", server.takeRequest(WAIT_MILLIS, TimeUnit.MILLISECONDS))
         assertEquals(1, server.requestCount)
         assertEquals("the flow went on to the next step", 1, phoneCalls())
         assertTrue(result.outcome is SpeakerOutcome.Turns)
@@ -350,9 +356,9 @@ class ScribeSpeakerEngineTest {
         val entries = StringBuilder("""{"words":[{"text":"a","start":0,"end":0.1,"type":"word"},""")
         repeat(300_000) { entries.append("""{"text":" ","start":0.1,"end":0.1,"type":"spacing"},""") }
         entries.append("""{"text":"b","start":0.2,"end":0.3,"type":"word"}]}""")
-        val started = System.nanoTime()
-        val parsed = ScribeAnswer.parse(entries.toString().byteInputStream(), 10_000)
-        assertTrue("took ${(System.nanoTime() - started) / 1_000_000} ms", System.nanoTime() - started < 3_000_000_000L)
+        val input = entries.toString()
+        val (parsed, ms) = cpuMillisOf { ScribeAnswer.parse(input.byteInputStream(), 10_000) }
+        assertTrue("took $ms ms of CPU", ms < 3_000)
         assertEquals(listOf("a", "b"), parsed.words!!.map { it.text }); assertEquals(" ", parsed.words[1].gapBefore)
     }
 

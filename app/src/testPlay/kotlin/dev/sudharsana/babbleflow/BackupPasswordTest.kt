@@ -135,9 +135,9 @@ class BackupPasswordTest {
         val salt = ByteArray(16)
         for (bad in listOf(BackupPassword.A1.copy(memoryKiB = Int.MAX_VALUE), BackupPassword.A1.copy(passes = 1_000_000_000),
             BackupPassword.A1.copy(parallelism = 255), BackupPassword.A1.copy(id = 2), BackupPassword.A1.copy(memoryKiB = 65_535), BackupPassword.A1.copy(outputBytes = 64))) {
-            val started = System.nanoTime()
-            try { BackupPassword.derive("x".toCharArray(), salt, bad); fail("$bad") } catch (_: IllegalArgumentException) { }
-            assertTrue("refused before any work", System.nanoTime() - started < 200_000_000L)
+            // CPU time of this thread after one untimed refusal: a derivation that ran would cost seconds of CPU here, a busy runner costs none.
+            val (_, ms) = cpuMillisOf { try { BackupPassword.derive("x".toCharArray(), salt, bad); fail("$bad") } catch (_: IllegalArgumentException) { } }
+            assertTrue("refused before any work, took $ms ms of CPU", ms < 200)
         }
     }
     @Test fun `the derived key depends on password and salt and does not echo the password`() {

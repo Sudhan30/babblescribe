@@ -68,9 +68,9 @@ class LocalPolishProtocolTest {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val client = LocalPolishClient(app, bindMs = 300)
         val shadow = org.robolectric.Shadows.shadowOf(app)
-        val t0 = System.nanoTime()
+        val t0 = threadCpuNanos()   // CPU time of this thread; that no bind was started is the assertion below
         val refused = kotlinx.coroutines.runBlocking { client.polish("m", "s", "u", 100, 999_999_999L) }
-        assertEquals(LocalPolishHost.Kind.REFUSED, refused.kind); assertTrue((System.nanoTime() - t0) / 1_000_000 < 2_000)
+        assertEquals(LocalPolishHost.Kind.REFUSED, refused.kind); assertTrue((threadCpuNanos() - t0) / 1_000_000 < 2_000)
         assertEquals(LocalPolishHost.Kind.REFUSED, kotlinx.coroutines.runBlocking { client.polish("m", "s", "u", 0, 20_000) }.kind)
         assertTrue("no bind for a refused request", shadow.boundServiceConnections.isEmpty())
         // A service that never answers the bind: the wait times out and the connection is unbound, not left bound.

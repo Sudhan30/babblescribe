@@ -54,8 +54,10 @@ class NegationCuedCorrectionTest {
             assertThrows(input,IllegalArgumentException::class.java) {FaithfulCleanup.validate(input,output)}
     }
     @Test fun `cued corrections stay linear on long hostile input`() {
-        val started=System.nanoTime()
-        for(text in listOf("Priya, no sorry, ".repeat(20000),"Monday, no sorry, ".repeat(20000),"A".repeat(100000)+", no sorry, B".repeat(5000)))NegationRules.hasNegation(text,"Ravi")
-        assertTrue((System.nanoTime()-started)/1_000_000_000.0<30)
+        // CPU time of this thread, run once and cold: only a rule that turns quadratic takes 30 seconds of it.
+        val (_,ms)=cpuMillisOf(warmUps=0) {
+            for(text in listOf("Priya, no sorry, ".repeat(20000),"Monday, no sorry, ".repeat(20000),"A".repeat(100000)+", no sorry, B".repeat(5000)))NegationRules.hasNegation(text,"Ravi")
+        }
+        assertTrue("took $ms ms of CPU",ms<30_000)
     }
 }

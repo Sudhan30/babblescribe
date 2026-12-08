@@ -10,6 +10,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
@@ -26,6 +27,13 @@ import javax.crypto.KeyGenerator
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[35])
 class LabelRunTest {
+    private companion object {
+        /**
+         * Separates "cancelled at once" from "awaited". The answer never comes, so a call that is not cancelled runs to its own deadline, which is the
+         * generation budget (8 s at least) plus 5 s, so 13 s at least. A cancelled run takes about a second; this leaves a starved runner 9 s more.
+         */
+        const val CALL_NOT_AWAITED_MS=10_000L
+    }
     private val app get()=RuntimeEnvironment.getApplication()
     private val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
     private val server=MockWebServer()
@@ -61,6 +69,11 @@ class LabelRunTest {
     }
     @After fun stop() {server.shutdown()}
 
+    /**
+     * A request the server reads and never answers: the socket stays open until the phone closes it. A slow answer (a body delay) would race the clock,
+     * because a starved runner could let it arrive before the cancel under test; this one cannot arrive, so only a cancel ends the call.
+     */
+    private fun neverAnswers()=MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
     private fun ok(body:JSONObject,skip:Set<Int> = emptySet(),invalid:Set<Int> = emptySet())=MockResponse().setBody(okBody(body,skip,invalid))
     private fun okBody(body:JSONObject,skip:Set<Int> = emptySet(),invalid:Set<Int> = emptySet()):String {
         val arr=org.json.JSONArray()
@@ -194,10 +207,10 @@ class LabelRunTest {
     }
     @Test fun `leaving the app cancels the request in flight and pauses at once with nothing lost`()=runBlocking {
         notes(10)
-        respond={i,b->if(i==0) {foreground=false;MockResponse().setBody(okBody(b)).setBodyDelay(2,java.util.concurrent.TimeUnit.SECONDS)} else ok(b)}
+        respond={i,b->if(i==0) {foreground=false;neverAnswers()} else ok(b)}
         val began=System.nanoTime()
         val r=runner().run(repo.entries())
-        assertTrue("paused without waiting for the slow answer",(System.nanoTime()-began)/1_000_000<1500)
+        assertTrue("paused without waiting for the call to run out its own deadline",(System.nanoTime()-began)/1_000_000<CALL_NOT_AWAITED_MS)
         assertEquals(RunPhase.PAUSED,r.phase);assertEquals(1,requests.size);assertTrue(rows().isEmpty());assertEquals(10,r.left)
         foreground=true;respond={_,b->ok(b)};requests.clear()
         assertEquals(RunPhase.DONE,runner().run(repo.entries()).phase);assertEquals(10,rows().size);assertEquals(2,requests.size)
@@ -205,10 +218,10 @@ class LabelRunTest {
     @Test fun `a dictation that starts during a request cancels it, waits, then sends the same batch again`()=runBlocking {
         notes(3);var dictating=false;var checks=0
         busy={if(dictating){if(++checks>=4)dictating=false;true} else false}
-        respond={i,b->if(i==0) {dictating=true;MockResponse().setBody(okBody(b)).setBodyDelay(2,java.util.concurrent.TimeUnit.SECONDS)} else ok(b)}
+        respond={i,b->if(i==0) {dictating=true;neverAnswers()} else ok(b)}
         val began=System.nanoTime()
         val r=runner().run(repo.entries())
-        assertTrue((System.nanoTime()-began)/1_000_000<1800)
+        assertTrue("the cancelled call was not awaited",(System.nanoTime()-began)/1_000_000<CALL_NOT_AWAITED_MS)
         assertEquals(RunPhase.DONE,r.phase);assertEquals(3,rows().size);assertEquals(2,requests.size)
         assertEquals(requests[0].getJSONArray("notes").toString(),requests[1].getJSONArray("notes").toString())
         assertTrue(sleeps.contains(500L));assertFalse("the gate is released once the server answers",LabelGate.holding())
@@ -217,7 +230,7 @@ class LabelRunTest {
         notes(3);var dictating=false
         busy={dictating}
         val inFlight=CompletableDeferred<Unit>()
-        respond={i,b->if(i==0) {inFlight.complete(Unit);MockResponse().setBody(okBody(b)).setBodyDelay(3,java.util.concurrent.TimeUnit.SECONDS)} else ok(b)}
+        respond={i,b->if(i==0) {inFlight.complete(Unit);neverAnswers()} else ok(b)}
         val run=async(Dispatchers.Default) {runner().run(repo.entries())}
         withTimeout(20_000) {inFlight.await()}
         assertTrue("the server is held while the call is out",LabelGate.holding())
@@ -250,7 +263,7 @@ class LabelRunTest {
     @Test fun `cancel keeps the batches already saved and stops sending`()=runBlocking {
         notes(10)
         val release=CompletableDeferred<Unit>();val inFlight=CompletableDeferred<Unit>()
-        respond={i,b->if(i==1) {inFlight.complete(Unit);MockResponse().setBody(okBody(b)).setBodyDelay(3,java.util.concurrent.TimeUnit.SECONDS)} else ok(b)}
+        respond={i,b->if(i==1) {inFlight.complete(Unit);neverAnswers()} else ok(b)}
         val job=async(Dispatchers.Default) {runner().run(repo.entries())}
         withTimeout(20_000) {inFlight.await()}
         job.cancelAndJoin()
@@ -329,14 +342,14 @@ class LabelRunTest {
     }
     @Test fun `cancelling a warm call leaves only the grace period`()=runBlocking {
         notes(10);val inFlight=CompletableDeferred<Unit>()
-        respond={i,b->if(i==1) {inFlight.complete(Unit);MockResponse().setBody(okBody(b)).setBodyDelay(3,java.util.concurrent.TimeUnit.SECONDS)} else ok(b)}
+        respond={i,b->if(i==1) {inFlight.complete(Unit);neverAnswers()} else ok(b)}
         val job=async(Dispatchers.Default) {runner().run(repo.entries())}
         withTimeout(20_000) {inFlight.await()};assertTrue(LabelGate.holding())
         job.cancelAndJoin();assertTrue(LabelGate.remainingMs()<=LabelGate.GRACE_MS)
     }
     @Test fun `a cold start our call began keeps the gate no longer than its startup budget`()=runBlocking {
         notes(2);val inFlight=CompletableDeferred<Unit>()
-        respond={_,b->inFlight.complete(Unit);MockResponse().setBody(okBody(b)).setBodyDelay(3,java.util.concurrent.TimeUnit.SECONDS)}
+        respond={_,_->inFlight.complete(Unit);neverAnswers()}
         val job=async(Dispatchers.Default) {runner().run(repo.entries())}
         withTimeout(20_000) {inFlight.await()};job.cancelAndJoin()
         assertTrue(LabelGate.remainingMs() in (LabelGate.GRACE_MS+1)..45_000L)
