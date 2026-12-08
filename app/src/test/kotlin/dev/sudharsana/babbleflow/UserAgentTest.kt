@@ -10,7 +10,11 @@ import java.io.File
  */
 class UserAgentTest {
     private val roots = listOf("src", "app/src").map(::File).first { it.isDirectory }
-        .let { src -> listOf("main", "oss", "play").map { File(src, "$it/kotlin") }.filter { it.isDirectory } }
+        .let { src ->
+            // Every source set that can ship, so a new one (debug, spike, a flavor) is covered without editing this test. Test sets are skipped.
+            src.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith("test") && !it.name.startsWith("androidTest") }
+                .flatMap { setOf(File(it, "kotlin"), File(it, "java")) }.filter { it.isDirectory }
+        }
 
     private val sharedHeader = Regex("""(?:header|addHeader)\("User-Agent",\s*USER_AGENT\)""")
 
@@ -30,6 +34,7 @@ class UserAgentTest {
     @Test fun `no source sets another User-Agent or spells an app version`() {
         val files = roots.flatMap { root -> root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() }
         assertEquals("the sources are found", true, files.size > 100)
+        assertEquals("a flavor source set is scanned too", true, roots.any { it.parentFile?.name == "oss" })
         val found = files.flatMap { offenders(it.name, it.readText()) }
         assertEquals("Use USER_AGENT from HttpIdentity.kt:\n" + found.joinToString("\n"), emptyList<String>(), found)
     }

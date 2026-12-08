@@ -378,6 +378,23 @@ class GuidedConnectEditorTest {
         compose.onNodeWithText(app.getString(R.string.key_check_works)).assertExists()
     }
 
+    // A migrated or restored Deepgram connection has no preset title and may sit on a regional host. It must still get the key check.
+    @Test fun `Test connection on a saved Deepgram connection with no preset and a regional address checks the key`() {
+        val saved = Connection("conn-dg", "Deepgram", ConnectionKind.DEEPGRAM, "https://api.eu.deepgram.com/v1", false, false, null)
+        Connections.save(app, saved, deepgramKey)
+        show(null, Connections.get(app, "conn-dg"))
+        compose.onNodeWithText("Test connection").performScrollTo().performClick()
+        compose.waitUntilIdling { asked.isNotEmpty() }
+        assertEquals(listOf(deepgramKey), asked)
+    }
+
+    @Test fun `a Deepgram connection with no preset finds the Deepgram preset only on a Deepgram host`() {
+        fun dg(url: String) = Connection("c", "Deepgram", ConnectionKind.DEEPGRAM, url, false, false, null)
+        assertEquals("Deepgram", connectionPresetFor(dg("https://api.eu.deepgram.com/v1"))?.title)
+        assertEquals("Deepgram", connectionPresetFor(dg("https://api.deepgram.com"))?.title)
+        assertEquals(null, connectionPresetFor(dg("https://deepgram.com.evil.example/v1")))
+    }
+
     @Test fun `a Deepgram key the check rejects is reported as rejected`() {
         answer = KeyCheckResult.Rejected("")
         show(deepgram)

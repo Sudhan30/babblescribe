@@ -194,6 +194,12 @@ internal fun connectionOrigin(baseUrl: String): String =
 
 internal fun connectionPresetFor(connection: Connection) = CONNECTION_PRESETS.firstOrNull { it.title == connection.preset }
     ?: CONNECTION_PRESETS.firstOrNull { it.baseUrl.isNotBlank() && it.kind == connection.kind && it.baseUrl.trimEnd('/') == connection.baseUrl.trim().trimEnd('/') }
+    // A Deepgram connection with no stored preset (an older migration, a backup without the field) on a Deepgram regional host is still Deepgram:
+    // its list is public, so Test connection must find the key check here or it would report any key as working.
+    ?: CONNECTION_PRESETS.firstOrNull {
+        it.kind == ConnectionKind.DEEPGRAM && connection.kind == ConnectionKind.DEEPGRAM &&
+            connection.baseUrl.trim().toHttpUrlOrNull()?.host?.lowercase() in DeepgramSpeechEngine.HOSTS
+    }
 
 /** The model a new step starts with: the preset default for [task], else blank. */
 internal fun defaultModel(connection: Connection, task: Task) = connectionPresetFor(connection)?.modelFor(task).orEmpty()
