@@ -1,19 +1,16 @@
 package dev.sudharsana.babbleflow
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.LocalTextStyle
+import dev.sudharsana.babbleflow.ui.components.CheckboxRow
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
 
 /**
@@ -41,14 +38,11 @@ import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
                 } else if (uncheckedAudio) {
                     Text(stringResource(R.string.delete_note_unchecked_audio), Modifier.testTag("delete-unchecked-audio"), style = MaterialTheme.typography.bodySmall)
                 } else if (offerServer) {
-                    Row(
-                        Modifier.fillMaxWidth().testTag("delete-also-server")
-                            .toggleable(alsoServer, role = Role.Checkbox, onValueChange = onAlsoServer),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(alsoServer, null)
-                        Text(stringResource(R.string.delete_note_also_server))
-                    }
+                    CheckboxRow(
+                        stringResource(R.string.delete_note_also_server), alsoServer, onAlsoServer,
+                        Modifier.testTag("delete-also-server"),
+                        textStyle = LocalTextStyle.current, minHeight = 0.dp, labelGap = 0.dp,
+                    )
                     Text(stringResource(R.string.delete_note_server_profiles), style = MaterialTheme.typography.bodySmall)
                     if (alsoServer && serverWaits) {
                         Text(stringResource(R.string.delete_note_server_waits), Modifier.testTag("delete-server-waits"), style = MaterialTheme.typography.bodySmall)

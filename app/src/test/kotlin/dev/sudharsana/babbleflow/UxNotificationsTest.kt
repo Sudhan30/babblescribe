@@ -126,8 +126,7 @@ class UxNotificationsTest {
         val server = java.net.ServerSocket(0)
         val files = listOf(ModelFile("model.bin", "http://127.0.0.1:${server.localPort}/m", "00", 10L))
         assertTrue(ModelDownloader.startDownload(app, MODEL_CATALOG.first(), "unused", files = files, networkAttempts = 1))
-        val end = System.nanoTime() + 5_000_000_000
-        while (ModelDownloader.activeModels().isEmpty() && System.nanoTime() < end) Thread.sleep(10)
+        awaitTrue("the blocked download to become active", seen = { ModelDownloader.activeModels() }) { ModelDownloader.activeModels().isNotEmpty() }
         return server
     }
 
@@ -143,9 +142,7 @@ class UxNotificationsTest {
             job.onStopJob(stoppedParams(reason))
         } finally {
             MODEL_CATALOG.first().let { ModelDownloader.cancel(it, app) }
-            val end = System.nanoTime() + 10_000_000_000
-            while (ModelDownloader.activeModels().isNotEmpty() && System.nanoTime() < end) Thread.sleep(5)
-            assertTrue("the download worker left", ModelDownloader.activeModels().isEmpty())
+            awaitTrue("the download worker to leave", seen = { ModelDownloader.activeModels() }) { ModelDownloader.activeModels().isEmpty() }
             server.close()
         }
     }
