@@ -147,20 +147,20 @@ class LanguageNeutralWordingTest {
 
     /** What the seven strings said before: "in another language" and the locale forms of "in <language>" with no word for writing. Spelled as escapes so this file stays clean. */
     private val retiredPolishedInWording = Regex(
-        "in another language|Polish in %|Polished in %|" + // en
-            "en otro idioma|Pulir en %|Pulido en %|" + // es
-            "dans une autre langue|Retoucher en %|Retouch\u00e9 en %|" + // fr
-            "in un.altra lingua|Rifinisci in %|Rifinito in %|" + // it
-            "\u5225\u306e\u8a00\u8a9e\u3067|%1\\$.{0,2}\u3067\u6574\u5f62|" + // ja
-            "em outro idioma|Refinar em %|Refinado em %|" + // pt-BR
-            "\u043d\u0430 \u0434\u0440\u0443\u0433\u043e\u043c \u044f\u0437\u044b\u043a\u0435|\u0423\u043b\u0443\u0447\u0448\u0435\u043d\u043e \u043d\u0430 \u044f\u0437\u044b\u043a\u0435|" + // ru
-            "Ba\u015fka bir dilde|dilinde d\u00fczenle|" + // tr
-            "\u7528\u53e6\u4e00\u79cd\u8bed\u8a00|\u7528\u5176\u4ed6\u8bed\u8a00|\u7528%1\\$.\u6da6\u8272|\u5df2\u7528%1",
+        "in another language|Polish in %|Polished in %|Polish, written|The same note|" + // en
+            "en otro idioma|La misma nota|Pulir en %|Pulido en %|" + // es
+            "dans une autre langue|La m\u00eame note|Retoucher en %|Retouch\u00e9 en %|" + // fr
+            "in un.altra lingua|La stessa nota|Rifinisci in %|Rifinito in %|" + // it
+            "\u5225\u306e\u8a00\u8a9e\u3067|\u540c\u3058\u30ce\u30fc\u30c8|%1\\$.{0,2}\u3067\u6574\u5f62|" + // ja
+            "em outro idioma|A mesma nota|Refinar em %|Refinado em %|" + // pt-BR
+            "\u043d\u0430 \u0434\u0440\u0443\u0433\u043e\u043c \u044f\u0437\u044b\u043a\u0435|\u0422\u0430 \u0436\u0435 \u0437\u0430\u043c\u0435\u0442\u043a\u0430|\u0423\u043b\u0443\u0447\u0448\u0435\u043d\u043e \u043d\u0430 \u044f\u0437\u044b\u043a\u0435|" + // ru
+            "Ba\u015fka bir dilde|Ayn\u0131 not|dilinde d\u00fczenle|" + // tr
+            "\u7528\u53e6\u4e00\u79cd\u8bed\u8a00|\u540c\u4e00\u6761\u7b14\u8bb0|\u7528\u5176\u4ed6\u8bed\u8a00|\u7528%1\\$.\u6da6\u8272|\u5df2\u7528%1",
     )
 
-    /** The word for "written" each locale uses now, so a string that fell back to "in <language>" is caught. */
+    /** The word for "write" or "written" each locale uses now, so a string that fell back to "in <language>" is caught. */
     private val writtenStem = mapOf(
-        "values" to "written", "values-es" to "escri", "values-fr" to "r\u00e9dig", "values-it" to "scri", "values-ja" to "\u8a18\u8ff0",
+        "values" to "writ", "values-es" to "escri", "values-fr" to "r\u00e9dig", "values-it" to "scri", "values-ja" to "\u8a18\u8ff0",
         "values-pt-rBR" to "escr", "values-ru" to "\u043d\u0430\u043f\u0438\u0441", "values-tr" to "yaz", "values-zh-rCN" to "\u5199\u6210",
     )
 
@@ -188,10 +188,20 @@ class LanguageNeutralWordingTest {
         assertEquals(polishedInKeys.size, polishedInProblems("values", oldInline).size)
         val oldEs = polishedInKeys.joinToString("\n") { "<string name=\"$it\">Pulido en %1\$s</string>" }
         assertEquals(polishedInKeys.size, polishedInProblems("values-es", oldEs).size)
-        val newEn = polishedInKeys.joinToString("\n") { "<string name=\"$it\">Polished, written in %1\$s</string>" }
+        val newText = mapOf("polish_add_language" to "Polish and write in a language you choose", "polish_offer_run" to "Polish and write in %1\$s")
+        val newEn = polishedInKeys.joinToString("\n") { "<string name=\"$it\">${newText[it] ?: "Polished, written in %1\$s"}</string>" }
         assertEquals(emptyList<String>(), polishedInProblems("values", newEn))
-        assertEquals(1, polishedInProblems("values", newEn.replace("<string name=\"polish_offer_run\">Polished, written in %1\$s", "<string name=\"polish_offer_run\">Polish %1\$s")).size)
+        assertEquals(1, polishedInProblems("values", newEn.replace(">Polish and write in %1\$s<", ">Polish %1\$s<")).size)
         assertEquals(1, polishedInProblems("values", newEn.lines().drop(1).joinToString("\n")).size)
+        // The first rewrite of the two verb forms read as the Polish language written in another language.
+        assertEquals(1, polishedInProblems("values", newEn.replace(">Polish and write in %1\$s<", ">Polish, written in %1\$s<")).size)
+        assertEquals(1, polishedInProblems("values", newEn.replace(">Polish and write in a language you choose<", ">Polish, written in a language you choose<")).size)
+        // The old hint said "written" but opened with "The same note", which reads as turning one note into another language.
+        val hintTag = "<string name=\"tt_fmt_polished_in_hint\">"
+        assertEquals(1, polishedInProblems("values", newEn.replace("${hintTag}Polished, written in %1\$s<", "${hintTag}The same note, written out in a language you choose.<")).size)
+        val esAll = polishedInKeys.joinToString("\n") { "<string name=\"$it\">Pulido, escrito en %1\$s</string>" }
+        assertEquals(emptyList<String>(), polishedInProblems("values-es", esAll))
+        assertEquals(1, polishedInProblems("values-es", esAll.replace("${hintTag}Pulido, escrito en %1\$s<", "${hintTag}La misma nota, escrita en un idioma que elijas.<")).size)
     }
 
     /**

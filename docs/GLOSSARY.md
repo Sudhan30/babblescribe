@@ -61,7 +61,7 @@ The English column is the source. The other columns are proposed words, not yet 
 | polishing | Runs on every take and tidies the words: punctuation, filler, fixes. | Must not read as erase, shine or beautify. |
 | writing | Runs only when asked: voice commands and Shape your thoughts rewrite or draft. | Must differ from Typing in every locale. |
 | typing | Where words go outside the app: voice keyboard, floating mic, snippets, dictionary. | Not "keyboard layout". |
-| polished in a chosen language | Polishing whose result is written in a language the user picks. | Say "Polish, written in <language>". Never "in another language" or "into", which reads as turning text from one language into another. `LanguageNeutralWordingTest` pins the seven strings. |
+| polished in a chosen language | Polishing whose result is written in a language the user picks. | Say "Polish and write in <language>" for the action and "Polished, written in <language>" for the result. Never "in another language" or "into", which reads as turning text from one language into another. `LanguageNeutralWordingTest` pins the seven strings. |
 | delete | Remove for good. | Pick the word the phone's own apps use for permanent removal. |
 | status board | The top Settings screen: one row per step with its current choice. | Short enough for a row title. |
 | My GPU server | The server the user pairs with a setup code. One name on every screen: First Run, Settings, More, Flows, notices and the status lines. | Not "GPU server", "Paired server" or "My server" in a label. "Your server" stays for a connection on the user's own network. In a sentence, "your server" is fine. Lower case after a preposition where the language needs it ("mi servidor GPU"). |

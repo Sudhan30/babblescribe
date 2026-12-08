@@ -254,7 +254,7 @@ class PolishedInTabsScreenTest {
         assertTrue(text("polish-line"), text("polish-line").startsWith("Sends this note to OpenRouter (openrouter.ai)") && text("polish-line").endsWith("Their terms apply. May be charged."))
         assertEquals("Uses your writing connection: OpenRouter · m", text("polish-offer-uses"))
         compose.onNodeWithTag("polish-offer-change").assertTextContains("Change")
-        compose.onNodeWithTag("polish-offer-run").assertTextContains("Polish, written in English").assertIsEnabled()
+        compose.onNodeWithTag("polish-offer-run").assertTextContains("Polish and write in English").assertIsEnabled()
         compose.onNodeWithTag("tab-lang-en").assertIsSelected(); compose.onNodeWithTag("tab-original").assertIsNotSelected()
         // Going back to Original closes the panel and still sends nothing.
         tap("tab-original"); compose.waitForIdle()

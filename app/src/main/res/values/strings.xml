@@ -1541,7 +1541,7 @@
     <string name="versions_no_recognition">No recognition text was kept.</string>
     <string name="versions_hide_recognition">Hide recognition</string>
     <string name="versions_show_recognition">Show recognition</string>
-    <string name="polish_add_language">Polish, written in a language you choose</string>
+    <string name="polish_add_language">Polish and write in a language you choose</string>
     <string name="polish_again">Polish again</string>
     <string name="polish_switch_title">Switch version?</string>
     <string name="polish_switch_body">You have changes that are not saved. Switching replaces the text in the editor with this version.</string>
@@ -1550,7 +1550,7 @@
     <string name="polish_offer_checking">Checking where this goes.</string>
     <string name="polish_offer_server">Uses your paired server.</string>
     <string name="polish_offer_connection">Uses your writing connection: %1$s</string>
-    <string name="polish_offer_run">Polish, written in %1$s</string>
+    <string name="polish_offer_run">Polish and write in %1$s</string>
     <string name="rerun_model_size">~%1$d MB</string>
     <string name="rerun_intro">Runs the saved recording again. Your current text stays under Versions.</string>
     <string name="rerun_fillers_row">Remove fillers only · on this phone</string>
