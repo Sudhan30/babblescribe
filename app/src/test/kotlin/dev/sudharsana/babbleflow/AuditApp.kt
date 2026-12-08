@@ -58,6 +58,8 @@ internal class AuditApp(
         // The editor shows Get a key only when a browser panel exists; Robolectric has none, so name one (nothing is ever opened).
         BrowserPanel.findBrowser = { "com.example.browser" }
         // The usage log is a process wide singleton. One left by an earlier test in the same JVM shows rows on the Usage screen and changes what the audit finds.
+        // Wait for the application's own startup work first: its usage thread could otherwise build a sink right after this reset.
+        awaitStartupStamp(c)
         UsageSinks.resetForTest()
         c.appPrefs().edit().clear().putString(FirstRun.KEY, "phone").putString("appearance", if (dark) "Dark" else "Light").commit()
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()

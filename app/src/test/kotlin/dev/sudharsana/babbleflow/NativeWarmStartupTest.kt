@@ -33,7 +33,7 @@ class NativeWarmStartupTest {
         val app = object : BabbleFlowApplication() { override fun processNameOf() = base.packageName; override fun phoneModelInstalled() = installed }
         Application::class.java.getDeclaredMethod("attach", Context::class.java).apply { isAccessible = true }.invoke(app, base)
         app.onCreate()
-        for (t in listOfNotNull(app.newestStampThread, app.nativeWarmThread)) { t.join(WAIT_MILLIS); assertFalse("startup thread ${t.name} still running after $WAIT_MILLIS ms", t.isAlive) }
+        awaitStartupWork()
         return app
     }
 
