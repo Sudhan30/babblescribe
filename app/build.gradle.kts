@@ -194,7 +194,8 @@ tasks.withType<Test> {
     // gives the classes in between room. Kept small on purpose: the shared runner also runs other jobs.
     maxHeapSize = "1g"
     forkEvery = 100
-    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    // Maven Central answers 429 to CI runners; Google's mirror of Maven Central (the one settings.gradle.kts trusts) serves the same android-all jars.
+    systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
 }
 
 // Runs before any release variant task. Debug builds and tests never look at the keystore.
