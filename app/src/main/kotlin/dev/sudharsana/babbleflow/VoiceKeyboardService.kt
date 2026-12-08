@@ -98,6 +98,7 @@ class VoiceKeyboardService : InputMethodService(), LifecycleOwner, SavedStateReg
         override fun micGranted(): Boolean = micGranted(this@VoiceKeyboardService)
         override fun keyguardLocked(): Boolean = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
         override fun autoReturn(): Boolean = appPrefs().getBoolean("voice_keyboard_auto_return", true)
+        override fun audioKept(sessionId: String): Boolean = VoiceRecordingStore.get(this@VoiceKeyboardService).exists(sessionId)
         override fun undoInsert(inserted: String): UndoOutcome {
             val ic = currentInputConnection ?: return UndoOutcome.NO_CONNECTION
             return undoOnConnection(ic, inserted)
