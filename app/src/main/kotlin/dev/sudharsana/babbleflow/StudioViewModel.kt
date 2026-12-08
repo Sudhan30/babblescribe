@@ -360,8 +360,11 @@ class StudioController(
         }
         job.start()
     }
-    /** [measured] is false for a stop the user did not ask for (a refused service, the service ending): such a take has no timing record. */
-    fun stop(measured:Boolean=true) {
+    /**
+     * [measured] is false for a stop that gets no timing record (the user did not ask for it, or the audio could not be paused). [fromService] is true only for
+     * a stop the recording service makes itself because it is ending (refused, timed out, destroyed): that stop never asks for a service.
+     */
+    fun stop(measured:Boolean=true,fromService:Boolean=false) {
         if(mutable.value.phase!=StudioPhase.RECORDING)return
         // A meeting is never handed to the speech pipeline: the audio is finalized, saved, and the controller goes back to idle (finishMeeting).
         if(mutable.value.source=="meeting") {
@@ -372,8 +375,9 @@ class StudioController(
         timing=if(measured && route?.privateTake==false)TakeTimings(stopAt=now()) else null
         mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,message=context.getString(R.string.l10n_fin_a_turning))}
         // The moment the user's Stop enters PROCESSING, before the audio is finished: a keyboard take has no microphone service and may be stopped by screen off. A repeat ask from process() is harmless.
-        // A stop the service made itself (measured=false: refused, timed out, destroyed) never asks here, as that service is ending; process() asks once the audio is finished.
-        if(measured)runCatching(processingStarted)
+        // A stop the service made itself (fromService: refused, timed out, destroyed) never asks here, as that service is ending; process() asks once the audio is finished.
+        // Every other stop asks, also one whose timing is not recorded (a failed Pause leaves the person's own take with audio to finish).
+        if(!fromService)runCatching(processingStarted)
         source?.stop()
     }
     /** [rerun] is set only for the first pass of Transcribe again: it keeps the note's current text, then starts a fresh pass of parts. */
@@ -939,8 +943,6 @@ class StudioController(
         // Transcribe again never resumes: it starts a fresh pass, so a later Retry continues from this pass's parts only.
         process(++generation,audio!!,shown,resume=override==null && record.status!="complete" && record.transcriptChunks>0,rerun=override!=null)
     }
-    /** Whether the take's audio is a saved recording, so a cancel while processing keeps it. Audio that is temporary, or not finished yet, is not: cancelling would lose the words. */
-    internal fun audioIsSaved():Boolean=audio?.let {it.recording!=null && it.store!=null && !it.temporary}==true
     private fun resetAudio() {awaitingPhoneModel=false;audio?.dispose();audio=null;document=null;abandonTake()}
     /** A take that ends or is dropped before polishing: its speech model closes and a warm-up that is still running is stopped. */
     private fun abandonTake() {endTakeRecognizer();warmUp?.cancel();warmUp=null}

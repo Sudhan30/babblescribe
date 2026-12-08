@@ -169,11 +169,38 @@ class StudioFlowControllerTest {
         val mic=Mic();var asked=0;val r=route(FakeEngine {SpeechOutcome.Text("part",null)})
         val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},processingStarted={asked++}))
         controller.start(source="keyboard");runCurrent()
-        controller.stop(measured=false)
+        controller.stop(measured=false,fromService=true)
         assertEquals("a service that is ending must not be started by its own stop",0,asked)
         assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
         mic.done(take(1));runCurrent();settle(controller)
         assertEquals("process() still asks once the audio is finished",1,asked)
+        controller.close()
+    }
+    @Test fun aStopWithNoTimingRecordStillAsksForTheService()=runTest(dispatcher) {
+        // measured=false only drops the timing record. Without fromService the stop is the person's own and the service is wanted.
+        val mic=Mic();var asked=0;val r=route(FakeEngine {SpeechOutcome.Text("part",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},processingStarted={asked++}))
+        controller.start(source="keyboard");runCurrent()
+        controller.stop(measured=false)
+        assertEquals(1,asked);assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        controller.close()
+    }
+    @Test fun aPauseThatFailsFinishesThePersonsTakeWithTheServiceAsked()=runTest(dispatcher) {
+        val failing=object:StudioAudioSource {
+            lateinit var done:(CapturedAudio)->Unit
+            override fun start(onLevel:(Float,Long)->Unit,onComplete:(CapturedAudio)->Unit,onError:(String)->Unit) {done=onComplete}
+            override fun stop() {}
+            override fun cancel() {}
+            override fun pause() {throw IllegalStateException("the microphone could not be paused")}
+        }
+        var asked=0;val r=route(FakeEngine {SpeechOutcome.Text("part",null)})
+        val controller=main.own(StudioController(c,history,{failing},RoutedSpeech(c),{r},{true},processingStarted={asked++}))
+        controller.start(source="keyboard");runCurrent()
+        controller.pauseResume()
+        assertEquals("the take was stopped, as the person's own take",StudioPhase.PROCESSING,controller.state.value.phase)
+        assertEquals("a failed Pause is not a stop the service made, so it asks for the service at once",1,asked)
+        failing.done(take(1));runCurrent();settle(controller)
+        assertEquals(StudioPhase.READY,controller.state.value.phase)
         controller.close()
     }
     /** A language pair take: a route that is captured again at the end of the recording, held so the test can look between Stop and process(). */

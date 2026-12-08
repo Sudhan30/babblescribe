@@ -143,6 +143,8 @@ class RecordingService:Service() {
     private lateinit var processingLock:ProcessingWakeLock
     /** Set once the service is ending, so a late notification update can never take the wake lock again after it was released. */
     private var closing=false
+    /** Set by the first promotion Android accepted. A later promotion that fails on this instance never ends it (see [showOrEnd]). */
+    private var promoted=false
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onCreate() {
         super.onCreate();controller=RecordingRuntime.get(this);originalSessionId=controller.state.value.sessionId;wakeLock=MeetingWakeLock(this);processingLock=ProcessingWakeLock(this)
@@ -172,11 +174,14 @@ class RecordingService:Service() {
     private fun show(state:StudioState,forcedType:Int?=null) {
         val recording=state.phase==StudioPhase.RECORDING
         val meeting=recording && state.source=="meeting"
+        // Nothing about a private or ephemeral take that is processing may show on the lock screen.
+        val hidden=state.phase==StudioPhase.PROCESSING && state.privateResult
         val builder=NotificationCompat.Builder(this,channel).setSmallIcon(R.drawable.ic_mic)
             .setContentTitle(getString(if(meeting)if(state.paused)R.string.recording_notify_title_meeting_paused else R.string.recording_notify_title_meeting else if(recording)if(state.paused)R.string.recording_notify_title_paused else R.string.recording_notify_title_recording else if(state.stage==StudioStage.CLEANING)R.string.recording_notify_title_polishing else R.string.recording_notify_title_transcribing))
-            .setContentText(if(recording)recordingBody(state) else state.message)
+            // A private or ephemeral take that is processing shows a fixed body: the progress message could name a language, a step or a field.
+            .setContentText(if(recording)recordingBody(state) else if(hidden)getString(R.string.recording_notify_tap_open) else state.message)
             .setContentIntent(open()).setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE).setVisibility(if(hidden)NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PRIVATE)
         if(recording) {
             if(!state.paused)builder.setWhen(System.currentTimeMillis()-state.durationMs).setUsesChronometer(true)
             builder.addAction(0,getString(if(state.paused)R.string.recording_notify_action_resume else R.string.recording_notify_action_pause),action("pause"))
@@ -186,16 +191,30 @@ class RecordingService:Service() {
         val promote=foregroundStarter
         if(promote!=null)promote(this,notificationId,builder.build(),type)
         else if(Build.VERSION.SDK_INT>=29)startForeground(notificationId,builder.build(),type) else startForeground(notificationId,builder.build())
+        promoted=true
         // Only after Android accepted the promotion: a refused start never holds the CPU awake.
         if(meeting && !closing)wakeLock.acquire()
         // Held for the whole of processing, released the moment the take is anything else (a new recording, READY, ERROR).
         if(state.phase==StudioPhase.PROCESSING && !closing)processingLock.acquire() else processingLock.release()
     }
-    /** A start Android refuses must not crash the process. [inCreate] is the first promotion, before any take could have been saved. Returns false when the service stopped itself. */
+    /**
+     * A start Android refuses must not crash the process. [inCreate] is the first promotion, before any take could have been saved. Returns false when the service stopped itself.
+     * A repeat promotion of a take that is processing, on an instance that was already promoted, never ends the service: Android keeps it in the foreground as it was, so
+     * the take stays protected and keeps its wake lock (a redundant start could never end a working service before the processing service existed). Every Stop sends
+     * at least two starts, so this matters. Only an instance that was never promoted, or a take still being recorded (it must be stopped so its audio is saved), ends.
+     */
     private fun showOrEnd(state:StudioState,inCreate:Boolean=false):Boolean {
         try {show(state);return true}
-        catch(e:IllegalStateException) {refused(state,e,inCreate)}
-        catch(e:SecurityException) {refused(state,e,inCreate)}
+        catch(e:IllegalStateException) {return keepOrEnd(state,e,inCreate)}
+        catch(e:SecurityException) {return keepOrEnd(state,e,inCreate)}
+    }
+    private fun keepOrEnd(state:StudioState,cause:Exception,inCreate:Boolean):Boolean {
+        if(promoted && state.phase==StudioPhase.PROCESSING) {
+            // The first promotion may have been the microphone one, so the lock may not be held yet: take it now, it is time capped and released with the take.
+            if(!closing)processingLock.acquire()
+            return true
+        }
+        refused(state,cause,inCreate)
         return false
     }
     private fun refused(state:StudioState,cause:Exception,inCreate:Boolean) {
@@ -215,7 +234,7 @@ class RecordingService:Service() {
                 // The service ends before the take is handed on. Handing it on can start the service again (processing asks for it), and a start that
                 // reached this instance after its foreground notice was removed would owe a startForeground it can no longer make, which Android punishes
                 // by crashing the app. A fresh service is made for the new start instead.
-                stopSelf();controller.stop(measured=false)
+                stopSelf();controller.stop(measured=false,fromService=true)
             }
         }
         stopSelf()
@@ -241,10 +260,10 @@ class RecordingService:Service() {
         val mine=state.sessionId==originalSessionId
         val recording=state.phase==StudioPhase.RECORDING && mine
         // A service of an older session must not touch a newer take (as onDestroy), so it leaves the controller alone.
-        // A take that is only processing is cancelled only when its audio is a saved recording, which cancel keeps. Temporary audio (history off, an
-        // ephemeral keyboard take) or audio not finished yet would be lost, so that take carries on without the service, as a keyboard take did before.
-        if(recording)controller.stop(measured=false) else if(mine && (state.phase!=StudioPhase.PROCESSING || controller.audioIsSaved()))controller.cancel()
+        // A take that is only processing is left alone, whatever its audio: Android only requires the service to stop. Cancelling would lose a keyboard
+        // take's insertion (history on) or its words (temporary audio), and a keyboard take processed with no service at all before this one existed.
+        if(recording)controller.stop(measured=false,fromService=true) else if(mine && state.phase!=StudioPhase.PROCESSING)controller.cancel()
         if(recording && !AppVisibility.isVisible)postResultNotification(this,controller.state.value,getString(R.string.recording_timeout_title),getString(R.string.recording_timeout_text))
     }
-    override fun onDestroy() {closing=true;wakeLock.release();processingLock.release();if(controller.state.value.phase==StudioPhase.RECORDING && controller.state.value.sessionId==originalSessionId)controller.stop(measured=false);scope.cancel();super.onDestroy()}
+    override fun onDestroy() {closing=true;wakeLock.release();processingLock.release();if(controller.state.value.phase==StudioPhase.RECORDING && controller.state.value.sessionId==originalSessionId)controller.stop(measured=false,fromService=true);scope.cancel();super.onDestroy()}
 }

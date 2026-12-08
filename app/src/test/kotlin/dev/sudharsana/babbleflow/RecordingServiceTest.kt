@@ -41,6 +41,8 @@ class RecordingServiceTest {
     }
     private val mic=Mic()
     @Before fun setup() {
+        // A take with saved audio schedules the voice sync worker.
+        runCatching {androidx.work.WorkManager.initialize(app,androidx.work.Configuration.Builder().build())}
         app.appPrefs().edit().clear().putBoolean("use_local",false).commit()
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO,Manifest.permission.POST_NOTIFICATIONS)
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
@@ -195,6 +197,8 @@ class RecordingServiceTest {
         override fun cancel() {}
     }
     private val types=mutableListOf<Int>()
+    /** Every notice the service tried to promote with, newest last. */
+    private val notices=mutableListOf<android.app.Notification>()
     /** The processing wake lock only: a meeting lock never counts. */
     private fun lockHeld():Boolean {
         val lock=ShadowPowerManager.getLatestWakeLock() ?: return false
@@ -204,16 +208,17 @@ class RecordingServiceTest {
     private val speechGate=java.util.concurrent.CountDownLatch(1)
     private fun releaseSpeech() {speechGate.countDown()}
     /** A take that has been stopped and is PROCESSING, with no service yet. [speech] decides how it ends. */
-    private fun processingTake(capture:Capture,speech:StudioSpeechProcessor=StudioSpeechProcessor {_,_->StudioText("Hello there")}) {
+    private fun processingTake(capture:Capture,speech:StudioSpeechProcessor=StudioSpeechProcessor {_,_->StudioText("Hello there")},ephemeral:Boolean=false,privateSession:Boolean=false) {
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
         val repo=TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app,"processing-${UUID.randomUUID()}.db"),AesHistoryCipher {key}))
         controller.close()
         controller=StudioController(app,repo,{capture},speech,{StudioRoute(false,"whisper-large-v3","Fixture",ServerConfig("https://speech.example",allowNoKey=true))},{true})
         runtimeField.set(null,controller)
-        controller.start(copyOnReady=true,source="keyboard");idle()
+        if(privateSession)controller.setPrivateSessionForTest(true)
+        controller.start(copyOnReady=true,source="keyboard",ephemeral=ephemeral);idle()
         controller.stop();idle()
         assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
-        RecordingService.foregroundStarter={_,_,_,type->types+=type}
+        RecordingService.foregroundStarter={_,_,notice,type->types+=type;notices+=notice}
     }
     private fun processingService():RecordingService {
         val running=Robolectric.buildService(RecordingService::class.java).create().get();service=running;idle();return running
@@ -280,11 +285,29 @@ class RecordingServiceTest {
         assertFalse(lockHeld());assertTrue(shadowOf(running).isStoppedBySelf)
         assertEquals("the take itself carries on",StudioPhase.PROCESSING,controller.state.value.phase)
     }
-    @Test fun `a repeat start that Android refuses ends the service and releases the lock without crashing`() {
-        processingTake(Capture());val running=processingService();assertTrue(lockHeld())
-        RecordingService.foregroundStarter={_,_,_,_->throw IllegalStateException("not allowed from the background")}
-        running.onStartCommand(Intent(),0,2)
-        assertFalse(lockHeld());assertTrue(shadowOf(running).isStoppedBySelf)
+    @Test fun `a repeat start that Android refuses never ends a service that already promoted or releases its lock`() {
+        for(refusal in listOf<RuntimeException>(IllegalStateException("not allowed from the background"),SecurityException("no permission from the background"))) {
+            types.clear();processingTake(Capture());val running=processingService();assertTrue(lockHeld())
+            RecordingService.foregroundStarter={_,_,_,_->throw refusal}
+            running.onStartCommand(Intent(),0,2)
+            assertTrue("the lock stays: ${refusal.javaClass.simpleName}",lockHeld());assertFalse(shadowOf(running).isStoppedBySelf)
+            assertEquals("the take carries on protected",StudioPhase.PROCESSING,controller.state.value.phase)
+            // The service still works: a later start that Android accepts promotes it again.
+            val before=types.size
+            RecordingService.foregroundStarter={_,_,_,type->types+=type}
+            running.onStartCommand(Intent(),0,3);assertEquals(before+1,types.size);assertTrue(lockHeld())
+            running.onDestroy();service=null;releaseSpeech()
+            assertFalse(lockHeld())
+        }
+    }
+    @Test fun `a repeat promotion that is refused after a microphone promotion still holds the processing lock`() {
+        val capture=Capture();val running=recordingService(capture)
+        assertFalse(lockHeld())
+        // The take moves on to processing and the data sync promotion is refused: the service keeps the microphone notice it has, and the take keeps its lock.
+        RecordingService.foregroundStarter={_,_,_,type->if(type==ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)throw SecurityException("no data sync")}
+        controller.stop();idle()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        assertTrue(lockHeld());assertFalse(shadowOf(running).isStoppedBySelf)
     }
     /** A take that is RECORDING from the microphone service (not a keyboard take), with the service created for it. */
     private fun recordingService(capture:Capture):RecordingService {
@@ -334,6 +357,61 @@ class RecordingServiceTest {
         assertEquals("the words are not discarded",StudioPhase.PROCESSING,controller.state.value.phase)
         releaseSpeech();waitFor(StudioPhase.READY)
         assertEquals("Hello there",controller.state.value.text?.text)
+    }
+
+    /** A keyboard take whose audio is a saved recording (history on): speech is held at [speechGate], so the take stays PROCESSING. */
+    private fun savedAudioTake():Capture {
+        val capture=Capture()
+        processingTake(capture,StudioSpeechProcessor {_,_->speechGate.await(30,java.util.concurrent.TimeUnit.SECONDS);StudioText("Hello there")})
+        return capture
+    }
+    private fun savedAudio():CapturedAudio {
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
+        val store=VoiceRecordingStore(java.io.File(app.cacheDir,"timeout-${UUID.randomUUID()}"),AesHistoryCipher {key})
+        val id=UUID.randomUUID().toString();store.create(id,16000);store.append(id,TestPcm.speechMs(30_000))
+        return CapturedAudio(recording=store.get(id).copy(status="saved"),store=store)
+    }
+    @Test fun `a processing keyboard take whose audio is saved survives the service timing out and still delivers`() {
+        val capture=savedAudioTake();val running=processingService();assertTrue(lockHeld())
+        capture.done!!(savedAudio());idle()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        running.onTimeout(1,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        assertFalse(lockHeld());assertTrue("Android only requires the service to stop",shadowOf(running).isStoppedBySelf)
+        assertEquals("the insertion is not cancelled",StudioPhase.PROCESSING,controller.state.value.phase)
+        releaseSpeech();waitFor(StudioPhase.READY)
+        assertEquals("Hello there",controller.state.value.text?.text)
+    }
+    @Test fun `a timeout still cancels a take of this session that is not recording or processing`() {
+        val capture=Capture();processingTake(capture);val running=processingService()
+        capture.fail!!("The microphone stopped.");idle()
+        assertEquals(StudioPhase.ERROR,controller.state.value.phase)
+        running.onTimeout(1,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        assertEquals("the other side of the guard: a take that is not processing is cancelled",StudioPhase.IDLE,controller.state.value.phase)
+    }
+
+    // ---- a private or ephemeral take shows no words and nothing on the lock screen while it processes ----
+    private fun noticeText(n:android.app.Notification,key:String)=n.extras.getCharSequence(key)?.toString()
+    @Test fun `an incognito keyboard take shows a secret notice with a fixed title and no words while it processes`() {
+        processingTake(Capture(),ephemeral=true);processingService()
+        val notice=notices.last()
+        assertEquals(android.app.Notification.VISIBILITY_SECRET,notice.visibility)
+        assertEquals(app.getString(R.string.recording_notify_title_transcribing),noticeText(notice,android.app.Notification.EXTRA_TITLE))
+        assertEquals("a fixed body, never the progress message",app.getString(R.string.recording_notify_tap_open),noticeText(notice,android.app.Notification.EXTRA_TEXT))
+        assertNotEquals(controller.state.value.message,noticeText(notice,android.app.Notification.EXTRA_TEXT))
+        assertNull(notice.extras.getCharSequence(android.app.Notification.EXTRA_SUB_TEXT))
+        assertTrue(lockHeld())
+    }
+    @Test fun `a private session take is hidden from the lock screen the same way`() {
+        processingTake(Capture(),privateSession=true);processingService()
+        assertTrue(controller.state.value.privateResult)
+        assertEquals(android.app.Notification.VISIBILITY_SECRET,notices.last().visibility)
+        assertEquals(app.getString(R.string.recording_notify_tap_open),noticeText(notices.last(),android.app.Notification.EXTRA_TEXT))
+    }
+    @Test fun `an ordinary processing take keeps its private visibility and its progress message`() {
+        processingTake(Capture());processingService()
+        val notice=notices.last()
+        assertEquals(android.app.Notification.VISIBILITY_PRIVATE,notice.visibility)
+        assertEquals(controller.state.value.message,noticeText(notice,android.app.Notification.EXTRA_TEXT))
     }
 
     private fun resultScreen(state:StudioState):String? {
