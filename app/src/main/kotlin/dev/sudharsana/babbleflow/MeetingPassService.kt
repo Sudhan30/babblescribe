@@ -127,7 +127,17 @@ internal object MeetingPassRuntime {
      * A request that was accepted while a cancelled (or abandoned) pass was ending and that no job will take: the service's loop calls this as it ends.
      * Nothing stays pending and nothing stays marked as running, so the person can tap again. Does nothing when no request is waiting.
      */
-    internal fun releaseUnserved() { synchronized(this) { if (pending != null) release() } }
+    internal fun releaseUnserved() {
+        synchronized(this) {
+            val work = pending ?: return
+            release()
+            // Say so on the screen that asked, with the sentence a refused start already uses, so the Find speakers sheet stops waiting and reads "Try again."
+            mutable.value = PassUi(work.request.noteId, running = false, plain = work.plain, result = PassResult.Refused(NO_SERVICE))
+        }
+    }
+
+    /** True while a request is accepted and no job has taken it yet. */
+    internal fun hasPending(): Boolean = synchronized(this) { pending != null }
 
     internal fun attach(j: Job?) { synchronized(this) { job = j; if (cancelRequested) { cancelRequested = false; j?.cancel() } } }
 
@@ -168,7 +178,7 @@ class MeetingPassService : Service() {
     @Volatile private var started = false
     @Volatile private var lastStartId = 0
     /**
-     * True when [onStartCommand] returned early because this instance's job was still running, so the intent that carried a request is spent. The loop reads
+     * True when [onStartCommand] returned early because this instance's job was still running while a request was waiting, so the intent that carried it is spent. The loop reads
      * it as the job ends: a request that is still waiting then has no intent left to start it (a cancelled job cannot run it), so it is released.
      * Guarded by this instance's monitor.
      */
@@ -185,7 +195,9 @@ class MeetingPassService : Service() {
         lastStartId = startId
         if (intent?.action == ACTION_CANCEL) { MeetingPassRuntime.cancel(); return START_NOT_STICKY }
         // While a job runs, a request that arrives is picked up by its loop when the current pass ends.
-        if (started) { startSwallowed = true; return START_NOT_STICKY }
+        // Remember the swallow only for a request that is waiting right now: the intent of a request the loop already took, or one that has not been
+        // accepted yet, leaves nothing for the loop to release.
+        if (started) { if (MeetingPassRuntime.hasPending()) startSwallowed = true; return START_NOT_STICKY }
         val work = MeetingPassRuntime.take()
         if (work == null) {
             // Nothing in memory to run (a stray intent, or a restart after a kill): a service that was started must still reach startForeground first.
