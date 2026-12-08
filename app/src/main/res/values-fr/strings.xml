@@ -272,6 +272,8 @@
     <string name="vk_mic_needed">BabbleScribe a besoin du microphone</string>
     <string name="vk_allow_mic">Autoriser le microphone</string>
     <string name="vk_open_app">Ouvrir BabbleScribe</string>
+    <string name="vk_error_generic">Un problème est survenu</string>
+    <string name="vk_nothing_to_insert">Rien à insérer</string>
     <string name="vk_busy_overlay">Le micro flottant enregistre</string>
     <string name="vk_busy_studio">Enregistrement dans BabbleScribe</string>
     <string name="vk_busy_processing">Fin d\'une autre dictée…</string>
