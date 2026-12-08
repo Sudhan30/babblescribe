@@ -96,6 +96,47 @@ class BackupArchiveTest {
         assertEquals(setOf("Existing","குரல்"),Dictionary.load(prefs).toSet())
         assertEquals(500,prefs.getInt("weekly_word_goal",0))
     }
+    @Test fun `a phone that never set a goal, a language or an appearance writes none of them`() {
+        val prefs=app.appPrefs()
+        val settings=BackupArchive.settings(prefs)
+        assertFalse(settings.has("weekly_word_goal"));assertFalse(settings.has(TranscriptionLanguages.PREF_KEY));assertFalse(settings.has("appearance"))
+        // The restore of that file into another phone must not invent them either, and must not overwrite what the other phone chose.
+        prefs.edit().putInt("weekly_word_goal",500).putString("appearance","Dark").putStringSet(TranscriptionLanguages.PREF_KEY,setOf("en")).commit()
+        val empty=BackupArchive.decrypt(BackupArchive.encrypt(BackupSnapshot(1,listOf(note),settings),recovery),recovery)
+        assertTrue(BackupArchive.applySettings(prefs,empty.preferences))
+        assertEquals(500,prefs.getInt("weekly_word_goal",0));assertEquals("Dark",prefs.getString("appearance",null));assertEquals(setOf("en"),TranscriptionLanguages.saved(prefs))
+        // Into a phone with nothing set, the restore leaves all three unset.
+        prefs.edit().clear().commit()
+        assertTrue(BackupArchive.applySettings(prefs,empty.preferences))
+        assertFalse(prefs.contains("weekly_word_goal"));assertFalse(prefs.contains("appearance"));assertFalse(prefs.contains(TranscriptionLanguages.PREF_KEY))
+    }
+    @Test fun `a goal, a language and an appearance the person set are written and restored`() {
+        val prefs=app.appPrefs()
+        prefs.edit().putInt("weekly_word_goal",500).putString("appearance","Dark").putStringSet(TranscriptionLanguages.PREF_KEY,setOf("en","ta")).commit()
+        val settings=BackupArchive.settings(prefs)
+        assertEquals(500,settings.getInt("weekly_word_goal"));assertEquals("Dark",settings.getString("appearance"))
+        assertEquals(2,settings.getJSONArray(TranscriptionLanguages.PREF_KEY).length())
+        val restored=BackupArchive.decrypt(BackupArchive.encrypt(BackupSnapshot(1,listOf(note),settings),recovery),recovery)
+        prefs.edit().clear().commit()
+        assertTrue(BackupArchive.applySettings(prefs,restored.preferences))
+        assertEquals(500,prefs.getInt("weekly_word_goal",0));assertEquals("Dark",prefs.getString("appearance",null));assertEquals(setOf("en","ta"),TranscriptionLanguages.saved(prefs))
+    }
+    @Test fun `a backup from an older version that carries the default goal still restores and validation is unchanged`() {
+        val prefs=app.appPrefs()
+        // Older versions wrote 1000 for everyone. It restores as an ordinary goal: this version cannot tell it from a chosen 1000.
+        val old=JSONObject().put("weekly_word_goal",1000).put("appearance","System").put(TranscriptionLanguages.PREF_KEY,org.json.JSONArray())
+        val snapshot=BackupArchive.decrypt(BackupArchive.encrypt(BackupSnapshot(1,listOf(note),old),recovery),recovery)
+        assertEquals(1,BackupArchive.decrypt(BackupArchive.encrypt(BackupSnapshot(1,listOf(note),JSONObject()),recovery),recovery).entries.size)
+        assertTrue(BackupArchive.applySettings(prefs,snapshot.preferences))
+        assertEquals(1000,prefs.getInt("weekly_word_goal",0))
+        // The same checks as before: out of range or wrong type is refused, and no key is required.
+        listOf(0,100_001).forEach {assertThrows(IllegalArgumentException::class.java) {BackupArchive.applySettings(prefs,JSONObject().put("weekly_word_goal",it))}}
+        assertThrows(IllegalArgumentException::class.java) {BackupArchive.applySettings(prefs,JSONObject().put("weekly_word_goal","1000"))}
+        assertTrue(BackupArchive.applySettings(prefs,JSONObject()))
+        assertEquals(1000,prefs.getInt("weekly_word_goal",0))
+        val plain=JSONObject(String(BackupArchive.encodeDocument(BackupSnapshot(1,listOf(note),BackupArchive.settings(app.appPrefs().also {it.edit().clear().commit()})))))
+        assertEquals(LegacyFormat.BACKUP_FORMAT,plain.getString("format"));assertEquals(1,plain.getInt("version"))
+    }
     @Test fun `the connection and flow keys are never backed up or applied from a backup that carries one`() {
         val prefs=app.appPrefs()
         val newKeys=listOf("connections","speech_flow_v2","polish_flow","writing_choice","connection_aliases","routing_version")
