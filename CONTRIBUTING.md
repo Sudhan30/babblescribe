@@ -58,7 +58,7 @@ Four tests keep screens from looking unfinished. They run in the normal test tas
 
 **Keep the audit walk in step with the screens.** `AuditApp` (in the test sources) drives both audits, and the two allow lists name screens and rows. A PR that removes, merges or renames a screen or a settings row must do all of this in the same PR, or the audits quietly stop covering the changed screens:
 
-* Update `AuditApp.visits()`, including the English text of each tap that opens a row, and `AuditApp.newScreens()`.
+* Update `AuditApp.visits()` and `AuditApp.popups()`, including the English text of each tap that opens a row or a pop-up, and `AuditApp.newScreens()`.
 * Delete the entries that no longer match from `layout-audit-allowlist.json` and `touch-target-allowlist.json`.
 * Lower `ALLOWLIST_CEILING` in both `WholeAppLayoutAuditTest` and `TouchTargetSweepTest` to the new entry counts.
 * Run both classes in both flavors. The layout audit has seven variants and the touch target sweep walks the app twice (normal text and the owner's font scale): `./gradlew :app:testOssDebugUnitTest --tests '*WholeAppLayoutAuditTest' --tests '*TouchTargetSweepTest' :app:testPlayDebugUnitTest --tests '*WholeAppLayoutAuditTest' --tests '*TouchTargetSweepTest'`. Repeat the filters after each task: Gradle applies `--tests` only to the task just before it.
