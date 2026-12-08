@@ -802,6 +802,7 @@
     <string name="meeting_recovery_continue">Kayda devam et</string>
     <string name="meeting_recovery_finish">Bitir</string>
     <string name="model_download_channel">Model indirmeleri</string>
+    <string name="backup_notify_channel">Yedekleme</string>
     <string name="model_download_finishing">Tamamlanıyor</string>
     <string name="model_download_progress">İndiriliyor %%%1$d</string>
     <string name="model_download_progress_more">İndiriliyor %%%1$d · %2$d tane daha bekliyor</string>
@@ -2104,6 +2105,14 @@
     <string name="l10n_set_polish_details">Ayrıntılar</string>
     <string name="l10n_set_model_licences_empty">Bu telefonda düzeltme modeli yok. Birini indirdiğinde lisansı burada görünür.</string>
     <string name="l10n_set_licences_libraries">Kütüphaneler</string>
+    <string name="l10n_set_licences_doc_of">%1$s lisansı</string>
+    <string name="l10n_set_licences_font_of">%1$s yazı tipi lisansı</string>
+    <string name="l10n_set_licences_notices">Bildirimler ve atıflar</string>
+    <string name="l10n_set_licences_notices_sub">Kaynak projeler, yazı tipleri ve konuşma modelleri</string>
+    <string name="l10n_set_licences_with_speakers">%1$s, konuşmacı etiketleri</string>
+    <string name="l10n_set_licences_with_speech_model">%1$s, konuşma modeli</string>
+    <string name="l10n_set_licences_not_affiliated">BabbleScribe; ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic veya Google ile bağlantılı değildir.</string>
+    <string name="l10n_set_licences_unavailable">Lisans metni kullanılamıyor.</string>
     <string name="l10n_set_themes_cancel">İptal</string>
     <string name="l10n_set_themes_continue">Devam et</string>
     <string name="l10n_set_themes_retry_failed">Başarısız notları yeniden dene</string>
@@ -2281,6 +2290,10 @@
     <string name="l10n_fin_c_bk_server_change">Google Drive değişikliği tamamlamadı. Hiçbir şey kaybolmadı; yeniden deneyin.</string>
     <string name="l10n_fin_c_bk_memory">Bu telefonda yeterli bellek yok. Diğer uygulamaları kapatıp yeniden deneyin.</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Google yedeğiniz başka bir telefonda sıfırlandı.</string>
+    <string name="l10n_fin_c_bk_notice_title">BabbleScribe yedeklemesi</string>
+    <string name="l10n_fin_c_bk_notice_auth">Yedeklemeye devam etmek için Google hesabınızı yeniden bağlayın.</string>
+    <string name="l10n_fin_c_bk_notice_quota">Google depolama alanınız dolu, bu yüzden BabbleScribe yedekleme yapamıyor.</string>
+    <string name="l10n_fin_c_bk_notice_key_files">Google Drive’da BabbleScribe’ın yedek anahtarını sakladığı yerde çok fazla beklenmedik dosya var, bu yüzden yedekleme durdu. Yedekleme ayarlarını açın.</string>
     <string name="l10n_fin_c_bk_save_change">Değişiklik bu telefona kaydedilemedi. Yeniden deneyin.</string>
     <string name="l10n_fin_c_bk_restore_not_offered">Geri yükleme bu sürümde henüz kullanılamıyor.</string>
     <string name="l10n_fin_c_bk_drive_answer">Google Drive beklenen şekilde yanıt vermedi. Daha sonra yeniden deneyin.</string>

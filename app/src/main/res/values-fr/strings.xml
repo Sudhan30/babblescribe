@@ -805,6 +805,7 @@
     <string name="meeting_recovery_continue">Poursuivre l\'enregistrement</string>
     <string name="meeting_recovery_finish">Terminer</string>
     <string name="model_download_channel">Téléchargements de modèles</string>
+    <string name="backup_notify_channel">Sauvegarde</string>
     <string name="model_download_finishing">Finalisation</string>
     <string name="model_download_progress">Téléchargement %1$d%%</string>
     <string name="model_download_progress_more">Téléchargement %1$d%% · %2$d autres en attente</string>
@@ -2107,6 +2108,14 @@
     <string name="l10n_set_polish_details">Détails</string>
     <string name="l10n_set_model_licences_empty">Aucun modèle de retouche n’est sur ce téléphone. Sa licence s’affichera ici dès que vous en téléchargerez un.</string>
     <string name="l10n_set_licences_libraries">Bibliothèques</string>
+    <string name="l10n_set_licences_doc_of">Licence de %1$s</string>
+    <string name="l10n_set_licences_font_of">Licence de la police %1$s</string>
+    <string name="l10n_set_licences_notices">Mentions et attributions</string>
+    <string name="l10n_set_licences_notices_sub">Projets en amont, polices et modèles vocaux</string>
+    <string name="l10n_set_licences_with_speakers">%1$s, étiquettes des interlocuteurs</string>
+    <string name="l10n_set_licences_with_speech_model">%1$s, modèle vocal</string>
+    <string name="l10n_set_licences_not_affiliated">BabbleScribe n’est affiliée ni à ElevenLabs, ni à OpenAI, ni à OpenRouter, ni à Groq, ni à Anthropic, ni à Google.</string>
+    <string name="l10n_set_licences_unavailable">Texte de la licence indisponible.</string>
     <string name="l10n_set_themes_cancel">Annuler</string>
     <string name="l10n_set_themes_continue">Continuer</string>
     <string name="l10n_set_themes_retry_failed">Réessayer les notes en échec</string>
@@ -2284,6 +2293,10 @@
     <string name="l10n_fin_c_bk_server_change">Google Drive n’a pas terminé la modification. Rien n’a été perdu ; réessayez.</string>
     <string name="l10n_fin_c_bk_memory">Mémoire insuffisante sur ce téléphone. Fermez d’autres applications et réessayez.</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Votre sauvegarde Google a été réinitialisée sur un autre téléphone.</string>
+    <string name="l10n_fin_c_bk_notice_title">Sauvegarde BabbleScribe</string>
+    <string name="l10n_fin_c_bk_notice_auth">Reconnectez votre compte Google pour continuer à sauvegarder.</string>
+    <string name="l10n_fin_c_bk_notice_quota">Votre espace de stockage Google est plein, donc BabbleScribe ne peut pas sauvegarder.</string>
+    <string name="l10n_fin_c_bk_notice_key_files">Beaucoup trop de fichiers inattendus se trouvent là où BabbleScribe garde sa clé de sauvegarde dans Google Drive, donc la sauvegarde s’est arrêtée. Ouvrez les réglages de sauvegarde.</string>
     <string name="l10n_fin_c_bk_save_change">Impossible d’enregistrer la modification sur ce téléphone. Réessayez.</string>
     <string name="l10n_fin_c_bk_restore_not_offered">La restauration n’est pas encore disponible dans cette version.</string>
     <string name="l10n_fin_c_bk_drive_answer">Google Drive n’a pas répondu comme prévu. Réessayez plus tard.</string>

@@ -807,6 +807,7 @@
     <string name="meeting_recovery_continue">Continue recording</string>
     <string name="meeting_recovery_finish">Finish</string>
     <string name="model_download_channel">Model downloads</string>
+    <string name="backup_notify_channel">Backup</string>
     <string name="model_download_finishing">Finishing up</string>
     <string name="model_download_progress">Downloading %1$d%%</string>
     <string name="model_download_progress_more">Downloading %1$d%% · %2$d more waiting</string>
@@ -2110,6 +2111,14 @@
     <string name="l10n_set_polish_details">Details</string>
     <string name="l10n_set_model_licences_empty">No polishing model is on this phone. Its licence shows here once you download one.</string>
     <string name="l10n_set_licences_libraries">Libraries</string>
+    <string name="l10n_set_licences_doc_of">%1$s licence</string>
+    <string name="l10n_set_licences_font_of">%1$s font licence</string>
+    <string name="l10n_set_licences_notices">Notices and attributions</string>
+    <string name="l10n_set_licences_notices_sub">Upstream projects, fonts and speech models</string>
+    <string name="l10n_set_licences_with_speakers">%1$s, speaker labels</string>
+    <string name="l10n_set_licences_with_speech_model">%1$s, speech model</string>
+    <string name="l10n_set_licences_not_affiliated">BabbleScribe is not affiliated with ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic or Google.</string>
+    <string name="l10n_set_licences_unavailable">Licence text unavailable.</string>
     <string name="l10n_set_themes_cancel">Cancel</string>
     <string name="l10n_set_themes_continue">Continue</string>
     <string name="l10n_set_themes_retry_failed">Retry failed notes</string>
@@ -2287,6 +2296,10 @@
     <string name="l10n_fin_c_bk_server_change">Google Drive did not finish the change. Nothing was lost; try again.</string>
     <string name="l10n_fin_c_bk_memory">Not enough memory on this phone. Close other apps and try again.</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Your Google backup was reset on another phone.</string>
+    <string name="l10n_fin_c_bk_notice_title">BabbleScribe backup</string>
+    <string name="l10n_fin_c_bk_notice_auth">Connect your Google account again to keep backing up.</string>
+    <string name="l10n_fin_c_bk_notice_quota">Your Google storage is full, so BabbleScribe cannot back up.</string>
+    <string name="l10n_fin_c_bk_notice_key_files">Far too many unexpected files sit where BabbleScribe keeps its backup key in Google Drive, so backing up stopped. Open Backup settings.</string>
     <string name="l10n_fin_c_bk_save_change">Could not save the change on this phone. Try again.</string>
     <string name="l10n_fin_c_bk_restore_not_offered">Restoring is not available in this version yet.</string>
     <string name="l10n_fin_c_bk_drive_answer">Google Drive did not answer as expected. Try again later.</string>

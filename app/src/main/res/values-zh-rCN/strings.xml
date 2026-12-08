@@ -802,6 +802,7 @@
     <string name="meeting_recovery_continue">继续录音</string>
     <string name="meeting_recovery_finish">结束</string>
     <string name="model_download_channel">模型下载</string>
+    <string name="backup_notify_channel">备份</string>
     <string name="model_download_finishing">即将完成</string>
     <string name="model_download_progress">正在下载 %1$d%%</string>
     <string name="model_download_progress_more">正在下载 %1$d%% · 另有 %2$d 个在等待</string>
@@ -2104,6 +2105,14 @@
     <string name="l10n_set_polish_details">详情</string>
     <string name="l10n_set_model_licences_empty">此手机上没有润色模型。下载后，其许可证会显示在这里。</string>
     <string name="l10n_set_licences_libraries">库</string>
+    <string name="l10n_set_licences_doc_of">%1$s 许可证</string>
+    <string name="l10n_set_licences_font_of">%1$s 字体许可证</string>
+    <string name="l10n_set_licences_notices">声明和署名</string>
+    <string name="l10n_set_licences_notices_sub">上游项目、字体和语音模型</string>
+    <string name="l10n_set_licences_with_speakers">%1$s，说话人标签</string>
+    <string name="l10n_set_licences_with_speech_model">%1$s，语音模型</string>
+    <string name="l10n_set_licences_not_affiliated">BabbleScribe 与 ElevenLabs、OpenAI、OpenRouter、Groq、Anthropic 或 Google 没有任何关联。</string>
+    <string name="l10n_set_licences_unavailable">许可证文本不可用。</string>
     <string name="l10n_set_themes_cancel">取消</string>
     <string name="l10n_set_themes_continue">继续</string>
     <string name="l10n_set_themes_retry_failed">重试失败的笔记</string>
@@ -2281,6 +2290,10 @@
     <string name="l10n_fin_c_bk_server_change">Google 云端硬盘未完成此更改。没有丢失任何内容，请重试。</string>
     <string name="l10n_fin_c_bk_memory">此手机内存不足。请关闭其他应用后重试。</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">你的 Google 备份已在另一部手机上被重置。</string>
+    <string name="l10n_fin_c_bk_notice_title">BabbleScribe 备份</string>
+    <string name="l10n_fin_c_bk_notice_auth">请重新连接 Google 账号，以继续备份。</string>
+    <string name="l10n_fin_c_bk_notice_quota">你的 Google 存储空间已满，BabbleScribe 无法备份。</string>
+    <string name="l10n_fin_c_bk_notice_key_files">在 Google 云端硬盘中，BabbleScribe 保存备份密钥的位置有太多意外文件，因此备份已停止。请打开备份设置。</string>
     <string name="l10n_fin_c_bk_save_change">无法在此手机上保存更改。请重试。</string>
     <string name="l10n_fin_c_bk_restore_not_offered">此版本暂不支持恢复。</string>
     <string name="l10n_fin_c_bk_drive_answer">Google 云端硬盘的响应不符合预期。请稍后重试。</string>
