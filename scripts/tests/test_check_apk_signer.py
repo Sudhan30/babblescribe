@@ -73,6 +73,26 @@ class CheckApkSigner(unittest.TestCase):
         signer = self.fake(digest_line(PINNED, 1) + "\n" + digest_line(OTHER, 2) + "\n")
         self.assertEqual(self.run_check(str(self.apk), "--apksigner", str(signer)).returncode, 1)
 
+    def test_a_second_signer_line_with_trailing_text_fails_closed(self):
+        for second in (digest_line(OTHER, 2) + " (lineage)", digest_line(OTHER, 2) + "x", digest_line("", 2),
+                       digest_line(PINNED, 2) + " (lineage)"):
+            with self.subTest(second=second):
+                signer = self.fake(digest_line(PINNED, 1) + "\n" + second + "\n")
+                result = self.run_check(str(self.apk), "--apksigner", str(signer))
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("could not be checked", result.stderr)
+
+    def test_messages_name_the_apksigner_that_ran(self):
+        signer = self.fake(digest_line(PINNED) + "\n")
+        ok = self.run_check(str(self.apk), "--apksigner", str(signer))
+        self.assertIn(f"apksigner: {signer}", ok.stdout)
+        for stdout, code in ((digest_line(OTHER) + "\n", 0), ("Verifies\n", 0), (digest_line(PINNED) + "\n", 1)):
+            with self.subTest(stdout=stdout, code=code):
+                bad = self.fake(stdout, exit_code=code)
+                result = self.run_check(str(self.apk), "--apksigner", str(bad))
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"apksigner: {bad}", result.stderr)
+
     def test_no_digest_line_fails(self):
         signer = self.fake("Verifies\nSigner #1 certificate DN: CN=Somebody\n")
         result = self.run_check(str(self.apk), "--apksigner", str(signer))
@@ -127,8 +147,28 @@ class BuildReleaseWiring(unittest.TestCase):
         self.assertEqual(len(check), 1)
         self.assertTrue(sums)
         self.assertLess(check[0], sums[0])
-        self.assertIn('"$flavor" = oss', lines[check[0]])
+        self.assertIn('"$flavor" = oss', lines[check[0] - 1])
         self.assertIn('"artifacts/BabbleScribe-$app_version.apk"', lines[check[0]])
+
+    def test_a_refused_apk_and_any_old_checksum_file_are_deleted(self):
+        lines = (SCRIPTS / "build-release.sh").read_text().splitlines()
+        code = [(i, l) for i, l in enumerate(lines) if not l.lstrip().startswith("#")]
+        copy = [i for i, l in code if l.startswith("cp ") and ".apk" in l and "outputs/apk" in l]
+        stale = [i for i, l in code if l.startswith("rm -f") and "-SHA256SUMS" in l]
+        check = [i for i, l in code if "check_apk_signer.py" in l]
+        self.assertEqual(len(copy), 1)
+        self.assertEqual(len(stale), 1)
+        self.assertLess(stale[0], copy[0])
+        self.assertIn('rm -f "artifacts/BabbleScribe-$app_version.apk"; exit 1', lines[check[0]])
+
+    def test_the_bundle_checksum_is_written_after_verify_bundle(self):
+        lines = (SCRIPTS / "build-release.sh").read_text().splitlines()
+        code = [(i, l) for i, l in enumerate(lines) if not l.lstrip().startswith("#")]
+        verify = [i for i, l in code if "scripts/verify-bundle.sh" in l]
+        aab = [i for i, l in code if "sha256sum" in l and ".aab" in l]
+        self.assertEqual(len(verify), 1)
+        self.assertEqual(len(aab), 1)
+        self.assertLess(verify[0], aab[0])
 
 
 if __name__ == "__main__":

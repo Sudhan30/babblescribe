@@ -4,7 +4,9 @@ set -euo pipefail
 # Usage: scripts/build-release.sh [--play | --bundle]
 # Default: the GitHub APK (oss flavor), artifacts/BabbleScribe-<version>.apk. Before it writes the SHA256SUMS file, the script
 #           runs scripts/check_apk_signer.py and stops if the pinned release key did not sign the APK (needs apksigner:
-#           on PATH or under ANDROID_HOME). --play and --bundle skip that check: verify-bundle.sh covers the bundle.
+#           on PATH or under ANDROID_HOME). A refused APK is deleted, and so is any older SHA256SUMS file of that name.
+#           Only this path checks the pinned key. --play has no signer check at all. --bundle runs verify-bundle.sh, which
+#           checks that the APK, the universal APK and the .aab agree with each other and the configured key, not the pin.
 # --play:   the Google Play flavor (HTTPS only, no personal voice), artifacts/BabbleScribe-<version>-play.apk.
 #           Same applicationId and key as oss. Not for GitHub.
 # --bundle: the Play bundle, artifacts/BabbleScribe-<version>-play.aab, signed with the release key. Also builds the play APK,
@@ -39,12 +41,17 @@ app_version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts
 test -n "$app_version"
 suffix=""
 if [ "$flavor" = play ]; then suffix="-play"; fi
+# Drop an older checksum file first: it must never sit next to a different APK.
+rm -f "artifacts/BabbleScribe-$app_version$suffix-SHA256SUMS"
 cp "app/build/outputs/apk/$flavor/release/app-$flavor-release.apk" "artifacts/BabbleScribe-$app_version$suffix.apk"
 # Refuse a wrong signer before any checksum file exists: a checksum would make the wrong APK look released.
-if [ "$flavor" = oss ]; then python3 -I scripts/check_apk_signer.py "artifacts/BabbleScribe-$app_version.apk"; fi
+# Delete the refused APK too, so artifacts/ never looks like a release.
+if [ "$flavor" = oss ]; then
+  python3 -I scripts/check_apk_signer.py "artifacts/BabbleScribe-$app_version.apk" || { rm -f "artifacts/BabbleScribe-$app_version.apk"; exit 1; }
+fi
 (cd artifacts && sha256sum "BabbleScribe-$app_version$suffix.apk") > "artifacts/BabbleScribe-$app_version$suffix-SHA256SUMS"
 if [ "$bundle" = 1 ]; then
   cp "app/build/outputs/bundle/playRelease/app-play-release.aab" "artifacts/BabbleScribe-$app_version-play.aab"
-  (cd artifacts && sha256sum "BabbleScribe-$app_version-play.aab") >> "artifacts/BabbleScribe-$app_version-play-SHA256SUMS"
   scripts/verify-bundle.sh "artifacts/BabbleScribe-$app_version-play.aab" "artifacts/BabbleScribe-$app_version-play.apk"
+  (cd artifacts && sha256sum "BabbleScribe-$app_version-play.aab") >> "artifacts/BabbleScribe-$app_version-play-SHA256SUMS"
 fi
