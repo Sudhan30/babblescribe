@@ -19,6 +19,7 @@ Proposed (2026-12-08). The maintainer approves it by merging this PR. The follow
   * `VoiceRecording.message`, stored in the manifest and also sent to the paired server by `syncJson()`.
   * `MeetingPending.failure`, written by `MeetingPass.settle`.
   * `DownloadState.Error.message` is not stored. It lives only in the in memory state flow of `ModelDownloader`.
+* **`MeetingViewScreen` shows `MeetingPending.failure` as written, through no table.** None of the `MeetingPass` sentences (`STOPPED`, `UNEXPECTED`, `NOT_SAVED` and the others) is mapped in `UserText`, so each one shows in English in every locale today.
 * **Those fields already mix three kinds of content.**
   * English keys.
   * Text already in the reader's language when it was written: `VoiceServerClient` writes `getString(...)` results such as `l10n_srv_vs_synced` into the recording row.
@@ -115,7 +116,7 @@ Proposed (2026-12-08). The maintainer approves it by merging this PR. The follow
 ## Alternatives rejected
 
 * **Resource ids everywhere (producers return `@StringRes`).** One step to text and no tables, but it puts an Android type in logic that a second platform would share. Ids change between builds, so they can never be stored. Arguments are untyped, and logic tests need Robolectric.
-* **Text put into the reader's language at write time.** It freezes old rows in the language that was active when they were written. The paired server receives the user's language through `syncJson`. It breaks comparisons such as `isLowStorageMessage`, and every producer needs a `Context`. `VoiceServerClient` already does this, and that is a defect, not a model.
+* **Text put into the reader's language at write time.** It freezes old rows in the language that was active when they were written. The paired server receives that text, already in the user's language, through `syncJson`. It breaks comparisons such as `isLowStorageMessage`, and every producer needs a `Context`. `VoiceServerClient` already does this, and that is a defect, not a model.
 * **One large sealed `UserMessage` hierarchy.** One exhaustive renderer, but one file that all six tasks edit (they already conflict on `UserText`), meetings, downloads and connections coupled, a `when` with about 200 branches, and stored English still unsolved.
 * **Store machine codes such as `polish.busy` in place of English keys.** Cleaner keys, but older app versions, user exports and the paired server read these fields as text and would show the code. English keys degrade to today's behaviour.
 * **A shared Kotlin Multiplatform resource library now.** Real sharing, but a new build system and dependency for an app that does not exist yet. Rule 2 keeps that door open.
@@ -128,7 +129,7 @@ Proposed (2026-12-08). The maintainer approves it by merging this PR. The follow
 1. **Task 02, floating mic.** Rule 1 with the existing text lambda and no stored data. It adds `OverlayErrors.kt` and `OverlayPill.kt` to `scanned`.
 2. **Task 03, dictation headline.** Rule 6. Add the registry test here.
 3. **Task 04, polishing notices.** The first Rule 5 task. Lift every `notice()` and `phoneNotice()` literal into one constants object, then freeze it.
-4. **Task 06, meeting pass.** Store the `FailureKind` key in `MeetingPending.failure`, never the note.
+4. **Task 06, meeting pass.** Store the `FailureKind` key in `MeetingPending.failure`, never the note. Render `pending.failure` through `userText` in `MeetingViewScreen` and map the `MeetingPass` constants in `UserText`. Until this lands, the stored keys still show in English.
 5. **Task 07, PhoneOnly, downloads, HTTPS only and LabelRun.** Downloads move to Rule 1. The "HTTP 404" assertion in `LocalisedLiteralsTest` is inverted.
 6. **Task 05, connections.** Waits for the connection editor redesign decision. It uses Rule 2 reasons, not `StringRes`.
 
@@ -148,7 +149,7 @@ Tasks 02 and 03 conflict, as do 03, 04, 06 and 07. Run them one after another.
 * **Mutation check.** Remove one mapping and watch the registry test fail.
 
 **Stored data compatibility**
-* Old rows render through the same table. A known English key shows in the reader's current language.
+* Old rows render through the same table. A known English key shows in the reader's current language. For `MeetingPending.failure` this holds only after task 06 adds the table lookup.
 * An unknown stored value is shown unchanged, as today. Old rows can legitimately hold text that was written in the user's language at the time, and code cannot tell that apart from raw text.
 * Accepted risk: old rows that hold raw exception text or engine notes still show that text.
 * Rows written after these tasks hold only keys.
