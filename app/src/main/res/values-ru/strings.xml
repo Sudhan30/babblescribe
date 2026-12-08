@@ -1910,7 +1910,7 @@
     <string name="l10n_su_p_style_off">Выкл.</string>
     <string name="l10n_su_p_style_light_d">слова-паразиты, пунктуация, заглавные буквы</string>
     <string name="l10n_su_p_style_polished_d">также исправляет грамматику и сглаживает предложения</string>
-    <string name="l10n_su_p_phone_light">На этом телефоне %1$s использует «Лёгкая обработка».</string>
+    <string name="l10n_su_p_phone_light">На этом телефоне %1$s использует стиль «Лёгкая обработка».</string>
     <string name="l10n_su_p_polish_phone">Правка на этом телефоне</string>
     <string name="l10n_su_p_writing_tools">Инструменты письма</string>
     <string name="l10n_su_p_keep_going">Можно продолжать. Загрузка идёт в фоне.</string>
