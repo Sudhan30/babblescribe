@@ -129,7 +129,7 @@ class GoogleCloudBackupTest {
         cloud.refresh()
         assertEquals("coming back still shows it", CloudBackupMode.DISCONNECTING, cloud.ui.value.mode)
         gate.complete(Unit)
-        kotlinx.coroutines.withTimeout(5000) { while (cloud.ui.value.mode == CloudBackupMode.DISCONNECTING) kotlinx.coroutines.delay(10) }
+        kotlinx.coroutines.withTimeout(WAIT_MILLIS) { while (cloud.ui.value.mode == CloudBackupMode.DISCONNECTING) kotlinx.coroutines.delay(10) }
         assertEquals(CloudBackupUi(CloudBackupMode.OFF), cloud.ui.value)
         assertNull(index.email())
     }
@@ -139,10 +139,10 @@ class GoogleCloudBackupTest {
         val cloud = GoogleCloudBackup(GoogleAccountLink(slow, index, { playServices }, { DriveAbout("me@example.com", null, null) }, {}), scope)
         val screen = CoroutineScope(Dispatchers.Default + kotlinx.coroutines.Job())
         cloud.connect(screen) { _, _ -> }
-        kotlinx.coroutines.withTimeout(5000) { started.await() }
+        kotlinx.coroutines.withTimeout(WAIT_MILLIS) { started.await() }
         assertEquals(CloudBackupMode.CONNECTING, cloud.ui.value.mode)
         screen.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
-        kotlinx.coroutines.withTimeout(5000) { while (cloud.ui.value.mode == CloudBackupMode.CONNECTING) kotlinx.coroutines.delay(10) }
+        kotlinx.coroutines.withTimeout(WAIT_MILLIS) { while (cloud.ui.value.mode == CloudBackupMode.CONNECTING) kotlinx.coroutines.delay(10) }
         assertEquals(CloudBackupUi(CloudBackupMode.OFF), cloud.ui.value)
         cloud.refresh()
         assertEquals("and it stays off after coming back", CloudBackupMode.OFF, cloud.ui.value.mode)
@@ -295,7 +295,7 @@ class GoogleCloudBackupTest {
         assertEquals(1, enqueued)
         kotlinx.coroutines.runBlocking { assertEquals("OK", run(cloud).code) }
         running.value = true; running.value = false
-        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(5_000) { while (cloud.backup.value.running) kotlinx.coroutines.delay(20) } }
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(WAIT_MILLIS) { while (cloud.backup.value.running) kotlinx.coroutines.delay(20) } }
         assertNotNull(cloud.backup.value.lastBackupAt); assertEquals(4, cloud.backup.value.lastNotes); assertEquals("OK", cloud.backup.value.lastResult)
         cloud.backUpNow(); assertEquals(2, enqueued)
     }
@@ -308,7 +308,7 @@ class GoogleCloudBackupTest {
         val cloud = backupCloud(); cloud.refresh()
         assertTrue(cloud.backup.value.available)
         cloud.disconnect(scope)
-        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(5_000) { while (cloud.ui.value.mode != CloudBackupMode.OFF) kotlinx.coroutines.delay(10) } }
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(WAIT_MILLIS) { while (cloud.ui.value.mode != CloudBackupMode.OFF) kotlinx.coroutines.delay(10) } }
         cloud.refresh()
         assertFalse(cloud.backup.value.available)
     }

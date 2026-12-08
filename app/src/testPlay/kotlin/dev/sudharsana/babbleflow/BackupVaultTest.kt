@@ -68,10 +68,10 @@ class BackupVaultTest {
             withHeader { it.putInt(27, 65_536 * 2) },             // a set that is not on the list
         )
         for (planted in huge) {
-            val started = System.nanoTime()
-            val error = refused { BackupVault.openKeyFile(password, planted) }
+            // CPU time of this thread after one untimed refusal: the gate asks "did it run Argon2id (seconds of CPU)", not "was the runner busy".
+            val (error, ms) = cpuMillisOf { refused { BackupVault.openKeyFile(password, planted) } }
             assertTrue(error.message, error.message == "Unsupported key derivation")
-            assertTrue("refused before any Argon2id", System.nanoTime() - started < 200_000_000L)
+            assertTrue("refused before any Argon2id, took $ms ms of CPU", ms < 200)
         }
     }
     @Test fun `a key file from another key id is refused`() {

@@ -64,6 +64,7 @@ class ShareJobRowsTest {
     }
 
     @Test fun `Notes shows the same rows above the list`() {
+        awaitStartupStamp(app) // the startup share recovery must not flip the job seeded below
         val repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "sjr-${java.util.UUID.randomUUID()}.db"), AesHistoryCipher { javax.crypto.KeyGenerator.getInstance("AES").generateKey() }), null, null)
         ShareJobs.resetForTest(); java.io.File(app.noBackupFilesDir, "share-jobs.json").delete()
         ShareJobs.get(app).add(job("n1", ShareState.RUNNING))

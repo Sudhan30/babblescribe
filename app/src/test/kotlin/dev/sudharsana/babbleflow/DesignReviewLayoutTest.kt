@@ -51,6 +51,7 @@ import javax.crypto.KeyGenerator
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DesignReviewLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val cleanUsage = CleanUsageSinkRule()
     private val app get() = compose.activity
     private val key = MeetingTestSupport.key()
     private lateinit var history: TranscriptRepository

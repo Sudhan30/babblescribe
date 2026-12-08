@@ -17,7 +17,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -258,7 +257,7 @@ class DictationBreakdownTest {
         SpeechFlows.save(c, SpeechFlow(steps = listOf(FlowStep("el1", addedAt = 1, model = "scribe_v1"))))
     }
 
-    @Before fun reset() = UsageSinks.resetForTest()
+    @get:Rule val cleanUsage = CleanUsageSinkRule()
 
     @Test fun `tapping a recent dictation opens its breakdown and Open note goes to the note`() {
         speechSeed()
