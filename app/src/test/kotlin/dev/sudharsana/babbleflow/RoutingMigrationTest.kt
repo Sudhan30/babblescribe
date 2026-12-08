@@ -298,6 +298,7 @@ class RoutingMigrationEnsureTest {
     }
 
     @Test fun `every legacy key is byte identical afterwards`() {
+        awaitStartupStamp(c)
         val before = p.all.toMap()
         RoutingMigration.ensure(c, keyOf)
         val after = p.all
