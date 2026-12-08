@@ -99,6 +99,8 @@ class CleanupSessionTest {
             if(calls==1)DictationCleanupResult(doc.preview(true),"raw_fallback","Polishing unavailable") else DictationCleanupResult("Private thought.","cleaned")
         }))
         controller.privateSession(true);controller.start();mic.done(CapturedAudio(recording=store.get("private-take"),store=store,temporary=true));runCurrent();ready(controller)
+        // The audio is deleted by the bookkeeping after READY, which runs off the main thread: wait on the real clock for it.
+        var waited=0;while(File(store.root,"private-take/audio-0").exists() && waited++<500)Thread.sleep(10)
         assertFalse(File(store.root,"private-take/audio-0").exists());assertTrue(File(store.root,"private-take/text-0").exists())
         controller.retryCleanup();runCurrent();ready(controller);assertEquals(2,calls);assertTrue(history.entries().isEmpty())
         controller.close();assertFalse(File(store.root,"private-take").exists());store.root.deleteRecursively()

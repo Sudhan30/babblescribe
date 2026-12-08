@@ -34,11 +34,38 @@ class StudioFlowControllerTest {
         history=TranscriptRepository(c,TranscriptStore(TranscriptDatabase(c,"flow-${UUID.randomUUID()}.db"),AesHistoryCipher {key}))
         store=VoiceRecordingStore(File(c.cacheDir,"flow-${UUID.randomUUID()}"),AesHistoryCipher {key})
     }
-    private fun take(parts:Int):CapturedAudio {
-        val id=UUID.randomUUID().toString();store.create(id,16000)
-        repeat(parts) {store.append(id,TestPcm.speechMs(30_000))}
-        return CapturedAudio(recording=store.get(id).copy(status="saved"),store=store)
+    private fun take(parts:Int,into:VoiceRecordingStore=store):CapturedAudio {
+        val id=UUID.randomUUID().toString();into.create(id,16000)
+        repeat(parts) {into.append(id,TestPcm.speechMs(30_000))}
+        return CapturedAudio(recording=into.get(id).copy(status="saved"),store=into)
     }
+    /**
+     * Notes every manifest write that marks a recording complete (the bookkeeping after READY) and whether it ran on the main thread; fails it when asked.
+     * Failing on the plaintext keeps the text parts and every earlier manifest write working, so only the write after the last part breaks.
+     */
+    private class ProbeCipher(private val inner:HistoryCipher,private val failComplete:Boolean):HistoryCipher {
+        val completeAttempts=java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        override fun encrypt(bytes:ByteArray,aad:ByteArray):ByteArray {
+            if(String(aad).endsWith(":manifest") && String(bytes).contains("\"status\":\"complete\"")) {
+                completeAttempts+=(android.os.Looper.getMainLooper().thread===Thread.currentThread())
+                if(failComplete)throw java.io.IOException("disk full")
+            }
+            return inner.encrypt(bytes,aad)
+        }
+        override fun decrypt(bytes:ByteArray,aad:ByteArray)=inner.decrypt(bytes,aad)
+    }
+    private fun probeStore(failComplete:Boolean):Pair<VoiceRecordingStore,ProbeCipher> {
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
+        val cipher=ProbeCipher(AesHistoryCipher {key},failComplete)
+        return VoiceRecordingStore(File(c.cacheDir,"flow-${UUID.randomUUID()}"),cipher) to cipher
+    }
+    /** The bookkeeping runs on another thread, so wait on the real clock for [done]. */
+    private fun TestScope.until(what:String,done:()->Boolean) {
+        repeat(500) {runCurrent();if(done())return;Thread.sleep(10)}
+        fail("did not happen: $what")
+    }
+    private fun nonZeroPcm()=ByteArray(32_000) {1}
+
     private suspend fun settle(controller:StudioController) {
         while(controller.state.value.phase==StudioPhase.PROCESSING || controller.state.value.phase==StudioPhase.RECORDING) {delay(10);yield()}
     }
@@ -125,5 +152,61 @@ class StudioFlowControllerTest {
         val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{route(FakeEngine {failed(FailureKind.OFFLINE,note="Unable to resolve host")},FakeEngine {failed(FailureKind.KEY_REJECTED,note="Server rejected the pairing token")})},{true}))
         controller.start();mic.done(CapturedAudio(TestPcm.speech1s()));runCurrent();settle(controller)
         assertEquals(Problems.speech(FailureKind.KEY_REJECTED,"Step 1: Server rejected the pairing token"),controller.state.value.message);assertEquals(FailureKind.KEY_REJECTED,controller.state.value.failure?.kind);assertTrue(controller.state.value.retry);controller.close()
+    }
+
+    @Test fun aFailedWriteAfterReadyLeavesTheFinishedTakeFinished()=runTest(dispatcher) {
+        val (local,cipher)=probeStore(failComplete=true);val mic=Mic()
+        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true}))
+        val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer)}
+        controller.start();mic.done(captured);untilReady(controller)
+        until("the failing manifest write") {cipher.completeAttempts.isNotEmpty()}
+        runCurrent();Thread.sleep(100);runCurrent()
+        val state=controller.state.value
+        assertEquals(StudioPhase.READY,state.phase);assertNotNull(state.entryId);assertTrue(state.text!!.text.contains("hello there"))
+        assertEquals("the saved note keeps the text",state.text!!.text,history.entries().single().text)
+        assertNotEquals(RecordingMessages.TRANSCRIPTION_FAILED_KEPT,local.get(captured.recording!!.id).message)
+        assertTrue("the audio in memory is wiped although the write failed",buffer.all {it==0.toByte()})
+        controller.close()
+    }
+    @Test fun noStoreWriteAfterReadyRunsOnTheMainThread()=runTest(dispatcher) {
+        val (local,cipher)=probeStore(failComplete=false);val mic=Mic()
+        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true}))
+        val captured=take(1,local)
+        controller.start();mic.done(captured);untilReady(controller)
+        until("the complete write") {cipher.completeAttempts.isNotEmpty()}
+        assertEquals("complete write ran once, off the main thread",listOf(false),cipher.completeAttempts.toList())
+        assertEquals("complete",local.get(captured.recording!!.id).status)
+        controller.close()
+    }
+    @Test fun aPrivateTakesAudioIsDeletedOffMainAfterReady()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic()
+        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true}))
+        val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer,temporary=true)}
+        val folder=File(local.root,captured.recording!!.id)
+        controller.privateSession(true);controller.start();mic.done(captured);untilReady(controller)
+        until("the audio is deleted") {folder.listFiles().orEmpty().none {it.name.startsWith("audio-")}}
+        assertTrue(buffer.all {it==0.toByte()});assertEquals(StudioPhase.READY,controller.state.value.phase)
+        controller.close()
+    }
+    @Test fun aFailedDiscardOfPrivateAudioStillEndsReadyAndIsCleanedUpLater()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic()
+        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true}))
+        val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer,temporary=true)}
+        val folder=File(local.root,captured.recording!!.id)
+        // A non empty folder named like an audio part cannot be deleted with File.delete, so discardAudio throws.
+        val stuck=File(folder,"audio-99").apply {mkdirs();File(this,"x").writeText("x")}
+        controller.privateSession(true);controller.start();mic.done(captured);untilReady(controller)
+        until("the audio in memory is wiped") {buffer.all {it==0.toByte()}}
+        runCurrent();Thread.sleep(100);runCurrent()
+        assertEquals(StudioPhase.READY,controller.state.value.phase);assertTrue(controller.state.value.text!!.text.contains("hello there"))
+        assertTrue("the failed discard left the folder behind for now",stuck.exists())
+        // The cleanup path: closing the take disposes it, which deletes the whole throwaway recording.
+        controller.cancel()
+        assertFalse("cancel deletes the whole private recording",folder.exists());assertFalse(local.exists(captured.recording!!.id))
+        controller.close()
     }
 }

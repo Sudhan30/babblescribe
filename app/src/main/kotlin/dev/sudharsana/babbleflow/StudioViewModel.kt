@@ -480,12 +480,10 @@ class StudioController(
                         it.privateResult->if(it.ephemeral)context.getString(R.string.l10n_fin_a_private_field) else context.getString(R.string.l10n_fin_a_private_session)
                         else->context.getString(R.string.l10n_fin_a_not_saved)},retry=false,cleanupRetry=cleanupNeedsRetry(text.cleanupOutcome),copyPending=it.quickCapture && text.text.isNotBlank())}
                 if(!rerunSession && mutable.value.source!="meeting")runCatching {flavorReviewPrompt().dictationFinished(context,text.text.isNotBlank(),mutable.value.privateResult)}
-                if(pcm.recording!=null && pcm.store!=null && !pcm.temporary) {
-                    pcm.store.modify(pcm.recording.id) {it.copy(status="complete")}
-                    VoiceSyncWorker.schedule(context)
-                }
-                pcm.pcm.fill(0)
-                if(pcm.temporary && pcm.recording!=null)pcm.store?.discardAudio(pcm.recording.id)
+                // The take is finished and shown. What follows is bookkeeping: it runs in its own job off the main thread, so this job still ends
+                // at READY (failIfStuck must not see it end later, after a newer step of the same take began). The job is not cancelled with the
+                // session, because it ends with the audio wipe, and a failure in it can never reach the catch below.
+                sessionScope.launch(Dispatchers.IO+kotlinx.coroutines.NonCancellable) {runCatching {finishTakeBookkeeping(ticket,permit,pcm)}}
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(_:VersionKeepException) {
                 // Nothing was changed, so the recording, its manifest and the note stay exactly as they were.
@@ -504,6 +502,32 @@ class StudioController(
             finally {mine?.close();if(take===mine)take=null}
         }
         failIfStuck(processing,ticket)
+    }
+    /**
+     * The work after READY. It touches only this take's own recording and audio, never the screen state, so an older take cannot change a newer one.
+     * Each step is separate: one that throws does not stop the next, and the audio in memory is always wiped. Failures are swallowed on purpose: the
+     * text was produced and saved, and the app has no per take diagnostics code for this, so nothing (no exception text, no dictated text) is shown or logged.
+     *
+     * A private take's stored audio is deleted here. If that fails twice, the audio is not lost track of: [audio] still holds the take, so the next
+     * [resetAudio] (a new take, cancel, discard, recover or close) calls [CapturedAudio.dispose], which deletes the whole throwaway recording; and
+     * [PrivateTakeRoots.sweepStale] at the next app start deletes the whole private-voice cache folder. Its AES key lives only in this process, so
+     * until then the leftover is ciphertext nobody can read.
+     */
+    private fun finishTakeBookkeeping(ticket:Long,permit:AtomicBoolean,pcm:CapturedAudio) {
+        val record=pcm.recording;val store=pcm.store
+        try {
+            // A newer or cancelled take owns the recording's fate now: do not overwrite what it decided.
+            if(record!=null && store!=null && !pcm.temporary && ticket==generation && permit.get()) {
+                runCatching {store.modify(record.id) {it.copy(status="complete")}}
+                runCatching {VoiceSyncWorker.schedule(context)}
+            }
+        } finally {
+            pcm.pcm.fill(0)
+            if(pcm.temporary && record!=null && store!=null) {
+                // One more try for a transient failure; the paths in the note above pick up what still fails.
+                if(runCatching {store.discardAudio(record.id)}.isFailure)runCatching {store.discardAudio(record.id)}
+            }
+        }
     }
     /**
      * What a take with no phone model for its language says: no installed model lists the language, or the phone step's own model does not. Without a
