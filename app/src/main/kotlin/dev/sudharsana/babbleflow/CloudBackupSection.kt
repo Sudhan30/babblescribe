@@ -6,20 +6,11 @@ import android.content.Context
 import androidx.compose.foundation.layout.FlowRow
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import dev.sudharsana.babbleflow.ui.components.FormField
 import dev.sudharsana.babbleflow.ui.components.CardBody
 import dev.sudharsana.babbleflow.ui.components.GroupStyle
@@ -29,7 +20,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,10 +32,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import dev.sudharsana.babbleflow.ui.components.CheckboxRow
 import dev.sudharsana.babbleflow.ui.components.DialogText
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.InlineStatus
 import dev.sudharsana.babbleflow.ui.components.PrimaryButton
+import dev.sudharsana.babbleflow.ui.components.RadioRow
 import dev.sudharsana.babbleflow.ui.components.SecondaryButton
 import dev.sudharsana.babbleflow.ui.components.Section
 import dev.sudharsana.babbleflow.ui.theme.Spacing
@@ -147,7 +139,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
             onDismissClick = { confirmDisconnect = false },
         ) {
             DialogText(stringResource(R.string.l10n_bk_disconnect_body, ui.email.orEmpty()))
-            if (status.setUp) ToggleRow(stringResource(R.string.l10n_bk_also_delete), alsoDelete, true) { alsoDelete = it }
+            if (status.setUp) CheckboxRow(stringResource(R.string.l10n_bk_also_delete), alsoDelete, { alsoDelete = it })
         }
     }
     if (changeDialog) {
@@ -209,9 +201,9 @@ internal fun backupSize(bytes: Long): String {
     )
     Text(stringResource(R.string.l10n_bk_what_to_back_up), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
     Text(stringResource(R.string.l10n_bk_notes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-    ToggleRow(stringResource(R.string.l10n_bk_include_versions), status.includeVersions, !status.running && !status.settingUp) { cloud.setComponents(it, status.includeSettings, status.includeRecordings) }
-    ToggleRow(stringResource(R.string.l10n_bk_settings), status.includeSettings, !status.running && !status.settingUp) { cloud.setComponents(status.includeVersions, it, status.includeRecordings) }
-    ToggleRow(stringResource(R.string.l10n_bk_routing), status.includeRouting, !status.running && !status.settingUp) { cloud.setIncludeRouting(it) }
+    CheckboxRow(stringResource(R.string.l10n_bk_include_versions), status.includeVersions, { cloud.setComponents(it, status.includeSettings, status.includeRecordings) }, enabled = !status.running && !status.settingUp)
+    CheckboxRow(stringResource(R.string.l10n_bk_settings), status.includeSettings, { cloud.setComponents(status.includeVersions, it, status.includeRecordings) }, enabled = !status.running && !status.settingUp)
+    CheckboxRow(stringResource(R.string.l10n_bk_routing), status.includeRouting, { cloud.setIncludeRouting(it) }, enabled = !status.running && !status.settingUp)
     if (status.includeRouting) {
         Text(
             stringResource(R.string.l10n_bk_routing_note),
@@ -222,7 +214,7 @@ internal fun backupSize(bytes: Long): String {
         val leftOut = remember(status) { runCatching { RoutingBackup.leftOutLine(RoutingBackup.leftOut(Connections.all(context)))?.let { FinalText.show(context, it) } }.getOrNull() }
         if (leftOut != null) Text(leftOut, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
-    ToggleRow(recordingsLabel(androidx.compose.ui.platform.LocalContext.current, status), status.includeRecordings, !status.running && !status.settingUp) { cloud.setComponents(status.includeVersions, status.includeSettings, it) }
+    CheckboxRow(recordingsLabel(androidx.compose.ui.platform.LocalContext.current, status), status.includeRecordings, { cloud.setComponents(status.includeVersions, status.includeSettings, it) }, enabled = !status.running && !status.settingUp)
     if (status.includeRecordings) {
         Text(
             stringResource(R.string.l10n_bk_recordings_note),
@@ -286,11 +278,11 @@ internal fun backupSize(bytes: Long): String {
     Text(stringResource(R.string.l10n_bk_schedule_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
     for ((mode, label) in listOf("off" to R.string.l10n_bk_sched_off, "daily" to R.string.l10n_bk_sched_daily, "weekly" to R.string.l10n_bk_sched_weekly)) {
         // Exactly one of three: a radio, so a screen reader says so and unticking is not a thing to try.
-        RadioRow(stringResource(label), status.schedule == mode, !status.running) { cloud.setSchedule(mode, status.wifiOnly, status.chargingOnly) }
+        RadioRow(stringResource(label), status.schedule == mode, { cloud.setSchedule(mode, status.wifiOnly, status.chargingOnly) }, enabled = !status.running)
     }
     if (status.schedule != "off") {
-        ToggleRow(stringResource(R.string.l10n_bk_only_wifi), status.wifiOnly, !status.running) { cloud.setSchedule(status.schedule, it, status.chargingOnly) }
-        ToggleRow(stringResource(R.string.l10n_bk_only_charging), status.chargingOnly, !status.running) { cloud.setSchedule(status.schedule, status.wifiOnly, it) }
+        CheckboxRow(stringResource(R.string.l10n_bk_only_wifi), status.wifiOnly, { cloud.setSchedule(status.schedule, it, status.chargingOnly) }, enabled = !status.running)
+        CheckboxRow(stringResource(R.string.l10n_bk_only_charging), status.chargingOnly, { cloud.setSchedule(status.schedule, status.wifiOnly, it) }, enabled = !status.running)
         Text(
             stringResource(R.string.l10n_bk_schedule_note),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -310,26 +302,6 @@ private val RESULT_TEXT = mapOf(
     "LOCAL" to R.string.l10n_bk_result_local,
     "INTERNAL" to R.string.l10n_bk_result_internal,
 )
-
-@Composable private fun RadioRow(label: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected, null, enabled = enabled)
-        Text(label, Modifier.padding(start = Spacing.s12), style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked, null, enabled = enabled)
-        Text(label, Modifier.padding(start = Spacing.s12), style = MaterialTheme.typography.bodyMedium)
-    }
-}
 
 /** The typed password, its confirmation and the acknowledgement. Lives while the dialog is open and is wiped when it closes. */
 internal class PasswordFormState {
@@ -412,10 +384,10 @@ internal class PasswordFormState {
             context.notice(pwCopied)
         }, enabled = !settingUp && form.password.isNotEmpty()) { Text(stringResource(R.string.l10n_bk_pw_copy)) }
     }
-    ToggleRow(
+    CheckboxRow(
         stringResource(R.string.l10n_bk_pw_understand),
-        form.understood, !settingUp,
-    ) { form.understood = it }
+        form.understood, { form.understood = it }, enabled = !settingUp,
+    )
     if (settingUp) LinearProgressIndicator(Modifier.fillMaxWidth())
     InlineStatus(cloudText(message).orEmpty(), kind = StatusKind.Problem)
 }
@@ -446,10 +418,10 @@ internal class PasswordFormState {
             if (restore.skipped > 0) {
                 Text(pluralStringResource(R.plurals.l10n_bk_skipped, restore.skipped, restore.skipped), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            ToggleRow(stringResource(R.string.l10n_bk_notes), notes, true) { notes = it }
-            ToggleRow(stringResource(R.string.l10n_bk_settings), settings, true) { settings = it }
-            ToggleRow(stringResource(R.string.l10n_bk_recordings), recordings, true) { recordings = it }
-            ToggleRow(stringResource(R.string.l10n_bk_routing), routing, true) { routing = it }
+            CheckboxRow(stringResource(R.string.l10n_bk_notes), notes, { notes = it })
+            CheckboxRow(stringResource(R.string.l10n_bk_settings), settings, { settings = it })
+            CheckboxRow(stringResource(R.string.l10n_bk_recordings), recordings, { recordings = it })
+            CheckboxRow(stringResource(R.string.l10n_bk_routing), routing, { routing = it })
             val format = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm")
             for (choice in restore.choices) {
                 val label = "${choice.device} · ${Instant.ofEpochMilli(choice.atMillis).atZone(ZoneId.systemDefault()).format(format)}" +
