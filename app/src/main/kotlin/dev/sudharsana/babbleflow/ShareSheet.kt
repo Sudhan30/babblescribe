@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.RadioRow
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
@@ -297,14 +298,10 @@ internal object ShareChoices {
         if (languages.size > 1) {
             Text(stringResource(R.string.share_sheet_language), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
             languages.forEach { code ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("share-lang-$code")
-                        .selectable(selected = language == code, role = Role.RadioButton) { language = code },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(language == code, null)
-                    Text(TranscriptionLanguages.displayName(code), Modifier.weight(1f).padding(start = Spacing.s12), style = MaterialTheme.typography.bodyLarge)
-                }
+                RadioRow(
+                    TranscriptionLanguages.displayName(code), language == code, { language = code },
+                    Modifier.testTag("share-lang-$code"), textStyle = MaterialTheme.typography.bodyLarge,
+                )
             }
         } else {
             DialogText(c.getString(R.string.share_sheet_language_line, languageName), Modifier.testTag("share-language-line"))
