@@ -49,9 +49,12 @@ class StudioAudioWriterTest {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val encrypts = AtomicInteger()
+        /** The associated data of every encrypt, so a test can tell which take and which part each write was for. */
+        val written = java.util.concurrent.CopyOnWriteArrayList<String>()
         val failed = CountDownLatch(1)
         override fun encrypt(bytes: ByteArray, aad: ByteArray): ByteArray {
             encrypts.incrementAndGet()
+            written.add(aad.decodeToString())
             if (delayMs > 0) Thread.sleep(delayMs)
             val hold = holdPart
             if (hold != null && aad.decodeToString().endsWith(":$hold")) {
@@ -467,6 +470,7 @@ class StudioAudioWriterTest {
         assertNull("the cancelled first take reports nothing", first.poll(300, TimeUnit.MILLISECONDS))
         assertTrue("only the second take is in the store: ${store.ids()}", store.ids() == listOf("take-writer-test-second"))
         assertFalse(File(store.root, id).exists())
+        assertTrue("the cancel dropped the queued segments of the first take: ${cipher.written}", cipher.written.none { it.contains(":$id:audio-1") || it.contains(":$id:audio-2") })
         assertEquals("saved", store.get("take-writer-test-second").status)
         assertTrue(secondOutcomes.isEmpty())
         assertFalse(RecordingLease.held())
