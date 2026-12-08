@@ -802,7 +802,6 @@
     <string name="meeting_recovery_continue">録音を続ける</string>
     <string name="meeting_recovery_finish">終了</string>
     <string name="model_download_channel">モデルのダウンロード</string>
-    <string name="backup_notify_channel">バックアップ</string>
     <string name="model_download_finishing">仕上げ中</string>
     <string name="model_download_progress">ダウンロード中 %1$d%%</string>
     <string name="model_download_progress_more">ダウンロード中 %1$d%% · 待機中 %2$d件</string>
@@ -2291,7 +2290,7 @@
     <string name="l10n_fin_c_bk_memory">このスマートフォンのメモリが足りません。他のアプリを閉じて、もう一度お試しください。</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Google のバックアップが別のスマートフォンでリセットされました。</string>
     <string name="l10n_fin_c_bk_notice_title">BabbleScribe のバックアップ</string>
-    <string name="l10n_fin_c_bk_notice_auth">バックアップを続けるには、Google アカウントを再度接続してください。</string>
+    <string name="l10n_fin_c_bk_notice_channel">バックアップ</string>
     <string name="l10n_fin_c_bk_notice_quota">Google のストレージがいっぱいのため、BabbleScribe はバックアップできません。</string>
     <string name="l10n_fin_c_bk_notice_key_files">Google ドライブ内の BabbleScribe のバックアップキーの保管場所に、想定外のファイルが非常に多くあるため、バックアップを停止しました。バックアップの設定を開いてください。</string>
     <string name="l10n_fin_c_bk_save_change">このスマートフォンに変更を保存できませんでした。もう一度お試しください。</string>

@@ -802,7 +802,6 @@
     <string name="meeting_recovery_continue">Продолжить запись</string>
     <string name="meeting_recovery_finish">Завершить</string>
     <string name="model_download_channel">Загрузка моделей</string>
-    <string name="backup_notify_channel">Резервная копия</string>
     <string name="model_download_finishing">Завершение</string>
     <string name="model_download_progress">Загрузка %1$d%%</string>
     <string name="model_download_progress_more">Загрузка %1$d%% · ещё в очереди: %2$d</string>
@@ -2291,7 +2290,7 @@
     <string name="l10n_fin_c_bk_memory">На этом телефоне не хватает памяти. Закройте другие приложения и попробуйте ещё раз.</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Ваша резервная копия Google была сброшена на другом телефоне.</string>
     <string name="l10n_fin_c_bk_notice_title">Резервная копия BabbleScribe</string>
-    <string name="l10n_fin_c_bk_notice_auth">Снова подключите аккаунт Google, чтобы копирование продолжалось.</string>
+    <string name="l10n_fin_c_bk_notice_channel">Резервная копия</string>
     <string name="l10n_fin_c_bk_notice_quota">Хранилище Google заполнено, поэтому BabbleScribe не может делать резервные копии.</string>
     <string name="l10n_fin_c_bk_notice_key_files">В Google Drive слишком много неожиданных файлов там, где BabbleScribe хранит ключ резервной копии, поэтому копирование остановлено. Откройте настройки резервной копии.</string>
     <string name="l10n_fin_c_bk_save_change">Не удалось сохранить изменение на этом телефоне. Попробуйте ещё раз.</string>

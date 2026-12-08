@@ -42,6 +42,8 @@ class BackupNoticeLocaleTest {
         assertEquals(4, texts.toSet().size)
         assertEquals("Seu backup do Google foi redefinido em outro telefone.", texts.last())
         assertEquals(app.getString(R.string.l10n_fin_c_bk_reset_elsewhere), texts.last())
+        assertEquals("Conecte sua conta do Google de novo para continuar fazendo backup.", texts.first())
+        assertEquals(app.getString(R.string.l10n_bk_result_auth), texts.first())
         for (t in texts) assertTrue(t, t.length > 20 && !t.startsWith("Your ") && !t.startsWith("Connect your") && !t.startsWith("Far too"))
     }
 

@@ -807,7 +807,6 @@
     <string name="meeting_recovery_continue">Continue recording</string>
     <string name="meeting_recovery_finish">Finish</string>
     <string name="model_download_channel">Model downloads</string>
-    <string name="backup_notify_channel">Backup</string>
     <string name="model_download_finishing">Finishing up</string>
     <string name="model_download_progress">Downloading %1$d%%</string>
     <string name="model_download_progress_more">Downloading %1$d%% · %2$d more waiting</string>
@@ -2297,7 +2296,7 @@
     <string name="l10n_fin_c_bk_memory">Not enough memory on this phone. Close other apps and try again.</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Your Google backup was reset on another phone.</string>
     <string name="l10n_fin_c_bk_notice_title">BabbleScribe backup</string>
-    <string name="l10n_fin_c_bk_notice_auth">Connect your Google account again to keep backing up.</string>
+    <string name="l10n_fin_c_bk_notice_channel">Backup</string>
     <string name="l10n_fin_c_bk_notice_quota">Your Google storage is full, so BabbleScribe cannot back up.</string>
     <string name="l10n_fin_c_bk_notice_key_files">Far too many unexpected files sit where BabbleScribe keeps its backup key in Google Drive, so backing up stopped. Open Backup settings.</string>
     <string name="l10n_fin_c_bk_save_change">Could not save the change on this phone. Try again.</string>

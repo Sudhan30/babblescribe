@@ -115,7 +115,7 @@ internal object BackupAlert {
     /** The notice text for [code], in the phone's language. */
     fun message(context: Context, code: String): String = context.getString(
         when (code) {
-            "AUTH" -> R.string.l10n_fin_c_bk_notice_auth
+            "AUTH" -> R.string.l10n_bk_result_auth
             "QUOTA" -> R.string.l10n_fin_c_bk_notice_quota
             "KEY_FILES" -> R.string.l10n_fin_c_bk_notice_key_files
             else -> R.string.l10n_fin_c_bk_reset_elsewhere
@@ -131,7 +131,7 @@ internal object BackupNotifier {
     fun post(context: Context, code: String): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
         if (!manager.areNotificationsEnabled()) return false
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.backup_notify_channel), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.l10n_fin_c_bk_notice_channel), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
             PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }

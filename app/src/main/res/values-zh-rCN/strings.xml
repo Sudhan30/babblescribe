@@ -802,7 +802,6 @@
     <string name="meeting_recovery_continue">继续录音</string>
     <string name="meeting_recovery_finish">结束</string>
     <string name="model_download_channel">模型下载</string>
-    <string name="backup_notify_channel">备份</string>
     <string name="model_download_finishing">即将完成</string>
     <string name="model_download_progress">正在下载 %1$d%%</string>
     <string name="model_download_progress_more">正在下载 %1$d%% · 另有 %2$d 个在等待</string>
@@ -2291,7 +2290,7 @@
     <string name="l10n_fin_c_bk_memory">此手机内存不足。请关闭其他应用后重试。</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">你的 Google 备份已在另一部手机上被重置。</string>
     <string name="l10n_fin_c_bk_notice_title">BabbleScribe 备份</string>
-    <string name="l10n_fin_c_bk_notice_auth">请重新连接 Google 账号，以继续备份。</string>
+    <string name="l10n_fin_c_bk_notice_channel">备份</string>
     <string name="l10n_fin_c_bk_notice_quota">你的 Google 存储空间已满，BabbleScribe 无法备份。</string>
     <string name="l10n_fin_c_bk_notice_key_files">在 Google 云端硬盘中，BabbleScribe 保存备份密钥的位置有太多意外文件，因此备份已停止。请打开备份设置。</string>
     <string name="l10n_fin_c_bk_save_change">无法在此手机上保存更改。请重试。</string>

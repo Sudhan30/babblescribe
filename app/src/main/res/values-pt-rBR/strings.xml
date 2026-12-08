@@ -802,7 +802,6 @@
     <string name="meeting_recovery_continue">Continuar gravando</string>
     <string name="meeting_recovery_finish">Terminar</string>
     <string name="model_download_channel">Downloads de modelos</string>
-    <string name="backup_notify_channel">Backup</string>
     <string name="model_download_finishing">Finalizando</string>
     <string name="model_download_progress">Baixando %1$d%%</string>
     <string name="model_download_progress_more">Baixando %1$d%% · mais %2$d na espera</string>
@@ -2291,7 +2290,7 @@
     <string name="l10n_fin_c_bk_memory">Memória insuficiente neste telefone. Feche outros apps e tente novamente.</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Seu backup do Google foi redefinido em outro telefone.</string>
     <string name="l10n_fin_c_bk_notice_title">Backup do BabbleScribe</string>
-    <string name="l10n_fin_c_bk_notice_auth">Conecte sua conta do Google novamente para continuar fazendo backup.</string>
+    <string name="l10n_fin_c_bk_notice_channel">Backup</string>
     <string name="l10n_fin_c_bk_notice_quota">Seu armazenamento do Google está cheio, então o BabbleScribe não pode fazer backup.</string>
     <string name="l10n_fin_c_bk_notice_key_files">Há arquivos inesperados demais onde o BabbleScribe guarda a chave do backup no Google Drive, então o backup parou. Abra as configurações de backup.</string>
     <string name="l10n_fin_c_bk_save_change">Não foi possível salvar a alteração neste telefone. Tente novamente.</string>
