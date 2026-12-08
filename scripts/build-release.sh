@@ -2,7 +2,9 @@
 set -euo pipefail
 { set +x; } 2>/dev/null # xtrace must never print the keystore password
 # Usage: scripts/build-release.sh [--play | --bundle]
-# Default: the GitHub APK (oss flavor), artifacts/BabbleScribe-<version>.apk.
+# Default: the GitHub APK (oss flavor), artifacts/BabbleScribe-<version>.apk. Before it writes the SHA256SUMS file, the script
+#           runs scripts/check_apk_signer.py and stops if the pinned release key did not sign the APK (needs apksigner:
+#           on PATH or under ANDROID_HOME). --play and --bundle skip that check: verify-bundle.sh covers the bundle.
 # --play:   the Google Play flavor (HTTPS only, no personal voice), artifacts/BabbleScribe-<version>-play.apk.
 #           Same applicationId and key as oss. Not for GitHub.
 # --bundle: the Play bundle, artifacts/BabbleScribe-<version>-play.aab, signed with the release key. Also builds the play APK,
@@ -38,6 +40,8 @@ test -n "$app_version"
 suffix=""
 if [ "$flavor" = play ]; then suffix="-play"; fi
 cp "app/build/outputs/apk/$flavor/release/app-$flavor-release.apk" "artifacts/BabbleScribe-$app_version$suffix.apk"
+# Refuse a wrong signer before any checksum file exists: a checksum would make the wrong APK look released.
+if [ "$flavor" = oss ]; then python3 -I scripts/check_apk_signer.py "artifacts/BabbleScribe-$app_version.apk"; fi
 (cd artifacts && sha256sum "BabbleScribe-$app_version$suffix.apk") > "artifacts/BabbleScribe-$app_version$suffix-SHA256SUMS"
 if [ "$bundle" = 1 ]; then
   cp "app/build/outputs/bundle/playRelease/app-play-release.aab" "artifacts/BabbleScribe-$app_version-play.aab"
