@@ -90,7 +90,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.sudharsana.babbleflow.ui.components.DocumentField
@@ -217,6 +219,8 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             Text(
                 studioHeadline(localizedContext(), state, microphone), style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
+                // Starting, pausing or failing changes this line; a screen reader says so without a second look at the screen.
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("studio-headline"),
             )
             StatusLine(listOf(StatusSegment(model.substringBefore(" ("), { navigate(if (local) "models" else "providers") })))
         }
@@ -438,7 +442,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 TextAction(onCancel) { Text(stringResource(R.string.l10n_st_stop_transcription)) }
             }
             StudioPhase.ERROR -> {
-                if (state.message.isNotBlank()) Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.message.isNotBlank()) Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                     Text(userText(androidx.compose.ui.platform.LocalContext.current, state.message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
@@ -463,6 +467,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             Text(
                 userText(androidx.compose.ui.platform.LocalContext.current, state.message), style = MaterialTheme.typography.bodyMedium,
                 color = if (state.phase == StudioPhase.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("studio-message"),
             )
         }
     }

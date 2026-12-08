@@ -43,7 +43,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -263,8 +265,11 @@ internal fun homeState(
             verticalArrangement = Arrangement.spacedBy(Spacing.s8),
         ) {
             val context = localizedContext()
-            Crossfade(ui.headline(context), animationSpec = tween(180), label = "recording-headline") { headline ->
-                Text(headline, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            val current = ui.headline(context)
+            Crossfade(current, animationSpec = tween(180), label = "recording-headline") { headline ->
+                // Only the line that is arriving speaks. The one fading out keeps its text but not the live region, so a screen reader never reads the old line.
+                val announce = if (headline == current) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
+                Text(headline, announce.testTag("home-headline"), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
