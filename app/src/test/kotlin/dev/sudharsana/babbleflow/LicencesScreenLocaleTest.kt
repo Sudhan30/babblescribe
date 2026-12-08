@@ -38,6 +38,6 @@ class LicencesScreenLocaleTest {
     }
 
     @Test fun `in Chinese the missing text line is Chinese`() {
-        assertEquals("许可证文本不可用。", compose.activity.getString(R.string.l10n_set_licences_unavailable))
+        assertEquals("许可证文本不可用。", readLegalAsset(compose.activity, "legal/does-not-exist"))
     }
 }
