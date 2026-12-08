@@ -7,29 +7,29 @@ Proposed (2026-12-08). The maintainer approves it by merging this PR. The follow
 
 ## Context
 
-* Engines, stores, workers and services write English sentences. Lookup tables match them to resources by exact text: `UserText` (its `exact` map plus its regex `shapes`), `RecordingMessages.show`, `DownloadMessages.text`, `FinalText` (backup) and `LabelRunText` (themes). A sentence missing from a table reaches the person in English. Roughly 200 sentences are missing today.
+* Engines, stores, workers and services write English sentences. Lookup tables match them to resources by exact text: `UserText` (its `exact` map plus its regex `shapes`), `RecordingMessages.show`, `DownloadMessages.text`, `FinalText` (backup) and `LabelRunText` (themes). A sentence missing from a table reaches the person in English. A scan of the code found about 200 hardcoded English literals across about 25 Kotlin files. That is a rough count, and the tables already cover some of them.
 * **Typed reasons already exist, but they sit next to English strings.**
   * `FailureKind`, `StudioFault` and `StudioFailure` reach `StudioState`, yet `StudioState.message` still gets the English text of `Problems.speech`.
   * `FlowNotice.Kind` and `FlowNotice.Reason` exist and `FlowNotice.text()` still builds English. `VoiceKeyboardPanel` renders the same reasons from resources on its own.
   * `DownloadState.Error` carries a `DownloadFailure` and also the raw exception message.
-  * `AutomaticCleanup` computes reason keys such as `phone:busy` and `rejected`. `notice()` and `phoneNotice()` then turn them into inline literals, not even constants.
+  * `AndroidDictationCleaner` (in `AutomaticCleanup.kt`) computes reason keys such as `phone:busy` and `rejected`. Its `notice()` and `phoneNotice()` then turn them into inline literals, not even constants.
 * **Rendered text is used as an identity.** `DictationOverlayService` and `VoiceKeyboardSession` decide that a flow notice was shown by checking whether the pill text ends with `flowNotice.text()`. `StudioController.clipboardFinished` glues `text()` onto `message`. The argument `FlowNotice.PHONE_NAME` is the English words "this phone".
 * **Three stored fields hold messages.**
   * `TranscriptEntry.cleanupWarning`, stored as `cleanup_warning` and copied into version rows.
   * `VoiceRecording.message`, stored in the manifest and also sent to the paired server by `syncJson()`.
-  * `MeetingPending.failure`, written by `MeetingPass.settle`.
-  * `DownloadState.Error.message` is not stored. It lives only in the in memory state flow of `ModelDownloader`.
-* **`MeetingViewScreen` shows `MeetingPending.failure` as written, through no table.** None of the `MeetingPass` sentences (`STOPPED`, `UNEXPECTED`, `NOT_SAVED` and the others) is mapped in `UserText`, so each one shows in English in every locale today.
+  * `MeetingPending.failure`, written by `MeetingPassRunner.settle`.
+  * `DownloadState.Error.message` is not stored. It lives only in the in memory state flows of `ModelDownloader` and `LocalPolishDownloads`.
+* **`MeetingViewScreen` shows `MeetingPending.failure` as written, through no table.** None of the `MeetingPassRunner` sentences (`STOPPED`, `UNEXPECTED`, `NOT_SAVED` and the others) is mapped in `UserText`, so each one shows in English in every locale today.
 * **Those fields already mix three kinds of content.**
   * English keys.
   * Text already in the reader's language when it was written: `VoiceServerClient` writes `getString(...)` results such as `l10n_srv_vs_synced` into the recording row.
-  * Raw exception or engine text: `VoiceServerClient` writes `e.message` when a sync fails, `StudioAudio` writes a capture exception's message and an unmapped literal ("Microphone interrupted; ..."), and `MeetingPass` stores the engine's `note` (for example "Gemini stopped before it finished (MAX_TOKENS)") through `PassResult.Failed`.
-* **Diagnostics take closed codes only.** `Diagnostics.take` builds `TakeFact.codes` as a kind plus an HTTP status, and `SetupTrouble.record` accepts only its `CODES`. AGENTS.md invariant 11 forbids keys and addresses in diagnostics. A provider body has no safe home there.
+  * Raw exception or engine text: `VoiceServerClient` writes `e.message` when a sync fails, `StudioAudio` writes a capture exception's message and an unmapped literal ("Microphone interrupted; ..."), and `MeetingPassRunner` stores the engine's `note` (for example "Gemini stopped before it finished (MAX_TOKENS)") through `PassResult.Failed`.
+* **Diagnostics take closed codes only.** `Diagnostics.take` builds `TakeFact.codes` from a `FailureKind` name or a skip code, followed by `/` and the HTTP status when the step recorded one. `SetupTrouble.record` accepts only its closed `CODES` and the pattern `EXCHANGE_HTTP_` followed by three digits (`SetupTrouble.isCode`). AGENTS.md invariant 11 forbids keys and addresses in diagnostics. A provider body has no safe home there.
 * **Raw provider text reaches people today.** `SpeechOutcome.Failed.note` is documented as "Safe to show". `keyCheckLine` appends the provider's own words. `LocalisedLiteralsTest` pins "HTTP 404" passing through `DownloadMessages.text`. `HttpFailure` builds "Download returned HTTP n".
 * **Android types sit in shared logic.** `OverlayErrors.classify` takes a `(Int) -> String` lambda over `R.string` ids. Resource ids are Android types and change from one build to the next.
 * **The guard has three gaps.** `UserVisibleLiteralsGuardTest`:
   1. scans only 13 screen files and none of the producers;
-  2. skips lines that contain `const val`, `require(`, `check(` or `error(`;
+  2. skips lines that contain `const val`, `require(`, `check(` or `error(` (and a few other markers such as `getString(` and `Log.`);
   3. uses a `phrase` regex whose character set has no `·` or `;`, so every "... · original words kept" sentence would escape even in a scanned file.
 * **Existing tests list constants by hand.** `UserTextTest` and `LocalisedLeftoversTest` name each constant, so a new constant left out of a table is not caught.
 
@@ -49,9 +49,9 @@ Proposed (2026-12-08). The maintainer approves it by merging this PR. The follow
 
 * A reason type and its arguments use only Kotlin standard types and the app's own enums: no `Context`, no `R` id and no `android.*` class. This keeps the same reasons usable by a possible future iOS app.
 * A `StringRes` id is allowed only in Android presentation code. `OverlayErrors.classify` and notification builders count as presentation code.
-* `Connections` throws a typed problem that carries a reason (for example "name missing"), never a `StringRes`. `ProblemMessages` maps the reason to a resource.
+* `Connection.validate` (in `Connections.kt`) throws a typed problem that carries a reason (for example "name missing"), never a `StringRes`. `localProblem` and `userProblem` (in `ProblemMessages.kt`) map the reason to a resource.
 * Before: `require(name.isNotBlank() ...) { "Enter a connection name" }`, shown raw.
-* After: `Connections` throws a connection problem with the reason "name missing", and `userProblem` renders it.
+* After: `Connection.validate` throws a connection problem with the reason "name missing", and `userProblem` renders it.
 
 ### Rule 3. Arguments are names and numbers, never words the app wrote
 
@@ -71,11 +71,11 @@ Proposed (2026-12-08). The maintainer approves it by merging this PR. The follow
 * This covers `cleanupWarning`, `VoiceRecording.message` and `MeetingPending.failure`.
 * The English text of a stored key is frozen data, not copy. Change the wording only in the resource. A retired key stays mapped for good.
 * Never write to a stored field: text already put into the reader's language (`getString`), an exception message, or an engine `note`.
-* Each stored field has one table: `UserText` for `cleanupWarning` and `MeetingPending.failure`, `RecordingMessages` for the recording row. No new tables.
+* Each stored field has one table: `UserText` for `cleanupWarning` and `MeetingPending.failure`, `RecordingMessages` for the recording row. No new tables. (`UserText.show` ends by calling `RecordingMessages.show`, so a recording key also resolves through `UserText`.)
 * Before: `notice()` returns the inline "Server busy · original words kept".
 * After: the sentence is a named constant in one notices object, mapped in `UserText`. The resource behind it may be plainer than the key.
 * Before: a failed sync stores `e.message` in the recording row.
-* After: it stores a key such as `SYNC_PENDING` from `RecordingMessages`.
+* After: it stores a new named constant in `RecordingMessages` (for example `SYNC_PENDING`), mapped there to its resource.
 
 ### Rule 6. The existing in memory string channels may keep carrying keys for now
 
@@ -85,7 +85,7 @@ Proposed (2026-12-08). The maintainer approves it by merging this PR. The follow
 
 ### Rule 7. Provider words never reach a person or a file
 
-* An HTTP status reaches diagnostics only as a closed code paired with the reason. The existing `TakeFact.codes` (`kind/status`) is the model.
+* An HTTP status reaches diagnostics only as a closed code paired with the reason. The existing `TakeFact.codes` (a kind, then `/` and the status when there is one) is the model.
 * Provider bodies, provider tokens such as `MAX_TOKENS` and exception messages are never shown, stored or written to diagnostics. They stay inside the failure value, for tests and debugging.
 * The doc comment of `SpeechOutcome.Failed.note` changes from "Safe to show" to "never shown".
 * "Send provider text to diagnostics" is not an option: diagnostics accept closed codes only.
@@ -129,7 +129,7 @@ Proposed (2026-12-08). The maintainer approves it by merging this PR. The follow
 1. **Task 02, floating mic.** Rule 1 with the existing text lambda and no stored data. It adds `OverlayErrors.kt` and `OverlayPill.kt` to `scanned`.
 2. **Task 03, dictation headline.** Rule 6. Add the registry test here.
 3. **Task 04, polishing notices.** The first Rule 5 task. Lift every `notice()` and `phoneNotice()` literal into one constants object, then freeze it.
-4. **Task 06, meeting pass.** Store the `FailureKind` key in `MeetingPending.failure`, never the note. Render `pending.failure` through `userText` in `MeetingViewScreen` and map the `MeetingPass` constants in `UserText`. Until this lands, the stored keys still show in English.
+4. **Task 06, meeting pass.** In `MeetingPending.failure`, store the frozen English key for the failure: a named constant that `UserText` maps, chosen from the `FailureKind`. Never store the enum name and never the note. Render `pending.failure` through `userText` in `MeetingViewScreen` and map the `MeetingPassRunner` constants in `UserText`. Until this lands, the stored keys still show in English.
 5. **Task 07, PhoneOnly, downloads, HTTPS only and LabelRun.** Downloads move to Rule 1. The "HTTP 404" assertion in `LocalisedLiteralsTest` is inverted.
 6. **Task 05, connections.** Waits for the connection editor redesign decision. It uses Rule 2 reasons, not `StringRes`.
 
@@ -141,7 +141,7 @@ Tasks 02 and 03 conflict, as do 03, 04, 06 and 07. Run them one after another.
 
 **Tests that enforce the rules**
 * **Compiler.** A `when` with no `else` in each renderer.
-* **One test per reason under `ja`.** The text must contain characters beyond U+02FF. Reuse `notEnglish` from `LocalisedLeftoversTest`.
+* **One test per reason under `ja`.** The text must contain characters beyond U+02FF. Reuse the `notEnglish` check from `LocalisedLeftoversTest`. It is a private function there today, so lift it into a shared test helper first.
 * **New `StoredKeysTest`, current keys.** Every String constant that contains a space, in each registry object, resolves under `ja`. It reads the constants by reflection, not from a hand list.
 * **`StoredKeysTest`, every key ever written.** An append only fixture lists every English key that was ever stored, and each one must stay mapped. This protects old rows when a constant is renamed or deleted.
 * **`UserVisibleLiteralsGuardTest` changes.** The `phrase` regex gains `·` and `;`. `scanned` grows file by file. A sink scan fails when a scanned file shows `.message` or `.localizedMessage` of a `Throwable` outside `userProblem`. Dozens of lines in screen, section, sheet and service files read `.message` today, and not all of them are exceptions, so the first run of this scan needs an allow list. Confidence medium.
@@ -163,7 +163,7 @@ Tasks 02 and 03 conflict, as do 03, 04, 06 and 07. Run them one after another.
 
 ## Open points for the maintainer
 
-1. **Unknown text in `MeetingPending.failure`.** It can only be a raw engine note or an old key. Should it show `MeetingPass.UNEXPECTED` instead of being passed through? This changes only how old meeting rows read.
+1. **Unknown text in `MeetingPending.failure`.** It can only be a raw engine note or an old key. Should it show `MeetingPassRunner.UNEXPECTED` instead of being passed through? This changes only how old meeting rows read.
 2. **The paired server's own error text.** `VoiceServerError` text is still shown, because it comes from the user's own server. Should the server send reason codes in a later server change?
 3. **Task 05 timing.** Do it now, or with the connection editor redesign?
 
