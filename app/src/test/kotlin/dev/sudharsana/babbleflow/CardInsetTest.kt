@@ -42,6 +42,7 @@ import kotlin.math.abs
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CardInsetTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val cleanUsage = CleanUsageSinkRule()
 
     private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     private fun dp(value: androidx.compose.ui.unit.Dp) = value.value * compose.activity.resources.displayMetrics.density
