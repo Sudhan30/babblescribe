@@ -195,13 +195,17 @@ internal fun connectionOrigin(baseUrl: String): String =
 internal fun connectionPresetFor(connection: Connection) = CONNECTION_PRESETS.firstOrNull { it.title == connection.preset }
     ?: CONNECTION_PRESETS.firstOrNull { it.baseUrl.isNotBlank() && it.kind == connection.kind && it.baseUrl.trimEnd('/') == connection.baseUrl.trim().trimEnd('/') }
 
+/** The kinds whose model list request goes to the address as typed, so one pointed at openrouter.ai gets the public OpenRouter list. */
+private val OPENROUTER_LISTING_KINDS = setOf(ConnectionKind.OPENAI_COMPATIBLE, ConnectionKind.OPENAI_RESPONSES, ConnectionKind.ANTHROPIC, ConnectionKind.GEMINI)
+
 /**
  * The preset whose key check applies to [connection]: its own preset when that has a key check. Otherwise the preset of the provider whose
  * public model list the address would reach: Deepgram for a Deepgram connection on one of Deepgram's own hosts (a migrated or restored
- * connection may carry no preset), and OpenRouter for an OpenAI compatible connection on the exact host openrouter.ai (a "Custom OpenAI
- * compatible" connection may point there). Those two lists are public and carry no key, so without this Test connection would report any key
- * as working. [KeyCheck.url] still pins the host, the port and the path. Only the key check path uses this: usage identity, prices, the guided
- * buttons and the delete note keep [connectionPresetFor].
+ * connection may carry no preset), and OpenRouter for a connection of any kind that lists models through a generic address (OpenAI compatible,
+ * OpenAI Responses, Anthropic, Gemini) when that address is the exact host openrouter.ai (a "Custom ..." connection may point there). Those two
+ * lists are public and carry no key ([hasPublicModelList]), so without this Test connection would report any key as working. [KeyCheck.url] still
+ * pins the host, the port and the path, and the key still goes only to openrouter.ai. Only the key check path uses this: usage identity, prices,
+ * the guided buttons and the delete note keep [connectionPresetFor].
  */
 internal fun keyCheckPresetFor(connection: Connection): ConnectionPreset? {
     val own = connectionPresetFor(connection)
@@ -209,7 +213,7 @@ internal fun keyCheckPresetFor(connection: Connection): ConnectionPreset? {
     val host = connection.baseUrl.trim().toHttpUrlOrNull()?.host?.lowercase()
     val publicListPreset = when {
         connection.kind == ConnectionKind.DEEPGRAM && host in DeepgramSpeechEngine.HOSTS -> CONNECTION_PRESETS.firstOrNull { it.kind == ConnectionKind.DEEPGRAM }
-        connection.kind == ConnectionKind.OPENAI_COMPATIBLE && host == "openrouter.ai" -> CONNECTION_PRESETS.firstOrNull { it.title == "OpenRouter" }
+        connection.kind in OPENROUTER_LISTING_KINDS && host == "openrouter.ai" -> CONNECTION_PRESETS.firstOrNull { it.title == "OpenRouter" }
         else -> null
     }
     return publicListPreset ?: own
