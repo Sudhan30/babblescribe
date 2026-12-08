@@ -33,7 +33,7 @@ class BackupPolishingTest {
     private val prompt="Write like a friendly note to a colleague. Keep my words."
     private val magic=LegacyFormat.BACKUP_MAGIC.toByteArray(Charsets.US_ASCII)
     private val note=TranscriptEntry(id="n1",createdAt=1_700_000_000_000,text="hello",original="hello",title="Mine")
-    @Before fun reset() {app.appPrefs().edit().clear().commit()}
+    @Before fun reset() {awaitStartupStamp(app);app.appPrefs().edit().clear().commit()}
     private fun repo():TranscriptRepository {
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
         return TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app,"bp-${UUID.randomUUID()}.db"),AesHistoryCipher {key}))
