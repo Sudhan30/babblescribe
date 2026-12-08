@@ -1216,8 +1216,8 @@
     <string name="tt_fmt_actions_hint">Tareas concretas, con responsables y fechas solo cuando se mencionan.</string>
     <string name="tt_fmt_concise">Conciso</string>
     <string name="tt_fmt_concise_hint">Los mismos puntos con menos palabras.</string>
-    <string name="tt_fmt_polished_in">Pulida en otro idioma</string>
-    <string name="tt_fmt_polished_in_hint">La misma nota, escrita en un idioma que elijas.</string>
+    <string name="tt_fmt_polished_in">Pulida, escrita en el idioma que elijas</string>
+    <string name="tt_fmt_polished_in_hint">Pulido, con el resultado escrito en el idioma que elijas.</string>
     <string name="tt_section">Da forma a tus ideas</string>
     <string name="tt_intro">Convierte un dictado en bruto en un borrador claro.</string>
     <string name="tt_format">Formato</string>
@@ -1542,7 +1542,7 @@
     <string name="versions_no_recognition">No se guardó ningún texto de reconocimiento.</string>
     <string name="versions_hide_recognition">Ocultar reconocimiento</string>
     <string name="versions_show_recognition">Mostrar reconocimiento</string>
-    <string name="polish_add_language">Pulir en otro idioma</string>
+    <string name="polish_add_language">Pulir, escribiendo en el idioma que elijas</string>
     <string name="polish_again">Pulir de nuevo</string>
     <string name="polish_switch_title">¿Cambiar de versión?</string>
     <string name="polish_switch_body">Tienes cambios sin guardar. Al cambiar, el texto del editor se reemplaza por esta versión.</string>
@@ -1551,7 +1551,7 @@
     <string name="polish_offer_checking">Comprobando adónde irá esto.</string>
     <string name="polish_offer_server">Usa tu servidor vinculado.</string>
     <string name="polish_offer_connection">Usa tu conexión de escritura: %1$s</string>
-    <string name="polish_offer_run">Pulir en %1$s</string>
+    <string name="polish_offer_run">Pulir, escribiendo en %1$s</string>
     <string name="rerun_model_size">~%1$d MB</string>
     <string name="rerun_intro">Vuelve a procesar la grabación guardada. Tu texto actual se conserva en Versiones.</string>
     <string name="rerun_fillers_row">Solo quitar muletillas · en este teléfono</string>
@@ -2519,10 +2519,10 @@
     <string name="pair_setup_no_language">Ningún idioma coincide con tu búsqueda.</string>
     <string name="l10n_su_g_skip_for_now">Omitir por ahora</string>
     <string name="polish_tab_original">Original</string>
-    <string name="polish_tab_description">Pulido en %1$s</string>
+    <string name="polish_tab_description">Pulido, escrito en %1$s</string>
     <string name="polish_tab_route_line">Pestañas de idioma: %1$s</string>
-    <string name="polish_result_line">Pulido en %1$s.</string>
-    <string name="polish_result_line_by">Pulido en %1$s por %2$s.</string>
+    <string name="polish_result_line">Pulido, escrito en %1$s.</string>
+    <string name="polish_result_line_by">Pulido, escrito en %1$s por %2$s.</string>
     <string name="tdy_cloud_off_notice">No pulido · el pulido en la nube está desactivado aquí · se conservan tus palabras originales</string>
     <string name="tdy_polish_paused_notice">El pulido está en pausa mientras Solo en este teléfono está activado</string>
     <string name="studio_orb_needs_mic">Necesita el micrófono</string>

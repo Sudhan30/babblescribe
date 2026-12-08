@@ -138,6 +138,62 @@ class LanguageNeutralWordingTest {
         assertEquals(0, hits("<string name=\"a\">kural-voice-v1 <!-- brand-legacy --></string>").size)
     }
 
+    // ---- Polished in a chosen language: polishing, written in a language, never a conversion between languages ----
+
+    private val polishedInKeys = listOf(
+        "tt_fmt_polished_in", "tt_fmt_polished_in_hint", "polish_add_language", "polish_offer_run",
+        "polish_tab_description", "polish_result_line", "polish_result_line_by",
+    )
+
+    /** What the seven strings said before: "in another language" and the locale forms of "in <language>" with no word for writing. Spelled as escapes so this file stays clean. */
+    private val retiredPolishedInWording = Regex(
+        "in another language|Polish in %|Polished in %|" + // en
+            "en otro idioma|Pulir en %|Pulido en %|" + // es
+            "dans une autre langue|Retoucher en %|Retouch\u00e9 en %|" + // fr
+            "in un.altra lingua|Rifinisci in %|Rifinito in %|" + // it
+            "\u5225\u306e\u8a00\u8a9e\u3067|%1\\$.{0,2}\u3067\u6574\u5f62|" + // ja
+            "em outro idioma|Refinar em %|Refinado em %|" + // pt-BR
+            "\u043d\u0430 \u0434\u0440\u0443\u0433\u043e\u043c \u044f\u0437\u044b\u043a\u0435|\u0423\u043b\u0443\u0447\u0448\u0435\u043d\u043e \u043d\u0430 \u044f\u0437\u044b\u043a\u0435|" + // ru
+            "Ba\u015fka bir dilde|dilinde d\u00fczenle|" + // tr
+            "\u7528\u53e6\u4e00\u79cd\u8bed\u8a00|\u7528\u5176\u4ed6\u8bed\u8a00|\u7528%1\\$.\u6da6\u8272|\u5df2\u7528%1",
+    )
+
+    /** The word for "written" each locale uses now, so a string that fell back to "in <language>" is caught. */
+    private val writtenStem = mapOf(
+        "values" to "written", "values-es" to "escri", "values-fr" to "r\u00e9dig", "values-it" to "scri", "values-ja" to "\u8a18\u8ff0",
+        "values-pt-rBR" to "escr", "values-ru" to "\u043d\u0430\u043f\u0438\u0441", "values-tr" to "yaz", "values-zh-rCN" to "\u5199\u6210",
+    )
+
+    private fun stringValue(text: String, key: String): String? =
+        Regex("<string name=\"$key\">(.*?)</string>").find(text)?.groupValues?.get(1)
+
+    internal fun polishedInProblems(locale: String, xml: String): List<String> = polishedInKeys.mapNotNull { key ->
+        val value = stringValue(xml, key) ?: return@mapNotNull "$locale/$key is missing"
+        when {
+            retiredPolishedInWording.containsMatchIn(value) -> "$locale/$key reads as converting between languages: $value"
+            !value.contains(writtenStem.getValue(locale), ignoreCase = true) -> "$locale/$key does not say the result is written in the language: $value"
+            else -> null
+        }
+    }
+
+    @Test fun polishedInStringsSayWrittenInALanguageInEveryLocale() {
+        val bad = writtenStem.keys.flatMap { locale -> polishedInProblems(locale, File("src/main/res/$locale/strings.xml").readText()) }
+        assertTrue("Polished in wording broken:\n" + bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    @Test fun thePolishedInScannerFailsOnTheOldWordingAndPassesTheNewWording() {
+        val oldEn = polishedInKeys.joinToString("\n") { "<string name=\"$it\">Polished in another language</string>" }
+        assertEquals(polishedInKeys.size, polishedInProblems("values", oldEn).size)
+        val oldInline = polishedInKeys.joinToString("\n") { "<string name=\"$it\">Polished in %1\$s, written</string>" }
+        assertEquals(polishedInKeys.size, polishedInProblems("values", oldInline).size)
+        val oldEs = polishedInKeys.joinToString("\n") { "<string name=\"$it\">Pulido en %1\$s</string>" }
+        assertEquals(polishedInKeys.size, polishedInProblems("values-es", oldEs).size)
+        val newEn = polishedInKeys.joinToString("\n") { "<string name=\"$it\">Polished, written in %1\$s</string>" }
+        assertEquals(emptyList<String>(), polishedInProblems("values", newEn))
+        assertEquals(1, polishedInProblems("values", newEn.replace("<string name=\"polish_offer_run\">Polished, written in %1\$s", "<string name=\"polish_offer_run\">Polish %1\$s")).size)
+        assertEquals(1, polishedInProblems("values", newEn.lines().drop(1).joinToString("\n")).size)
+    }
+
     /**
      * Hardcoded English literals in the Kotlin sources, per file: text passed to `Text(`, `title =`, `contentDescription =`, as the first argument to the
      * app's own components (`Section`, `NavRow`, `ListRow`, `SwitchRow`, `AppTopBar`, the dialogs, the buttons, `FormField`, `EmptyState` and the like), and
