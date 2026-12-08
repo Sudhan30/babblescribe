@@ -141,6 +141,8 @@ class StudioController(
     private val languageRoute:(String,FlowRun?)->StudioRoute = {language,run->StudioRoute.capture(context,language=language,run=run)},
     /** The route for a Transcribe again run that has no chosen speech route, captured for one language of the pair. */
     private val languageOverrideRoute:(RouteOverride,String)->StudioRoute = {override,language->StudioRoute.capture(context,override,language=language)},
+    /** Where the recording's "complete" mark is written (before READY) and the rest of the bookkeeping runs (after READY); never the main thread. Tests pass a held one, to act at either point. */
+    private val bookkeeping:kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val sessionScope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val mutable:MutableStateFlow<StudioState> = LiveTakeState(MutableStateFlow(StudioState()))
@@ -465,6 +467,17 @@ class StudioController(
                     else if(history.entry(id)?.activeVersionId in rerunVersionIds)RERUN_SWITCHED_MESSAGE else RERUN_SAVED_MESSAGE
                 } else null
                 if(ticket!=generation || !permit.get())return@launch
+                // The recording is marked complete BEFORE READY is published, so nothing (the recording service ending, Android ending the process of
+                // a take made in the background) can see a finished take that is still "transcribing". The write runs off the main thread and is waited for.
+                // It is the ownership check too: under the store lock it writes only while this take is still the live one (the ticket and permit),
+                // and a cancel or a newer start changes them before it writes its own status, so a late write never overwrites a newer status.
+                // A Notes refresh that reconciled this take in the meantime (it was no longer held, still "transcribing") wrote "stopped": that heals too.
+                // A failure is swallowed on purpose: the text is saved, so READY still shows, and it can never reach the catch that marks the take failed.
+                val markComplete=pcm.recording!=null && pcm.store!=null && !pcm.temporary
+                if(markComplete)withContext(bookkeeping) {runCatching {pcm.store!!.modifyIf(pcm.recording!!.id) {r->
+                    if(ticket==generation && permit.get())r.copy(status="complete",message=if(r.message==RecordingMessages.TRANSCRIPTION_STOPPED)NO_MESSAGE else r.message) else null}}}
+                // A cancel that arrived during the write ends the take as a cancel does.
+                if(ticket!=generation || !permit.get())return@launch
                 // A one off choice must not change the "Back on X" notice that normal takes compare against.
                 val notice=if(rerunSession)null else FlowNotice.decide(selected.run,selected.steps.firstOrNull()?.let {FlowNotice.nameOf(it)},context.appPrefs())
                 // A private take shows its notice but never writes where audio went. Otherwise a shown notice is remembered by noticeShown.
@@ -480,12 +493,10 @@ class StudioController(
                         it.privateResult->if(it.ephemeral)context.getString(R.string.l10n_fin_a_private_field) else context.getString(R.string.l10n_fin_a_private_session)
                         else->context.getString(R.string.l10n_fin_a_not_saved)},retry=false,cleanupRetry=cleanupNeedsRetry(text.cleanupOutcome),copyPending=it.quickCapture && text.text.isNotBlank())}
                 if(!rerunSession && mutable.value.source!="meeting")runCatching {flavorReviewPrompt().dictationFinished(context,text.text.isNotBlank(),mutable.value.privateResult)}
-                if(pcm.recording!=null && pcm.store!=null && !pcm.temporary) {
-                    pcm.store.modify(pcm.recording.id) {it.copy(status="complete")}
-                    VoiceSyncWorker.schedule(context)
-                }
-                pcm.pcm.fill(0)
-                if(pcm.temporary && pcm.recording!=null)pcm.store?.discardAudio(pcm.recording.id)
+                // The take is finished, marked complete and shown. What follows is bookkeeping: it runs in its own job off the main thread, so this job
+                // still ends at READY (failIfStuck must not see it end later, after a newer step of the same take began). The job is not cancelled with the
+                // session, because it ends with the audio wipe, and a failure in it can never reach the catch below.
+                sessionScope.launch(bookkeeping+kotlinx.coroutines.NonCancellable) {runCatching {finishTakeBookkeeping(markComplete,pcm)}}
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(_:VersionKeepException) {
                 // Nothing was changed, so the recording, its manifest and the note stay exactly as they were.
@@ -504,6 +515,29 @@ class StudioController(
             finally {mine?.close();if(take===mine)take=null}
         }
         failIfStuck(processing,ticket)
+    }
+    /**
+     * The work after READY (the "complete" mark was written before it). It touches only this take's own recording and audio, never the screen state, so an
+     * older take cannot change a newer one. Each step is separate: one that throws does not stop the next, and the audio in memory is always wiped. Failures
+     * are swallowed on purpose: the text was produced and saved, and the app has no per take diagnostics code for this, so nothing (no exception text, no
+     * dictated text) is shown or logged.
+     *
+     * A private take's stored audio is deleted here. If that fails twice, the audio is not lost track of: [audio] still holds the take, so the next
+     * [resetAudio] (a new take, cancel, discard, recover or close) calls [CapturedAudio.dispose], which deletes the whole throwaway recording; and
+     * [PrivateTakeRoots.sweepStale] at the next app start deletes the whole private-voice cache folder. Its AES key lives only in this process, so
+     * until then the leftover is ciphertext nobody can read.
+     */
+    private fun finishTakeBookkeeping(scheduleSync:Boolean,pcm:CapturedAudio) {
+        val record=pcm.recording;val store=pcm.store
+        try {
+            if(scheduleSync)runCatching {VoiceSyncWorker.schedule(context)}
+        } finally {
+            pcm.pcm.fill(0)
+            if(pcm.temporary && record!=null && store!=null) {
+                // One more try for a transient failure; the paths in the note above pick up what still fails.
+                if(runCatching {store.discardAudio(record.id)}.isFailure)runCatching {store.discardAudio(record.id)}
+            }
+        }
     }
     /**
      * What a take with no phone model for its language says: no installed model lists the language, or the phone step's own model does not. Without a

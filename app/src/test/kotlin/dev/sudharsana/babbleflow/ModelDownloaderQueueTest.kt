@@ -105,17 +105,17 @@ class ModelDownloaderQueueTest {
         ModelDownloader.downloadInOrder(app, en, ta); started.clear()
         ModelFixtures.install(app, ModelFixtures.PARAKEET_110M)
         assertTrue(run(en) is DownloadState.Done)
-        waitFor { started.isNotEmpty() }
+        waitFor("Language 2 to start") { started.isNotEmpty() }
         assertEquals(listOf(ta.archive), started); assertNull(ModelDownloader.queued(app))
     }
 
-    private fun waitFor(test: () -> Boolean) { val end = System.nanoTime() + 20_000_000_000L; while (!test() && System.nanoTime() < end) Thread.sleep(10) }
+    private fun waitFor(what: String, test: () -> Boolean) = awaitTrue(what, seen = { "started=$started queued=${ModelDownloader.queued(app)}" }, condition = test)
 
     @Test fun `Language 1 ending in an error drops the queued Language 2`() {
         ModelDownloader.downloadInOrder(app, en, ta); started.clear()
         val bad = listOf(ModelFile("model.onnx", "http://127.0.0.1:1/model.onnx", "0".repeat(64), 10))
         assertTrue(run(en, bad) is DownloadState.Error)
-        waitFor { ModelDownloader.queued(app) == null }
+        waitFor("the queue to be dropped") { ModelDownloader.queued(app) == null }
         assertNull(ModelDownloader.queued(app)); assertEquals(emptyList<String>(), started)
     }
 }
