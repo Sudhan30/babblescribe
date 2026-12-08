@@ -2,7 +2,9 @@
 """Check translated Android string resources against values/strings.xml.
 
 Reports missing or extra keys, placeholder mismatches (%1$s, %2$d, %%), and
-unescaped apostrophes. Exits non-zero when any problem is found.
+unescaped apostrophes. A key marked translatable="false" in values/strings.xml
+is not required in a locale, and a locale that carries it is reported as extra.
+Exits non-zero when any problem is found.
 """
 import re
 import sys
@@ -14,15 +16,24 @@ PLACEHOLDER = re.compile(r"%(?:\d+\$)?[sd]|%%")
 UNESCAPED_APOSTROPHE = re.compile(r"(?<!\\)'")
 
 
-def load_strings(path):
+def load_strings(path, translatable_only=False):
     root = ET.parse(path).getroot()
-    return {node.get("name"): node.text or "" for node in root.findall("string")}
+    return {
+        node.get("name"): node.text or ""
+        for node in root.findall("string")
+        if not (translatable_only and node.get("translatable") == "false")
+    }
 
 
 def main():
-    base = load_strings(RES / "values" / "strings.xml")
+    return check(RES)
+
+
+def check(res):
+    """Print the problems found under a res directory and return the exit code."""
+    base = load_strings(res / "values" / "strings.xml", translatable_only=True)
     problems = []
-    for path in sorted(RES.glob("values-*/strings.xml")):
+    for path in sorted(res.glob("values-*/strings.xml")):
         locale = path.parent.name
         translated = load_strings(path)
         for key in sorted(base.keys() - translated.keys()):
