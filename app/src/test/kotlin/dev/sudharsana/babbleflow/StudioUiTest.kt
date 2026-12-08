@@ -54,7 +54,7 @@ class StudioUiTest {
         val dir=File("../artifacts/screenshots").apply {mkdirs()};File(dir,"$name.png").outputStream().use {bmp.compress(Bitmap.CompressFormat.PNG,100,it)};bmp.recycle()
     }}
     private fun record() {
-        compose.onNodeWithContentDescription("Start recording").performScrollTo().performClick()
+        compose.startRecordingOnScreen(compose.activity,studio)
         compose.onNodeWithContentDescription("Stop and transcribe").performScrollTo().performClick()
         try {
             compose.waitUntilIdling {shadowOf(android.os.Looper.getMainLooper()).idle();studio.state.value.phase==StudioPhase.READY}
@@ -120,6 +120,9 @@ class StudioUiTest {
             runBlocking {history.save(TranscriptEntry(id="ui-note",text="words with audio",recordingId="ui-audio"),history.policy())}
             assertTrue(VoiceRecordingStore.get(compose.activity).exists("ui-audio"))
             compose.setContent {BabbleFlowApp(compose.activity,Routes.HISTORY,history,studio)}
+            // The note names audio on disk, so the list first draws it as "note:ui-note" and the join then re-keys the row to "take:ui-audio". A tap that
+            // lands in between is lost (the row it started on is gone), so tap only once the row stands under its final key.
+            compose.awaitTag("swipe-take:ui-audio")
             compose.onNodeWithTag("transcript-ui-note").performScrollTo().performClick()
             deleteOpenNote()
             compose.waitUntilIdling {runBlocking {history.entries().isEmpty()}}
@@ -206,7 +209,7 @@ class StudioUiTest {
         val c=compose.activity
         showStudio();compose.runOnIdle {LanguagePair.setPair(c,"en","ta")}
         compose.waitUntilIdling {toggleShown()}
-        compose.onNodeWithContentDescription("Start recording").performScrollTo().performClick()
+        compose.startRecordingOnScreen(compose.activity,studio)
         compose.waitUntilIdling {studio.state.value.phase==StudioPhase.RECORDING}
         assertEquals(0,compose.onAllNodesWithTag("lang-flip-notice").fetchSemanticsNodes().size)
         compose.onNodeWithTag("lang-toggle-ta").performClick()
