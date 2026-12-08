@@ -2104,6 +2104,14 @@
     <string name="l10n_set_polish_details">Detalhes</string>
     <string name="l10n_set_model_licences_empty">Nenhum modelo de refinamento está neste telefone. A licença dele aparece aqui depois que você baixar um.</string>
     <string name="l10n_set_licences_libraries">Bibliotecas</string>
+    <string name="l10n_set_licences_doc_of">Licença de %1$s</string>
+    <string name="l10n_set_licences_font_of">Licença da fonte %1$s</string>
+    <string name="l10n_set_licences_notices">Avisos e atribuições</string>
+    <string name="l10n_set_licences_notices_sub">Projetos originais, fontes e modelos de voz</string>
+    <string name="l10n_set_licences_with_speakers">%1$s, rótulos de falantes</string>
+    <string name="l10n_set_licences_with_speech_model">%1$s, modelo de voz</string>
+    <string name="l10n_set_licences_not_affiliated">O BabbleScribe não tem afiliação com ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic ou Google.</string>
+    <string name="l10n_set_licences_unavailable">Texto da licença indisponível.</string>
     <string name="l10n_set_themes_cancel">Cancelar</string>
     <string name="l10n_set_themes_continue">Continuar</string>
     <string name="l10n_set_themes_retry_failed">Tentar de novo as notas com falha</string>
@@ -2281,6 +2289,10 @@
     <string name="l10n_fin_c_bk_server_change">O Google Drive não concluiu a alteração. Nada foi perdido; tente novamente.</string>
     <string name="l10n_fin_c_bk_memory">Memória insuficiente neste telefone. Feche outros apps e tente novamente.</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Seu backup do Google foi redefinido em outro telefone.</string>
+    <string name="l10n_fin_c_bk_notice_title">Backup do BabbleScribe</string>
+    <string name="l10n_fin_c_bk_notice_channel">Backup</string>
+    <string name="l10n_fin_c_bk_notice_quota">Seu armazenamento do Google está cheio, então o BabbleScribe não pode fazer backup.</string>
+    <string name="l10n_fin_c_bk_notice_key_files">Há arquivos inesperados demais onde o BabbleScribe guarda a chave do backup no Google Drive, então o backup parou. Abra as configurações de backup.</string>
     <string name="l10n_fin_c_bk_save_change">Não foi possível salvar a alteração neste telefone. Tente novamente.</string>
     <string name="l10n_fin_c_bk_restore_not_offered">A restauração ainda não está disponível nesta versão.</string>
     <string name="l10n_fin_c_bk_drive_answer">O Google Drive não respondeu como esperado. Tente novamente mais tarde.</string>

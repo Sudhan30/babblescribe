@@ -2104,6 +2104,14 @@
     <string name="l10n_set_polish_details">Подробности</string>
     <string name="l10n_set_model_licences_empty">На этом телефоне нет модели доработки. Её лицензия появится здесь после загрузки.</string>
     <string name="l10n_set_licences_libraries">Библиотеки</string>
+    <string name="l10n_set_licences_doc_of">Лицензия %1$s</string>
+    <string name="l10n_set_licences_font_of">Лицензия шрифта %1$s</string>
+    <string name="l10n_set_licences_notices">Уведомления и указание авторства</string>
+    <string name="l10n_set_licences_notices_sub">Исходные проекты, шрифты и речевые модели</string>
+    <string name="l10n_set_licences_with_speakers">%1$s, метки говорящих</string>
+    <string name="l10n_set_licences_with_speech_model">%1$s, речевая модель</string>
+    <string name="l10n_set_licences_not_affiliated">BabbleScribe не связан с ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic и Google.</string>
+    <string name="l10n_set_licences_unavailable">Текст лицензии недоступен.</string>
     <string name="l10n_set_themes_cancel">Отмена</string>
     <string name="l10n_set_themes_continue">Продолжить</string>
     <string name="l10n_set_themes_retry_failed">Повторить неудавшиеся заметки</string>
@@ -2281,6 +2289,10 @@
     <string name="l10n_fin_c_bk_server_change">Google Drive не завершил изменение. Ничего не потеряно; попробуйте ещё раз.</string>
     <string name="l10n_fin_c_bk_memory">На этом телефоне не хватает памяти. Закройте другие приложения и попробуйте ещё раз.</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Ваша резервная копия Google была сброшена на другом телефоне.</string>
+    <string name="l10n_fin_c_bk_notice_title">Резервная копия BabbleScribe</string>
+    <string name="l10n_fin_c_bk_notice_channel">Резервная копия</string>
+    <string name="l10n_fin_c_bk_notice_quota">Хранилище Google заполнено, поэтому BabbleScribe не может делать резервные копии.</string>
+    <string name="l10n_fin_c_bk_notice_key_files">В Google Drive слишком много неожиданных файлов там, где BabbleScribe хранит ключ резервной копии, поэтому копирование остановлено. Откройте настройки резервной копии.</string>
     <string name="l10n_fin_c_bk_save_change">Не удалось сохранить изменение на этом телефоне. Попробуйте ещё раз.</string>
     <string name="l10n_fin_c_bk_restore_not_offered">Восстановление пока недоступно в этой версии.</string>
     <string name="l10n_fin_c_bk_drive_answer">Google Drive ответил не так, как ожидалось. Попробуйте позже.</string>
