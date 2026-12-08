@@ -61,7 +61,7 @@ Four tests keep screens from looking unfinished. They run in the normal test tas
 * Update `AuditApp.visits()`, including the English text of each tap that opens a row, and `AuditApp.newScreens()`.
 * Delete the entries that no longer match from `layout-audit-allowlist.json` and `touch-target-allowlist.json`.
 * Lower `ALLOWLIST_CEILING` in both `WholeAppLayoutAuditTest` and `TouchTargetSweepTest` to the new entry counts.
-* Run both classes in both flavors. The layout audit has seven variants and the touch target sweep walks the app twice (normal text and the owner's font scale): `./gradlew :app:testOssDebugUnitTest :app:testPlayDebugUnitTest --tests '*WholeAppLayoutAuditTest' --tests '*TouchTargetSweepTest'`.
+* Run both classes in both flavors. The layout audit has seven variants and the touch target sweep walks the app twice (normal text and the owner's font scale): `./gradlew :app:testOssDebugUnitTest --tests '*WholeAppLayoutAuditTest' --tests '*TouchTargetSweepTest' :app:testPlayDebugUnitTest --tests '*WholeAppLayoutAuditTest' --tests '*TouchTargetSweepTest'`. Repeat the filters after each task: Gradle applies `--tests` only to the task just before it.
 
 **Font scale in tests.** A pop-up (a dialog or a bottom sheet) is its own window and does not see a font scale faked with `LocalDensity`. Set a real one with `@Config(fontScale = 1.15f)`.
 
