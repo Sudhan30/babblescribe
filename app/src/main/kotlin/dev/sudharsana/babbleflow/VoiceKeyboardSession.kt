@@ -66,6 +66,8 @@ internal class VoiceKeyboardSession(
     private var ephemeral = false
     private var ownSession: String? = null
     private var notice: LocalNotice? = null
+    /** True from the moment the panel is hidden until it is shown again. Starts true: no panel has been shown yet. */
+    private var panelHidden = true
     private var cancelArmed = false
     private var stalled = false
     private var delivered = ""
@@ -129,15 +131,22 @@ internal class VoiceKeyboardSession(
         refresh()
     }
 
-    /** The panel is about to be visible. */
+    /**
+     * The panel is about to be visible. The system also calls this after a restart of the same field while the panel never left the
+     * screen (apps such as chat and web views restart input often). That must not wipe a failure the person has not acted on, so a
+     * sticky error is cleared only when the panel really was hidden since. A new field clears it in [onStartInput].
+     */
     fun onPanelShown() {
+        val wasHidden = panelHidden
+        panelHidden = false
         dropUndo()
-        clearNotice()
+        if (wasHidden || notice?.sticky() != true) clearNotice()
         refresh()
     }
 
     /** The panel was hidden or the input view finished. Recording never continues unseen. */
     fun onPanelHidden() {
+        panelHidden = true
         dropUndo()
         gesture.reset()
         if (own() && controller.state.value.phase == StudioPhase.RECORDING) stopOrCancel()

@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -583,10 +584,62 @@ class VoiceKeyboardSessionTest {
         assertFalse(session.ui.value.audioKept)
     }
 
-    @Test fun `an error clears when the panel is shown again`() = runTest(dispatcher) {
-        failedTake()
+    @Test fun `an error clears when the panel was hidden and is shown again`() = runTest(dispatcher) {
+        host.kept = true
+        failedTake(); runCurrent()
+        assertTrue(session.ui.value.audioKept)
+        session.onPanelHidden()
+        assertEquals(PillKind.ERROR, session.ui.value.icon) // hiding alone keeps it for the next look
         session.onPanelShown()
         assertNotEquals(PillKind.ERROR, session.ui.value.icon)
+        assertFalse(session.ui.value.audioKept)
+        assertNull(session.ui.value.openApp)
+    }
+
+    /** What the system does on a device when an app restarts input in the field the panel is already showing for. */
+    @Test fun `a restart of the same field while the panel stays visible keeps the error`() = runTest(dispatcher) {
+        host.kept = true
+        failedTake(); runCurrent()
+        val shown = session.ui.value.literal
+        session.onStartInput(info(), true)
+        session.onPanelShown() // onStartInputView(restarting = true) follows onStartInput on a device
+        assertEquals(PillKind.ERROR, session.ui.value.icon)
+        assertEquals(shown, session.ui.value.literal)
+        assertTrue(session.ui.value.audioKept)
+        assertEquals("studio", session.ui.value.openApp)
+        // Again, and after the old display time: still there, until the person acts.
+        session.onStartInput(info(), true); session.onPanelShown()
+        advanceTimeBy(10_000); runCurrent()
+        assertEquals(PillKind.ERROR, session.ui.value.icon)
+        session.keyPressed()
+        assertNotEquals(PillKind.ERROR, session.ui.value.icon)
+    }
+
+    @Test fun `a restart after the panel was hidden clears the error on the next show`() = runTest(dispatcher) {
+        failedTake()
+        session.onPanelHidden()
+        session.onStartInput(info(), true)
+        session.onPanelShown()
+        assertNotEquals(PillKind.ERROR, session.ui.value.icon)
+    }
+
+    @Test fun `a new target field clears the error even when the panel never left`() = runTest(dispatcher) {
+        failedTake()
+        session.onStartInput(info(field = 9), true) // another field in the same window
+        session.onPanelShown()
+        assertNotEquals(PillKind.ERROR, session.ui.value.icon)
+        failedTake(info(pkg = "com.example.other"))
+        session.onStartInput(info(), false) // another app's field
+        session.onPanelShown()
+        assertNotEquals(PillKind.ERROR, session.ui.value.icon)
+    }
+
+    @Test fun `showing the panel still clears a notice that is not an error`() = runTest(dispatcher) {
+        focus(); host.before = "Hi"
+        fullTake()
+        assertEquals(StatusId.INSERTED, session.ui.value.status)
+        session.onStartInput(info(), true); session.onPanelShown()
+        assertNotEquals(StatusId.INSERTED, session.ui.value.status)
     }
 
     @Test fun `an error clears for a new field but not for a restart in the same field`() = runTest(dispatcher) {
@@ -650,11 +703,40 @@ class VoiceKeyboardSessionTest {
         assertEquals(PillKind.ERROR, session.ui.value.icon)
     }
 
+    /** A session whose kept lookup runs on its own scheduler, so the test decides when the answer arrives. */
+    private fun lateIoSession(ioScheduler: TestCoroutineScheduler) {
+        scope.cancel(); scope = CoroutineScope(dispatcher)
+        session = VoiceKeyboardSession(controller, host, scope, { now }, { owned = it }, io = StandardTestDispatcher(ioScheduler))
+        session.begin()
+    }
+
     @Test fun `a late kept answer never lands on a newer notice`() = runTest(dispatcher) {
         host.kept = true
-        failedTake()
-        session.keyPressed(); runCurrent()
+        val ioScheduler = TestCoroutineScheduler()
+        lateIoSession(ioScheduler)
+        failedTake(); runCurrent()
+        // The read has not run: the error shows without the kept line.
+        assertTrue(host.keptAsked.isEmpty())
         assertFalse(session.ui.value.audioKept)
+        // The person acts before the answer comes back.
+        session.keyPressed(); runCurrent()
+        assertNotEquals(PillKind.ERROR, session.ui.value.icon)
+        // Now the read finishes, late.
+        ioScheduler.runCurrent(); runCurrent()
+        assertFalse(session.ui.value.audioKept)
+        assertNotEquals(PillKind.ERROR, session.ui.value.icon)
+        assertNull(session.ui.value.openApp)
+    }
+
+    @Test fun `a kept answer that arrives in time lands on its own error`() = runTest(dispatcher) {
+        host.kept = true
+        val ioScheduler = TestCoroutineScheduler()
+        lateIoSession(ioScheduler)
+        failedTake(); runCurrent()
+        assertFalse(session.ui.value.audioKept)
+        ioScheduler.runCurrent(); runCurrent()
+        assertEquals(listOf(controller.state.value.sessionId), host.keptAsked)
+        assertTrue(session.ui.value.audioKept)
     }
 
     @Test fun `the voice keyboard never touches the clipboard`() = runTest(dispatcher) {
