@@ -117,4 +117,50 @@ class SpeakerFlowScreenTest {
         compose.setContent { SpeakerFlowScreen(c, 0) {} }
         compose.onNodeWithTag("speaker-open-models").assertDoesNotExist()
     }
+
+    // Deepgram can label speakers on paper but this build has no engine for it, so it is not offered; a step saved earlier is left alone.
+
+    private val deepgram = ProviderProfile("dg", "Deepgram", "speech", "deepgram", "https://api.deepgram.com/v1", "nova-3")
+    private fun seedWithDeepgram(flow: SpeakerFlow) {
+        c.appPrefs().edit().putString(Connections.KEY, Connection.encode(listOf(eleven.toConnection(), deepgram.toConnection()))).commit()
+        SpeakerFlows.save(c, flow)
+    }
+
+    @Test fun `a saved Deepgram connection is not offered as a waiting row`() {
+        seedWithDeepgram(SpeakerFlow(1, listOf(phoneSpeakerStep())))
+        compose.setContent { SpeakerFlowScreen(c, 0) {} }
+        compose.onNodeWithText("ElevenLabs").assertExists()
+        compose.onNodeWithText("Deepgram").assertDoesNotExist()
+    }
+
+    @Test fun `the add sheet lists the working service and not Deepgram`() {
+        seedWithDeepgram(SpeakerFlow(1, listOf(phoneSpeakerStep())))
+        compose.setContent { AddSpeakerStep(c, {}, {}) }
+        compose.onNodeWithText("ElevenLabs").assertExists()
+        compose.onNodeWithText("Deepgram").assertDoesNotExist()
+        compose.onNodeWithText("New connection…").performClick()
+        compose.onNodeWithText("ElevenLabs").assertExists()
+        compose.onNodeWithText("Deepgram").assertDoesNotExist()
+    }
+
+    @Test fun `with only a Deepgram connection saved the preset list still offers ElevenLabs and not Deepgram`() {
+        c.appPrefs().edit().putString(Connections.KEY, Connection.encode(listOf(deepgram.toConnection()))).commit()
+        compose.setContent { AddSpeakerStep(c, {}, {}) }
+        compose.onNodeWithText("ElevenLabs").assertExists()
+        compose.onNodeWithText("Deepgram").assertDoesNotExist()
+    }
+
+    @Test fun `a Deepgram speaker step saved earlier still reads Not available yet and can be removed`() {
+        FakeAndroidKeyStore.install()
+        try {
+            SecureKeyStorage.saveProfileApiKey(c, "dg", "k")
+            seedWithDeepgram(SpeakerFlow(1, listOf(phoneSpeakerStep(), FlowStep("dg", addedAt = 3, id = "k-dg", model = "nova-3"))))
+            compose.setContent { SpeakerFlowScreen(c, 0) {} }
+            compose.onNodeWithText("Deepgram").assertExists()
+            compose.onNodeWithText("Not available yet").assertExists()
+            compose.onNodeWithContentDescription("More for Deepgram").performScrollTo().performClick()
+            compose.onNodeWithText("Remove").performClick()
+            assertEquals(listOf(PHONE_TARGET), targets())
+        } finally { FakeAndroidKeyStore.remove() }
+    }
 }
