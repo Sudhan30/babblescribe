@@ -68,7 +68,7 @@ scripts/render_review.sh --family settings     # only the Settings screens
 scripts/render_review.sh --configs "normalLight ownerFontScale" --no-before
 ```
 
-The output is under `artifacts/review/` (`before/`, `after/` and `index.md`) and is never committed. A pop-up is drawn over its screen, and the clock is fixed, so two runs of the same code give the same pictures. These are Robolectric renders, not phone evidence.
+The output is under `artifacts/review/` (`before/`, `after/` and `index.md`) and is never committed. A pop-up is drawn over its screen, and the clock is fixed, so two runs of the same code give the same pictures. Every run draws again, even a second run in the same checkout, and the script stops with a message when a config gives no picture. These are Robolectric renders, not phone evidence.
 
 **Only the owner review set is committed.** When a screen family is ready for the owner to sign off, copy the pictures you want them to see from `artifacts/review/after/` into `docs/screenshots/finished-look/<family>/` (`settings`, `note`, `home`, `flows-firstrun-insights`), and nothing else from the render.
 
