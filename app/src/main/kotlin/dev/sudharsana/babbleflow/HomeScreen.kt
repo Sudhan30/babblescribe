@@ -45,6 +45,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -109,7 +111,12 @@ internal data class HomeUiState(
     /** The heading resource for the setup step, or null when Home follows the recorder or is ready. */
     @get:StringRes val headlineRes: Int? get() = step?.headlineRes
 
-    fun headline(c: Context): String = when {
+    fun headline(c: Context): String = headlineFor(c, studio)
+
+    /** What a screen reader says for [headline]: the phase without a step counter, so a long take is not read out step by step. */
+    fun announcement(c: Context): String = headlineFor(c, studio.copy(chunk = 0, section = 0))
+
+    private fun headlineFor(c: Context, studio: StudioState): String = when {
         step != null -> c.getString(step.headlineRes)
         studio.phase == StudioPhase.RECORDING || studio.phase == StudioPhase.PROCESSING -> studioHeadline(c, studio, true)
         else -> c.getString(R.string.home_head_ready)
@@ -266,10 +273,12 @@ internal fun homeState(
         ) {
             val context = localizedContext()
             val current = ui.headline(context)
-            Crossfade(current, animationSpec = tween(180), label = "recording-headline") { headline ->
-                // Only the line that is arriving speaks. The one fading out keeps its text but not the live region, so a screen reader never reads the old line.
-                val announce = if (headline == current) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
-                Text(headline, announce.testTag("home-headline"), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            // One node that stays put and changes in place, so the reader sees a change to a live region (a new Text per line would not raise one).
+            // The fading lines are hidden from the reader; it hears the phase, never the step counter.
+            Box(Modifier.testTag("home-headline").semantics { liveRegion = LiveRegionMode.Polite; contentDescription = ui.announcement(context) }) {
+                Crossfade(current, animationSpec = tween(180), label = "recording-headline") { headline ->
+                    Text(headline, Modifier.semantics { hideFromAccessibility() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s4),

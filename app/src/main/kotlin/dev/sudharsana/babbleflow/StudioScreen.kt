@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -92,6 +93,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -132,6 +134,9 @@ internal fun studioHeadline(c: Context, state: StudioState, microphone: Boolean)
     StudioPhase.READY -> R.string.studio_head_ready
     StudioPhase.ERROR -> R.string.studio_head_error
 })
+
+/** What a screen reader says for [studioHeadline]: the phase without a step counter. */
+internal fun studioAnnouncement(c: Context, state: StudioState, microphone: Boolean): String = studioHeadline(c, state.copy(chunk = 0, section = 0), microphone)
 
 private fun resultLabel(c: Context, outcome: String): String = c.getString(when (outcome) {
     "cleaned" -> R.string.l10n_dr_st_polished_text
@@ -216,12 +221,12 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     NotesPage(lifts = true) {
       RecorderPanes(landscape, left = {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-            Text(
-                studioHeadline(localizedContext(), state, microphone), style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                // Starting, pausing or failing changes this line; a screen reader says so without a second look at the screen.
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("studio-headline"),
-            )
+            val headlineContext = localizedContext()
+            // Starting, pausing or failing changes this line; a screen reader says so without a second look at the screen.
+            // The reader hears the phase, never the step counter, so a long take is not read out step by step.
+            Box(Modifier.testTag("studio-headline").semantics { liveRegion = LiveRegionMode.Polite; contentDescription = studioAnnouncement(headlineContext, state, microphone) }) {
+                Text(studioHeadline(headlineContext, state, microphone), Modifier.semantics { hideFromAccessibility() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+            }
             StatusLine(listOf(StatusSegment(model.substringBefore(" ("), { navigate(if (local) "models" else "providers") })))
         }
 
