@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -293,7 +294,7 @@ private val PanelCorner = 28.dp
 
 /** Language chip on the left, the status live region in the middle and the privacy slot on the right. */
 @Composable private fun TopRow(ui: PanelUi, actions: PanelActions, preview: SpeechPreview?, orb: MicOrbState) {
-    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // The toggle replaces the chip while the language pair is on; it has its own row below.
         if (preview != null && ui.toggle == null) LanguageChip(preview)
         StatusText(ui, actions, orb, Modifier.weight(1f))
@@ -333,7 +334,7 @@ private val PanelCorner = 28.dp
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         if (ui.showDiscard) {
             Box(
-                Modifier.size(40.dp).clip(CircleShape)
+                Modifier.size(48.dp).clip(CircleShape)
                     .combinedClickableSafe(stringResource(R.string.vk_cd_discard), actions.discard).testTag("vk-discard"),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.Close, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -349,7 +350,8 @@ private val PanelCorner = 28.dp
             shown,
             Modifier.padding(horizontal = 8.dp).weight(1f, fill = false)
                 .semantics { liveRegion = LiveRegionMode.Polite }
-                .let { if (working) it.combinedClickableSafe(null, actions.statusTap) else it }
+                // While working the words are a button (a tap arms the cancel), so the target is 48dp tall; the words stay centred in it, where they already sat.
+                .let { if (working) it.combinedClickableSafe(null, actions.statusTap).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically) else it }
                 .testTag("vk-status"),
             style = MaterialTheme.typography.bodyMedium,
             color = if (orb == MicOrbState.ERROR) BabbleScribe.colors.recording else MaterialTheme.colorScheme.onSurface,
