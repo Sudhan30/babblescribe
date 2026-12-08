@@ -78,6 +78,9 @@ internal class RoutedMeetingSpeech(
     /** Gives the phone model back. Safe to call any number of times and from any exit path; a later part opens it again. */
     override fun close() = synchronized(held) { closeHeld() }
 
+    /** Waits for the model of any ended pass that was still loading when it was closed, so the speaker model never loads next to it. */
+    override suspend fun awaitReleased() = PhoneEngine.Session.awaitClosedModels()
+
     /** The eligible steps a part of [subset] may use, in flow order, as the line under the chips names them. */
     fun eligibleFor(subset: Subset): List<First> = eligible.filter { PassModeChoice.allows(subset, infos.getValue(it)) }.map { First(it, it.engine.caps.network) }
 

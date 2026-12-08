@@ -1,6 +1,11 @@
 package dev.sudharsana.babbleflow
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +39,8 @@ class PhoneEngineSessionTest {
         val session = PhoneEngine.Session("model-x", "en", key, 2, wake, { null })
         assertEquals(1, wake.acquires); assertEquals(0, wake.releases)
         session.close(); session.close()
+        // The lock goes back with the model, which here means once the load (that finds nothing) has ended on the shared load thread.
+        runBlocking { withTimeout(WAIT_MILLIS) { session.recognizer.awaitReleased() } }
         assertEquals("closing twice gives it back once", 1, wake.releases); assertTrue(session.isClosed)
     }
 
@@ -51,6 +58,7 @@ class PhoneEngineSessionTest {
         val broken = object : WakeLockPort { override fun acquire() { wake.acquire() }; override fun release() { wake.release() } }
         val session = PhoneEngine.Session("model-x", "en", key, 2, broken, { null }, holder)
         session.close()
+        runBlocking { withTimeout(WAIT_MILLIS) { holder.awaitReleased() } }
         assertEquals(wake.acquires, wake.releases)
     }
 
@@ -89,6 +97,68 @@ class PhoneEngineSessionTest {
         val tagged = PhoneEngine.openSession(app, "model-x", "en", PartialWakeLock(app, PartialWakeLock.MEETING_MODEL_TAG)) { _, _ -> null }!!
         val lock = ShadowPowerManager.getLatestWakeLock()!!
         assertEquals(PartialWakeLock.MEETING_MODEL_TAG, shadowOf(lock).tag); assertTrue(lock.isHeld)
-        tagged.close(); assertFalse("closed with the session", lock.isHeld)
+        tagged.close()
+        runBlocking { withTimeout(WAIT_MILLIS) { tagged.recognizer.awaitReleased() } }   // the load finds nothing; the lock goes back with it
+        assertFalse("closed with the session", lock.isHeld)
+    }
+
+    /** A loader that parks on [release] once it has started, so a test can close the session while the model is still loading. */
+    private class SlowLoad {
+        val started = CountDownLatch(1); val release = CountDownLatch(1); val freed = AtomicInteger()
+        val load: () -> AutoCloseable? = { started.countDown(); release.await(); AutoCloseable { freed.incrementAndGet() } }
+    }
+
+    @Test fun `a close while the model is loading returns at once and keeps the lock until the late model is freed`() = runBlocking {
+        val slow = SlowLoad(); val wake = FakeWake()
+        val session = PhoneEngine.Session("model-x", "en", key, 2, wake, slow.load)
+        try {
+            assertTrue("the load is running", slow.started.await(20, TimeUnit.SECONDS))
+            session.close()   // does not wait for the load
+            assertEquals("the lock stays while a model can still be in memory", 0, wake.releases)
+            assertTrue(PhoneEngine.Session.anyLate())
+        } finally { slow.release.countDown() }
+        withTimeout(WAIT_MILLIS) { session.recognizer.awaitReleased() }
+        assertEquals("the late model was closed by its own load", 1, slow.freed.get())
+        assertEquals("the lock goes back once the model is freed", 1, wake.releases)
+        assertFalse(PhoneEngine.Session.anyLate())
+    }
+
+    @Test fun `waiting for closed models ends only when the late model is freed, and a cancel ends the wait at once`() = runBlocking {
+        val slow = SlowLoad()
+        val session = PhoneEngine.Session("model-x", "en", key, 2, FakeWake(), slow.load)
+        try {
+            assertTrue(slow.started.await(20, TimeUnit.SECONDS))
+            session.close()
+            // Unconfined: the wait runs to its first suspension before async returns, so isCompleted is read after the wait has started, never before.
+            val waiting = async(Dispatchers.Unconfined) { PhoneEngine.Session.awaitClosedModels(60_000) }
+            assertFalse("still waiting while the model loads", waiting.isCompleted)
+            val cancelled = async(Dispatchers.Unconfined) { PhoneEngine.Session.awaitClosedModels(60_000) }
+            cancelled.cancel(); assertTrue("a cancelled wait ends at once", cancelled.isCancelled)
+            assertEquals("the model was not freed by a cancelled wait", 0, slow.freed.get())
+            slow.release.countDown()
+            withTimeout(WAIT_MILLIS) { waiting.await() }
+            assertEquals("the wait ended after the late model was closed", 1, slow.freed.get())
+        } finally { slow.release.countDown() }
+    }
+
+    @Test fun `waiting for closed models gives up after its time limit`() = runBlocking {
+        val slow = SlowLoad()
+        val session = PhoneEngine.Session("model-x", "en", key, 2, FakeWake(), slow.load)
+        try {
+            assertTrue(slow.started.await(20, TimeUnit.SECONDS))
+            session.close()
+            val start = System.nanoTime()
+            PhoneEngine.Session.awaitClosedModels(50)
+            assertEquals("it returned with the model still loading", 0, slow.freed.get())
+            assertTrue((System.nanoTime() - start) < 20_000_000_000L)
+        } finally { slow.release.countDown() }
+        withTimeout(WAIT_MILLIS) { session.recognizer.awaitReleased() }
+    }
+
+    @Test fun `waiting for closed models returns at once when none is late`() = runBlocking {
+        val session = PhoneEngine.Session("model-x", "en", key, 2, FakeWake(), { AutoCloseable {} })
+        session.recognizer.get(key); session.close()
+        PhoneEngine.Session.awaitClosedModels(60_000)
+        assertFalse(PhoneEngine.Session.anyLate())
     }
 }

@@ -21,7 +21,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.shadows.ShadowSystemClock
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
 
@@ -46,6 +49,32 @@ private class WakeTurns : SpeakerEngine {
         SpeakerOutcome.Turns(listOf(SpeakerTurn("s0", 0, 15_000), SpeakerTurn("s1", 15_000, 30_000)), 2)
 }
 
+/**
+ * A phone model whose first load parks on [release] after it has started, so a test can end a pass while the model is still loading.
+ * [inMemory] counts models that are loaded and not yet closed; [opened] counts the sessions a pass opened.
+ */
+private class LateModel {
+    val started = CountDownLatch(1); val release = CountDownLatch(1)
+    val loads = AtomicInteger(); val opened = AtomicInteger(); val own = AtomicInteger(); val inMemory = AtomicInteger()
+    private val transcriber = object : SpeechTranscriber {
+        override fun close() { inMemory.decrementAndGet() }
+        override fun transcribeDetailed(samples: FloatArray, sampleRate: Int, wantTimes: Boolean, language: String, cancelled: () -> Boolean) =
+            LocalTranscriber.Recognition("hello there", "en", listOf("\u2581hello", "\u2581there"), floatArrayOf(1.5f, 2.0f), floatArrayOf(0.4f, 0.4f))
+    }
+    /** What the session's loader does: the first load parks until released. */
+    fun load(): AutoCloseable { if (loads.incrementAndGet() == 1) { started.countDown(); release.await() }; inMemory.incrementAndGet(); return transcriber }
+}
+
+/** A speaker step that notes when it starts, the model state it found, and the wake lock the pass held at that moment. */
+private class NotingTurns(private val model: LateModel, private val onLabel: () -> Unit = {}) : SpeakerEngine {
+    override val caps = SpeakerCaps(EngineNetwork.NONE, 28_800, null, allInOne = false)
+    @Volatile var started = false; @Volatile var inMemoryAtStart = -1; @Volatile var lateAtStart = true
+    override suspend fun label(audio: MeetingAudio, speakers: Int?, deadline: StepDeadline): SpeakerOutcome {
+        inMemoryAtStart = model.inMemory.get(); lateAtStart = PhoneEngine.Session.anyLate(); started = true; onLabel()
+        return SpeakerOutcome.Turns(listOf(SpeakerTurn("s0", 0, 15_000), SpeakerTurn("s1", 15_000, 30_000)), 2)
+    }
+}
+
 /** Holds every step of the service job until the test runs it, so the test decides what happens before and after each step. */
 private class WakeDispatcher : CoroutineDispatcher() {
     private val queue = LinkedBlockingQueue<Runnable>()
@@ -55,7 +84,13 @@ private class WakeDispatcher : CoroutineDispatcher() {
         while (!done()) {
             val step = queue.poll(20_000, TimeUnit.MILLISECONDS)
             if (step == null) { fail("$what did not happen within 20 s"); return }
-            step.run()
+            // Each step runs on its own thread and is waited for with a limit, so a pass that blocks where it must not (a cancel that waits for a model load)
+            // fails the test in 20 s instead of hanging it.
+            val failure = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+            val worker = Thread { try { step.run() } catch (t: Throwable) { failure.set(t) } }.apply { isDaemon = true; start() }
+            worker.join(20_000)
+            if (worker.isAlive) { fail("$what: a step of the job was still running after 20 s (it blocked)"); return }
+            failure.get()?.let { throw it }
         }
     }
 }
@@ -85,7 +120,10 @@ class MeetingPassWakeLockTest {
         dispatcher = WakeDispatcher(); MeetingPassService.dispatcherForTest = dispatcher
     }
 
+    private val model = LateModel()
+
     @After fun tearDown() {
+        model.release.countDown()   // never leave the shared load thread parked, whatever the test did
         try {
             jobs.forEach { it.cancel() }
             jobs.forEach { j -> if (!j.isCompleted) dispatcher.runUntil("the service job ending") { j.isCompleted } }
@@ -208,5 +246,75 @@ class MeetingPassWakeLockTest {
         assertEquals("the first pass's lock was given back before the second began", listOf(false), snaps[1].earlierHeld)
         assertEquals(2, meetings.listPasses("m1", 0).size)
         assertFalse(snaps[0].lock.isHeld); assertFalse(snaps[1].lock.isHeld)
+    }
+
+    // ---- a cancel while the phone model is still loading ----
+
+    /** The real production speech flow over a fake phone model whose load parks on [LateModel.release]; the opener is the one the capture uses (the meeting tag and cap). */
+    private fun realSpeech(): RoutedMeetingSpeech {
+        val engine = PhoneEngine(app, "phone-model", { 1 }) { _, _, _ -> model.own.incrementAndGet(); null }
+        val route = StudioRoute(false, "phone-model", "p", steps = listOf(routeStep("This phone", engine, phone = true, model = "phone-model")), run = FlowRun(), cloudAllowed = true, languages = setOf("en"))
+        return RoutedMeetingSpeech(route) { m, l ->
+            model.opened.incrementAndGet()
+            PhoneEngine.openSession(app, m, l, PartialWakeLock(app, PartialWakeLock.MEETING_MODEL_TAG, PartialWakeLock.MEETING_TIMEOUT_MS)) { _, _ -> model.load() }
+        }
+    }
+
+    private fun depsWith(speech: MeetingSpeech, speaker: SpeakerEngine) = PassDeps(
+        recordings, meetings, RepositoryNotes(TranscriptRepository.get(app)),
+        { listOf(SpeakerRouteStep(FlowStep(PHONE_TARGET, true, addedAt = 0, id = "phone-speakers", model = SPEAKER_PACK_MODEL_ID), "This phone", SPEAKER_PACK_MODEL_ID, speaker)) },
+        { SpeakerRoute({ true }, { true }, { false }, { true }) }, { speech }, { 0L },
+        hasSpeech = { true }, peak = { 1000 }, abandoned = { MeetingPassRuntime.abandonedForTest() },
+    )
+
+    @Test fun `a cancel while the model loads ends the pass at once, and the next speaker step waits until the late model is freed`() {
+        // Pass one: the speaker step runs, then the first speech part opens the model and waits for its load, which parks.
+        var passLock: PowerManager.WakeLock? = null
+        val firstSpeaker = NotingTurns(model) { passLock = held() }
+        MeetingPassRuntime.depsFactory = { depsWith(realSpeech(), firstSpeaker) }
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {}))
+        val first = Robolectric.buildService(MeetingPassService::class.java).create()
+        first.get().onStartCommand(Intent(app, MeetingPassService::class.java), 0, 1)
+        jobs += MeetingPassRuntime.jobForTest()!!
+        dispatcher.runUntil("the pass waiting for its model to load") { model.opened.get() == 1 && model.started.await(20, TimeUnit.SECONDS) }
+        val pass = passLock!!; val modelLock = held()
+        assertEquals("babblescribe:meeting-pass", shadowOf(pass).tag); assertEquals(PartialWakeLock.MEETING_MODEL_TAG, shadowOf(modelLock).tag)
+        assertTrue(pass.isHeld); assertTrue(modelLock.isHeld)
+
+        // The user cancels. The load has not finished (the latch is still closed), and the pass is over anyway.
+        MeetingPassRuntime.cancel()
+        dispatcher.runUntil("the cancelled pass ending without waiting for the load") { jobs.last().isCompleted }
+        assertEquals("the model load is still parked", 1L, model.release.count)
+        assertFalse("the screen shows the pass as stopped", MeetingPassRuntime.state.value.running)
+        assertFalse("the pass's wake lock is released at once", pass.isHeld)
+        assertTrue("the model's lock stays while a model can still be in memory", modelLock.isHeld)
+        assertTrue(PhoneEngine.Session.anyLate())
+
+        // Pass two starts right away. Its speaker step must not start while the late model can still be in memory.
+        var reachedWait = false
+        val secondSpeaker = NotingTurns(model)
+        MeetingPassRuntime.depsFactory = {
+            val real = realSpeech()
+            depsWith(object : MeetingSpeech by real { override suspend fun awaitReleased() { reachedWait = true; real.awaitReleased() } }, secondSpeaker)
+        }
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {}))
+        val second = Robolectric.buildService(MeetingPassService::class.java).create()
+        second.get().onStartCommand(Intent(app, MeetingPassService::class.java), 0, 2)
+        jobs += MeetingPassRuntime.jobForTest()!!
+        dispatcher.runUntil("the second pass reaching its wait for the late model") { reachedWait }
+        assertFalse("the speaker step has not started: the late model is still loading", secondSpeaker.started)
+        assertEquals("the second pass opened no model yet", 1, model.opened.get())
+
+        // The load ends: the late model is closed by its own load, the lock goes back, and only then does the speaker step start.
+        model.release.countDown()
+        dispatcher.runUntil("the second speaker step") { secondSpeaker.started }
+        assertEquals("no speech model was in memory when the speaker step started", 0, secondSpeaker.inMemoryAtStart)
+        assertFalse("and none was loading", secondSpeaker.lateAtStart)
+        awaitTrue("the late model's lock given back", seen = { "held=${modelLock.isHeld} inMemory=${model.inMemory.get()}" }) { !modelLock.isHeld }
+        dispatcher.runUntil("the second pass ending") { jobs.last().isCompleted }
+        assertTrue("the second pass finished with a note", MeetingPassRuntime.state.value.result is PassResult.Saved)
+        assertEquals("no part loaded a model of its own", 0, model.own.get())
+        assertEquals("nothing is left in memory", 0, model.inMemory.get())
+        assertFalse(PhoneEngine.Session.anyLate())
     }
 }

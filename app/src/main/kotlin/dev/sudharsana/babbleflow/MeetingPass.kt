@@ -87,6 +87,11 @@ internal interface MeetingSpeech {
      * step starts, so the speaker model and the speech model are never loaded together. Safe to call any number of times; a later part loads again.
      */
     fun close() {}
+    /**
+     * Returns when no speech model of an ended pass is still loading or closing (a Cancel that landed during a model load leaves the load to finish on
+     * its own). Called after [close] and before the speaker step, so the speaker model never loads next to a speech model. Bounded, and cancellable.
+     */
+    suspend fun awaitReleased() {}
 }
 
 /** The note side of a pass: reading and saving the note and listing its versions. The real one wraps [TranscriptRepository]. */
@@ -274,6 +279,8 @@ internal class MeetingPassRunner(private val d: PassDeps) {
         progress(PassProgress(PassStage.SPEAKERS, step = steps.firstOrNull()?.name.orEmpty()))
         // The speech model is let go before the speaker model loads (6 GB phones): the two are never in memory together.
         closeSpeech(speech)
+        // A speech model of a pass that was cancelled while it loaded may still be loading or closing: wait for it (a Cancel still ends this at once).
+        speech.awaitReleased()
         val startedAt = d.now()
         val found = d.speakerExecutor.execute(d.speakerRoute(), steps, audio, count) { markBilled(noteId, epoch) }
         val tookMs = (d.now() - startedAt).coerceAtLeast(0)

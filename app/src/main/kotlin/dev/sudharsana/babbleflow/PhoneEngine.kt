@@ -71,9 +71,36 @@ class PhoneEngine(
 
         val isClosed: Boolean get() = closed.get()
 
+        /**
+         * Ends the session. The model closes before this returns when it is loaded. When its load is still running (a cancel that landed during the load)
+         * this does not wait for it: the load closes its own result when it ends. The wake lock is then kept until that has happened, so the CPU stays
+         * awake for as long as a model can be in memory, and [awaitClosedModels] lets the next speaker step wait for it.
+         */
         override fun close() {
             if (!closed.compareAndSet(false, true)) return
-            try { recognizer.closeNow() } finally { wake.release() }
+            try { recognizer.closeNow() } finally {
+                if (!recognizer.isReleased) { late.add(recognizer); recognizer.onReleased { late.remove(recognizer) } }
+                recognizer.onReleased { wake.release() }
+            }
+        }
+
+        companion object {
+            /** Holders of closed sessions whose model is still loading or closing. */
+            private val late: MutableSet<TakeRecognizer> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+            /** The longest the next speaker step waits for a model of an ended pass. A native load takes seconds; this is a guard against a load that never ends. */
+            internal const val LATE_WAIT_MS = 120_000L
+
+            /** True while a closed session's model is still loading or being closed. */
+            internal fun anyLate(): Boolean = late.isNotEmpty()
+
+            /**
+             * Returns when every model of a closed session is out of memory, or after [timeoutMs]. Cancellable, so a Cancel is answered at once. Call it
+             * before a model of another kind loads, so the speaker model and a speech model of an ended pass are never in memory together.
+             */
+            internal suspend fun awaitClosedModels(timeoutMs: Long = LATE_WAIT_MS) {
+                kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { late.toList().forEach { it.awaitReleased() } }
+            }
         }
     }
 
