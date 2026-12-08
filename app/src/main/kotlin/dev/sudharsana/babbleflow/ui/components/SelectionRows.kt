@@ -24,7 +24,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
  * with its label and state: the box itself gets no click handler of its own. Pass a test tag or other modifiers in [modifier].
  * [labelGap] is the space between the box and the label; [textStyle] is the label's type role.
  */
-@Composable fun CheckboxRow(
+@Composable internal fun CheckboxRow(
     label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
@@ -48,7 +48,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
  * One radio button and its label as ONE control, the same way as [CheckboxRow]: the whole row is selectable with the radio button
  * role and the selected state, and the button itself gets no click handler.
  */
-@Composable fun RadioRow(
+@Composable internal fun RadioRow(
     label: String,
     selected: Boolean,
     onSelect: () -> Unit,
