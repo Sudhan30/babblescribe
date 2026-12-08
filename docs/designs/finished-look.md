@@ -289,7 +289,7 @@ All Tier 0 to 2 items this design overlapped have landed and are prerequisites, 
 *   **Security and privacy**: no change to what is stored or sent. Sheets add new ways to close a pop-up (swipe, scrim, predictive back), so every sheet is covered by the dismissal contract test. The Transcribe again send step and the note tools state lift get an independent security review. The accessibility disclosure is not touched (AGENTS.md invariant 7). `PRIVACY.md` stays literally true; if a sentence about where a control lives changes ("on Home", "in Settings"), it is edited and `docs/privacy.html` regenerated in the same PR.
 *   **Performance**: the shared `Waveform` runs a 20 Hz loop; the bottom bar uses it only while recording, and tests must still reach idle. No new dependency.
 *   **Rollout and rollback**: there are no runtime flags. Each milestone ships in a normal release; rollback is a revert plus a new version, because users cannot install a lower `versionCode`. The opt in style parameters let a single screen family be reverted without touching the others until Part 5.
-*   **Throughput**: CI is one runner at about 23 minutes per PR. PRs are kept to one screen family, and the new audit configurations run only on touched routes, so the suite does not grow past its timeout.
+*   **Throughput**: CI runs the Android jobs in parallel on GitHub hosted runners, 22 to 28 minutes cold. PRs are kept to one screen family, and the new audit configurations run only on touched routes, so the suite does not grow past its timeout.
 
 ### Additional Resources
 
