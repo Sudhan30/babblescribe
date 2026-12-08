@@ -186,7 +186,7 @@ class StartupThreadEndTest {
         } finally { release.countDown(); own.join(WAIT_MILLIS); BabbleFlowApplication.startupThreads.remove(own) }
     }
 
-    @Test fun `the end of a test frees the usage log thread when it is parked in a dropped commit`() {
+    @Test fun `the end of a test frees the usage log thread parked in a dropped commit and fails the test that owns it`() {
         val app = RuntimeEnvironment.getApplication()
         awaitStartupStamp(app)
         val prefs = app.getSharedPreferences("probe-${UUID.randomUUID()}", Context.MODE_PRIVATE)
@@ -204,10 +204,34 @@ class StartupThreadEndTest {
             ShadowQueuedWork.reset() // the write is dropped: the usage log thread would wait for ever, and so would every later drain of it
             probe.release()
             val reports = StartupThreads.reports.size
-            StartupThreads.endThreadsOfThisTest(waitMillis = 100)
+            // This test dropped the write itself in the middle of its body, so the thread that waits for it is the test's own: it is freed, and the test fails.
+            val failure = try { StartupThreads.endThreadsOfThisTest(waitMillis = 100, drainMillis = 100); null } catch (e: AssertionError) { e }
+            assertNotNull("a usage log thread that needed the interrupt fails the test that owns it", failure)
+            assertTrue(failure!!.message!!.contains("usage log thread"))
+            assertTrue("with its stack", failure.message!!.contains("StartupThreadEndTest.kt"))
             assertEquals("the usage log thread was reported once", reports + 1, StartupThreads.reports.size)
-            assertTrue("the usage log thread takes work again", UsageLogSink.awaitQueuedWork(1_000))
+            assertTrue("the usage log thread takes work again", UsageLogSink.awaitQueuedWork(WAIT_MILLIS))
+            assertFalse("it ended on the interrupt, so it is not given up", StartupThreads.usageLogStuck())
+            StartupThreads.endThreadsOfThisTest() // not again: one incident fails one test
         } finally { probe.release(); applier.join(WAIT_MILLIS) }
+    }
+
+    @Test fun `the end of a test fails the test that owns a start up thread that needed an interrupt, once`() {
+        awaitStartupStamp(RuntimeEnvironment.getApplication())
+        val release = CountDownLatch(1)
+        // Hung, but it gives up on an interrupt (a commit does): nothing was dropped here, so this is a hang of the test's own thread and not a reset.
+        val hung = Thread { try { release.await() } catch (e: InterruptedException) { /* gives up */ } }.apply { isDaemon = true; name = "hung-start-up" }
+        BabbleFlowApplication.startupThreads.add(hung); hung.start()
+        try {
+            val failure = try { StartupThreads.endThreadsOfThisTest(waitMillis = 100); null } catch (e: AssertionError) { e }
+            assertNotNull("a thread of this test that is alive after its test ended fails the test, even when an interrupt frees it", failure)
+            assertTrue(failure!!.message!!.contains("hung-start-up"))
+            assertTrue("with its stack", failure.message!!.contains("StartupThreadEndTest.kt"))
+            assertTrue(failure.message!!.contains("ended only after an interrupt"))
+            assertFalse("the interrupt freed it", hung.isAlive)
+            assertFalse("so it is not given up", StartupThreads.isGivenUp(hung))
+            StartupThreads.endThreadsOfThisTest(waitMillis = 100) // not again
+        } finally { release.countDown(); hung.join(WAIT_MILLIS); BabbleFlowApplication.startupThreads.remove(hung) }
     }
 
     @Test fun `the end of a test fails the test that owns a thread which ignores the interrupt, once, and the next wait passes`() {
@@ -227,7 +251,7 @@ class StartupThreadEndTest {
         } finally { release.countDown(); stubborn.join(WAIT_MILLIS); BabbleFlowApplication.startupThreads.remove(stubborn) }
     }
 
-    @Test fun `the end of a test fails the test that owns a usage log thread an interrupt cannot free`() {
+    @Test fun `the end of a test fails the test that owns a usage log thread an interrupt cannot free, once, and the next wait passes`() {
         val app = RuntimeEnvironment.getApplication()
         awaitStartupStamp(app)
         val release = CountDownLatch(1)
@@ -240,13 +264,20 @@ class StartupThreadEndTest {
         try {
             sink.pruneNow()
             assertTrue(started.await(WAIT_MILLIS, TimeUnit.MILLISECONDS))
-            val failure = try { StartupThreads.endThreadsOfThisTest(waitMillis = 100, interruptMillis = 100); null } catch (e: AssertionError) { e }
+            val failure = try { StartupThreads.endThreadsOfThisTest(waitMillis = 100, interruptMillis = 100, drainMillis = 100); null } catch (e: AssertionError) { e }
             assertNotNull("a usage log thread that survives the interrupt fails the test that owns it", failure)
             assertTrue(failure!!.message!!.contains("usage log thread"))
             assertTrue("with its stack", failure.message!!.contains("StartupThreadEndTest.kt"))
+            assertTrue("the stuck worker is left out of later drains", StartupThreads.usageLogStuck())
+            val reports = StartupThreads.reports.size
+            StartupThreads.endThreadsOfThisTest(waitMillis = 100, interruptMillis = 100, drainMillis = 100) // not again: one incident fails one test
+            awaitStartupWork(waitMillis = 100, interruptMillis = 100) // and the next wait passes: it does not drain behind the stuck worker, with the full budget
+            assertEquals("and nothing is reported again", reports, StartupThreads.reports.size)
         } finally {
             release.countDown()
             assertTrue("the usage log thread takes work again once it is let go", UsageLogSink.awaitQueuedWork(WAIT_MILLIS))
+            assertTrue("and the wait that left it out sees it free", StartupThreads.awaitUsageLogFreed(WAIT_MILLIS))
+            assertFalse("so it is no longer left out", StartupThreads.usageLogStuck())
         }
     }
 
