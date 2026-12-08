@@ -117,12 +117,12 @@ internal interface WakeLockPort {
 }
 
 /** The real [WakeLockPort]: `PARTIAL_WAKE_LOCK`, not reference counted, with a time limit as a safety net. [release] may be called any number of times. */
-internal class PartialWakeLock(private val context: Context) : WakeLockPort {
+internal class PartialWakeLock(private val context: Context, private val tag: String = SHARE_IMPORT_TAG) : WakeLockPort {
     private var lock: android.os.PowerManager.WakeLock? = null
     @Synchronized override fun acquire() {
         if (lock != null) return
         val manager = context.getSystemService(android.os.PowerManager::class.java) ?: return
-        lock = manager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "babblescribe:share-import").apply {
+        lock = manager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, tag).apply {
             setReferenceCounted(false)
             acquire(TIMEOUT_MS)
         }
@@ -132,6 +132,12 @@ internal class PartialWakeLock(private val context: Context) : WakeLockPort {
         lock = null
     }
     companion object {
+        /** The tag a shared file's job has always used; the default, so that caller is unchanged. */
+        const val SHARE_IMPORT_TAG = "babblescribe:share-import"
+        /** The tag of the lock the meeting pass service holds for a whole pass. */
+        const val MEETING_PASS_TAG = "babblescribe:meeting-pass"
+        /** The tag of the lock that lives with the phone model a meeting pass holds loaded. */
+        const val MEETING_MODEL_TAG = "babblescribe:meeting-pass-model"
         /** A 40 minute file on a slow phone model, with room to spare. */
         const val TIMEOUT_MS = 3L * 60 * 60 * 1000
     }

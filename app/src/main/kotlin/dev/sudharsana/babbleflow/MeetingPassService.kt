@@ -161,6 +161,11 @@ class MeetingPassService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + (dispatcherForTest ?: Dispatchers.Default))
     @Volatile private var started = false
     @Volatile private var lastStartId = 0
+    /**
+     * Keeps the CPU awake for a pass, so the screen can be off while the phone model runs. Held from before a pass begins until it has ended, however it
+     * ends, and again for each pass the job takes next; time capped by [PartialWakeLock] as a safety net. Not reference counted and safe to release twice.
+     */
+    private val wake: WakeLockPort = PartialWakeLock(this, PartialWakeLock.MEETING_PASS_TAG)
     override fun onBind(intent: Intent?): IBinder? = null
 
     @OptIn(DelicateCoroutinesApi::class)
@@ -194,7 +199,8 @@ class MeetingPassService : Service() {
             var endId = 0
             while (next != null) {
                 val current = next
-                val result = try { MeetingPassRuntime.execute(this@MeetingPassService, current) } catch (e: CancellationException) { null }
+                // Taken for this pass and given back when it ends, on every way out: the next pass of this job takes it again, and none is released early.
+                val result = try { runCatching { wake.acquire() }; MeetingPassRuntime.execute(this@MeetingPassService, current) } catch (e: CancellationException) { null } finally { wake.release() }
                 if (result != null && !AppVisibility.isVisible) postResult(result, current.first.noteId)
                 synchronized(this@MeetingPassService) {
                     // A request that came in while this pass ended runs next; with none, the service ends. A start that lands after this block has a
@@ -252,9 +258,9 @@ class MeetingPassService : Service() {
     }
 
     /** Android's time limit for the data sync type: nothing is written, the meeting stays `finding`. */
-    override fun onTimeout(startId: Int, fgsType: Int) { MeetingPassRuntime.abandon(); postTimeoutNotice(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+    override fun onTimeout(startId: Int, fgsType: Int) { MeetingPassRuntime.abandon(); wake.release(); postTimeoutNotice(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
 
-    override fun onDestroy() { if (MeetingPassRuntime.state.value.running) MeetingPassRuntime.abandon(); scope.cancel(); super.onDestroy() }
+    override fun onDestroy() { if (MeetingPassRuntime.state.value.running) MeetingPassRuntime.abandon(); scope.cancel(); wake.release(); super.onDestroy() }
 }
 
 /** The words of the progress line, from resources. */

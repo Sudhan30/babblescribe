@@ -3,10 +3,20 @@ package dev.sudharsana.babbleflow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowPowerManager
 import java.util.concurrent.atomic.AtomicInteger
 
 /** [PhoneEngine.Session]: one model for a whole job, and a wake lock that lives exactly as long as the session. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class PhoneEngineSessionTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+
     private val key = RecognizerKey("model-x", "", "dictionary")
 
     @Test fun `the model loads once however many pieces ask for it`() = runBlocking {
@@ -40,5 +50,28 @@ class PhoneEngineSessionTest {
         val session = PhoneEngine.Session("model-x", "en", key, 2, broken, { null }, holder)
         session.close()
         assertEquals(wake.acquires, wake.releases)
+    }
+
+    @Test fun `the wake lock tag is the one given, and a shared file's job keeps its own tag by default`() {
+        val custom = PartialWakeLock(app, "babblescribe:test-tag")
+        custom.acquire()
+        val lock = ShadowPowerManager.getLatestWakeLock()!!
+        assertEquals("babblescribe:test-tag", shadowOf(lock).tag); assertTrue(lock.isHeld)
+        custom.release(); assertFalse(lock.isHeld)
+        val shared = PartialWakeLock(app)
+        shared.acquire()
+        assertEquals("babblescribe:share-import", shadowOf(ShadowPowerManager.getLatestWakeLock()!!).tag)
+        shared.release()
+        assertEquals("the meeting tags are not the share import's", listOf("babblescribe:meeting-pass", "babblescribe:meeting-pass-model"), listOf(PartialWakeLock.MEETING_PASS_TAG, PartialWakeLock.MEETING_MODEL_TAG))
+    }
+
+    @Test fun `a session opened without a lock of its own takes the shared file tag, and one given a tagged lock takes that tag`() {
+        val plain = PhoneEngine.openSession(app, "model-x", "en") { _, _ -> null }!!
+        assertEquals("babblescribe:share-import", shadowOf(ShadowPowerManager.getLatestWakeLock()!!).tag)
+        plain.close()
+        val tagged = PhoneEngine.openSession(app, "model-x", "en", PartialWakeLock(app, PartialWakeLock.MEETING_MODEL_TAG)) { _, _ -> null }!!
+        val lock = ShadowPowerManager.getLatestWakeLock()!!
+        assertEquals(PartialWakeLock.MEETING_MODEL_TAG, shadowOf(lock).tag); assertTrue(lock.isHeld)
+        tagged.close(); assertFalse("closed with the session", lock.isHeld)
     }
 }
