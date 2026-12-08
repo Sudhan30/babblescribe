@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -185,6 +186,9 @@ class MeetingPassService : Service() {
         // ATOMIC: a Cancel recorded before this job was attached cancels it at once, and the body must still run to settle the pass and stop the service.
         // With the default start a job that is cancelled before its first run never runs its body, and the pass would stay marked as running.
         val job = scope.launch(start = CoroutineStart.ATOMIC) {
+            // The job can run before the line below attaches it (it starts on its dispatcher as soon as launch returns). Attach here first, on the job's own
+            // thread, so a recorded Cancel is applied before the pass calls any engine. attach clears the record, so the outer attach applies nothing twice.
+            MeetingPassRuntime.attach(coroutineContext.job)
             val collector = launch { MeetingPassRuntime.state.collect { ui -> if (ui.running) update(ui) } }
             var next: Pair<PassRequest, Boolean>? = work
             var endId = 0

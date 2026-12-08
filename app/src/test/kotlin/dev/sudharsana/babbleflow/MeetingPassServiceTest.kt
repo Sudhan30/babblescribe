@@ -225,9 +225,22 @@ class MeetingPassServiceTest {
     }
 
     /** Holds every step of the service job until the test runs it on its own thread, so the order of start, Cancel, attach and first step is fixed. */
-    private class HeldDispatcher : CoroutineDispatcher() {
+    private class HeldDispatcher(private val runFirstStepInline: Boolean = false) : CoroutineDispatcher() {
         private val queue = java.util.concurrent.LinkedBlockingQueue<Runnable>()
-        override fun dispatch(context: CoroutineContext, block: Runnable) { queue.put(block) }
+        private var firstStepSeen = false
+        /** What the runtime held as its job at the moment the first step began (only recorded when [runFirstStepInline]). */
+        @Volatile var jobHeldAtFirstStep: Job? = null
+        /** True once the first step has run. */
+        @Volatile var firstStepRan = false
+        /**
+         * With [runFirstStepInline] the job's first step runs inside the call that launches it, so it runs before the caller's next line: the order
+         * the service meets when its job gets ahead of the main thread. The steps that follow are held as usual.
+         */
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            if (runFirstStepInline && !firstStepSeen) {
+                firstStepSeen = true; jobHeldAtFirstStep = MeetingPassRuntime.jobForTest(); block.run(); firstStepRan = true
+            } else queue.put(block)
+        }
         /** Runs the held steps, and the steps they hold in turn, until [job] has ended. Waits on the job's own work, never on a clock alone. */
         fun runUntilEnded(job: Job) {
             while (!job.isCompleted) {
@@ -287,6 +300,65 @@ class MeetingPassServiceTest {
         assertFalse(MeetingPassRuntime.state.value.running)
         assertEquals("the second pass saved nothing", 1, meetings.listPasses("m1", 0).size)
         assertEquals("the second pass's job ended the service for its own start", 2, shadowOf(service).stopSelfId)
+    }
+
+    private fun countingDeps(speech: GateSpeech, speaker: CountingTurns) = PassDeps(recordings, meetings, RepositoryNotes(TranscriptRepository.get(app)),
+        { listOf(SpeakerRouteStep(FlowStep(PHONE_TARGET, true, addedAt = 0, id = "phone-speakers", model = SPEAKER_PACK_MODEL_ID), "This phone", SPEAKER_PACK_MODEL_ID, speaker)) },
+        { SpeakerRoute({ true }, { true }, { false }, { true }) }, { speech }, { 0L },
+        hasSpeech = { true }, peak = { 1000 }, abandoned = { MeetingPassRuntime.abandonedForTest() })
+
+    private fun openGate() = GateSpeech(listOf(SpeechStepInfo("This phone", "p", EngineNetwork.NONE, true)), CompletableDeferred<Unit>().apply { complete(Unit) })
+
+    @Test fun `a job that runs before the service attaches it still applies a recorded Cancel before any engine is called`() {
+        val held = HeldDispatcher(runFirstStepInline = true)
+        MeetingPassService.dispatcherForTest = held
+        val speech = openGate(); val speaker = CountingTurns()
+        MeetingPassRuntime.depsFactory = { countingDeps(speech, speaker) }
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {}))
+        MeetingPassRuntime.cancel()
+        val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
+        // The job's first step runs inside scope.launch, before the service's own attach call: the order the other tests never meet.
+        service.send(Intent(app, MeetingPassService::class.java), 1)
+        assertTrue("the job began before the service attached it", held.firstStepRan)
+        assertNull("nothing was attached when the job began", held.jobHeldAtFirstStep)
+        val job = MeetingPassRuntime.jobForTest()!!
+        held.runUntilEnded(job)
+        assertEquals("no speech call", 0, speech.calls)
+        assertEquals("no speaker call", 0, speaker.calls)
+        assertFalse("the pass is settled, not left marked as running", MeetingPassRuntime.state.value.running)
+        assertNull(MeetingPassRuntime.state.value.result)
+        assertEquals("a pass cancelled before it began saved nothing", 0, meetings.listPasses("m1", 0).size)
+        assertEquals("the service stopped for this start", 1, shadowOf(service).stopSelfId)
+    }
+
+    @Test fun `the job attaching itself applies a Cancel of an earlier pass to no later pass`() {
+        // Pass one is attached and parked at its speech gate. The user's Cancel is recorded and cancels it; the record stays until a new pass is accepted.
+        val held = HeldDispatcher(runFirstStepInline = true)
+        MeetingPassService.dispatcherForTest = held
+        val gate = CompletableDeferred<Unit>()
+        val firstSpeech = GateSpeech(listOf(SpeechStepInfo("This phone", "p", EngineNetwork.NONE, true)), gate)
+        MeetingPassRuntime.depsFactory = { countingDeps(firstSpeech, CountingTurns()) }
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {}))
+        val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
+        service.send(Intent(app, MeetingPassService::class.java), 1)
+        assertEquals("pass one reached its speech gate", 1, firstSpeech.calls)
+        MeetingPassRuntime.cancel()
+        held.runUntilEnded(MeetingPassRuntime.jobForTest()!!)
+        assertFalse(MeetingPassRuntime.state.value.running)
+        MeetingPassRuntime.acknowledge()
+        // The next pass is started the ordinary way, on a new job whose first step also runs before it is attached.
+        val heldNext = HeldDispatcher(runFirstStepInline = true)
+        MeetingPassService.dispatcherForTest = heldNext
+        val speech = openGate(); val speaker = CountingTurns()
+        MeetingPassRuntime.depsFactory = { countingDeps(speech, speaker) }
+        val nextService = Robolectric.buildService(MeetingPassService::class.java).create().get()
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 3), visible = { true }, starter = {}))
+        nextService.send(Intent(app, MeetingPassService::class.java), 2)
+        assertTrue(heldNext.firstStepRan)
+        heldNext.runUntilEnded(MeetingPassRuntime.jobForTest()!!)
+        assertEquals("the earlier Cancel did not stop the next pass", 1, speaker.calls)
+        assertEquals(1, meetings.listPasses("m1", 0).size)
+        assertTrue(MeetingPassRuntime.state.value.result is PassResult.Saved)
     }
 
     @Test fun `a second request that arrives after a pass ended is run by the service`() {
