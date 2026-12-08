@@ -82,10 +82,7 @@ class TextCallAdoptionTest {
                 assertTrue("$seconds: ${e?.javaClass}", e is PrivateAddressRefused)
             }
             assertEquals(listOf("public.example.test", "public.example.test"), asked)
-            // A private answer is let through to the connect step (which then fails to connect, not on the address rule).
-            TextCall.ownNetworkDns = object : Dns { override fun lookup(hostname: String) = listOf(InetAddress.getByAddress(hostname, byteArrayOf(10, 0, 0, 1))) }
-            val e = runCatching { TextCall.client(1, ownNetworkOnly = true).newBuilder().connectTimeout(1, java.util.concurrent.TimeUnit.MILLISECONDS).build().newCall(Request.Builder().url("https://private.example.test/").build()).execute() }.exceptionOrNull()
-            assertFalse(e is PrivateAddressRefused)
+            // The other half (a private answer is let through, proven against a mock server) is in TextCallTest: the play flavor refuses plain HTTP.
         } finally { TextCall.ownNetworkDns = saved; PhoneOnly.reset() }
     }
 

@@ -147,6 +147,20 @@ class TextCallTest {
         }
     }
 
+    @Test fun `the own network client lets a private answer through to a mock server`() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("private ok")); server.start()
+            val saved = TextCall.ownNetworkDns
+            try {
+                // The name resolves to this machine and the request goes to a mock server: nothing touches a real network.
+                TextCall.ownNetworkDns = object : Dns { override fun lookup(hostname: String) = listOf(InetAddress.getByAddress(hostname, byteArrayOf(127, 0, 0, 1))) }
+                val r = TextCall.send(TextCall.client(10, ownNetworkOnly = true), Request.Builder().url("http://own.local:${server.port}/").build())
+                assertEquals("private ok", (r as TextResult.Ok).body)
+                assertEquals(1, server.requestCount)
+            } finally { TextCall.ownNetworkDns = saved }
+        }
+    }
+
     @Test fun `two own network sections reuse one connection and a new connection still refuses a public answer`() = runBlocking<Unit> {
         MockWebServer().use { server ->
             repeat(3) { server.enqueue(MockResponse().setBody("ok")) }

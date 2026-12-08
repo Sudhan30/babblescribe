@@ -50,22 +50,35 @@ class PhoneOnlyGateTest : PolishStylesFixture() {
         }
     }
 
-    @Test fun `turning it on closes the idle pooled connections of both text clients`() {
+    @Test fun `turning it on closes the idle pooled connections of both text clients, now and once more`() {
         MockWebServer().use { server ->
             repeat(2) { server.enqueue(MockResponse().setBody("hello")) }; server.start()
             val savedDns = TextCall.ownNetworkDns
+            val passes = mutableListOf<Pair<Long, Runnable>>()
             try {
                 TextCall.ownNetworkDns = object : okhttp3.Dns { override fun lookup(hostname: String) = listOf(java.net.InetAddress.getByAddress(hostname, byteArrayOf(127, 0, 0, 1))) }
+                val pools = listOf(TextCall.client(5).connectionPool, TextCall.client(5, ownNetworkOnly = true).connectionPool)
+                pools.forEach { it.evictAll() } // an earlier test may have left an idle connection in a shared base pool
                 TextCall.client(5).newCall(get(server)).execute().use { it.body!!.string() }
                 TextCall.client(5, ownNetworkOnly = true).newCall(Request.Builder().url("http://own.local:${server.port}/x").build()).execute().use { it.body!!.string() }
-                val pools = listOf(TextCall.client(5).connectionPool, TextCall.client(5, ownNetworkOnly = true).connectionPool)
                 assertEquals(listOf(1, 1), pools.map { it.connectionCount() })
+                // The passes are recorded, not started: nothing runs on a thread, so nothing is waited for and nothing can race.
+                TextCall.evictOn = { delayMs, pass -> passes += delayMs to pass }
                 on()
-                val until = System.nanoTime() + 5_000_000_000L
-                while (pools.any { it.connectionCount() > 0 } && System.nanoTime() < until) Thread.sleep(20)
-                assertEquals("no idle connection outlives the switch", listOf(0, 0), pools.map { it.connectionCount() })
-            } finally { TextCall.ownNetworkDns = savedDns }
+                assertEquals("a first pass now and a second after a short delay", listOf(0L, TextCall.EVICT_RETRY_MS), passes.map { it.first })
+                assertEquals("nothing closed until a pass runs", listOf(1, 1), pools.map { it.connectionCount() })
+                passes.last().second.run()
+                assertEquals("the second pass alone closes both pools", listOf(0, 0), pools.map { it.connectionCount() })
+            } finally { TextCall.ownNetworkDns = savedDns; TextCall.evictOn = { _, pass -> pass.run() } }
         }
+    }
+
+    @Test fun `the app's own eviction seam starts a daemon thread that runs the pass`() {
+        val ran = java.util.concurrent.CountDownLatch(1)
+        val thread = java.util.concurrent.atomic.AtomicReference<Thread>()
+        TextCall.defaultEvictOn(0, Runnable { thread.set(Thread.currentThread()); ran.countDown() })
+        assertTrue("the pass ran", ran.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue(thread.get().isDaemon); assertEquals("text-call-evict", thread.get().name)
     }
 
     @Test fun `a switch made after the call started is caught once the connection is open`() {

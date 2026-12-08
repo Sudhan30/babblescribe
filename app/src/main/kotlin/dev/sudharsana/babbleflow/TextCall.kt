@@ -84,15 +84,35 @@ object TextCall {
         (if (ownNetworkOnly) ownNetworkBase.value else privateBase.value).newBuilder().callTimeout(seconds, TimeUnit.SECONDS).build()
             .also { built?.invoke(it) }
 
+    /** How long after the first pass the second one runs, so a connection freed by the cancelled calls (an HTTP/2 stream reset) is closed too. */
+    internal const val EVICT_RETRY_MS = 1_500L
+
     /**
-     * Closes the idle connections both bases hold. Called when On this phone only goes on, so a socket to a cloud host does not linger for the
-     * pool's keep alive time. Nothing is sent: the close ends the socket (a TLS goodbye at most), carrying no request, key or text. Does nothing
-     * when no client was ever built. The close runs off the calling thread, since closing a TLS socket can touch the network.
+     * Test seam: where an eviction pass runs. The app starts a short lived daemon thread that waits [delayMs] first (closing a TLS socket can
+     * touch the network, so never on the caller's thread). A test runs the pass at once, so it needs no wait and no sleep. Never set in the app.
+     */
+    internal val defaultEvictOn: (Long, Runnable) -> Unit = { delayMs, pass ->
+        Thread({
+            try { if (delayMs > 0) Thread.sleep(delayMs); pass.run() } catch (_: InterruptedException) { /* the JVM is going away */ }
+        }, "text-call-evict").apply { isDaemon = true }.start()
+    }
+
+    @VisibleForTesting internal var evictOn: (delayMs: Long, pass: Runnable) -> Unit = defaultEvictOn
+
+    /**
+     * Closes the idle connections both bases hold, now and once more after [EVICT_RETRY_MS]. Called when On this phone only goes on, so a
+     * socket to a cloud host does not linger for the pool's keep alive time. The app sends no request, key or text on an idle connection: the
+     * gate refuses first. Closing ends the socket (a TLS goodbye at most). Until it closes, an open HTTP/2 connection may still answer the
+     * server's protocol level control frames (PING or SETTINGS acknowledgements), which carry no request, key or text. The second pass catches
+     * a connection that was busy at the first one: cancelling a call frees its connection only a moment later. Does nothing when no client was
+     * ever built.
      */
     internal fun evictIdleConnections() {
         val pools = listOf(privateBase, ownNetworkBase).filter { it.isInitialized() }.map { it.value.connectionPool }
         if (pools.isEmpty()) return
-        Thread({ pools.forEach { it.evictAll() } }, "text-call-evict").apply { isDaemon = true }.start()
+        val pass = Runnable { pools.forEach { it.evictAll() } }
+        evictOn(0, pass)
+        evictOn(EVICT_RETRY_MS, pass)
     }
 
     /**

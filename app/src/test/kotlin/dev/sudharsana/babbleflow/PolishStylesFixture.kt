@@ -45,8 +45,10 @@ abstract class PolishStylesFixture {
         oldSink = TextUsage.sinkFor; oldPrices = TextUsage.pricesFor
         TextUsage.sinkFor = { sink }; TextUsage.pricesFor = { { null } }
         TextCall.built = { clientsBuilt++ }
+        // Eviction passes run at once on the test's own thread: no stray thread can close a pooled connection under another test.
+        TextCall.evictOn = { _, pass -> pass.run() }
     }
-    @After fun teardown() { TextUsage.sinkFor = oldSink; TextUsage.pricesFor = oldPrices; TextCall.built = null }
+    @After fun teardown() { TextUsage.sinkFor = oldSink; TextUsage.pricesFor = oldPrices; TextCall.built = null; TextCall.evictOn = TextCall.defaultEvictOn }
 
     // Fixtures
 
