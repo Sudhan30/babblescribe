@@ -9,6 +9,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assume
 import org.junit.FixMethodOrder
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,7 +33,8 @@ import java.util.concurrent.atomic.AtomicReference
  * threads of a test before that reset; the helper leaves out one an earlier test still left behind.
  *
  * These tests hold the `QueuedWork` thread with a latch (no sleep, no poll of a thread state): each step is a signal the code under test gives.
- * The two `step` tests run in this order on purpose: the second looks at what the first left behind after Robolectric tore its test down.
+ * The two `step` tests run in this order on purpose: the second looks at what the first left behind after Robolectric tore its test down. Run alone, the
+ * second is skipped (an assumption), not failed.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -45,6 +47,8 @@ class StartupThreadEndTest {
     private class QueuedWorkProbe {
         private val queuedWork = Class.forName("android.app.QueuedWork")
         private val handlerFree = CountDownLatch(1)
+        /** `QueuedWork.sLock`: `queue()` adds the work and posts the message to the handler inside it, and the reset clears the list without it. */
+        private val lock = queuedWork.getDeclaredField("sLock").apply { isAccessible = true }.get(null)!!
         /** The thread that called `add` on the work list, in order. */
         val queuedBy = LinkedBlockingQueue<Thread>()
 
@@ -59,18 +63,23 @@ class StartupThreadEndTest {
             assertTrue("the QueuedWork thread took the holding task", inside.await(WAIT_MILLIS, TimeUnit.MILLISECONDS))
             // It took the list of pending work when it started the task, so the list in use now is a new one: swap in one that tells who adds to it.
             val tracking = object : LinkedList<Runnable>() {
-                override fun add(element: Runnable): Boolean { queuedBy.add(Thread.currentThread()); return super.add(element) }
+                // Record after the add, so a thread seen here has its write in the list.
+                override fun add(element: Runnable): Boolean = super.add(element).also { queuedBy.add(Thread.currentThread()) }
             }
-            queuedWork.getDeclaredField("sWork").apply { isAccessible = true }.set(null, tracking)
+            synchronized(lock) { queuedWork.getDeclaredField("sWork").apply { isAccessible = true }.set(null, tracking) }
         }
 
         fun release() = handlerFree.countDown()
 
-        /** Blocks until [thread] has put a write on the queue. */
+        /**
+         * Blocks until [thread] has put a write on the queue and `queue()` is done with it. The list records the thread from inside `queue()`, which still
+         * holds `sLock` and has yet to post the message that runs the work; taking `sLock` here waits for that, so a reset that follows cannot clear the list
+         * between the add and the post (it would let the write run once the held thread is freed, and the thread would not stay parked).
+         */
         fun awaitQueuedBy(thread: Thread) {
             while (true) {
                 val next = queuedBy.poll(WAIT_MILLIS, TimeUnit.MILLISECONDS) ?: error("$thread never queued a write")
-                if (next === thread) return
+                if (next === thread) { synchronized(lock) {}; return }
             }
         }
 
@@ -123,6 +132,7 @@ class StartupThreadEndTest {
     }
 
     @Test fun `the next wait interrupts a thread an earlier test left parked and passes`() {
+        awaitStartupStamp(RuntimeEnvironment.getApplication()) // the real start up work first, with the full budget: the short one below is for the fake thread only
         val release = CountDownLatch(1)
         val ended = AtomicBoolean(false)
         // What a thread parked in a dropped commit() does: waits for a count that never comes, and gives up when it is interrupted.
@@ -141,6 +151,7 @@ class StartupThreadEndTest {
     }
 
     @Test fun `the next wait leaves out an earlier thread that ignores the interrupt and still passes`() {
+        awaitStartupStamp(RuntimeEnvironment.getApplication())
         val release = CountDownLatch(1)
         val interrupts = java.util.concurrent.atomic.AtomicInteger()
         val stubborn = Thread { while (true) { try { release.await(); return@Thread } catch (e: InterruptedException) { interrupts.incrementAndGet() } } }.apply { isDaemon = true }
@@ -148,17 +159,18 @@ class StartupThreadEndTest {
         StartupThreads.markEarlier(stubborn)
         val reports = StartupThreads.reports.size
         try {
-            awaitStartupWork(waitMillis = 100)
+            awaitStartupWork(waitMillis = 100, interruptMillis = 100) // it never ends, so a short budget cannot make this fail
             assertTrue(StartupThreads.isGivenUp(stubborn))
             assertTrue("it is still alive: only the wait for it was given up", stubborn.isAlive)
             assertEquals(reports + 1, StartupThreads.reports.size)
-            awaitStartupWork(waitMillis = 100) // no new wait, no new report
+            awaitStartupWork(waitMillis = 100, interruptMillis = 100) // no new wait, no new report
             assertEquals(reports + 1, StartupThreads.reports.size)
             assertEquals("interrupted exactly once", 1, interrupts.get())
         } finally { release.countDown(); stubborn.join(WAIT_MILLIS); BabbleFlowApplication.startupThreads.remove(stubborn) }
     }
 
     @Test fun `the wait still fails loudly for a thread of the running test and does not interrupt it`() {
+        awaitStartupStamp(RuntimeEnvironment.getApplication())
         val release = CountDownLatch(1)
         val interrupted = AtomicBoolean(false)
         val own = Thread { try { release.await() } catch (e: InterruptedException) { interrupted.set(true) } }.apply { isDaemon = true }
@@ -167,6 +179,7 @@ class StartupThreadEndTest {
             val failure = try { awaitStartupWork(waitMillis = 100); null } catch (e: IllegalStateException) { e }
             assertNotNull("a thread of this test that does not end fails the wait", failure)
             assertTrue(failure!!.message!!.startsWith("a startup thread was still running after 100 ms"))
+            assertTrue("the failure shows the stack of the thread of this test, not another one", failure.message!!.contains("StartupThreadEndTest.kt"))
             assertTrue(own.isAlive)
             assertFalse("a thread of the running test is never interrupted by the wait", interrupted.get())
             assertFalse(StartupThreads.isGivenUp(own))
@@ -195,6 +208,46 @@ class StartupThreadEndTest {
             assertEquals("the usage log thread was reported once", reports + 1, StartupThreads.reports.size)
             assertTrue("the usage log thread takes work again", UsageLogSink.awaitQueuedWork(1_000))
         } finally { probe.release(); applier.join(WAIT_MILLIS) }
+    }
+
+    @Test fun `the end of a test fails the test that owns a thread which ignores the interrupt, once, and the next wait passes`() {
+        awaitStartupStamp(RuntimeEnvironment.getApplication())
+        val release = CountDownLatch(1)
+        val stubborn = Thread { while (true) { try { release.await(); return@Thread } catch (e: InterruptedException) { /* swallowed, as a thread that carries on would */ } } }
+            .apply { isDaemon = true; name = "stubborn-start-up" }
+        BabbleFlowApplication.startupThreads.add(stubborn); stubborn.start() // listed after this test's application was built: it belongs to this test
+        try {
+            val failure = try { StartupThreads.endThreadsOfThisTest(waitMillis = 100, interruptMillis = 100); null } catch (e: AssertionError) { e }
+            assertNotNull("a thread that survives the interrupt fails the test that owns it", failure)
+            assertTrue(failure!!.message!!.contains("stubborn-start-up"))
+            assertTrue("with its stack", failure.message!!.contains("StartupThreadEndTest.kt"))
+            assertTrue("it is left out of later waits", StartupThreads.isGivenUp(stubborn))
+            StartupThreads.endThreadsOfThisTest(waitMillis = 100, interruptMillis = 100) // not again: one incident fails one test
+            awaitStartupWork(waitMillis = 100, interruptMillis = 100) // and the next wait passes
+        } finally { release.countDown(); stubborn.join(WAIT_MILLIS); BabbleFlowApplication.startupThreads.remove(stubborn) }
+    }
+
+    @Test fun `the end of a test fails the test that owns a usage log thread an interrupt cannot free`() {
+        val app = RuntimeEnvironment.getApplication()
+        awaitStartupStamp(app)
+        val release = CountDownLatch(1)
+        val started = CountDownLatch(1)
+        // A task on the shared usage log thread that swallows the interrupt, as one waiting on a lock another thread holds would.
+        val sink = UsageLogSink(UsageLog(UsageDatabase(app, "w-${UUID.randomUUID()}.db")), setLastPruned = {
+            started.countDown()
+            while (true) { try { release.await(); break } catch (e: InterruptedException) { /* swallowed */ } }
+        })
+        try {
+            sink.pruneNow()
+            assertTrue(started.await(WAIT_MILLIS, TimeUnit.MILLISECONDS))
+            val failure = try { StartupThreads.endThreadsOfThisTest(waitMillis = 100, interruptMillis = 100); null } catch (e: AssertionError) { e }
+            assertNotNull("a usage log thread that survives the interrupt fails the test that owns it", failure)
+            assertTrue(failure!!.message!!.contains("usage log thread"))
+            assertTrue("with its stack", failure.message!!.contains("StartupThreadEndTest.kt"))
+        } finally {
+            release.countDown()
+            assertTrue("the usage log thread takes work again once it is let go", UsageLogSink.awaitQueuedWork(WAIT_MILLIS))
+        }
     }
 
     @Test fun `the application of every test is the test application with the end of test hook`() {
@@ -228,7 +281,8 @@ class StartupThreadEndTest {
     }
 
     @Test fun `step 2 that thread ended before Robolectric reset its test`() {
-        val scan = checkNotNull(leftBehind) { "run the whole class: step 1 sets this test up" }
+        // Skipped, not failed, when it runs alone (a filter, an IDE): it looks at what step 1 left behind.
+        val scan = leftBehind ?: run { Assume.assumeTrue("step 1 did not run before this test", false); return }
         try {
             assertFalse("the thread of the test before it was ended by its test, not left parked by the reset", scan.isAlive)
             assertEquals("it ended by finishing its write, not by an interrupt", reportsBefore, StartupThreads.reports.size)

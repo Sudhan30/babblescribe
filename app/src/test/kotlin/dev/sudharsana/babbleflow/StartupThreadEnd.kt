@@ -30,7 +30,7 @@ class TestBabbleFlowApplication : BabbleFlowApplication(), TestLifecycleApplicat
  */
 internal object StartupThreads {
     /** How long a thread gets to end after an interrupt, once its budget ran out. A thread parked in a dropped `commit()` ends at once. */
-    private const val INTERRUPT_MILLIS = 5_000L
+    internal const val INTERRUPT_MILLIS = 5_000L
 
     @Volatile private var earlier: Set<Thread> = emptySet()
     private val givenUp: MutableSet<Thread> = Collections.newSetFromMap(ConcurrentHashMap())
@@ -67,26 +67,42 @@ internal object StartupThreads {
         }
     }
 
+    private fun describe(thread: Thread) = "${thread.name}\n${thread.stackTrace.joinToString("\n") { "    at $it" }}"
+
+    /** The usage log pool's workers that are running a task. Another Robolectric sandbox of this JVM has a pool of its own, named the same: an idle worker (waiting for a task) is left alone. */
+    private fun busyUsageLogThreads() =
+        Thread.getAllStackTraces().filter { (thread, stack) -> thread.name == "usage-log" && stack.none { it.methodName == "getTask" } }.keys
+
     /**
      * Ends the start up threads this test's application (and any application the test built by hand) started, and drains the usage log thread, so that
      * nothing is queued or waiting when Robolectric resets. A thread that is just slow is joined. One that is still alive after [waitMillis] is parked
-     * (the test is over, so nothing it waits for can still arrive) and is interrupted.
+     * (the test is over, so nothing it waits for can still arrive) and is interrupted, with [interruptMillis] to end.
+     *
+     * A thread that is still alive after the interrupt cannot be freed from here: it holds or waits for a lock, or it swallowed the interrupt and went on.
+     * It could still write while a later test compares stored state, so this throws once, for the test that owns it, naming each such thread and its stack
+     * (Robolectric runs its resetters after this throws). The thread is then left out of later waits, so one incident fails one test and not the JVM.
      */
-    fun endThreadsOfThisTest(waitMillis: Long = WAIT_MILLIS) {
+    fun endThreadsOfThisTest(waitMillis: Long = WAIT_MILLIS, interruptMillis: Long = INTERRUPT_MILLIS) {
         val observer = beforeEnding
         beforeEnding = null
+        val stuck = mutableListOf<String>()
         for (thread in BabbleFlowApplication.startupThreads.toList()) {
             if (isEarlier(thread) || isGivenUp(thread)) continue
             observer?.invoke(thread)
             thread.join(waitMillis)
-            if (thread.isAlive) interruptAndJoin(thread, "a start up thread was still waiting when its test ended")
+            if (thread.isAlive) {
+                interruptAndJoin(thread, "a start up thread was still waiting when its test ended", interruptMillis)
+                if (thread.isAlive) stuck.add("start up thread ${describe(thread)}")
+            }
         }
         if (!UsageLogSink.awaitQueuedWork(waitMillis)) {
             // The usage log thread is a pool worker that never ends, so it is interrupted and not joined: the task it is stuck in (a commit) gives up and the queue
-            // moves on. Another Robolectric sandbox of this JVM (another SDK level) has a pool of its own, named the same; an idle worker (waiting for a task) is left alone.
-            Thread.getAllStackTraces().filter { (thread, stack) -> thread.name == "usage-log" && stack.none { it.methodName == "getTask" } }.keys
-                .forEach { report(it, "the usage log thread was still waiting when a test ended"); it.interrupt() }
-            UsageLogSink.awaitQueuedWork(INTERRUPT_MILLIS)
+            // moves on.
+            busyUsageLogThreads().forEach { report(it, "the usage log thread was still waiting when a test ended"); it.interrupt() }
+            if (!UsageLogSink.awaitQueuedWork(interruptMillis)) stuck.addAll(busyUsageLogThreads().map { "usage log thread ${describe(it)}" })
+        }
+        if (stuck.isNotEmpty()) {
+            throw AssertionError("a thread of this test still ran after an interrupt and could write while a later test compares stored state:\n${stuck.joinToString("\n")}")
         }
     }
 }

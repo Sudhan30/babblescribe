@@ -30,9 +30,10 @@ internal fun awaitStartupStamp(c: Context, beforeWaiting: (Any) -> Unit = {}) {
  *
  * Every thread gets [waitMillis] and a thread of the running test that is still alive then fails the wait. [TestBabbleFlowApplication] already ends the
  * threads of a test before Robolectric resets, so a thread of an earlier test that is still alive here was parked in a write the reset dropped: it is
- * interrupted once and reported with its stack, and one that ignores the interrupt is left out of every later wait ([StartupThreads]).
+ * interrupted once and reported with its stack, and one that ignores the interrupt is left out of every later wait ([StartupThreads]). A thread that ends on the
+ * interrupt gets [interruptMillis] to do so (it ends at once, so this is no margin a test depends on); only a test that holds a thread that never ends lowers it.
  */
-internal fun awaitStartupWork(waitMillis: Long = WAIT_MILLIS, beforeWaiting: (Any) -> Unit = {}) {
+internal fun awaitStartupWork(waitMillis: Long = WAIT_MILLIS, interruptMillis: Long = StartupThreads.INTERRUPT_MILLIS, beforeWaiting: (Any) -> Unit = {}) {
     for (thread in BabbleFlowApplication.startupThreads.toList()) {
         if (StartupThreads.isGivenUp(thread)) continue
         beforeWaiting(thread)
@@ -40,7 +41,7 @@ internal fun awaitStartupWork(waitMillis: Long = WAIT_MILLIS, beforeWaiting: (An
         // A thread of a test that is over cannot be waited for any more: its test ended, and whatever it waits for was dropped with it (see
         // [TestBabbleFlowApplication]). It is interrupted once, and one that ignores that is left out. A thread of the running test fails loudly.
         if (thread.isAlive && StartupThreads.isEarlier(thread)) {
-            StartupThreads.interruptAndJoin(thread, "a start up thread of an earlier test was still waiting", waitMillis)
+            StartupThreads.interruptAndJoin(thread, "a start up thread of an earlier test was still waiting", interruptMillis)
             if (StartupThreads.isGivenUp(thread)) continue
         }
         check(!thread.isAlive) { "a startup thread was still running after $waitMillis ms:\n${thread.stackTrace.joinToString("\n") { "    at $it" }}" }
