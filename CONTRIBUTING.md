@@ -95,7 +95,12 @@ Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). By contr
 
 ## Dependencies and release builds
 
-* Gradle verifies every dependency against `gradle/verification-metadata.xml`. After changing a dependency version, regenerate it with `./gradlew --refresh-dependencies --write-verification-metadata sha256 :app:testOssDebugUnitTest :app:testPlayDebugUnitTest :app:lintOssDebug :app:lintPlayDebug :app:assembleOssDebug :app:assemblePlayDebug :app:assembleOssRelease :app:assemblePlayRelease :app:lintOssRelease :app:lintPlayRelease -PallowUnsignedRelease` and review the diff.
+* Gradle verifies every dependency against `gradle/verification-metadata.xml`. Dependabot cannot regenerate that file, so it does not open Gradle version PRs. It still updates GitHub Actions.
+* **Updating a dependency:**
+  1. Bump the version by hand (in `app/build.gradle.kts` or `build.gradle.kts`).
+  2. Regenerate the verification metadata from a fresh cache with no mirror or init script: `GRADLE_USER_HOME="$(mktemp -d)" ./gradlew --refresh-dependencies --write-verification-metadata sha256 :app:testOssDebugUnitTest :app:testPlayDebugUnitTest :app:lintOssDebug :app:lintPlayDebug :app:assembleOssDebug :app:assemblePlayDebug :app:assembleOssRelease :app:assemblePlayRelease :app:lintOssRelease :app:lintPlayRelease -PallowUnsignedRelease`. A warm cache hides missing `.pom` checksums.
+  3. Review the diff of `gradle/verification-metadata.xml`. Expect new entries for the new version. A changed checksum for an existing artifact needs an explanation.
+  4. Open a PR.
 * A release build fails without a signing key. Use `scripts/build-release.sh` (the GitHub oss APK) or `scripts/build-release.sh --play` (the Play flavor APK, `-play` in its name), or pass `-PallowUnsignedRelease` to build an unsigned APK on purpose.
 
 ## Flavor classpath check

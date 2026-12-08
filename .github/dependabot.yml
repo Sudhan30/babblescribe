@@ -1,12 +1,10 @@
+# Gradle is not listed on purpose. Gradle verifies every artifact against
+# gradle/verification-metadata.xml and Dependabot cannot regenerate that file,
+# so its Gradle version PRs always fail. Update Gradle dependencies by hand:
+# see "Dependencies and release builds" in CONTRIBUTING.md. Dependabot alerts and
+# security updates are switched on in the repository settings, not here.
 version: 2
 updates:
-  - package-ecosystem: gradle
-    directory: /
-    schedule:
-      interval: weekly
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
