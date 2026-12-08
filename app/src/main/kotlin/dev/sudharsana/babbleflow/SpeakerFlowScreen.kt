@@ -52,8 +52,8 @@ internal fun speakerStepStatus(
     }
     val profile = connection?.takeIf { it.kind.speakers }?.asProfile(Task.SPEECH, step.model)
     val (status, problem) = stepStatus(c, step, profile, key, cloudAllowed, phoneReady = true, phoneOnly = phoneOnly)
-    // Only ElevenLabs has a cloud engine (M7). A Deepgram step is saved with its consent but cannot run yet, and the row does not claim "Ready".
-    return if (status == c.getString(R.string.flowscr_status_ready) && (!CLOUD_SPEAKER_ENGINES || connection?.kind != ConnectionKind.ELEVENLABS)) c.getString(R.string.speakerscr_status_pending) to false else status to problem
+    // Only a kind with a speaker engine can run (see hasSpeakerEngine). A Deepgram step is saved with its consent but cannot run yet, and the row does not claim "Ready".
+    return if (status == c.getString(R.string.flowscr_status_ready) && (!CLOUD_SPEAKER_ENGINES || connection == null || !hasSpeakerEngine(connection.kind))) c.getString(R.string.speakerscr_status_pending) to false else status to problem
 }
 
 /**
