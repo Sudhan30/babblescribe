@@ -1877,12 +1877,12 @@
     <string name="l10n_su_g_back_cancel">Назад и отменить загрузку</string>
     <string name="l10n_su_g_download_recommended">Скачать рекомендуемую модель</string>
     <string name="l10n_su_g_download_named">Скачать %1$s</string>
-    <string name="l10n_su_g_fail_network">Загрузка прервалась, не завершившись. Проверьте подключение и повторите попытку. Неполные данные не сохранены.</string>
+    <string name="l10n_su_g_fail_network">Загрузка прервалась, не завершившись. Проверьте подключение и нажмите «Повторить загрузку», чтобы продолжить с того же места.</string>
     <string name="l10n_su_g_fail_checksum">Файл не прошёл проверку целостности и был удалён. Повторите попытку в надёжной сети.</string>
     <string name="l10n_su_g_fail_storage">Недостаточно свободного места. Освободите место и повторите попытку.</string>
     <string name="l10n_su_g_fail_other">%1$s. Неполные данные не сохранены.</string>
     <string name="l10n_su_g_mic_head">Разрешите микрофон</string>
-    <string name="l10n_su_g_mic_body">BabbleScribe слушает только во время записи. Звук превращается в текст на этом телефоне.</string>
+    <string name="l10n_su_g_mic_body">BabbleScribe слушает только во время записи.</string>
     <string name="l10n_su_g_mic_retry">Без микрофона BabbleScribe не может вас слышать. Попробуйте ещё раз или завершите настройку и разрешите доступ позже.</string>
     <string name="l10n_su_g_try_again">Повторить</string>
     <string name="l10n_su_g_mic_settings">Если Android не показывает окно разрешения, откройте «Настройки», выберите «Разрешения», затем «Микрофон» и разрешите доступ. Когда закончите, вернитесь сюда.</string>

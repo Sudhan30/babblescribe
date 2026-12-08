@@ -1880,12 +1880,12 @@
     <string name="l10n_su_g_back_cancel">Retour et annuler le téléchargement</string>
     <string name="l10n_su_g_download_recommended">Télécharger le modèle recommandé</string>
     <string name="l10n_su_g_download_named">Télécharger %1$s</string>
-    <string name="l10n_su_g_fail_network">Le téléchargement s\'est arrêté avant la fin. Vérifiez votre connexion, puis réessayez. Aucun fichier partiel n\'a été conservé.</string>
+    <string name="l10n_su_g_fail_network">Le téléchargement s\'est arrêté avant la fin. Vérifiez votre connexion, puis touchez Réessayer le téléchargement pour reprendre là où il s\'est arrêté.</string>
     <string name="l10n_su_g_fail_checksum">Le fichier n\'a pas passé le contrôle d\'intégrité et a été supprimé. Réessayez sur un réseau de confiance.</string>
     <string name="l10n_su_g_fail_storage">Pas assez d\'espace libre. Libérez de l\'espace, puis réessayez.</string>
     <string name="l10n_su_g_fail_other">%1$s. Aucun fichier partiel n\'a été conservé.</string>
     <string name="l10n_su_g_mic_head">Autorisez le microphone</string>
-    <string name="l10n_su_g_mic_body">BabbleScribe n\'écoute que pendant l\'enregistrement. Le son est transformé en texte sur ce téléphone.</string>
+    <string name="l10n_su_g_mic_body">BabbleScribe n\'écoute que pendant l\'enregistrement.</string>
     <string name="l10n_su_g_mic_retry">Sans le microphone, BabbleScribe ne peut pas vous entendre. Vous pouvez réessayer, ou terminer la configuration et l\'autoriser plus tard.</string>
     <string name="l10n_su_g_try_again">Réessayer</string>
     <string name="l10n_su_g_mic_settings">Si Android n\'affiche pas la fenêtre d\'autorisation, ouvrez Réglages, choisissez Autorisations, puis Microphone, et autorisez-le. Revenez ici quand c\'est fait.</string>

@@ -1877,12 +1877,12 @@
     <string name="l10n_su_g_back_cancel">Voltar e cancelar o download</string>
     <string name="l10n_su_g_download_recommended">Baixar o modelo recomendado</string>
     <string name="l10n_su_g_download_named">Baixar %1$s</string>
-    <string name="l10n_su_g_fail_network">O download parou antes de terminar. Verifique sua conexão e tente de novo. Nada parcial foi mantido.</string>
+    <string name="l10n_su_g_fail_network">O download parou antes de terminar. Verifique sua conexão e toque em Tentar o download novamente para continuar de onde parou.</string>
     <string name="l10n_su_g_fail_checksum">O arquivo não passou na verificação de integridade e foi excluído. Tente de novo em uma rede confiável.</string>
     <string name="l10n_su_g_fail_storage">Espaço livre insuficiente. Libere espaço e tente de novo.</string>
     <string name="l10n_su_g_fail_other">%1$s. Nada parcial foi mantido.</string>
     <string name="l10n_su_g_mic_head">Permita o microfone</string>
-    <string name="l10n_su_g_mic_body">O BabbleScribe só escuta enquanto você grava. O som é transformado em texto neste celular.</string>
+    <string name="l10n_su_g_mic_body">O BabbleScribe só escuta enquanto você grava.</string>
     <string name="l10n_su_g_mic_retry">Sem o microfone, o BabbleScribe não consegue ouvir você. Você pode tentar de novo, ou concluir a configuração e permitir depois.</string>
     <string name="l10n_su_g_try_again">Tentar de novo</string>
     <string name="l10n_su_g_mic_settings">Se o Android não mostrar a caixa de permissão, abra as Configurações, escolha Permissões, depois Microfone, e permita. Volte aqui quando terminar.</string>
