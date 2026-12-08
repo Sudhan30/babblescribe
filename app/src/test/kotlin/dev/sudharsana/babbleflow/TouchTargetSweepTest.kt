@@ -143,6 +143,33 @@ class TouchTargetSweepTest {
         compose.onNodeWithTag("vk-discard").assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
     }
 
+    /** The keyboard must not change height when recording starts or stops: a taller panel moves its top edge and shifts the app behind it. */
+    @Config(fontScale = 1f)
+    @Test fun keyboardKeepsOneHeightInIdleRecordingAndInserted() {
+        val send = EnterAction(EnterAction.Kind.EDITOR_ACTION, android.view.inputmethod.EditorInfo.IME_ACTION_SEND)
+        val states = linkedMapOf(
+            "idle" to PanelUi(enter = send),
+            "recording" to PanelUi(PanelMode.LISTENING, StatusId.HINT_TAP, mic = MicAction.STOP, timer = "0:42", level = .6f, showDiscard = true, enter = send),
+            "inserted" to PanelUi(PanelMode.RESULT, StatusId.INSERTED, icon = PillKind.DONE, enter = send),
+        )
+        var current by androidx.compose.runtime.mutableStateOf(states.getValue("idle"))
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    VoiceKeyboardPanel(current, PanelActions(), SpeechPreview("en", true))
+                }
+            }
+        }
+        val heights = linkedMapOf<String, androidx.compose.ui.unit.Dp>()
+        states.forEach { (name, ui) ->
+            current = ui
+            compose.waitForIdle()
+            val bounds = compose.onNodeWithTag("voice-keyboard").getUnclippedBoundsInRoot()
+            heights[name] = bounds.bottom - bounds.top
+        }
+        assertEquals("The keyboard height must be the same in every state: $heights", 1, heights.values.distinct().size)
+    }
+
     /** The bigger discard control sits left of the status words: at the narrowest width and the largest text size neither overlaps the other nor leaves the screen. */
     @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 2f)
     @Test fun keyboardDiscardFitsBesideTheStatusAtTheNarrowestWidthAndLargestText() {

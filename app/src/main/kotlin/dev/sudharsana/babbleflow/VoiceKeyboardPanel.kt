@@ -293,7 +293,7 @@ private val PanelCorner = 28.dp
 
 /** Language chip on the left, the status live region in the middle and the privacy slot on the right. */
 @Composable private fun TopRow(ui: PanelUi, actions: PanelActions, preview: SpeechPreview?, orb: MicOrbState) {
-    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // The toggle replaces the chip while the language pair is on; it has its own row below.
         if (preview != null && ui.toggle == null) LanguageChip(preview)
         StatusText(ui, actions, orb, Modifier.weight(1f))
