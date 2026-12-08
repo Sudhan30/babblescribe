@@ -63,12 +63,6 @@ data class StudioState(val phase:StudioPhase=StudioPhase.IDLE,val level:Float=0f
  */
 val StudioState.holdsUnsavedText:Boolean get()=(text!=null && ((entryId==null && !delivered) || saving || copyPending || draftDirty || cleanupRetry)) || (phase==StudioPhase.ERROR && retry)
 
-/**
- * A floating mic result that was not delivered (the phone was locked or the screen was off), is not saved as a note, and still waits to be copied.
- * The words live only here until the app is opened, so a surface that would start another take must open the app instead.
- */
-val StudioState.heldOverlayResult:Boolean get()=phase==StudioPhase.READY && source=="overlay" && copyPending && entryId==null && text?.text?.isNotBlank()==true
-
 /** The Studio's own take view (chip, Save, Tools on the result, correction offers): the switch, a private take or a keyboard take. */
 val StudioState.privateResult:Boolean get()=privateSession || takePrivate || ephemeral
 /** Whether a cloud tool anywhere in the app is refused right now: the switch is on, a keyboard take runs, or a private take has not finished. A finished private result (READY) does not block other notes' tools. */
