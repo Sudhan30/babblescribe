@@ -66,7 +66,6 @@ class DeepgramSpeechEngine(
 
         /** The price table preset of a step: the multilingual rate when the step asks Nova-3 for `language=multi`, else the monolingual one. */
         fun pricePreset(model: String, language: String) = if (language.trim().equals("auto", ignoreCase = true) && model.startsWith("nova-3")) "Deepgram multilingual" else "Deepgram"
-        const val USER_AGENT = "BabbleScribe/0.1.1 Android"
         private const val BAD_KEY = "Invalid API key characters"
 
         /** Deepgram's global endpoint and its three regional ones (EU, Australia, India). The key and the audio go to no other host. */

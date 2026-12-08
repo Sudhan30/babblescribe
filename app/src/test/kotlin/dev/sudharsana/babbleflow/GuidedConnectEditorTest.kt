@@ -40,6 +40,8 @@ class GuidedConnectEditorTest {
     private val clipboard get() = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     private val groq = CONNECTION_PRESETS.first { it.title == "Groq" }
     private val openRouter = CONNECTION_PRESETS.first { it.title == "OpenRouter" }
+    private val deepgram = CONNECTION_PRESETS.first { it.title == "Deepgram" }
+    private val deepgramKey = "dg0123456789abcdef0123456789abcdef01234567"
     private val custom = CONNECTION_PRESETS.first { it.title == "Custom OpenAI compatible" }
     private val groqKey = "gsk_abcdefghijklmnopqrstuvwxyz1234"
     private val orKey = "sk-or-v1-abcdefghijklmnopqrstuvwxyz1234"
@@ -365,6 +367,25 @@ class GuidedConnectEditorTest {
         return Connections.get(app, "conn-groq")!!
     }
     private fun fieldText(label: String) = compose.onNodeWithText(label).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
+
+    // The Deepgram model list is public and carries no key, so Test connection is where a Deepgram key is checked.
+    @Test fun `Test connection on a Deepgram connection checks the key through the guided key check`() {
+        show(deepgram)
+        compose.onNodeWithText("API key").performTextInput(deepgramKey)
+        compose.onNodeWithText("Test connection").performScrollTo().performClick()
+        compose.waitUntilIdling { asked.isNotEmpty() }
+        assertEquals(listOf(deepgramKey), asked)
+        compose.onNodeWithText(app.getString(R.string.key_check_works)).assertExists()
+    }
+
+    @Test fun `a Deepgram key the check rejects is reported as rejected`() {
+        answer = KeyCheckResult.Rejected("")
+        show(deepgram)
+        compose.onNodeWithText("API key").performTextInput(deepgramKey)
+        compose.onNodeWithText("Test connection").performScrollTo().performClick()
+        compose.waitUntilIdling { asked.isNotEmpty() }
+        compose.onNodeWithText(app.getString(R.string.key_check_rejected)).assertExists()
+    }
 
     @Test fun `a restore with an address of another origin starts with no key and sends nothing`() {
         panel(true)

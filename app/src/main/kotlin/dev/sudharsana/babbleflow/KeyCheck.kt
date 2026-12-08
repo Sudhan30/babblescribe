@@ -96,7 +96,7 @@ object KeyCheck {
         if (trimmed.isEmpty() || trimmed.any { it !in '!'..'~' }) return KeyCheckResult.Rejected(BAD_KEY)
         val target = url(connection, spec, connectionPresetFor(connection), pinned)
             ?: return KeyCheckResult.CouldNotCheck("This address is not the provider's own, so the key was not sent.", FailureKind.BAD_REQUEST)
-        val request = Request.Builder().url(target).get().header("User-Agent", "BabbleScribe Android").apply {
+        val request = Request.Builder().url(target).get().header("User-Agent", USER_AGENT).apply {
             when (spec.auth) {
                 KeyAuth.BEARER -> header("Authorization", "Bearer $trimmed")
                 KeyAuth.ANTHROPIC -> { header("x-api-key", trimmed); header("anthropic-version", "2023-06-01") }

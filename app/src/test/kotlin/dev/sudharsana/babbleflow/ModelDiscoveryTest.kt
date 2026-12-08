@@ -2,6 +2,7 @@ package dev.sudharsana.babbleflow
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -82,5 +83,56 @@ class ModelDiscoveryTest {
         assertEquals("llama-3.3-70b-versatile", defaultModel(Connection("g", "Fast", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1"), Task.POLISH))
         assertEquals("", defaultModel(Connection("c", "Custom", ConnectionKind.OPENAI_COMPATIBLE, "https://llm.example.com/v1"), Task.SPEECH))
         assertEquals(1, CONNECTION_PRESETS.count { it.title == "OpenRouter" })
+    }
+
+    // The list request: which header carries the key, and which public lists carry none.
+    private val secret = "sk-or-v1-x"
+    private fun listRequest(url: String, role: String = "speech", protocol: String = if (role == "speech") "transcription" else "chat") =
+        modelListRequest(profile(url, role, protocol), secret)
+
+    @Test fun openRouterListsCarryNoKeyAtAll() {
+        for (role in listOf("speech", "text")) {
+            val r = listRequest("https://openrouter.ai/api/v1", role)
+            assertNull("OpenRouter $role", r.header("Authorization"))
+            assertEquals(USER_AGENT, r.header("User-Agent"))
+            assertTrue("no header carries the key", r.headers.none { (_, v) -> v.contains(secret) })
+        }
+    }
+
+    @Test fun anAnthropicOrGeminiProfileOnOpenRouterStillCarriesNoKey() {
+        assertTrue(listRequest("https://openrouter.ai/api/v1", "text", "anthropic").headers.none { (_, v) -> v.contains(secret) })
+        assertTrue(listRequest("https://openrouter.ai/api/v1", "text", "gemini").headers.none { (_, v) -> v.contains(secret) })
+    }
+
+    @Test fun theDeepgramListCarriesNoKey() {
+        val r = listRequest(DeepgramSpeechEngine.DEFAULT_URL, "speech", "deepgram")
+        assertEquals("https://api.deepgram.com/v1/models", r.url.toString())
+        assertNull(r.header("Authorization"))
+        assertTrue(r.headers.none { (_, v) -> v.contains(secret) })
+        assertEquals(USER_AGENT, r.header("User-Agent"))
+    }
+
+    @Test fun otherProvidersKeepTheirOwnHeaders() {
+        assertEquals("Bearer $secret", listRequest("https://api.groq.com/openai/v1").header("Authorization"))
+        val claude = listRequest("https://api.anthropic.com/v1", "text", "anthropic")
+        assertEquals(secret, claude.header("x-api-key")); assertEquals("2023-06-01", claude.header("anthropic-version")); assertNull(claude.header("Authorization"))
+        val gemini = listRequest("https://generativelanguage.googleapis.com/v1beta", "text", "gemini")
+        assertEquals(secret, gemini.header("x-goog-api-key")); assertNull(gemini.header("Authorization"))
+        val geminiSpeech = listRequest("https://generativelanguage.googleapis.com/v1beta", "speech", GeminiSpeechEngine.PROTOCOL)
+        assertEquals(secret, geminiSpeech.header("x-goog-api-key"))
+        for (r in listOf(listRequest("https://api.groq.com/openai/v1"), claude, gemini)) assertEquals(USER_AGENT, r.header("User-Agent"))
+    }
+
+    @Test fun aKeylessProfileSendsNoKeyHeaderAnywhere() {
+        val r = modelListRequest(profile("https://llm.example.com/v1"), "")
+        assertNull(r.header("Authorization")); assertEquals(USER_AGENT, r.header("User-Agent"))
+    }
+
+    @Test fun theOpenRouterHostCheckIsExact() {
+        for (host in listOf("openrouter.ai.evil.com", "notopenrouter.ai", "evil.com")) {
+            assertEquals(host, "Bearer $secret", listRequest("https://$host/api/v1").header("Authorization"))
+        }
+        // The real host is not fooled by a different case.
+        assertNull(listRequest("https://OpenRouter.AI/api/v1").header("Authorization"))
     }
 }

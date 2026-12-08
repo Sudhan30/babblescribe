@@ -57,18 +57,27 @@ internal suspend fun discoverModels(profile:ProviderProfile,key:String):List<Dis
 /** The model list request got an HTTP answer that is not a success. [code] tells "this address has no model list" (404, 405, 501) from a rejected key or a server error. */
 internal class ModelListHttpException(val code:Int,message:String):IllegalArgumentException(message)
 
-internal suspend fun discoverModelList(profile:ProviderProfile,key:String):ModelList = suspendCancellableCoroutine { continuation ->
-    val client=OkHttpClient.Builder().privateHttpOnly().followRedirects(false).followSslRedirects(false).callTimeout(20,TimeUnit.SECONDS).build()
-    val request=Request.Builder().url(profile.modelsUrl()).header("User-Agent","BabbleScribe/0.3.0 Android")
-    if(profile.protocol=="anthropic") {
+/**
+ * The model list request for [profile]: a GET with the shared User-Agent and, where the list needs one, the key in the header that provider uses.
+ * The OpenRouter list and the Deepgram list are public, so they carry no Authorization header at all, whatever key is stored: a key that nothing
+ * reads is a key that should not leave the phone. The OpenRouter test is the exact host ([isOpenRouter]), so a look alike host gets the usual header.
+ */
+internal fun modelListRequest(profile:ProviderProfile,key:String):Request {
+    val request=Request.Builder().url(profile.modelsUrl()).header("User-Agent",USER_AGENT)
+    if(profile.isOpenRouter() || profile.protocol=="deepgram") {
+        // Both lists are public: no key, whatever is stored.
+    } else if(profile.protocol=="anthropic") {
         request.header("anthropic-version","2023-06-01")
         if(key.isNotBlank())request.header("x-api-key",key)
     } else if(profile.protocol=="gemini" || profile.protocol==GeminiSpeechEngine.PROTOCOL) {
         if(key.isNotBlank())request.header("x-goog-api-key",key)
-    } else if(profile.protocol=="deepgram") {
-        request.header("Authorization","Token $key")
     } else if(key.isNotBlank())request.header("Authorization","Bearer $key")
-    val call=client.newCall(request.build())
+    return request.build()
+}
+
+internal suspend fun discoverModelList(profile:ProviderProfile,key:String):ModelList = suspendCancellableCoroutine { continuation ->
+    val client=OkHttpClient.Builder().privateHttpOnly().followRedirects(false).followSslRedirects(false).callTimeout(20,TimeUnit.SECONDS).build()
+    val call=client.newCall(modelListRequest(profile,key))
     continuation.invokeOnCancellation {call.cancel()}
     call.enqueue(object:Callback {
         override fun onFailure(call:Call,e:IOException) {
@@ -76,7 +85,7 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
         }
         override fun onResponse(call:Call,response:Response) {
             val result=runCatching {response.use {
-                if(!it.isSuccessful) throw ModelListHttpException(it.code,if(profile.protocol=="deepgram" && it.code in setOf(401,403)) "Key rejected by ${DeepgramSpeechEngine.NAME}" else "Connection returned HTTP ${it.code}; check the key and address")
+                if(!it.isSuccessful) throw ModelListHttpException(it.code,"Connection returned HTTP ${it.code}; check the key and address")
                 val source=it.body?.source() ?: error("Empty response")
                 source.request(2_000_001)
                 require(source.buffer.size<=2_000_000) {"Model list is too large"}

@@ -80,7 +80,6 @@ class GeminiSpeechEngine(
         const val HOST = "generativelanguage.googleapis.com"
         const val NAME = "Gemini"
         const val PROTOCOL = "gemini_speech"
-        const val USER_AGENT = "BabbleScribe/0.1.1 Android"
         private const val BAD_KEY = "Invalid API key characters"
 
         /**
