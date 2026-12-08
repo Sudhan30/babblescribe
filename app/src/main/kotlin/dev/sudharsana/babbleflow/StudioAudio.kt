@@ -69,7 +69,9 @@ object StudioPcm {
  */
 internal class SegmentWriter(private val store:VoiceRecordingStore,private val id:String,capacity:Int=QUEUE_SEGMENTS,
     /** Builds the exception a failed write is reported as. It allocates, so it can fail too: a test makes it, and the writer must still lose nothing. */
-    private val failureOf:(Throwable)->Exception=Companion::asFailure) {
+    private val failureOf:(Throwable)->Exception=Companion::asFailure,
+    /** How a segment is added to the kept list. It can fail like any allocation (a test makes it): the writer must then still keep the segment. */
+    private val keepWith:(MutableList<ByteArray>,ByteArray)->Unit={list,bytes->list.add(bytes)}) {
     private val queue=java.util.concurrent.ArrayBlockingQueue<ByteArray>(capacity)
     @Volatile private var abandoned=false
     @Volatile private var failed:Exception?=null
@@ -102,7 +104,12 @@ internal class SegmentWriter(private val store:VoiceRecordingStore,private val i
         thread.join()
         drainQueue()   // anything handed over after the thread ended
     }
-    private fun keep(segment:ByteArray) {if(abandoned)segment.fill(0) else held.add(segment)}
+    private fun keep(segment:ByteArray) {if(abandoned)segment.fill(0) else keepWith(held,segment)}
+    /**
+     * The one place the segment in hand is kept. [inHand] is cleared only after the segment is in [held], so if keeping it fails (no memory)
+     * the segment is still in hand and the backstop in [run]'s finally keeps it again; it can be neither lost nor kept twice.
+     */
+    private fun keepInHand() {val segment=inHand ?: return;keepWith(held,segment);inHand=null}
     /** Moves what is queued to [held], oldest first. A segment leaves the queue only once it is kept, so an error part way loses none. */
     private fun drainQueue() {
         while(true) {
@@ -123,17 +130,18 @@ internal class SegmentWriter(private val store:VoiceRecordingStore,private val i
                 if(segment===END)return
                 inHand=segment
                 if(abandoned) {segment.fill(0);inHand=null;continue}
-                if(failed!=null) {held.add(segment);inHand=null;continue}
+                var cause:Throwable?=null
                 // Throwable, not Exception: an OutOfMemoryError while encrypting must be reported like any failed write, not end this thread.
-                try {store.append(id,segment);segment.fill(0);inHand=null}
-                // The segment is kept before the failure is built: building it allocates, and must not be able to lose the segment.
-                catch(e:Throwable) {held.add(segment);inHand=null;fail(e)}
+                if(failed==null) {try {store.append(id,segment);segment.fill(0);inHand=null} catch(e:Throwable) {cause=e}}
+                // Every segment the store did not take (a failed write, or one behind it) is kept here, before the failure is built:
+                // building it allocates, and must not be able to lose the segment.
+                if(inHand!=null) {keepInHand();cause?.let {fail(it)}}
             }
         } catch(e:Throwable) {
             fail(e)
         } finally {
             // However the thread ends, the segment in hand and then what is still queued are kept in order, so nothing waits for a writer that is gone.
-            inHand?.let {keep(it);inHand=null}
+            keepInHand()
             drainQueue()
         }
     }
@@ -186,10 +194,16 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
                 var writer:SegmentWriter?=null
                 var frames=metadata.frames
                 var limitHit=false
+                /** Gives the microphone lease back, once, so a take started from a callback is never released by the one that ended. */
+                var leased=true
+                fun giveBack() {if(leased) {leased=false;RecordingLease.release(owner)}}
                 fun describe(e:Exception)=if(e is LowStorage)e.message else if(Problems.isOutOfSpace(e))Problems.lowStorageDuring(frames,retain) else e.message ?: "Microphone interrupted; the captured audio has been kept."
                 fun hand() {if(segment.size()>0) {writer?.submit(segment.toByteArray());segment.reset()}}
                 /** The take's last piece, stored on this thread once the microphone is released. */
                 fun flush() {if(segment.size()>0) {val bytes=segment.toByteArray();store.append(sessionId,bytes);bytes.fill(0);segment.reset()}}
+                // The lease is held until the writer has finished, and on a cancel until the take is deleted: one take at a time means nothing of
+                // the old take is still being written when a new one can start. The microphone itself is released first (see the finally below).
+                try {
                 try {
                     // Finished segments go to the writer thread: this loop only reads the microphone and never waits on the store.
                     // Created inside the try, so the microphone and the lease are released even if the thread cannot start.
@@ -218,8 +232,10 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
                 } catch(e:Throwable) {if(!discarded)failure=try {describe(SegmentWriter.asFailure(e))} catch(t:Throwable) {"Microphone interrupted; the captured audio has been kept."}}
                 finally {
                     running=false
-                    if(discarded)writer?.abandon()   // before the lease is released: a cancelled take writes nothing more
-                    runCatching {capture.stop()};capture.release();recorder=null;RecordingLease.release(owner)
+                    if(discarded)writer?.abandon()   // a cancelled take writes nothing more, so the wait for the writer below is short
+                    // The microphone is released as soon as the reader has stopped, before the writer finishes: the hardware is no longer used, and
+                    // other apps (a call, an assistant) should not wait for the disk. Only the lease, which guards the take's store writes, waits.
+                    runCatching {capture.stop()};capture.release();recorder=null
                 }
                 val tail=writer
                 if(discarded) {tail?.abandon();runCatching {tail?.finish()};tail?.unsaved?.forEach {it.fill(0)};runCatching {store.delete(sessionId)};return@Thread}
@@ -232,9 +248,10 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
                     try {for(held in tail?.unsaved.orEmpty())store.append(sessionId,held)} finally {tail?.unsaved?.forEach {it.fill(0)}}
                     flush()
                     val completed=store.modify(sessionId) {it.copy(status=if(failure==null)"saved" else "interrupted",message=if(limitHit)MeetingLimits.LIMIT_MESSAGE else failure.orEmpty())}
-                    if(completed.frames==0L) {store.delete(sessionId);Problems.discardPrivateCache(store.root,retain);onError(failure ?: "No audio was captured")}
-                    else onComplete(CapturedAudio(recording=completed,store=store,temporary=!retain))
-                } catch(e:Exception) {Problems.discardPrivateCache(store.root,retain);onError(if(Problems.isOutOfSpace(e))Problems.lowStorageSave(retain) else context.getString(R.string.studio_save_failed))}
+                    if(completed.frames==0L) {store.delete(sessionId);Problems.discardPrivateCache(store.root,retain);giveBack();onError(failure ?: "No audio was captured")}
+                    else {giveBack();onComplete(CapturedAudio(recording=completed,store=store,temporary=!retain))}
+                } catch(e:Exception) {Problems.discardPrivateCache(store.root,retain);giveBack();onError(if(Problems.isOutOfSpace(e))Problems.lowStorageSave(retain) else context.getString(R.string.studio_save_failed))}
+                } finally {giveBack()}
             },"babblescribe-microphone").start()
         } catch(e:Exception) {
             running=false;audio?.release();recorder=null;RecordingLease.release(owner)
