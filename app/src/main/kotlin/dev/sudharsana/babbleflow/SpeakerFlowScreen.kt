@@ -86,7 +86,7 @@ internal fun speakerStepStatus(
         val (status, problem) = speakerStepStatus(c, step, connection, connection?.let { SecureKeyStorage.profileApiKey(c, it.id) }.orEmpty(), cloudAllowed, packReady, phoneOnly)
         FlowRowModel(connection?.name ?: c.getString(R.string.flowscr_removed_connection), step.model, status, problem, null, step.enabled, step.held)
     }
-    val waiting = connections.filter { it.kind.speakers && flow.steps.none { s -> s.target == it.id } }
+    val waiting = connections.filter { hasSpeakerEngine(it.kind) && flow.steps.none { s -> s.target == it.id } }
 
     fun change(next: SpeakerFlow) {
         runCatching { SpeakerFlows.save(c, next) }
@@ -179,11 +179,11 @@ internal fun speakerStepStatus(
 
 /** "Add a connection": pick an existing connection that can find speakers, or a new one (preset, then the connection editor). */
 @Composable internal fun AddSpeakerStep(c: Context, onPicked: (Connection) -> Unit, onClose: () -> Unit) {
-    val existing = remember { Connections.all(c).filter { it.kind.speakers } }
+    val existing = remember { Connections.all(c).filter { hasSpeakerEngine(it.kind) } }
     var presetPicker by rememberSaveable { mutableStateOf(existing.isEmpty()) }
     // Only the preset title is saved (never a key), so the open editor comes back after the app was closed.
     var presetTitle by rememberSaveable { mutableStateOf<String?>(null) }
-    val presets = offeredPresets.filter { it.kind.speakers }
+    val presets = offeredPresets.filter { hasSpeakerEngine(it.kind) }
     val preset = presets.firstOrNull { it.title == presetTitle }
     when {
         preset != null -> ConnectionEditor(c, null, preset, save = { connection, _ -> onPicked(connection) }, close = onClose)

@@ -93,11 +93,18 @@ internal const val CLOUD_SPEAKER_ENGINES = true
 internal const val CLOUD_SPEAKER_PENDING = "Not available yet"
 
 /**
+ * True when this build has a speaker engine for [kind]. The Speaker labels screen offers only these kinds. It must agree with
+ * [cloudSpeakerEngine], which asks it first, so the offer and the engine read one rule. [ConnectionKind.speakers] is wider on purpose:
+ * a step somebody already saved for a kind without an engine stays valid and reads "Not available yet".
+ */
+internal fun hasSpeakerEngine(kind: ConnectionKind): Boolean = kind == ConnectionKind.ELEVENLABS
+
+/**
  * The engine for a cloud speaker step. ElevenLabs gets Scribe (all in one); any other connection kind gets null, and the step is left out.
  * The language is not set: a meeting is sent for auto detection, and a speaker step has no language of its own.
  */
 internal fun cloudSpeakerEngine(connection: Connection, step: FlowStep, key: String): SpeakerEngine? {
-    if (connection.kind != ConnectionKind.ELEVENLABS) return null
+    if (!hasSpeakerEngine(connection.kind)) return null
     return ScribeSpeakerEngine(connection.asProfile(Task.SPEECH, step.model).speechConfig(), key)
 }
 
