@@ -99,11 +99,11 @@ class ProblemsTest {
     }
 
     @Test fun `a failed private take deletes its cache folder and a saved library is never touched`() {
-        val priv=File(app.cacheDir,"private-voice-${UUID.randomUUID()}").apply {mkdirs();File(this,"x").writeText("audio")}
+        val priv=privateTakeRoot(app).apply {mkdirs();File(this,"x").writeText("audio")}
         Problems.discardPrivateCache(priv,saved=false);assertFalse(priv.exists())
         val library=File(app.cacheDir,"voice-library-${UUID.randomUUID()}").apply {mkdirs();File(this,"x").writeText("audio")}
         Problems.discardPrivateCache(library,saved=false);assertTrue("wrong folder name is left alone",library.exists())
-        val keepSaved=File(app.cacheDir,"private-voice-${UUID.randomUUID()}").apply {mkdirs()}
+        val keepSaved=privateTakeRoot(app).apply {mkdirs()}
         Problems.discardPrivateCache(keepSaved,saved=true);assertTrue(keepSaved.exists())
         library.deleteRecursively();keepSaved.deleteRecursively()
     }

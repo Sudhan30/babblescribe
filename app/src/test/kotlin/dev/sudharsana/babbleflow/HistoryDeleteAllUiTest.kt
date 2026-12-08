@@ -33,18 +33,16 @@ class HistoryDeleteAllUiTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private lateinit var repo: TranscriptRepository
     private val recordingId = "da-${UUID.randomUUID()}"
-    private val field get() = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
     private lateinit var audio: VoiceRecordingStore
 
     @Before fun setup() {
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "da-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
-        audio = VoiceRecordingStore(File(app.cacheDir, "da-audio-${UUID.randomUUID()}"), AesHistoryCipher { key })
-        field.set(null, audio)
+        audio = VoiceRecordingStore.createForTest(File(app.cacheDir, "da-audio-${UUID.randomUUID()}"), AesHistoryCipher { key })
         audio.apply { create(recordingId, 48000); append(recordingId, ByteArray(9600)) }
         runBlocking { repo.save(TranscriptEntry(id = "n1", text = "some words here", recordingId = recordingId), repo.policy()) }
     }
-    @After fun cleanup() { field.set(null, null); audio.root.deleteRecursively() }
+    @After fun cleanup() { VoiceRecordingStore.resetForTest(); audio.root.deleteRecursively() }
 
     private fun show(studio: () -> StudioState?) = compose.setContent {
         BabbleFlowTheme(false) { Column { HistorySettingsScreen(app, app.appPrefs(), repo, runBlocking { repo.entries() }, googleBackup = null, studio = studio) } }

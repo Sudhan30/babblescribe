@@ -112,9 +112,7 @@ class StudioUiTest {
     }
     @Test fun deletingANoteFromHistoryAlsoDeletesItsAudio() {
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
-        val field=VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}
-        val audio=VoiceRecordingStore(File(compose.activity.cacheDir,"ui-audio-${UUID.randomUUID()}"),AesHistoryCipher {key})
-        field.set(null,audio)
+        val audio=VoiceRecordingStore.createForTest(File(compose.activity.cacheDir,"ui-audio-${UUID.randomUUID()}"),AesHistoryCipher {key})
         try {
             audio.create("ui-audio",48000);audio.append("ui-audio",ByteArray(9600))
             runBlocking {history.save(TranscriptEntry(id="ui-note",text="words with audio",recordingId="ui-audio"),history.policy())}
@@ -125,7 +123,7 @@ class StudioUiTest {
             compose.waitUntilIdling {runBlocking {history.entries().isEmpty()}}
             compose.waitUntilIdling {!VoiceRecordingStore.get(compose.activity).exists("ui-audio")}
             compose.runOnIdle {assertFalse(VoiceRecordingStore.get(compose.activity).exists("ui-audio"));studio.cancel()}
-        } finally {field.set(null,null);audio.root.deleteRecursively()}
+        } finally {VoiceRecordingStore.resetForTest();audio.root.deleteRecursively()}
     }
     @Test fun privateSessionAndMicrophoneOnlyGuidanceStayUsableWithBlockedAccessibility() {
         compose.setContent {BabbleFlowApp(compose.activity,"studio",history,studio)}
