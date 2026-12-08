@@ -18,7 +18,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -52,7 +55,11 @@ internal object MeetingPassRuntime {
     private var job: Job? = null
     /** Set when Android ends the service (time limit, destroy): the pass then writes nothing, like a kill. */
     private val abandoned = AtomicBoolean(false)
-    /** A Cancel that arrived before the service had attached its job. */
+    /**
+     * The user's Cancel for the pass that is marked running now. Level triggered: [cancel] records it whenever a pass is running, whatever [job] holds,
+     * because [job] can be the finished job of an earlier pass or a job that is ending, and the job that will run this pass is not known yet. [attach]
+     * applies it to the new job. Every [start] that is accepted clears it, and so do [release] and a refused service start, so it never reaches a later pass.
+     */
     private var cancelRequested = false
 
     /**
@@ -78,7 +85,7 @@ internal object MeetingPassRuntime {
             mutable.value = PassUi(request.noteId, running = true, plain = plain, progress = PassProgress(PassStage.STARTING))
         }
         return try { starter(c.applicationContext); null } catch (e: Exception) {
-            synchronized(this) { pending = null; mutable.value = PassUi() }
+            synchronized(this) { pending = null; cancelRequested = false; mutable.value = PassUi() }
             NO_SERVICE
         }
     }
@@ -99,6 +106,8 @@ internal object MeetingPassRuntime {
         // Live for exactly the run, however it ends: the Library must not call this note's audio interrupted, and Delete must wait.
         return LiveWork.run(request.noteId, LiveKind.MEETING_PASS) {
             val result = try {
+                // A Cancel that landed before this pass began stops it here, before any engine is called and before the meeting is touched.
+                currentCoroutineContext().ensureActive()
                 if (plain) runner.runPlain(request.noteId, progress, request.confirmed, request.flow) else runner.run(request, progress)
             } catch (e: CancellationException) { finish(request.noteId, plain, null); throw e }
             catch (e: Exception) { PassResult.Failed(MeetingPassRunner.UNEXPECTED, offerPlain = !plain) }
@@ -113,12 +122,16 @@ internal object MeetingPassRuntime {
     fun acknowledge() { if (!mutable.value.running) mutable.value = PassUi() }
 
     /** The service could not even start (Android refused the promotion): nothing ran, so nothing may stay marked as running. */
-    internal fun release() { synchronized(this) { pending = null; job = null; mutable.value = PassUi() } }
+    internal fun release() { synchronized(this) { pending = null; job = null; cancelRequested = false; mutable.value = PassUi() } }
 
     internal fun attach(j: Job?) { synchronized(this) { job = j; if (cancelRequested) { cancelRequested = false; j?.cancel() } } }
 
-    /** The user's Cancel: the pass is cancelled and settles as `failed` (or `ready` when an earlier pass exists). */
-    fun cancel() { synchronized(this) { val j = job; if (j != null) j.cancel() else if (mutable.value.running) cancelRequested = true } }
+    /**
+     * The user's Cancel: the pass is cancelled and settles as `failed` (or `ready` when an earlier pass exists). The request is recorded for every running
+     * pass, and the attached job is cancelled as well. The recorded request is what stops a pass whose job is not attached yet: [job] may still be the
+     * finished job of the pass before, or a job in its tail that will not run this pass, and cancelling either does nothing for this pass.
+     */
+    fun cancel() { synchronized(this) { if (mutable.value.running) cancelRequested = true; job?.cancel() } }
 
     /** Android ended the service: nothing is written, the meeting stays `finding`. */
     internal fun abandon() { abandoned.set(true); synchronized(this) { job }?.cancel() }
@@ -168,7 +181,9 @@ class MeetingPassService : Service() {
             // Android refused the promotion. Nothing was sent: the meeting is untouched and the user can try again from the screen.
             started = false; MeetingPassRuntime.release(); stopSelf(startId); return START_NOT_STICKY
         }
-        val job = scope.launch {
+        // ATOMIC: a Cancel recorded before this job was attached cancels it at once, and the body must still run to settle the pass and stop the service.
+        // With the default start a job that is cancelled before its first run never runs its body, and the pass would stay marked as running.
+        val job = scope.launch(start = CoroutineStart.ATOMIC) {
             val collector = launch { MeetingPassRuntime.state.collect { ui -> if (ui.running) update(ui) } }
             var next: Pair<PassRequest, Boolean>? = work
             var endId = 0

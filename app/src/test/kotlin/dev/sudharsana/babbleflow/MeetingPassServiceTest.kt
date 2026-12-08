@@ -7,6 +7,7 @@ import android.content.pm.ServiceInfo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -124,6 +125,133 @@ class MeetingPassServiceTest {
         val job = kotlinx.coroutines.Job()
         MeetingPassRuntime.attach(job)
         assertTrue(job.isCancelled)
+    }
+
+    /** Runs a first pass to its end through the runtime, as the service's loop does, and hands back the job it attached (not yet ended). */
+    private fun firstPassEnded(): kotlinx.coroutines.CompletableJob {
+        MeetingPassRuntime.depsFactory = { deps(CompletableDeferred<Unit>().apply { complete(Unit) }) }
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {}))
+        val first = kotlinx.coroutines.Job()
+        MeetingPassRuntime.attach(first)
+        val work = MeetingPassRuntime.take()!!
+        assertTrue(runBlocking { MeetingPassRuntime.execute(app, work) } is PassResult.Saved)
+        assertFalse(MeetingPassRuntime.state.value.running)
+        MeetingPassRuntime.acknowledge()
+        return first
+    }
+
+    @Test fun `a Cancel right after a second pass starts cancels it when the first pass job has finished`() {
+        val first = firstPassEnded()
+        first.complete()
+        assertTrue("the earlier job is over", first.isCompleted)
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 3), visible = { true }, starter = {}))
+        MeetingPassRuntime.cancel()
+        val second = Job()
+        MeetingPassRuntime.attach(second)
+        assertTrue("the new job is cancelled, not the finished one", second.isCancelled)
+        // The pass settles as cancelled: no engine ran, nothing is left marked as running, and the meeting is as the first pass left it.
+        val work = MeetingPassRuntime.take()!!
+        // Started the way the service starts its job (ATOMIC), because a cancelled job with the default start never runs its body.
+        runBlocking { kotlinx.coroutines.CoroutineScope(second).launch(start = kotlinx.coroutines.CoroutineStart.ATOMIC) { MeetingPassRuntime.execute(app, work) }.join() }
+        assertFalse(MeetingPassRuntime.state.value.running)
+        assertNull(MeetingPassRuntime.state.value.result)
+        assertEquals(1, meetings.listPasses("m1", 0).size)
+    }
+
+    @Test fun `a Cancel right after a second pass starts cancels it while the first pass job is still ending`() {
+        val first = firstPassEnded()
+        assertTrue("the earlier job is still active, in its tail", first.isActive)
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 3), visible = { true }, starter = {}))
+        MeetingPassRuntime.cancel()
+        val second = Job()
+        MeetingPassRuntime.attach(second)
+        assertTrue("the job that runs the new pass is cancelled", second.isCancelled)
+    }
+
+    @Test fun `a Cancel while the loop of the running job picks up the next request cancels that job`() {
+        val first = firstPassEnded()
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 3), visible = { true }, starter = {}))
+        MeetingPassRuntime.cancel()
+        assertTrue("the same job runs the next pass, and it is the one cancelled", first.isCancelled)
+        assertNotNull(MeetingPassRuntime.take())
+    }
+
+    @Test fun `a normal Cancel stops the running pass and does not reach the next pass`() {
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {}))
+        val first = kotlinx.coroutines.Job()
+        MeetingPassRuntime.attach(first)
+        MeetingPassRuntime.cancel()
+        assertTrue(first.isCancelled)
+        // The cancelled pass ends the way the service's loop ends it.
+        MeetingPassRuntime.depsFactory = { deps(CompletableDeferred<Unit>().apply { complete(Unit) }) }
+        val work = MeetingPassRuntime.take()!!
+        assertTrue(runBlocking { MeetingPassRuntime.execute(app, work) } is PassResult.Saved)
+        MeetingPassRuntime.acknowledge()
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 3), visible = { true }, starter = {}))
+        val second = Job()
+        MeetingPassRuntime.attach(second)
+        assertFalse("the Cancel was for the first pass only", second.isCancelled)
+        second.cancel()
+    }
+
+    @Test fun `a Cancel that came with a refused start or a released service reaches no later pass`() {
+        assertEquals(MeetingPassRuntime.NO_SERVICE, MeetingPassRuntime.start(app, PassRequest("m1"), visible = { true },
+            starter = { MeetingPassRuntime.cancel(); throw IllegalStateException("not allowed") }))
+        val afterRefusal = Job()
+        MeetingPassRuntime.attach(afterRefusal)
+        assertFalse(afterRefusal.isCancelled)
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1"), visible = { true }, starter = { MeetingPassRuntime.cancel() }))
+        MeetingPassRuntime.release()
+        val afterRelease = Job()
+        MeetingPassRuntime.attach(afterRelease)
+        assertFalse(afterRelease.isCancelled)
+        MeetingPassRuntime.cancel()
+        val idle = Job()
+        MeetingPassRuntime.attach(idle)
+        assertFalse("a Cancel with no pass running records nothing", idle.isCancelled)
+    }
+
+    /** Counts the calls a pass makes to its engines. */
+    private class CountingTurns : SpeakerEngine {
+        @Volatile var calls = 0
+        override val caps = SpeakerCaps(EngineNetwork.NONE, 28_800, null, allInOne = false)
+        override suspend fun label(audio: MeetingAudio, speakers: Int?, deadline: StepDeadline): SpeakerOutcome {
+            calls++
+            return SpeakerOutcome.Turns(listOf(SpeakerTurn("s0", 0, 15_000), SpeakerTurn("s1", 15_000, 30_000)), 2)
+        }
+    }
+
+    @Test fun `through the service a Cancel before the second pass is attached calls no engine of that pass`() {
+        MeetingPassRuntime.depsFactory = { deps(CompletableDeferred<Unit>().apply { complete(Unit) }) }
+        MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {})
+        val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
+        service.send(Intent(app, MeetingPassService::class.java), 1)
+        waitUntilIdle()
+        assertEquals(1, meetings.listPasses("m1", 0).size)
+        MeetingPassRuntime.acknowledge()
+        // The second pass: the service job of the first has ended and is still the one the runtime holds.
+        val speech = GateSpeech(listOf(SpeechStepInfo("This phone", "p", EngineNetwork.NONE, true)), CompletableDeferred<Unit>().apply { complete(Unit) })
+        val speaker = CountingTurns()
+        // The service job runs on another thread: hold its first step until the test has seen the job attached, so the order is fixed.
+        val attached = java.util.concurrent.CountDownLatch(1)
+        MeetingPassRuntime.depsFactory = {
+            assertTrue("the test attached the job", attached.await(WAIT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS))
+            PassDeps(recordings, meetings, RepositoryNotes(TranscriptRepository.get(app)),
+                { listOf(SpeakerRouteStep(FlowStep(PHONE_TARGET, true, addedAt = 0, id = "phone-speakers", model = SPEAKER_PACK_MODEL_ID), "This phone", SPEAKER_PACK_MODEL_ID, speaker)) },
+                { SpeakerRoute({ true }, { true }, { false }, { true }) }, { speech }, { 0L },
+                hasSpeech = { true }, peak = { 1000 }, abandoned = { MeetingPassRuntime.abandonedForTest() })
+        }
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 3), visible = { true }, starter = {}))
+        MeetingPassRuntime.cancel()
+        service.send(Intent(app, MeetingPassService::class.java), 2)
+        attached.countDown()
+        waitUntilIdle()
+        assertEquals("no speech call", 0, speech.calls)
+        assertEquals("no speaker call", 0, speaker.calls)
+        assertFalse(MeetingPassRuntime.state.value.running)
+        assertNull("it settled as cancelled", MeetingPassRuntime.state.value.result)
+        assertEquals("the second pass saved nothing", 1, meetings.listPasses("m1", 0).size)
+        assertTrue("the service ended", shadowOf(service).isStoppedBySelf)
     }
 
     @Test fun `a second request that arrives after a pass ended is run by the service`() {
