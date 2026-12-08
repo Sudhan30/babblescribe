@@ -2,6 +2,7 @@
 
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.CheckboxRow
 import androidx.compose.foundation.layout.FlowRow
 
 import android.content.SharedPreferences
@@ -10,12 +11,7 @@ import dev.sudharsana.babbleflow.ui.components.GroupStyle
 import java.util.Locale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,14 +19,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import dev.sudharsana.babbleflow.ui.components.DialogText
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.FormField
@@ -181,13 +174,10 @@ internal object CorrectionOffers {
     val check = remember(term, alias) { DictionaryRules.check(entry, existing) }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
         FormField(stringResource(R.string.corr_term_label), term, { term = it }, Modifier.testTag("correction-term-input"))
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(alias, role = Role.Checkbox) { alias = it }.testTag("correction-alias"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(alias, null)
-            Text(stringResource(R.string.corr_alias_check, correction.heard), Modifier.padding(start = Spacing.s12), style = MaterialTheme.typography.bodyMedium)
-        }
+        CheckboxRow(
+            stringResource(R.string.corr_alias_check, correction.heard), alias, { alias = it },
+            Modifier.testTag("correction-alias"),
+        )
         if (check.ok || check.replace) Text(stringResource(R.string.corr_preview, CorrectionOffers.previewLine(entry, existing)), Modifier.testTag("correction-preview"), style = MaterialTheme.typography.bodyMedium)
         val shown = if (!check.ok) check else problem
         if (shown != null && !shown.ok) InlineStatus(stringResource(CorrectionOffers.problemText(shown), shown.other.orEmpty()), Modifier.testTag("correction-problem"), StatusKind.Problem)
