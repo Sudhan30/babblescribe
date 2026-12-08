@@ -24,7 +24,7 @@ class RoutesTableTest {
         "playground" to "studio", "provider-editor" to "providers",
         // The Settings steps, and the old names that now land on the step that holds them.
         "speech" to "speech", "polishing" to "polishing", "writing" to "writing", "typing" to "typing", "more" to "more",
-        "welcome" to "speech", "flow" to "speech", "models" to "speech", "speaker-flow" to "speech",
+        "welcome" to "speech", "flow" to "speech", "models" to "models", "speaker-flow" to "speech",
         "polish-style" to "polishing", "polish-flow" to "polishing", "snippets" to "typing",
         // Library and Recordings are gone as places; every name that ever opened them lands on Notes.
         "recordings" to "history", "library" to "history", "notes" to "history", "personal-voice" to "personal-voice",
@@ -74,14 +74,18 @@ class RoutesTableTest {
     @Test fun `the names shared by an alias and a route are exactly the old step screens`() {
         val routes = Routes.destinations.map { it.route }.toSet()
         val shared = Routes.destinations.flatMap { it.aliases }.filter { it in routes }.toSet()
-        assertEquals(setOf("welcome", "flow", "models", "speaker-flow", "polish-style", "polish-flow", "snippets"), shared)
+        assertEquals(setOf("welcome", "flow", "speaker-flow", "polish-style", "polish-flow", "snippets"), shared)
     }
 
     @Test fun `inside the app an old step name is still its own screen`() {
-        for (name in listOf("welcome", "flow", "models", "speaker-flow", "polish-style", "polish-flow", "snippets")) {
+        for (name in listOf("welcome", "flow", "speaker-flow", "polish-style", "polish-flow", "snippets")) {
             assertEquals(name, Routes.resolveInternal(name))
             assertNotEquals(name, Routes.resolve(name))
         }
+        // Models is no alias of a step: an outside "models" and the app's own "models" are the same screen, under Settings.
+        assertEquals(Routes.MODELS, Routes.resolveInternal(Routes.MODELS))
+        assertEquals(Routes.MODELS, Routes.resolve(Routes.MODELS))
+        assertEquals(listOf(Routes.SETTINGS), Routes.parents(Routes.resolve(Routes.MODELS)))
         assertEquals("models?language=ta", Routes.resolveInternal("models?language=ta"))
         assertEquals("studio", Routes.resolveInternal("playground"))
         assertEquals(Routes.HOME, Routes.resolveInternal("nonsense"))
