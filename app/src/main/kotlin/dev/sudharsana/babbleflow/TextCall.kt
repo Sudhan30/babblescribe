@@ -52,7 +52,7 @@ sealed interface TextResult {
 }
 
 /**
- * The one place a text request is sent and its answer read (ADR-006 section 4). Every client is built by [client]: private HTTP only
+ * The one place a text request is sent and its answer read (ADR-006 section 4). Every client is derived by [client] from a shared base: private HTTP only
  * (plain HTTP reaches only a resolved private address), no redirects (a redirect would carry the key to another host), the caller's call
  * timeout and, when the cloud gate is on, [ownNetworkOnly]. The body is bounded while it is read. Cancelling the coroutine cancels the call.
  */
@@ -66,10 +66,34 @@ object TextCall {
     /** Test seam: the resolver the own network rule asks. A test that needs "this name is public" must not depend on live DNS. Never set in the app. */
     @VisibleForTesting internal var ownNetworkDns: okhttp3.Dns = okhttp3.Dns.SYSTEM
 
-    fun client(seconds: Long, ownNetworkOnly: Boolean = false): OkHttpClient = OkHttpClient.Builder().privateHttpOnly()
-        .apply { if (ownNetworkOnly) ownNetworkOnly(ownNetworkDns) }
-        .followRedirects(false).followSslRedirects(false).callTimeout(seconds, TimeUnit.SECONDS).build()
-        .also { built?.invoke(it) }
+    /**
+     * Two base clients, built on first use, one per rule set. Every [client] is derived from one with `newBuilder()`, which keeps every
+     * interceptor, the dispatcher, the proxy and the DNS, and shares the base's connection pool. So two polishing requests to one host reuse one
+     * connection instead of paying a new TLS handshake each. The two bases keep SEPARATE pools: a connection opened under one rule set can
+     * never serve a request under the other. Only the call timeout differs per call, and it is set on the derived copy, never on a base.
+     */
+    private val privateBase = lazy { OkHttpClient.Builder().privateHttpOnly().followRedirects(false).followSslRedirects(false).build() }
+
+    /** The own network base. It asks [ownNetworkDns] at lookup time, not when it is built, so a test that swaps the resolver is still heard. */
+    private val ownNetworkBase = lazy {
+        OkHttpClient.Builder().privateHttpOnly().ownNetworkOnly(object : okhttp3.Dns { override fun lookup(hostname: String) = ownNetworkDns.lookup(hostname) })
+            .followRedirects(false).followSslRedirects(false).build()
+    }
+
+    fun client(seconds: Long, ownNetworkOnly: Boolean = false): OkHttpClient =
+        (if (ownNetworkOnly) ownNetworkBase.value else privateBase.value).newBuilder().callTimeout(seconds, TimeUnit.SECONDS).build()
+            .also { built?.invoke(it) }
+
+    /**
+     * Closes the idle connections both bases hold. Called when On this phone only goes on, so a socket to a cloud host does not linger for the
+     * pool's keep alive time. Nothing is sent: the close ends the socket (a TLS goodbye at most), carrying no request, key or text. Does nothing
+     * when no client was ever built. The close runs off the calling thread, since closing a TLS socket can touch the network.
+     */
+    internal fun evictIdleConnections() {
+        val pools = listOf(privateBase, ownNetworkBase).filter { it.isInitialized() }.map { it.value.connectionPool }
+        if (pools.isEmpty()) return
+        Thread({ pools.forEach { it.evictAll() } }, "text-call-evict").apply { isDaemon = true }.start()
+    }
 
     /**
      * Sends [request] on [client] and reads the answer. With a [usage] spec exactly one row is written, whatever the outcome; without one

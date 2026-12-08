@@ -50,6 +50,24 @@ class PhoneOnlyGateTest : PolishStylesFixture() {
         }
     }
 
+    @Test fun `turning it on closes the idle pooled connections of both text clients`() {
+        MockWebServer().use { server ->
+            repeat(2) { server.enqueue(MockResponse().setBody("hello")) }; server.start()
+            val savedDns = TextCall.ownNetworkDns
+            try {
+                TextCall.ownNetworkDns = object : okhttp3.Dns { override fun lookup(hostname: String) = listOf(java.net.InetAddress.getByAddress(hostname, byteArrayOf(127, 0, 0, 1))) }
+                TextCall.client(5).newCall(get(server)).execute().use { it.body!!.string() }
+                TextCall.client(5, ownNetworkOnly = true).newCall(Request.Builder().url("http://own.local:${server.port}/x").build()).execute().use { it.body!!.string() }
+                val pools = listOf(TextCall.client(5).connectionPool, TextCall.client(5, ownNetworkOnly = true).connectionPool)
+                assertEquals(listOf(1, 1), pools.map { it.connectionCount() })
+                on()
+                val until = System.nanoTime() + 5_000_000_000L
+                while (pools.any { it.connectionCount() > 0 } && System.nanoTime() < until) Thread.sleep(20)
+                assertEquals("no idle connection outlives the switch", listOf(0, 0), pools.map { it.connectionCount() })
+            } finally { TextCall.ownNetworkDns = savedDns }
+        }
+    }
+
     @Test fun `a switch made after the call started is caught once the connection is open`() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("late")); server.start()

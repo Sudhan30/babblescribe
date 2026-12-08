@@ -138,6 +138,48 @@ class TextCallTest {
 
     // TextCall
 
+    @Test fun `two polishing sections reuse one connection`() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            repeat(3) { server.enqueue(MockResponse().setBody("ok")) }
+            // Different timeouts, as the capability check (10) and a section (180) use: still one connection.
+            for (seconds in listOf(10L, 180L, 60L)) assertTrue(TextCall.send(TextCall.client(seconds), get(server)) is TextResult.Ok)
+            assertEquals(listOf(0, 1, 2), (1..3).map { server.takeRequest().sequenceNumber })
+        }
+    }
+
+    @Test fun `two own network sections reuse one connection and a new connection still refuses a public answer`() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            repeat(3) { server.enqueue(MockResponse().setBody("ok")) }
+            val saved = TextCall.ownNetworkDns
+            try {
+                TextCall.ownNetworkDns = object : Dns { override fun lookup(hostname: String) = listOf(InetAddress.getByAddress(hostname, byteArrayOf(127, 0, 0, 1))) }
+                val url = "http://pool.local:${server.port}/x"
+                suspend fun call(seconds: Long) = TextCall.send(TextCall.client(seconds, ownNetworkOnly = true), Request.Builder().url(url).build())
+                for (seconds in listOf(10L, 180L)) assertTrue(call(seconds) is TextResult.Ok)
+                assertEquals(listOf(0, 1), (1..2).map { server.takeRequest().sequenceNumber })
+                // The same name now resolves publicly. The pooled socket is still the private address it was checked against, so it serves the call.
+                TextCall.ownNetworkDns = object : Dns { override fun lookup(hostname: String) = listOf(InetAddress.getByAddress(hostname, byteArrayOf(8, 8, 8, 8))) }
+                assertTrue(call(10) is TextResult.Ok); assertEquals(2, server.takeRequest().sequenceNumber)
+                // With the pool empty a new connection must resolve, and the public answer is refused before anything is sent.
+                TextCall.client(10, ownNetworkOnly = true).connectionPool.evictAll()
+                val r = call(10) as TextResult.Failed
+                assertTrue(generateSequence<Throwable>(r.error) { it.cause }.any { it is PrivateAddressRefused })
+                assertEquals(3, server.requestCount)
+            } finally { TextCall.ownNetworkDns = saved }
+        }
+    }
+
+    @Test fun `a short call timeout applies to its own call only`() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("slow").setBodyDelay(3, TimeUnit.SECONDS))
+            server.enqueue(MockResponse().setBody("fine").setBodyDelay(1500, TimeUnit.MILLISECONDS))
+            val short = TextCall.send(TextCall.client(1), get(server))
+            assertTrue("a one second call timed out: $short", short is TextResult.Failed)
+            // The next call, on the same pool, has its own longer timeout and waits out the delay.
+            assertEquals("fine", (TextCall.send(TextCall.client(10), get(server)) as TextResult.Ok).body)
+        }
+    }
+
     @Test fun `a body exactly at the cap is read and one byte over is too large`() = runBlocking<Unit> {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("a".repeat(1_000_000)))
