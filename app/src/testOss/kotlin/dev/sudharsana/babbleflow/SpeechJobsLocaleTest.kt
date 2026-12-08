@@ -33,6 +33,26 @@ class SpeechJobsLocaleTest {
         compose.onAllNodesWithText("Download again").assertCountEquals(0)
     }
 
+    @Test fun `a saved job shows its state in Spanish and a state the app does not know as unknown`() {
+        fun job(status: String) = JSONObject().put("id", "job-$status").put("text", "hola").put("language", "es").put("status", status).put("created_at", 1L)
+            .put("voice_id", "v").put("server", "https://x.example")
+        val jobs = listOf(job("queued"), job("complete"), job("surprise"), job("pending"))
+        compose.setContent { SpeechJobs(c, speechOn = true, loadJobs = { jobs }) }
+        compose.waitUntilIdling { compose.onAllNodesWithText("hola").fetchSemanticsNodes().size == 4 }
+        compose.onNodeWithText("Sintética · es · en cola").assertExists()
+        compose.onNodeWithText("Sintética · es · completada").assertExists()
+        compose.onNodeWithText("Sintética · es · desconocido").assertExists()
+        compose.onNodeWithText("Sintética · es · pendiente").assertExists()
+        for (english in listOf("queued", "complete", "surprise", "pending", "unknown")) compose.onAllNodesWithText(english, substring = true).assertCountEquals(0)
+    }
+
+    @Test fun `every state the app knows has its own Spanish word`() {
+        val words = (KNOWN_JOB_STATUSES + "pending").map { c.getString(jobStatusLabel(it)) }
+        assertEquals(words.toSet().size, words.size)
+        assertEquals(c.getString(R.string.l10n_st_sj_status_unknown), c.getString(jobStatusLabel("")))
+        for (state in KNOWN_JOB_STATUSES + "pending") assertNotEquals(state, c.getString(jobStatusLabel(state)))
+    }
+
     @Test fun `the Generate speech button is Spanish`() {
         compose.setContent { SpeakButton(c, "hola") }
         compose.waitForIdle()

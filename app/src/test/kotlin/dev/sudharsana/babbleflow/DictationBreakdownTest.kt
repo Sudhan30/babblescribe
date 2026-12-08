@@ -161,7 +161,7 @@ class DictationBreakdownTest {
     }
 
     @Test fun `money rounds by size like the Usage screen`() {
-        val m = DictationBreakdown.Money(Locale.US)
+        val m = DictationBreakdown.Money(RuntimeEnvironment.getApplication(), Locale.US)
         assertEquals("$0.00", m.usd(0))
         assertEquals("$0.0010", m.usd(999))
         assertEquals("$0.001", m.usd(1_234))
@@ -197,8 +197,10 @@ class DictationBreakdownTest {
         val old = entry(runId = null, recognitionMs = null, processingMs = null, duration = 0)
         val x = build(old, emptyList())
         assertEquals(listOf("Not recorded", "Not recorded", "Not known"), x.summary.map { it.value })
-        assertEquals(DictationBreakdown.NO_LINK, x.costNote)
-        assertEquals(DictationBreakdown.NO_ROWS, build(entry(), emptyList()).costNote)
+        assertEquals(listOf(c.getString(R.string.insx_fig_not_recorded), c.getString(R.string.insx_fig_not_recorded), c.getString(R.string.l10n_st_bd_not_known)), x.summary.map { it.value })
+        val c = RuntimeEnvironment.getApplication()
+        assertEquals(c.getString(R.string.l10n_st_bd_no_link), x.costNote)
+        assertEquals(c.getString(R.string.l10n_st_bd_no_rows), build(entry(), emptyList()).costNote)
         assertNull(build(entry(), listOf(call())).costNote)
     }
 

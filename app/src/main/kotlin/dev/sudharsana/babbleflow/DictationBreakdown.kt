@@ -57,11 +57,6 @@ internal object DictationBreakdown {
      */
     fun runIdToKeep(privateTake: Boolean, runId: String?): String? = runId?.takeIf { !privateTake && UsageSets.ID.matches(it) }
 
-    const val NOT_KNOWN = "Not known"
-    const val NOT_RECORDED = "Not recorded"
-    const val NO_LINK = "This dictation was saved before its calls were linked to it, so the cost is not known. The steps above come from its saved trace."
-    const val NO_ROWS = "No call record is stored for this dictation. Call details are kept for 90 days, and Clear history removes them."
-
     /**
      * [calls] are the usage rows of the note's run (null while loading); [names] maps a connection id to its live name. A connection that no longer
      * exists is labelled by its kind only, as on the Usage screen. Money is shown only as the store holds it: reported, estimated or not known.
@@ -71,13 +66,13 @@ internal object DictationBreakdown {
         locale: Locale = Locale.getDefault(), zone: TimeZone = TimeZone.getDefault(),
     ): BreakdownContent {
         val fmt = UsageFormat(locale)
-        val money = Money(locale)
+        val money = Money(c, locale)
         val rows = calls.orEmpty()
         val polishCalls = rows.filter { it.feature == "polish" }
         val stamp = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).apply { timeZone = zone }.format(Date(entry.createdAt))
         val summary = listOf(
-            BreakdownRow(c.getString(R.string.l10n_st_bd_length), if (entry.durationMs > 0) fmt.duration(entry.durationMs) else NOT_RECORDED),
-            BreakdownRow(c.getString(R.string.l10n_st_bd_total_time), totalTime(entry, fmt)),
+            BreakdownRow(c.getString(R.string.l10n_st_bd_length), if (entry.durationMs > 0) fmt.duration(entry.durationMs) else c.getString(R.string.insx_fig_not_recorded)),
+            BreakdownRow(c.getString(R.string.l10n_st_bd_total_time), totalTime(c, entry, fmt)),
             BreakdownRow(c.getString(R.string.l10n_st_bd_total_cost), if (calls == null) c.getString(R.string.l10n_set_usage_loading) else money.total(rows)),
         ) + listOfNotNull(
             // Measured takes only: from the user's Stop to the raw text, and to the polished text.
@@ -86,8 +81,8 @@ internal object DictationBreakdown {
         )
         val note = when {
             calls == null -> null
-            entry.usageRunId == null -> NO_LINK
-            rows.isEmpty() -> NO_ROWS
+            entry.usageRunId == null -> c.getString(R.string.l10n_st_bd_no_link)
+            rows.isEmpty() -> c.getString(R.string.l10n_st_bd_no_rows)
             else -> null
         }
         return BreakdownContent(
@@ -96,15 +91,19 @@ internal object DictationBreakdown {
         )
     }
 
-    private fun totalTime(entry: TranscriptEntry, fmt: UsageFormat): String {
+    private fun totalTime(c: Context, entry: TranscriptEntry, fmt: UsageFormat): String {
         val speech = entry.recognitionMs
         val polish = entry.textProcessingMs
-        if (speech == null && polish == null) return NOT_RECORDED
-        val parts = listOfNotNull(speech?.let { "speech ${fmt.latency(it)}" }, polish?.let { "polishing ${fmt.latency(it)}" })
-        return fmt.latency((speech ?: 0L) + (polish ?: 0L)) + (if (parts.size > 1) " (${parts.joinToString(", ")})" else " (${parts.single()})")
+        val total = fmt.latency((speech ?: 0L) + (polish ?: 0L))
+        return when {
+            speech != null && polish != null -> c.getString(R.string.l10n_st_bd_time_both, total, fmt.latency(speech), fmt.latency(polish))
+            speech != null -> c.getString(R.string.l10n_st_bd_time_speech, total, fmt.latency(speech))
+            polish != null -> c.getString(R.string.l10n_st_bd_time_polishing, total, fmt.latency(polish))
+            else -> c.getString(R.string.insx_fig_not_recorded)
+        }
     }
 
-    // The labels of this sheet follow the phone's language. Its step lines and reason words stay a plain English technical record. The note page trace uses the localised ones in HistoryScreen.kt.
+    // The titles, summary labels and summary values of this sheet, and the two cost notes, follow the phone's language. Its step lines and reason words stay a plain English technical record. The note page trace uses the localised ones in HistoryScreen.kt.
     private fun skipLabel(reason: String?) = when (reason) {
         "disabled" -> "step is off"
         "private_take" -> "private session"
@@ -178,7 +177,7 @@ internal object DictationBreakdown {
                 r.profile,
                 listOfNotNull(
                     r.model.takeIf { it.isNotBlank() }?.let { "Model: $it" },
-                    if (r.outcome != PolishStepRow.SKIPPED) "Time taken: ${if (mine.isEmpty()) NOT_RECORDED.lowercase(Locale.ROOT) else fmt.latency(mine.sumOf { it.latencyMs })}" else null,
+                    if (r.outcome != PolishStepRow.SKIPPED) "Time taken: ${if (mine.isEmpty()) "not recorded" else fmt.latency(mine.sumOf { it.latencyMs })}" else null,
                     "Result: $result",
                 ),
             )
@@ -221,7 +220,7 @@ internal object DictationBreakdown {
     }
 
     /** US dollars in the phone's number style. Places follow the Usage screen: 2, 3 or 4 by size, so a small call is never shown as zero. */
-    internal class Money(locale: Locale) {
+    internal class Money(private val c: Context, locale: Locale) {
         private val usdFormat = NumberFormat.getCurrencyInstance(locale).apply { currency = Currency.getInstance("USD") }
 
         fun usd(micros: Long): String {
@@ -235,7 +234,7 @@ internal object DictationBreakdown {
 
         /**
          * Reported and estimated money are added apart, never mixed: "$0.42, reported by the service", "about $0.10, estimated", or both.
-         * A call that may have been charged after a failure stays out of the total. No cost at all reads "Not known".
+         * A call that may have been charged after a failure stays out of the total. No cost at all reads "Not known". The words come from resources.
          */
         fun total(rows: List<UsageCall>): String {
             val counted = rows.filter { !it.maybePaid && it.costMicros != null }
@@ -244,13 +243,16 @@ internal object DictationBreakdown {
             val credits = rows.filter { !it.maybePaid }.sumOf { it.credits ?: 0L }
             val money = when {
                 reported.isNotEmpty() && estimated.isNotEmpty() ->
-                    "${usd(reported.sumOf { it.costMicros!! })} reported plus about ${usd(estimated.sumOf { it.costMicros!! })} estimated"
-                reported.isNotEmpty() -> "${usd(reported.sumOf { it.costMicros!! })}, reported by the service"
-                estimated.isNotEmpty() -> "About ${usd(estimated.sumOf { it.costMicros!! })}, estimated"
+                    c.getString(R.string.l10n_st_bd_cost_both, usd(reported.sumOf { it.costMicros!! }), usd(estimated.sumOf { it.costMicros!! }))
+                reported.isNotEmpty() -> c.getString(R.string.l10n_st_bd_cost_reported, usd(reported.sumOf { it.costMicros!! }))
+                estimated.isNotEmpty() -> c.getString(R.string.l10n_st_bd_cost_estimated, usd(estimated.sumOf { it.costMicros!! }))
                 else -> null
             }
-            val extra = if (credits > 0) "about $credits credits" else null
-            return listOfNotNull(money, extra).joinToString(", ").ifEmpty { NOT_KNOWN }
+            val extra = if (credits > 0) c.getString(R.string.l10n_fin_b_about_credits, credits.toString()) else null
+            return when {
+                money != null && extra != null -> c.getString(R.string.l10n_st_bd_cost_and_credits, money, extra)
+                else -> money ?: extra ?: c.getString(R.string.l10n_st_bd_not_known)
+            }
         }
     }
 }

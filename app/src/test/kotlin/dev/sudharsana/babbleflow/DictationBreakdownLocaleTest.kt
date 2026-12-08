@@ -2,6 +2,11 @@ package dev.sudharsana.babbleflow
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -54,6 +59,38 @@ class DictationBreakdownLocaleTest {
             compose.onAllNodesWithText(word).assertCountEquals(0)
             compose.onAllNodesWithText(word.uppercase(), substring = true).assertCountEquals(0)
         }
+    }
+
+    @Test fun `the total time and total cost values are Spanish`() {
+        compose.setContent { DictationBreakdownSheet(c, entry, {}, {}, loadCalls = { listOf(call) }) }
+        compose.waitUntilIdling { compose.onAllNodesWithText(c.getString(R.string.l10n_set_usage_loading), substring = true).fetchSemanticsNodes().isEmpty() }
+        // The step lines under it stay a plain English record, so look only inside the summary card.
+        fun inSummary(text: String) = compose.onAllNodes(hasText(text, substring = true) and hasAnyAncestor(hasTestTag("breakdown-summary")))
+        inSummary("(voz ").assertCountEquals(1)
+        inSummary("pulido ").assertCountEquals(1)
+        inSummary("informado por el servicio").assertCountEquals(1)
+        for (word in listOf("speech ", "polishing ", "reported by the service")) inSummary(word).assertCountEquals(0)
+    }
+
+    @Test fun `a dictation with no recorded numbers and no link shows Spanish values and the Spanish cost note`() {
+        val old = entry.copy(durationMs = 0, recognitionMs = null, textProcessingMs = null, usageRunId = null)
+        compose.setContent { DictationBreakdownSheet(c, old, {}, {}, loadCalls = { emptyList() }) }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("breakdown-cost-note").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText(c.getString(R.string.insx_fig_not_recorded)).assertCountEquals(2)
+        compose.onAllNodesWithText(c.getString(R.string.l10n_st_bd_not_known)).assertCountEquals(1)
+        compose.onNodeWithTag("breakdown-cost-note").assertTextEquals(c.getString(R.string.l10n_st_bd_no_link))
+        assertEquals("Sin registrar", c.getString(R.string.insx_fig_not_recorded))
+        assertEquals("No se conoce", c.getString(R.string.l10n_st_bd_not_known))
+        for (word in listOf("Not recorded", "Not known")) compose.onAllNodesWithText(word).assertCountEquals(0)
+        compose.onAllNodesWithText("This dictation was saved", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun `a linked dictation with no stored call rows shows the Spanish no rows note`() {
+        compose.setContent { DictationBreakdownSheet(c, entry, {}, {}, loadCalls = { emptyList() }) }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("breakdown-cost-note").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("breakdown-cost-note").assertTextEquals(c.getString(R.string.l10n_st_bd_no_rows))
+        compose.onAllNodesWithText("No call record is stored", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Not known").assertCountEquals(0)
     }
 
     @Test fun `while the calls load the total cost shows the Spanish loading word`() {

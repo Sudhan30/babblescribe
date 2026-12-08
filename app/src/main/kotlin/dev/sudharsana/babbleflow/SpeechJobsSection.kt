@@ -56,6 +56,18 @@ private fun savedSpeechJobs(c: Context): List<JSONObject> {
         .sortedByDescending { it.optLong("created_at") }
 }
 
+/** The words shown for a job's state. The stored value stays the raw one; an unknown or empty value reads "unknown". */
+internal fun jobStatusLabel(status: String) = when (status) {
+    "pending" -> R.string.l10n_st_sj_status_pending
+    "queued" -> R.string.l10n_st_sj_status_queued
+    "running" -> R.string.l10n_st_sj_status_running
+    "complete" -> R.string.l10n_st_sj_status_complete
+    "failed" -> R.string.l10n_st_sj_status_failed
+    "interrupted" -> R.string.l10n_st_sj_status_interrupted
+    "cancelled" -> R.string.l10n_st_sj_status_cancelled
+    else -> R.string.l10n_st_sj_status_unknown
+}
+
 /** The label of the Generate speech button: the busy wording while the job is being queued. */
 internal fun speakButtonLabel(busy: Boolean) = if (busy) R.string.l10n_st_sj_queuing else R.string.l10n_st_sj_generate
 
@@ -167,7 +179,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
             var local by remember(id, revision) { mutableStateOf(runCatching { generated.get(id) }.getOrNull()) }
             Column(Modifier.padding(vertical = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 Text(
-                    stringResource(R.string.l10n_st_sj_synthetic, job.optString("language"), status),
+                    stringResource(R.string.l10n_st_sj_synthetic, job.optString("language"), stringResource(jobStatusLabel(status))),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(job.getString("text").take(160), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
