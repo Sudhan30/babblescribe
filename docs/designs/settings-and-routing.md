@@ -153,7 +153,7 @@ val destinations: List<Destination>
 
 **Guard tests:**
 *   `RoutesTableTest`: every destination and alias gives the expected route, title, parent chain and bar item.
-*   `ScreenSendersTest`: scans the source of every file that puts a `screen` extra or calls `navigate` with a literal (`QuickShortcuts.kt` for the widget and tile, `RecordingService.kt`, `MeetingRecording.kt`, `OverlayErrors.kt`, `DictationOverlayService.kt`, `VoiceKeyboardService.kt`, `VoiceKeyboardPolicy.kt` for `openApp`, and the wrapper activities `ModelLibraryActivity` and `VoiceKeyboardSettingsActivity` in `MainActivity.kt`) and fails if any literal is unknown.
+*   `ScreenSendersTest`: scans the source of every file that puts a `screen` extra or calls `navigate` with a literal (`QuickShortcuts.kt` for the widget and tile, `RecordingService.kt`, `MeetingRecording.kt`, `OverlayErrors.kt`, `DictationOverlayService.kt`, `VoiceKeyboardService.kt`, `VoiceKeyboardPolicy.kt` for `openApp`, and the wrapper activities `ModelLibraryActivity`, `ProviderSettingsActivity`, `ServerSettingsActivity` and `VoiceKeyboardSettingsActivity` in `MainActivity.kt`) and fails if any literal is unknown.
 *   `MainActivityRoutingTest`, `ExportedIntentTest` and `WholeAppLayoutAuditTest` keep their checks and gain the `tab=2` case.
 
 ### Part 3: Duplicate settings paths go
