@@ -5,7 +5,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.robolectric.Shadows.shadowOf
 import org.junit.Assert.*
@@ -46,6 +49,8 @@ class MeetingPassServiceTest {
     private lateinit var recordings: VoiceRecordingStore
     private lateinit var meetings: MeetingStore
     private val started = mutableListOf<Int>()
+    /** Every job the service attached in this test: the service runs it on Dispatchers.Default, so the test must see it end. */
+    private val serviceJobs = mutableListOf<Job>()
 
     @Before fun setup() {
         MeetingPassRuntime.resetForTest()
@@ -55,7 +60,25 @@ class MeetingPassServiceTest {
         meetings.putMeeting(MeetingRecord("m1", MeetingStatus.RECORDED, updatedAt = 1), 0)
         MeetingPassService.foregroundStarter = { _, _, _, type -> started += type }
     }
-    @After fun tearDown() { MeetingPassService.foregroundStarter = null; MeetingPassRuntime.resetForTest(); TranscriptRepository.resetForTest() }
+    @After fun tearDown() {
+        // Join before the reset: the job's tail (result notice, stopForeground, stopSelf) still calls Robolectric after `running` turns false, and
+        // after this test ends that call throws on its own thread and fails the next runTest test in the JVM.
+        // A test that failed early may leave a pass parked on its gate: cancel it so the join ends and the first failure is the one reported.
+        try { serviceJobs.forEach { it.cancel() }; joinServiceJobs() } finally {
+            MeetingPassService.foregroundStarter = null; MeetingPassRuntime.resetForTest(); TranscriptRepository.resetForTest()
+        }
+    }
+
+    /** Sends the intent and remembers the job the service attached for it (none for a stray intent, a refused promotion or a Cancel). */
+    private fun MeetingPassService.send(intent: Intent, startId: Int) {
+        onStartCommand(intent, 0, startId)
+        MeetingPassRuntime.jobForTest()?.let { if (it !in serviceJobs) serviceJobs += it }
+    }
+
+    private fun joinServiceJobs() {
+        try { runBlocking { withTimeout(WAIT_MILLIS) { serviceJobs.forEach { it.join() } } } }
+        catch (e: TimeoutCancellationException) { fail("the service job did not end within $WAIT_MILLIS ms") }
+    }
 
     private fun deps(release: CompletableDeferred<Unit>, speech: GateSpeech = GateSpeech(listOf(SpeechStepInfo("This phone", "p", EngineNetwork.NONE, true)), release)) = PassDeps(
         recordings, meetings, RepositoryNotes(TranscriptRepository.get(app)),
@@ -67,6 +90,8 @@ class MeetingPassServiceTest {
         val end = System.currentTimeMillis() + max
         while (MeetingPassRuntime.state.value.running && System.currentTimeMillis() < end) Thread.sleep(20)
         assertFalse("the pass did not finish", MeetingPassRuntime.state.value.running)
+        // `running` turns false before the job's tail has run, so wait for the job itself.
+        joinServiceJobs()
     }
 
     @Test fun `a pass starts only from a visible screen and starts nothing otherwise`() {
@@ -105,12 +130,12 @@ class MeetingPassServiceTest {
         MeetingPassRuntime.depsFactory = { deps(CompletableDeferred<Unit>().apply { complete(Unit) }) }
         MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {})
         val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
-        service.onStartCommand(Intent(app, MeetingPassService::class.java), 0, 1)
+        service.send(Intent(app, MeetingPassService::class.java), 1)
         waitUntilIdle()
         assertEquals(MeetingStatus.READY, meetings.getMeeting("m1", 0)!!.status)
         MeetingPassRuntime.acknowledge()
         assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 3), visible = { true }, starter = {}))
-        service.onStartCommand(Intent(app, MeetingPassService::class.java), 0, 2)
+        service.send(Intent(app, MeetingPassService::class.java), 2)
         waitUntilIdle()
         assertEquals(2, meetings.listPasses("m1", 0).size)
         assertEquals(3, meetings.getMeeting("m1", 0)!!.speakerCount)
@@ -150,7 +175,7 @@ class MeetingPassServiceTest {
 
     @Test fun `a stray intent with nothing in memory runs nothing and the service ends`() {
         val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
-        service.onStartCommand(Intent(app, MeetingPassService::class.java), 0, 1)
+        service.send(Intent(app, MeetingPassService::class.java), 1)
         assertEquals("it still reached startForeground, as a started foreground service must", listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC), started)
         assertTrue(shadowOf(service).isStoppedBySelf)
         assertEquals(MeetingStatus.RECORDED, meetings.getMeeting("m1", 0)!!.status)
@@ -163,7 +188,7 @@ class MeetingPassServiceTest {
         MeetingPassService.foregroundStarter = { _, _, n, type -> started += type; notes += n }
         MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {})
         val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
-        service.onStartCommand(Intent(app, MeetingPassService::class.java), 0, 1)
+        service.send(Intent(app, MeetingPassService::class.java), 1)
         waitUntilIdle()
         assertEquals(listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC), started)
         assertEquals("Finding who spoke", notes.first().extras.getCharSequence(Notification.EXTRA_TITLE).toString())
@@ -178,9 +203,9 @@ class MeetingPassServiceTest {
         MeetingPassRuntime.depsFactory = { deps(release) }
         MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {})
         val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
-        service.onStartCommand(Intent(app, MeetingPassService::class.java), 0, 1)
+        service.send(Intent(app, MeetingPassService::class.java), 1)
         waitForCall(release)
-        service.onStartCommand(Intent(app, MeetingPassService::class.java).setAction(MeetingPassService.ACTION_CANCEL), 0, 2)
+        service.send(Intent(app, MeetingPassService::class.java).setAction(MeetingPassService.ACTION_CANCEL), 2)
         waitUntilIdle()
         val record = meetings.getMeeting("m1", 0)!!
         assertEquals(MeetingStatus.FAILED, record.status); assertEquals(MeetingPassRunner.STOPPED, record.pending?.failure)
@@ -191,7 +216,7 @@ class MeetingPassServiceTest {
         MeetingPassRuntime.depsFactory = { deps(release) }
         MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {})
         val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
-        service.onStartCommand(Intent(app, MeetingPassService::class.java), 0, 1)
+        service.send(Intent(app, MeetingPassService::class.java), 1)
         waitForCall(release)
         service.onTimeout(1, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         waitUntilIdle()
@@ -207,7 +232,7 @@ class MeetingPassServiceTest {
         MeetingPassService.foregroundStarter = { _, _, _, _ -> throw SecurityException("not allowed") }
         MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {})
         val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
-        service.onStartCommand(Intent(app, MeetingPassService::class.java), 0, 1)
+        service.send(Intent(app, MeetingPassService::class.java), 1)
         assertFalse(MeetingPassRuntime.state.value.running); assertNull(MeetingPassRuntime.take())
         assertEquals(MeetingStatus.RECORDED, meetings.getMeeting("m1", 0)!!.status)
         assertNull("the user can try again at once", MeetingPassRuntime.start(app, PassRequest("m1"), visible = { true }, starter = {}))
@@ -230,12 +255,10 @@ class MeetingPassServiceTest {
         MeetingPassRuntime.depsFactory = { deps(CompletableDeferred<Unit>().apply { complete(Unit) }) }
         MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {})
         val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
-        service.onStartCommand(Intent(app, MeetingPassService::class.java), 0, 1)
+        service.send(Intent(app, MeetingPassService::class.java), 1)
         waitUntilIdle()
         val manager = app.getSystemService(android.app.NotificationManager::class.java)
-        // The pass reports "not running" just before the service thread posts its notice, so wait for the notice itself.
-        val end = System.currentTimeMillis() + 20_000
-        while (shadowOf(manager).getNotification("m1", MeetingPassService.RESULT_ID) == null && System.currentTimeMillis() < end) Thread.sleep(20)
+        // waitUntilIdle joined the whole service job, and the notice is posted inside it, so the notice is already there.
         val posted = shadowOf(manager).getNotification("m1", MeetingPassService.RESULT_ID)
         assertNotNull("the result is tagged with its meeting", posted)
         assertEquals(Routes.MEETING, shadowOf(posted.contentIntent).savedIntent.getStringExtra("screen"))
