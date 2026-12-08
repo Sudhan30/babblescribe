@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
+import android.os.PowerManager
 import android.view.accessibility.AccessibilityNodeInfo
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -28,7 +29,8 @@ import javax.crypto.KeyGenerator
 /**
  * The floating mic ends its own take when the screen turns off, through the pill's stop (the audio is processed, never cancelled), and never touches
  * a take another surface owns. A result that arrives on a locked phone is neither pasted nor put on the clipboard: it stays in the recorder, still
- * waiting to be copied, so the words reach the person once they open the app unlocked.
+ * waiting to be copied, so the words reach the person once they open the app unlocked. The same holds while the screen is off and the keyguard has
+ * not engaged yet (a lock delay, or no lock screen at all).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -60,7 +62,7 @@ class OverlayScreenOffTest {
             DictationOverlayService::class.java.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(it)
         }
         clipboard().setPrimaryClip(ClipData.newPlainText("before", SENTINEL))
-        locked(false)
+        locked(false); interactive(true)
     }
     @After fun cleanup() { service.onDestroy(); controller.close(); runtimeField.set(null, null) }
 
@@ -69,7 +71,13 @@ class OverlayScreenOffTest {
     private fun clipboard() = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     private fun clipText() = clipboard().primaryClip?.getItemAt(0)?.text?.toString()
     private fun locked(value: Boolean) = shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(value)
-    private fun screenOff() { app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF)); idleFor(50) }
+    private fun interactive(value: Boolean) = shadowOf(app.getSystemService(PowerManager::class.java)).setIsInteractive(value)
+    /** What the phone does: the screen stops being interactive, then the broadcast goes out. The keyguard is not touched: it may engage later or never. */
+    private fun screenOff() { interactive(false); app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF)); idleFor(50) }
+    /** The pill's Stop, with the screen on. */
+    private fun stopViaPill() {
+        DictationOverlayService::class.java.getDeclaredMethod("stopAndTranscribe").apply { isAccessible = true }.invoke(service); idleFor(50)
+    }
     private fun until(what: String, done: () -> Boolean) {
         var waited = 0
         while (!done() && waited < 300) { idleFor(50); Thread.sleep(20); waited++ }
@@ -164,10 +172,36 @@ class OverlayScreenOffTest {
         assertEquals(MainActivity::class.java.name, shadowOf(app).nextStartedActivity?.component?.className)
     }
 
+    @Test fun `a result that arrives with the screen off before the keyguard locks is neither pasted nor copied, and is saved as a note`() {
+        val info = focusedField()
+        startOverlayTake()
+        screenOff()   // the keyguard stays unlocked: a lock delay, or no lock screen
+        until("the result") { controller.state.value.phase == StudioPhase.READY && controller.state.value.entryId != null }
+        idleFor(100)
+        assertEquals("nothing was put on the clipboard", SENTINEL, clipText())
+        assertEquals("nothing was pasted", 0, pastes(info))
+        val s = controller.state.value
+        assertNotNull("the words are in Notes", s.entryId)
+        assertTrue("the copy still waits for the app to be opened", s.copyPending)
+    }
+
+    @Test fun `a private result with the screen off before the keyguard locks is held, and reaches the person once the app opens`() {
+        val info = focusedField()
+        controller.privateSession(true)
+        startOverlayTake()
+        screenOff()
+        until("the result") { controller.state.value.phase == StudioPhase.READY }
+        idleFor(100)
+        assertEquals(SENTINEL, clipText()); assertEquals(0, pastes(info))
+        val s = controller.state.value
+        assertNull(s.entryId); assertTrue(s.copyPending); assertTrue(s.heldOverlayResult)
+        assertEquals(words, controller.consumeClipboardText())
+    }
+
     @Test fun `an unlocked phone delivers as before, by paste and the sensitive clipboard`() {
         val info = focusedField()
         startOverlayTake()
-        screenOff()
+        stopViaPill()
         until("the result is pasted") { pastes(info) > 0 }
         assertEquals("the paste reads the clipboard", words, clipText())
         assertFalse("the app has nothing left to copy", controller.state.value.copyPending)
@@ -175,7 +209,7 @@ class OverlayScreenOffTest {
 
     @Test fun `an unlocked phone with no field to paste into falls back to the clipboard`() {
         startOverlayTake()
-        screenOff()
+        stopViaPill()
         until("the clipboard fallback") { clipText() == words }
         assertFalse(controller.state.value.copyPending)
     }

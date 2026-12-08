@@ -195,9 +195,12 @@ class DictationOverlayService : AccessibilityService() {
         val s = RecordingRuntime.peek()?.state?.value ?: return
         if (s.phase == StudioPhase.RECORDING && s.source == "overlay") stopAndTranscribe()
     }
-    /** A floating mic result that was not delivered (the phone was locked), has no saved note, and still waits to be copied. */
-    private val StudioState.heldBack: Boolean get() = phase == StudioPhase.READY && source == "overlay" && copyPending && entryId == null && text?.text?.isNotBlank() == true
     private fun keyguardLocked() = (getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked
+    /**
+     * Nobody is looking at the phone: the keyguard is up, or the screen is off (the keyguard may only engage after a delay, or the phone may have no
+     * lock screen). A result is not delivered then, see the collector in onServiceConnected.
+     */
+    private fun unseen() = keyguardLocked() || getSystemService(android.os.PowerManager::class.java)?.isInteractive == false
     private var panelClosedByOutsideAt = -PANEL_REOPEN_GUARD_MS
     private var progressKey = ""
     private var terminalKey = ""
@@ -347,10 +350,10 @@ class DictationOverlayService : AccessibilityService() {
                 var doneLabel:String?=null
                 if(session.phase==StudioPhase.READY && session.source=="overlay" && deliveredSession!=session.sessionId) {
                     deliveredSession=session.sessionId
-                    // A locked phone gets nothing pasted and nothing on the clipboard, and no command runs on it. The words are not consumed here: the
-                    // result stays in the recorder with its copy still pending, the recording service posts "Transcript ready", and the app copies it
-                    // once someone opens it unlocked. A saved take is also in Notes; a private take is held there until then.
-                    val locked=keyguardLocked()
+                    // A locked phone, or one whose screen is off, gets nothing pasted and nothing on the clipboard, and no command runs on it. The words
+                    // are not consumed here: the result stays in the recorder with its copy still pending, the recording service posts "Transcript
+                    // ready", and the app copies it once someone opens it unlocked. A saved take is also in Notes; an unsaved one is held there until then.
+                    val locked=unseen()
                     if(!locked && session.text?.cleanupOutcome=="raw_fallback")toast("Polishing unavailable · inserting original words. Retry polishing in BabbleScribe.")
                     val controller=RecordingRuntime.get(this@DictationOverlayService)
                     if(!locked && !AppVisibility.isVisible)controller.consumeClipboardText()?.let {text->
@@ -1937,8 +1940,8 @@ class DictationOverlayService : AccessibilityService() {
         if(recordingTarget?.isPassword==true) {toast("Dictation is disabled in password fields");return}
         val controller=RecordingRuntime.get(this)
         if(controller.state.value.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING))return
-        // Words held back while the phone was locked and not saved anywhere else wait in the recorder; a new take would replace them. Open it, as the tile does.
-        if(controller.state.value.heldBack) {openApp(Routes.STUDIO,null);return}
+        // Words held back (phone locked or screen off) and not saved anywhere else wait in the recorder; a new take would replace them. Open it, as the tile does.
+        if(controller.state.value.heldOverlayResult) {openApp(Routes.STUDIO,null);return}
         val commands=prefs().getBoolean("voice_commands_enabled",false)
         // One read: the address and the key come from the same choice. No connection chosen means the paired server, as for drafts and Rewrite.
         sessionProviders=when(val writing=WritingChoices.resolveForCommand(this)) {

@@ -192,6 +192,8 @@ internal class VoiceKeyboardSession(
 
     private fun startTake() {
         if (!allowedToStart()) { gesture.reset(); return }
+        // Floating mic words that were held back and are saved nowhere else would be replaced by this take. Open the app, where they are copied.
+        if (controller.state.value.heldOverlayResult) { gesture.reset(); host.openApp(Routes.STUDIO); return }
         dropUndo()
         clearNotice()
         returnJob?.cancel()

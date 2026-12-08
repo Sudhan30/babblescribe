@@ -116,6 +116,28 @@ class VoiceKeyboardSessionTest {
 
     private fun TestScope.fullTake() { holdTake(); mic.finish(audio); settle() }
 
+    @Test fun `a keyboard tap opens the app instead of replacing floating mic words that were held back and saved nowhere`() = runTest(dispatcher) {
+        // A private floating mic take that ended while nobody was looking: nothing is saved, the words wait in the recorder to be copied.
+        controller.privateSession(true)
+        controller.start(copyOnReady = true, fromOverlay = true); runCurrent()
+        mic.finish(audio); settle()
+        val held = controller.state.value
+        assertEquals(StudioPhase.READY, held.phase); assertNull(held.entryId); assertTrue(held.copyPending)
+        focus()
+        val started = mic.started
+        now = 0; session.micDown(); runCurrent()
+        now = 1_000; session.micUp(); runCurrent()
+        assertEquals("no take began", started, mic.started)
+        assertEquals("the held words are still there", "Hello there", controller.state.value.text?.text)
+        assertTrue(controller.state.value.copyPending)
+        assertEquals(listOf(Routes.STUDIO), host.apps)
+        // Once the app has copied them, the keyboard starts a take as usual.
+        assertEquals("Hello there", controller.consumeClipboardText())
+        host.apps.clear()
+        holdTake()
+        assertEquals(started + 1, mic.started); assertTrue(host.apps.isEmpty())
+    }
+
     @Test fun `a finished take is inserted once into the field it started in and saved`() = runTest(dispatcher) {
         focus(); host.before = "Hi"
         fullTake()
