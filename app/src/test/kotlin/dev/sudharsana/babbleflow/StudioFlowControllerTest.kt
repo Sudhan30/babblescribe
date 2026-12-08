@@ -360,25 +360,33 @@ class StudioFlowControllerTest {
         val scope=StudioController::class.java.getDeclaredField("bookkeepingScope").apply {isAccessible=true}.get(controller) as CoroutineScope
         return scope.coroutineContext[Job]!!.children.toList()
     }
+    /**
+     * What this proves and what it does not. close() itself wipes the buffer and deletes a private take's folder (cancel, then resetAudio, then dispose), so
+     * a wiped buffer or a missing folder after close() says nothing about the job after READY. Two things do: the job is still alive and not cancelled
+     * after close(), and it ends by itself when its dispatcher runs it; and its body ran, which only it can show through the sync work, because the
+     * capture callback's own enqueue happened before READY and is cancelled here before the close.
+     */
     @Test fun closingTheSessionRightAfterReadyStillRunsTheWorkAfterReadyToItsEnd()=runTest(dispatcher) {
         val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
         val controller=controllerWith(local,mic,held)
         val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer)};val id=captured.recording!!.id
         val work=androidx.work.WorkManager.getInstance(c)
-        work.cancelUniqueWork(VoiceSyncWorker.WORK_NAME).result.get()
         controller.start();mic.done(captured);untilQueued(held,1)
         finishWriteAndShowReady(held)
         assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals("complete",local.get(id).status)
+        // Whatever enqueued the sync before READY is removed now, so a scheduled sync after this can only come from the job after READY.
+        work.cancelUniqueWork(VoiceSyncWorker.WORK_NAME).result.get()
+        assertTrue("no sync is scheduled before the job runs",work.getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().none {it.state==androidx.work.WorkInfo.State.ENQUEUED})
         val job=afterReadyJobs(controller).single()
         controller.close()
         assertNotEquals("the session was cancelled",StudioPhase.READY,controller.state.value.phase)
-        assertTrue("the job after READY is still alive and queued",job.isActive && !job.isCancelled && held.size==1)
+        assertTrue("the job after READY is still alive and queued after close",job.isActive && !job.isCancelled && held.size==1)
         held.runAll();runCurrent()
         assertTrue("the job ran to its end and was never cancelled",job.isCompleted && !job.isCancelled)
+        assertTrue("the job's body ran: it scheduled the sync",work.getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().any {it.state==androidx.work.WorkInfo.State.ENQUEUED})
         assertTrue("the audio buffer is wiped",buffer.all {it==0.toByte()})
-        assertTrue("its body ran: the sync was scheduled",work.getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().any {it.state==androidx.work.WorkInfo.State.ENQUEUED})
     }
-    @Test fun closingTheSessionRightAfterReadyStillDeletesAPrivateTakesAudio()=runTest(dispatcher) {
+    @Test fun closingTheSessionRightAfterReadyStillEndsTheWorkAfterReadyForAPrivateTake()=runTest(dispatcher) {
         val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
         val controller=controllerWith(local,mic,held)
         val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer,temporary=true)}
@@ -387,10 +395,12 @@ class StudioFlowControllerTest {
         assertEquals(StudioPhase.READY,controller.state.value.phase)
         val job=afterReadyJobs(controller).single()
         controller.close()
-        assertTrue("the job after READY is still alive and queued",job.isActive && !job.isCancelled && held.size==1)
+        // close() already wiped the buffer and deleted the whole private take through dispose, before the job ran.
+        assertFalse("close deleted the private take's folder",folder.exists())
+        assertTrue("the job after READY is still alive and queued after close",job.isActive && !job.isCancelled && held.size==1)
         held.runAll();runCurrent()
-        assertTrue("the job ran to its end and was never cancelled",job.isCompleted && !job.isCancelled)
-        assertTrue("the private take's audio is gone",folder.listFiles().orEmpty().none {it.name.startsWith("audio-")})
+        assertTrue("the job ran to its end on the already deleted take and was never cancelled",job.isCompleted && !job.isCancelled)
+        assertFalse("the folder stays gone",folder.exists())
         assertTrue("the audio buffer is wiped",buffer.all {it==0.toByte()})
     }
     @Test fun theTestRuleWaitsForTheWorkAfterReady()=runTest(dispatcher) {
@@ -400,10 +410,13 @@ class StudioFlowControllerTest {
         controller.start();mic.done(captured);untilQueued(held,1)
         finishWriteAndShowReady(held)
         assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals(1,held.size)
-        // A second rule on the same test dispatcher, with a short wait: it must refuse to finish while the job after READY has not run.
-        val rule=MainDispatcherRule(dispatcher,waitMillis=300)
+        // A second rule on the same test dispatcher: it must refuse to finish while the job after READY has not run. Its wait also covers the session
+        // scope, which ends within a pass or two, so the budget is generous and the message must name the work after READY, not the session scope.
+        val rule=MainDispatcherRule(dispatcher,waitMillis=2_000)
         rule.own(controller)
-        val refused=assertThrows(AssertionError::class.java) {rule.apply(object:org.junit.runners.model.Statement() {override fun evaluate() {}},org.junit.runner.Description.EMPTY).evaluate()}
+        val refused=try {assertThrows(AssertionError::class.java) {rule.apply(object:org.junit.runners.model.Statement() {override fun evaluate() {}},org.junit.runner.Description.EMPTY).evaluate()}}
+            // The second rule resets Main and the inline source read when it finishes; give the outer rule's setting back.
+            finally {Dispatchers.setMain(dispatcher);StudioSeams.sourceReadOffMain=false}
         assertTrue(refused.message,refused.message!!.contains("the work after READY"))
         assertEquals("the wait did not run or cancel the job",1,held.size)
         held.runAll();runCurrent()

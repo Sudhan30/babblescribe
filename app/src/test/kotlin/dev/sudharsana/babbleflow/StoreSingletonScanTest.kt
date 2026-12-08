@@ -13,6 +13,9 @@ import java.io.File
  * then runs against the real, empty store. `VoiceRecordingStore.createForTest` and `resetForTest` take the lock, so the test's write always wins.
  */
 class StoreSingletonScanTest {
+    /** Singletons a test may still set by reflection on a field named `instance`: the application's start up threads never create them. */
+    private val ALLOWED_INSTANCE_RECEIVERS = listOf("MeetingRuntime")
+
     private fun testRoots(): List<File> {
         val src = listOf(File("src"), File("app/src")).first { it.isDirectory && File(it, "main").isDirectory }
         return src.listFiles().orEmpty().filter { it.isDirectory && (it.name == "test" || it.name.startsWith("test")) }
@@ -23,7 +26,12 @@ class StoreSingletonScanTest {
         val literal = Regex("""VoiceRecordingStore(?:\.Companion)?::class""")
         val reflective = literal.findAll(line).any { !line.substring(it.range.last + 1).startsWith(".java.methods") }
         val byName = Regex("""forName\(\s*"[^"]*VoiceRecordingStore""").containsMatchIn(line)
-        if (reflective || byName) "${i + 1}: ${line.trim()}" else null
+        // The store's field is `instance`. Reaching it through an object (`store.javaClass`, `local::class.java`) names no class literal, so any
+        // reflection on a field called `instance` is flagged unless its receiver is a class literal on the allow list.
+        val instance = Regex("""getDeclaredField\(\s*"instance"\s*\)""").find(line)
+        val receiver = instance?.let { line.substring(0, it.range.first).trimEnd() }.orEmpty()
+        val byInstance = instance != null && ALLOWED_INSTANCE_RECEIVERS.none { receiver.endsWith("$it::class.java.") }
+        if (reflective || byName || byInstance) "${i + 1}: ${line.trim()}" else null
     }
 
     @Test fun `no test file reflects on the recording store's class`() {
@@ -38,6 +46,10 @@ class StoreSingletonScanTest {
         assertEquals(1, violations("val a = 1\n$old").size)
         assertEquals(1, violations("""val f = VoiceRecordingStore.Companion::class.java.getDeclaredField("x")""").size)
         assertEquals(1, violations("""Class.forName("dev.sudharsana.babbleflow.VoiceRecordingStore").getDeclaredField("instance")""").size)
+        assertEquals("through an instance", 1, violations("""store.javaClass.getDeclaredField("instance").apply { isAccessible = true }.set(null, store)""").size)
+        assertEquals("through a local's class", 1, violations("""local::class.java.getDeclaredField( "instance" ).apply { isAccessible = true }""").size)
+        assertEquals("a receiver on the line before", 1, violations("""    .getDeclaredField("instance")""").size)
+        assertEquals("the allow listed meeting singleton", 0, violations("""val f = MeetingRuntime::class.java.getDeclaredField("instance").apply { isAccessible = true }""").size)
         assertEquals("a method list is read only and stays allowed", 0, violations("assertTrue(VoiceRecordingStore::class.java.methods.none { it.name == \"staging\" })").size)
         assertEquals(0, violations("VoiceRecordingStore.createForTest(root, cipher)").size)
     }
