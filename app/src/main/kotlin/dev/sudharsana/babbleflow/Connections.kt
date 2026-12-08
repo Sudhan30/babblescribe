@@ -196,16 +196,24 @@ internal fun connectionPresetFor(connection: Connection) = CONNECTION_PRESETS.fi
     ?: CONNECTION_PRESETS.firstOrNull { it.baseUrl.isNotBlank() && it.kind == connection.kind && it.baseUrl.trimEnd('/') == connection.baseUrl.trim().trimEnd('/') }
 
 /**
- * The preset whose key check applies to [connection]: its own preset, else (for a Deepgram connection with no stored preset, from an older
- * migration or a backup without the field) the Deepgram preset when the address is one of Deepgram's own hosts. The Deepgram list is public, so
- * Test connection must find the key check or it would report any key as working. Only the key check path uses this: usage identity, prices,
- * the guided buttons and the delete note keep [connectionPresetFor].
+ * The preset whose key check applies to [connection]: its own preset when that has a key check. Otherwise the preset of the provider whose
+ * public model list the address would reach: Deepgram for a Deepgram connection on one of Deepgram's own hosts (a migrated or restored
+ * connection may carry no preset), and OpenRouter for an OpenAI compatible connection on the exact host openrouter.ai (a "Custom OpenAI
+ * compatible" connection may point there). Those two lists are public and carry no key, so without this Test connection would report any key
+ * as working. [KeyCheck.url] still pins the host, the port and the path. Only the key check path uses this: usage identity, prices, the guided
+ * buttons and the delete note keep [connectionPresetFor].
  */
-internal fun keyCheckPresetFor(connection: Connection): ConnectionPreset? = connectionPresetFor(connection)
-    ?: CONNECTION_PRESETS.firstOrNull {
-        it.kind == ConnectionKind.DEEPGRAM && connection.kind == ConnectionKind.DEEPGRAM &&
-            connection.baseUrl.trim().toHttpUrlOrNull()?.host?.lowercase() in DeepgramSpeechEngine.HOSTS
+internal fun keyCheckPresetFor(connection: Connection): ConnectionPreset? {
+    val own = connectionPresetFor(connection)
+    if (own?.keyCheck != null) return own
+    val host = connection.baseUrl.trim().toHttpUrlOrNull()?.host?.lowercase()
+    val publicListPreset = when {
+        connection.kind == ConnectionKind.DEEPGRAM && host in DeepgramSpeechEngine.HOSTS -> CONNECTION_PRESETS.firstOrNull { it.kind == ConnectionKind.DEEPGRAM }
+        connection.kind == ConnectionKind.OPENAI_COMPATIBLE && host == "openrouter.ai" -> CONNECTION_PRESETS.firstOrNull { it.title == "OpenRouter" }
+        else -> null
     }
+    return publicListPreset ?: own
+}
 
 /** The model a new step starts with: the preset default for [task], else blank. */
 internal fun defaultModel(connection: Connection, task: Task) = connectionPresetFor(connection)?.modelFor(task).orEmpty()

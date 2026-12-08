@@ -406,6 +406,31 @@ class GuidedConnectEditorTest {
         assertEquals("", defaultModel(saved, Task.SPEECH))
     }
 
+    // The OpenRouter list is public and carries no key. A connection saved under a preset with no key check (Custom OpenAI compatible) but pointed at openrouter.ai must still get the key check.
+    @Test fun `Test connection on a Custom OpenAI compatible connection at openrouter ai runs the guided key check`() {
+        val saved = Connection("conn-or", "Mine", ConnectionKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", false, false, "Custom OpenAI compatible")
+        Connections.save(app, saved, orKey)
+        show(null, Connections.get(app, "conn-or"))
+        compose.onNodeWithText("Test connection").performScrollTo().performClick()
+        compose.waitUntilIdling { asked.isNotEmpty() }
+        assertEquals(listOf(orKey), asked)
+    }
+
+    @Test fun `only the exact host openrouter ai gets the OpenRouter key check for a connection whose preset has none`() {
+        fun c(url: String, preset: String? = "Custom OpenAI compatible", kind: ConnectionKind = ConnectionKind.OPENAI_COMPATIBLE) = Connection("c", "Mine", kind, url, false, false, preset)
+        assertEquals("OpenRouter", keyCheckPresetFor(c("https://openrouter.ai/api/v1"))?.title)
+        assertEquals("OpenRouter", keyCheckPresetFor(c("https://OpenRouter.ai/api/v1", preset = null))?.title)
+        assertEquals(KeyCheckSpec.OPENROUTER, KeyCheck.specFor(c("https://openrouter.ai/api/v1")))
+        // Look alike hosts and other kinds get no fallback: the own preset (no key check) is what comes back.
+        assertEquals(null, keyCheckPresetFor(c("https://openrouter.ai.evil.example/api/v1"))?.keyCheck)
+        assertEquals(null, keyCheckPresetFor(c("https://evil.example/openrouter.ai/api/v1"))?.keyCheck)
+        assertEquals(null, keyCheckPresetFor(c("https://api.openrouter.ai/v1"))?.keyCheck)
+        assertEquals(null, keyCheckPresetFor(c("https://openrouter.ai/api/v1", kind = ConnectionKind.ANTHROPIC, preset = "Custom Anthropic Messages API"))?.keyCheck)
+        assertEquals(null, KeyCheck.specFor(c("https://openrouter.ai.evil.example/api/v1", preset = null)))
+        // A connection under a preset that has its own key check keeps it.
+        assertEquals("Groq", keyCheckPresetFor(c(groq.baseUrl, preset = "Groq"))?.title)
+    }
+
     @Test fun `a Deepgram key the check rejects is reported as rejected`() {
         answer = KeyCheckResult.Rejected("")
         show(deepgram)
