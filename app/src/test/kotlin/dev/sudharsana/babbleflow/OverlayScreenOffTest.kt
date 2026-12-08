@@ -8,6 +8,8 @@ import android.content.Intent
 import android.os.Looper
 import android.os.PowerManager
 import android.view.accessibility.AccessibilityNodeInfo
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,13 +26,15 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.crypto.KeyGenerator
 
 /**
  * The floating mic ends its own take when the screen turns off, through the pill's stop (the audio is processed, never cancelled), and never touches
- * a take another surface owns. A result that arrives on a locked phone is neither pasted nor put on the clipboard: it stays in the recorder, still
- * waiting to be copied, so the words reach the person once they open the app unlocked. The same holds while the screen is off and the keyguard has
- * not engaged yet (a lock delay, or no lock screen at all).
+ * a take another surface owns. A result that arrives on a locked phone is neither pasted nor put on the clipboard. A saved take has its words in Notes.
+ * An unsaved one stays in the recorder, still waiting to be copied, and is copied when the phone is unlocked (or when the app is opened). The same
+ * holds while the screen is off and the keyguard has not engaged yet (a lock delay, or no lock screen at all).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -40,6 +44,8 @@ class OverlayScreenOffTest {
     private lateinit var controller: StudioController
     private lateinit var service: DictationOverlayService
     private val words = "Meet me at noon"
+    /** Closed, it holds the speech processor, so a test can change the phone's state between the stop and the result. */
+    private var gate = CountDownLatch(0)
 
     /** A microphone whose Stop hands the audio back at once, like the real capture, so a stop runs the whole take to a result. */
     private val mic = object : StudioAudioSource {
@@ -55,7 +61,7 @@ class OverlayScreenOffTest {
         app.appPrefs().edit().clear().putBoolean("use_local", false).putInt(Prefs.A11Y_DISCLOSURE_VERSION, AccessibilityDisclosure.VERSION).commit()
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "overlay-screen-off-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
-        controller = StudioController(app, repo, { mic }, StudioSpeechProcessor { _, _ -> StudioText(words) },
+        controller = StudioController(app, repo, { mic }, StudioSpeechProcessor { _, _ -> gate.await(10, TimeUnit.SECONDS); StudioText(words) },
             { StudioRoute(false, "whisper-large-v3", "Fixture", ServerConfig("https://speech.example", allowNoKey = true)) }, { true })
         runtimeField.set(null, controller)
         service = Robolectric.buildService(DictationOverlayService::class.java).create().get().also {
@@ -64,7 +70,7 @@ class OverlayScreenOffTest {
         clipboard().setPrimaryClip(ClipData.newPlainText("before", SENTINEL))
         locked(false); interactive(true)
     }
-    @After fun cleanup() { service.onDestroy(); controller.close(); runtimeField.set(null, null) }
+    @After fun cleanup() { gate.countDown(); service.onDestroy(); controller.close(); runtimeField.set(null, null) }
 
     private fun field(name: String) = DictationOverlayService::class.java.getDeclaredField(name).apply { isAccessible = true }
     private fun idleFor(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
@@ -94,6 +100,7 @@ class OverlayScreenOffTest {
     }
     private fun pastes(info: AccessibilityNodeInfo) = shadowOf(info).performedActions.count { it == AccessibilityNodeInfo.ACTION_PASTE }
 
+    private fun userPresent() { app.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT)); idleFor(50) }
     private fun startOverlayTake() { controller.start(copyOnReady = true, fromOverlay = true); idleFor(50) }
 
     @Test fun `the screen turning off ends a floating mic take through stop and never cancels it`() {
@@ -135,7 +142,10 @@ class OverlayScreenOffTest {
         assertEquals("nothing was pasted", 0, pastes(info))
         val s = controller.state.value
         assertNotNull("the words are in Notes", s.entryId)
-        assertTrue("the copy still waits for the app to be opened", s.copyPending)
+        assertFalse("nothing is left to copy: the app must not put old words on the clipboard when it is opened", s.copyPending)
+        assertNull(controller.consumeClipboardText())
+        userPresent()
+        assertEquals("unlocking copies nothing for a saved take", SENTINEL, clipText())
     }
 
     @Test fun `a private result on a locked phone is held for the person, and reaches them once the app opens unlocked`() {
@@ -182,7 +192,10 @@ class OverlayScreenOffTest {
         assertEquals("nothing was pasted", 0, pastes(info))
         val s = controller.state.value
         assertNotNull("the words are in Notes", s.entryId)
-        assertTrue("the copy still waits for the app to be opened", s.copyPending)
+        assertFalse("nothing is left to copy: the app must not put old words on the clipboard when it is opened", s.copyPending)
+        assertNull(controller.consumeClipboardText())
+        userPresent()
+        assertEquals("unlocking copies nothing for a saved take", SENTINEL, clipText())
     }
 
     @Test fun `a private result with the screen off before the keyguard locks is held, and reaches the person once the app opens`() {
@@ -196,6 +209,94 @@ class OverlayScreenOffTest {
         val s = controller.state.value
         assertNull(s.entryId); assertTrue(s.copyPending); assertTrue(s.heldOverlayResult)
         assertEquals(words, controller.consumeClipboardText())
+    }
+
+    /** Screen off ends the take, the person presses power to look while it processes: the screen is on again but the keyguard is up. */
+    private fun lockedThenScreenOnAgainWhileProcessing(info: AccessibilityNodeInfo) {
+        gate = CountDownLatch(1)
+        startOverlayTake()
+        locked(true)
+        screenOff()
+        interactive(true)
+        gate.countDown()
+        until("the result") { controller.state.value.phase == StudioPhase.READY }
+        idleFor(100)
+        assertEquals(SENTINEL, clipText()); assertEquals(0, pastes(info))
+    }
+
+    @Test fun `a private result that arrives with the screen on again but the keyguard still up is held, not pasted or copied`() {
+        val info = focusedField()
+        controller.privateSession(true)
+        lockedThenScreenOnAgainWhileProcessing(info)
+        val s = controller.state.value
+        assertTrue(s.copyPending); assertTrue(s.heldOverlayResult)
+    }
+
+    @Test fun `a saved result that arrives with the screen on again but the keyguard still up is not pasted or copied`() {
+        val info = focusedField()
+        lockedThenScreenOnAgainWhileProcessing(info)
+        assertNotNull(controller.state.value.entryId)
+        assertFalse(controller.state.value.copyPending)
+    }
+
+    @Test fun `unlocking copies held private words to the sensitive clipboard once, and not before`() {
+        val info = focusedField()
+        controller.privateSession(true)
+        startOverlayTake()
+        locked(true)
+        screenOff()
+        until("the result") { controller.state.value.phase == StudioPhase.READY }
+        idleFor(100)
+        userPresent()   // still locked: nothing happens
+        assertEquals(SENTINEL, clipText()); assertTrue(controller.state.value.copyPending)
+        locked(false); interactive(true)
+        userPresent()
+        assertEquals(words, clipText())
+        assertEquals("never pasted into the old field", 0, pastes(info))
+        assertFalse(controller.state.value.copyPending)
+        assertNull("the app has nothing left to copy", controller.consumeClipboardText())
+        val sensitive = clipboard().primaryClip?.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE")
+        assertEquals("marked sensitive", true, sensitive)
+    }
+
+    @Test fun `unlocking with the app on screen leaves the copy to the app`() {
+        focusedField()
+        controller.privateSession(true)
+        startOverlayTake()
+        locked(true)
+        screenOff()
+        until("the result") { controller.state.value.phase == StudioPhase.READY }
+        idleFor(100)
+        locked(false); interactive(true)
+        val screen = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        AppVisibility.visible(screen, true)
+        try { userPresent() } finally { AppVisibility.visible(screen, false) }
+        assertEquals(SENTINEL, clipText()); assertTrue(controller.state.value.copyPending)
+    }
+
+    @Test fun `a command result that arrives on a locked phone is not written anywhere, and is copied once the phone is unlocked`() {
+        org.junit.Assume.assumeTrue(Distribution.allowPlainHttp)
+        val server = MockWebServer().apply { enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"Shorter"}}],"text":"Shorter"}""")); start() }
+        try {
+            val info = focusedField()
+            val base = server.url("/v1").toString()
+            val cls = Class.forName("dev.sudharsana.babbleflow.DictationOverlayService\$SessionProviders")
+            val ctor = cls.declaredConstructors.first { it.parameterCount == 6 }.apply { isAccessible = true }
+            field("sessionProviders").set(service, ctor.newInstance(
+                CleanupProviderConfig(CleanupProviderConfig.Provider.OPENAI_COMPATIBLE, base, "m", allowHttp = true, allowNoKey = true), "", true, null, null, null))
+            locked(true)
+            DictationOverlayService::class.java.getDeclaredMethod("handleVoiceCommand", String::class.java, String::class.java, Boolean::class.javaPrimitiveType)
+                .apply { isAccessible = true }.invoke(service, "make it shorter", words, false)
+            assertTrue("the command was sent", server.takeRequest(10, TimeUnit.SECONDS) != null)
+            var waited = 0
+            while (waited < 60) { idleFor(50); Thread.sleep(20); waited++ }
+            assertEquals("nothing was put on the clipboard", SENTINEL, clipText())
+            assertEquals("nothing was pasted", 0, pastes(info))
+            locked(false)
+            userPresent()
+            assertEquals("Shorter", clipText())
+            assertEquals(0, pastes(info))
+        } finally { server.shutdown() }
     }
 
     @Test fun `an unlocked phone delivers as before, by paste and the sensitive clipboard`() {

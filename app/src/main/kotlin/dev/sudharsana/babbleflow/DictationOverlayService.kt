@@ -184,7 +184,25 @@ class DictationOverlayService : AccessibilityService() {
     private var errorPanel: View? = null
     private var screenOffRegistered = false
     private val screenOff = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) { hideErrorPanel(); dropUndo(); stopOwnTakeOnScreenOff() }
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_USER_PRESENT) { copyHeldWordsOnUnlock(); return }
+            hideErrorPanel(); dropUndo(); stopOwnTakeOnScreenOff()
+        }
+    }
+    /** A command result that finished while nobody was looking. It is never written to a field or the clipboard then; it is copied once the phone is unlocked. */
+    private var heldCommandText: String? = null
+    /**
+     * The phone was unlocked: words that were held back while it was locked or dark reach the clipboard now, marked sensitive, the same copy the app
+     * makes when it is opened (and the same fallback the floating mic already uses). Nothing is pasted: the field the take began in is long gone.
+     * A saved take has nothing to copy: its words are in Notes. While the app is on screen it makes the copy itself.
+     */
+    internal fun copyHeldWordsOnUnlock() {
+        if (unseen() || !masterEnabled()) return
+        val feedback = getString(R.string.copied_to_clipboard)
+        heldCommandText?.let { heldCommandText = null; copyToClipboard(it); showFeedback(feedback) }
+        val controller = RecordingRuntime.peek() ?: return
+        if (AppVisibility.isVisible || !controller.state.value.heldOverlayResult) return
+        controller.consumeClipboardText()?.let { copyToClipboard(sanitizeInsertedText(it)); controller.clipboardFinished(true); showFeedback(feedback) }
     }
     /**
      * Recording never continues unseen: when the screen turns off, a floating mic take ends through the pill's own stop, so the audio is processed and
@@ -325,7 +343,7 @@ class DictationOverlayService : AccessibilityService() {
         updateOverlayVisibility()
         // A panel must not sit over the lock screen.
         if (!screenOffRegistered) {
-            androidx.core.content.ContextCompat.registerReceiver(this, screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+            androidx.core.content.ContextCompat.registerReceiver(this, screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
             screenOffRegistered = true
         }
         handler.post(focusPoller)
@@ -350,10 +368,12 @@ class DictationOverlayService : AccessibilityService() {
                 var doneLabel:String?=null
                 if(session.phase==StudioPhase.READY && session.source=="overlay" && deliveredSession!=session.sessionId) {
                     deliveredSession=session.sessionId
-                    // A locked phone, or one whose screen is off, gets nothing pasted and nothing on the clipboard, and no command runs on it. The words
-                    // are not consumed here: the result stays in the recorder with its copy still pending, the recording service posts "Transcript
-                    // ready", and the app copies it once someone opens it unlocked. A saved take is also in Notes; an unsaved one is held there until then.
+                    // A locked phone, or one whose screen is off, gets nothing pasted and nothing on the clipboard, and no command runs on it. A saved
+                    // take has its words in Notes. An unsaved one is not consumed here: it stays in the recorder with its copy still pending, the
+                    // recording service posts "Transcript ready", and the words are copied when the phone is unlocked (copyHeldWordsOnUnlock) or the app opened.
                     val locked=unseen()
+                    // A saved take has its words in Notes: nothing is left to copy, so the app must not copy them later over whatever the clipboard holds then.
+                    if(locked && session.entryId!=null)RecordingRuntime.get(this@DictationOverlayService).consumeClipboardText()
                     if(!locked && session.text?.cleanupOutcome=="raw_fallback")toast("Polishing unavailable · inserting original words. Retry polishing in BabbleScribe.")
                     val controller=RecordingRuntime.get(this@DictationOverlayService)
                     if(!locked && !AppVisibility.isVisible)controller.consumeClipboardText()?.let {text->
@@ -2044,6 +2064,8 @@ class DictationOverlayService : AccessibilityService() {
                 if (instance !== this || targetGeneration != commandGeneration || !commandRun.accepts(commandTicket)) return@post
                 if (!masterEnabled()) { goIdle(); return@post }
                 val out = result.text?.trim()
+                // Locked or dark while the command ran: write nothing, to no field and not to the clipboard. The result waits for the unlock.
+                if (!out.isNullOrBlank() && out != CommandProcessor.UNSUPPORTED && unseen()) { heldCommandText = sanitizeInsertedText(out); goIdle(); return@post }
                 when {
                     out.isNullOrBlank() ->
                         toast(getString(R.string.command_failed, localProblem(result.error ?: getString(R.string.empty_response))))
