@@ -59,6 +59,50 @@ object StudioPcm {
     }
     fun samples(bytes:ByteArray)=FloatArray(bytes.size/2) {i->((bytes[2*i+1].toInt() shl 8) or (bytes[2*i].toInt() and 255)).toShort()/32768f}
 }
+/**
+ * The one thread that writes finished 5 second segments of a take to the store, so the thread that reads the microphone never waits on
+ * encryption, an fsync or the store lock. Segments reach the store in the order they were [submit]ted. The queue is bounded: when it is full
+ * [submit] blocks the reader, which is what writing inline did, so audio is never dropped and memory never grows without bound.
+ *
+ * A failed write keeps its segment, and every segment after it, in [unsaved] in order. The owner of the take stores them again after [finish]
+ * (the microphone is already released by then), exactly as the final flush always retried a failed write.
+ */
+internal class SegmentWriter(private val store:VoiceRecordingStore,private val id:String,capacity:Int=QUEUE_SEGMENTS) {
+    private val queue=java.util.concurrent.ArrayBlockingQueue<ByteArray>(capacity)
+    @Volatile private var abandoned=false
+    @Volatile private var failed:Exception?=null
+    private val held=ArrayList<ByteArray>()
+    private val finished=java.util.concurrent.atomic.AtomicBoolean(false)
+    private val thread=Thread({run()},"babblescribe-microphone-writer").apply {isDaemon=true}
+    /** The first write that failed, or null. Safe to read from the capture thread at any time. */
+    val error:Exception? get()=failed
+    /** The segments that were handed over but not stored, oldest first. Read only after [finish]. */
+    val unsaved:List<ByteArray> get()=held
+    fun start() {thread.start()}
+    /** Hands [segment] to the writer. Blocks while the queue is full. The writer owns the array from here and wipes it after writing. */
+    fun submit(segment:ByteArray) {queue.put(segment)}
+    /** Drops what is still queued instead of writing it (a cancelled take). The write in progress, if any, still completes. */
+    fun abandon() {abandoned=true}
+    /** Waits until every submitted segment was stored, or kept in [unsaved] after a failure, and the thread has ended. Safe to call twice. */
+    fun finish() {
+        if(finished.compareAndSet(false,true))queue.put(END)
+        thread.join()
+    }
+    private fun run() {
+        while(true) {
+            val segment=queue.take()
+            if(segment===END)return
+            if(abandoned) {segment.fill(0);continue}
+            if(failed!=null) {held.add(segment);continue}
+            try {store.append(id,segment);segment.fill(0)} catch(e:Exception) {failed=e;held.add(segment)}
+        }
+    }
+    companion object {
+        /** About 20 seconds of audio: enough to ride out a slow write, small enough that the memory stays bounded. */
+        const val QUEUE_SEGMENTS=4
+        private val END=ByteArray(0)
+    }
+}
 class AndroidStudioAudio(private val context:Context):StudioAudioSource {
     private val owner="studio-${UUID.randomUUID()}"
     @Volatile private var running=false
@@ -82,7 +126,7 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
             for(candidate in meet?.rates() ?: listOf(48000,44100,32000,16000)) {
                 val minimum=AudioRecord.getMinBufferSize(candidate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
                 if(minimum<=0)continue
-                val attempt=runCatching {AudioRecord(meet?.audioSource ?: MediaRecorder.AudioSource.VOICE_RECOGNITION,candidate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,maxOf(minimum,8192))}.getOrNull() ?: continue
+                val attempt=runCatching {AudioRecord(meet?.audioSource ?: MediaRecorder.AudioSource.VOICE_RECOGNITION,candidate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,bufferBytes(minimum,candidate))}.getOrNull() ?: continue
                 if(attempt.state==AudioRecord.STATE_INITIALIZED) {audio=attempt;rate=candidate;break} else attempt.release()
             }
             val capture=audio ?: error("Microphone is unavailable")
@@ -96,10 +140,17 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
                 val segment=ByteArrayOutputStream(rate*2*5);var failure:String?=null
                 var frames=metadata.frames
                 var limitHit=false
+                // Finished segments go to the writer thread: this loop only reads the microphone and never waits on the store.
+                val writer=SegmentWriter(store,sessionId).also {it.start()}
+                fun describe(e:Exception)=if(e is LowStorage)e.message else if(Problems.isOutOfSpace(e))Problems.lowStorageDuring(frames,retain) else e.message ?: "Microphone interrupted; the captured audio has been kept."
+                fun hand() {if(segment.size()>0) {writer.submit(segment.toByteArray());segment.reset()}}
+                /** The take's last piece, stored on this thread once the microphone is released. */
                 fun flush() {if(segment.size()>0) {val bytes=segment.toByteArray();store.append(sessionId,bytes);bytes.fill(0);segment.reset()}}
                 try {
                     val buffer=ByteArray(8192)
                     while(running) {
+                        val writeError=writer.error
+                        if(writeError!=null) {if(!discarded)failure=describe(writeError);break}
                         if(paused) {Thread.sleep(40);continue}
                         val n=capture.read(buffer,0,buffer.size)
                         if(n<0) {if(paused)continue;if(running)failure="Microphone interrupted; the captured audio has been kept.";break}
@@ -109,19 +160,24 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
                         while(offset<size) {
                             val take=minOf(size-offset,rate*2*5-segment.size())
                             segment.write(buffer,offset,take);offset+=take
-                            if(segment.size()==rate*2*5)flush()
+                            if(segment.size()==rate*2*5)hand()
                         }
                         frames+=size/2
                         onLevel((StudioPcm.peak(buffer.copyOf(size))/16000f).coerceIn(0f,1f),frames*1000/rate)
                         if(meet!=null && MeetingLimits.reached(frames,rate)) {limitHit=true;break}
                     }
-                } catch(e:Exception) {if(!discarded)failure=if(e is LowStorage)e.message else if(Problems.isOutOfSpace(e))Problems.lowStorageDuring(frames,retain) else e.message ?: "Microphone interrupted; the captured audio has been kept."}
+                } catch(e:Exception) {if(!discarded)failure=describe(e)}
                 finally {
                     running=false
                     runCatching {capture.stop()};capture.release();recorder=null;RecordingLease.release(owner)
                 }
-                if(discarded) {runCatching {store.delete(sessionId)};return@Thread}
+                if(discarded) {writer.abandon();runCatching {writer.finish()};runCatching {store.delete(sessionId)};return@Thread}
                 try {
+                    // Wait for every queued segment before the status is written. A write that failed left its segment and the later ones in
+                    // order in unsaved: store them now (the microphone is free), so nothing that was read is lost without a message.
+                    writer.finish()
+                    writer.error?.let {if(failure==null)failure=describe(it)}
+                    for(held in writer.unsaved) {store.append(sessionId,held);held.fill(0)}
                     flush()
                     val completed=store.modify(sessionId) {it.copy(status=if(failure==null)"saved" else "interrupted",message=if(limitHit)MeetingLimits.LIMIT_MESSAGE else failure.orEmpty())}
                     if(completed.frames==0L) {store.delete(sessionId);Problems.discardPrivateCache(store.root,retain);onError(failure ?: "No audio was captured")}
@@ -134,6 +190,10 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
             reopened?.let {lib->runCatching {lib.modify(sessionId) {it.copy(status="interrupted")}}}
             throw e
         }
+    }
+    companion object {
+        /** About one second of 16 bit mono audio, so a slow moment on the capture thread cannot overflow the phone's buffer; never less than the phone's own minimum. */
+        internal fun bufferBytes(minimum:Int,rate:Int)=maxOf(minimum,rate*2)
     }
     override fun stop() {running=false;runCatching {recorder?.stop()}}
     override fun cancel() {discarded=true;stop()}
