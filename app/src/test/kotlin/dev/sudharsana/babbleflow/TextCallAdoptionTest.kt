@@ -42,6 +42,17 @@ class TextCallAdoptionTest {
         assertEquals(a.interceptors, b.interceptors); assertEquals(a.networkInterceptors, b.networkInterceptors)
     }
 
+    @Test fun `a reset gives both bases fresh pools and leaves every rule and the dispatcher alone`() {
+        val oldPlain = TextCall.client(10); val oldOwn = TextCall.client(10, ownNetworkOnly = true)
+        TextCall.resetForTest()
+        val plain = TextCall.client(10); val own = TextCall.client(10, ownNetworkOnly = true)
+        assertNotSame(oldPlain.connectionPool, plain.connectionPool); assertNotSame(oldOwn.connectionPool, own.connectionPool)
+        assertNotSame("the two pools stay apart", plain.connectionPool, own.connectionPool)
+        assertSame(TextCall.client(20).connectionPool, plain.connectionPool)
+        assertSame(PhoneOnly.dispatcher, plain.dispatcher); assertSame(PhoneOnly.dispatcher, own.dispatcher)
+        assertEquals(oldPlain.networkInterceptors.size, plain.networkInterceptors.size); assertEquals(oldOwn.networkInterceptors.size, own.networkInterceptors.size)
+    }
+
     @Test fun `each call gets its own timeout and one call never changes another`() {
         val a = TextCall.client(10); val b = TextCall.client(20); val c = TextCall.client(10)
         assertEquals(10_000, a.callTimeoutMillis); assertEquals(20_000, b.callTimeoutMillis); assertEquals(10_000, c.callTimeoutMillis)

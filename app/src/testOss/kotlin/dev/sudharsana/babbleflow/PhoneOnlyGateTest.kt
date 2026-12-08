@@ -73,6 +73,39 @@ class PhoneOnlyGateTest : PolishStylesFixture() {
         }
     }
 
+    @Test fun `a delayed pass left behind by another test never closes a connection a later test counts`() {
+        MockWebServer().use { server ->
+            repeat(4) { server.enqueue(MockResponse().setBody("hello")) }; server.start()
+            val savedDns = TextCall.ownNetworkDns
+            val gate = java.util.concurrent.CountDownLatch(1)
+            val finished = java.util.concurrent.CountDownLatch(2)
+            try {
+                TextCall.ownNetworkDns = object : okhttp3.Dns { override fun lookup(hostname: String) = listOf(java.net.InetAddress.getByAddress(hostname, byteArrayOf(127, 0, 0, 1))) }
+                fun open() {
+                    TextCall.client(5).newCall(get(server)).execute().use { it.body!!.string() }
+                    TextCall.client(5, ownNetworkOnly = true).newCall(Request.Builder().url("http://own.local:${server.port}/x").build()).execute().use { it.body!!.string() }
+                }
+                fun pools() = listOf(TextCall.client(5).connectionPool, TextCall.client(5, ownNetworkOnly = true).connectionPool)
+                // The app's own thread factory runs both passes, with the sleep replaced by a gate: a pending pass, started the way another class starts it.
+                TextCall.evictOn = { _, pass -> TextCall.defaultEvictOn(0, Runnable { gate.await(); pass.run(); finished.countDown() }) }
+                open()
+                val stray = pools()
+                assertEquals(listOf(1, 1), stray.map { it.connectionCount() })
+                on() // the "other test": it starts the real passes, which now wait at the gate
+                off()
+                // This test prepares its own pools the way the fix prescribes, then opens the connections it counts.
+                TextCall.resetForTest()
+                open()
+                val mine = pools()
+                assertEquals(listOf(1, 1), mine.map { it.connectionCount() })
+                gate.countDown() // the stray passes run now
+                assertTrue("both stray passes ran", finished.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                assertEquals("the stray passes did close the pools they captured", listOf(0, 0), stray.map { it.connectionCount() })
+                assertEquals("and left this test's connections alone", listOf(1, 1), mine.map { it.connectionCount() })
+            } finally { gate.countDown(); TextCall.ownNetworkDns = savedDns; TextCall.evictOn = { _, pass -> pass.run() } }
+        }
+    }
+
     @Test fun `the app's own eviction seam starts a daemon thread that runs the pass`() {
         val ran = java.util.concurrent.CountDownLatch(1)
         val thread = java.util.concurrent.atomic.AtomicReference<Thread>()

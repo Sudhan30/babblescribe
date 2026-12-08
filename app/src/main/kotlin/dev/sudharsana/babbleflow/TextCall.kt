@@ -72,13 +72,24 @@ object TextCall {
      * connection instead of paying a new TLS handshake each. The two bases keep SEPARATE pools: a connection opened under one rule set can
      * never serve a request under the other. Only the call timeout differs per call, and it is set on the derived copy, never on a base.
      */
-    private val privateBase = lazy { OkHttpClient.Builder().privateHttpOnly().followRedirects(false).followSslRedirects(false).build() }
+    @Volatile private var privateBase = newPrivateBase()
 
     /** The own network base. It asks [ownNetworkDns] at lookup time, not when it is built, so a test that swaps the resolver is still heard. */
-    private val ownNetworkBase = lazy {
+    @Volatile private var ownNetworkBase = newOwnNetworkBase()
+
+    private fun newPrivateBase() = lazy { OkHttpClient.Builder().privateHttpOnly().followRedirects(false).followSslRedirects(false).build() }
+
+    private fun newOwnNetworkBase() = lazy {
         OkHttpClient.Builder().privateHttpOnly().ownNetworkOnly(object : okhttp3.Dns { override fun lookup(hostname: String) = ownNetworkDns.lookup(hostname) })
             .followRedirects(false).followSslRedirects(false).build()
     }
+
+    /**
+     * Test seam: gives the next [client] fresh bases with fresh, empty pools. An eviction pass captures the pools that exist when it is
+     * started, so a pass a test left behind (a delayed second pass fires 1.5 seconds later, on its own thread) can then only reach the old
+     * pools and never a connection the next test counts. A test that asserts on pooled connections calls this first. Never called in the app.
+     */
+    @VisibleForTesting internal fun resetForTest() { privateBase = newPrivateBase(); ownNetworkBase = newOwnNetworkBase() }
 
     fun client(seconds: Long, ownNetworkOnly: Boolean = false): OkHttpClient =
         (if (ownNetworkOnly) ownNetworkBase.value else privateBase.value).newBuilder().callTimeout(seconds, TimeUnit.SECONDS).build()

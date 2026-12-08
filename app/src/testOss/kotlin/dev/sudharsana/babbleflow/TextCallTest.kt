@@ -49,6 +49,8 @@ class TextCallTest {
         oldSink = TextUsage.sinkFor; oldPrices = TextUsage.pricesFor
         TextUsage.sinkFor = { sink }; TextUsage.pricesFor = { { null } }
         TextCall.built = { clients += it }
+        // A delayed eviction pass another test class left behind holds the old pools: fresh pools mean it can only reach those.
+        TextCall.resetForTest()
         LabelsClient.clearCache()
     }
 

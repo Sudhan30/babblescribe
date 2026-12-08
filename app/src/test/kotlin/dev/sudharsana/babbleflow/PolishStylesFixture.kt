@@ -47,6 +47,8 @@ abstract class PolishStylesFixture {
         TextCall.built = { clientsBuilt++ }
         // Eviction passes run at once on the test's own thread: no stray thread can close a pooled connection under another test.
         TextCall.evictOn = { _, pass -> pass.run() }
+        // A delayed pass another test class left behind holds the old pools: fresh pools mean it can only reach those.
+        TextCall.resetForTest()
     }
     @After fun teardown() { TextUsage.sinkFor = oldSink; TextUsage.pricesFor = oldPrices; TextCall.built = null; TextCall.evictOn = TextCall.defaultEvictOn }
 
