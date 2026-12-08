@@ -124,6 +124,8 @@ internal object MeetingPassRuntime {
 
     internal fun resetForTest() { synchronized(this) { pending = null; job = null; mutable.value = PassUi(); abandoned.set(false); depsFactory = null; cancelRequested = false } }
     internal fun abandonedForTest() = abandoned.get()
+    /** Test seam: the job the service attached, so a test can join the whole job tail (not only [PassUi.running], which turns false before the tail ends). Reads only. */
+    internal fun jobForTest(): Job? = synchronized(this) { job }
 }
 
 /**
