@@ -163,17 +163,20 @@ class StudioController(
     @Volatile private var generation=0L
     /**
      * The newest pass over each recording (a first take, a recover, a Transcribe again) that has written a status of its own. A pass takes ownership only
-     * in the same store write as that status (see [writeStatus]), under the store lock, so a pass that ends before it wrote anything (a Transcribe
-     * again that could not keep the earlier version, a cancel, a failure early on) leaves the older pass owning the recording. A pass's own bookkeeping
-     * marks its recording complete only while it still owns it, checked under the same lock, so an older pass can never overwrite what a newer one wrote.
+     * in the same store lock as a status write that succeeded (see [writeStatus]), so a pass that ends before it wrote anything (a Transcribe again that
+     * could not keep the earlier version) leaves the older pass owning the recording. A cancel or a failure does write a status, so it takes ownership.
+     * A pass's own bookkeeping marks its recording complete only while it still owns it, checked under the same lock, so an older pass can never
+     * overwrite what a newer one wrote.
      */
     private val newestPass=java.util.concurrent.ConcurrentHashMap<String,Long>()
     private val passSerial=java.util.concurrent.atomic.AtomicLong()
     /** The pass number of the take the controller holds now (null for a throwaway take or none); a cancel writes its status under it. */
     @Volatile private var currentPass:Long?=null
-    /** Writes a status change to a recording and, in the same write under the store lock, makes [pass] the pass that owns the recording. */
+    /** Makes [pass] the pass that owns recording [id], unless a newer one does. Call it only under the store lock, after a write that succeeded. */
+    private fun claim(id:String,pass:Long?) {pass?.let {n->newestPass.merge(id,n) {a,b->maxOf(a,b)}}}
+    /** Writes a status change to a recording and, under the same store lock and only once that write succeeded, makes [pass] the pass that owns it. */
     private fun writeStatus(store:VoiceRecordingStore,id:String,pass:Long?,change:(VoiceRecording)->VoiceRecording) {
-        store.modifyIf(id) {r->pass?.let {n->newestPass.merge(id,n) {a,b->maxOf(a,b)}};change(r)}
+        synchronized(store) {store.modify(id,change);claim(id,pass)}
     }
     private var active=AtomicBoolean(false)
     private var source:StudioAudioSource?=null
@@ -410,7 +413,7 @@ class StudioController(
                             val pages=runCatching {pcm.store.joinedPages(pcm.recording.id)}.getOrElse {throw VersionKeepException(it)}
                             history.keepBeforeRerun(id,pages,policy ?: history.policy()) {permit.get()}
                         }
-                        pcm.store.restartPass(pcm.recording.id)
+                        synchronized(pcm.store) {pcm.store.restartPass(pcm.recording.id);claim(pcm.recording.id,pass)}
                     }
                     rerunBefore=before?.text
                     rerunVersionIds=if(rerunSession && before!=null)history.versionsOf(id).map {it.id}.toSet() else emptySet()
@@ -538,7 +541,7 @@ class StudioController(
         val record=pcm.recording;val store=pcm.store
         try {
             if(markComplete && record!=null && store!=null) {
-                // Under the store lock, and only while this is still the newest pass over the recording: a recover or Transcribe again that began since
+                // Under the store lock, and only while this is still the newest pass over the recording: a recover or Transcribe again that has written a status since
                 // owns the status now ("transcribing"), and an older pass must not write "complete" over it.
                 runCatching {store.modifyIf(record.id) {r->if(newestPass[record.id]==pass)r.copy(status="complete") else null}}
                 pass?.let {newestPass.remove(record.id,it)}
