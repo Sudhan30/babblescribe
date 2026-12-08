@@ -15,6 +15,9 @@ permissions:
 # TRUST BOUNDARY: the push to main condition on each save step is what keeps the cache safe. Never extend saving to pull_request, pull_request_target,
 # workflow_run, issue_comment or workflow_dispatch. If release signing or publishing ever moves into CI, build those artifacts from a fresh home with no
 # cache restore on tag runs, or re-check the wrapper distribution and Robolectric jars (for example against a sha256 list) before use.
+# The ./gradlew --stop before each save is safe only on these ephemeral GitHub hosted runners (one job, one machine). Remove it if a job ever runs on a shared
+# or self hosted runner, where it would kill other jobs' daemons (the repo rule against --stop is about shared machines).
+# The four Android jobs restore a warm cache with a per job prefix fallback, except release-gates, which has no fallback so it stays the cold dependency check.
 # Bump the v1 in the cache keys to force a fresh cache. Failure artifacts hold test and lint reports only; the workflow has no secrets to leak.
 concurrency:
   group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && github.run_id || github.ref }}
@@ -25,6 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: scripts/check-brand.sh
       - run: python3 -I -m py_compile scripts/*.py
       - run: python3 -I -m unittest discover -s scripts/tests
@@ -37,6 +42,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -89,6 +96,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -141,6 +150,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -193,6 +204,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -208,9 +221,9 @@ jobs:
             !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
+          # No restore-keys on purpose: a change to the wrapper, gradle/verification-metadata.xml or a *.gradle.kts file misses the exact key, so this job
+          # resolves every dependency from a fresh home and checks every .pom checksum (a warm cache hides missing ones, see AGENTS.md invariant 9).
           key: gradle-v1-${{ runner.os }}-release-gates-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
-          restore-keys: |
-            gradle-v1-${{ runner.os }}-release-gates-
       - name: Pin the release manifests
         run: |
           ./gradlew :app:processPlayReleaseMainManifest :app:processOssReleaseMainManifest :app:assemblePlayRelease :app:assembleOssRelease -PallowUnsignedRelease --console=plain

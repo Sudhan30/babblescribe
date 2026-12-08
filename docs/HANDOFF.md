@@ -106,7 +106,7 @@ Design records: `docs/adr/` (ADRs) and `docs/designs/` (EGM design docs). Each l
 * **CI runs on GitHub hosted runners** (checks `android` and `brand`), with the Gradle and Robolectric caches restored. A cold run takes 22 to 28 minutes; the Android jobs run in parallel. Pull requests run in parallel and a newer push cancels the older run on the same branch.
 * **Merge:** once review is clean and both checks pass, `gh pr merge N --squash --match-head-commit <full sha>`. Read back the merge commit.
 * **Releases:** follow `AGENTS.md` and `docs/RELEASING.md`. Run `python3 -I scripts/check_model_pins.py` first (needs the network; 35 files, 0 failed on 2026-11-23).
-* **Processes:** kill only by exact PID, never `pkill -f` (it matches itself and other sessions). Never `./gradlew --stop`.
+* **Processes:** kill only by exact PID, never `pkill -f` (it matches itself and other sessions). Never `./gradlew --stop` on a shared machine (CI runs it on its own ephemeral runner before saving a cache).
 * **Worktrees:** make a worktree off `origin/main` per PR (`git worktree add ../<name> -b <branch> origin/main`). Never use a bare `git stash`; the stash is shared between worktrees. <!-- brand-legacy -->
 * **Writing:** no dashes as separators, never the words translate or translation, no globe icon, no competitor names, they/them for the owner.
 
