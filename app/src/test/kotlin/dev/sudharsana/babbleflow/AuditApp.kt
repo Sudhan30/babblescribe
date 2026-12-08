@@ -117,10 +117,10 @@ internal class AuditApp(
     }
 
     /**
-     * Scrolls the Notes list to the first seeded note, once the list has stopped changing under it. Until the audio index joins, the list shows note rows only,
-     * and the join re-keys a note that has audio (`note:audit-0` becomes `take:audit-take`), so its row is removed and drawn again under the new key. A tap
-     * that lands in between is lost and the note never opens. The row under its final key (`swipe-take:audit-take`, tagged by SwipeToPinRow) exists only after
-     * the join, so waiting for it proves exactly the condition the tap needs; the idle waits let the rows that were just added finish their fade in.
+     * Scrolls the Notes list to the first seeded note, once the audio index has joined. Until then the list shows note rows only; the row keeps its item
+     * identity across the join (`NotesRows.identity`), but its content and its target change (a meeting opens the Meeting view, not the note page), so the tap
+     * waits for the final state. The row under its final tag (`swipe-take:audit-take`, tagged by SwipeToPinRow) exists only after the join, so waiting for it
+     * proves exactly that; the idle waits let the rows that were just added finish their fade in.
      */
     private fun scrollToFirstAuditNote() {
         scrollToAuditRow("swipe-take:audit-take")
