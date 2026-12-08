@@ -196,9 +196,9 @@ class DictationBreakdownTest {
     @Test fun `missing data is said plainly`() {
         val old = entry(runId = null, recognitionMs = null, processingMs = null, duration = 0)
         val x = build(old, emptyList())
+        val c = RuntimeEnvironment.getApplication()
         assertEquals(listOf("Not recorded", "Not recorded", "Not known"), x.summary.map { it.value })
         assertEquals(listOf(c.getString(R.string.insx_fig_not_recorded), c.getString(R.string.insx_fig_not_recorded), c.getString(R.string.l10n_st_bd_not_known)), x.summary.map { it.value })
-        val c = RuntimeEnvironment.getApplication()
         assertEquals(c.getString(R.string.l10n_st_bd_no_link), x.costNote)
         assertEquals(c.getString(R.string.l10n_st_bd_no_rows), build(entry(), emptyList()).costNote)
         assertNull(build(entry(), listOf(call())).costNote)
