@@ -163,9 +163,9 @@ class MeetingPassService : Service() {
     @Volatile private var lastStartId = 0
     /**
      * Keeps the CPU awake for a pass, so the screen can be off while the phone model runs. Held from before a pass begins until it has ended, however it
-     * ends, and again for each pass the job takes next; time capped by [PartialWakeLock] as a safety net. Not reference counted and safe to release twice.
+     * ends, and again for each pass the job takes next; time capped by [PartialWakeLock] (6 hours, the data sync limit) as a safety net. Not reference counted and safe to release twice.
      */
-    private val wake: WakeLockPort = PartialWakeLock(this, PartialWakeLock.MEETING_PASS_TAG)
+    private val wake: WakeLockPort = PartialWakeLock(this, PartialWakeLock.MEETING_PASS_TAG, PartialWakeLock.MEETING_TIMEOUT_MS)
     override fun onBind(intent: Intent?): IBinder? = null
 
     @OptIn(DelicateCoroutinesApi::class)

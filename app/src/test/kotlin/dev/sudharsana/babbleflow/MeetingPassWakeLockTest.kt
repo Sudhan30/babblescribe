@@ -20,6 +20,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.shadows.ShadowSystemClock
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
@@ -121,6 +122,8 @@ class MeetingPassWakeLockTest {
         startPass(speech)
         dispatcher.runUntil("the pass reaching its speech step") { speech.calls == 1 }
         assertEquals("babblescribe:meeting-pass", shadowOf(held()).tag); assertTrue("held during the pass", held().isHeld)
+        // A long meeting is covered: the cap is the data sync limit, not the share import's 3 hours.
+        ShadowSystemClock.advanceBy(java.time.Duration.ofHours(3).plusMinutes(1)); assertTrue("still held after 3 hours", held().isHeld)
         val lock = held()
         speech.gate.complete(Unit)
         dispatcher.runUntil("the job ending") { job().isCompleted }

@@ -9,6 +9,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 import java.util.concurrent.atomic.AtomicInteger
 
 /** [PhoneEngine.Session]: one model for a whole job, and a wake lock that lives exactly as long as the session. */
@@ -63,6 +65,21 @@ class PhoneEngineSessionTest {
         assertEquals("babblescribe:share-import", shadowOf(ShadowPowerManager.getLatestWakeLock()!!).tag)
         shared.release()
         assertEquals("the meeting tags are not the share import's", listOf("babblescribe:meeting-pass", "babblescribe:meeting-pass-model"), listOf(PartialWakeLock.MEETING_PASS_TAG, PartialWakeLock.MEETING_MODEL_TAG))
+    }
+
+    @Test fun `a lock holds for the time it is given, and the shared file's job keeps its three hours`() {
+        val meeting = PartialWakeLock(app, PartialWakeLock.MEETING_PASS_TAG, PartialWakeLock.MEETING_TIMEOUT_MS); meeting.acquire()
+        val meetingLock = ShadowPowerManager.getLatestWakeLock()!!
+        val shared = PartialWakeLock(app); shared.acquire()
+        val sharedLock = ShadowPowerManager.getLatestWakeLock()!!
+        // Robolectric expires a timed lock when the clock passes its time.
+        ShadowSystemClock.advanceBy(Duration.ofHours(3).plusMinutes(1))
+        assertFalse("the shared file's lock ran out at 3 hours, as it always did", sharedLock.isHeld)
+        assertTrue("a meeting pass lock is still held after 3 hours", meetingLock.isHeld)
+        ShadowSystemClock.advanceBy(Duration.ofHours(3))
+        assertFalse("and it ends at the 6 hour data sync limit", meetingLock.isHeld)
+        meeting.release(); shared.release()
+        assertTrue("a meeting is up to 4 hours, so its lock outlasts it", PartialWakeLock.MEETING_TIMEOUT_MS > MeetingLimits.MAX_MS)
     }
 
     @Test fun `a session opened without a lock of its own takes the shared file tag, and one given a tagged lock takes that tag`() {

@@ -117,14 +117,14 @@ internal interface WakeLockPort {
 }
 
 /** The real [WakeLockPort]: `PARTIAL_WAKE_LOCK`, not reference counted, with a time limit as a safety net. [release] may be called any number of times. */
-internal class PartialWakeLock(private val context: Context, private val tag: String = SHARE_IMPORT_TAG) : WakeLockPort {
+internal class PartialWakeLock(private val context: Context, private val tag: String = SHARE_IMPORT_TAG, private val timeoutMs: Long = TIMEOUT_MS) : WakeLockPort {
     private var lock: android.os.PowerManager.WakeLock? = null
     @Synchronized override fun acquire() {
         if (lock != null) return
         val manager = context.getSystemService(android.os.PowerManager::class.java) ?: return
         lock = manager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, tag).apply {
             setReferenceCounted(false)
-            acquire(TIMEOUT_MS)
+            acquire(timeoutMs)
         }
     }
     @Synchronized override fun release() {
@@ -140,5 +140,10 @@ internal class PartialWakeLock(private val context: Context, private val tag: St
         const val MEETING_MODEL_TAG = "babblescribe:meeting-pass-model"
         /** A 40 minute file on a slow phone model, with room to spare. */
         const val TIMEOUT_MS = 3L * 60 * 60 * 1000
+        /**
+         * The cap of the meeting pass locks: Android's own limit for a data sync service (6 hours), which ends the service through onTimeout. A meeting is up to
+         * 4 hours long, and the speaker step plus the speech parts on a slow phone can run past [TIMEOUT_MS]; a lock that expired earlier would let the CPU sleep mid pass.
+         */
+        const val MEETING_TIMEOUT_MS = 6L * 60 * 60 * 1000
     }
 }

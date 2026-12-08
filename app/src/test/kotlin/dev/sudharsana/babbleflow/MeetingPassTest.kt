@@ -724,6 +724,45 @@ class MeetingPassTest {
         assertEquals("closing twice gives it back once", listOf("open model-a en", "close model-a", "open model-b en", "close model-b"), events)
     }
 
+    /** A flow of one phone step whose sessions are recorded, so a test can reach the held session's holder. */
+    private fun phoneSpeechWithSessions(loads: PhoneLoads, sessions: MutableList<PhoneEngine.Session>): RoutedMeetingSpeech {
+        val engine = PhoneEngine(app, "phone-model", { 1 }) { _, _, _ -> loads.ownLoads.incrementAndGet(); loads.inMemory.incrementAndGet(); loads.transcriber }
+        val route = StudioRoute(false, "phone-model", "p", steps = listOf(routeStep("This phone", engine, phone = true, model = "phone-model")), run = FlowRun(), cloudAllowed = true, languages = setOf("en"))
+        return RoutedMeetingSpeech(route) { m, l ->
+            PhoneEngine.openSession(app, m, l, loads.wake) { _, _ -> loads.sessionLoads.incrementAndGet(); loads.inMemory.incrementAndGet(); loads.transcriber }?.also { sessions += it }
+        }
+    }
+
+    @Test fun `a held session whose holder already ended is opened again, once, and the parts after it load nothing of their own`() {
+        val loads = PhoneLoads(); val sessions = mutableListOf<PhoneEngine.Session>(); val speech = phoneSpeechWithSessions(loads, sessions)
+        val pcm = ByteArray(32_000) { if (it % 2 == 0) 0 else 8 }
+        assertTrue(runBlocking { speech.part(pcm, 0, false, Subset.ALL) } is PartResult.Text)
+        // Whatever ends the holder (a request whose key does not match closes it), the next part must not keep asking a dead holder.
+        sessions.single().recognizer.closeNow()
+        assertEquals(0, loads.inMemory.get())
+        repeat(2) { assertTrue(runBlocking { speech.part(pcm, it + 1, false, Subset.ALL) } is PartResult.Text) }
+        assertEquals("one load for the first session and one for the reopened one", 2, loads.sessionLoads.get())
+        assertEquals("no part loaded a model of its own", 0, loads.ownLoads.get())
+        assertEquals(2, sessions.size); assertEquals("the dead session was given back with its lock", 1, loads.wake.releases)
+        speech.close()
+        assertEquals(0, loads.inMemory.get()); assertEquals(loads.wake.acquires, loads.wake.releases)
+    }
+
+    @Test fun `a personal dictionary that changes during a pass costs one own load, then the model is held again`() {
+        val loads = PhoneLoads(); val sessions = mutableListOf<PhoneEngine.Session>(); val speech = phoneSpeechWithSessions(loads, sessions)
+        val pcm = ByteArray(32_000) { if (it % 2 == 0) 0 else 8 }
+        assertTrue(runBlocking { speech.part(pcm, 0, false, Subset.ALL) } is PartResult.Text)
+        app.appPrefs().edit().putString(Dictionary.PREF_KEY, "Kubernetes").commit()
+        // This part meets the mismatch: the held model is closed and the part loads its own for this one part.
+        assertTrue(runBlocking { speech.part(pcm, 1, false, Subset.ALL) } is PartResult.Text)
+        assertEquals(1, loads.ownLoads.get()); assertEquals("the mismatch closed the held model", 0, loads.inMemory.get())
+        repeat(3) { assertTrue(runBlocking { speech.part(pcm, it + 2, false, Subset.ALL) } is PartResult.Text) }
+        assertEquals("a second session was opened for the new dictionary", 2, loads.sessionLoads.get())
+        assertEquals("the parts after the mismatch loaded nothing of their own", 1, loads.ownLoads.get())
+        speech.close()
+        assertEquals(0, loads.inMemory.get()); assertEquals(loads.wake.acquires, loads.wake.releases)
+    }
+
     @Test fun `a held session that is still loaded is closed before a different phone model opens`() {
         val events = mutableListOf<String>()
         val steps = listOf("model-a", "model-b").map { m -> routeStep("Phone $m", PhoneEngine(app, m, { 1 }) { _, _, _ -> LoadsTranscriber }, phone = true, model = m) }

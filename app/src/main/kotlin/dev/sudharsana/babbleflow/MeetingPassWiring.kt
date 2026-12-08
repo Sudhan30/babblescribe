@@ -95,7 +95,7 @@ internal class RoutedMeetingSpeech(
             val epoch = c.appPrefs().getLong("history_epoch", 0)
             val route = StudioRoute.capture(c, language, FlowRun(epoch))
             return RoutedMeetingSpeech(route, UsageSinks.sink(c), UsageSinks.prices(c)) { model, lang ->
-                PhoneEngine.openSession(c.applicationContext, model, lang, PartialWakeLock(c.applicationContext, PartialWakeLock.MEETING_MODEL_TAG))
+                PhoneEngine.openSession(c.applicationContext, model, lang, PartialWakeLock(c.applicationContext, PartialWakeLock.MEETING_MODEL_TAG, PartialWakeLock.MEETING_TIMEOUT_MS))
             }.also { it.cloudAllowed = { SpeakerFlows.cloudAllowed(c) } }
         }
     }
