@@ -51,8 +51,7 @@ class TakeTimingsTest {
         while(controller.state.value.phase==StudioPhase.PROCESSING || controller.state.value.phase==StudioPhase.RECORDING) {delay(10);yield()}
     }
     private fun TestScope.untilReady(controller:StudioController) {
-        repeat(500) {runCurrent();if(controller.state.value.phase==StudioPhase.READY)return;Thread.sleep(10)}
-        fail("take did not finish: ${controller.state.value.phase} ${controller.state.value.message}")
+        awaitTrue("the take to be READY",seen={"${controller.state.value.phase} ${controller.state.value.message}"}) {runCurrent();controller.state.value.phase==StudioPhase.READY}
     }
     private fun recording():VoiceRecording {
         val id=UUID.randomUUID().toString();store.create(id,16000);store.append(id,TestPcm.speechMs(1_000))
