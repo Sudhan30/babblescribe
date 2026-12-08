@@ -50,13 +50,23 @@ internal fun isModelListFormat(json:String,deepgram:Boolean=false):Boolean = try
 /** A model list answer. [recognized] is false when the service answered 2xx but not in the usual format, so an empty [models] means nothing. */
 internal data class ModelList(val models:List<DiscoveredModel>,val recognized:Boolean=true)
 
-internal fun ProviderProfile.isOpenRouter()=baseUrl.trim().toHttpUrlOrNull()?.host=="openrouter.ai"
+/**
+ * A host as every "is this provider" test compares it: lowercase, with one trailing dot removed. OkHttp keeps the dot ("openrouter.ai." names the same server
+ * as "openrouter.ai" but is not equal to it), so a test that compared the raw host would treat that spelling as another host. A look alike host stays another
+ * host: only one final dot goes, nothing else is trimmed. Null stays null.
+ */
+internal fun normalizedHost(host:String?):String? = host?.lowercase()?.removeSuffix(".")
+
+internal fun ProviderProfile.isOpenRouter()=normalizedHost(baseUrl.trim().toHttpUrlOrNull()?.host)=="openrouter.ai"
 
 /** True for a Deepgram profile on one of Deepgram's own hosts. A Deepgram profile on a private plain http host is the person's own server, which may read the key. */
-internal fun ProviderProfile.isDeepgramHost()=protocol=="deepgram" && baseUrl.trim().toHttpUrlOrNull()?.host in DeepgramSpeechEngine.HOSTS
+internal fun ProviderProfile.isDeepgramHost()=protocol=="deepgram" && normalizedHost(baseUrl.trim().toHttpUrlOrNull()?.host) in DeepgramSpeechEngine.HOSTS
 
-/** True when the list at this address is public, so a request for it carries no key: the OpenRouter list and the list on Deepgram's own hosts. */
-internal fun ProviderProfile.hasPublicModelList()=isOpenRouter() || isDeepgramHost()
+/**
+ * True when the list at this address is public, so a request for it carries no key: the OpenRouter list and the list on Deepgram's own hosts.
+ * Never true for the paired server ([PAIRED_SERVER_ID]): its Test connection is a token check, so its token goes with the list request whatever the address.
+ */
+internal fun ProviderProfile.hasPublicModelList()=id!=PAIRED_SERVER_ID && (isOpenRouter() || isDeepgramHost())
 
 internal suspend fun discoverModels(profile:ProviderProfile,key:String):List<DiscoveredModel> = discoverModelList(profile,key).models
 

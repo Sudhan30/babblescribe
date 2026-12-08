@@ -75,10 +75,11 @@ object KeyCheck {
     @VisibleForTesting internal fun url(connection: Connection, spec: KeyCheckSpec, preset: ConnectionPreset?, pinned: Boolean): HttpUrl? {
         val base = connection.baseUrl.trim().toHttpUrlOrNull() ?: return null
         if (!pinned) return base.newBuilder().encodedPath(base.encodedPath.trimEnd('/') + spec.path).query(null).fragment(null).build()
-        if (preset == null || !base.isHttps || base.port != 443 || base.host.lowercase() !in allowedHosts(preset)) return null
+        val host = normalizedHost(base.host) ?: return null
+        if (preset == null || !base.isHttps || base.port != 443 || host !in allowedHosts(preset)) return null
         if (base.username.isNotEmpty() || base.password.isNotEmpty()) return null
         val own = preset.baseUrl.toHttpUrlOrNull() ?: return null
-        return own.newBuilder().host(base.host).encodedPath(own.encodedPath.trimEnd('/') + spec.path).query(null).fragment(null).build()
+        return own.newBuilder().host(host).encodedPath(own.encodedPath.trimEnd('/') + spec.path).query(null).fragment(null).build()
     }
 
     suspend fun checkKey(connection: Connection, key: String, client: OkHttpClient = BalanceClient.client()): KeyCheckResult =

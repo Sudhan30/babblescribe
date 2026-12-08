@@ -69,7 +69,6 @@ data class Connection(
 
     fun validate(key: String) {
         require(name.isNotBlank() && name.length <= 80) { "Enter a connection name" }
-        requireNoTrailingDotHost(baseUrl)
         // A placeholder model: the address must be valid whatever model a step picks later.
         if (supports(Task.SPEECH)) asProfile(Task.SPEECH, PLACEHOLDER_MODEL).endpoint()
         if (kind.text) asProfile(Task.POLISH, PLACEHOLDER_MODEL).endpoint()
@@ -189,16 +188,6 @@ val CONNECTION_PRESETS = listOf(
 /** The presets this build can use: an HTTPS only build leaves out the ones whose address is plain HTTP. */
 internal val offeredPresets: List<ConnectionPreset> get() = CONNECTION_PRESETS.filterNot { Distribution.needsHttps(it.baseUrl) }
 
-/**
- * Refuses an address whose host ends in a dot ("openrouter.ai." names the same server as "openrouter.ai", but OkHttp keeps the dot, so every exact host test
- * in the app would treat it as another host). Called by [Connection.validate] and [ProviderProfile.validate], which every save, Test connection and model
- * list request passes first, so no host comparison ever sees that spelling.
- */
-internal fun requireNoTrailingDotHost(baseUrl: String) {
-    val host = baseUrl.trim().toHttpUrlOrNull()?.host ?: return
-    require(!host.endsWith(".")) { "Remove the dot at the end of the address" }
-}
-
 /** Scheme, host and port: the part of an address that decides who receives the traffic. */
 internal fun connectionOrigin(baseUrl: String): String =
     baseUrl.trim().toHttpUrlOrNull()?.let { "${it.scheme}://${it.host.lowercase()}:${it.port}" } ?: baseUrl.trim().lowercase()
@@ -221,7 +210,7 @@ private val OPENROUTER_LISTING_KINDS = setOf(ConnectionKind.OPENAI_COMPATIBLE, C
 internal fun keyCheckPresetFor(connection: Connection): ConnectionPreset? {
     val own = connectionPresetFor(connection)
     if (own?.keyCheck != null) return own
-    val host = connection.baseUrl.trim().toHttpUrlOrNull()?.host?.lowercase()
+    val host = normalizedHost(connection.baseUrl.trim().toHttpUrlOrNull()?.host)
     val publicListPreset = when {
         connection.kind == ConnectionKind.DEEPGRAM && host in DeepgramSpeechEngine.HOSTS -> CONNECTION_PRESETS.firstOrNull { it.kind == ConnectionKind.DEEPGRAM }
         connection.kind in OPENROUTER_LISTING_KINDS && host == "openrouter.ai" -> CONNECTION_PRESETS.firstOrNull { it.title == "OpenRouter" }

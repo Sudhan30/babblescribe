@@ -2,6 +2,7 @@ package dev.sudharsana.babbleflow
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -163,29 +164,86 @@ class ModelDiscoveryTest {
         // The real host is not fooled by a different case.
         assertNull(listRequest("https://OpenRouter.AI/api/v1").header("Authorization"))
     }
-    // OkHttp keeps a trailing dot on the host ("openrouter.ai." is not "openrouter.ai" to an exact test), so that spelling is refused where every
-    // address is validated: no key check fallback, public list test or allowlist ever sees it, and a key can never reach the list request that way.
-    @Test fun anAddressWhoseHostEndsInADotIsRefusedByEveryValidation() {
-        val kinds = listOf(ConnectionKind.OPENAI_COMPATIBLE, ConnectionKind.OPENAI_RESPONSES, ConnectionKind.ANTHROPIC, ConnectionKind.GEMINI)
-        for (url in listOf("https://openrouter.ai./api/v1", "https://OpenRouter.ai./api/v1", "https://api.deepgram.com./v1", "https://llm.example.com./v1")) for (kind in kinds) {
-            val connection = Connection("c", "Mine", kind, url, false, false, null)
-            val e = runCatching { connection.validate("secret") }.exceptionOrNull()
-            assertTrue("$kind $url: ${e?.message}", e is IllegalArgumentException && e.message == "Remove the dot at the end of the address")
-        }
-        for (protocol in listOf("chat", "anthropic", "responses", "gemini")) {
-            val e = runCatching { profile("https://openrouter.ai./api/v1", "text", protocol).validate("secret") }.exceptionOrNull()
-            assertTrue("$protocol: ${e?.message}", e is IllegalArgumentException && e.message == "Remove the dot at the end of the address")
-        }
-        val speech = runCatching { profile("https://openrouter.ai./api/v1").validate("secret") }.exceptionOrNull()
-        assertTrue(speech?.message, speech is IllegalArgumentException && speech.message == "Remove the dot at the end of the address")
-        val deepgram = runCatching { ProviderProfile("d", "Deepgram", "speech", "deepgram", "https://api.deepgram.com./v1", "nova-3").validate("secret") }.exceptionOrNull()
-        assertTrue(deepgram?.message, deepgram is IllegalArgumentException && deepgram.message == "Remove the dot at the end of the address")
+
+    // OkHttp keeps a trailing dot on the host. One spelling rule, applied wherever the app decides "is this OpenRouter" or "is this Deepgram's own host".
+    @Test fun normalizedHostLowercasesAndDropsOneTrailingDot() {
+        assertEquals("openrouter.ai", normalizedHost("OpenRouter.AI."))
+        assertEquals("openrouter.ai", normalizedHost("openrouter.ai"))
+        assertEquals("openrouter.ai.", normalizedHost("openrouter.ai.."))
+        assertNull(normalizedHost(null))
     }
 
-    @Test fun theSameAddressesWithoutTheDotStillValidate() {
-        for (url in listOf("https://openrouter.ai/api/v1", "https://llm.example.com/v1"))
-            Connection("c", "Mine", ConnectionKind.OPENAI_COMPATIBLE, url, false, false, null).validate("secret")
-        profile("https://openrouter.ai/api/v1", "text").validate("secret")
-        profile("https://openrouter.ai/api/v1").validate("secret")
+    @Test fun theDottedSpellingOfOpenRouterGetsTheSameTreatmentAsThePlainOne() {
+        for (url in listOf("https://openrouter.ai./api/v1", "https://OpenRouter.AI./api/v1")) for (role in listOf("speech", "text")) {
+            val p = profile(url, role)
+            assertTrue(url, p.isOpenRouter())
+            assertTrue(url, p.hasPublicModelList())
+            assertEquals(profile("https://openrouter.ai/api/v1", role).modelsUrl().substringAfter("/models"), p.modelsUrl().substringAfter("/models"))
+            val r = modelListRequest(p, secret)
+            assertNull("$url $role", r.header("Authorization"))
+            assertTrue(r.headers.none { (_, v) -> v.contains(secret) })
+        }
+    }
+
+    @Test fun theDottedSpellingOfADeepgramHostIsDeepgramsOwnHost() {
+        for (host in DeepgramSpeechEngine.HOSTS) {
+            assertTrue(host, ProviderProfile("d", "Deepgram", "speech", "deepgram", "https://$host/v1", "nova-3").isDeepgramHost())
+            assertTrue("$host.", ProviderProfile("d", "Deepgram", "speech", "deepgram", "https://$host./v1", "nova-3").isDeepgramHost())
+        }
+        assertFalse(ProviderProfile("d", "Deepgram", "speech", "deepgram", "https://api.deepgram.com.evil.example/v1", "nova-3").isDeepgramHost())
+        assertFalse(ProviderProfile("d", "Deepgram", "speech", "transcription", "https://api.deepgram.com./v1", "nova-3").isDeepgramHost())
+    }
+
+    @Test fun aLookAlikeHostOrOneWithUserInfoIsNotTheProvider() {
+        for (url in listOf("https://openrouter.ai.evil.example/api/v1", "https://openrouter.ai..evil.example/api/v1", "https://api.openrouter.ai./v1", "https://notopenrouter.ai./v1",
+            "https://openrouter.ai@evil.example/api/v1", "https://openrouter.ai.@evil.example/api/v1", "https://evil.example/openrouter.ai./api/v1")) {
+            assertFalse(url, profile(url).isOpenRouter())
+            assertFalse(url, profile(url).hasPublicModelList())
+        }
+        for (url in listOf("https://api.deepgram.com.evil.example/v1", "https://api.deepgram.com@evil.example/v1", "https://deepgram.com./v1", "https://evil.example/api.deepgram.com./v1"))
+            assertFalse(url, ProviderProfile("d", "Deepgram", "speech", "deepgram", url, "nova-3").isDeepgramHost())
+        assertEquals("Bearer $secret", listRequest("https://openrouter.ai.evil.example/api/v1").header("Authorization"))
+    }
+
+    @Test fun theKeyCheckFallbackTreatsTheDottedSpellingLikeThePlainOne() {
+        fun c(url: String, kind: ConnectionKind = ConnectionKind.OPENAI_COMPATIBLE) = Connection("c", "Mine", kind, url, false, false, null)
+        for (url in listOf("https://openrouter.ai./api/v1", "https://OpenRouter.ai./api/v1")) {
+            assertEquals(url, "OpenRouter", keyCheckPresetFor(c(url))?.title)
+            val spec = KeyCheck.specFor(c(url))!!
+            assertEquals(url, KeyCheck.url(c("https://openrouter.ai/api/v1"), spec, keyCheckPresetFor(c("https://openrouter.ai/api/v1")), true), KeyCheck.url(c(url), spec, keyCheckPresetFor(c(url)), true))
+        }
+        assertEquals("Deepgram", keyCheckPresetFor(c("https://api.eu.deepgram.com./v1", ConnectionKind.DEEPGRAM))?.title)
+        val target = KeyCheck.url(c("https://openrouter.ai./api/v1"), KeyCheckSpec.OPENROUTER, keyCheckPresetFor(c("https://openrouter.ai./api/v1")), true)
+        assertEquals("openrouter.ai", target?.host)
+        // Look alikes and user info still get no fallback and no key check address.
+        for (url in listOf("https://openrouter.ai.evil.example/api/v1", "https://openrouter.ai..evil.example/api/v1", "https://openrouter.ai@evil.example/api/v1"))
+            assertNull(url, keyCheckPresetFor(c(url))?.keyCheck)
+        val withUserInfo = c("https://user:pw@openrouter.ai./api/v1")
+        assertNull(KeyCheck.url(withUserInfo, KeyCheckSpec.OPENROUTER, keyCheckPresetFor(withUserInfo), true))
+    }
+
+    // A trailing dot is no reason to refuse an address: a stored connection or a paired server at such an address must keep working.
+    @Test fun anAddressWithATrailingDotStillValidatesAndStillCountsAsPrivate() {
+        for (url in listOf("https://nas.local./v1", "https://Gpu.Lan./v1")) {
+            Connection("c", "Mine", ConnectionKind.OPENAI_COMPATIBLE, url, false, true, null).validate("")
+            val p = profile(url)
+            p.validate("")
+            assertTrue(url, p.isPrivateStep())
+            assertTrue(url, Connection("c", "Mine", ConnectionKind.OPENAI_COMPATIBLE, url, false, true, null).isPrivate())
+        }
+        assertTrue(PrivateNetwork.isPrivateHost("nas.local."))
+        assertTrue(PrivateNetwork.isPrivateHost("Gpu.Lan."))
+    }
+
+    // The paired server screen's Test is the list request, and a token check there. Its token goes with the request even when the address is on a provider's host.
+    @Test fun thePairedServerKeepsItsTokenWhateverTheAddress() {
+        for (url in listOf("https://openrouter.ai/api/v1", "https://openrouter.ai./api/v1", "https://OpenRouter.ai/api/v1")) {
+            val paired = ProviderProfile(PAIRED_SERVER_ID, "My GPU server", "speech", "transcription", url, "m")
+            assertFalse(url, paired.hasPublicModelList())
+            assertEquals(url, "Bearer $secret", modelListRequest(paired, secret).header("Authorization"))
+            assertNull("an ordinary profile there carries none", modelListRequest(paired.copy(id = "other"), secret).header("Authorization"))
+        }
+        val pairedLan = ProviderProfile(PAIRED_SERVER_ID, "My GPU server", "speech", "transcription", "https://nas.local/v1", "m")
+        assertEquals("Bearer $secret", modelListRequest(pairedLan, secret).header("Authorization"))
     }
 }
