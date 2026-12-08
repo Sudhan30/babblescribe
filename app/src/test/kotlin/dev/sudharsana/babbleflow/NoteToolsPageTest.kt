@@ -38,10 +38,14 @@ class NoteToolsPageTest {
     private var oldCleaner: ((android.content.Context) -> DictationCleaner)? = null
     private var shown by mutableStateOf("")
 
-    private class Fake(val delayMs: Long) : DictationCleaner {
+    /** A run that stays "still running" until the test completes [gate]: no delay, so no clock decides whether the page still sees it in flight. */
+    private class Fake : DictationCleaner {
         @Volatile var calls = 0
+        @Volatile var cancelled = false
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         override suspend fun clean(document: CleanupDocument, route: DictationCleanupRoute, language: String, dictionary: List<String>, progress: (Int) -> Unit): DictationCleanupResult {
-            calls++; kotlinx.coroutines.delay(delayMs)
+            calls++
+            try { gate.await() } catch (e: kotlinx.coroutines.CancellationException) { cancelled = true; throw e }
             return DictationCleanupResult("Hello there.", "cleaned", style = PolishStyles.LIGHT, cleanedSections = 1, totalSections = 1)
         }
     }
@@ -77,7 +81,7 @@ class NoteToolsPageTest {
     }
 
     @Test fun `a rotation during a chip run keeps the page guards on and sends nothing again`() {
-        val fake = Fake(2500)
+        val fake = Fake()
         PolishSample.cleanerFor = { fake }
         host(app); openTools(); chipReady()
         compose.onNodeWithTag("tidy-light").performClick()
@@ -89,6 +93,7 @@ class NoteToolsPageTest {
         compose.onNodeWithTag("tidy-light").assertIsNotEnabled()
         compose.onNodeWithTag("tidy-polished").assertIsNotEnabled()
         assertFalse("the editor stays off while the chip runs", editorEnabled())
+        fake.gate.complete(Unit)   // the run ends only now, after every check above, however long they took
         compose.waitUntilIdling { compose.onAllNodesWithTag("tidy-keep").fetchSemanticsNodes().isNotEmpty() }
         assertEquals("one tap, one call", 1, fake.calls)
         compose.onNodeWithTag("tidy-discard").performClick()
@@ -96,7 +101,7 @@ class NoteToolsPageTest {
     }
 
     @Test fun `switching notes during a chip run leaves the other note's busy flag and message alone`() {
-        val fake = Fake(2500)
+        val fake = Fake()
         PolishSample.cleanerFor = { fake }
         host(app); openTools(); chipReady()
         compose.onNodeWithTag("tidy-light").performClick()
@@ -106,7 +111,9 @@ class NoteToolsPageTest {
         assertTrue("note B is free to work", editorEnabled())
         val other = holder().peek(b.id)!!
         assertFalse(other.tidy.held); assertEquals("", other.tidy.message); assertNull(other.tidy.preview)
-        Thread.sleep(3000)
+        // The run is cancelled with its note: wait for that cancel to reach it, then let it end if it were still going and look at the screen.
+        compose.waitUntilIdling { fake.cancelled }
+        fake.gate.complete(Unit)
         compose.waitForIdle()
         compose.onAllNodesWithTag("tidy-keep").assertCountEquals(0)
         assertNull("A's run was cancelled with its note", other.tidy.preview)

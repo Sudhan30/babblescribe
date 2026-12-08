@@ -60,8 +60,9 @@ class CorrectionFinderTest {
     @Test fun `the finder is fast on the largest allowed edit`() {
         val before = (1..400).joinToString(" ") { "word$it" }
         val after = (1..400).joinToString(" ") { "other$it" }
-        val t0 = System.nanoTime();CorrectionFinder.find(before, after);val ms = (System.nanoTime() - t0) / 1_000_000
-        assertTrue("took $ms ms", ms < 500)
+        // Median of 5 runs of this thread's CPU time after one untimed run: class loading, the first interpreted pass and GC pauses are not the finder's cost.
+        val (_, ms) = cpuMillisOf(warmUps = 1, runs = 5) { CorrectionFinder.find(before, after) }
+        assertTrue("took $ms ms of CPU", ms < 500)
     }
     @Test fun `a correction never prints its words`() {
         assertEquals("Correction()", CorrectionFinder.Correction("secret", "Secret1").toString())

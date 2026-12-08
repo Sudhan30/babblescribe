@@ -219,9 +219,9 @@ class GoogleAccountLinkTest {
         val slow = object : Authorizer by authorizer { override suspend fun authorize(accountEmail: String?): AuthOutcome { started.complete(Unit); kotlinx.coroutines.awaitCancellation() } }
         link = GoogleAccountLink(slow, index, { playServices }, { aboutAnswer(it) }, { workCancelled++ })
         val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { link.connect() }
-        kotlinx.coroutines.withTimeout(5000) { started.await() }
+        kotlinx.coroutines.withTimeout(WAIT_MILLIS) { started.await() }
         assertEquals(LinkState.Connecting, link.state.value)
-        job.cancel(); kotlinx.coroutines.withTimeout(5000) { job.join() }
+        job.cancel(); kotlinx.coroutines.withTimeout(WAIT_MILLIS) { job.join() }
         assertEquals(LinkState.Disconnected, link.state.value)
         authorizer.next = AuthOutcome.NeedsResolution(sender)
         link = GoogleAccountLink(authorizer, index, { playServices }, { aboutAnswer(it) }, { workCancelled++ })
@@ -276,12 +276,12 @@ class GoogleAccountLinkTest {
         }
         link = GoogleAccountLink(slow, index, { playServices }, { aboutAnswer(it) }, { workCancelled++ })
         val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { link.disconnect() }
-        kotlinx.coroutines.withTimeout(5000) { revokeStarted.await() }
+        kotlinx.coroutines.withTimeout(WAIT_MILLIS) { revokeStarted.await() }
         assertNull("the local wipe came first", index.email()); assertNull(store.value); assertEquals(1, workCancelled)
         assertEquals(LinkState.Disconnecting, link.state.value)
         job.cancel()
         release.complete(Unit)
-        kotlinx.coroutines.withTimeout(5000) { job.join() }
+        kotlinx.coroutines.withTimeout(WAIT_MILLIS) { job.join() }
         assertTrue("the revoke ran to its end although its caller was cancelled", revokeFinished)
         assertEquals(LinkState.Disconnected, link.state.value)
     }
