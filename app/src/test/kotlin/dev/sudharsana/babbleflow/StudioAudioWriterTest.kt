@@ -100,11 +100,27 @@ class StudioAudioWriterTest {
         store = VoiceRecordingStore.createForTest(library, cipher)
     }
 
+    /** Everything a test started, so a failing test cannot leave the microphone, a thread or a held write behind for the next one. */
+    private val started = java.util.concurrent.CopyOnWriteArrayList<AndroidStudioAudio>()
+    private val writers = java.util.concurrent.CopyOnWriteArrayList<SegmentWriter>()
+
     @After fun tearDown() {
+        // Let any write the cipher is holding go, then end every take and writer the test made, and wait for their threads, before the shared
+        // state is reset: otherwise one failed test leaves the microphone leased and the next one fails with "Another dictation is using it".
+        cipher.release.countDown()
+        cipher.entered.countDown()
+        started.forEach { runCatching { it.cancel() } }
+        writers.forEach { runCatching { it.abandon(); it.finish() } }
+        val clean = noCaptureThreads()
         ShadowAudioRecord.clearSource()
         ShadowStatFs.reset()
         VoiceRecordingStore.resetForTest()
+        assertTrue("a capture or writer thread outlived the test", clean)
+        assertFalse("the microphone is still leased after the test", RecordingLease.held())
     }
+
+    private fun writer(capacity: Int = SegmentWriter.QUEUE_SEGMENTS, failureOf: (Throwable) -> Exception = SegmentWriter.Companion::asFailure) =
+        SegmentWriter(store, id, capacity, failureOf).also { writers.add(it) }
 
     private fun roomFor(vararg dirs: File) { dirs.forEach { ShadowStatFs.registerStats(it.path, 1_000_000, 900_000, 800_000) } }
     private fun lowRoom() { ShadowStatFs.registerStats(store.root.path, 1_000_000, 900_000, 100) }
@@ -123,6 +139,7 @@ class StudioAudioWriterTest {
     private fun record(total: Int, outcomes: LinkedBlockingQueue<Any>, mic: Mic = Mic(total)): Pair<AndroidStudioAudio, Mic> {
         ShadowAudioRecord.setSource(mic)
         val audio = AndroidStudioAudio(app).apply { configure(id, true) }
+        started.add(audio)
         audio.start({ _, _ -> }, { outcomes.add(it) }, { outcomes.add(it) })
         return audio to mic
     }
@@ -157,6 +174,75 @@ class StudioAudioWriterTest {
         assertEquals(96_000, AndroidStudioAudio.bufferBytes(minimum = 3_840, rate = 48000))
         assertEquals(32_000, AndroidStudioAudio.bufferBytes(minimum = 3_840, rate = 16000))
         assertEquals(200_000, AndroidStudioAudio.bufferBytes(minimum = 200_000, rate = 16000))
+    }
+
+    @Test fun `the recorder is opened with the one second buffer, not the phone's minimum`() {
+        val opened = LinkedBlockingQueue<Int>()
+        val mic = Mic(2_048)
+        // The provider is handed the AudioRecord the app really built; its constructor stored the buffer size it was given.
+        ShadowAudioRecord.setSourceProvider { record ->
+            val field = android.media.AudioRecord::class.java.getDeclaredField("mNativeBufferSizeInBytes").apply { isAccessible = true }
+            opened.add(field.getInt(record))
+            mic
+        }
+        val outcomes = LinkedBlockingQueue<Any>()
+        val audio = AndroidStudioAudio(app).apply { configure(id, true) }
+        started.add(audio)
+        audio.start({ _, _ -> }, { outcomes.add(it) }, { outcomes.add(it) })
+        assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        audio.stop()
+        val minimum = android.media.AudioRecord.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT)
+        val size = opened.poll(5, TimeUnit.SECONDS)
+        assertTrue("the recorder was opened", size != null)
+        assertTrue("the test needs a minimum below one second, got $minimum", minimum in 1 until rate * 2)
+        assertEquals(AndroidStudioAudio.bufferBytes(minimum, rate), size)
+        assertEquals(rate * 2, size)
+        assertTrue(outcomes.poll(60, TimeUnit.SECONDS) is CapturedAudio)
+    }
+
+    /** Hands [count] numbered segments of a known pattern to [writer] and returns them, each as handed over (the writer owns and may wipe the copy). */
+    private fun pattern(count: Int) = List(count) { n -> ByteArray(segmentBytes) { (n * 31 + it + 1).toByte() } }
+    private fun wiped(b: ByteArray) = b.all { it == 0.toByte() }
+    private fun whole(parts: List<ByteArray>) = parts.fold(ByteArray(0)) { a, b -> a + b }
+
+    @Test fun `a failure that cannot even be built still keeps the segment and everything after it in order`() {
+        val originals = pattern(5)
+        val handed = originals.map { it.copyOf() }
+        store.create(id, rate)
+        cipher.errorPart = "audio-1"   // the second segment's write runs out of memory
+        val building = AtomicInteger()
+        // Building the failure runs out of memory as well, every time: the segment in hand must already be kept when that happens.
+        val writer = writer(capacity = 2, failureOf = { building.incrementAndGet(); throw OutOfMemoryError("test: no memory for the failure") }).also { it.start() }
+        writer.submit(handed[0]); writer.submit(handed[1])
+        assertTrue("the write ran out of memory", cipher.failed.await(30, TimeUnit.SECONDS))
+        handed.drop(2).forEach { writer.submit(it) }
+        writer.finish()
+        assertTrue("the failure was being built when memory ran out", building.get() >= 1)
+        assertTrue("the reader is still told the write failed", writer.error != null)
+        // Everything is either stored (and wiped) or kept in unsaved, and nothing is both or neither.
+        val kept = writer.unsaved
+        assertEquals("the stored segments are an unbroken start of the take", handed.takeWhile { wiped(it) }.size, handed.size - kept.size)
+        assertTrue("the unwiped segments are exactly the unsaved ones, in order", handed.filterNot { wiped(it) }.zip(kept).all { (a, b) -> a === b } && kept.size == handed.count { !wiped(it) })
+        assertTrue("the segment whose write failed is kept intact", kept.isNotEmpty() && kept[0] === handed[1] && kept[0].contentEquals(originals[1]))
+        // The owner of the take stores what is unsaved and wipes it, as the capture thread does.
+        kept.forEach { store.append(id, it); it.fill(0) }
+        assertTrue("nothing is left unwiped", handed.all { wiped(it) })
+        val stored = ByteArrayOutputStream().also { out -> store.pcm(store.get(id)).forEach { out.write(it) } }.toByteArray()
+        assertTrue("the stored audio is everything that was read, in order", stored.contentEquals(whole(originals)))
+    }
+
+    @Test fun `a writer that is gone keeps what is still queued ahead of the next segment`() {
+        val originals = pattern(3)
+        val handed = originals.map { it.copyOf() }
+        store.create(id, rate)
+        // A writer that was never started has no live thread, like one that died: the first two segments fit the queue, the third finds it full.
+        val writer = writer(capacity = 2)
+        handed.forEach { writer.submit(it) }
+        writer.finish()
+        assertEquals("every segment is kept", 3, writer.unsaved.size)
+        assertTrue("in the order they were handed over", writer.unsaved.zip(handed).all { (a, b) -> a === b })
+        assertTrue("none was wiped", handed.none { wiped(it) })
+        assertNull(writer.error)
     }
 
     @Test fun `a write that fails once is retried and the take ends interrupted with the kept audio message`() {
@@ -256,7 +342,7 @@ class StudioAudioWriterTest {
         val sentSegments = List(3) { n -> ByteArray(segmentBytes) { (n * 31 + it).toByte() } }
         store.create(id, rate)
         cipher.holdPart = "audio-0"
-        val writer = SegmentWriter(store, id, capacity = 1).also { it.start() }
+        val writer = writer(capacity = 1).also { it.start() }
         writer.submit(sentSegments[0].copyOf())
         assertTrue("the first write is in progress", cipher.entered.await(30, TimeUnit.SECONDS))
         writer.submit(sentSegments[1].copyOf())   // fills the queue

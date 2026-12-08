@@ -67,13 +67,17 @@ object StudioPcm {
  * A failed write keeps its segment, and every segment after it, in [unsaved] in order. The owner of the take stores them again after [finish]
  * (the microphone is already released by then), exactly as the final flush always retried a failed write.
  */
-internal class SegmentWriter(private val store:VoiceRecordingStore,private val id:String,capacity:Int=QUEUE_SEGMENTS) {
+internal class SegmentWriter(private val store:VoiceRecordingStore,private val id:String,capacity:Int=QUEUE_SEGMENTS,
+    /** Builds the exception a failed write is reported as. It allocates, so it can fail too: a test makes it, and the writer must still lose nothing. */
+    private val failureOf:(Throwable)->Exception=Companion::asFailure) {
     private val queue=java.util.concurrent.ArrayBlockingQueue<ByteArray>(capacity)
     @Volatile private var abandoned=false
     @Volatile private var failed:Exception?=null
     /** Written by the writer thread, and by the capture thread only once that thread has ended; the lock covers the hand over. */
     private val held=java.util.Collections.synchronizedList(ArrayList<ByteArray>())
     private val finished=java.util.concurrent.atomic.AtomicBoolean(false)
+    /** The segment the writer thread has taken from the queue and not yet stored or kept, so that however the thread ends, [run] can still keep it. */
+    @Volatile private var inHand:ByteArray?=null
     private val thread=Thread({run()},"babblescribe-microphone-writer").apply {isDaemon=true}
     /** The first write that failed, or null. Safe to read from the capture thread at any time. */
     val error:Exception? get()=failed
@@ -82,11 +86,12 @@ internal class SegmentWriter(private val store:VoiceRecordingStore,private val i
     fun start() {thread.start()}
     /**
      * Hands [segment] to the writer. Blocks while the queue is full, but never past the writer's death: if the thread has ended (even by an
-     * [Error]) nothing would ever make room, so the segment is kept in [unsaved] instead. The writer owns the array from here.
+     * [Error]) nothing would ever make room, so the segment is kept in [unsaved] instead, behind whatever is still queued: the dead writer's queue
+     * is moved to [unsaved] first, so the order of the take holds. The writer owns the array from here.
      */
     fun submit(segment:ByteArray) {
         try {
-            while(!queue.offer(segment,POLL_MS,java.util.concurrent.TimeUnit.MILLISECONDS)) {if(!thread.isAlive) {keep(segment);return}}
+            while(!queue.offer(segment,POLL_MS,java.util.concurrent.TimeUnit.MILLISECONDS)) {if(!thread.isAlive) {drainQueue();keep(segment);return}}
         } catch(e:InterruptedException) {keep(segment);throw e}
     }
     /** Drops what is still queued instead of writing it (a cancelled take). The write in progress, if any, still completes. */
@@ -98,31 +103,45 @@ internal class SegmentWriter(private val store:VoiceRecordingStore,private val i
         drainQueue()   // anything handed over after the thread ended
     }
     private fun keep(segment:ByteArray) {if(abandoned)segment.fill(0) else held.add(segment)}
+    /** Moves what is queued to [held], oldest first. A segment leaves the queue only once it is kept, so an error part way loses none. */
     private fun drainQueue() {
-        val rest=ArrayList<ByteArray>()
-        queue.drainTo(rest)
-        rest.forEach {if(it!==END)keep(it)}
+        while(true) {
+            val next=queue.peek() ?: return
+            if(next!==END)keep(next)
+            queue.poll()
+        }
+    }
+    /** Records the first failure. If building it fails too (no memory), a failure made ahead of time stands in, so the reader still learns of it. */
+    private fun fail(e:Throwable) {
+        if(failed!=null)return
+        failed=try {failureOf(e)} catch(t:Throwable) {FALLBACK_FAILURE}
     }
     private fun run() {
         try {
             while(true) {
                 val segment=queue.take()
                 if(segment===END)return
-                if(abandoned) {segment.fill(0);continue}
-                if(failed!=null) {held.add(segment);continue}
+                inHand=segment
+                if(abandoned) {segment.fill(0);inHand=null;continue}
+                if(failed!=null) {held.add(segment);inHand=null;continue}
                 // Throwable, not Exception: an OutOfMemoryError while encrypting must be reported like any failed write, not end this thread.
-                try {store.append(id,segment);segment.fill(0)} catch(e:Throwable) {failed=asFailure(e);held.add(segment)}
+                try {store.append(id,segment);segment.fill(0);inHand=null}
+                // The segment is kept before the failure is built: building it allocates, and must not be able to lose the segment.
+                catch(e:Throwable) {held.add(segment);inHand=null;fail(e)}
             }
         } catch(e:Throwable) {
-            if(failed==null)failed=asFailure(e)
+            fail(e)
         } finally {
-            // However the thread ends, what is still queued is kept in order and the reader is told, so nothing waits for a writer that is gone.
+            // However the thread ends, the segment in hand and then what is still queued are kept in order, so nothing waits for a writer that is gone.
+            inHand?.let {keep(it);inHand=null}
             drainQueue()
         }
     }
-    /** An [Error] has no message fit to show, so it becomes an exception with none: the capture thread then shows the kept audio message. */
-    private fun asFailure(e:Throwable):Exception=e as? Exception ?: RuntimeException(null as String?,e)
     companion object {
+        /** An [Error] has no message fit to show, so it becomes an exception with none: the capture thread then shows the kept audio message. */
+        internal fun asFailure(e:Throwable):Exception=e as? Exception ?: RuntimeException(null as String?,e)
+        /** Made when the class loads, because it stands in when no memory is left to make one. */
+        private val FALLBACK_FAILURE:Exception=RuntimeException(null as String?)
         /** About 20 seconds of audio: enough to ride out a slow write, small enough that the memory stays bounded. */
         const val QUEUE_SEGMENTS=4
         private const val POLL_MS=50L
