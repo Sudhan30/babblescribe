@@ -400,7 +400,7 @@ class DriveAppDataTest {
             // A cancel that is not cooperative would wait out the 30 s delay; a starved runner only needs to stay well under that.
             assertTrue("the call stopped at once, not after the 30 s delay", System.nanoTime() - started < 15_000_000_000L)
             // The OkHttp call itself was cancelled, not just abandoned.
-            withTimeout(3000) { while (canceledCalls.get() == 0) kotlinx.coroutines.delay(20) }
+            withTimeout(WAIT_MILLIS) { while (canceledCalls.get() == 0) kotlinx.coroutines.delay(20) }
         }
         assertEquals("a cancelled call is not retried", 1, server.requestCount)
         assertTrue(delays.isEmpty())
@@ -411,8 +411,8 @@ class DriveAppDataTest {
         val patient = newDrive { waiting.complete(Unit); awaitCancellation() }
         runBlocking {
             val call = async(Dispatchers.IO) { patient.listFiles() }
-            withTimeout(5000) { waiting.await() }
-            withTimeout(5000) { call.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { waiting.await() }
+            withTimeout(WAIT_MILLIS) { call.cancelAndJoin() }
             assertTrue(call.isCancelled)
         }
         assertEquals(1, server.requestCount)
@@ -508,7 +508,7 @@ class DriveAppDataTest {
         runBlocking {
             val call = async(Dispatchers.IO) { drive.download("fid1", out, 1_000_000) }
             assertTrue(firstWrite.await(5, TimeUnit.SECONDS))
-            withTimeout(5000) { call.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { call.cancelAndJoin() }
             cancelledAt.set(System.nanoTime())
             kotlinx.coroutines.delay(600)
         }

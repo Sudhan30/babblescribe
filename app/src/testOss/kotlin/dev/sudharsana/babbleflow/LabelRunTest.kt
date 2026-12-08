@@ -22,6 +22,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.crypto.KeyGenerator
 
 @RunWith(RobolectricTestRunner::class)
@@ -29,10 +31,11 @@ import javax.crypto.KeyGenerator
 class LabelRunTest {
     private companion object {
         /**
-         * Separates "cancelled at once" from "awaited". The answer never comes, so a call that is not cancelled runs to its own deadline, which is the
-         * generation budget (8 s at least) plus 5 s, so 13 s at least. A cancelled run takes about a second; this leaves a starved runner 9 s more.
+         * Separates "cancelled at once" from "awaited". The answer never comes, so a call that is not cancelled runs until OkHttp's default 10 s read
+         * timeout ends it (the client sets only a call timeout, which is longer: 13 s at least). A cancelled run takes well under a second; 8 s sits
+         * between the two, with 7 s of room for a starved runner and 2 s below the uncancelled floor.
          */
-        const val CALL_NOT_AWAITED_MS=10_000L
+        const val CALL_NOT_AWAITED_MS=8_000L
     }
     private val app get()=RuntimeEnvironment.getApplication()
     private val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
@@ -67,7 +70,9 @@ class LabelRunTest {
         }
         server.start();route=LabelRoute(server.url("/v1").toString().trimEnd('/'),"k-123")
     }
-    @After fun stop() {server.shutdown()}
+    /** Holds the first answer of the mid call dictation test until the test lets it go. Counted down in [stop] so shutdown never waits for it. */
+    private val firstAnswerGate=CountDownLatch(1)
+    @After fun stop() {firstAnswerGate.countDown();server.shutdown()}
 
     /**
      * A request the server reads and never answers: the socket stays open until the phone closes it. A slow answer (a body delay) would race the clock,
@@ -230,7 +235,7 @@ class LabelRunTest {
         notes(3);var dictating=false
         busy={dictating}
         val inFlight=CompletableDeferred<Unit>()
-        respond={i,b->if(i==0) {inFlight.complete(Unit);neverAnswers()} else ok(b)}
+        respond={i,b->if(i==0) {inFlight.complete(Unit);firstAnswerGate.await(WAIT_MILLIS,TimeUnit.MILLISECONDS);ok(b)} else ok(b)}   // the answer cannot come before the gate assertions
         val run=async(Dispatchers.Default) {runner().run(repo.entries())}
         withTimeout(20_000) {inFlight.await()}
         assertTrue("the server is held while the call is out",LabelGate.holding())
@@ -246,7 +251,7 @@ class LabelRunTest {
         val outcome=FlowExecutor {}.execute(flow,flow.steps,flow.run!!,SpeechRequest(pcm,setOf("en"),emptyList()),1)
         assertEquals("dictated",(outcome as SpeechOutcome.Text).text);assertEquals(0,cloud.calls);assertEquals("the audio went up twice at most",2,paired.calls);assertEquals(3,polls)
         assertEquals(listOf(SpeechStepRow.WAITED,SpeechStepRow.OK),flow.run!!.trace().map {it.outcome})
-        dictating=false
+        dictating=false;firstAnswerGate.countDown()      // now the answer may arrive
         assertEquals(RunPhase.DONE,withTimeout(20_000) {run.await()}.phase)       // the run carries on after the dictation
     }
     @Test fun `not visible at the start sends nothing`()=runBlocking {

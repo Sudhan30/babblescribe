@@ -311,8 +311,9 @@ class ScribeSpeakerEngineTest {
     }
 
     @Test fun `a call that times out after the upload is maybe billed, not a user cancel, and the flow moves on`() {
-        // The server holds its answer far longer than either limit below, so the call limit is what ends the call.
-        val server = serve(always { json(goodAnswer).setHeadersDelay(10, TimeUnit.SECONDS) })
+        // The server reads the upload and never answers, so the call limit is what ends the call. It returns as soon as the client closes the socket, so
+        // shutdown is clean (a long headers delay would keep its thread asleep and make shutdown wait).
+        val server = serve(always { MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE) })
         // The call limit is the upload time plus waitMs (about 190 ms plus 3 s for this recording) and starts before the interceptor runs. The pause makes
         // the upload finish later than 190 ms, so the call limit (not the read limit, which is waitMs after the upload) is the one that runs out. waitMs is
         // wide so the body always leaves, over a connection and a handshake, long before that limit even on a starved runner: the order "body sent, then
