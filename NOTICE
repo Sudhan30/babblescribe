@@ -142,6 +142,9 @@ BUNDLED NATIVE LIBRARIES
   LiteRT LM (com.google.ai.edge.litertlm:litertlm-android), Copyright The
   LiteRT-LM Authors. Apache License 2.0 (licenses/sherpa-onnx-Apache-2.0.txt, the
   same licence text). https://github.com/google-ai-edge/LiteRT-LM
+  It includes third party components under their own licences (MIT, BSD,
+  MPL 2.0 and others), listed in THIRD_PARTY_NOTICE.txt in the published
+  litertlm-android AAR.
 
 PASSWORD CHECKS (PLAY BUILD)
 
