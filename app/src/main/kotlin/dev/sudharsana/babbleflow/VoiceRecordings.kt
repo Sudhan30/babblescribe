@@ -119,11 +119,27 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
     }
     /** Private-session audio is discarded once ASR finishes; text survives only until this take closes. */
     @Synchronized fun discardAudio(id:String) {dir(id).listFiles().orEmpty().filter {it.name.startsWith("audio-")}.forEach {check(it.delete())}}
-    @Synchronized fun entries():List<VoiceRecording> = root.listFiles().orEmpty().filter {it.isDirectory && File(it,"manifest").exists()}
-        .map {get(it.name)}.sortedByDescending {it.createdAt}
+    /**
+     * Every recording, newest first (by `createdAt`; recordings with the same time keep the order the folders were listed in). Throws when a manifest
+     * cannot be read. The scan does not hold the store lock: it lists the folders, then takes the lock only to read each manifest's bytes and
+     * decrypts them outside it, so the capture thread's [append] never waits behind the whole library. Each recording is one consistent
+     * manifest, but the list is not one snapshot: a take created or committed after the folders were listed is not in it, and a folder deleted
+     * since is left out. A caller that needs the list and what it does with it to be one step takes `synchronized(store)` around both.
+     */
+    fun entries():List<VoiceRecording> = scanFolders().mapNotNull {scanOne(it)}.sortedByDescending {it.createdAt}
     /** Like [entries], but a folder whose manifest cannot be read is left out instead of failing the whole list. */
-    @Synchronized fun readableEntries():List<VoiceRecording> = root.listFiles().orEmpty().filter {it.isDirectory && File(it,"manifest").exists()}
-        .mapNotNull {runCatching {get(it.name)}.getOrNull()}.sortedByDescending {it.createdAt}
+    fun readableEntries():List<VoiceRecording> = scanFolders().mapNotNull {runCatching {scanOne(it)}.getOrNull()}.sortedByDescending {it.createdAt}
+    /** Folder names with a manifest, in listing order. Reads no file and takes no lock. */
+    private fun scanFolders():List<String> = root.listFiles().orEmpty().filter {it.isDirectory && File(it,"manifest").exists()}.map {it.name}
+    /** One manifest of a scan: its bytes are read under the lock (a writer commits by rename under the same lock) and decrypted outside it. Null when the folder is gone by now. */
+    private fun scanOne(id:String):VoiceRecording? {
+        val sealed=synchronized(this) {
+            val file=File(dir(id),"manifest")
+            if(!file.exists())return null
+            file.readBytes()
+        }
+        return VoiceRecording.parse(JsonGuard.objectValue(String(cipher.decrypt(sealed,aad(id,"manifest")),Charsets.UTF_8)))
+    }
     @Synchronized fun delete(id:String) {check(dir(id).deleteRecursively());changes.value++}
     /**
      * Recording ids from the folder names. Decrypts nothing and takes no lock, so it never waits on a capture write. Folders without a manifest

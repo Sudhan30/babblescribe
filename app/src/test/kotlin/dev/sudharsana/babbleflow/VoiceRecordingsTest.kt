@@ -10,6 +10,10 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.KeyGenerator
 
 @RunWith(RobolectricTestRunner::class)
@@ -191,6 +195,106 @@ class VoiceRecordingsTest {
             File(store.root,"bad/manifest").writeBytes(ByteArray(40) {1})
             assertThrows(Exception::class.java) {store.entries()}
             assertEquals(listOf("ok"),store.readableEntries().map {it.id})
+        } finally {store.root.deleteRecursively()}
+    }
+
+    /** Decrypts like [inner], but once armed, the first manifest decrypt on any thread stops until released. [blockedId] is whose manifest it is. */
+    private class GatedCipher(private val inner:HistoryCipher):HistoryCipher {
+        val entered=CountDownLatch(1);val release=CountDownLatch(1)
+        @Volatile var armed=false;@Volatile var blockedId=""
+        private val taken=AtomicBoolean(false)
+        override fun encrypt(bytes:ByteArray,aad:ByteArray)=inner.encrypt(bytes,aad)
+        override fun decrypt(bytes:ByteArray,aad:ByteArray):ByteArray {
+            val parts=String(aad).split(":")
+            if(armed && parts.last()=="manifest" && taken.compareAndSet(false,true)) {
+                blockedId=parts[parts.size-2];entered.countDown()
+                check(release.await(20,TimeUnit.SECONDS)) {"test never released the cipher"}
+            }
+            return inner.decrypt(bytes,aad)
+        }
+    }
+    private fun gatedStore():Pair<VoiceRecordingStore,GatedCipher> {
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
+        val gate=GatedCipher(AesHistoryCipher {key})
+        return VoiceRecordingStore(File(context.cacheDir,"test-voices-${UUID.randomUUID()}"),gate) to gate
+    }
+    /** Runs [work] on its own thread; true when it finished within five seconds. A failure inside it is rethrown. */
+    private fun finishesPromptly(work:()->Unit):Boolean {
+        var failure:Throwable?=null
+        val thread=Thread {try {work()} catch(t:Throwable) {failure=t}}.apply {isDaemon=true;start()}
+        thread.join(5_000)
+        failure?.let {throw it}
+        return !thread.isAlive
+    }
+    /** The ids a background scan returned; fails the test when the scan threw instead. */
+    private fun idsOf(result:AtomicReference<Any?>):List<String> {
+        val value=result.get()
+        if(value is Throwable)throw AssertionError("scan failed",value)
+        @Suppress("UNCHECKED_CAST") return (value as List<VoiceRecording>).map {it.id}
+    }
+    private fun scanInBackground(scan:()->List<VoiceRecording>):Pair<Thread,AtomicReference<Any?>> {
+        val result=AtomicReference<Any?>()
+        val thread=Thread {result.set(try {scan()} catch(t:Throwable) {t})}.apply {isDaemon=true;start()}
+        return thread to result
+    }
+
+    @Test fun `an append completes while the library scan is still decrypting a manifest`() {
+        val (store,gate)=gatedStore()
+        try {
+            store.create("slow",48000);store.create("busy",48000)
+            gate.armed=true
+            val (scan,result)=scanInBackground {store.entries()}
+            assertTrue("the scan never reached a manifest",gate.entered.await(10,TimeUnit.SECONDS))
+            // The scan is stopped inside a decrypt. The capture thread's append must not wait for it.
+            val appended=finishesPromptly {store.append("busy",ByteArray(960))}
+            gate.release.countDown();scan.join(10_000)
+            assertTrue("append waited for the scan",appended)
+            assertFalse(scan.isAlive)
+            assertEquals(setOf("slow","busy"),idsOf(result).toSet())
+        } finally {gate.release.countDown();store.root.deleteRecursively()}
+    }
+    @Test fun `a recording deleted in the middle of a scan is skipped by both methods`() {
+        for(readable in listOf(false,true)) {
+            val (store,gate)=gatedStore()
+            try {
+                store.create("one",48000);store.create("two",48000)
+                gate.armed=true
+                val (scan,result)=scanInBackground {if(readable)store.readableEntries() else store.entries()}
+                assertTrue(gate.entered.await(10,TimeUnit.SECONDS))
+                // The scan is sequential and stopped on its first manifest, so the other folder is not read yet.
+                val other=if(gate.blockedId=="one")"two" else "one"
+                assertTrue("delete waited for the scan",finishesPromptly {store.delete(other)})
+                gate.release.countDown();scan.join(10_000)
+                assertFalse(scan.isAlive)
+                assertEquals("readable=$readable",listOf(gate.blockedId),idsOf(result))
+            } finally {gate.release.countDown();store.root.deleteRecursively()}
+        }
+    }
+    @Test fun `a recording created in the middle of a scan does not break it`() {
+        val (store,gate)=gatedStore()
+        try {
+            store.create("one",48000);store.create("two",48000)
+            gate.armed=true
+            val (scan,result)=scanInBackground {store.entries()}
+            assertTrue(gate.entered.await(10,TimeUnit.SECONDS))
+            assertTrue("create waited for the scan",finishesPromptly {store.create("fresh",48000)})
+            gate.release.countDown();scan.join(10_000)
+            assertFalse(scan.isAlive)
+            val listed=idsOf(result)
+            assertTrue(listed.containsAll(listOf("one","two")));assertTrue(listed.all {it in setOf("one","two","fresh")})
+            assertEquals(setOf("one","two","fresh"),store.entries().map {it.id}.toSet())
+        } finally {gate.release.countDown();store.root.deleteRecursively()}
+    }
+    @Test fun `entries are newest first and a folder with a name that is not an id is unreadable`() {
+        val store=store()
+        try {
+            store.create("old",48000);store.create("new",48000);store.create("middle",48000)
+            store.update(store.get("old").copy(createdAt=100));store.update(store.get("new").copy(createdAt=300));store.update(store.get("middle").copy(createdAt=200))
+            assertEquals(listOf("new","middle","old"),store.entries().map {it.id})
+            assertEquals(listOf("new","middle","old"),store.readableEntries().map {it.id})
+            val odd=File(store.root,"not an id").apply {mkdirs()};File(odd,"manifest").writeBytes(File(store.root,"old/manifest").readBytes())
+            assertThrows(Exception::class.java) {store.entries()}
+            assertEquals(listOf("new","middle","old"),store.readableEntries().map {it.id})
         } finally {store.root.deleteRecursively()}
     }
 }
