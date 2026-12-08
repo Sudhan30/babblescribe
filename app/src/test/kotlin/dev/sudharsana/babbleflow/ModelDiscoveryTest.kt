@@ -163,4 +163,29 @@ class ModelDiscoveryTest {
         // The real host is not fooled by a different case.
         assertNull(listRequest("https://OpenRouter.AI/api/v1").header("Authorization"))
     }
+    // OkHttp keeps a trailing dot on the host ("openrouter.ai." is not "openrouter.ai" to an exact test), so that spelling is refused where every
+    // address is validated: no key check fallback, public list test or allowlist ever sees it, and a key can never reach the list request that way.
+    @Test fun anAddressWhoseHostEndsInADotIsRefusedByEveryValidation() {
+        val kinds = listOf(ConnectionKind.OPENAI_COMPATIBLE, ConnectionKind.OPENAI_RESPONSES, ConnectionKind.ANTHROPIC, ConnectionKind.GEMINI)
+        for (url in listOf("https://openrouter.ai./api/v1", "https://OpenRouter.ai./api/v1", "https://api.deepgram.com./v1", "https://llm.example.com./v1")) for (kind in kinds) {
+            val connection = Connection("c", "Mine", kind, url, false, false, null)
+            val e = runCatching { connection.validate("secret") }.exceptionOrNull()
+            assertTrue("$kind $url: ${e?.message}", e is IllegalArgumentException && e.message == "Remove the dot at the end of the address")
+        }
+        for (protocol in listOf("chat", "anthropic", "responses", "gemini")) {
+            val e = runCatching { profile("https://openrouter.ai./api/v1", "text", protocol).validate("secret") }.exceptionOrNull()
+            assertTrue("$protocol: ${e?.message}", e is IllegalArgumentException && e.message == "Remove the dot at the end of the address")
+        }
+        val speech = runCatching { profile("https://openrouter.ai./api/v1").validate("secret") }.exceptionOrNull()
+        assertTrue(speech?.message, speech is IllegalArgumentException && speech.message == "Remove the dot at the end of the address")
+        val deepgram = runCatching { ProviderProfile("d", "Deepgram", "speech", "deepgram", "https://api.deepgram.com./v1", "nova-3").validate("secret") }.exceptionOrNull()
+        assertTrue(deepgram?.message, deepgram is IllegalArgumentException && deepgram.message == "Remove the dot at the end of the address")
+    }
+
+    @Test fun theSameAddressesWithoutTheDotStillValidate() {
+        for (url in listOf("https://openrouter.ai/api/v1", "https://llm.example.com/v1"))
+            Connection("c", "Mine", ConnectionKind.OPENAI_COMPATIBLE, url, false, false, null).validate("secret")
+        profile("https://openrouter.ai/api/v1", "text").validate("secret")
+        profile("https://openrouter.ai/api/v1").validate("secret")
+    }
 }

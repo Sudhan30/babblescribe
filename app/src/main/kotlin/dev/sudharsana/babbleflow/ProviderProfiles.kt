@@ -54,6 +54,7 @@ data class ProviderProfile(
         require(role in setOf("speech","text")) { "Choose a task" }
         require(protocol in if(role=="speech") setOf("transcription","elevenlabs","sarvam","deepgram",GeminiSpeechEngine.PROTOCOL) else setOf("chat","anthropic","responses","gemini")) { "Unsupported task/protocol combination" }
         require(model.isNotBlank()) { "Choose a model" }
+        requireNoTrailingDotHost(baseUrl)
         endpoint()
         if(protocol=="elevenlabs") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(model.length<=200) { "Enter a model name" }; require(key.isNotBlank()) { "Enter an ElevenLabs API key" } }
         if(protocol=="sarvam") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(SarvamSpeechEngine.validModel(model)) { "Choose a Sarvam model such as ${SarvamSpeechEngine.DEFAULT_MODEL}" }; require(key.isNotBlank()) { "Enter a Sarvam API key" } }
