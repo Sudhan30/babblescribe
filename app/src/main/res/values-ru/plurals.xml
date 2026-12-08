@@ -174,6 +174,12 @@
         <item quantity="many">Записано %1$d секунд</item>
         <item quantity="other">Записано %1$d секунды</item>
     </plurals>
+    <plurals name="l10n_st_bd_polished_sections">
+        <item quantity="one">Улучшен %1$d раздел</item>
+        <item quantity="few">Улучшено %1$d раздела</item>
+        <item quantity="many">Улучшено %1$d разделов</item>
+        <item quantity="other">Улучшено %1$d раздела</item>
+    </plurals>
     <plurals name="l10n_fin_b_calls">
         <item quantity="one">%1$s обращение</item>
         <item quantity="few">%1$s обращения</item>

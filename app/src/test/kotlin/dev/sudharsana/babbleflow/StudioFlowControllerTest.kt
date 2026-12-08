@@ -27,12 +27,13 @@ class StudioFlowControllerTest {
         override fun stop() {}
         override fun cancel() {}
     }
+    @After fun resetStore() {VoiceRecordingStore.resetForTest()}
     @Before fun setup() {
         runCatching {androidx.work.WorkManager.initialize(c,androidx.work.Configuration.Builder().build())}
         c.appPrefs().edit().clear().commit()
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
         history=TranscriptRepository(c,TranscriptStore(TranscriptDatabase(c,"flow-${UUID.randomUUID()}.db"),AesHistoryCipher {key}))
-        store=VoiceRecordingStore(File(c.cacheDir,"flow-${UUID.randomUUID()}"),AesHistoryCipher {key})
+        store=VoiceRecordingStore.createForTest(File(c.cacheDir,"flow-${UUID.randomUUID()}"),AesHistoryCipher {key})
     }
     private fun take(parts:Int,into:VoiceRecordingStore=store):CapturedAudio {
         val id=UUID.randomUUID().toString();into.create(id,16000)
@@ -65,7 +66,7 @@ class StudioFlowControllerTest {
     private fun probeStore(failComplete:Boolean):Pair<VoiceRecordingStore,ProbeCipher> {
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
         val cipher=ProbeCipher(AesHistoryCipher {key},failComplete)
-        return VoiceRecordingStore(File(c.cacheDir,"flow-${UUID.randomUUID()}"),cipher) to cipher
+        return VoiceRecordingStore.createForTest(File(c.cacheDir,"flow-${UUID.randomUUID()}"),cipher) to cipher
     }
     private fun nonZeroPcm()=ByteArray(32_000) {1}
     /**
@@ -115,7 +116,6 @@ class StudioFlowControllerTest {
         val probe=UsageProbe();val engine=FakeEngine {SpeechOutcome.Text("part",null)};val r=route(engine)
         val controller=main.own(StudioController(c,history,{Mic()},RoutedSpeech(c,FlowExecutor(sink=probe)),{r},{true}))
         controller.privateSession(true)
-        VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}.set(null,store)
         val record=take(1).recording!!;val before=store.get(record.id)
         controller.recover(record);runCurrent();Thread.sleep(100);runCurrent()
         assertEquals(StudioController.PRIVATE_RECOVER_MESSAGE,controller.state.value.message);assertTrue(controller.state.value.message.length<90)
@@ -127,7 +127,6 @@ class StudioFlowControllerTest {
     @Test fun recoverWithPrivateSessionOffSavesTheNoteAndWritesANormalUsageRow()=runTest(dispatcher) {
         val probe=UsageProbe();val engine=FakeEngine {SpeechOutcome.Text("part",null)};val r=route(engine)
         val controller=main.own(StudioController(c,history,{Mic()},RoutedSpeech(c,FlowExecutor(sink=probe)),{r},{true}))
-        VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}.set(null,store)
         controller.recover(take(1).recording!!);untilReady(controller)
         assertNotNull(controller.state.value.entryId);assertEquals(1,history.entries().size)
         assertEquals(1,probe.rows.size);assertTrue(probe.privates.isEmpty());assertFalse(controller.state.value.privateSession)
@@ -185,7 +184,6 @@ class StudioFlowControllerTest {
 
     private fun controllerWith(local:VoiceRecordingStore,mic:Mic,bookkeeping:CoroutineDispatcher,engine:SpeechEngine=FakeEngine {SpeechOutcome.Text("hello there",null)}):StudioController {
         val r=route(engine)
-        VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}.set(null,local)
         return main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=bookkeeping))
     }
     /** Runs the held "complete" write and lets the take go on to READY; the bookkeeping job after READY is then the one item left in [held]. */
@@ -355,5 +353,77 @@ class StudioFlowControllerTest {
         controller.cancel()
         assertFalse("cancel deletes the whole private recording",folder.exists());assertFalse(local.exists(captured.recording!!.id))
         controller.close()
+    }
+
+    /** The jobs the take started after READY, still running. They live in their own scope, which close never cancels. */
+    private fun afterReadyJobs(controller:StudioController):List<Job> {
+        val scope=StudioController::class.java.getDeclaredField("bookkeepingScope").apply {isAccessible=true}.get(controller) as CoroutineScope
+        return scope.coroutineContext[Job]!!.children.toList()
+    }
+    /**
+     * What this proves and what it does not. close() itself wipes the buffer and deletes a private take's folder (cancel, then resetAudio, then dispose), so
+     * a wiped buffer or a missing folder after close() says nothing about the job after READY. Two things do: the job is still alive and not cancelled
+     * after close(), and it ends by itself when its dispatcher runs it; and its body ran, which only it can show through the sync work, because the
+     * capture callback's own enqueue happened before READY and is cancelled here before the close.
+     */
+    @Test fun closingTheSessionRightAfterReadyStillRunsTheWorkAfterReadyToItsEnd()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer)};val id=captured.recording!!.id
+        val work=androidx.work.WorkManager.getInstance(c)
+        controller.start();mic.done(captured);untilQueued(held,1)
+        finishWriteAndShowReady(held)
+        assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals("complete",local.get(id).status)
+        // Whatever enqueued the sync before READY is cancelled now. Work that already finished is not cancelled, so remember every id that exists here:
+        // only a work item that is not in this set can have been enqueued by the job after READY.
+        work.cancelUniqueWork(VoiceSyncWorker.WORK_NAME).result.get()
+        val before=work.getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().map {it.id}.toSet()
+        assertTrue("no sync is scheduled before the job runs",work.getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().none {it.state==androidx.work.WorkInfo.State.ENQUEUED})
+        val job=afterReadyJobs(controller).single()
+        controller.close()
+        assertNotEquals("the session was cancelled",StudioPhase.READY,controller.state.value.phase)
+        assertTrue("the job after READY is still alive and queued after close",job.isActive && !job.isCancelled && held.size==1)
+        held.runAll();runCurrent()
+        assertTrue("the job ran to its end and was never cancelled",job.isCompleted && !job.isCancelled)
+        // A new work item, in any state but CANCELLED: WorkManager runs on real executors here, so a met constraint could move the work on to RUNNING or
+        // SUCCEEDED, and an item that finished before the cancel above is neither cancelled nor enqueued, so only an id not seen before counts.
+        assertTrue("the job's body ran: it scheduled the sync",work.getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().any {it.id !in before && it.state!=androidx.work.WorkInfo.State.CANCELLED})
+        assertTrue("the audio buffer is wiped",buffer.all {it==0.toByte()})
+    }
+    @Test fun closingTheSessionRightAfterReadyStillEndsTheWorkAfterReadyForAPrivateTake()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer,temporary=true)}
+        val folder=File(local.root,captured.recording!!.id)
+        controller.privateSession(true);controller.start();mic.done(captured);untilQueued(held,1)
+        assertEquals(StudioPhase.READY,controller.state.value.phase)
+        val job=afterReadyJobs(controller).single()
+        controller.close()
+        // close() already wiped the buffer and deleted the whole private take through dispose, before the job ran.
+        assertFalse("close deleted the private take's folder",folder.exists())
+        assertTrue("the job after READY is still alive and queued after close",job.isActive && !job.isCancelled && held.size==1)
+        held.runAll();runCurrent()
+        assertTrue("the job ran to its end on the already deleted take and was never cancelled",job.isCompleted && !job.isCancelled)
+        assertFalse("the folder stays gone",folder.exists())
+        assertTrue("the audio buffer is wiped",buffer.all {it==0.toByte()})
+    }
+    @Test fun theTestRuleWaitsForTheWorkAfterReady()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=StudioController(c,history,{mic},RoutedSpeech(c),{route(FakeEngine {SpeechOutcome.Text("hello there",null)})},{true},bookkeeping=held)
+        val captured=take(1,local)
+        controller.start();mic.done(captured);untilQueued(held,1)
+        finishWriteAndShowReady(held)
+        assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals(1,held.size)
+        // A second rule on the same test dispatcher: it must refuse to finish while the job after READY has not run. Its wait also covers the session
+        // scope, which ends within a pass or two, so the budget is generous and the message must name the work after READY, not the session scope.
+        val rule=MainDispatcherRule(dispatcher,waitMillis=2_000)
+        rule.own(controller)
+        val refused=try {assertThrows(AssertionError::class.java) {rule.apply(object:org.junit.runners.model.Statement() {override fun evaluate() {}},org.junit.runner.Description.EMPTY).evaluate()}}
+            // The second rule resets Main and the inline source read when it finishes; give the outer rule's setting back.
+            finally {Dispatchers.setMain(dispatcher);StudioSeams.sourceReadOffMain=false}
+        assertTrue(refused.message,refused.message!!.contains("the work after READY"))
+        assertEquals("the wait did not run or cancel the job",1,held.size)
+        held.runAll();runCurrent()
+        assertTrue(afterReadyJobs(controller).isEmpty())
     }
 }
