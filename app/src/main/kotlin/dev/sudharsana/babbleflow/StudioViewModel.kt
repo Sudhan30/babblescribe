@@ -145,6 +145,8 @@ class StudioController(
     private val bookkeeping:kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val sessionScope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    /** Holds the jobs that run after READY. [close] and [cancel] never cancel it, so such a job always runs to its end; a test joins its children without cancelling them. */
+    private val bookkeepingScope=CoroutineScope(SupervisorJob()+bookkeeping)
     private val mutable:MutableStateFlow<StudioState> = LiveTakeState(MutableStateFlow(StudioState()))
     /** Tells the review prompt (Play build only) when a take ends in an error, so no rating is asked right after one. */
     private val errorWatch=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined).launch {
@@ -496,7 +498,7 @@ class StudioController(
                 // The take is finished, marked complete and shown. What follows is bookkeeping: it runs in its own job off the main thread, so this job
                 // still ends at READY (failIfStuck must not see it end later, after a newer step of the same take began). The job is not cancelled with the
                 // session, because it ends with the audio wipe, and a failure in it can never reach the catch below.
-                sessionScope.launch(bookkeeping+kotlinx.coroutines.NonCancellable) {runCatching {finishTakeBookkeeping(markComplete,pcm)}}
+                bookkeepingScope.launch {runCatching {finishTakeBookkeeping(markComplete,pcm)}}
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(_:VersionKeepException) {
                 // Nothing was changed, so the recording, its manifest and the note stay exactly as they were.

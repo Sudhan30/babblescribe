@@ -22,7 +22,6 @@ class SharedRecoverSourceTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private lateinit var repo: TranscriptRepository
     private lateinit var store: VoiceRecordingStore
-    private val storeField get() = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
     private val controllers = mutableListOf<StudioController>()
 
     @Before fun setup() {
@@ -32,9 +31,9 @@ class SharedRecoverSourceTest {
         ShareJobs.resetForTest(); File(app.noBackupFilesDir, "share-jobs.json").delete()
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); val cipher = AesHistoryCipher { key }
         repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "src-${UUID.randomUUID()}.db"), cipher), null, NoteVersions(NoteVersionDatabase(app, "srv-${UUID.randomUUID()}.db"), cipher))
-        store = VoiceRecordingStore(File(app.cacheDir, "src-${UUID.randomUUID()}"), cipher); storeField.set(null, store)
+        store = VoiceRecordingStore.createForTest(File(app.cacheDir, "src-${UUID.randomUUID()}"), cipher)
     }
-    @After fun cleanup() { controllers.forEach { it.close() }; storeField.set(null, null); store.root.deleteRecursively(); ShareJobs.resetForTest(); File(app.noBackupFilesDir, "share-jobs.json").delete() }
+    @After fun cleanup() { controllers.forEach { it.close() }; VoiceRecordingStore.resetForTest(); store.root.deleteRecursively(); ShareJobs.resetForTest(); File(app.noBackupFilesDir, "share-jobs.json").delete() }
 
     private fun recording(): String { val id = UUID.randomUUID().toString(); store.create(id, 16000); store.append(id, TestPcm.speech1s()); store.update(store.get(id).copy(status = "complete")); return id }
     private fun waitUntil(what: String, test: () -> Boolean) = awaitTrue(what, seen = { controllers.lastOrNull()?.state?.value?.let { "${it.phase} message=${it.message} privateSession=${it.privateSession}" } }, condition = test)

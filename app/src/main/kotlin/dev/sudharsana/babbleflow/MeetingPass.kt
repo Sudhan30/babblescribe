@@ -459,6 +459,8 @@ internal class MeetingPassRunner(private val d: PassDeps) {
         if (!resuming && !MeetingStatus.canMove(meeting.status, MeetingStatus.FINDING)) return PassResult.Refused(NOT_CLOSED)
         val hadPass = d.meetings.listPasses(noteId, epoch).isNotEmpty()
         try {
+            // A Cancel that landed before this pass began stops it here, before any engine is called, and settles the meeting like any other Cancel.
+            currentCoroutineContext().ensureActive()
             val result = body(epoch, record, meeting, hadPass)
             if (result is PassResult.Failed || result === PassResult.NeedsConfirm) settle(noteId, epoch, hadPass, if (result is PassResult.Failed) result.message else null, keepFinding = result === PassResult.NeedsConfirm)
             return result

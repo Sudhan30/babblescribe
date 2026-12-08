@@ -143,9 +143,15 @@ class GoogleBackupScheduleTest {
     }
 
     @Test fun `the notices say what to do`() {
-        assertEquals("Connect your Google account again to keep backing up.", BackupAlert.message("AUTH"))
-        assertTrue(BackupAlert.message("QUOTA").contains("storage is full"))
-        assertTrue(BackupAlert.message("KEY_CHANGED").contains("reset on another phone"))
+        val app = RuntimeEnvironment.getApplication()
+        assertEquals("Connect your Google account again to keep backing up.", BackupAlert.message(app, "AUTH"))
+        assertTrue(BackupAlert.message(app, "QUOTA").contains("storage is full"))
+        assertTrue(BackupAlert.message(app, "KEY_CHANGED").contains("reset on another phone"))
+        assertEquals("Your Google backup was reset on another phone.", BackupAlert.message(app, "KEY_CHANGED"))
+        assertEquals(
+            "Far too many unexpected files sit where BabbleScribe keeps its backup key in Google Drive, so backing up stopped. Open Backup settings.",
+            BackupAlert.message(app, "KEY_FILES"),
+        )
     }
 
     // --- The engine applies the rule after an automatic run ---

@@ -473,18 +473,6 @@ internal fun versionTime(c: Context, time: Long, today: LocalDate = LocalDate.no
 private fun versionOrigin(version: NoteVersion): List<String> =
     listOf(version.speech?.provider.orEmpty(), version.speech?.model.orEmpty()).filter { it.isNotBlank() }
 
-/** "Version 3 of 3", or "3 versions" when the note's pointer names none of them. */
-internal fun versionsRowTitle(versions: List<NoteVersion>, activeId: String?): String {
-    val index = versions.indexOfFirst { it.id == activeId }
-    return if (index >= 0) "Version ${index + 1} of ${versions.size}" else "${versions.size} ${if (versions.size == 1) "version" else "versions"}"
-}
-
-/** "Transcribed again · Groq · whisper-large-v3 · today 14:02" for the active version. */
-internal fun versionsRowDetail(c: Context, versions: List<NoteVersion>, activeId: String?, today: LocalDate = LocalDate.now()): String? {
-    val active = versions.firstOrNull { it.id == activeId } ?: return null
-    return (listOf(versionKindLabel(c, active, versions)) + versionOrigin(active) + versionTime(c, active.createdAt, today)).joinToString(" · ")
-}
-
 /** Every earlier version, newest first, each with Use this version and Show recognition. */
 @Composable internal fun VersionsDialog(
     versions: List<NoteVersion>, activeId: String?, onDismiss: () -> Unit, canUse: Boolean, onUse: (NoteVersion) -> Unit,

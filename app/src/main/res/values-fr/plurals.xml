@@ -116,6 +116,10 @@
         <item quantity="one">%1$d seconde enregistrée</item>
         <item quantity="other">%1$d secondes enregistrées</item>
     </plurals>
+    <plurals name="l10n_st_bd_polished_sections">
+        <item quantity="one">%1$d section retouchée</item>
+        <item quantity="other">%1$d sections retouchées</item>
+    </plurals>
     <plurals name="l10n_fin_b_calls">
         <item quantity="one">%1$s appel</item>
         <item quantity="other">%1$s appels</item>

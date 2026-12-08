@@ -16,7 +16,7 @@ import android.content.Context
 internal fun awaitStartupStamp(c: Context, beforeWaiting: (Any) -> Unit = {}) {
     c.applicationContext as? BabbleFlowApplication
         ?: error("awaitStartupStamp needs the BabbleFlowApplication, got ${c.applicationContext.javaClass.name}")
-    awaitStartupWork(beforeWaiting)
+    awaitStartupWork(beforeWaiting = beforeWaiting)
 }
 
 /**
@@ -27,13 +27,28 @@ internal fun awaitStartupStamp(c: Context, beforeWaiting: (Any) -> Unit = {}) {
  * [beforeWaiting] is for [StartupWaitTest] only: it is called right before each wait, with the thread about to be joined, or with [UsageLogSink] before
  * the drain of the usage log thread. A test that holds one thread open uses it as a signal that the wait has reached that thread, so it never has to
  * guess from a thread state or a delay whether the wait is blocked on it.
+ *
+ * Every thread gets [waitMillis] (the drain of the usage log thread gets [drainMillis], which does not shrink with it: it has real work to do, so a test that
+ * shortens [waitMillis] for a fake thread that never ends must not make that drain race the clock) and a thread of the running test that is still alive then fails the wait. [TestBabbleFlowApplication] already ends the
+ * threads of a test before Robolectric resets, so a thread of an earlier test that is still alive here was parked in a write the reset dropped: it is
+ * interrupted once and reported with its stack, and one that ignores the interrupt is left out of every later wait ([StartupThreads]). A thread that ends on the
+ * interrupt gets [interruptMillis] to do so (it ends at once, so this is no margin a test depends on); only a test that holds a thread that never ends lowers it. While a usage log worker that an earlier test left stuck has not taken work again, the drain is skipped.
  */
-internal fun awaitStartupWork(beforeWaiting: (Any) -> Unit = {}) {
+internal fun awaitStartupWork(waitMillis: Long = WAIT_MILLIS, interruptMillis: Long = StartupThreads.INTERRUPT_MILLIS, drainMillis: Long = WAIT_MILLIS, beforeWaiting: (Any) -> Unit = {}) {
     for (thread in BabbleFlowApplication.startupThreads.toList()) {
+        if (StartupThreads.isGivenUp(thread)) continue
         beforeWaiting(thread)
-        thread.join(WAIT_MILLIS)
-        check(!thread.isAlive) { "a startup thread was still running after $WAIT_MILLIS ms:\n${thread.stackTrace.joinToString("\n") { "    at $it" }}" }
+        thread.join(waitMillis)
+        // A thread of a test that is over cannot be waited for any more: its test ended, and whatever it waits for was dropped with it (see
+        // [TestBabbleFlowApplication]). It is interrupted once, and one that ignores that is left out. A thread of the running test fails loudly.
+        if (thread.isAlive && StartupThreads.isEarlier(thread)) {
+            StartupThreads.interruptAndJoin(thread, "a start up thread of an earlier test was still waiting", interruptMillis)
+            if (StartupThreads.isGivenUp(thread)) continue
+        }
+        check(!thread.isAlive) { "a startup thread was still running after $waitMillis ms:\n${thread.stackTrace.joinToString("\n") { "    at $it" }}" }
     }
+    // A usage log worker an earlier test left stuck (one an interrupt could not free) was reported when it was given up: a drain would wait for it for ever.
+    if (StartupThreads.usageLogStuck()) return
     beforeWaiting(UsageLogSink)
-    check(UsageLogSink.awaitQueuedWork(WAIT_MILLIS)) { "the usage log thread did not finish its queued work in $WAIT_MILLIS ms" }
+    check(UsageLogSink.awaitQueuedWork(drainMillis)) { "the usage log thread did not finish its queued work in $drainMillis ms" }
 }

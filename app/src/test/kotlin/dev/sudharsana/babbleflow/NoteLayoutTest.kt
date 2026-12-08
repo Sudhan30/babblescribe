@@ -251,9 +251,7 @@ class NoteLayoutTest {
 
     @Test fun `a tap on the server delete toggle during the double tap wait leaves it unticked`() {
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        val store = VoiceRecordingStore(java.io.File(app.cacheDir, "nl-${UUID.randomUUID()}"), AesHistoryCipher { key })
-        val field = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
-        field.set(null, store)
+        val store = VoiceRecordingStore.createForTest(java.io.File(app.cacheDir, "nl-${UUID.randomUUID()}"), AesHistoryCipher { key })
         try {
             val rid = UUID.randomUUID().toString(); store.create(rid, 16000); store.append(rid, TestPcm.speech1s())
             store.update(store.get(rid).copy(status = "complete", serverUrl = "https://speech.example"))
@@ -288,7 +286,7 @@ class NoteLayoutTest {
             repeat(5) { compose.mainClock.advanceTimeByFrame() }
             compose.onNodeWithTag("delete-also-server").performClick()
             frames("the server delete toggle to be on") { runCatching { compose.onNodeWithTag("delete-also-server").assertIsOn() }.isSuccess }
-        } finally { compose.mainClock.autoAdvance = true; field.set(null, null); store.root.deleteRecursively() }
+        } finally { compose.mainClock.autoAdvance = true; VoiceRecordingStore.resetForTest(); store.root.deleteRecursively() }
     }
 
     @Test fun `the Switch version confirm waits out a double tap`() {
