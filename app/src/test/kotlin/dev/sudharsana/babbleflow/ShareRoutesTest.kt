@@ -123,9 +123,9 @@ class ShareRoutesTest {
         val route = noCloud(null, phone)
         repeat(4) { piece(route, it) }
         assertEquals(1, opened); assertEquals(0, wake.releases)
-        route.releasePhone(); assertEquals(1, wake.releases)
+        route.releasePhone(); awaitReleases(wake, 1); assertEquals(1, wake.releases)
         piece(route, 4); assertEquals("a piece after a pause loads it again", 2, opened)
-        route.close(); route.close(); assertEquals("closing twice releases once", 2, wake.releases)
+        route.close(); route.close(); awaitReleases(wake, 2); assertEquals("closing twice releases once", 2, wake.releases)
     }
 
     // ---- StickyFlowRoute (Q6) ----------------------------------------------------------------------------------------------------------------------

@@ -433,6 +433,7 @@ class ShareImportRuntimeTest {
         val phone = PhoneSide(routeStep("This phone", FakeEngine(EngineNetwork.NONE), phone = true)) { opens++; fakeSession(wake) }
         val route = NoCloudRoute(null, phone, setOf("en"), emptyList(), gate)
         run(job.id, deps(route = route))
+        awaitReleases(wake, 1)
         assertEquals(1, opens); assertEquals(1, wake.acquires); assertEquals("released with the model, once", 1, wake.releases)
     }
 
