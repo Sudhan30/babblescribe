@@ -14,11 +14,15 @@ import androidx.annotation.VisibleForTesting
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -52,7 +56,11 @@ internal object MeetingPassRuntime {
     private var job: Job? = null
     /** Set when Android ends the service (time limit, destroy): the pass then writes nothing, like a kill. */
     private val abandoned = AtomicBoolean(false)
-    /** A Cancel that arrived before the service had attached its job. */
+    /**
+     * The user's Cancel for the pass that is marked running now. Level triggered: [cancel] records it whenever a pass is running, whatever [job] holds,
+     * because [job] can be the finished job of an earlier pass or a job that is ending, and the job that will run this pass is not known yet. [attach]
+     * applies it to the new job. Every [start] that is accepted clears it, and so do [release] and a refused service start, so it never reaches a later pass.
+     */
     private var cancelRequested = false
 
     /**
@@ -78,7 +86,7 @@ internal object MeetingPassRuntime {
             mutable.value = PassUi(request.noteId, running = true, plain = plain, progress = PassProgress(PassStage.STARTING))
         }
         return try { starter(c.applicationContext); null } catch (e: Exception) {
-            synchronized(this) { pending = null; mutable.value = PassUi() }
+            synchronized(this) { pending = null; cancelRequested = false; mutable.value = PassUi() }
             NO_SERVICE
         }
     }
@@ -113,12 +121,16 @@ internal object MeetingPassRuntime {
     fun acknowledge() { if (!mutable.value.running) mutable.value = PassUi() }
 
     /** The service could not even start (Android refused the promotion): nothing ran, so nothing may stay marked as running. */
-    internal fun release() { synchronized(this) { pending = null; job = null; mutable.value = PassUi() } }
+    internal fun release() { synchronized(this) { pending = null; job = null; cancelRequested = false; mutable.value = PassUi() } }
 
     internal fun attach(j: Job?) { synchronized(this) { job = j; if (cancelRequested) { cancelRequested = false; j?.cancel() } } }
 
-    /** The user's Cancel: the pass is cancelled and settles as `failed` (or `ready` when an earlier pass exists). */
-    fun cancel() { synchronized(this) { val j = job; if (j != null) j.cancel() else if (mutable.value.running) cancelRequested = true } }
+    /**
+     * The user's Cancel: the pass is cancelled and settles as `failed` (or `ready` when an earlier pass exists). The request is recorded for every running
+     * pass, and the attached job is cancelled as well. The recorded request is what stops a pass whose job is not attached yet: [job] may still be the
+     * finished job of the pass before, or a job in its tail that will not run this pass, and cancelling either does nothing for this pass.
+     */
+    fun cancel() { synchronized(this) { if (mutable.value.running) cancelRequested = true; job?.cancel() } }
 
     /** Android ended the service: nothing is written, the meeting stays `finding`. */
     internal fun abandon() { abandoned.set(true); synchronized(this) { job }?.cancel() }
@@ -142,13 +154,16 @@ class MeetingPassService : Service() {
         const val ACTION_CANCEL = "dev.sudharsana.babblescribe.MEETING_PASS_CANCEL"
         /** Test seam: replaces the call that promotes the service to the foreground. */
         @Volatile internal var foregroundStarter: ((MeetingPassService, Int, Notification, Int) -> Unit)? = null
+        /** Test seam: the dispatcher the next service instance runs its job on, so a test can hold the job's first step until the job is attached. */
+        @Volatile internal var dispatcherForTest: CoroutineDispatcher? = null
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + (dispatcherForTest ?: Dispatchers.Default))
     @Volatile private var started = false
     @Volatile private var lastStartId = 0
     override fun onBind(intent: Intent?): IBinder? = null
 
+    @OptIn(DelicateCoroutinesApi::class)
     @Synchronized override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         if (intent?.action == ACTION_CANCEL) { MeetingPassRuntime.cancel(); return START_NOT_STICKY }
@@ -168,7 +183,12 @@ class MeetingPassService : Service() {
             // Android refused the promotion. Nothing was sent: the meeting is untouched and the user can try again from the screen.
             started = false; MeetingPassRuntime.release(); stopSelf(startId); return START_NOT_STICKY
         }
-        val job = scope.launch {
+        // ATOMIC: a Cancel recorded before this job was attached cancels it at once, and the body must still run to settle the pass and stop the service.
+        // With the default start a job that is cancelled before its first run never runs its body, and the pass would stay marked as running.
+        val job = scope.launch(start = CoroutineStart.ATOMIC) {
+            // The job can run before the line below attaches it (it starts on its dispatcher as soon as launch returns). Attach here first, on the job's own
+            // thread, so a recorded Cancel is applied before the pass calls any engine. attach clears the record, so the outer attach applies nothing twice.
+            MeetingPassRuntime.attach(coroutineContext.job)
             val collector = launch { MeetingPassRuntime.state.collect { ui -> if (ui.running) update(ui) } }
             var next: Pair<PassRequest, Boolean>? = work
             var endId = 0
