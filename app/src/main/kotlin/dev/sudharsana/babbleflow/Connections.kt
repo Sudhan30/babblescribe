@@ -194,8 +194,14 @@ internal fun connectionOrigin(baseUrl: String): String =
 
 internal fun connectionPresetFor(connection: Connection) = CONNECTION_PRESETS.firstOrNull { it.title == connection.preset }
     ?: CONNECTION_PRESETS.firstOrNull { it.baseUrl.isNotBlank() && it.kind == connection.kind && it.baseUrl.trimEnd('/') == connection.baseUrl.trim().trimEnd('/') }
-    // A Deepgram connection with no stored preset (an older migration, a backup without the field) on a Deepgram regional host is still Deepgram:
-    // its list is public, so Test connection must find the key check here or it would report any key as working.
+
+/**
+ * The preset whose key check applies to [connection]: its own preset, else (for a Deepgram connection with no stored preset, from an older
+ * migration or a backup without the field) the Deepgram preset when the address is one of Deepgram's own hosts. The Deepgram list is public, so
+ * Test connection must find the key check or it would report any key as working. Only the key check path uses this: usage identity, prices,
+ * the guided buttons and the delete note keep [connectionPresetFor].
+ */
+internal fun keyCheckPresetFor(connection: Connection): ConnectionPreset? = connectionPresetFor(connection)
     ?: CONNECTION_PRESETS.firstOrNull {
         it.kind == ConnectionKind.DEEPGRAM && connection.kind == ConnectionKind.DEEPGRAM &&
             connection.baseUrl.trim().toHttpUrlOrNull()?.host?.lowercase() in DeepgramSpeechEngine.HOSTS

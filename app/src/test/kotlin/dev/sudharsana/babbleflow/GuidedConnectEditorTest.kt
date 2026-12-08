@@ -388,11 +388,22 @@ class GuidedConnectEditorTest {
         assertEquals(listOf(deepgramKey), asked)
     }
 
-    @Test fun `a Deepgram connection with no preset finds the Deepgram preset only on a Deepgram host`() {
+    // Only the key check looks at the address of a Deepgram connection that has no preset. Everything else (usage rows, prices, the guided buttons, the delete note) keeps what main does.
+    @Test fun `a Deepgram connection with no preset finds the key check only on a Deepgram host`() {
         fun dg(url: String) = Connection("c", "Deepgram", ConnectionKind.DEEPGRAM, url, false, false, null)
-        assertEquals("Deepgram", connectionPresetFor(dg("https://api.eu.deepgram.com/v1"))?.title)
-        assertEquals("Deepgram", connectionPresetFor(dg("https://api.deepgram.com"))?.title)
-        assertEquals(null, connectionPresetFor(dg("https://deepgram.com.evil.example/v1")))
+        assertEquals("Deepgram", keyCheckPresetFor(dg("https://api.eu.deepgram.com/v1"))?.title)
+        assertEquals("Deepgram", keyCheckPresetFor(dg("https://api.deepgram.com"))?.title)
+        assertEquals(null, keyCheckPresetFor(dg("https://deepgram.com.evil.example/v1")))
+        assertEquals(null, keyCheckPresetFor(dg("http://192.168.1.20:8080/v1")))
+        assertEquals(KeyCheckSpec.DEEPGRAM, KeyCheck.specFor(dg("https://api.eu.deepgram.com/v1")))
+    }
+
+    @Test fun `a Deepgram connection with no preset keeps its old usage identity and preset`() {
+        val saved = Connection("c", "Deepgram", ConnectionKind.DEEPGRAM, "https://api.eu.deepgram.com/v1", false, false, null)
+        assertEquals(null, connectionPresetFor(saved))
+        assertEquals(null, saved.usageIdentity().preset)
+        assertEquals(UsageIdentity("c", ConnectionKind.DEEPGRAM.wire, saved.routeType(), null), saved.usageIdentity())
+        assertEquals("", defaultModel(saved, Task.SPEECH))
     }
 
     @Test fun `a Deepgram key the check rejects is reported as rejected`() {

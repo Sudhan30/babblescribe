@@ -59,7 +59,7 @@ object KeyCheck {
     const val BAD_KEY = "The key has characters a key never has."
 
     /** The check for a connection's preset, or null when none is known. */
-    fun specFor(connection: Connection): KeyCheckSpec? = connectionPresetFor(connection)?.keyCheck
+    fun specFor(connection: Connection): KeyCheckSpec? = keyCheckPresetFor(connection)?.keyCheck
 
     /** Hosts the key of [preset] may be sent to: the preset's own host, plus Deepgram's regional hosts. */
     private fun allowedHosts(preset: ConnectionPreset): Set<String> {
@@ -94,7 +94,7 @@ object KeyCheck {
         if (spec == null) return KeyCheckResult.CouldNotCheck(NO_CHECK, FailureKind.BAD_REQUEST)
         val trimmed = key.trim()
         if (trimmed.isEmpty() || trimmed.any { it !in '!'..'~' }) return KeyCheckResult.Rejected(BAD_KEY)
-        val target = url(connection, spec, connectionPresetFor(connection), pinned)
+        val target = url(connection, spec, keyCheckPresetFor(connection), pinned)
             ?: return KeyCheckResult.CouldNotCheck("This address is not the provider's own, so the key was not sent.", FailureKind.BAD_REQUEST)
         val request = Request.Builder().url(target).get().header("User-Agent", USER_AGENT).apply {
             when (spec.auth) {

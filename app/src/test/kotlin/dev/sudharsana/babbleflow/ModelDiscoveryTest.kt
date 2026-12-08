@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class ModelDiscoveryTest {
@@ -110,6 +111,33 @@ class ModelDiscoveryTest {
         assertNull(r.header("Authorization"))
         assertTrue(r.headers.none { (_, v) -> v.contains(secret) })
         assertEquals(USER_AGENT, r.header("User-Agent"))
+    }
+
+    @Test fun theDeepgramRegionalHostsCarryNoKeyEither() {
+        for (host in DeepgramSpeechEngine.HOSTS) {
+            val r = listRequest("https://$host/v1", "speech", "deepgram")
+            assertNull(host, r.header("Authorization"))
+            assertTrue(host, r.headers.none { (_, v) -> v.contains(secret) })
+        }
+    }
+
+    // A Deepgram profile on a private plain http address is the person's own server. It keeps the Token header, or Test connection there would say Connected for any key.
+    // Plain http exists only in the oss build, so the Google Play run skips this case.
+    @Test fun aDeepgramProfileOnAPrivateHostKeepsItsTokenHeader() {
+        assumeTrue(Distribution.allowPlainHttp)
+        for (url in listOf("http://192.168.1.20:8080/v1", "http://dg.home.arpa/v1", "http://127.0.0.1:9/v1")) {
+            fun deepgram(key: String) = modelListRequest(ProviderProfile("d", "Deepgram", "speech", "deepgram", url, "nova-3", allowHttp = true), key)
+            assertEquals(url, "Token $secret", deepgram(secret).header("Authorization"))
+            assertEquals(url, USER_AGENT, deepgram(secret).header("User-Agent"))
+            assertNull("$url with no stored key sends no header", deepgram("").header("Authorization"))
+        }
+    }
+
+    // The address check comes first: a look alike host is no list request at all, so no key can reach it.
+    @Test fun aLookAlikeDeepgramHostGetsNoRequestAtAll() {
+        for (host in listOf("api.deepgram.com.evil.example", "deepgram.com", "api.us.deepgram.com")) {
+            assertTrue(host, runCatching { listRequest("https://$host/v1", "speech", "deepgram") }.exceptionOrNull() is IllegalArgumentException)
+        }
     }
 
     @Test fun otherProvidersKeepTheirOwnHeaders() {

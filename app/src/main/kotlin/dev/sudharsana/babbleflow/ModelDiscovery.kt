@@ -52,6 +52,12 @@ internal data class ModelList(val models:List<DiscoveredModel>,val recognized:Bo
 
 internal fun ProviderProfile.isOpenRouter()=baseUrl.trim().toHttpUrlOrNull()?.host=="openrouter.ai"
 
+/** True for a Deepgram profile on one of Deepgram's own hosts. A Deepgram profile on a private plain http host is the person's own server, which may read the key. */
+internal fun ProviderProfile.isDeepgramHost()=protocol=="deepgram" && baseUrl.trim().toHttpUrlOrNull()?.host in DeepgramSpeechEngine.HOSTS
+
+/** True when the list at this address is public, so a request for it carries no key: the OpenRouter list and the list on Deepgram's own hosts. */
+internal fun ProviderProfile.hasPublicModelList()=isOpenRouter() || isDeepgramHost()
+
 internal suspend fun discoverModels(profile:ProviderProfile,key:String):List<DiscoveredModel> = discoverModelList(profile,key).models
 
 /** The model list request got an HTTP answer that is not a success. [code] tells "this address has no model list" (404, 405, 501) from a rejected key or a server error. */
@@ -59,13 +65,16 @@ internal class ModelListHttpException(val code:Int,message:String):IllegalArgume
 
 /**
  * The model list request for [profile]: a GET with the shared User-Agent and, where the list needs one, the key in the header that provider uses.
- * The OpenRouter list and the Deepgram list are public, so they carry no Authorization header at all, whatever key is stored: a key that nothing
- * reads is a key that should not leave the phone. The OpenRouter test is the exact host ([isOpenRouter]), so a look alike host gets the usual header.
+ * The OpenRouter list and the list on Deepgram's own hosts are public, so they carry no Authorization header at all, whatever key is stored: a key that
+ * nothing reads is a key that should not leave the phone. Both tests are exact hosts ([hasPublicModelList]), so a look alike host gets the usual header,
+ * and a Deepgram profile on a private plain http host (a server of the person's own) keeps its Token header, so Test connection there still tests the key.
  */
 internal fun modelListRequest(profile:ProviderProfile,key:String):Request {
     val request=Request.Builder().url(profile.modelsUrl()).header("User-Agent",USER_AGENT)
-    if(profile.isOpenRouter() || profile.protocol=="deepgram") {
-        // Both lists are public: no key, whatever is stored.
+    if(profile.hasPublicModelList()) {
+        // Public list: no key, whatever is stored.
+    } else if(profile.protocol=="deepgram") {
+        if(key.isNotBlank())request.header("Authorization","Token $key")
     } else if(profile.protocol=="anthropic") {
         request.header("anthropic-version","2023-06-01")
         if(key.isNotBlank())request.header("x-api-key",key)
@@ -85,7 +94,7 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
         }
         override fun onResponse(call:Call,response:Response) {
             val result=runCatching {response.use {
-                if(!it.isSuccessful) throw ModelListHttpException(it.code,"Connection returned HTTP ${it.code}; check the key and address")
+                if(!it.isSuccessful) throw ModelListHttpException(it.code,if(profile.protocol=="deepgram" && !profile.hasPublicModelList() && it.code in setOf(401,403)) "Key rejected by ${DeepgramSpeechEngine.NAME}" else "Connection returned HTTP ${it.code}; check the key and address")
                 val source=it.body?.source() ?: error("Empty response")
                 source.request(2_000_001)
                 require(source.buffer.size<=2_000_000) {"Model list is too large"}

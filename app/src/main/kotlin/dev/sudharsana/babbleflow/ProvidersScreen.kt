@@ -416,7 +416,7 @@ import kotlinx.coroutines.launch
                 messageKind = StatusKind.Neutral
                 message = c.getString(R.string.prv_connecting)
                 // A preset with a key check asks the provider about the key itself: a model list can be public (OpenRouter) or missing (ElevenLabs).
-                if (connectionPresetFor(connection)?.keyCheck != null) {
+                if (keyCheckPresetFor(connection)?.keyCheck != null) {
                     showResult(GuidedKeyChecks.run(connection, sendKey))
                     loading = false
                     return@launch
