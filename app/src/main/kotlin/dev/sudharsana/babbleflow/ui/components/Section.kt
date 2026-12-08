@@ -37,7 +37,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.sudharsana.babbleflow.ui.theme.BabbleScribe
+import dev.sudharsana.babbleflow.ui.theme.CardRadius
 import dev.sudharsana.babbleflow.ui.theme.CardShape
+import dev.sudharsana.babbleflow.ui.theme.CapsTracking
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 
 /** Stable roles, shared across screens. Colour never depends on a section's wording or position. */
@@ -76,7 +78,8 @@ internal enum class GroupStyle { Quiet, Primary }
             if (label.isNotBlank()) {
                 Text(
                     label.uppercase(LocalConfiguration.current.locales[0]), Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = CapsTracking),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             action?.invoke(this)
@@ -149,7 +152,7 @@ internal fun Modifier.bleed(inset: androidx.compose.ui.unit.Dp): Modifier = if (
             .drawWithContent {
                 drawContent()
                 val half = 0.5.dp.toPx()
-                drawRoundRect(border, Offset(half, half), Size(size.width - 2 * half, size.height - 2 * half), CornerRadius(14.dp.toPx() - half), style = Stroke(1.dp.toPx()))
+                drawRoundRect(border, Offset(half, half), Size(size.width - 2 * half, size.height - 2 * half), CornerRadius(CardRadius.toPx() - half), style = Stroke(1.dp.toPx()))
             }
             .padding(horizontal = Spacing.s16),
         content = { androidx.compose.runtime.CompositionLocalProvider(LocalCardInset provides Spacing.s16) { content() } },
@@ -163,7 +166,7 @@ internal fun Modifier.bleed(inset: androidx.compose.ui.unit.Dp): Modifier = if (
  */
 @Composable internal fun CardSlice(first: Boolean, last: Boolean, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val border = BabbleScribe.colors.hairline
-    val radius = 14.dp
+    val radius = CardRadius
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(
         topStart = if (first) radius else 0.dp, topEnd = if (first) radius else 0.dp,
         bottomStart = if (last) radius else 0.dp, bottomEnd = if (last) radius else 0.dp,
