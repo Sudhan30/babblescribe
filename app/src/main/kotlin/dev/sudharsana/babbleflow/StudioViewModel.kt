@@ -162,11 +162,19 @@ class StudioController(
     val state:StateFlow<StudioState> get()=mutable
     @Volatile private var generation=0L
     /**
-     * The newest pass over each recording (a first take, a recover, a Transcribe again). A pass's own bookkeeping marks its recording complete only while
-     * it is still the newest, checked under the store lock, so an older pass can never overwrite what a newer one wrote. A cancel does not change it.
+     * The newest pass over each recording (a first take, a recover, a Transcribe again) that has written a status of its own. A pass takes ownership only
+     * in the same store write as that status (see [writeStatus]), under the store lock, so a pass that ends before it wrote anything (a Transcribe
+     * again that could not keep the earlier version, a cancel, a failure early on) leaves the older pass owning the recording. A pass's own bookkeeping
+     * marks its recording complete only while it still owns it, checked under the same lock, so an older pass can never overwrite what a newer one wrote.
      */
     private val newestPass=java.util.concurrent.ConcurrentHashMap<String,Long>()
     private val passSerial=java.util.concurrent.atomic.AtomicLong()
+    /** The pass number of the take the controller holds now (null for a throwaway take or none); a cancel writes its status under it. */
+    @Volatile private var currentPass:Long?=null
+    /** Writes a status change to a recording and, in the same write under the store lock, makes [pass] the pass that owns the recording. */
+    private fun writeStatus(store:VoiceRecordingStore,id:String,pass:Long?,change:(VoiceRecording)->VoiceRecording) {
+        store.modifyIf(id) {r->pass?.let {n->newestPass.merge(id,n) {a,b->maxOf(a,b)}};change(r)}
+    }
     private var active=AtomicBoolean(false)
     private var source:StudioAudioSource?=null
     private var processing:Job?=null
@@ -381,7 +389,8 @@ class StudioController(
         mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,durationMs=pcm.durationMs,message=context.getString(R.string.l10n_fin_a_turning),retry=false,failure=null,flowNotice=null,stage=StudioStage.TRANSCRIBING,cleanupRetry=false,
             chunk=0,chunks=pcm.recording?.let {r->((r.durationMs+29_999)/30_000).toInt().coerceAtLeast(1)} ?: 1,section=0,sections=0,loadingLanguage=loading)}
         val permit=active
-        val pass=pcm.recording?.takeIf {!pcm.temporary}?.let {r->passSerial.incrementAndGet().also {n->newestPass[r.id]=n}}
+        val pass=pcm.recording?.takeIf {!pcm.temporary}?.let {r->passSerial.incrementAndGet()}
+        currentPass=pass
         ownsNote=false;rerunMessage=null
         var polishRan=false
         // On this phone only is read live when a chunk is sent. If the first step that can run the take is no longer This phone (or another model),
@@ -405,7 +414,7 @@ class StudioController(
                     }
                     rerunBefore=before?.text
                     rerunVersionIds=if(rerunSession && before!=null)history.versionsOf(id).map {it.id}.toSet() else emptySet()
-                    if(pcm.recording!=null && pcm.store!=null)pcm.store.modify(pcm.recording.id) {it.copy(status="transcribing",cleanupOutcome="none")}
+                    if(pcm.recording!=null && pcm.store!=null)writeStatus(pcm.store,pcm.recording.id,pass) {it.copy(status="transcribing",cleanupOutcome="none")}
                     val original=StringBuilder();val final=StringBuilder();var language:String?=null
                     var recognition=0L;var cleanup=0L;var previous="";var warning:String?=pcm.recording?.message?.takeIf {it.isNotBlank()}
                     val record=pcm.recording;val store=pcm.store
@@ -504,7 +513,7 @@ class StudioController(
             catch(failure:Exception) {if(ticket==generation) {
                 cancelWarmUp()
                 if(pcm.recording!=null && pcm.store!=null && !pcm.temporary) {
-                    runCatching {pcm.store.modify(pcm.recording.id) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_FAILED_KEPT)};VoiceSyncWorker.schedule(context)}
+                    runCatching {writeStatus(pcm.store,pcm.recording.id,pass) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_FAILED_KEPT)};VoiceSyncWorker.schedule(context)}
                 }
                 val spoke=failure as? SpeechFailed
                 val shown=if(spoke?.kind==FailureKind.NO_LANGUAGE_MODEL)noLanguageModelMessage(selected) else Problems.speech(spoke?.kind,(failure as? UserFacing)?.message)
@@ -841,7 +850,7 @@ class StudioController(
             if(ownsNote)history.discardPending(id)
             val captured=audio
             if(captured?.recording!=null && captured.store!=null && !captured.temporary)runCatching {
-                captured.store.modify(captured.recording.id) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_STOPPED_KEPT)}
+                writeStatus(captured.store,captured.recording.id,currentPass) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_STOPPED_KEPT)}
                 VoiceSyncWorker.schedule(context)
             }
         }

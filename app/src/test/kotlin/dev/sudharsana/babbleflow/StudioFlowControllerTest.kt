@@ -190,13 +190,19 @@ class StudioFlowControllerTest {
         controller.close()
     }
     @Test fun aPrivateTakesAudioIsDeletedOffMainAfterReady()=runTest(dispatcher) {
-        val (local,_)=probeStore(failComplete=false);val mic=Mic()
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
         val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
-        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true}))
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=held))
         val buffer=nonZeroPcm();val captured=take(1,local).let {it.copy(pcm=buffer,temporary=true)}
         val folder=File(local.root,captured.recording!!.id)
+        fun audioParts()=folder.listFiles().orEmpty().filter {it.name.startsWith("audio-")}
         controller.privateSession(true);controller.start();mic.done(captured);untilReady(controller)
-        until("the audio is deleted") {folder.listFiles().orEmpty().none {it.name.startsWith("audio-")}}
+        until("the bookkeeping is queued") {held.size==1}
+        // READY is shown and the delete has not run: it did not happen inline on the main thread.
+        assertEquals(StudioPhase.READY,controller.state.value.phase)
+        assertTrue("the audio is still there before the held job runs",audioParts().isNotEmpty())
+        held.runAll()
+        assertTrue("the audio is gone after the job ran",audioParts().isEmpty())
         assertTrue(buffer.all {it==0.toByte()});assertEquals(StudioPhase.READY,controller.state.value.phase)
         controller.close()
     }
@@ -245,6 +251,26 @@ class StudioFlowControllerTest {
         assertEquals("the older pass leaves the newer pass's status alone","transcribing",local.get(record.id).status)
         held.runNext()
         assertEquals("complete",local.get(record.id).status)
+        controller.close()
+    }
+    @Test fun aRerunThatCouldNotKeepTheEarlierVersionGivesTheRecordingBackToTheOlderPass()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},overrideRoute={r},bookkeeping=held))
+        VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}.set(null,local)
+        val captured=take(1,local);val record=captured.recording!!
+        controller.start();mic.done(captured);untilReady(controller)
+        until("the first bookkeeping is queued") {held.size==1}
+        val noteId=history.entries().single().id
+        assertEquals("transcribing",local.get(record.id).status)
+        // Transcribe again, while the first pass's bookkeeping is still queued. History is off now, so keeping the earlier version fails and nothing is touched.
+        c.appPrefs().edit().putBoolean("save_history",false).commit()
+        controller.recover(local.get(record.id),RouteOverride(null),noteId)
+        until("the rerun was refused") {controller.state.value.message==StudioController.RERUN_KEEP_MESSAGE}
+        assertEquals("the refused pass wrote nothing",1,held.size)
+        assertEquals("transcribing",local.get(record.id).status)
+        held.runAll()
+        assertEquals("the older pass still owns the recording, so the saved note is not shown as interrupted","complete",local.get(record.id).status)
         controller.close()
     }
 }
