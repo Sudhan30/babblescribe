@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-KOTLIN = ROOT / "app" / "src" / "main" / "kotlin" / "dev" / "sudharsana" / "babbleflow" / "AutomaticCleanup.kt"
+KOTLIN = ROOT / "app/src/main/kotlin/dev/sudharsana/babbleflow/AutomaticCleanup.kt"
 
 # The public places that describe polishing results. docs/adr/0009 keeps the old text as history on purpose.
 PUBLIC = [
@@ -50,6 +50,13 @@ class PolishingClaimsTest(unittest.TestCase):
         status = text.split("## Status", 1)[1].split("\n---", 1)[0]
         self.assertIn("Amended 2026-12-02", status)
         self.assertIn("skipsNegationCheck", status)
+
+    def test_number_and_time_checks_are_not_claimed_for_every_reply(self):
+        # A Custom answer never reaches the invented number or time checks, so only Light and Polished keep them.
+        status = read("docs/adr/0009-polishing-styles.md").split("## Status", 1)[1].split("\n---", 1)[0]
+        for text in (" ".join(status.split()), " ".join(read("AGENTS.md").split())):
+            self.assertIsNone(re.search(r"number, time and length checks run on every reply", text))
+            self.assertIsNone(re.search(r"every other check still runs on a cloud reply", text))
 
     def test_the_code_still_has_the_exception_the_docs_describe(self):
         # If the exception is removed from the code, the docs above must change in the same PR.

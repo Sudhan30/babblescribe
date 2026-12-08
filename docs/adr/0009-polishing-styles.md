@@ -1,7 +1,7 @@
 # ADR-009: Polishing styles: presets and your own prompt
 
 ## Status
-Amended 2026-12-02 by the owner: cloud models are trusted on spoken corrections, so a polishing reply from a cloud connection skips the negation check in `FaithfulCleanup.validate` (`DictationCleanupRoute.skipsNegationCheck`). The phone, the paired server and a connection on the user's own network keep it. The script, number, time and length checks run on every reply. Shipped in 0.33.3.
+Amended 2026-12-02 by the owner: cloud models are trusted on spoken corrections, so a polishing reply from a cloud connection skips the negation check in `FaithfulCleanup.validate` (`DictationCleanupRoute.skipsNegationCheck`). The phone, the paired server and a connection on the user's own network keep it. The script check runs on every reply, and Light and Polished replies also keep the number, time and changed too much checks. Shipped in 0.33.3.
 
 Proposed (2026-10-31). Written before any code. Owner decisions are restated in Context and are not reopened here. This ADR changes ADR-004 section 3 (what a polishing request carries and how its answer is checked), adds one field use to ADR-006 section 1 (`style` on polish versions), and takes the Verbatim, Light and Polished modes out of BW-009 (section 11).
 
