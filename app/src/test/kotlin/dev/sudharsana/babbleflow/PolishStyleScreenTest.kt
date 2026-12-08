@@ -283,7 +283,7 @@ class PolishStyleScreenTest {
         val studio = StudioViewModel(StudioController(app, history, { Mic() }, StudioSpeechProcessor { _, _ -> StudioText("um hello world", language = "en") }, { route }, { true },
             DictationCleaner { doc, _, _, _, _ -> DictationCleanupResult(doc.preview(true), "raw_fallback", "Your custom style gave back nothing · original words kept", editStyleHint = true) }), true)
         compose.setContent { BabbleFlowApp(app, startScreen = "studio", repository = history, studioController = studio) }
-        compose.onNodeWithContentDescription("Start recording").performScrollTo().performClick()
+        compose.startRecordingOnScreen(app, studio)
         compose.onNodeWithContentDescription("Stop and transcribe").performScrollTo().performClick()
         compose.waitUntilIdling { shadowOf(android.os.Looper.getMainLooper()).idle(); studio.state.value.phase == StudioPhase.READY }
         compose.waitForIdle()
