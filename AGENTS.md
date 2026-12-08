@@ -35,7 +35,7 @@ python3 -I scripts/render_privacy.py --check
 
 * The unqualified `:app:testDebugUnitTest` is ambiguous because of the flavors. Always name the flavor.
 * Run Gradle in the foreground and wait for it. A full run takes about 10 minutes.
-* **Never run `./gradlew --stop` on a shared machine.** Other sessions on this machine share the Gradle daemons. CI runs it on its own ephemeral runner just before a cache save.
+* **Never run `./gradlew --stop`.** Other sessions on this machine share the Gradle daemons. The one exception is the CI workflow, which runs it on a single use GitHub hosted runner just before it saves a cache.
 * Tests are JVM tests under Robolectric. In Compose UI tests, wait with `waitUntilIdling` from `app/src/test/.../ComposeWaits.kt`, not plain `compose.waitUntil`. Robolectric's main looper is paused, so work that finishes on another thread never reaches the screen without it.
 
 ### CI

@@ -16,9 +16,11 @@ permissions:
 # workflow_run, issue_comment or workflow_dispatch. If release signing or publishing ever moves into CI, build those artifacts from a fresh home with no
 # cache restore on tag runs, or re-check the wrapper distribution and Robolectric jars (for example against a sha256 list) before use.
 # The ./gradlew --stop before each save is safe only on these ephemeral GitHub hosted runners (one job, one machine). Remove it if a job ever runs on a shared
-# or self hosted runner, where it would kill other jobs' daemons (the repo rule against --stop is about shared machines).
+# or self hosted runner, where it would kill other jobs' daemons (the repo forbids --stop everywhere else, see AGENTS.md).
 # The four Android jobs restore a warm cache with a per job prefix fallback, except release-gates, which has no fallback so it stays the cold dependency check.
-# Bump the v1 in the cache keys to force a fresh cache. Failure artifacts hold test and lint reports only; the workflow has no secrets to leak.
+# The Gradle build cache is off (no org.gradle.caching), so ~/.gradle/caches holds no build outputs. actions/cache cannot exclude files inside a cached directory.
+# Bump the v1 in the cache keys to force a fresh cache, and also when the set of Android SDK levels the tests ask Robolectric for changes (per test @Config sdk values are not part of the key).
+# Failure artifacts hold test and lint reports only; the workflow has no secrets to leak.
 concurrency:
   group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
@@ -54,12 +56,9 @@ jobs:
         with:
           path: |
             ~/.gradle/caches
-            !~/.gradle/caches/build-cache-*
-            !~/.gradle/caches/**/*.lock
-            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
-          key: gradle-v1-${{ runner.os }}-test-oss-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
+          key: gradle-v1-${{ runner.os }}-test-oss-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts', 'app/src/test/resources/robolectric.properties') }}
           restore-keys: |
             gradle-v1-${{ runner.os }}-test-oss-
       - run: ./gradlew :app:testOssDebugUnitTest --console=plain
@@ -73,9 +72,6 @@ jobs:
         with:
           path: |
             ~/.gradle/caches
-            !~/.gradle/caches/build-cache-*
-            !~/.gradle/caches/**/*.lock
-            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -108,12 +104,9 @@ jobs:
         with:
           path: |
             ~/.gradle/caches
-            !~/.gradle/caches/build-cache-*
-            !~/.gradle/caches/**/*.lock
-            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
-          key: gradle-v1-${{ runner.os }}-test-play-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
+          key: gradle-v1-${{ runner.os }}-test-play-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts', 'app/src/test/resources/robolectric.properties') }}
           restore-keys: |
             gradle-v1-${{ runner.os }}-test-play-
       - run: ./gradlew :app:testPlayDebugUnitTest --console=plain
@@ -127,9 +120,6 @@ jobs:
         with:
           path: |
             ~/.gradle/caches
-            !~/.gradle/caches/build-cache-*
-            !~/.gradle/caches/**/*.lock
-            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -162,12 +152,9 @@ jobs:
         with:
           path: |
             ~/.gradle/caches
-            !~/.gradle/caches/build-cache-*
-            !~/.gradle/caches/**/*.lock
-            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
-          key: gradle-v1-${{ runner.os }}-lint-assemble-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
+          key: gradle-v1-${{ runner.os }}-lint-assemble-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts', 'app/src/test/resources/robolectric.properties') }}
           restore-keys: |
             gradle-v1-${{ runner.os }}-lint-assemble-
       - run: ./gradlew :app:assembleOssDebug :app:assemblePlayDebug :app:lintOssDebug :app:lintPlayDebug --console=plain
@@ -181,9 +168,6 @@ jobs:
         with:
           path: |
             ~/.gradle/caches
-            !~/.gradle/caches/build-cache-*
-            !~/.gradle/caches/**/*.lock
-            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -216,14 +200,11 @@ jobs:
         with:
           path: |
             ~/.gradle/caches
-            !~/.gradle/caches/build-cache-*
-            !~/.gradle/caches/**/*.lock
-            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
           # No restore-keys on purpose: a change to the wrapper, gradle/verification-metadata.xml or a *.gradle.kts file misses the exact key, so this job
           # resolves every dependency from a fresh home and checks every .pom checksum (a warm cache hides missing ones, see AGENTS.md invariant 9).
-          key: gradle-v1-${{ runner.os }}-release-gates-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
+          key: gradle-v1-${{ runner.os }}-release-gates-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts', 'app/src/test/resources/robolectric.properties') }}
       - name: Pin the release manifests
         run: |
           ./gradlew :app:processPlayReleaseMainManifest :app:processOssReleaseMainManifest :app:assemblePlayRelease :app:assembleOssRelease -PallowUnsignedRelease --console=plain
@@ -257,9 +238,6 @@ jobs:
         with:
           path: |
             ~/.gradle/caches
-            !~/.gradle/caches/build-cache-*
-            !~/.gradle/caches/**/*.lock
-            !~/.gradle/caches/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
           key: ${{ steps.cache.outputs.cache-primary-key }}
