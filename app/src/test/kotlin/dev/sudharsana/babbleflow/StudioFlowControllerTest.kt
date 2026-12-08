@@ -45,11 +45,14 @@ class StudioFlowControllerTest {
      */
     private class ProbeCipher(private val inner:HistoryCipher,private val failComplete:Boolean):HistoryCipher {
         val completeAttempts=java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        /** The name of the thread of each such write. */
+        val completeThreads=java.util.concurrent.CopyOnWriteArrayList<String>()
         /** While set, every manifest write that sets "transcribing" or "saved" fails (a disk that fills up under a newer pass). */
         @Volatile var failStatusWrites=false
         override fun encrypt(bytes:ByteArray,aad:ByteArray):ByteArray {
             if(String(aad).endsWith(":manifest") && String(bytes).contains("\"status\":\"complete\"")) {
                 completeAttempts+=(android.os.Looper.getMainLooper().thread===Thread.currentThread())
+                completeThreads+=Thread.currentThread().name
                 if(failComplete)throw java.io.IOException("disk full")
             }
             if(failStatusWrites && String(aad).endsWith(":manifest") && (String(bytes).contains("\"status\":\"transcribing\"") || String(bytes).contains("\"status\":\"saved\"")))
@@ -63,7 +66,7 @@ class StudioFlowControllerTest {
         val cipher=ProbeCipher(AesHistoryCipher {key},failComplete)
         return VoiceRecordingStore(File(c.cacheDir,"flow-${UUID.randomUUID()}"),cipher) to cipher
     }
-    /** The bookkeeping runs on another thread, so wait on the real clock for [done]. */
+    /** Waits for the controller's own pass (the speech engine runs on another thread, like in [untilReady]) to reach [done]. Not used for the bookkeeping. */
     private fun TestScope.until(what:String,done:()->Boolean) {
         repeat(500) {runCurrent();if(done())return;Thread.sleep(10)}
         fail("did not happen: $what")
@@ -184,14 +187,20 @@ class StudioFlowControllerTest {
     }
     @Test fun noStoreWriteAfterReadyRunsOnTheMainThread()=runTest(dispatcher) {
         val (local,cipher)=probeStore(failComplete=false);val mic=Mic()
-        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
-        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true}))
-        val captured=take(1,local)
-        controller.start();mic.done(captured);untilReady(controller)
-        until("the complete write") {cipher.completeAttempts.isNotEmpty()}
-        assertEquals("complete write ran once, off the main thread",listOf(false),cipher.completeAttempts.toList())
-        assertEquals("complete",local.get(captured.recording!!.id).status)
-        controller.close()
+        // The bookkeeping gets a thread of the test's own. It runs jobs in order, so a task queued behind the job returns only once the job has ended: no polling.
+        val worker=java.util.concurrent.Executors.newSingleThreadExecutor {task->Thread(task,"bookkeeping-test")}
+        try {
+            val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
+            val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=worker.asCoroutineDispatcher()))
+            val captured=take(1,local)
+            controller.start();mic.done(captured);untilReady(controller)
+            worker.submit {}.get()
+            assertEquals("complete write ran once, off the main thread",listOf(false),cipher.completeAttempts.toList())
+            // The coroutine debug agent appends " @coroutine#n" to the thread name while a coroutine runs.
+            assertEquals("on the thread the test gave the bookkeeping",listOf("bookkeeping-test"),cipher.completeThreads.map {it.substringBefore(" @coroutine")})
+            assertEquals("complete",local.get(captured.recording!!.id).status)
+            controller.close()
+        } finally {worker.shutdownNow()}
     }
     @Test fun aPrivateTakesAudioIsDeletedOffMainAfterReady()=runTest(dispatcher) {
         val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
@@ -239,6 +248,20 @@ class StudioFlowControllerTest {
         assertEquals("transcribing",local.get(captured.recording!!.id).status)
         controller.cancel();held.runAll()
         assertEquals("a finished take is not left transcribing (Notes would show it stopped)","complete",local.get(captured.recording!!.id).status)
+        controller.close()
+    }
+    @Test fun aNotesRefreshThatCalledTheFinishedTakeStoppedIsHealedByTheBookkeeping()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val r=route(FakeEngine {SpeechOutcome.Text("hello there",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},bookkeeping=held))
+        val captured=take(1,local);val id=captured.recording!!.id
+        controller.start();mic.done(captured);untilReady(controller)
+        assertEquals("the bookkeeping job is queued and has not run",1,held.size)
+        // The Notes list reconciles the take before the job runs: it was still "transcribing" and no live session held it, so it is shown as stopped.
+        local.modify(id) {it.copy(status="interrupted",message=RecordingMessages.TRANSCRIPTION_STOPPED)}
+        held.runAll()
+        val healed=local.get(id)
+        assertEquals("complete",healed.status);assertEquals("the stale 'stopped' sentence is gone",NO_MESSAGE,healed.message)
         controller.close()
     }
     @Test fun anOlderPassCannotMarkCompleteOverANewerPass()=runTest(dispatcher) {

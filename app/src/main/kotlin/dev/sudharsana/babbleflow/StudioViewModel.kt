@@ -543,7 +543,8 @@ class StudioController(
             if(markComplete && record!=null && store!=null) {
                 // Under the store lock, and only while this is still the newest pass over the recording: a recover or Transcribe again that has written a status since
                 // owns the status now ("transcribing"), and an older pass must not write "complete" over it.
-                runCatching {store.modifyIf(record.id) {r->if(newestPass[record.id]==pass)r.copy(status="complete") else null}}
+                // A Notes refresh that reconciled this take in the meantime (it was no longer held, still "transcribing") wrote "stopped": that heals too.
+                runCatching {store.modifyIf(record.id) {r->if(newestPass[record.id]==pass)r.copy(status="complete",message=if(r.message==RecordingMessages.TRANSCRIPTION_STOPPED)NO_MESSAGE else r.message) else null}}
                 pass?.let {newestPass.remove(record.id,it)}
                 runCatching {VoiceSyncWorker.schedule(context)}
             }

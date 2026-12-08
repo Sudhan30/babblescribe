@@ -70,7 +70,8 @@ class TranscribeAgainTest {
     }
     private fun controller(speech:StudioSpeechProcessor,route:StudioRoute=fixedRoute,overrideRoute:(RouteOverride)->StudioRoute={route},
                            cleaner:DictationCleaner=DictationCleaner {doc,_,_,_,_->DictationCleanupResult(doc.preview(true),"cleaned")}) =
-        main.own(StudioController(app,repo,{error("no mic")},speech,{route},{true},cleaner,{},overrideRoute)).also {controllers+=it}
+        // The bookkeeping after READY (marking the recording complete) runs on the unconfined dispatcher, so it has already run when READY shows: no waiting.
+        main.own(StudioController(app,repo,{error("no mic")},speech,{route},{true},cleaner,{},overrideRoute,bookkeeping=Dispatchers.Unconfined)).also {controllers+=it}
     private fun StudioController.await(phase:StudioPhase) {waitUntil("phase $phase, now ${state.value.phase} ${state.value.message}") {dispatcher.scheduler.runCurrent();state.value.phase==phase}}
 
     // Capture rules
