@@ -81,7 +81,8 @@ object RecordingRuntime {
                     capture.configure(state.sessionId,meeting!=null || TranscriptRepository.get(c).policy(state.privateResult).enabled,meeting)
                     // Fallback B for the voice keyboard: no microphone foreground service, because Android may refuse one
                     // started from an input method (device gate G1). Recording is only safe while the keyboard panel is
-                    // showing, so the session stops it on hide, screen off and destroy. Processing, for every source, asks for the data sync service after Stop.
+                    // showing, so the session stops it on hide, screen off and destroy. Every take that enters PROCESSING (after Stop, Retry,
+                    // a recovered recording, polishing again) asks for the data sync service and its wake lock through processingStarted.
                     if(meeting!=null) {
                         // A meeting starts the service only after the microphone is open: a start that fails (no storage, microphone busy) then never
                         // creates a service that would have to be promoted as something else. A refused service start keeps the audio (startRefused).
@@ -97,9 +98,32 @@ object RecordingRuntime {
                 override fun resume()=capture.resume()
             }
         },processingStarted={
-            if(get(c).state.value.source=="keyboard")runCatching {ContextCompat.startForegroundService(c,Intent(c,RecordingService::class.java))}
-            else ContextCompat.startForegroundService(c,Intent(c,RecordingService::class.java))}).also {controller=it}
+            // Every source asks, so a start Android refuses (from the background, say) is never allowed to throw into the take. The service promotes itself again on a repeat start.
+            runCatching {ContextCompat.startForegroundService(c,Intent(c,RecordingService::class.java))}}).also {controller=it}
     }
+}
+
+/**
+ * The partial wake lock held while a take is PROCESSING, so the CPU keeps working with the screen off. Unlike [MeetingWakeLock] it has no flag: it is on
+ * whenever the service promotes a PROCESSING take. It is time capped, and [release] is safe from any exit path. The cap runs from the first [acquire];
+ * a repeat call while the lock object exists never extends it, so a long progress run cannot hold the CPU for ever.
+ */
+internal class ProcessingWakeLock(private val context:Context) {
+    private var lock:android.os.PowerManager.WakeLock?=null
+    val held:Boolean @Synchronized get()=lock?.isHeld==true
+    @Synchronized fun acquire() {
+        if(lock!=null)return
+        val manager=context.getSystemService(android.os.PowerManager::class.java) ?: return
+        lock=manager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"babblescribe:processing").apply {
+            setReferenceCounted(false)
+            acquire(TIMEOUT_MS)
+        }
+    }
+    @Synchronized fun release() {
+        lock?.let {if(it.isHeld)it.release()}
+        lock=null
+    }
+    companion object {const val TIMEOUT_MS=2L*60*60_000}
 }
 
 class RecordingService:Service() {
@@ -113,11 +137,12 @@ class RecordingService:Service() {
     private lateinit var controller:StudioController
     private var originalSessionId=""
     private lateinit var wakeLock:MeetingWakeLock
+    private lateinit var processingLock:ProcessingWakeLock
     /** Set once the service is ending, so a late notification update can never take the wake lock again after it was released. */
     private var closing=false
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onCreate() {
-        super.onCreate();controller=RecordingRuntime.get(this);originalSessionId=controller.state.value.sessionId;wakeLock=MeetingWakeLock(this)
+        super.onCreate();controller=RecordingRuntime.get(this);originalSessionId=controller.state.value.sessionId;wakeLock=MeetingWakeLock(this);processingLock=ProcessingWakeLock(this)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(channel,getString(R.string.recording_channel_name),NotificationManager.IMPORTANCE_LOW).apply {setShowBadge(false)})
         if(!showOrEnd(controller.state.value,inCreate=true))return
@@ -125,7 +150,7 @@ class RecordingService:Service() {
             controller.state.distinctUntilChangedBy {listOf(it.phase,it.paused,it.message,it.sessionId)}.collect {state->
                 if(state.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING)) {showOrEnd(state)}
                 else {
-                    wakeLock.release()
+                    wakeLock.release();processingLock.release()
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     if(state.phase in setOf(StudioPhase.READY,StudioPhase.ERROR) && !AppVisibility.isVisible && VoiceKeyboardPresence.notifies(state.sessionId)) {
                         if(VoiceKeyboardPresence.owns(state.sessionId))postResultNotification(this@RecordingService,state,getString(R.string.vk_notify_kept_title),getString(R.string.vk_notify_orphan_text))
@@ -160,6 +185,8 @@ class RecordingService:Service() {
         else if(Build.VERSION.SDK_INT>=29)startForeground(notificationId,builder.build(),type) else startForeground(notificationId,builder.build())
         // Only after Android accepted the promotion: a refused start never holds the CPU awake.
         if(meeting && !closing)wakeLock.acquire()
+        // Held for the whole of processing, released the moment the take is anything else (a new recording, READY, ERROR).
+        if(state.phase==StudioPhase.PROCESSING && !closing)processingLock.acquire() else processingLock.release()
     }
     /** A start Android refuses must not crash the process. [inCreate] is the first promotion, before any take could have been saved. Returns false when the service stopped itself. */
     private fun showOrEnd(state:StudioState,inCreate:Boolean=false):Boolean {
@@ -176,7 +203,7 @@ class RecordingService:Service() {
             // still succeed; the notification is removed again at once.
             runCatching {show(state,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);stopForeground(STOP_FOREGROUND_REMOVE)}
         }
-        closing=true;wakeLock.release()
+        closing=true;wakeLock.release();processingLock.release()
         if(state.phase==StudioPhase.RECORDING) {
             // At the first promotion nothing is saved yet, so the take ends in ERROR and the mic is released. In the middle of a
             // take (Pause or Resume) stop it normally, so the parts saved so far stay recoverable in Recordings.
@@ -186,6 +213,10 @@ class RecordingService:Service() {
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         when(intent?.action) {"stop"->controller.stop();"pause"->controller.pauseResume()}
+        // Every startForegroundService must reach startForeground, also on a service that is already running (a Retry or a keyboard take after Stop starts
+        // it again). While a take is processing, promote again as the data sync type: the call is harmless when repeated.
+        val now=controller.state.value
+        if(now.phase==StudioPhase.PROCESSING && !closing)showOrEnd(now)
         return START_NOT_STICKY
     }
     /**
@@ -194,7 +225,7 @@ class RecordingService:Service() {
      * late state update can promote the service again after the timeout. When the app is not on screen a short notice says what happened.
      */
     override fun onTimeout(startId:Int,fgsType:Int) {
-        closing=true;wakeLock.release();scope.cancel()
+        closing=true;wakeLock.release();processingLock.release();scope.cancel()
         val state=controller.state.value
         val mine=state.sessionId==originalSessionId
         val recording=state.phase==StudioPhase.RECORDING && mine
@@ -203,5 +234,5 @@ class RecordingService:Service() {
         if(recording && !AppVisibility.isVisible)postResultNotification(this,controller.state.value,getString(R.string.recording_timeout_title),getString(R.string.recording_timeout_text))
         stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
     }
-    override fun onDestroy() {closing=true;wakeLock.release();if(controller.state.value.phase==StudioPhase.RECORDING && controller.state.value.sessionId==originalSessionId)controller.stop(measured=false);scope.cancel();super.onDestroy()}
+    override fun onDestroy() {closing=true;wakeLock.release();processingLock.release();if(controller.state.value.phase==StudioPhase.RECORDING && controller.state.value.sessionId==originalSessionId)controller.stop(measured=false);scope.cancel();super.onDestroy()}
 }

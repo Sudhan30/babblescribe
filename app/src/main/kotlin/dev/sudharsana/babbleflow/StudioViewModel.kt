@@ -374,6 +374,9 @@ class StudioController(
     private fun process(ticket:Long,pcm:CapturedAudio,selected:StudioRoute,resume:Boolean=false,rerun:Boolean=false,loading:String?=null) {
         mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,durationMs=pcm.durationMs,message=context.getString(R.string.l10n_fin_a_turning),retry=false,failure=null,flowNotice=null,stage=StudioStage.TRANSCRIBING,cleanupRetry=false,
             chunk=0,chunks=pcm.recording?.let {r->((r.durationMs+29_999)/30_000).toInt().coerceAtLeast(1)} ?: 1,section=0,sections=0,loadingLanguage=loading)}
+        // Every take that enters PROCESSING here (the end of a recording, Retry, a recovered recording) asks for the foreground service and its wake lock.
+        // A keyboard take starts no service while recording, so this is its first call. Android may refuse it, and a refused start never stops the work.
+        runCatching(processingStarted)
         val permit=active
         ownsNote=false;rerunMessage=null
         var polishRan=false

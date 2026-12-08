@@ -3,6 +3,7 @@ package dev.sudharsana.babbleflow
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.view.View
 import android.view.WindowManager
 import org.junit.After
@@ -15,6 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowPowerManager
 import java.time.Duration
 import java.util.UUID
 import javax.crypto.KeyGenerator
@@ -185,6 +187,88 @@ class RecordingServiceTest {
             assertTrue(source,notified())
             running.onDestroy()
         }
+    }
+
+    // ---- a processing take keeps the foreground service and a time capped wake lock (reliability-03) ----
+    private class Capture:StudioAudioSource {
+        var done:((CapturedAudio)->Unit)?=null;var fail:((String)->Unit)?=null
+        override fun start(onLevel:(Float,Long)->Unit,onComplete:(CapturedAudio)->Unit,onError:(String)->Unit) {done=onComplete;fail=onError}
+        override fun stop() {}
+        override fun cancel() {}
+    }
+    private val types=mutableListOf<Int>()
+    private fun lockHeld()=ShadowPowerManager.getLatestWakeLock()?.isHeld==true
+    /** A take that has been stopped and is PROCESSING, with no service yet. [speech] decides how it ends. */
+    private fun processingTake(capture:Capture,speech:StudioSpeechProcessor=StudioSpeechProcessor {_,_->StudioText("Hello there")}) {
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
+        val repo=TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app,"processing-${UUID.randomUUID()}.db"),AesHistoryCipher {key}))
+        controller.close()
+        controller=StudioController(app,repo,{capture},speech,{StudioRoute(false,"whisper-large-v3","Fixture",ServerConfig("https://speech.example",allowNoKey=true))},{true})
+        runtimeField.set(null,controller)
+        controller.start(copyOnReady=true,source="keyboard");idle()
+        controller.stop();idle()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        RecordingService.foregroundStarter={_,_,_,type->types+=type}
+    }
+    private fun processingService():RecordingService {
+        val running=Robolectric.buildService(RecordingService::class.java).create().get();service=running;idle();return running
+    }
+    private fun waitFor(phase:StudioPhase) {
+        for(attempt in 0 until 200) {idle();if(controller.state.value.phase==phase)break;Thread.sleep(25)}
+        assertEquals(phase,controller.state.value.phase)
+    }
+    @After fun clearStarter() {RecordingService.foregroundStarter=null}
+    @Test fun `a service created while a take is processing promotes as data sync and holds a wake lock`() {
+        processingTake(Capture());processingService()
+        assertTrue("types $types",types.isNotEmpty() && types.all {it==ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC})
+        assertTrue(lockHeld());assertEquals("babblescribe:processing",shadowOf(ShadowPowerManager.getLatestWakeLock()!!).tag)
+    }
+    @Test fun `the wake lock is released when the take becomes READY`() {
+        val capture=Capture();processingTake(capture);processingService();assertTrue(lockHeld())
+        capture.done!!(CapturedAudio(TestPcm.speech1s()));waitFor(StudioPhase.READY)
+        assertFalse(lockHeld())
+    }
+    @Test fun `the wake lock is released when the take becomes ERROR`() {
+        val capture=Capture();processingTake(capture);processingService();assertTrue(lockHeld())
+        capture.fail!!("The microphone stopped.");waitFor(StudioPhase.ERROR)
+        assertFalse(lockHeld())
+    }
+    @Test fun `the wake lock is released when Android times the service out`() {
+        val running=run {processingTake(Capture());processingService()};assertTrue(lockHeld())
+        running.onTimeout(1,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        assertFalse(lockHeld())
+    }
+    @Test fun `the wake lock is released when the service is destroyed`() {
+        val running=run {processingTake(Capture());processingService()};assertTrue(lockHeld())
+        running.onDestroy();service=null
+        assertFalse(lockHeld())
+    }
+    @Test fun `the wake lock has a time cap`() {
+        processingTake(Capture());processingService()
+        assertEquals(2L*60*60_000,ProcessingWakeLock.TIMEOUT_MS)
+        assertTrue(ProcessingWakeLock.TIMEOUT_MS>0)
+    }
+    @Test fun `a second start on a running service promotes it again while processing and never when finished`() {
+        val capture=Capture();processingTake(capture);val running=processingService()
+        val created=types.size;assertTrue(created>=1)
+        running.onStartCommand(Intent(),0,2);assertEquals("promoted again",created+1,types.size)
+        assertTrue(types.all {it==ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC})
+        capture.done!!(CapturedAudio(TestPcm.speech1s()));waitFor(StudioPhase.READY)
+        val before=types.size
+        running.onStartCommand(Intent(),0,3);assertEquals("a finished take is not promoted",before,types.size)
+    }
+    @Test fun `a processing start that Android refuses does not crash and holds no lock`() {
+        processingTake(Capture())
+        RecordingService.foregroundStarter={_,_,_,_->throw IllegalStateException("not allowed from the background")}
+        val running=processingService()
+        assertFalse(lockHeld());assertTrue(shadowOf(running).isStoppedBySelf)
+        assertEquals("the take itself carries on",StudioPhase.PROCESSING,controller.state.value.phase)
+    }
+    @Test fun `a repeat start that Android refuses ends the service and releases the lock without crashing`() {
+        processingTake(Capture());val running=processingService();assertTrue(lockHeld())
+        RecordingService.foregroundStarter={_,_,_,_->throw IllegalStateException("not allowed from the background")}
+        running.onStartCommand(Intent(),0,2)
+        assertFalse(lockHeld());assertTrue(shadowOf(running).isStoppedBySelf)
     }
 
     private fun resultScreen(state:StudioState):String? {

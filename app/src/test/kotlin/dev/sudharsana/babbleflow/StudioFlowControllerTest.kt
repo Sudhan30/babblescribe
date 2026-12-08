@@ -153,6 +153,41 @@ class StudioFlowControllerTest {
         assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals(4,engine.calls)
         controller.close()
     }
+    // ---- every take that enters PROCESSING asks for the foreground service once (reliability-03) ----
+    @Test fun aKeyboardTakeAsksForTheProcessingServiceOnceAfterStop()=runTest(dispatcher) {
+        val mic=Mic();var asked=0;val r=route(FakeEngine {SpeechOutcome.Text("part",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},processingStarted={asked++}))
+        controller.start(source="keyboard");runCurrent()
+        assertEquals("recording asks for nothing",0,asked)
+        controller.stop();mic.done(take(1));runCurrent();settle(controller)
+        assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals(1,asked)
+        controller.close()
+    }
+    @Test fun retryAfterAnErrorAsksForTheProcessingServiceOnce()=runTest(dispatcher) {
+        val mic=Mic();var asked=0;var fail=true
+        val r=route(FakeEngine {if(fail)failed(FailureKind.SERVER_ERROR,note="Transcription server returned HTTP 503") else SpeechOutcome.Text("part",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},processingStarted={asked++}))
+        controller.start(source="keyboard");mic.done(take(1));runCurrent();settle(controller)
+        assertEquals(StudioPhase.ERROR,controller.state.value.phase);assertTrue(controller.state.value.retry);assertEquals(1,asked)
+        fail=false;controller.retry();runCurrent();settle(controller)
+        assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals("one more call for the retry",2,asked)
+        controller.close()
+    }
+    @Test fun aRecoveredTakeAsksForTheProcessingServiceOnce()=runTest(dispatcher) {
+        var asked=0;val r=route(FakeEngine {SpeechOutcome.Text("part",null)})
+        val controller=main.own(StudioController(c,history,{Mic()},RoutedSpeech(c),{r},{true},processingStarted={asked++}))
+        VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}.set(null,store)
+        controller.recover(take(1).recording!!);untilReady(controller)
+        assertEquals(1,asked)
+        controller.close()
+    }
+    @Test fun aProcessingStartThatThrowsNeverStopsTheTake()=runTest(dispatcher) {
+        val mic=Mic();val r=route(FakeEngine {SpeechOutcome.Text("part",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},processingStarted={throw IllegalStateException("Android refused the start")}))
+        controller.start(source="keyboard");mic.done(take(1));runCurrent();settle(controller)
+        assertEquals(StudioPhase.READY,controller.state.value.phase)
+        controller.close()
+    }
     @Test fun changedFlowFingerprintBlocksRetry()=runTest(dispatcher) {
         val mic=Mic();var current=route(FakeEngine {failed(FailureKind.SERVER_ERROR)}).copy(fingerprint="one")
         val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{current},{true}))
