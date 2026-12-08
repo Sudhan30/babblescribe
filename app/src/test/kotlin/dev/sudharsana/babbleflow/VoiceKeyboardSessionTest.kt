@@ -63,6 +63,9 @@ class VoiceKeyboardSessionTest {
         var granted = true
         var locked = false
         var auto = true
+        var kept = false
+        val keptAsked = mutableListOf<String>()
+        override fun audioKept(sessionId: String): Boolean { keptAsked += sessionId; return kept }
         override fun commit(text: String): Boolean { if (accept) committed.add(text); return accept }
         override fun textBeforeCursor(): CharSequence? = before
         override fun panelVisible() = visible
@@ -87,7 +90,7 @@ class VoiceKeyboardSessionTest {
         repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "keyboard-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
         controller = main.own(StudioController(app, repo, { mic }, StudioSpeechProcessor { _, _ -> spoken() }, { route }, { true }))
         scope = CoroutineScope(dispatcher)
-        session = VoiceKeyboardSession(controller, host, scope, { now }, { owned = it })
+        session = VoiceKeyboardSession(controller, host, scope, { now }, { owned = it }, io = dispatcher)
         session.begin()
     }
 
@@ -522,6 +525,111 @@ class VoiceKeyboardSessionTest {
         assertTrue(host.committed.isEmpty())
     }
 
+    /** A take that ends in an error: the recording holds no speech. */
+    private fun TestScope.failedTake(i: EditorInfo = info()) {
+        focus(i)
+        holdTake()
+        mic.finish(CapturedAudio(ByteArray(32000))); settle()
+        assertEquals(PillKind.ERROR, session.ui.value.icon)
+    }
+
+    @Test fun `an error stays on screen after 2 and a half seconds and after ten, with the link to the app`() = runTest(dispatcher) {
+        failedTake()
+        val shown = session.ui.value.literal
+        advanceTimeBy(2_600); runCurrent()
+        assertEquals(PillKind.ERROR, session.ui.value.icon); assertEquals(shown, session.ui.value.literal)
+        advanceTimeBy(10_000); runCurrent()
+        assertEquals(PanelMode.RESULT, session.ui.value.mode); assertEquals(PillKind.ERROR, session.ui.value.icon)
+        assertEquals("studio", session.ui.value.openApp)
+    }
+
+    @Test fun `a route problem error also stays`() = runTest(dispatcher) {
+        val failing = StudioController(app, repo, { mic }, StudioSpeechProcessor { _, _ -> StudioText("x") }, { error("Choose your speech connection first") }, { true })
+        val s = VoiceKeyboardSession(failing, host, scope, { now }, { }, io = dispatcher)
+        s.begin(); s.onStartInput(info(), false); runCurrent()
+        now = 0; s.micDown(); runCurrent(); s.micUp()
+        advanceTimeBy(10_000); runCurrent()
+        assertEquals(PillKind.ERROR, s.ui.value.icon); assertEquals("studio", s.ui.value.openApp)
+        failing.close()
+    }
+
+    @Test fun `an error clears when the mic goes down`() = runTest(dispatcher) {
+        failedTake()
+        now = 2_000; session.micDown()
+        assertNotEquals(PillKind.ERROR, session.ui.value.icon)
+        assertNull(session.ui.value.openApp)
+    }
+
+    @Test fun `an error clears on mic down even when the take is not allowed to start`() = runTest(dispatcher) {
+        failedTake()
+        host.locked = true
+        session.micDown()
+        assertNotEquals(PillKind.ERROR, session.ui.value.icon)
+        assertEquals(1, mic.started) // only the failed take
+    }
+
+    @Test fun `an error clears when the mic is clicked and when a take starts`() = runTest(dispatcher) {
+        failedTake()
+        session.micClick(); runCurrent()
+        assertNotEquals(PillKind.ERROR, session.ui.value.icon)
+        assertEquals(StudioPhase.RECORDING, controller.state.value.phase)
+    }
+
+    @Test fun `an error clears on a key press`() = runTest(dispatcher) {
+        failedTake()
+        session.keyPressed()
+        assertNotEquals(PillKind.ERROR, session.ui.value.icon)
+        assertFalse(session.ui.value.audioKept)
+    }
+
+    @Test fun `an error clears when the panel is shown again`() = runTest(dispatcher) {
+        failedTake()
+        session.onPanelShown()
+        assertNotEquals(PillKind.ERROR, session.ui.value.icon)
+    }
+
+    @Test fun `an error clears for a new field but not for a restart in the same field`() = runTest(dispatcher) {
+        failedTake()
+        session.onStartInput(info(), true)
+        assertEquals(PillKind.ERROR, session.ui.value.icon)
+        session.onStartInput(info(field = 9), false)
+        assertNotEquals(PillKind.ERROR, session.ui.value.icon)
+    }
+
+    @Test fun `the kept line shows only when the host says the audio is kept`() = runTest(dispatcher) {
+        host.kept = true
+        failedTake()
+        runCurrent()
+        assertTrue(session.ui.value.audioKept)
+        assertEquals(listOf(controller.state.value.sessionId), host.keptAsked)
+        advanceTimeBy(10_000); runCurrent()
+        assertTrue(session.ui.value.audioKept)
+        session.keyPressed()
+        assertFalse(session.ui.value.audioKept)
+    }
+
+    @Test fun `no kept line when the recording is not there`() = runTest(dispatcher) {
+        host.kept = false
+        failedTake(); runCurrent()
+        assertFalse(session.ui.value.audioKept)
+        assertEquals(PillKind.ERROR, session.ui.value.icon)
+    }
+
+    @Test fun `an incognito take never shows the kept line and never asks the store`() = runTest(dispatcher) {
+        host.kept = true
+        failedTake(info(ime = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)); runCurrent()
+        assertFalse(session.ui.value.audioKept)
+        assertTrue(host.keptAsked.isEmpty())
+        assertEquals(PillKind.ERROR, session.ui.value.icon)
+    }
+
+    @Test fun `a late kept answer never lands on a newer notice`() = runTest(dispatcher) {
+        host.kept = true
+        failedTake()
+        session.keyPressed(); runCurrent()
+        assertFalse(session.ui.value.audioKept)
+    }
+
     @Test fun `the voice keyboard never touches the clipboard`() = runTest(dispatcher) {
         val clipboard = app.getSystemService(android.content.ClipboardManager::class.java)
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("x", "before"))
@@ -773,7 +881,7 @@ class VoiceKeyboardSessionTest {
         controller = main.own(StudioController(app, repo, { mic }, StudioSpeechProcessor { _, _ -> spoken() }, { route }, { true },
             languageRoute = { language, run -> route.copy(languages = setOf(language), pairLanguage = language, run = run ?: FlowRun()) }))
         scope.cancel(); scope = CoroutineScope(dispatcher)
-        session = VoiceKeyboardSession(controller, host, scope, { now }, { owned = it })
+        session = VoiceKeyboardSession(controller, host, scope, { now }, { owned = it }, io = dispatcher)
         session.begin()
         return session
     }

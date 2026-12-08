@@ -163,6 +163,8 @@ internal class PanelActions(
             },
         )
     }.orEmpty()
+    StatusId.ERROR_GENERIC -> stringResource(R.string.vk_error_generic)
+    StatusId.NOTHING_TO_INSERT -> stringResource(R.string.vk_nothing_to_insert)
     StatusId.LITERAL -> ui.literal
 }
 
@@ -224,6 +226,10 @@ private val PanelCorner = 28.dp
             verticalArrangement = Arrangement.spacedBy(if (landscape) 2.dp else 4.dp),
         ) {
             TopRow(ui, actions, preview, orb)
+            if (ui.audioKept) Text(
+                stringResource(R.string.notes_audio_kept), Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 8.dp).testTag("vk-audio-kept"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+            )
             ui.toggle?.let { toggle ->
                 LanguageToggle(toggle, missingLanguages, onPick = actions.setLanguage, onMarker = actions.openModels)
                 if (toggle.flipNotice) FlipNotice(toggle.shown)
