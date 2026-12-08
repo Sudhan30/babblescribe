@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -164,7 +165,7 @@ private enum class InsightEdit { GOAL, TYPING }
         verticalArrangement = Arrangement.spacedBy(Spacing.section),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
-            Text(stringResource(R.string.insx_headline), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(R.string.insx_headline), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
             recap?.takeIf { it.weekKey != dismissedWeek }?.let { card ->
                 RecapCard(
                     card,
