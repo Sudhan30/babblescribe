@@ -374,8 +374,10 @@ class StudioFlowControllerTest {
         controller.start();mic.done(captured);untilQueued(held,1)
         finishWriteAndShowReady(held)
         assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals("complete",local.get(id).status)
-        // Whatever enqueued the sync before READY is removed now, so a scheduled sync after this can only come from the job after READY.
+        // Whatever enqueued the sync before READY is cancelled now. Work that already finished is not cancelled, so remember every id that exists here:
+        // only a work item that is not in this set can have been enqueued by the job after READY.
         work.cancelUniqueWork(VoiceSyncWorker.WORK_NAME).result.get()
+        val before=work.getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().map {it.id}.toSet()
         assertTrue("no sync is scheduled before the job runs",work.getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().none {it.state==androidx.work.WorkInfo.State.ENQUEUED})
         val job=afterReadyJobs(controller).single()
         controller.close()
@@ -383,9 +385,9 @@ class StudioFlowControllerTest {
         assertTrue("the job after READY is still alive and queued after close",job.isActive && !job.isCancelled && held.size==1)
         held.runAll();runCurrent()
         assertTrue("the job ran to its end and was never cancelled",job.isCompleted && !job.isCancelled)
-        // Any state but CANCELLED: WorkManager runs on real executors here, so a met constraint could move the work on to RUNNING or SUCCEEDED, and
-        // the line above already showed no live work existed before the job ran.
-        assertTrue("the job's body ran: it scheduled the sync",work.getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().any {it.state!=androidx.work.WorkInfo.State.CANCELLED})
+        // A new work item, in any state but CANCELLED: WorkManager runs on real executors here, so a met constraint could move the work on to RUNNING or
+        // SUCCEEDED, and an item that finished before the cancel above is neither cancelled nor enqueued, so only an id not seen before counts.
+        assertTrue("the job's body ran: it scheduled the sync",work.getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().any {it.id !in before && it.state!=androidx.work.WorkInfo.State.CANCELLED})
         assertTrue("the audio buffer is wiped",buffer.all {it==0.toByte()})
     }
     @Test fun closingTheSessionRightAfterReadyStillEndsTheWorkAfterReadyForAPrivateTake()=runTest(dispatcher) {
