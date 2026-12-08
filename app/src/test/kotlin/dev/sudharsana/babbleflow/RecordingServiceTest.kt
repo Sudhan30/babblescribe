@@ -41,7 +41,7 @@ class RecordingServiceTest {
     }
     private val mic=Mic()
     @Before fun setup() {
-        // A take with saved audio schedules the voice sync worker.
+        // A take with saved audio schedules the voice sync worker. It is cancelled again in cleanup (see there).
         runCatching {androidx.work.WorkManager.initialize(app,androidx.work.Configuration.Builder().build())}
         app.appPrefs().edit().clear().putBoolean("use_local",false).commit()
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO,Manifest.permission.POST_NOTIFICATIONS)
@@ -52,6 +52,10 @@ class RecordingServiceTest {
         runtimeField.set(null,controller)
     }
     @After fun cleanup() {
+        // The voice sync worker has a network constraint, so WorkManager starts a constraint tracker on a background thread. Cancel the work and wait for it, so no
+        // tracker is left running when the Robolectric sandbox is torn down (it would fail whichever class runs next in the fork).
+        // androidx.work:work-testing (WorkManagerTestInitHelper) is not a dependency, and adding one needs its own PR.
+        runCatching {androidx.work.WorkManager.getInstance(app).cancelAllWork().result.get(10,java.util.concurrent.TimeUnit.SECONDS)}
         activity?.let {AppVisibility.visible(it,false)}
         overlay?.onDestroy();service?.onDestroy();controller.close();runtimeField.set(null,null)
     }
@@ -308,6 +312,11 @@ class RecordingServiceTest {
         controller.stop();idle()
         assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
         assertTrue(lockHeld());assertFalse(shadowOf(running).isStoppedBySelf)
+        // The notice the microphone promotion left must not go on saying Recording, with buttons that now do nothing.
+        val notice=shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).getNotification(42)
+        assertEquals(app.getString(R.string.recording_notify_title_transcribing),notice.extras.getString(android.app.Notification.EXTRA_TITLE))
+        assertTrue(notice.actions==null || notice.actions.isEmpty())
+        assertFalse(notice.extras.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER))
     }
     /** A take that is RECORDING from the microphone service (not a keyboard take), with the service created for it. */
     private fun recordingService(capture:Capture):RecordingService {

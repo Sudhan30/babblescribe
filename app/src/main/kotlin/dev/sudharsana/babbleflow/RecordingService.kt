@@ -143,7 +143,7 @@ class RecordingService:Service() {
     private lateinit var processingLock:ProcessingWakeLock
     /** Set once the service is ending, so a late notification update can never take the wake lock again after it was released. */
     private var closing=false
-    /** Set by the first promotion Android accepted. A later promotion that fails on this instance never ends it (see [showOrEnd]). */
+    /** Set by the first promotion Android accepted. A later promotion that fails on this instance while the take is processing never ends it (see [showOrEnd]). */
     private var promoted=false
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onCreate() {
@@ -171,7 +171,8 @@ class RecordingService:Service() {
     private fun action(name:String)=PendingIntent.getService(this,name.hashCode(),Intent(this,RecordingService::class.java).setAction(name),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     /** While recording the chronometer shows the time, so the body never carries a duration that would freeze at post time. Paused has no chronometer, so it keeps the time. */
     private fun recordingBody(state:StudioState)=if(state.paused)getString(R.string.recording_notify_paused_text,recordingTime(state.durationMs)) else getString(R.string.recording_notify_tap_open)
-    private fun show(state:StudioState,forcedType:Int?=null) {
+    /** The ongoing notice for [state]. A private or ephemeral take that is processing gets a fixed body and a secret lock screen visibility. */
+    private fun notice(state:StudioState):android.app.Notification {
         val recording=state.phase==StudioPhase.RECORDING
         val meeting=recording && state.source=="meeting"
         // Nothing about a private or ephemeral take that is processing may show on the lock screen.
@@ -187,10 +188,16 @@ class RecordingService:Service() {
             builder.addAction(0,getString(if(state.paused)R.string.recording_notify_action_resume else R.string.recording_notify_action_pause),action("pause"))
                 .addAction(0,getString(if(meeting)R.string.recording_notify_action_end else R.string.recording_notify_action_stop),action("stop"))
         }
+        return builder.build()
+    }
+    private fun show(state:StudioState,forcedType:Int?=null) {
+        val recording=state.phase==StudioPhase.RECORDING
+        val meeting=recording && state.source=="meeting"
         val type=forcedType ?: if(recording)ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         val promote=foregroundStarter
-        if(promote!=null)promote(this,notificationId,builder.build(),type)
-        else if(Build.VERSION.SDK_INT>=29)startForeground(notificationId,builder.build(),type) else startForeground(notificationId,builder.build())
+        val notice=notice(state)
+        if(promote!=null)promote(this,notificationId,notice,type)
+        else if(Build.VERSION.SDK_INT>=29)startForeground(notificationId,notice,type) else startForeground(notificationId,notice)
         promoted=true
         // Only after Android accepted the promotion: a refused start never holds the CPU awake.
         if(meeting && !closing)wakeLock.acquire()
@@ -212,6 +219,9 @@ class RecordingService:Service() {
         if(promoted && state.phase==StudioPhase.PROCESSING) {
             // The first promotion may have been the microphone one, so the lock may not be held yet: take it now, it is time capped and released with the take.
             if(!closing)processingLock.acquire()
+            // The notice of the first promotion may still say Recording (with buttons that now do nothing, and a visibility that is not secret for a private take):
+            // update it in place for this state. This only posts, it does not promote.
+            runCatching {getSystemService(NotificationManager::class.java).notify(notificationId,notice(state))}
             return true
         }
         refused(state,cause,inCreate)
@@ -249,7 +259,7 @@ class RecordingService:Service() {
     }
     /**
      * Android gave this service's time budget to someone else. What was captured is kept: a take being recorded is stopped (as [onDestroy] does), so the
-     * audio is saved and recoverable, never cancelled. After Stop only processing is left: cancel keeps saved audio, and a take whose audio is not saved is left to finish. The scope ends first so no
+     * audio is saved and recoverable, never cancelled. A take that is only processing is left alone, whatever its audio: Android only requires the service to stop. The scope ends first so no
      * late state update can promote the service again after the timeout. When the app is not on screen a short notice says what happened.
      */
     override fun onTimeout(startId:Int,fgsType:Int) {
