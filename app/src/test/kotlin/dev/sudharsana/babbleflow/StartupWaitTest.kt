@@ -3,6 +3,7 @@ package dev.sudharsana.babbleflow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import android.app.Application
 import android.content.Context
@@ -17,6 +18,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -29,12 +31,32 @@ import java.util.concurrent.atomic.AtomicBoolean
 class StartupWaitTest {
     private val app get() = RuntimeEnvironment.getApplication() as BabbleFlowApplication
 
-    /** Runs the wait on its own thread and returns it once it is parked (or has already returned), so the test can see whether it blocks. */
-    private fun startWaiter(on: BabbleFlowApplication): Thread {
-        val waiter = Thread { awaitStartupStamp(on) }.apply { isDaemon = true; start() }
-        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MILLIS)
-        while (waiter.state != Thread.State.TIMED_WAITING && waiter.state != Thread.State.TERMINATED && System.nanoTime() < deadline) Thread.yield()
-        return waiter
+    /**
+     * Runs the wait on its own thread and returns what it reported, in order, on [events]: `reached` when the wait is about to block on [target] (a thread, or
+     * [UsageLogSink] for the drain of the usage log thread), `returned` when the wait is over. Nothing here looks at a thread state or waits for a
+     * delay: the wait itself says where it is. A wait that never gets to [target] (it joins only some threads) returns first, and [expectBlockedOn] fails.
+     */
+    private class Waiter(val thread: Thread, val events: LinkedBlockingQueue<String>)
+
+    private fun startWaiter(on: BabbleFlowApplication, target: Any): Waiter {
+        val events = LinkedBlockingQueue<String>()
+        val thread = Thread {
+            try { awaitStartupStamp(on) { if (it === target) events.add("reached") } } finally { events.add("returned") }
+        }.apply { isDaemon = true; start() }
+        return Waiter(thread, events)
+    }
+
+    /** Waits for the signal that the wait reached the held [target]; then, with the hold still on, the wait must not have returned. */
+    private fun expectBlockedOn(waiter: Waiter, what: String) {
+        assertEquals("the wait must get to $what and block there, but it returned first", "reached", waiter.events.poll(WAIT_MILLIS, TimeUnit.MILLISECONDS))
+        assertNull("the wait returned while $what was still held", waiter.events.peek())
+        assertTrue(waiter.thread.isAlive)
+    }
+
+    private fun expectReturnedAfterRelease(waiter: Waiter, what: String) {
+        assertEquals("the wait must return once $what is released", "returned", waiter.events.poll(WAIT_MILLIS, TimeUnit.MILLISECONDS))
+        waiter.thread.join(WAIT_MILLIS)
+        assertFalse("the wait returned", waiter.thread.isAlive)
     }
 
     @Test fun `the wait covers a startup thread that is not the stamp thread`() {
@@ -45,12 +67,11 @@ class StartupWaitTest {
         val late = Thread { release.await(WAIT_MILLIS, TimeUnit.MILLISECONDS); finished.set(true) }.apply { isDaemon = true }
         BabbleFlowApplication.startupThreads.add(late); late.start()
         try {
-            val waiter = startWaiter(a)
-            assertTrue("the wait must still be waiting for the extra startup thread", waiter.isAlive)
+            val waiter = startWaiter(a, late)
+            expectBlockedOn(waiter, "the extra startup thread")
             assertFalse(finished.get())
             release.countDown()
-            waiter.join(WAIT_MILLIS)
-            assertFalse("the wait returned", waiter.isAlive)
+            expectReturnedAfterRelease(waiter, "the extra startup thread")
             assertTrue("the extra thread had finished when the wait returned", finished.get())
         } finally { release.countDown() }
     }
@@ -63,12 +84,11 @@ class StartupWaitTest {
         val sink = UsageLogSink(UsageLog(UsageDatabase(a, "w-${UUID.randomUUID()}.db")), setLastPruned = { release.await(WAIT_MILLIS, TimeUnit.MILLISECONDS); written.set(true) })
         sink.pruneNow() // on the shared usage-log thread: the retention run, then the mark write, which holds there until released
         try {
-            val waiter = startWaiter(a)
-            assertTrue("the wait must still be waiting for the usage log thread", waiter.isAlive)
+            val waiter = startWaiter(a, UsageLogSink)
+            expectBlockedOn(waiter, "the usage log thread")
             assertFalse(written.get())
             release.countDown()
-            waiter.join(WAIT_MILLIS)
-            assertFalse("the wait returned", waiter.isAlive)
+            expectReturnedAfterRelease(waiter, "the usage log thread")
             assertTrue("the queued write had finished when the wait returned", written.get())
         } finally { release.countDown() }
     }
@@ -89,14 +109,14 @@ class StartupWaitTest {
         awaitStartupStamp(app)
         val release = CountDownLatch(1)
         val earlier = startAnother(release) // its warm thread stays open, as an earlier test's late thread would
+        val held = earlier.nativeWarmThread!!
         try {
-            val waiter = startWaiter(app) // the wait of the application this test runs on, not of the earlier one
-            assertTrue("the wait must still be waiting for the earlier application's thread", waiter.isAlive)
-            assertTrue(earlier.nativeWarmThread!!.isAlive)
+            val waiter = startWaiter(app, held) // the wait of the application this test runs on, not of the earlier one
+            expectBlockedOn(waiter, "the earlier application's thread")
+            assertTrue(held.isAlive)
             release.countDown()
-            waiter.join(WAIT_MILLIS)
-            assertFalse("the wait returned", waiter.isAlive)
-            assertFalse("the earlier thread had ended when the wait returned", earlier.nativeWarmThread!!.isAlive)
+            expectReturnedAfterRelease(waiter, "the earlier application's thread")
+            assertFalse("the earlier thread had ended when the wait returned", held.isAlive)
         } finally { release.countDown() }
     }
 
