@@ -353,9 +353,9 @@ class StudioAudioWriterTest {
     }
 
     /** Starts a take with [takeId] on an instance a test already made, as the app does when it reuses one. Every outcome lands in [outcomes]. */
-    private fun startAgain(audio: AndroidStudioAudio, takeId: String, mic: Mic, outcomes: LinkedBlockingQueue<Any>) {
+    private fun startAgain(audio: AndroidStudioAudio, takeId: String, mic: Mic, outcomes: LinkedBlockingQueue<Any>, save: Boolean = true) {
         ShadowAudioRecord.setSourceProvider { opened -> recorders.add(opened); mic }
-        audio.configure(takeId, true)
+        audio.configure(takeId, save)
         audio.start({ _, _ -> }, { outcomes.add(it) }, { outcomes.add(it) })
     }
 
@@ -469,6 +469,38 @@ class StudioAudioWriterTest {
         assertFalse(File(store.root, id).exists())
         assertEquals("saved", store.get("take-writer-test-second").status)
         assertTrue(secondOutcomes.isEmpty())
+        assertFalse(RecordingLease.held())
+    }
+
+    @Test fun `a cancel of the old take is not undone by the next take on the same instance, which does not keep its audio in the library`() {
+        // A take that is not kept uses a store of its own, so starting it does not wait for the old take's held write: it can start, and set its
+        // own state, before the old take has even noticed the cancel. The old take must still end deleted, and the new one must still save whole.
+        val first = LinkedBlockingQueue<Any>()
+        val secondOutcomes = LinkedBlockingQueue<Any>()
+        cipher.holdPart = "audio-0"
+        val (audio, mic) = record(3 * segmentBytes, first)
+        assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        assertTrue("the first take's write is in progress", cipher.entered.await(30, TimeUnit.SECONDS))
+        cipher.holdPart = null
+        audio.stop()
+        awaitWaitingForWriter()
+        audio.cancel()
+        val secondMic = Mic(4_096)
+        startAgain(audio, "take-writer-test-second", secondMic, secondOutcomes, save = false)
+        assertTrue("the first take's write is still held when the second one is recording", cipher.release.count == 1L)
+        assertTrue(RecordingLease.held())
+        assertTrue(secondMic.exhausted.await(30, TimeUnit.SECONDS))
+        cipher.release.countDown()
+        audio.stop()
+        val done = secondOutcomes.poll(60, TimeUnit.SECONDS)
+        assertTrue("the second take saved, got $done", done is CapturedAudio)
+        val kept = done as CapturedAudio
+        assertEquals("saved", kept.recording!!.status)
+        assertTrue("the second take is whole", secondMic.sent.toByteArray().contentEquals(ByteArrayOutputStream().also { out -> kept.store!!.pcm(kept.recording).forEach { out.write(it) } }.toByteArray()))
+        assertTrue(noCaptureThreads())
+        assertNull("the first take, cancelled, reports nothing", first.poll(300, TimeUnit.MILLISECONDS))
+        assertTrue("the first take is deleted: ${store.ids()}", store.ids().isEmpty())
+        kept.dispose()
         assertFalse(RecordingLease.held())
     }
 
