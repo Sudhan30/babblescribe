@@ -172,7 +172,7 @@ class SetupPolishStepTest {
         show(offer)
         compose.onNodeWithText("Step 3 of 6 · Polishing and writing").assertIsDisplayed()
         compose.onNodeWithText("Polishing").assertIsDisplayed()
-        compose.onNodeWithText("Light (recommended)").assertIsDisplayed()
+        compose.onNodeWithText("Light polish (recommended)").assertIsDisplayed()
         compose.onNodeWithTag("setup-phone-model").assertIsDisplayed()
         compose.onNodeWithTag("setup-phone-download").assertIsDisplayed()
         compose.onNodeWithText("Gemma 4 E2B · Fastest · ${sizeText(c, e2b.bytes)} · Recommended").assertIsDisplayed()
@@ -197,18 +197,25 @@ class SetupPolishStepTest {
         compose.onNodeWithTag("setup-phone-unavailable").assertIsDisplayed()
         compose.onNodeWithTag("setup-phone-model").assertDoesNotExist()
         compose.onNodeWithTag("setup-phone-download").assertDoesNotExist()
-        compose.onNodeWithText("Light (recommended)").assertIsDisplayed()
+        compose.onNodeWithText("Light polish (recommended)").assertIsDisplayed()
     }
 
-    @Test fun `polished says the phone polishes as light, and a connection name shows`() {
+    @Test fun `polished says the phone uses Light polish, and a connection name shows`() {
         show(offer, SetupStyle.POLISHED, "Writing uses Home server")
-        compose.onNodeWithText("On this phone, ${e2b.displayName} polishes as Light.").assertIsDisplayed()
+        compose.onNodeWithText("On this phone, ${e2b.displayName} uses Light polish.").assertIsDisplayed()
         compose.onNodeWithText("Writing uses Home server").assertIsDisplayed()
     }
 
     @Test fun `polished shows no Light note for a model that passed Polished`() {
         show(SetupPhoneBlock.Model(SetupPhoneRow(e4b, true, SetupDownload.Offer, true)), SetupStyle.POLISHED)
-        compose.onNodeWithText("On this phone, ${e4b.displayName} polishes as Light.").assertDoesNotExist()
+        compose.onNodeWithText("On this phone, ${e4b.displayName} uses Light polish.").assertDoesNotExist()
+    }
+
+    @Test fun `the first run names the styles with the shared strings`() {
+        assertEquals(c.getString(R.string.l10n_fin_c_style_light), c.getString(SetupStyle.LIGHT.labelRes))
+        assertEquals(c.getString(R.string.l10n_fin_c_style_polished), c.getString(SetupStyle.POLISHED.labelRes))
+        assertEquals("Light polish", c.getString(SetupStyle.LIGHT.labelRes))
+        assertEquals("Polished", c.getString(SetupStyle.POLISHED.labelRes))
     }
 
     @Test fun `a running download shows progress and Continue stays available`() {

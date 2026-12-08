@@ -1908,11 +1908,9 @@
     <string name="l10n_su_p_style">Estilo</string>
     <string name="l10n_su_p_recommended_paren">\u0020(recomendado)</string>
     <string name="l10n_su_p_style_off">Desativado</string>
-    <string name="l10n_su_p_style_light">Leve</string>
     <string name="l10n_su_p_style_light_d">vícios de fala, pontuação, maiúsculas</string>
-    <string name="l10n_su_p_style_polished">Refinado</string>
     <string name="l10n_su_p_style_polished_d">também corrige a gramática e suaviza as frases</string>
-    <string name="l10n_su_p_phone_light">Neste celular, o %1$s refina como Leve.</string>
+    <string name="l10n_su_p_phone_light">Neste celular, o %1$s usa o polimento leve.</string>
     <string name="l10n_su_p_polish_phone">Aprimorar neste celular</string>
     <string name="l10n_su_p_writing_tools">Ferramentas de escrita</string>
     <string name="l10n_su_p_keep_going">Você pode continuar. O download segue em segundo plano.</string>
@@ -2244,10 +2242,6 @@
     <string name="l10n_fin_c_speed_balanced">Equilibrado</string>
     <string name="l10n_fin_c_speed_slow">Lento</string>
     <string name="l10n_fin_c_speed_slowest">Mais lento</string>
-    <string name="l10n_fin_c_pstyle_fillers">Só vícios de fala</string>
-    <string name="l10n_fin_c_pstyle_light">Leve</string>
-    <string name="l10n_fin_c_pstyle_polished">Polido</string>
-    <string name="l10n_fin_c_pstyle_custom">Personalizado</string>
     <string name="l10n_fin_c_style_fillers">Remover só os vícios de fala</string>
     <string name="l10n_fin_c_style_light">Polimento leve</string>
     <string name="l10n_fin_c_style_custom">Personalizado</string>
