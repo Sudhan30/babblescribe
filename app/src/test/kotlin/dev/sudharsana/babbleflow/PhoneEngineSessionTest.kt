@@ -133,7 +133,9 @@ class PhoneEngineSessionTest {
             val waiting = async(Dispatchers.Unconfined) { PhoneEngine.Session.awaitClosedModels(60_000) }
             assertFalse("still waiting while the model loads", waiting.isCompleted)
             val cancelled = async(Dispatchers.Unconfined) { PhoneEngine.Session.awaitClosedModels(60_000) }
-            cancelled.cancel(); assertTrue("a cancelled wait ends at once", cancelled.isCancelled)
+            // isCancelled turns true the moment cancel() is asked for, so it proves nothing: the wait must actually have finished while the load is still parked.
+            cancelled.cancel(); withTimeout(WAIT_MILLIS) { cancelled.join() }
+            assertTrue("a cancelled wait ends at once", cancelled.isCompleted)
             assertEquals("the model was not freed by a cancelled wait", 0, slow.freed.get())
             slow.release.countDown()
             withTimeout(WAIT_MILLIS) { waiting.await() }
