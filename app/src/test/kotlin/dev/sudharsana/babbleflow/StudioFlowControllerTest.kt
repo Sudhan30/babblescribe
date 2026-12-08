@@ -165,6 +165,17 @@ class StudioFlowControllerTest {
         assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals("process() asks once more, which is harmless",2,asked)
         controller.close()
     }
+    @Test fun aStopTheServiceMakesItselfDoesNotAskForTheServiceAgain()=runTest(dispatcher) {
+        val mic=Mic();var asked=0;val r=route(FakeEngine {SpeechOutcome.Text("part",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},processingStarted={asked++}))
+        controller.start(source="keyboard");runCurrent()
+        controller.stop(measured=false)
+        assertEquals("a service that is ending must not be started by its own stop",0,asked)
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        mic.done(take(1));runCurrent();settle(controller)
+        assertEquals("process() still asks once the audio is finished",1,asked)
+        controller.close()
+    }
     /** A language pair take: a route that is captured again at the end of the recording, held so the test can look between Stop and process(). */
     private fun pairController(mic:Mic,asked:()->Unit,languageRoute:(String,FlowRun?)->StudioRoute):StudioController {
         BilingualFlags.feature=true

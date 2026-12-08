@@ -82,7 +82,8 @@ object RecordingRuntime {
                     // Fallback B for the voice keyboard: no microphone foreground service, because Android may refuse one
                     // started from an input method (device gate G1). Recording is only safe while the keyboard panel is
                     // showing, so the session stops it on hide, screen off and destroy. Every take that enters PROCESSING (at Stop, Retry,
-                    // a recovered recording, polishing again) asks for the data sync service and its wake lock through processingStarted, and asks again when it reaches speech to text.
+                    // a recovered recording, polishing again) asks for the data sync service and its wake lock through processingStarted. Stop, the language pair take and the
+                    // frozen language Retry ask as soon as the phase changes and again in process(); Retry, a recovered recording and polishing again ask once.
                     if(meeting!=null) {
                         // A meeting starts the service only after the microphone is open: a start that fails (no storage, microphone busy) then never
                         // creates a service that would have to be promoted as something else. A refused service start keeps the audio (startRefused).
@@ -110,12 +111,15 @@ object RecordingRuntime {
  */
 internal class ProcessingWakeLock(private val context:Context) {
     private var lock:android.os.PowerManager.WakeLock?=null
+    /** Never throws: a lock that cannot be taken (no WAKE_LOCK permission, say) must not be mistaken for a refused service start. */
     @Synchronized fun acquire() {
         if(lock!=null)return
-        val manager=context.getSystemService(android.os.PowerManager::class.java) ?: return
-        lock=manager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"babblescribe:processing").apply {
-            setReferenceCounted(false)
-            acquire(TIMEOUT_MS)
+        runCatching {
+            val manager=context.getSystemService(android.os.PowerManager::class.java) ?: return@runCatching
+            lock=manager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"babblescribe:processing").apply {
+                setReferenceCounted(false)
+                acquire(TIMEOUT_MS)
+            }
         }
     }
     @Synchronized fun release() {
@@ -206,7 +210,13 @@ class RecordingService:Service() {
         if(state.phase==StudioPhase.RECORDING) {
             // At the first promotion nothing is saved yet, so the take ends in ERROR and the mic is released. In the middle of a
             // take (Pause or Resume) stop it normally, so the parts saved so far stay recoverable in Recordings.
-            if(inCreate)controller.startRefused(ForegroundStartRefused(cause)) else controller.stop(measured=false)
+            if(inCreate)controller.startRefused(ForegroundStartRefused(cause))
+            else {
+                // The service ends before the take is handed on. Handing it on can start the service again (processing asks for it), and a start that
+                // reached this instance after its foreground notice was removed would owe a startForeground it can no longer make, which Android punishes
+                // by crashing the app. A fresh service is made for the new start instead.
+                stopSelf();controller.stop(measured=false)
+            }
         }
         stopSelf()
     }
@@ -225,6 +235,8 @@ class RecordingService:Service() {
      */
     override fun onTimeout(startId:Int,fgsType:Int) {
         closing=true;wakeLock.release();processingLock.release();scope.cancel()
+        // The service ends before the take is handed on, for the reason given in [refused]: stopping the take can ask for the service again.
+        stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
         val state=controller.state.value
         val mine=state.sessionId==originalSessionId
         val recording=state.phase==StudioPhase.RECORDING && mine
@@ -233,7 +245,6 @@ class RecordingService:Service() {
         // ephemeral keyboard take) or audio not finished yet would be lost, so that take carries on without the service, as a keyboard take did before.
         if(recording)controller.stop(measured=false) else if(mine && (state.phase!=StudioPhase.PROCESSING || controller.audioIsSaved()))controller.cancel()
         if(recording && !AppVisibility.isVisible)postResultNotification(this,controller.state.value,getString(R.string.recording_timeout_title),getString(R.string.recording_timeout_text))
-        stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
     }
     override fun onDestroy() {closing=true;wakeLock.release();processingLock.release();if(controller.state.value.phase==StudioPhase.RECORDING && controller.state.value.sessionId==originalSessionId)controller.stop(measured=false);scope.cancel();super.onDestroy()}
 }

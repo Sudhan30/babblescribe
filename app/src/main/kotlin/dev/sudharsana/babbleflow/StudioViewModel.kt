@@ -371,8 +371,9 @@ class StudioController(
         // The Stop mark. A private take is not measured at all.
         timing=if(measured && route?.privateTake==false)TakeTimings(stopAt=now()) else null
         mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,message=context.getString(R.string.l10n_fin_a_turning))}
-        // The moment Stop enters PROCESSING, before the audio is finished: a keyboard take has no microphone service and may be stopped by screen off. A repeat ask from process() is harmless, and covers a service that was ending just now.
-        runCatching(processingStarted)
+        // The moment the user's Stop enters PROCESSING, before the audio is finished: a keyboard take has no microphone service and may be stopped by screen off. A repeat ask from process() is harmless.
+        // A stop the service made itself (measured=false: refused, timed out, destroyed) never asks here, as that service is ending; process() asks once the audio is finished.
+        if(measured)runCatching(processingStarted)
         source?.stop()
     }
     /** [rerun] is set only for the first pass of Transcribe again: it keeps the note's current text, then starts a fresh pass of parts. */
