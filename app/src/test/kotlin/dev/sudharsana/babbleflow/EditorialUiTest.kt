@@ -70,11 +70,12 @@ class EditorialUiTest {
         compose.onNodeWithText("Search your notes").assertExists()
     }
 
+    private val modelsIntro = "Models that live on your phone: speech, speaker labels and polishing. No account, API key or server needed."
+
     @Test fun modelsBackReturnsToSettings() {
         // An outside "models" (a download notification, the floating mic Models button) opens Models itself with Settings under
         // it. Back goes up to the Settings board, a screen the person knows, then to Home; it never exits the app or skips to Speech.
         compose.setContent { BabbleFlowApp(compose.activity, "models") }
-        val modelsIntro = "Models that live on your phone: speech, speaker labels and polishing. No account, API key or server needed."
         compose.onNodeWithText(modelsIntro).assertIsDisplayed()
         compose.onNodeWithContentDescription("Back to speech").assertDoesNotExist()
         compose.onNodeWithContentDescription("Back to settings").performClick()
@@ -87,6 +88,7 @@ class EditorialUiTest {
 
     @Test fun systemBackFromAnOutsideModelsWalksSettingsThenHome() {
         compose.setContent { BabbleFlowApp(compose.activity, "models") }
+        compose.onNodeWithText(modelsIntro).assertIsDisplayed()
         systemBack()
         compose.onNodeWithText("FROM VOICE TO WORDS").assertIsDisplayed()
         systemBack()
@@ -101,11 +103,11 @@ class EditorialUiTest {
         compose.onAllNodesWithText("Settings", useUnmergedTree = true).onLast().performClick()
         compose.onNodeWithText("Speech").performClick()
         compose.onNodeWithText("Models on this phone").performScrollTo().performClick()
-        compose.onNodeWithText("Models that live on your phone: speech, speaker labels and polishing. No account, API key or server needed.").assertIsDisplayed()
+        compose.onNodeWithText(modelsIntro).assertIsDisplayed()
         compose.onNodeWithContentDescription("Back to speech").performClick()
         compose.onNodeWithContentDescription("Back to settings").performClick()
         compose.onNodeWithText("FROM VOICE TO WORDS").assertIsDisplayed()
-        compose.onNodeWithText("Models that live on your phone: speech, speaker labels and polishing. No account, API key or server needed.").assertDoesNotExist()
+        compose.onNodeWithText(modelsIntro).assertDoesNotExist()
     }
 
     @Test fun systemBackFromSpeechModelsLandsOnSettings() {
