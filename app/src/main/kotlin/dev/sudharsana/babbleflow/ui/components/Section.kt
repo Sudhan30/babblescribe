@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.drawWithContent
@@ -71,18 +72,28 @@ internal enum class GroupStyle { Quiet, Primary }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         // A blank label draws no heading row: a page whose title already names the group does not repeat it.
         val hasHeader = label.isNotBlank() || tone != SectionTone.NEUTRAL || icon != null || action != null
-        if (hasHeader) Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (tone != SectionTone.NEUTRAL || icon != null) {
-                ToneBadge(tone, icon, Modifier.testTag("section-badge").padding(end = Spacing.s8))
+        // At large text a heading and its action no longer fit side by side on a narrow phone: the action drops under the heading instead of squeezing it.
+        val stacked = action != null && label.isNotBlank() && LocalDensity.current.fontScale > 1.3f
+        if (hasHeader) {
+            val heading: @Composable RowScope.() -> Unit = {
+                if (tone != SectionTone.NEUTRAL || icon != null) {
+                    ToneBadge(tone, icon, Modifier.testTag("section-badge").padding(end = Spacing.s8))
+                }
+                if (label.isNotBlank()) {
+                    Text(
+                        label.uppercase(LocalConfiguration.current.locales[0]), Modifier.weight(1f).semantics { heading() },
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = CapsTracking),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            if (label.isNotBlank()) {
-                Text(
-                    label.uppercase(LocalConfiguration.current.locales[0]), Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = CapsTracking),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (stacked) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, content = heading)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { action?.invoke(this) }
+            } else Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                heading()
+                action?.invoke(this)
             }
-            action?.invoke(this)
         }
         if (style == GroupStyle.Quiet) {
             content()
