@@ -103,6 +103,9 @@ class StudioAudioWriterTest {
     /** Everything a test started, so a failing test cannot leave the microphone, a thread or a held write behind for the next one. */
     private val started = java.util.concurrent.CopyOnWriteArrayList<AndroidStudioAudio>()
     private val writers = java.util.concurrent.CopyOnWriteArrayList<SegmentWriter>()
+    private val recorders = java.util.concurrent.CopyOnWriteArrayList<android.media.AudioRecord>()
+    /** True once the app released this recorder: the hardware is free for another app. */
+    private fun released(r: android.media.AudioRecord) = r.state == android.media.AudioRecord.STATE_UNINITIALIZED
 
     @After fun tearDown() {
         // Let any write the cipher is holding go, then end every take and writer the test made, and wait for their threads, before the shared
@@ -157,7 +160,8 @@ class StudioAudioWriterTest {
 
     /** Starts a take on a [Mic] with [total] bytes. Every outcome lands in [outcomes]: a [CapturedAudio] or an error string. */
     private fun record(total: Int, outcomes: LinkedBlockingQueue<Any>, mic: Mic = Mic(total)): Pair<AndroidStudioAudio, Mic> {
-        ShadowAudioRecord.setSource(mic)
+        // The provider sees every AudioRecord the app really opens, so a test can ask whether the microphone was handed back.
+        ShadowAudioRecord.setSourceProvider { opened -> recorders.add(opened); mic }
         val audio = AndroidStudioAudio(app).apply { configure(id, true) }
         started.add(audio)
         audio.start({ _, _ -> }, { outcomes.add(it) }, { outcomes.add(it) })
@@ -361,6 +365,7 @@ class StudioAudioWriterTest {
         awaitWaitingForWriter()
         assertTrue("the lease is held while the old take's write is in progress", RecordingLease.held())
         assertTrue("the write is still held", cipher.release.count == 1L)
+        assertTrue("the microphone is already released although the write is still going", recorders.isNotEmpty() && recorders.all { released(it) })
         cipher.release.countDown()
         awaitLeaseFree()
         val leftBehind = store.ids()
@@ -394,6 +399,8 @@ class StudioAudioWriterTest {
         audio.stop()
         awaitWaitingForWriter()
         assertTrue("the lease is held while the take's writes go on", RecordingLease.held())
+        // The hardware is free for a call or an assistant while the disk catches up: only the lease waits for the writer.
+        assertTrue("the microphone is released while a write is still in progress (${recorders.map { it.state }})", recorders.isNotEmpty() && recorders.all { released(it) })
         assertNull("nothing is reported before the writes are done", outcomes.poll(200, TimeUnit.MILLISECONDS))
         cipher.release.countDown()
         val done = outcomes.poll(60, TimeUnit.SECONDS) as CapturedAudio
@@ -401,6 +408,34 @@ class StudioAudioWriterTest {
         assertTrue(mic.sent.toByteArray().contentEquals(storedPcm(done)))
         assertTrue(noCaptureThreads())
         assertFalse("the lease is free once the take is reported", RecordingLease.held())
+    }
+
+    @Test fun `a take started from the callback of the one before is never released by the old capture thread`() {
+        // RecordingRuntime and the personal voice screen reuse one AndroidStudioAudio, so both takes share one owner id: the old thread's last
+        // lease release must not free the lease the new take holds.
+        val outcomes = LinkedBlockingQueue<Any>()
+        val firstThread = LinkedBlockingQueue<Thread>()
+        val startFailure = LinkedBlockingQueue<Throwable>()
+        val mic = Mic(4_096)
+        ShadowAudioRecord.setSourceProvider { opened -> recorders.add(opened); mic }
+        val audio = AndroidStudioAudio(app).apply { configure(id, true) }
+        started.add(audio)
+        audio.start({ _, _ -> }, { done ->
+            outcomes.add(done)
+            firstThread.add(Thread.currentThread())
+            // Synchronously, inside the callback: the lease was given back just before it, so this take gets it.
+            try { audio.configure("take-writer-test-second", true); audio.start({ _, _ -> }, { outcomes.add(it) }, { outcomes.add(it) }) } catch (t: Throwable) { startFailure.add(t) }
+        }, { outcomes.add(it) })
+        assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        audio.stop()
+        val old = firstThread.poll(60, TimeUnit.SECONDS)
+        assertTrue("the first take completed", old != null)
+        assertTrue("the second take started from the callback: ${startFailure.peek()}", startFailure.isEmpty())
+        old!!.join(15_000)
+        assertFalse("the first capture thread has ended", old.isAlive)
+        assertTrue("the second take still holds the microphone lease", RecordingLease.held())
+        assertTrue("the second take is still recording", threads("babblescribe-microphone").isNotEmpty())
+        audio.cancel()   // ends the second take; the teardown checks that the lease is free after it
     }
 
     @Test fun `an error while writing is reported like a failed write and nothing that was read is lost`() {
