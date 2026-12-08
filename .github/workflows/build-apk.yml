@@ -7,16 +7,31 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# Runs on GitHub hosted runners. Android work is split into parallel jobs (test-oss, test-play, lint-assemble, release-gates) that fan in to the `android` check. A newer push to the same branch or PR supersedes the older run.
+# Runs on GitHub hosted runners. Android work is split into parallel jobs (test-oss, test-play, lint-assemble, release-gates) that fan in to the `android` check.
+# A newer push to the same pull request or branch supersedes the older run. Runs on main and on tags are never cancelled and never replaced while queued:
+# their group includes the run id, so every main commit gets its own result.
+# Caches: the four Android jobs restore the Gradle and Robolectric caches on every run, but only a push to main saves them. A pull request, including one
+# from a fork, never writes a cache that main can read. The workflow has no secrets and its token is read only.
+# TRUST BOUNDARY: the push to main condition on each save step is what keeps the cache safe. Never extend saving to pull_request, pull_request_target,
+# workflow_run, issue_comment or workflow_dispatch. If release signing or publishing ever moves into CI, build those artifacts from a fresh home with no
+# cache restore on tag runs, or re-check the wrapper distribution and Robolectric jars (for example against a sha256 list) before use.
+# The ./gradlew --stop before each save is safe only on these ephemeral GitHub hosted runners (one job, one machine). Remove it if a job ever runs on a shared
+# or self hosted runner, where it would kill other jobs' daemons (the repo forbids --stop everywhere else, see AGENTS.md).
+# The four Android jobs restore a warm cache with a per job prefix fallback, except release-gates, which has no fallback so it stays the cold dependency check.
+# The Gradle build cache is off (no org.gradle.caching), so ~/.gradle/caches holds no task outputs, but it does hold compiled build scripts and dependency transforms produced on main. actions/cache cannot exclude files inside a cached directory.
+# Bump the v1 in the cache keys to force a fresh cache, and also when the set of Android SDK levels the tests ask Robolectric for changes (per test @Config sdk values are not part of the key).
+# Failure artifacts hold test and lint reports only; the workflow has no secrets to leak.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 jobs:
   brand:
     timeout-minutes: 2
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: scripts/check-brand.sh
       - run: python3 -I -m py_compile scripts/*.py
       - run: python3 -I -m unittest discover -s scripts/tests
@@ -29,40 +44,167 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
+      - name: Restore the Gradle and Robolectric caches
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: gradle-v1-${{ runner.os }}-test-oss-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts', 'app/src/test/resources/robolectric.properties') }}
+          restore-keys: |
+            gradle-v1-${{ runner.os }}-test-oss-
       - run: ./gradlew :app:testOssDebugUnitTest --console=plain
+      # TRUST BOUNDARY: saving only on a push to main keeps the cache safe. Never widen it (see the header comment).
+      - name: Stop the Gradle daemon before saving
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        run: ./gradlew --stop
+      - name: Save the caches (push to main only)
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Upload test and lint reports (failure only)
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-test-oss
+          path: |
+            app/build/reports/tests/**
+            app/build/test-results/**
+            app/build/reports/lint-results-*
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
   test-play:
     timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
+      - name: Restore the Gradle and Robolectric caches
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: gradle-v1-${{ runner.os }}-test-play-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts', 'app/src/test/resources/robolectric.properties') }}
+          restore-keys: |
+            gradle-v1-${{ runner.os }}-test-play-
       - run: ./gradlew :app:testPlayDebugUnitTest --console=plain
+      # TRUST BOUNDARY: saving only on a push to main keeps the cache safe. Never widen it (see the header comment).
+      - name: Stop the Gradle daemon before saving
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        run: ./gradlew --stop
+      - name: Save the caches (push to main only)
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Upload test and lint reports (failure only)
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-test-play
+          path: |
+            app/build/reports/tests/**
+            app/build/test-results/**
+            app/build/reports/lint-results-*
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
   lint-assemble:
     timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
+      - name: Restore the Gradle and Robolectric caches
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: gradle-v1-${{ runner.os }}-lint-assemble-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts', 'app/src/test/resources/robolectric.properties') }}
+          restore-keys: |
+            gradle-v1-${{ runner.os }}-lint-assemble-
       - run: ./gradlew :app:assembleOssDebug :app:assemblePlayDebug :app:lintOssDebug :app:lintPlayDebug --console=plain
+      # TRUST BOUNDARY: saving only on a push to main keeps the cache safe. Never widen it (see the header comment).
+      - name: Stop the Gradle daemon before saving
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        run: ./gradlew --stop
+      - name: Save the caches (push to main only)
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Upload test and lint reports (failure only)
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-lint-assemble
+          path: |
+            app/build/reports/tests/**
+            app/build/test-results/**
+            app/build/reports/lint-results-*
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
   release-gates:
     timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
+      - name: Restore the Gradle and Robolectric caches
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          # No restore-keys on purpose: a change to the wrapper, gradle/verification-metadata.xml or a *.gradle.kts file misses the exact key, so this job
+          # resolves every dependency from a fresh home and checks every .pom checksum (a warm cache hides missing ones, see AGENTS.md invariant 9).
+          key: gradle-v1-${{ runner.os }}-release-gates-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts', 'app/src/test/resources/robolectric.properties') }}
       - name: Pin the release manifests
         run: |
           ./gradlew :app:processPlayReleaseMainManifest :app:processOssReleaseMainManifest :app:assemblePlayRelease :app:assembleOssRelease -PallowUnsignedRelease --console=plain
@@ -86,6 +228,31 @@ jobs:
           ./gradlew :app:printFlavorClasspaths -q --console=plain | python3 -I scripts/check_flavor_classpath.py
       - name: Resolve the bundletool classpath
         run: ./gradlew :app:printBundletoolClasspath -q --console=plain
+      # TRUST BOUNDARY: saving only on a push to main keeps the cache safe. Never widen it (see the header comment).
+      - name: Stop the Gradle daemon before saving
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        run: ./gradlew --stop
+      - name: Save the caches (push to main only)
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Upload test and lint reports (failure only)
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-release-gates
+          path: |
+            app/build/reports/tests/**
+            app/build/test-results/**
+            app/build/reports/lint-results-*
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
   # Single stable check name for the whole Android gate: the merge script greps `gh pr checks` for `android` and `brand`.
   android:
     needs: [test-oss, test-play, lint-assemble, release-gates]
