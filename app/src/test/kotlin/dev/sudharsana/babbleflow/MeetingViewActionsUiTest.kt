@@ -36,7 +36,7 @@ class MeetingViewActionsUiTest {
         MeetingRuntime.createForTest(app, AesHistoryCipher { key })
         VoiceRecordingStore.createForTest(java.io.File(app.noBackupFilesDir, "mva-${UUID.randomUUID()}/voice-library"), AesHistoryCipher { key })
     }
-    @After fun tearDown() { MeetingRuntime.resetForTest(); TranscriptRepository.resetForTest(); VoiceRecordingStore.resetForTest() }
+    @After fun tearDown() { AppVisibility.visible(compose.activity, false); MeetingPassRuntime.resetForTest(); MeetingRuntime.resetForTest(); TranscriptRepository.resetForTest(); VoiceRecordingStore.resetForTest() }
 
     private fun seed(status: String, withPass: Boolean, plainText: String = "Plain meeting words"): String {
         val app = compose.activity
@@ -93,6 +93,36 @@ class MeetingViewActionsUiTest {
     @Test fun `none of the three is offered before the transcript exists`() {
         open(seed(MeetingStatus.RECORDED, withPass = false))
         for (t in listOf("meeting-view-copy", "meeting-view-share", "meeting-view-open-note")) compose.onAllNodesWithTag(t).assertCountEquals(0)
+    }
+
+    @Test fun `a recorded meeting offers the transcript without speakers and sends nothing until the confirm button`() {
+        val id = seed(MeetingStatus.RECORDED, withPass = false)
+        AppVisibility.visible(compose.activity, true)
+        open(id)
+        compose.onNodeWithTag("meeting-view-find").assertExists()
+        compose.onNodeWithTag("meeting-view-plain").performScrollTo().assertIsDisplayed().performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("confirm-line").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("confirm-sheet").assertExists()
+        val line = compose.onNodeWithTag("confirm-line").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") { it.text }
+        assertTrue("the plain line is shown before anything is sent", line.isNotBlank())
+        assertFalse("nothing runs before the confirm button", MeetingPassRuntime.state.value.running)
+        assertNull("no pass is queued before the confirm button", shadowOf(compose.activity).nextStartedService)
+        compose.onNodeWithTag("confirm-go").performClick()
+        compose.waitUntilIdling { MeetingPassRuntime.state.value.running && MeetingPassRuntime.state.value.noteId == id }
+        assertTrue("the plain flow was the one started", MeetingPassRuntime.state.value.plain)
+        assertNotNull("the pass service was asked to run", shadowOf(compose.activity).nextStartedService)
+    }
+
+    @Test fun `a slow read shows a loading bar before the title`() {
+        val id = seed(MeetingStatus.RECORDED, withPass = false)
+        val app = compose.activity
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        compose.setContent { BabbleFlowTheme(false) { MeetingViewScreen(app, id, load = { c, n -> gate.await(); loadMeetingView(c, n) }) { sent += it } } }
+        compose.onNodeWithTag("meeting-view-loading").assertIsDisplayed()
+        compose.onAllNodesWithTag("meeting-view-title").assertCountEquals(0)
+        gate.complete(Unit)
+        compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-title").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("meeting-view-loading").assertCountEquals(0)
     }
 
     @Test fun `the text helper applies moves and merges and names`() {
