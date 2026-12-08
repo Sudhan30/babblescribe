@@ -76,13 +76,13 @@ internal object DictationBreakdown {
         val polishCalls = rows.filter { it.feature == "polish" }
         val stamp = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).apply { timeZone = zone }.format(Date(entry.createdAt))
         val summary = listOf(
-            BreakdownRow("Recording length", if (entry.durationMs > 0) fmt.duration(entry.durationMs) else NOT_RECORDED),
-            BreakdownRow("Total time", totalTime(entry, fmt)),
-            BreakdownRow("Total cost", if (calls == null) "Loading" else money.total(rows)),
+            BreakdownRow(c.getString(R.string.l10n_st_bd_length), if (entry.durationMs > 0) fmt.duration(entry.durationMs) else NOT_RECORDED),
+            BreakdownRow(c.getString(R.string.l10n_st_bd_total_time), totalTime(entry, fmt)),
+            BreakdownRow(c.getString(R.string.l10n_st_bd_total_cost), if (calls == null) c.getString(R.string.l10n_set_usage_loading) else money.total(rows)),
         ) + listOfNotNull(
             // Measured takes only: from the user's Stop to the raw text, and to the polished text.
-            entry.stopToSpeechMs?.let { BreakdownRow("Stop to text", fmt.latency(it)) },
-            entry.stopToPolishedMs?.let { BreakdownRow("Stop to polished", fmt.latency(it)) },
+            entry.stopToSpeechMs?.let { BreakdownRow(c.getString(R.string.l10n_st_bd_stop_text), fmt.latency(it)) },
+            entry.stopToPolishedMs?.let { BreakdownRow(c.getString(R.string.l10n_st_bd_stop_polished), fmt.latency(it)) },
         )
         val note = when {
             calls == null -> null
@@ -104,7 +104,7 @@ internal object DictationBreakdown {
         return fmt.latency((speech ?: 0L) + (polish ?: 0L)) + (if (parts.size > 1) " (${parts.joinToString(", ")})" else " (${parts.single()})")
     }
 
-    // This sheet is a plain English technical record, so it keeps its own English reason words. The note page trace uses the localised ones in HistoryScreen.kt.
+    // The labels of this sheet follow the phone's language. Its step lines and reason words stay a plain English technical record. The note page trace uses the localised ones in HistoryScreen.kt.
     private fun skipLabel(reason: String?) = when (reason) {
         "disabled" -> "step is off"
         "private_take" -> "private session"
@@ -283,9 +283,9 @@ internal object DictationBreakdown {
                 }
             }
         }
-        if (content.speech.isNotEmpty()) PartsSection("Speech", content.speech, "breakdown-speech")
-        if (content.polish.isNotEmpty()) PartsSection("Polishing", content.polish, "breakdown-polish")
-        content.costs?.takeIf { it.isNotEmpty() }?.let { PartsSection("Calls and cost", it, "breakdown-costs") }
+        if (content.speech.isNotEmpty()) PartsSection(stringResource(R.string.routes_title_speech), content.speech, "breakdown-speech")
+        if (content.polish.isNotEmpty()) PartsSection(stringResource(R.string.routes_title_polishing), content.polish, "breakdown-polish")
+        content.costs?.takeIf { it.isNotEmpty() }?.let { PartsSection(stringResource(R.string.l10n_st_bd_calls_cost), it, "breakdown-costs") }
         content.costNote?.let {
             Text(it, Modifier.testTag("breakdown-cost-note"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
