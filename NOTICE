@@ -105,6 +105,30 @@ through sherpa-onnx. Audio stays on the phone.
   Changes: converted to ONNX, as published at
   https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models.
 
+POLISHING MODELS
+
+The app can download one of these two models on the user's request, to polish
+dictated text on the phone. The weights are not included in the APK. Both run
+through LiteRT LM (see BUNDLED NATIVE LIBRARIES). Each keeps its publisher's
+licence. Gemma 4 is Copyright Google DeepMind and is licensed under the Apache
+License, Version 2.0 (https://ai.google.dev/gemma/docs/gemma_4_license, the same
+licence text as licenses/sherpa-onnx-Apache-2.0.txt). The files are the LiteRT LM
+packages published by litert-community, the Hugging Face organisation for
+Google's LiteRT models, whose model cards also state apache-2.0. The app
+downloads each file as published and checks it against a pinned size and SHA-256.
+
+  Gemma 4 E2B (gemma-4-e2b-it-litertlm-1)
+  Copyright Google DeepMind. Licensed under the Apache License, Version 2.0.
+  Source: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/3d48132a00cf76de57d926de30f5c5c5ed9b8c0d/gemma-4-E2B-it.litertlm
+  Base model: https://huggingface.co/google/gemma-4-E2B-it
+  Changes: none.
+
+  Gemma 4 E4B (gemma-4-e4b-it-litertlm-1)
+  Copyright Google DeepMind. Licensed under the Apache License, Version 2.0.
+  Source: https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/71064b01bd5e2bfd9a5f9dd52df86ae4800138c1/gemma-4-E4B-it.litertlm
+  Base model: https://huggingface.co/google/gemma-4-E4B-it
+  Changes: none.
+
 BUNDLED NATIVE LIBRARIES
 
   sherpa-onnx, Copyright k2-fsa contributors. Apache License 2.0
@@ -112,6 +136,10 @@ BUNDLED NATIVE LIBRARIES
 
   ONNX Runtime, Copyright (c) Microsoft Corporation. MIT License
   (licenses/onnxruntime-MIT.txt). https://github.com/microsoft/onnxruntime
+
+  LiteRT LM (com.google.ai.edge.litertlm:litertlm-android), Copyright The
+  LiteRT-LM Authors. Apache License 2.0 (licenses/sherpa-onnx-Apache-2.0.txt, the
+  same licence text). https://github.com/google-ai-edge/LiteRT-LM
 
 PASSWORD CHECKS (PLAY BUILD)
 
