@@ -76,6 +76,8 @@ internal object UserText {
         AndroidDictationCleaner.LONG_CUSTOM_NOTICE to R.string.tdy_long_custom,
         CleanupRouting.CLOUD_OFF_NOTICE to R.string.tdy_cloud_off_notice,
         CleanupRouting.PHONE_ONLY_NOTICE to R.string.tdy_polish_paused_notice,
+        PhoneEngine.NOT_ENOUGH_MEMORY to R.string.speech_model_out_of_memory,
+        PhoneEngine.COULD_NOT_LOAD to R.string.speech_model_files_unusable,
     ) + polishNotices()
 
     /**

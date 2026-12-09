@@ -257,7 +257,6 @@ internal fun fallbackSpeechModel(installed: List<Model>, deleted: Model, chosen:
                     val wasActive = prefs.getString("model_name", "") == model.archive
                     if (wasActive) {
                         prefs.edit().remove("model_name").apply()
-                        DictationOverlayService.instance?.reloadModel()
                     }
                     if (ModelDownloader.delete(c, model)) {
                         // The active speech model is gone: move to another one that is on the phone (one that covers the chosen languages first) so dictation is not left without one.
@@ -265,7 +264,6 @@ internal fun fallbackSpeechModel(installed: List<Model>, deleted: Model, chosen:
                         if (next != null) {
                             // Only the model changes: a phone step the user switched off or left held stays as it is, so this never moves dictation onto the phone.
                             prefs.edit().putString("model_name", next.archive).apply()
-                            DictationOverlayService.instance?.reloadModel()
                             notify(c.getString(R.string.l10n_dr_md_deleted_now_using, next.name))
                         } else notify(c.getString(if (wasActive) R.string.l10n_dr_md_deleted_choose else R.string.l10n_dr_md_deleted))
                     } else notify(c.getString(R.string.l10n_dr_md_delete_failed), StatusKind.Problem)

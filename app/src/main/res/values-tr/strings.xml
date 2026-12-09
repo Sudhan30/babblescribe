@@ -465,6 +465,8 @@
     <!-- Language toggle: no phone model for the recording's language -->
     <string name="speech_no_language_model">%1$s için indirilmiş bir konuşma modeli yok</string>
     <string name="speech_step_model_language">Bu telefon adımının modeli %1$s dilini kapsamıyor. Konuşma akışında değiştirin.</string>
+    <string name="speech_model_out_of_memory">Bu model için yeterli bellek yok. Diğer uygulamaları kapatın veya daha küçük model seçin.</string>
+    <string name="speech_model_files_unusable">Bu model yüklenemedi. Yeniden indirmeyi deneyin.</string>
     <string name="speech_loading_language_model">%1$s modeli yükleniyor</string>
     <string name="studio_private_temporary">Gizli oturumlar geçicidir; hiçbir zaman kaydedilmez veya yüklenmez.</string>
     <string name="studio_retry_reuses">Yeniden deneme aynı kaydı kullanır. Kayıtlı ses Notlar’da kalır.</string>
