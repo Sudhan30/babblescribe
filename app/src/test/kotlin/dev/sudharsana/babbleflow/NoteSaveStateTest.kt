@@ -400,7 +400,8 @@ class NoteSaveStateTest {
         try {
             compose.tapSaveOnNotePage()
             compose.waitUntilIdling { saving() }
-            entries = listOf(stored()!!.copy(title = "Elsewhere"))
+            // Not read from the store: the running save holds the history's lock, and a read would wait for it.
+            entries = listOf(note.copy(title = "Elsewhere"))
             // The title effect has run once the untouched field shows the new title; only then is the save let go.
             waitTitleShows("Elsewhere")
         } finally { release.countDown(); holder.join(10_000) }
