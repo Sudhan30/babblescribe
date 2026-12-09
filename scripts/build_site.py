@@ -149,7 +149,7 @@ def llms_txt() -> str:
 - Speech recognition: a model downloaded to the phone (works offline; one model covers about 100 languages), your own server, or a cloud speech service with your own key. You can put providers in the order you want. The app never uses a provider you did not add.
 - Two languages: pick two dictation languages and flip between them from the recorder or the voice keyboard. Each language uses its own speech model.
 - Meetings: record a meeting, then choose to find who spoke. The phone can work out the speakers, or a speech service you add can do it. Nothing is sent while a meeting is recorded.
-- Polishing: optional cleanup of punctuation, filler words and light grammar, on the phone with a model you download or with a connection you choose. Off by default. A polished result that drops or adds a negation, or writes in a script you did not use, is refused, and a failure keeps your raw transcript.
+- Polishing: optional tidying of punctuation, filler words and light grammar, on the phone with a model you download or with a connection you choose. Off by default. A polished result that writes in a script you did not use is refused, and a failure keeps your raw transcript.
 - Notes: one Notes list with each recording and its audio together. Search, edit, swipe to pin, share and export.
 - On this phone only: one switch that stops anything leaving the phone, not even your own server.
 - Languages: many. Which ones depend on the speech model or service you pick.

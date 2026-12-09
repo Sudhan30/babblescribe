@@ -46,6 +46,7 @@ class DeepgramSpeechEngineTest {
             val sent = server.takeRequest()
             assertEquals("POST", sent.method); assertEquals("/v1/listen", sent.requestUrl!!.encodedPath)
             assertEquals("Token $key", sent.getHeader("Authorization")); assertEquals("audio/wav", sent.getHeader("Content-Type"))
+            assertEquals("BabbleScribe Android", sent.getHeader("User-Agent"))
             val url = sent.requestUrl!!
             assertEquals("nova-3", url.queryParameter("model")); assertEquals("multi", url.queryParameter("language"))
             assertEquals("true", url.queryParameter("smart_format")); assertEquals("true", url.queryParameter("punctuate")); assertEquals("true", url.queryParameter("mip_opt_out"))
@@ -144,13 +145,15 @@ class DeepgramSpeechEngineTest {
         assertEquals("only a Deepgram connection reads stt", emptyList<String>(), parseModels(json, "speech", false).map { it.id })
     }
 
-    @Test fun `listing models sends the Token header to v1 models and names a rejected key`() {
+    // A private plain http address is the person's own server, not Deepgram: it may read the key, so the list there still tests the key.
+    @Test fun `listing models on a private address sends the Token header and names a rejected key`() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"stt":[{"name":"nova-3","canonical_name":"nova-3","batch":true}]}""")); server.enqueue(MockResponse().setResponseCode(401).setBody("""{"err_code":"INVALID_AUTH"}""")); server.start()
             val profile = ProviderProfile("d", "Deepgram", "speech", "deepgram", server.url("/v1").toString(), "nova-3", allowHttp = true)
             assertEquals(listOf("nova-3"), runBlocking { discoverModels(profile, key) }.map { it.id })
             val sent = server.takeRequest()
             assertEquals("/v1/models", sent.path); assertEquals("Token $key", sent.getHeader("Authorization"))
+            assertEquals("BabbleScribe Android", sent.getHeader("User-Agent"))
             val e = assertThrows(Exception::class.java) { runBlocking { discoverModels(profile, key) } }
             assertEquals("Key rejected by Deepgram", e.message)
         }

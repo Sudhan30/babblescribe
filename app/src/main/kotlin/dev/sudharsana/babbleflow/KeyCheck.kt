@@ -59,7 +59,7 @@ object KeyCheck {
     const val BAD_KEY = "The key has characters a key never has."
 
     /** The check for a connection's preset, or null when none is known. */
-    fun specFor(connection: Connection): KeyCheckSpec? = connectionPresetFor(connection)?.keyCheck
+    fun specFor(connection: Connection): KeyCheckSpec? = keyCheckPresetFor(connection)?.keyCheck
 
     /** Hosts the key of [preset] may be sent to: the preset's own host, plus Deepgram's regional hosts. */
     private fun allowedHosts(preset: ConnectionPreset): Set<String> {
@@ -75,10 +75,11 @@ object KeyCheck {
     @VisibleForTesting internal fun url(connection: Connection, spec: KeyCheckSpec, preset: ConnectionPreset?, pinned: Boolean): HttpUrl? {
         val base = connection.baseUrl.trim().toHttpUrlOrNull() ?: return null
         if (!pinned) return base.newBuilder().encodedPath(base.encodedPath.trimEnd('/') + spec.path).query(null).fragment(null).build()
-        if (preset == null || !base.isHttps || base.port != 443 || base.host.lowercase() !in allowedHosts(preset)) return null
+        val host = normalizedHost(base.host) ?: return null
+        if (preset == null || !base.isHttps || base.port != 443 || host !in allowedHosts(preset)) return null
         if (base.username.isNotEmpty() || base.password.isNotEmpty()) return null
         val own = preset.baseUrl.toHttpUrlOrNull() ?: return null
-        return own.newBuilder().host(base.host).encodedPath(own.encodedPath.trimEnd('/') + spec.path).query(null).fragment(null).build()
+        return own.newBuilder().host(host).encodedPath(own.encodedPath.trimEnd('/') + spec.path).query(null).fragment(null).build()
     }
 
     suspend fun checkKey(connection: Connection, key: String, client: OkHttpClient = BalanceClient.client()): KeyCheckResult =
@@ -94,9 +95,9 @@ object KeyCheck {
         if (spec == null) return KeyCheckResult.CouldNotCheck(NO_CHECK, FailureKind.BAD_REQUEST)
         val trimmed = key.trim()
         if (trimmed.isEmpty() || trimmed.any { it !in '!'..'~' }) return KeyCheckResult.Rejected(BAD_KEY)
-        val target = url(connection, spec, connectionPresetFor(connection), pinned)
+        val target = url(connection, spec, keyCheckPresetFor(connection), pinned)
             ?: return KeyCheckResult.CouldNotCheck("This address is not the provider's own, so the key was not sent.", FailureKind.BAD_REQUEST)
-        val request = Request.Builder().url(target).get().header("User-Agent", "BabbleScribe Android").apply {
+        val request = Request.Builder().url(target).get().header("User-Agent", USER_AGENT).apply {
             when (spec.auth) {
                 KeyAuth.BEARER -> header("Authorization", "Bearer $trimmed")
                 KeyAuth.ANTHROPIC -> { header("x-api-key", trimmed); header("anthropic-version", "2023-06-01") }

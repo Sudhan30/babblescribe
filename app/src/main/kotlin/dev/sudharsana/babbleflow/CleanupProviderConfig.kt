@@ -105,7 +105,7 @@ internal fun textModelRequest(system: String, user: String, apiKey: String, conf
             }
         }
     }
-    val request = Request.Builder().url(config.endpoint()).header("User-Agent","BabbleScribe/0.3.0 Android")
+    val request = Request.Builder().url(config.endpoint()).header("User-Agent",USER_AGENT)
     if(config.provider == CleanupProviderConfig.Provider.ANTHROPIC) {
         if(apiKey.isNotBlank()) request.header("x-api-key",apiKey)
         request.header("anthropic-version","2023-06-01")
