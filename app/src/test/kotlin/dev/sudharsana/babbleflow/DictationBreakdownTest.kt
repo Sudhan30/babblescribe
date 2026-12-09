@@ -277,6 +277,8 @@ class DictationBreakdownTest {
         compose.onAllNodesWithText("ZEBRA", substring = true).assertCountEquals(0)
         compose.onNodeWithText("Open note").performClick()
         assertEquals(listOf(Routes.note("note-1")), targets)
+        // The sheet is a dialog window: it leaves the tree when the frame after the tap has recomposed and disposed it, not inside the tap.
+        compose.waitUntilIdling { compose.onAllNodesWithTag("breakdown-sheet").fetchSemanticsNodes().isEmpty() }
         compose.onAllNodesWithTag("breakdown-sheet").assertCountEquals(0)
     }
 
@@ -287,6 +289,8 @@ class DictationBreakdownTest {
         compose.onNodeWithTag("breakdown-row-0").performScrollTo().performClick()
         compose.waitUntilIdling { compose.onAllNodesWithTag("breakdown-sheet").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Close").performClick()
+        // The sheet is a dialog window: it leaves the tree when the frame after the tap has recomposed and disposed it, not inside the tap.
+        compose.waitUntilIdling { compose.onAllNodesWithTag("breakdown-sheet").fetchSemanticsNodes().isEmpty() }
         compose.onAllNodesWithTag("breakdown-sheet").assertCountEquals(0)
         assertTrue(targets.isEmpty())
     }
