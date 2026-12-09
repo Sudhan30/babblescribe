@@ -1565,7 +1565,7 @@
     <string name="tdy_long_custom">Uzun not · stiliniz her bölüme ayrı ayrı uygulandı</string>
     <string name="tdy_partial_polished">%2$d bölümden %1$d tanesi düzenlendi · %3$d tanesi söylendiği gibi bırakıldı</string>
     <string name="tdy_partial_polished_split">%2$d bölümden %1$d tanesi düzenlendi · %3$d tanesi söylendiği gibi bırakıldı · stiliniz her bölüme ayrı ayrı uygulandı</string>
-    <string name="preset_note_openrouter">Bir OpenRouter anahtarı kullanın. Her adım kendi modelini seçer; model listesi göreve göre süzülür. Fiyatlar çok farklıdır; konuşma için en ucuzu Whisper Large V3 Turbo\'dur.</string>
+    <string name="preset_note_openrouter">Bir OpenRouter anahtarı kullanın. Her adım kendi modelini seçer; model listesi göreve göre süzülür. Fiyatlar çok farklıdır.</string>
     <string name="preset_note_groq">Çok hızlı konuşma ve metin. Bir Groq API anahtarı kullanın.</string>
     <string name="preset_note_openai">Bir OpenAI API anahtarı kullanın. whisper-1 ve gpt-4o yazıya dökme modelleri, OpenAI 2027-02-26 tarihinde kapatana kadar çalışmaya devam eder; kullanmayı sürdürmek için bunlardan birini Model kimliği alanına yazın.</string>
     <string name="preset_note_elevenlabs">Konuşmadan metne erişimi olan bir ElevenLabs API anahtarı kullanın. Ücretsiz plan ayda yaklaşık 30 dakika içerir. ElevenLabs bunlar için %%20 daha fazla ücret aldığından sözlük sözcükleri gönderilmez.</string>
