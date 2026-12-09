@@ -311,7 +311,7 @@ object ModelDownloader {
     internal const val USER_NETWORK_ATTEMPTS = 6
     /** The cap for speech archives and files; the on phone polishing model (2.41 GiB) passes its own. */
     internal const val DEFAULT_MAX_BYTES = 2L * 1024 * 1024 * 1024
-    private val client = OkHttpClient.Builder().followRedirects(true).followSslRedirects(false).readTimeout(60, TimeUnit.SECONDS).build()
+    private val client = OkHttpClient.Builder().neutralDownloadUserAgent().followRedirects(true).followSslRedirects(false).readTimeout(60, TimeUnit.SECONDS).build()
     private val jobs = java.util.concurrent.ConcurrentHashMap<String, DownloadJob>()
     private val stateFlow = kotlinx.coroutines.flow.MutableStateFlow<Map<String, DownloadState>>(emptyMap())
     /** Live state of every download by archive name. Screens collect this so progress updates without leaving and returning. */
