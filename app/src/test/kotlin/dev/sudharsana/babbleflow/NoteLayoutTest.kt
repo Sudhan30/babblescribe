@@ -142,13 +142,57 @@ class NoteLayoutTest {
             assertTrue("the test could not hold the store", held.await(10, java.util.concurrent.TimeUnit.SECONDS))
             compose.tapSaveOnNotePage()
             compose.waitUntilIdling { compose.onAllNodes(hasTestTag("note-save") and hasText("Saving…")).fetchSemanticsNodes().isNotEmpty() }
-            repeat(3) { Thread.sleep(50); compose.waitForIdle() }
             compose.onNodeWithTag("note-save").assertIsNotEnabled()
             compose.onNodeWithTag("note-save").assertTextContains("Saving…")
         } finally { release.countDown(); holder.join(10_000) }
         compose.waitUntilIdling { stored()?.text == "Hello there." }
         compose.waitUntilIdling { compose.onAllNodesWithTag("note-save").fetchSemanticsNodes().isEmpty() }
     }
+
+    /** A title edit is saved with the text, so Save goes the moment the save lands, not when the app has re-read the history (the test's list of notes never changes). */
+    @Test fun `Save goes as soon as a title edit is saved`() {
+        show()
+        compose.onNodeWithTag("transcript-title").performTextReplacement("New title")
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+        compose.tapSaveOnNotePage()
+        compose.waitUntilIdling { stored()?.title == "New title" }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("note-save").fetchSemanticsNodes().isEmpty() }
+        // Nothing is left unsaved, so Back closes at once.
+        compose.onNodeWithContentDescription(app.getString(R.string.notes_back_to_list)).performClick()
+        compose.waitUntilIdling { closed == 1 }
+        assertFalse(exists("unsaved-save"))
+    }
+
+    /**
+     * What moves when Save goes after a save that offers nothing (the common one). The message line takes Save's place and what is under it rises by Save's
+     * height plus its gap minus the message line. The test measures that, and checks that nothing a finger can press lies where Save was.
+     */
+    private fun saveGoesWithNothingTappableUnderItsOldRoom() {
+        show()
+        compose.onNodeWithTag("transcript-text").performTextReplacement("Hello there.")
+        compose.awaitNotePageSettled()
+        compose.onNodeWithTag("note-save").performScrollTo()
+        val old = compose.onNodeWithTag("note-save").fetchSemanticsNode().touchBoundsInRoot
+        val metaBefore = compose.onNodeWithTag("note-meta").fetchSemanticsNode().positionInRoot.y
+        compose.tapSaveOnNotePage()
+        compose.waitUntilIdling { stored()?.text == "Hello there." }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("note-save").fetchSemanticsNodes().isEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithText(app.getString(R.string.note_saved)).fetchSemanticsNodes().isNotEmpty() }
+        // A save that offers dictionary words is the other case (it keeps Save's room, drawn invisible); this one must offer none.
+        assertFalse("this save offered a dictionary word", exists("correction-card"))
+        val metaAfter = compose.onNodeWithTag("note-meta").fetchSemanticsNode().positionInRoot.y
+        println("measured: Save was ${old.height} px tall at ${old.top}; after a save with no offer the meta line moved ${metaAfter - metaBefore} px")
+        val overlapping = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().filter {
+            val b = it.touchBoundsInRoot
+            b.width > 0f && b.height > 0f && b.left < old.right && b.right > old.left && b.top < old.bottom && b.bottom > old.top
+        }
+        assertTrue("something tappable now lies where Save was: ${overlapping.map { it.config }}", overlapping.isEmpty())
+    }
+
+    @Test fun `when Save goes after a save with no offer nothing tappable lies where it was`() = saveGoesWithNothingTappableUnderItsOldRoom()
+
+    @Config(fontScale = 2.0f)
+    @Test fun `at font scale 2 nothing tappable lies where Save was after a save with no offer`() = saveGoesWithNothingTappableUnderItsOldRoom()
 
     @Test fun `Back asks while Save is drawn and closes at once once Save is gone`() {
         show()

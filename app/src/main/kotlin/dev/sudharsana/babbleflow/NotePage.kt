@@ -289,6 +289,8 @@ import java.util.UUID
                     val privateNow = controller?.state?.value?.let { it.gatesPrivate } ?: false
                     offers = if (typedOnly) CorrectionOffers.forSave(savedText, text, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
                     savedText = text
+                    // The title is written with the text, so it counts as saved now; waiting for the app to re-read the history would leave Save drawn over a saved note.
+                    savedTitle.value = title
                     typedOnly = true
                     if (thenClose) close()
                 }
