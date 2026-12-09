@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -231,8 +233,14 @@ internal class AuditApp(
                 compose.onNodeWithTag("transcript-audit-0").performScrollTo().performClick()
                 compose.waitUntilIdling { compose.onAllNodesWithText("Transcribe again").fetchSemanticsNodes().isNotEmpty() }
                 here("note", "transcript-detail")
-                compose.onNodeWithText("Show original").performScrollTo().assertIsDisplayed()
+                // The two technical cards are one closed section at the bottom of the page; it is drawn closed, then open.
+                compose.onNodeWithText("Details").performScrollTo().assertIsDisplayed()
+                compose.onAllNodesWithText("Show original").assertCountEquals(0)
                 here("note", "transcript-detail-bottom")
+                compose.onNodeWithText("Details").performClick()
+                compose.waitUntilIdling { compose.onAllNodesWithText("Show original").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("Show original").performScrollTo().assertIsDisplayed()
+                here("note", "transcript-detail-details")
                 compose.onNodeWithText("Transcribe again").assertIsDisplayed().performClick()
                 compose.waitUntilIdling { compose.onAllNodesWithTag("transcribe-again-sheet").fetchSemanticsNodes().isNotEmpty() }
                 here("transcribe-again-sheet", "transcribe-again-dialog")
@@ -247,6 +255,15 @@ internal class AuditApp(
                     compose.waitUntilIdling { compose.onAllNodesWithTag(if (surface == "note-tools-sheet") "note-tools-sheet" else "menu-delete").fetchSemanticsNodes().isNotEmpty() }
                     here(surface, surface)
                 }
+                // Save is drawn only once the note has an edit, so the page is drawn again after one.
+                open(visit)
+                scrollToFirstAuditNote()
+                compose.awaitTag("transcript-audit-0")
+                compose.onNodeWithTag("transcript-audit-0").performScrollTo().performClick()
+                compose.awaitTag("transcript-text")
+                compose.onNodeWithTag("transcript-text").performTextReplacement("An edited sample note.")
+                compose.awaitTag("note-save")
+                here("note", "transcript-detail-edited")
             }
             popups(visit).forEach { (surface, openIt) ->
                 open(visit)

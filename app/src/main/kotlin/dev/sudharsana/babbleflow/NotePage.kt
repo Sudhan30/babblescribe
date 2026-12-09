@@ -113,6 +113,7 @@ import dev.sudharsana.babbleflow.ui.components.DocumentColumn
 import dev.sudharsana.babbleflow.ui.components.DocumentField
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.EmptyState
+import dev.sudharsana.babbleflow.ui.components.LearnMoreSettings
 import dev.sudharsana.babbleflow.ui.components.ListRow
 import dev.sudharsana.babbleflow.ui.components.NotesPage
 import dev.sudharsana.babbleflow.ui.components.PrimaryButton
@@ -535,39 +536,41 @@ import java.util.UUID
                                 }
                             }
                         }
-                        if (entry.speechSteps.isNotEmpty()) {
-                            DocumentColumn(Modifier.fillMaxWidth()) {
-                                Section(stringResource(R.string.note_how_title), style = GroupStyle.Primary) {
-                                    CardBody(Modifier.testTag("how-transcribed"), spacing = Spacing.s8) {
-                                        if (entry.mixed) {
-                                            Text(
-                                                stringResource(R.string.note_how_mixed),
-                                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        entry.speechSteps.forEach {
-                                            Text(speechStepLine(localizedContext(), it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // The two technical cards (how the text was transcribed, and the recognition facts) are one section that starts closed: most people never
+                        // need them, and they made the page long. The content inside is the same as when each was a card of its own.
+                        DocumentColumn(Modifier.fillMaxWidth()) {
+                            LearnMoreSettings(Modifier.testTag("note-details"), label = stringResource(R.string.l10n_set_polish_details)) {
+                                if (entry.speechSteps.isNotEmpty()) {
+                                    Section(stringResource(R.string.note_how_title), style = GroupStyle.Primary) {
+                                        CardBody(Modifier.testTag("how-transcribed"), spacing = Spacing.s8) {
+                                            if (entry.mixed) {
+                                                Text(
+                                                    stringResource(R.string.note_how_mixed),
+                                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            entry.speechSteps.forEach {
+                                                Text(speechStepLine(localizedContext(), it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
                                         }
                                     }
                                 }
-                            }
-                        }
-                        DocumentColumn(Modifier.fillMaxWidth()) {
-                            Section(stringResource(R.string.note_recognition), style = GroupStyle.Primary) {
-                                val styleLine = polishStyleLine(localizedContext(), entry)
-                                ListRow(
-                                    entry.provider.ifBlank { stringResource(R.string.note_speech_recognition) },
-                                    supporting = recognitionMeta(localizedContext(), entry),
-                                    divider = styleLine != null,
-                                )
-                                styleLine?.let { ListRow(stringResource(R.string.note_polishing), Modifier.testTag("polish-style-line"), supporting = it, divider = false) }
-                                // With versions, the Versions item of More options shows every earlier text, original included.
-                                if (versions.isEmpty()) {
-                                    TextAction({ original = !original }) {
-                                        Text(stringResource(if (original) R.string.note_hide_original else R.string.note_show_original))
-                                    }
-                                    if (original) {
-                                        Text(entry.original, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Section(stringResource(R.string.note_recognition), style = GroupStyle.Primary) {
+                                    val styleLine = polishStyleLine(localizedContext(), entry)
+                                    ListRow(
+                                        entry.provider.ifBlank { stringResource(R.string.note_speech_recognition) },
+                                        supporting = recognitionMeta(localizedContext(), entry),
+                                        divider = styleLine != null,
+                                    )
+                                    styleLine?.let { ListRow(stringResource(R.string.note_polishing), Modifier.testTag("polish-style-line"), supporting = it, divider = false) }
+                                    // With versions, the Versions item of More options shows every earlier text, original included.
+                                    if (versions.isEmpty()) {
+                                        TextAction({ original = !original }) {
+                                            Text(stringResource(if (original) R.string.note_hide_original else R.string.note_show_original))
+                                        }
+                                        if (original) {
+                                            Text(entry.original, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
                                     }
                                 }
                             }
