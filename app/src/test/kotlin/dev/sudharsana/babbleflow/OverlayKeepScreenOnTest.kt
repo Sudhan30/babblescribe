@@ -24,8 +24,8 @@ import java.util.concurrent.locks.LockSupport
 import javax.crypto.KeyGenerator
 
 /**
- * The floating mic's main window keeps the screen on exactly while a screen off would end the take: the shared session is recording and the take is the
- * floating mic's own. The rule is one predicate ([DictationOverlayService.endsOnScreenOff]) read by the screen off stop and by the flag, and the flag is
+ * The floating mic's main window keeps the screen on while a screen off would end the take (the shared session is recording and the take is the
+ * floating mic's own), for at most [SilenceStop.IDLE_CAP_MS] since the take began or the last touch of the floating mic. The rule is one predicate ([DictationOverlayService.endsOnScreenOff]) read by the screen off stop and by the flag, and the flag is
  * derived from the session in the state collector, so every way out of a take clears it. The window manager's own copy of the flags is read, not only the
  * service's params, so a change made without asking the window manager to lay out again fails too.
  */

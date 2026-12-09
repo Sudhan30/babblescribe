@@ -87,7 +87,8 @@ class DictationOverlayService : AccessibilityService() {
 
         /**
          * The one rule for a floating mic take that a turned off screen must end: it is recording, and it is this surface's own take. The screen off stop and
-         * the keep screen on flag both read it, so the two can never disagree: the screen is held on exactly while a screen off would end the take.
+         * the keep screen on flag both read it, so the two can never disagree about which take is the floating mic's own. The screen is held on while a
+         * screen off would end the take, and for at most [SilenceStop.IDLE_CAP_MS] since the take began or the person last touched the floating mic.
          */
         internal fun endsOnScreenOff(session: StudioState): Boolean = session.phase == StudioPhase.RECORDING && session.source == "overlay"
 
