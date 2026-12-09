@@ -2,7 +2,7 @@
 
 This page is for the owner. It covers the two release paths: a GitHub release (oss APK) and a Google Play upload (play bundle). Both are signed with the same release key, so a GitHub APK and a Play install can update each other.
 
-Never paste a password into a shell history, a commit, a PR, or a chat. Keep the keystore and its password in Bitwarden and on your own machine only.
+Never paste a password into a shell history, a commit, a PR, or a chat. Keep the keystore and its password in your private secret storage and on your own machine only.
 
 ## The versionCode rule
 
@@ -21,7 +21,7 @@ Never paste a password into a shell history, a commit, a PR, or a chat. Keep the
 
 ## Signing inputs
 
-Set these in your shell for the build. Read the password from Bitwarden at a hidden prompt, so it never appears in your history or on screen.
+Set these in your shell for the build. Read the password from your private secret storage at a hidden prompt, so it never appears in your history or on screen.
 
 ```
 export BABBLESCRIBE_KEYSTORE=/path/to/release-keystore.p12
@@ -45,7 +45,7 @@ It prints one line per file and ends with `N files checked, 0 failed`. A failure
 A GitHub release is a full release, not a pre-release: do not pass `--prerelease`. The README and the website link to the Latest release, so the new APK reaches users the moment you publish. That is why you create the release as a draft first, check the files you uploaded, and publish only when every check passes. A maintainer of the repository can download the assets of a draft.
 
 1. Raise `versionCode` and `versionName`. In `CHANGELOG.md`, rename `## Unreleased` to `## <version>: <short title>`, so no line stays under Unreleased. Merge the PR and update your local `main`.
-2. Run `RELEASE_TAG=vX.Y.Z make release` (or `RELEASE_TAG=vX.Y.Z scripts/build-release.sh`). `RELEASE_TAG` is required: without it the script stops before it builds. Before it builds, `scripts/check_release_version.py` checks that the tag equals `v<versionName>`, that `CHANGELOG.md` has a heading for that version with text under it, and that no line is left under `## Unreleased` (in any spelling of that heading). It also compares every released section of `CHANGELOG.md` with the file at the previous release tag, which `git fetch --tags` must have brought into your clone, so a line merged under a version that is already out stops the build. The script also stops when the tag already exists and does not point at `HEAD`, and when `git status` shows an uncommitted or untracked change, because that change would be compiled into the signed APK while the tag shows a clean commit. A wrong tag, a missing heading, a leftover line, a changed released section or a dirty tree stops the build.
+2. Run `RELEASE_TAG=vX.Y.Z make release` (or `RELEASE_TAG=vX.Y.Z scripts/build-release.sh`). `RELEASE_TAG` is required: without it the script stops before it builds. Before it builds, `scripts/check_release_version.py` checks that the tag equals `v<versionName>`, that `CHANGELOG.md` has a heading for that version with text under it, and that no line is left under `## Unreleased` (in any spelling of that heading). It also compares the released part of `CHANGELOG.md`, every line from the first released heading to the end, with the file at the previous release tag, which `git fetch --tags` must have brought into your clone. Released sections are frozen: a line merged under a version that is already out, a heading placed between released sections, or any other change there stops the build, and so does a `##` heading in front of them that is not `## Unreleased` or the new version. Put a correction as a line under the new version. If the check fires on purpose, move the line out of the released section and release again. The script also stops when the tag already exists and does not point at `HEAD`, when `git status` shows an uncommitted or untracked change, and when an ignored file sits under `app/src` (for example in `app/src/main/jniLibs/`), because that change would be compiled into the signed APK while the tag shows a commit without it. A wrong tag, a missing heading, a leftover line, a changed released section or a dirty tree stops the build.
 3. This writes `artifacts/BabbleScribe-<version>.apk` and `artifacts/BabbleScribe-<version>-SHA256SUMS`. Before it writes the checksum file, `scripts/check_apk_signer.py` refuses an APK whose certificate SHA-256 is not the full value under Fingerprints below, and deletes that APK. The script ends with `Built commit: <full sha>` (`git rev-parse HEAD` in the same tree shows the same). Copy that full SHA for step 5.
 4. Write the release notes into a file outside `artifacts/`. `python3 -I scripts/changelog_section.py X.Y.Z > <notes-file>` prints the changelog section for the version. Add a numbered on-phone checklist to it.
 5. Create a draft release on the public repository, naming it each time, and attach the APK and the checksum file. `--target` pins the tag to the commit you built, so a PR that merges meanwhile cannot move it: `gh release create vX.Y.Z --repo Sudhan30/babblescribe --draft --target <full commit sha> --notes-file <notes-file> artifacts/BabbleScribe-X.Y.Z.apk artifacts/BabbleScribe-X.Y.Z-SHA256SUMS`.
@@ -72,15 +72,15 @@ This choice is final once a bundle reaches any track (ADR 0007, section 7).
      -alias upload -keyalg RSA -keysize 3072 -validity 10000
    ```
 
-   Pick a long random password from Bitwarden. Then export the certificate and register it in Play Console:
+   Pick a long random password and keep it in your private secret storage. Then export the certificate and register it in Play Console:
 
    ```
    keytool -export -rfc -keystore babblescribe-upload.p12 -alias upload -file upload_certificate.pem
    ```
 
 3. **Back it up.** The PEPK output is encrypted to Google, so it is not a backup. Back up the original `.p12` files instead:
-   * Release key: attach the original release `.p12` to its Bitwarden item and keep its password in the same item.
-   * Upload key: attach `babblescribe-upload.p12` to an item named "BabbleScribe Play upload key" and keep its password in that item.
+   * Release key: attach the original release `.p12` to an item in your private secret storage and keep its password in the same item.
+   * Upload key: attach `babblescribe-upload.p12` to an item named "BabbleScribe Play upload key" in your private secret storage and keep its password in that item.
    * Test each backup: download the attachment to an empty folder and run `keytool -list -keystore <file>.p12`. It asks for the password at a prompt. Never put the password on the command line. Then delete the downloaded copy.
    * Do this before you upload anything.
 

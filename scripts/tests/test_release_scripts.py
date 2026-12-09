@@ -44,6 +44,9 @@ CHANGELOG = """# Changelog
 GRADLE = "defaultConfig {\n    versionCode = %d\n    versionName = \"1.0\"\n}\n"
 # What CHANGELOG.md read at the previous release tag (0.9.0) in the throwaway clones below.
 OLD_CHANGELOG = "# Changelog\n\n## Unreleased\n\n## 0.9.0: Before\n\n* Fixed: old thing.\n"
+# Two released versions, so a block can sit between them. EM_CHANGELOG also has an old heading with an em dash, as the real file does.
+OLDER = "\n## 0.8.0: Older\n\n* Fixed: oldest thing.\n"
+EM = "\n## 0.7.0 \u2014 an old style heading\n\n* Fixed: ancient thing.\n"
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t"}
 
 
@@ -64,7 +67,10 @@ def make_clone(tmp, doc_rows="", changelog=CHANGELOG, old_changelog=OLD_CHANGELO
     for name in ("build-release.sh", "check_release_version.py", "changelog_section.py"):
         shutil.copy(SCRIPTS / name, root / "scripts" / name)
     git(root, "init", "-q")
-    (root / "CHANGELOG.md").write_text(old_changelog)
+    if old_changelog is None:  # the previous tag holds no CHANGELOG.md at all
+        (root / "README.md").write_text("no changelog yet")
+    else:
+        (root / "CHANGELOG.md").write_text(old_changelog)
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "first")
     for tag in tags:
@@ -238,7 +244,8 @@ class ReleaseChecks(unittest.TestCase):
             crv.main(["--clean-tree"])
 
 
-SPELLINGS = ("## unreleased", "## Unreleased changes", "## [Unreleased]", "##  Unreleased", "## UNRELEASED", "## [unreleased]: next", "##\tUnreleased")
+SPELLINGS = ("## unreleased", "## Unreleased changes", "## [Unreleased]", "##  Unreleased", "## UNRELEASED", "## [unreleased]: next", "##\tUnreleased",
+             "## **Unreleased**", "## _Unreleased_", "## `Unreleased`", "   ## Unreleased", "## ~~Unreleased~~")
 
 
 class UnreleasedSpellings(unittest.TestCase):
@@ -320,6 +327,86 @@ class GitChecks(unittest.TestCase):
             git(root, "tag", "-d", "v0.9.0")
             self.assertTrue(self.problems(root), "with v0.9.0 gone the previous tag is v0.8.0, whose 0.9.0 section differs")
 
+    def test_the_previous_tag_without_a_changelog_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            errors = self.problems(make_clone(tmp, old_changelog=None))
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("cannot read CHANGELOG.md at v0.9.0", errors[0])
+
+    def test_the_previous_tag_with_no_released_section_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            errors = self.problems(make_clone(tmp, old_changelog="# Changelog\n\n## Unreleased\n\n* Fixed: x.\n"))
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("no released section", errors[0])
+
+    def test_a_line_under_an_old_style_heading_fails(self):
+        """The real file has '## 0.11.0 \u2014 title' headings: the version heading pattern skips them, the raw compare does not."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp, changelog=CHANGELOG + EM, old_changelog=OLD_CHANGELOG + EM)
+            self.assertEqual(self.problems(root, CHANGELOG + EM), [])
+            errors = self.problems(root, CHANGELOG + EM.replace("* Fixed: ancient thing.", "* Fixed: ancient thing.\n* Fixed: merged late."))
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("0.7.0", errors[0])
+            self.assertIn("frozen", errors[0])
+
+    def test_a_heading_inserted_between_released_sections_fails(self):
+        for heading in ("## Fixes", "## Notes", "## Notes for later", "## 0.8.5", "## Unreleased"):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = make_clone(tmp, changelog=CHANGELOG + OLDER, old_changelog=OLD_CHANGELOG + OLDER)
+                block = f"{heading}\n\n* Fixed: merged late.\n\n"
+                errors = self.problems(root, (CHANGELOG + OLDER).replace("## 0.8.0: Older", block + "## 0.8.0: Older"))
+                self.assertEqual(len(errors), 1, (heading, errors))
+                self.assertIn("already released", errors[0], heading)
+                self.assertIn("v0.9.0", errors[0], heading)
+
+    def test_lines_above_the_first_heading_fail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            errors = self.problems(root, CHANGELOG.replace("# Changelog\n", "# Changelog\n\nA new intro line.\n", 1))
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("above its first '##' heading", errors[0])
+
+    def test_an_extra_line_after_the_last_released_section_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            errors = self.problems(root, CHANGELOG + "* Fixed: stray at the end.\n")
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("already released", errors[0])
+
+    def test_a_stray_heading_above_or_inside_the_new_version_fails(self):
+        """A heading that is neither Unreleased nor the new version keeps its lines out of the release notes."""
+        headings = ("## Fixes", "## Also fixed", "## Upcoming", "## Next", "## Not yet released", "## 1.0.1", "## v1.0.1", "   ## Upcoming",
+                    "## 1.0.0 \u2014 title", "##  1.0.0")
+        for heading in headings:
+            block = f"{heading}\n\n* Fixed: stray.\n\n"
+            above = CHANGELOG.replace("## 1.0.0: First", block + "## 1.0.0: First")
+            inside = CHANGELOG.replace("## 0.9.0: Before", block + "## 0.9.0: Before")
+            for place, text in (("above", above), ("inside", inside)):
+                with tempfile.TemporaryDirectory() as tmp:
+                    errors = self.problems(make_clone(tmp), text)
+                    self.assertEqual(len(errors), 1, (heading, place, errors))
+                    self.assertIn(heading.strip(), errors[0], (heading, place))
+
+    def test_unreleased_headings_and_the_new_version_heading_are_not_stray(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            text = CHANGELOG.replace("## Unreleased\n", "## [Unreleased]\n\n## **Unreleased**\n")
+            self.assertEqual(self.problems(root, text), [])
+
+    def test_main_fails_a_stray_heading_and_a_line_under_a_bold_unreleased(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            gradle, changelog = Path(tmp) / "build.gradle.kts", Path(tmp) / "CHANGELOG.md"
+            gradle.write_text(GRADLE.replace('"1.0"', '"1.0.0"') % 28)
+            base = ["--gradle", str(gradle), "--changelog", str(changelog), "--release", "--no-play-table", "--git-root", str(root),
+                    "--tag", "v1.0.0"]
+            changelog.write_text(CHANGELOG.replace("## 1.0.0: First", "## Upcoming\n\n* Fixed: next.\n\n## 1.0.0: First"))
+            self.assertEqual(crv.main(base), 1)
+            changelog.write_text(CHANGELOG.replace("## Unreleased\n", "## **Unreleased**\n\n* Fixed: next.\n"))
+            self.assertEqual(crv.main(base), 1)
+            changelog.write_text(CHANGELOG)
+            self.assertEqual(crv.main(base), 0)
+
     def test_no_release_tag_fails_and_says_to_fetch_tags(self):
         with tempfile.TemporaryDirectory() as tmp:
             errors = self.problems(make_clone(tmp, tags=()))
@@ -358,6 +445,24 @@ class GitChecks(unittest.TestCase):
             (root / "app/Debug.kt").unlink()
             (root / "CHANGELOG.md").write_text(CHANGELOG + "\nedit\n")
             self.assertIn("1 uncommitted", crv.tree_problems(root)[0])
+
+    def test_an_ignored_file_under_app_src_fails_and_one_elsewhere_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            (root / "app/src/main").mkdir(parents=True)
+            (root / "app/src/main/Main.kt").write_text("fun main() {}")
+            (root / ".gitignore").write_text("artifacts/\n__pycache__/\napp/src/main/jniLibs/\nbuild/\n")
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "ignore jniLibs")
+            (root / "build").mkdir()
+            (root / "build/out.bin").write_text("ignored, not packed")
+            self.assertEqual(crv.tree_problems(root), [])
+            (root / "app/src/main/jniLibs/arm64-v8a").mkdir(parents=True)
+            (root / "app/src/main/jniLibs/arm64-v8a/libleft.so").write_text("a local experiment")
+            errors = crv.tree_problems(root)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("ignored file(s) under app/src", errors[0])
+            self.assertIn("jniLibs", errors[0])
 
     def test_tree_problems_outside_a_repository(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -520,6 +625,23 @@ class BuildReleaseArguments(unittest.TestCase):
             self.assertIn("untracked change", result.stderr)
             self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
         self.assertNotIn("untracked change", play.stderr)
+
+    def test_both_release_paths_refuse_an_ignored_file_under_app_src(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            (root / "app/src/main").mkdir(parents=True)
+            (root / "app/src/main/Main.kt").write_text("fun main() {}")
+            (root / ".gitignore").write_text("artifacts/\n__pycache__/\napp/src/main/jniLibs/\n")
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "ignore jniLibs")
+            (root / "app/src/main/jniLibs").mkdir(parents=True)
+            (root / "app/src/main/jniLibs/libleft.so").write_text("a local experiment")
+            github = self.run_in(root, RELEASE_TAG="v1.0.0")
+            bundle = self.run_in(root, "--bundle")
+        for result in (github, bundle):
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("ignored file(s) under app/src", result.stderr)
+            self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
 
     def test_github_build_refuses_a_tag_that_points_elsewhere(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -10,8 +10,9 @@ set -euo pipefail
 #           Before building, scripts/check_release_version.py checks that CHANGELOG.md has a heading for the versionName
 #           and that the tag is v<versionName>. The GitHub APK needs RELEASE_TAG=vX.Y.Z scripts/build-release.sh and stops
 #           when it is empty; with a tag, a line left under "## Unreleased", a changed section of an already released
-#           version, or an existing tag that does not point at HEAD also stops it. Both release paths stop when git status
-#           shows an uncommitted or untracked change (it would be compiled into the signed APK). --bundle runs the same
+#           version, a heading in front of them that is not Unreleased or the new version, or an existing tag that does not
+#           point at HEAD also stops it. Both release paths stop when git status shows an uncommitted or untracked change,
+#           or an ignored file under app/src such as jniLibs (it would be compiled into the signed APK). --bundle runs the same
 #           checks plus the Last Play upload table, and its RELEASE_TAG is optional. The script ends by printing the
 #           commit it built: pass that full SHA to gh release create --target.
 # --play:   the Google Play flavor (HTTPS only, no personal voice), artifacts/BabbleScribe-<version>-play.apk.

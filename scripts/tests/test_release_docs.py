@@ -53,6 +53,11 @@ class ReleaseDocs(unittest.TestCase):
             publish = text.index("gh release edit")
             self.assertLess(check, publish, f"{name}: the phone check must come before the publish step")
             self.assertIn("--draft=false", text[publish:publish + 200], name)
+            line_start = text.rfind("\n", 0, publish) + 1
+            before = text[line_start:publish]
+            self.assertRegex(before, r"(?i)\bonly (when|after)\b", f"{name}: publishing must be conditional on the checks")
+            self.assertRegex(before, r"(?i)\bpass(es)?\b", f"{name}: the condition must say the checks pass")
+            self.assertRegex(before, r"(?i)\b(step|steps)\b", f"{name}: the condition must name the checks")
 
     def test_signer_check_never_accepts_a_prefix(self):
         for name in DOCS:
@@ -63,13 +68,26 @@ class ReleaseDocs(unittest.TestCase):
     def test_no_sentence_about_the_certificate_digest_talks_of_a_prefix(self):
         """Any sentence that names the SHA-256, certificate or fingerprint must not use a word that means "only part of it",
         whether or not it spells out the bytes. Say "the full value" and name no part."""
-        partial = re.compile(r"(?i)\b(first|prefix|prefixes|start|starts|starting|begin|begins|beginning|leading|initial)\b")
+        partial = re.compile(r"(?i)\b(first|prefix|prefixes|start|starts|starting|begin|begins|beginning|leading|opening|initial|head|short|shortened|partial|part|bytes?)\b")
         subject = re.compile(r"(?i)sha-?256|certificate|fingerprint")
         for name in DOCS:
             for line in lines(name):
                 for sentence in re.split(r"(?<=[.!?])\s+", line):
                     if subject.search(sentence):
                         self.assertIsNone(partial.search(sentence), f"{name} talks of part of the digest: {sentence.strip()}")
+
+    def test_every_sentence_that_compares_the_certificate_digest_says_full(self):
+        """Naming no part is not enough: a sentence that tells the reader to match or compare the SHA-256 must say "full"."""
+        compares = re.compile(r"(?i)\b(equal|equals|match|matches|compare|compares|compared|same|agree|agrees)\b")
+        subject = re.compile(r"(?i)(?=.*sha-?256)(?=.*(certificate|fingerprint))")
+        for name in DOCS:
+            found = 0
+            for line in lines(name):
+                for sentence in re.split(r"(?<=[.!?])\s+", line):
+                    if subject.search(sentence) and compares.search(sentence):
+                        found += 1
+                        self.assertRegex(sentence, r"(?i)\bfull\b|\bin full\b", f"{name}: say 'full value': {sentence.strip()}")
+            self.assertGreaterEqual(found, 1, f"{name} has no sentence that compares the certificate digest")
 
     def test_the_four_byte_prefix_only_appears_inside_the_full_value(self):
         full = build_site.APP_CERT_SHA256
