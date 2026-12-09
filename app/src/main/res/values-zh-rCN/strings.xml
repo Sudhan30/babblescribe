@@ -2040,9 +2040,8 @@
     <string name="l10n_st_bd_trouble_took_over">%1$s：%2$s，由 %3$s 接手</string>
     <string name="l10n_st_bd_trouble_alone">%1$s：%2$s，没有其他步骤可以接手</string>
     <string name="l10n_st_bd_skip_setup_phone">没有可用的模型，请检查“模型”</string>
-    <string name="l10n_st_bd_skip_model_language">该模型不支持此语言</string>
     <string name="l10n_st_bd_fail_no_language_model">没有适用于此语言的语音模型</string>
-    <string name="l10n_st_bd_polish_skip_run">出现问题后，本次运行的剩余部分已将其排除</string>
+    <string name="l10n_st_bd_polish_skip_run">出现问题后，本次运行余下部分不再使用</string>
     <string name="l10n_st_bd_polish_skip_cooling">繁忙后暂停使用</string>
     <string name="l10n_st_bd_tokens">token：输入 %1$d，输出 %2$d</string>
     <string name="l10n_st_bd_status_rejected">已拒绝</string>

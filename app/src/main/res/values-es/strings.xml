@@ -1998,7 +1998,7 @@
     <string name="l10n_st_sj_status_failed">fallida</string>
     <string name="l10n_st_sj_status_interrupted">interrumpida</string>
     <string name="l10n_st_sj_status_cancelled">cancelada</string>
-    <string name="l10n_st_sj_status_unknown">desconocido</string>
+    <string name="l10n_st_sj_status_unknown">desconocida</string>
     <string name="l10n_st_sj_save">Guardar audio</string>
     <string name="l10n_st_sj_share">Compartir audio</string>
     <string name="l10n_st_sj_cancel">Cancelar</string>
@@ -2040,7 +2040,6 @@
     <string name="l10n_st_bd_trouble_took_over">%1$s: %2$s, %3$s tomó el relevo</string>
     <string name="l10n_st_bd_trouble_alone">%1$s: %2$s, ningún otro paso pudo tomar el relevo</string>
     <string name="l10n_st_bd_skip_setup_phone">no hay un modelo listo, revisa Modelos</string>
-    <string name="l10n_st_bd_skip_model_language">El modelo no cubre este idioma</string>
     <string name="l10n_st_bd_fail_no_language_model">No hay modelo de voz para este idioma</string>
     <string name="l10n_st_bd_polish_skip_run">excluido durante el resto de esta ejecución tras un problema</string>
     <string name="l10n_st_bd_polish_skip_cooling">en pausa tras haber estado ocupado</string>

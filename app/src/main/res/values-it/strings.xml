@@ -2040,7 +2040,6 @@
     <string name="l10n_st_bd_trouble_took_over">%1$s: %2$s, %3$s ha preso il suo posto</string>
     <string name="l10n_st_bd_trouble_alone">%1$s: %2$s, nessun altro passaggio ha potuto subentrare</string>
     <string name="l10n_st_bd_skip_setup_phone">nessun modello pronto, controlla Modelli</string>
-    <string name="l10n_st_bd_skip_model_language">Il modello non copre questa lingua</string>
     <string name="l10n_st_bd_fail_no_language_model">Nessun modello vocale per questa lingua</string>
     <string name="l10n_st_bd_polish_skip_run">escluso per il resto di questa esecuzione dopo un problema</string>
     <string name="l10n_st_bd_polish_skip_cooling">in pausa dopo essere stato occupato</string>
@@ -2345,7 +2344,7 @@
     <string name="l10n_fin_c_bk_reset_elsewhere">Il tuo backup Google è stato reimpostato su un altro telefono.</string>
     <string name="l10n_fin_c_bk_notice_title">Backup di BabbleScribe</string>
     <string name="l10n_fin_c_bk_notice_channel">Backup</string>
-    <string name="l10n_fin_c_bk_notice_quota">Lo spazio Google è pieno, quindi BabbleScribe non può eseguire il backup.</string>
+    <string name="l10n_fin_c_bk_notice_quota">Lo spazio di archiviazione Google è pieno, quindi BabbleScribe non può eseguire il backup.</string>
     <string name="l10n_fin_c_bk_notice_key_files">Ci sono troppi file inattesi dove BabbleScribe conserva la sua chiave di backup in Google Drive, quindi il backup si è fermato. Apri le impostazioni di backup.</string>
     <string name="l10n_fin_c_bk_save_change">Impossibile salvare la modifica su questo telefono. Riprova.</string>
     <string name="l10n_fin_c_bk_restore_not_offered">Il ripristino non è ancora disponibile in questa versione.</string>

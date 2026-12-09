@@ -2020,12 +2020,12 @@
     <string name="l10n_st_bd_stop_text">От «Стоп» до текста</string>
     <string name="l10n_st_bd_stop_polished">От «Стоп» до улучшенного текста</string>
     <string name="l10n_st_bd_not_known">Неизвестно</string>
-    <string name="l10n_st_bd_no_link">Эта диктовка была сохранена до того, как с ней связали вызовы, поэтому стоимость неизвестна. Шаги выше взяты из её сохранённого следа.</string>
+    <string name="l10n_st_bd_no_link">Эта диктовка была сохранена до того, как с ней связали вызовы, поэтому стоимость неизвестна. Шаги выше взяты из её сохранённого журнала обработки.</string>
     <string name="l10n_st_bd_no_rows">Для этой диктовки нет сохранённой записи вызовов. Сведения о вызовах хранятся 90 дней, а Очистить историю их удаляет.</string>
     <string name="l10n_st_bd_time_both">%1$s (речь %2$s, улучшение текста %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (речь %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (улучшение текста %2$s)</string>
-    <string name="l10n_st_bd_cost_both">%1$s сообщено плюс около %2$s по оценке</string>
+    <string name="l10n_st_bd_cost_both">%1$s по данным сервиса плюс около %2$s по оценке</string>
     <string name="l10n_st_bd_cost_reported">%1$s, сообщено сервисом</string>
     <string name="l10n_st_bd_cost_estimated">Около %1$s, по оценке</string>
     <string name="l10n_st_bd_cost_and_credits">%1$s, %2$s</string>
@@ -2040,10 +2040,9 @@
     <string name="l10n_st_bd_trouble_took_over">%1$s: %2$s, его заменил %3$s</string>
     <string name="l10n_st_bd_trouble_alone">%1$s: %2$s, другого шага для замены не нашлось</string>
     <string name="l10n_st_bd_skip_setup_phone">нет готовой модели, проверьте «Модели»</string>
-    <string name="l10n_st_bd_skip_model_language">Модель не поддерживает этот язык</string>
     <string name="l10n_st_bd_fail_no_language_model">Нет речевой модели для этого языка</string>
     <string name="l10n_st_bd_polish_skip_run">исключён до конца этого запуска после проблемы</string>
-    <string name="l10n_st_bd_polish_skip_cooling">на паузе после занятости</string>
+    <string name="l10n_st_bd_polish_skip_cooling">на паузе, недавно был занят</string>
     <string name="l10n_st_bd_tokens">Токены: %1$d на входе, %2$d на выходе</string>
     <string name="l10n_st_bd_status_rejected">Отклонено</string>
     <string name="l10n_st_bd_cost_own">Стоимость: работает на вашем оборудовании</string>
@@ -2346,7 +2345,7 @@
     <string name="l10n_fin_c_bk_notice_title">Резервная копия BabbleScribe</string>
     <string name="l10n_fin_c_bk_notice_channel">Резервная копия</string>
     <string name="l10n_fin_c_bk_notice_quota">Хранилище Google заполнено, поэтому BabbleScribe не может делать резервные копии.</string>
-    <string name="l10n_fin_c_bk_notice_key_files">В Google Drive слишком много неожиданных файлов там, где BabbleScribe хранит ключ резервной копии, поэтому копирование остановлено. Откройте настройки резервной копии.</string>
+    <string name="l10n_fin_c_bk_notice_key_files">В Google Drive слишком много неожиданных файлов там, где BabbleScribe хранит ключ резервной копии, поэтому резервное копирование остановлено. Откройте настройки резервного копирования.</string>
     <string name="l10n_fin_c_bk_save_change">Не удалось сохранить изменение на этом телефоне. Попробуйте ещё раз.</string>
     <string name="l10n_fin_c_bk_restore_not_offered">Восстановление пока недоступно в этой версии.</string>
     <string name="l10n_fin_c_bk_drive_answer">Google Drive ответил не так, как ожидалось. Попробуйте позже.</string>
