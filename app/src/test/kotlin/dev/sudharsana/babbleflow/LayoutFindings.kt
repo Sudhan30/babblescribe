@@ -28,18 +28,30 @@ internal data class LayoutFinding(val kind: String, val text: String) {
  * * `offscreen`: a control that sticks out of the left or right edge of its window, outside a row that scrolls sideways.
  */
 internal object LayoutFindings {
-    fun collect(rule: ComposeTestRule): List<LayoutFinding> {
+    /**
+     * Only the nodes at or under a node tagged [rootTag], when it is given. A pop-up is audited alone this way: the screen behind it is a window of the same
+     * tree and is already audited under its own surface name, so without the scope its findings would be reported a second time under the pop-up's name.
+     */
+    fun collect(rule: ComposeTestRule, rootTag: String? = null): List<LayoutFinding> {
         val found = linkedSetOf<LayoutFinding>()
-        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes().forEach { node ->
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes().filter { within(it, rootTag) }.forEach { node ->
             val layouts = mutableListOf<TextLayoutResult>()
             node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
             val label = words(node)
             layouts.forEach { r -> textKinds(r).forEach { found += LayoutFinding(it, label) } }
         }
-        rule.onAllNodes(hasClickAction() or isToggleable(), useUnmergedTree = false).fetchSemanticsNodes().forEach { node ->
+        rule.onAllNodes(hasClickAction() or isToggleable(), useUnmergedTree = false).fetchSemanticsNodes().filter { within(it, rootTag) }.forEach { node ->
             if (pushedOffTheSide(node)) found += LayoutFinding("offscreen", words(node).ifBlank { "(control without words)" })
         }
         return found.toList()
+    }
+
+    /** True when [rootTag] is null, or when [node] is a node with that test tag or sits under one. */
+    internal fun within(node: SemanticsNode, rootTag: String?): Boolean {
+        if (rootTag == null) return true
+        var up: SemanticsNode? = node
+        while (up != null) { if (up.config.getOrNull(SemanticsProperties.TestTag) == rootTag) return true; up = up.parent }
+        return false
     }
 
     internal fun textKinds(r: TextLayoutResult): List<String> {

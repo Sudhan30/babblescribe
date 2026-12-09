@@ -465,6 +465,8 @@
     <!-- Language toggle: no phone model for the recording's language -->
     <string name="speech_no_language_model">%1$s için indirilmiş bir konuşma modeli yok</string>
     <string name="speech_step_model_language">Bu telefon adımının modeli %1$s dilini kapsamıyor. Konuşma akışında değiştirin.</string>
+    <string name="speech_model_out_of_memory">Bu model için yeterli bellek yok. Diğer uygulamaları kapatın veya daha küçük model seçin.</string>
+    <string name="speech_model_files_unusable">Bu model yüklenemedi. Yeniden indirmeyi deneyin.</string>
     <string name="speech_loading_language_model">%1$s modeli yükleniyor</string>
     <string name="studio_private_temporary">Gizli oturumlar geçicidir; hiçbir zaman kaydedilmez veya yüklenmez.</string>
     <string name="studio_retry_reuses">Yeniden deneme aynı kaydı kullanır. Kayıtlı ses Notlar’da kalır.</string>
@@ -1075,7 +1077,6 @@
     <string name="polishscr_add_connection_title">Düzenleme bağlantısı ekle</string>
     <string name="polishscr_join_title">%1$s düzenleme akışınıza %2$d. adım olarak katılıyor</string>
     <!-- Insights page (finished look PR 11) -->
-    <string name="insx_headline">Sesinizin\nbirikişini görün.</string>
     <string name="insx_share_recap">Haftalık özeti paylaş</string>
     <string name="insx_error_history">Geçmişiniz silinmedi. Yeniden okumayı denemek için BabbleScribe\'ı tekrar açın.</string>
     <string name="insx_number_range">1 ile %1$s arasında bir sayı seçin.</string>
@@ -1101,6 +1102,7 @@
     <string name="insx_collapsed">Daraltıldı</string>
     <string name="insx_filters_count">Filtreler (%1$d)</string>
     <string name="insx_filters">Filtreler</string>
+    <string name="insx_more_details">Daha fazla ayrıntı</string>
     <string name="insx_filter_source">Kaynak</string>
     <string name="insx_filter_language">Dil ipucu</string>
     <string name="insx_filter_setup">Konuşma kurulumu</string>
@@ -1282,6 +1284,9 @@
     <string name="tdy_could_not_finish">Tamamlanamadı · özgün metniniz korunur</string>
     <string name="tdy_cloud_off_private">Özel oturum açıkken bulutta yazma kapalıdır. Özel kaydı bitirin veya silin ya da kaydedicideki anahtarı kapatın, veya kendi ağınızdaki bir yazma bağlantısını seçin.</string>
     <string name="tdy_cloud_off_phone_only">Yalnızca telefon ve sunucum açıkken bulutta yazma kapalıdır. Kendi ağınızdaki bir yazma bağlantısını seçin.</string>
+    <string name="tdy_title_nothing_chosen">Başlık önermek için Bağlantılar bölümünden bir metni düzenleme bağlantısı veya yazma bağlantısı seçin</string>
+    <string name="tdy_title_cloud_off">Yalnızca telefon ve sunucum açıkken bulut bağlantıları kapalıdır</string>
+    <string name="tdy_title_paused">Yalnızca bu telefonda açıkken başlıklar duraklatılır</string>
     <string name="tdy_goes_to_server">Sunucunuza (%1$s) gider.</string>
     <string name="tdy_sends_own_network">Bu notu %1$s hizmetine gönderir. Kendi ağınızda kalır.</string>
     <string name="tdy_sends_terms">Bu notu %1$s hizmetine gönderir. Onların koşulları geçerlidir. Ücretlendirilebilir.</string>
@@ -2161,6 +2166,8 @@
     <string name="l10n_set_licences_with_speech_model">%1$s, konuşma modeli</string>
     <string name="l10n_set_licences_not_affiliated">BabbleScribe; ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic veya Google ile bağlantılı değildir.</string>
     <string name="l10n_set_licences_unavailable">Lisans metni kullanılamıyor.</string>
+    <string name="l10n_set_licences_third_party_of">%1$s üçüncü taraf bildirimleri</string>
+    <string name="l10n_set_licences_third_party_sub">Kitaplığın içindeki açık kaynak kod</string>
     <string name="l10n_set_themes_cancel">İptal</string>
     <string name="l10n_set_themes_continue">Devam et</string>
     <string name="l10n_set_themes_retry_failed">Başarısız notları yeniden dene</string>

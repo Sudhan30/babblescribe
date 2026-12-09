@@ -465,6 +465,8 @@
     <!-- Language toggle: no phone model for the recording's language -->
     <string name="speech_no_language_model">尚未下载 %1$s 的语音模型</string>
     <string name="speech_step_model_language">此手机步骤的模型不支持 %1$s。请在语音流程中更改。</string>
+    <string name="speech_model_out_of_memory">可用内存不足，无法加载此模型。请关闭其他应用，或选择更小的模型。</string>
+    <string name="speech_model_files_unusable">无法加载此模型。请重新下载。</string>
     <string name="speech_loading_language_model">正在加载 %1$s 模型</string>
     <string name="studio_private_temporary">私密会话是临时的，从不保存或上传。</string>
     <string name="studio_retry_reuses">重试会使用同一段录音。已保存的音频会保留在“笔记”中。</string>
@@ -1075,7 +1077,6 @@
     <string name="polishscr_add_connection_title">添加润色连接</string>
     <string name="polishscr_join_title">%1$s 将作为第 %2$d 步加入你的润色流程</string>
     <!-- Insights page (finished look PR 11) -->
-    <string name="insx_headline">看着你的声音\n一点点累积。</string>
     <string name="insx_share_recap">分享每周回顾</string>
     <string name="insx_error_history">你的历史记录没有被删除。请重新打开 BabbleScribe 再次尝试读取。</string>
     <string name="insx_number_range">请选择 1 到 %1$s 之间的数字。</string>
@@ -1101,6 +1102,7 @@
     <string name="insx_collapsed">已收起</string>
     <string name="insx_filters_count">筛选 (%1$d)</string>
     <string name="insx_filters">筛选</string>
+    <string name="insx_more_details">更多详情</string>
     <string name="insx_filter_source">来源</string>
     <string name="insx_filter_language">语言提示</string>
     <string name="insx_filter_setup">语音设置</string>
@@ -1282,6 +1284,9 @@
     <string name="tdy_could_not_finish">无法完成 · 你的原文已保留</string>
     <string name="tdy_cloud_off_private">私密会话开启期间，云端写作处于关闭状态。请结束或放弃这次私密录音，或在录音器中关闭开关，或选择你自己网络中的写作连接。</string>
     <string name="tdy_cloud_off_phone_only">“仅限手机和我的服务器”开启期间,云端写作已关闭。请选择你自己网络中的写作连接。</string>
+    <string name="tdy_title_nothing_chosen">要建议标题，请在“连接”中选择润色或写作连接</string>
+    <string name="tdy_title_cloud_off">“仅限手机和我的服务器”开启期间，云端连接已关闭</string>
+    <string name="tdy_title_paused">“仅在此手机上”开启期间，标题已暂停</string>
     <string name="tdy_goes_to_server">会发送到你的服务器(%1$s)。</string>
     <string name="tdy_sends_own_network">会把这条笔记发送到 %1$s。内容留在你自己的网络中。</string>
     <string name="tdy_sends_terms">会把这条笔记发送到 %1$s。适用其条款。可能产生费用。</string>
@@ -2161,6 +2166,8 @@
     <string name="l10n_set_licences_with_speech_model">%1$s，语音模型</string>
     <string name="l10n_set_licences_not_affiliated">BabbleScribe 与 ElevenLabs、OpenAI、OpenRouter、Groq、Anthropic 或 Google 没有任何关联。</string>
     <string name="l10n_set_licences_unavailable">许可证文本不可用。</string>
+    <string name="l10n_set_licences_third_party_of">%1$s 第三方声明</string>
+    <string name="l10n_set_licences_third_party_sub">库中包含的开源代码</string>
     <string name="l10n_set_themes_cancel">取消</string>
     <string name="l10n_set_themes_continue">继续</string>
     <string name="l10n_set_themes_retry_failed">重试失败的笔记</string>

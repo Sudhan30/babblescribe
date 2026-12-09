@@ -1,12 +1,14 @@
 package dev.sudharsana.babbleflow
 
 import kotlinx.coroutines.runBlocking
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import dev.sudharsana.babbleflow.ui.components.modelIdLine
 
 class ModelDiscoveryTest {
     private fun profile(url:String,role:String="speech",protocol:String=if(role=="speech") "transcription" else "chat") =
@@ -42,8 +44,146 @@ class ModelDiscoveryTest {
         assertEquals(listOf("b/noname","openai/whisper-large-v3"),ids)
     }
 
-    @Test fun nonOpenRouterSpeechKeepsEverything() =
+    @Test fun customHostsKeepEverythingInASpeechList() =
         assertEquals(3,parseModels(openRouterJson,"speech",false).size)
+
+    // Gemini text list: a full page, and only models that write text.
+    private val geminiTextJson = """{"models":[
+        {"name":"models/text-embedding-004","supportedGenerationMethods":["embedContent"]},
+        {"name":"models/imagen-4","supportedGenerationMethods":["predict"]},
+        {"name":"models/gemini-2.5-flash-preview-tts","supportedGenerationMethods":["generateContent"]},
+        {"name":"models/gemini-3.5-flash-lite","supportedGenerationMethods":["generateContent"]},
+        {"name":"models/gemma-3-27b-it","supportedGenerationMethods":["generateContent"]}]}"""
+
+    @Test fun theGeminiTextListKeepsOnlyModelsThatWriteText() {
+        assertEquals(listOf("gemini-3.5-flash-lite","gemma-3-27b-it"),parseModels(geminiTextJson,"text",false,geminiText=true).map { it.id })
+    }
+
+    @Test fun aCustomServerAnsweringTheGeminiShapeLosesNothing() =
+        assertEquals(5,parseModels(geminiTextJson,"text",false).size)
+
+    @Test fun aGeminiConnectionAsksForAFullPage() {
+        val gemini = Connection("g","Gemini",ConnectionKind.GEMINI,"https://generativelanguage.googleapis.com/v1beta")
+        assertEquals("gemini",gemini.asProfile(Task.POLISH,"discovery").protocol)
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",gemini.asProfile(Task.POLISH,"discovery").modelsUrl())
+    }
+
+    @Test fun aGeminiTextListOfOnlyExcludedNamesKeepsEveryRow() {
+        val json = """{"models":[{"name":"models/my-live-model"},{"name":"models/tts-local"}]}"""
+        assertEquals(listOf("my-live-model","tts-local"),parseModels(json,"text",false,geminiText=true).map { it.id })
+    }
+
+    @Test fun aModelsRowNameIsCleanedLikeEveryOtherName() {
+        val r = parseModels("""{"models":[{"name":"models/a","displayName":"Evil\u202e Name\u0007"},{"name":"models/b\u202e","displayName":""},{"name":"models/c","displayName":"\u202e"}]}""","text",false)
+        assertEquals(listOf("b","c","Evil Name"),r.map { it.name })
+        assertEquals(setOf("a","b\u202e","c"),r.map { it.id }.toSet())
+    }
+
+    @Test fun aDataRowWithNoNameShowsACleanedIdAndKeepsTheRawId() {
+        val r = parseModels("""{"data":[{"id":"m\u202ex"}]}""","text",false).single()
+        assertEquals("mx",r.name); assertEquals("m\u202ex",r.id)
+    }
+
+    // Anthropic: the limit only on its own host, and its own model names.
+    @Test fun theAnthropicLimitIsAskedOnItsOwnHostOnly() {
+        fun url(base:String)=profile(base,"text","anthropic").modelsUrl()
+        assertEquals("https://api.anthropic.com/v1/models?limit=1000",url("https://api.anthropic.com/v1"))
+        assertEquals("https://api.anthropic.com./v1/models?limit=1000",url("https://API.Anthropic.com./v1"))
+        assertEquals("https://llm.example.com/v1/models",url("https://llm.example.com/v1"))
+        assertEquals("https://api.anthropic.com.evil.com/v1/models",url("https://api.anthropic.com.evil.com/v1"))
+    }
+
+    @Test fun anAnthropicRowShowsDisplayName() {
+        val r = parseModels("""{"data":[{"id":"claude-x","display_name":"Claude X","type":"model"}],"has_more":false}""","text",false)
+        assertEquals(listOf(DiscoveredModel("claude-x","Claude X")),r)
+    }
+
+    @Test fun aNameWinsOverDisplayNameAndTextDirectionCharactersAreRemoved() {
+        val r = parseModels("""{"data":[{"id":"a","name":"Name A","display_name":"Other"},{"id":"b","display_name":"Evil\u202e Model\u0007"}]}""","text",false)
+        assertEquals(listOf("Evil Model","Name A"),r.map { it.name })
+    }
+
+    @Test fun aNameOfOnlyControlCharactersFallsBackToTheId() =
+        assertEquals("b",parseModels("""{"data":[{"id":"b","display_name":"\u202e"}]}""","text",false).single().name)
+
+    // OpenRouter: rows past their retirement date are hidden, nothing else changes.
+    private val expiryJson = """{"data":[
+        {"id":"past","name":"Past","expiration_date":"2026-12-01"},
+        {"id":"same","name":"Same","expiration_date":"2026-12-08"},
+        {"id":"future","name":"Future","expiration_date":"2027-01-01"},
+        {"id":"null","name":"Null","expiration_date":null},
+        {"id":"soon","name":"Soon","expiration_date":"soon"},
+        {"id":"none","name":"None"}]}"""
+    private val today = LocalDate.of(2026,12,8)
+
+    @Test fun openRouterHidesRowsRetiredBeforeToday() {
+        val ids = parseModels(expiryJson,"text",true,today=today).map { it.id }.toSet()
+        assertEquals(setOf("same","future","null","soon","none"),ids)
+    }
+
+    private fun hiddenOn(day:LocalDate,expiration:String) =
+        parseModels("""{"data":[{"id":"m","name":"M","expiration_date":"$expiration"}]}""","text",true,today=day).isEmpty()
+
+    @Test fun aDateWithATimeAndAZoneIsComparedOnItsUtcDay() {
+        // 23:00 at -05:00 is 04:00 UTC on the 9th: not before the 9th.
+        assertFalse(hiddenOn(LocalDate.of(2026,12,9),"2026-12-08T23:00:00-05:00"))
+        // 10:00 UTC on the 7th is before the 8th.
+        assertTrue(hiddenOn(LocalDate.of(2026,12,8),"2026-12-07T10:00:00Z"))
+        // 01:00 at +05:00 on the 9th is 20:00 UTC on the 8th: before the 9th, though its written day is not.
+        assertTrue(hiddenOn(LocalDate.of(2026,12,9),"2026-12-09T01:00:00+05:00"))
+    }
+
+    @Test fun aDateWithATimeButNoZoneIsUnreadableAndKeepsTheRow() {
+        assertFalse(hiddenOn(LocalDate.of(2026,12,9),"2026-12-08 10:00"))
+        assertFalse(hiddenOn(LocalDate.of(2026,12,9),"2026-12-01T10:00:00"))
+    }
+
+    @Test fun aPlainDateStaysADayComparison() {
+        assertTrue(hiddenOn(LocalDate.of(2026,12,9),"2026-12-08"))
+        assertFalse(hiddenOn(LocalDate.of(2026,12,8),"2026-12-08"))
+    }
+
+    @Test fun otherHostsKeepRowsWhateverTheirExpirationDate() =
+        assertEquals(6,parseModels(expiryJson,"text",false,today=today).size)
+
+    // Speech lists on the four named hosts: only ids that say whisper or transcribe.
+    private val groqJson = """{"data":[{"id":"whisper-large-v3"},{"id":"whisper-large-v3-turbo"},{"id":"distil-whisper-large-v3-en"},{"id":"llama-3.3-70b-versatile"},{"id":"openai/gpt-oss-120b"}]}"""
+    private val openAiJson = """{"data":[{"id":"whisper-1"},{"id":"gpt-4o-transcribe"},{"id":"gpt-4o-mini"},{"id":"tts-1"}]}"""
+
+    @Test fun aGroqSpeechListKeepsTheWhisperModels() =
+        assertEquals(listOf("distil-whisper-large-v3-en","whisper-large-v3","whisper-large-v3-turbo"),parseModels(groqJson,"speech",false,speechByName=true).map { it.id })
+
+    @Test fun anOpenAiSpeechListKeepsWhisperAndTranscribe() =
+        assertEquals(listOf("gpt-4o-transcribe","whisper-1"),parseModels(openAiJson,"speech",false,speechByName=true).map { it.id })
+
+    // The profile decides the switch: this is the call discovery makes with the answer it got.
+    @Test fun theModelListOfANamedSpeechHostKeepsOnlyWhisper() {
+        val groq = profile("https://api.groq.com/openai/v1")
+        assertEquals(listOf("distil-whisper-large-v3-en","whisper-large-v3","whisper-large-v3-turbo"),parseModelList(groq,groqJson).models.map { it.id })
+        assertEquals(listOf("gpt-4o-transcribe","whisper-1"),parseModelList(profile("https://api.openai.com/v1"),openAiJson).models.map { it.id })
+        assertEquals(5,parseModelList(profile("https://llm.example.com/v1"),groqJson).models.size)
+        assertEquals(5,parseModelList(profile("https://api.groq.com/openai/v1",role="text"),groqJson).models.size)
+    }
+
+    @Test fun aTextListAndACustomHostKeepEverything() {
+        assertEquals(5,parseModels(groqJson,"text",false,speechByName=true).size)
+        assertEquals(5,parseModels(groqJson,"speech",false,speechByName=false).size)
+    }
+
+    @Test fun aSpeechListWithNoMatchingIdFallsBackToTheFullList() =
+        assertEquals(2,parseModels("""{"data":[{"id":"voice-a"},{"id":"voice-b"}]}""","speech",false,speechByName=true).size)
+
+    @Test fun theSpeechByNameRuleIsAnExactHostRule() {
+        for (host in listOf("api.openai.com","api.groq.com","api.together.ai","api.together.xyz","API.Groq.com.")) assertTrue(host,profile("https://$host/v1").listsSpeechByName())
+        for (host in listOf("llm.example.com","api.groq.com.evil.com","groq.com","notapi.openai.com")) assertFalse(host,profile("https://$host/v1").listsSpeechByName())
+    }
+
+    // The picker's second line is the id with the same cleaning as every name; it is left out when the name already says it.
+    @Test fun thePickerSecondLineHasTextDirectionCharactersRemoved() {
+        assertEquals("mx",modelIdLine(DiscoveredModel("m\u202ex","Name")))
+        assertEquals("mx",modelIdLine(DiscoveredModel("m\u0007x","Name")))
+        assertNull(modelIdLine(DiscoveredModel("mx","mx")))
+    }
 
     @Test fun geminiStripsPrefixAndUsesDisplayName() {
         val r = parseModels("""{"models":[{"name":"models/gemini-2.5-flash","displayName":"Gemini 2.5 Flash"},{"name":"models/zed"}]}""","text",false)
@@ -59,9 +199,9 @@ class ModelDiscoveryTest {
         assertEquals("https://openrouter.ai/api/v1/models?output_modalities=text", router.asProfile(Task.POLISH, "discovery").modelsUrl())
         assertTrue(router.asProfile(Task.POLISH, "discovery").isOpenRouter())
         val gemini = Connection("g", "Gemini", ConnectionKind.GEMINI, "https://generativelanguage.googleapis.com/v1beta")
-        assertEquals("https://generativelanguage.googleapis.com/v1beta/models", gemini.asProfile(Task.POLISH, "discovery").modelsUrl())
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", gemini.asProfile(Task.POLISH, "discovery").modelsUrl())
         val claude = Connection("c", "Claude", ConnectionKind.ANTHROPIC, "https://api.anthropic.com/v1")
-        assertEquals("https://api.anthropic.com/v1/models", claude.asProfile(Task.POLISH, "discovery").modelsUrl())
+        assertEquals("https://api.anthropic.com/v1/models?limit=1000", claude.asProfile(Task.POLISH, "discovery").modelsUrl())
     }
 
     @Test fun elevenLabsListsTheFixedScribeModelsWithoutAnyRequest() = runBlocking {

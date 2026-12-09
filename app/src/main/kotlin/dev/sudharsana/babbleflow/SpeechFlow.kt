@@ -212,7 +212,6 @@ object SpeechFlows {
         val prefs = c.appPrefs()
         if (profile == null) {
             prefs.edit().remove("selected_speech_profile").putBoolean("use_local", true).apply()
-            DictationOverlayService.instance?.reloadModel()
             return
         }
         val key = SecureKeyStorage.profileApiKey(c, profile.id); profile.validate(key)

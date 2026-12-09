@@ -144,7 +144,9 @@ BUNDLED NATIVE LIBRARIES
   same licence text). https://github.com/google-ai-edge/LiteRT-LM
   It includes third party components under their own licences (MIT, BSD,
   MPL 2.0 and others), listed in THIRD_PARTY_NOTICE.txt in the published
-  litertlm-android AAR.
+  litertlm-android AAR. That file ships in the app, byte for byte, as
+  licenses/litertlm-THIRD_PARTY_NOTICE.txt, and the Licences screen opens it
+  from the row "LiteRT LM third party notices".
 
 PASSWORD CHECKS (PLAY BUILD)
 
