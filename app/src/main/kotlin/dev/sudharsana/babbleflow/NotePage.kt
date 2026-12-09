@@ -192,14 +192,14 @@ import java.util.UUID
     var titleNote by remember(entry.id) { mutableStateOf("") }
     // The route reads the key store, so it is read off the main thread.
     var titleRoute by remember(entry.id) { mutableStateOf<TitleButtonRoute?>(null) }
-    // Decided once per open, from the last read of this process, so the reserved row cannot come and go while this read is still out.
-    val holdTitleRow = remember(entry.id) { TitleButtonRoute.lastPageReadWasReady != true }
+    // Decided once per open, from the last read (kept across starts of the app), so the reserved row cannot come and go while this read is still out.
+    val holdTitleRow = remember(entry.id) { TitleButtonRoute.lastPageReadWasReady(c) != true }
     val titleConfirm = rememberSendConfirm(entry.id)
     val privateNowForTitle = controller?.state?.value?.let { it.gatesPrivate } ?: false
     // Read again at the tap and just before the send, so a Private session started after the last composition still counts.
     fun privateLiveForTitle() = controller?.state?.value?.let { it.gatesPrivate } ?: privateNowForTitle
     LaunchedEffect(entry.id, entry.title, privateNowForTitle) {
-        titleRoute = withContext(Dispatchers.IO) { TitleButtonRoute.pageRead(c, privateNowForTitle) }.also { TitleButtonRoute.notePageRead(it) }
+        titleRoute = withContext(Dispatchers.IO) { TitleButtonRoute.pageRead(c, privateNowForTitle) }.also { TitleButtonRoute.notePageRead(c, it) }
     }
     var pinned by remember(entry.id) { mutableStateOf(entry.pinned) }
     var original by remember { mutableStateOf(false) }
@@ -471,9 +471,9 @@ import java.util.UUID
                                         Text(titleLine, Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     } else if (titleRoute == null && holdTitleRow) {
                                         // The route is still being read. Hold the line's room from the first frame (invisible, no tag, nothing for the screen reader)
-                                        // so the text and Save do not drop by the line when it lands. The page guesses from the last read of this process: when that
+                                        // so the text and Save do not drop by the line when it lands. The page guesses from the last read (kept in the preferences, so it survives a start of the app): when that
                                         // read found a route ready there is no line to hold room for, so nothing is reserved and nothing moves; when it found none, or
-                                        // nothing has been read yet, the room is held. Only the first open of a person whose route is ready can rise by the row once.
+                                        // nothing was ever kept, the room is held. Only the first open after an install or a change of setup can rise by the row once.
                                         // The words are the ones the read gives most often: "paused" when On this phone only is on (a setting, known now), else the
                                         // one an unset connection gives. A rarer reason of another length (cloud off) moves the page by the difference only.
                                         Text(

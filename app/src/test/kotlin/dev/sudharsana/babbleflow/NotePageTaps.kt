@@ -13,8 +13,8 @@ import androidx.compose.ui.test.performScrollTo
  * screen, or the button is on (`suggest-title` enabled). Those are the only two answers the read has.
  *
  * Why a tap on Save waits for this. The route is read on an IO thread when the page opens. Until it lands the page holds an invisible stand in for the
- * line (so the usual answer, "nothing to ask", moves nothing), but a stand in is still a guess: on the first read of a process that finds a route ready the line is
- * not shown and the page rises by the stand in once (later opens reserve nothing), and a rarer reason of another length moves it by the difference. Before the stand in existed the line was inserted
+ * line (so the usual answer, "nothing to ask", moves nothing), but a stand in is still a guess: on the first open after an install or after a change of setup that finds a route ready the line is
+ * not shown and the page rises by the stand in once (later opens, even after a start of the app, reserve nothing), and a rarer reason of another length moves it by the difference. Before the stand in existed the line was inserted
  * between the title and the text and everything under it (the polish tabs, the text, the Save button) moved down by that line: 73 px at the test's
  * 412 dp xhdpi screen (the line is 65 px high, plus 8 px of spacing; Save top 666 px before, 739 px after). A tap works out where Save is, and the touch
  * reaches the screen a moment later with the main looper idled in between. When the page moves in that moment, the touch comes down where Save was and

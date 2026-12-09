@@ -44,15 +44,15 @@ class NoteTitleLineStaysPutTest {
     private val ready = TitleButtonRoute.Ready(DictationCleanupRoute(profile = ProviderProfile("t", "T", "text", "chat", "https://t.example/v1", "m", allowNoKey = true)))
 
     @Before fun setup() {
-        TitleButtonRoute.resetPageReadMemory()
         app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        TitleButtonRoute.resetPageReadMemory(app)
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); val cipher = AesHistoryCipher { key }
         repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "ntl-${UUID.randomUUID()}.db"), cipher), null, NoteVersions(NoteVersionDatabase(app, "ntlv-${UUID.randomUUID()}.db"), cipher))
         note = TranscriptEntry(id = "n", text = "um hello there", original = "um hello there", title = "Plan")
         runBlocking { assertTrue(repo.save(note, repo.policy())) }
     }
 
-    @After fun restore() { TitleButtonRoute.pageRead = savedRead; TitleButtonRoute.resetPageReadMemory(); gate.countDown(); RuntimeEnvironment.setFontScale(1f) }
+    @After fun restore() { TitleButtonRoute.pageRead = savedRead; TitleButtonRoute.resetPageReadMemory(RuntimeEnvironment.getApplication()); gate.countDown(); RuntimeEnvironment.setFontScale(1f) }
 
     /** Holds the page's read until [release]. The read runs on the IO thread, so the gate blocks that thread and never the screen. */
     private fun hold(result: TitleButtonRoute) {
@@ -117,10 +117,10 @@ class NoteTitleLineStaysPutTest {
     }
 
     /**
-     * A person whose route is ready sees no line. The very first read of the process cannot know that, so it holds the row and gives it back once. This
-     * test names that one rise, so nobody mistakes it for a leftover; the next test shows it never happens again.
+     * A person whose route is ready sees no line. With nothing stored (the first open after an install or after this update) the page cannot know that,
+     * so it holds the row and gives it back once. This test names that one rise, so nobody mistakes it for a leftover; the next tests show it never happens again.
      */
-    @Test fun `with a route ready no line is shown and the very first open gives the reserved row back once`() {
+    @Test fun `with a route ready no line is shown and the very first open with nothing stored gives the reserved row back once`() {
         hold(ready); open()
         val waiting = bounds("note-save")
         landed(); compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
@@ -159,13 +159,71 @@ class NoteTitleLineStaysPutTest {
         assertNothingMovesWhenTheLineLoads()
     }
 
-    /** What the memory holds is only a yes or no, never the route it came from (a route carries the connection to a provider). */
-    @Test fun `the memory keeps a yes or no and not the route`() {
-        assertNull(TitleButtonRoute.lastPageReadWasReady)
+    private fun readyLoaded() { compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle() }
+    private fun stored(): Any? = app.appPrefs().all[TitleButtonRoute.LAST_READ_READY_PREF]
+    /** A start of the app: the process forgets what it held in memory, the preferences stay. */
+    private fun startOfTheApp() { TitleButtonRoute.forgetMemoryOnly() }
+
+    /** What is kept is only a yes or no, never the route it came from (a route carries the connection to a provider), and it is the one key this answer owns. */
+    @Test fun `what is kept is a yes or no and not the route`() {
+        assertNull(TitleButtonRoute.lastPageReadWasReady(app)); assertNull(stored())
         hold(ready); open(); landed()
-        assertEquals(true, TitleButtonRoute.lastPageReadWasReady)
+        assertEquals(true, TitleButtonRoute.lastPageReadWasReady(app)); assertEquals(true, stored())
         hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open(); landed()
-        assertEquals(false, TitleButtonRoute.lastPageReadWasReady)
+        assertEquals(false, TitleButtonRoute.lastPageReadWasReady(app)); assertEquals(false, stored())
+        assertTrue("the stored answer must be a boolean and nothing else", app.appPrefs().all.filterKeys { it == TitleButtonRoute.LAST_READ_READY_PREF }.values.all { it is Boolean })
+    }
+
+    /** The point of keeping it: after a start of the app a person whose route is ready sees no rise on the first note they open. */
+    @Test fun `after a start of the app a ready route's first open moves nothing`() {
+        hold(ready); open(); landed(); readyLoaded()
+        val loaded = bounds("note-save")
+        startOfTheApp()
+        hold(ready); reopen(); compose.waitUntilIdling { compose.onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle()
+        assertEquals("the first open after a start must not reserve the row", loaded, bounds("note-save"))
+        landed(); readyLoaded()
+        assertEquals("Save moved when the read landed on the first open after a start", loaded, bounds("note-save"))
+        assertFalse(lineShown())
+    }
+
+    /** An answer of unavailable also survives a start: the row is still held, so the line arrives without moving anything. */
+    @Test fun `after a start of the app an unavailable answer still holds the row`() {
+        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open(); landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
+        startOfTheApp()
+        assertNothingMovesWhenTheLineLoads()
+    }
+
+    /** A setup that changes across a start moves the page once (the old answer was wrong), and the open after that follows the new answer. */
+    @Test fun `a setup that changed since the last start moves once and then follows`() {
+        hold(ready); open(); landed(); readyLoaded()
+        startOfTheApp()
+        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open()
+        val before = bounds("note-save").top
+        landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
+        assertTrue("the line is inserted once, pushing the page down", bounds("note-save").top > before)
+        assertEquals(false, stored())
+        startOfTheApp()
+        assertNothingMovesWhenTheLineLoads()
+    }
+
+    /** The preference is written only when the answer changes: an unchanged answer leaves it alone (it is removed behind the cache here, and must stay removed). */
+    @Test fun `an unchanged answer writes nothing`() {
+        TitleButtonRoute.notePageRead(app, ready)
+        assertEquals(true, stored())
+        app.appPrefs().edit().remove(TitleButtonRoute.LAST_READ_READY_PREF).commit()
+        TitleButtonRoute.notePageRead(app, ready)
+        assertNull("an unchanged answer was written again", stored())
+        TitleButtonRoute.notePageRead(app, TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN))
+        assertEquals(false, stored())
+    }
+
+    /** It is a layout hint and never part of a backup: the backup writes an allowlist of settings, and none of it is this key. */
+    @Test fun `the hint never reaches a backup and a restore leaves it alone`() {
+        TitleButtonRoute.notePageRead(app, ready)
+        val json = BackupArchive.settings(app.appPrefs()).toString()
+        assertFalse("the layout hint leaked into the backup", json.contains(TitleButtonRoute.LAST_READ_READY_PREF))
+        assertTrue(BackupArchive.applySettings(app.appPrefs(), org.json.JSONObject().put(TitleButtonRoute.LAST_READ_READY_PREF, false)))
+        assertEquals("a restore must not apply the hint", true, stored())
     }
 
     /** The page is the same once loaded whether or not the read was slow: the first open and an open after the answer is known meet at the same place. */
