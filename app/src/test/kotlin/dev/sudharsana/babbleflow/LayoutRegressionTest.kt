@@ -86,6 +86,10 @@ class LayoutRegressionTest {
 
     @Test fun modelFiltersCannotCollapseTheLastChoiceToZeroWidth() {
         content { ModelsScreen(compose.activity, compose.activity.appPrefs(), 0, {}) }
+        // The "used by models" figure is read on an IO thread and joins the status line above the chips when it lands. The scroll leaves this chip flush with the
+        // bottom edge of the window, so a line that grows above it afterwards pushes it out of view. Wait for the figure first, then scroll and measure.
+        compose.waitUntilIdling { compose.onAllNodesWithText("used by models", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
         val fits = compose.onNodeWithText("Fits my languages").performScrollTo().assertIsDisplayed()
         val bounds = fits.getUnclippedBoundsInRoot()
         assertTrue(bounds.right - bounds.left >= 30.dp)
