@@ -180,6 +180,7 @@ internal class VoiceKeyboardSession(
     // --- mic ---
 
     fun micDown() {
+        recheckHostFacts()
         clearStickyError()
         micDownCommand()
     }
@@ -197,6 +198,7 @@ internal class VoiceKeyboardSession(
 
     /** Screen reader activation: a single click toggles. */
     fun micClick() {
+        recheckHostFacts()
         clearStickyError()
         when (_ui.value.mic) {
             MicAction.START, MicAction.STOP -> act(gesture.click())
@@ -498,8 +500,12 @@ internal class VoiceKeyboardSession(
     /** Reads the two host answers anew. Called when the panel is shown, a field starts and the screen goes off, never per level tick. */
     private fun readHostFacts() { facts = HostFacts(host.micGranted(), host.keyguardLocked()) }
 
+    /** A tap is a person acting, not a level tick: read the grant and the keyguard anew and redraw, so a stale answer cannot leave the mic dead. */
+    private fun recheckHostFacts() { readHostFacts(); refresh() }
+
     fun refresh() {
-        val f = facts ?: HostFacts(host.micGranted(), host.keyguardLocked()).also { facts = it }
+        // A locked answer is read again: the unlock is not announced to the keyboard, and no level ticks arrive while the phone is locked.
+        val f = facts?.takeIf { !it.keyguardLocked } ?: HostFacts(host.micGranted(), host.keyguardLocked()).also { facts = it }
         _ui.value = KeyboardPanel.map(
             PanelInput(controller.state.value, ownSession, field, f.micGranted, f.keyguardLocked, notice, cancelArmed, stalled)
         ).copy(enter = enter)

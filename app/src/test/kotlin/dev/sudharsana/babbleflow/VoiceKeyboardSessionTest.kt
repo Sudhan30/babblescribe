@@ -1057,6 +1057,24 @@ class VoiceKeyboardSessionTest {
         assertFalse(session.ui.value.toggle!!.enabled)
     }
 
+    @Test fun `a lock seen at the screen off does not outlive the unlock when the panel is redrawn`() = runTest(dispatcher) {
+        pairSession(); focus()
+        host.locked = true; session.onPanelHidden()
+        assertFalse(session.ui.value.toggle!!.enabled)
+        host.locked = false; session.refresh()
+        assertTrue("the unlock shows without another show", session.ui.value.toggle!!.enabled)
+    }
+
+    @Test fun `a tap after an unlock reads the keyguard anew and the mic works`() = runTest(dispatcher) {
+        pairSession(); focus()
+        host.locked = true; session.onPanelHidden()
+        assertEquals(MicAction.DISABLED, session.ui.value.mic)
+        host.locked = false
+        now = 0; session.micDown(); runCurrent()
+        assertEquals(StudioPhase.RECORDING, controller.state.value.phase)
+        session.micCancel(); controller.cancel(); runCurrent()
+    }
+
     @Test fun `the microphone grant and the keyguard are read once per show, not on every level tick`() = runTest(dispatcher) {
         focus()
         val mics = host.micReads; val locks = host.keyguardReads

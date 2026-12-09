@@ -52,7 +52,7 @@ class OverlayLevelTickTest {
     @After fun cleanup() { runCatching { service.onDestroy() }; controller.close(); runtimeField.set(null, null) }
 
     private fun idleFor(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
-    /** Runs what is due now, without moving the clock: the 500 ms poll must not run inside a burst of ticks. */
+    /** Runs what is due now. The focus poll and the window insets run on their own timing and are not counted by visibilityChecks. */
     private fun idleNow() = shadowOf(Looper.getMainLooper()).idle()
     private val handler get() = DictationOverlayService::class.java.getDeclaredField("handler").apply { isAccessible = true }.get(service) as android.os.Handler
     private val poller get() = DictationOverlayService::class.java.getDeclaredField("focusPoller").apply { isAccessible = true }.get(service) as Runnable

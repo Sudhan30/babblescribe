@@ -419,7 +419,7 @@ class DictationOverlayService : AccessibilityService() {
                 showLanguageLabel(session)
                 // Level ticks arrive on every emission and cannot change whether the overlay shows: skip the window and keyguard reads for them.
                 val visibilityKey=VisibilityKey(session.phase,session.source,session.paused,session.sessionId)
-                if(visibilityKey!=lastVisibilityKey) {visibilityChecks++;updateOverlayVisibility();lastVisibilityKey=visibilityKey}
+                if(visibilityKey!=lastVisibilityKey) {updateOverlayVisibility();lastVisibilityKey=visibilityKey}
                 var doneLabel:String?=null
                 if(session.phase==StudioPhase.READY && session.source=="overlay" && deliveredSession!=session.sessionId) {
                     deliveredSession=session.sessionId
@@ -536,7 +536,7 @@ class DictationOverlayService : AccessibilityService() {
         } catch (e: Exception) {
             Log.e(TAG, "refreshAccessibilityFocusSignal failed", e)
         } finally {
-            updateOverlayVisibility()
+            updateOverlayVisibility(ownTiming=true)
         }
     }
 
@@ -556,7 +556,7 @@ class DictationOverlayService : AccessibilityService() {
      * rather than the foreground app's own accessibility tree. */
     private fun onKeyboardVisibilityChanged(visible: Boolean) {
         imeVisibleSignal = visible
-        updateOverlayVisibility()
+        updateOverlayVisibility(ownTiming=true)
     }
 
     private fun wantsOverlay(): Boolean =
@@ -567,9 +567,10 @@ class DictationOverlayService : AccessibilityService() {
     /** What the state collector last ran [updateOverlayVisibility] for. Null until the first emission of a collector. */
     private data class VisibilityKey(val phase:StudioPhase,val source:String,val paused:Boolean,val sessionId:String)
     private var lastVisibilityKey:VisibilityKey?=null
-    /** How many times the state collector worked out the overlay's visibility. Read by tests; the focus poll and the window insets ask on their own. */
+    /** How many times the overlay's visibility was worked out (it reads the window manager and the keyguard), by any caller except the two that run on their own timing: the focus poll (every 500 ms) and the window insets listener. Read by tests. */
     @Volatile internal var visibilityChecks=0
-    private fun updateOverlayVisibility() {
+    private fun updateOverlayVisibility(ownTiming:Boolean=false) {
+        if(!ownTiming)visibilityChecks++
         val shouldShow=wantsOverlay()
         if(!shouldShow) {
             handler.removeCallbacks(overlayVisibilityDebounce);pendingOverlayVisibility=null;overlayShown=false
