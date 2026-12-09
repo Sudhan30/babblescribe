@@ -262,7 +262,6 @@ class StudioFlowControllerTest {
     @Test fun aRecoveredTakeAsksForTheProcessingServiceOnce()=runTest(dispatcher) {
         var asked=0;val r=route(FakeEngine {SpeechOutcome.Text("part",null)})
         val controller=main.own(StudioController(c,history,{Mic()},RoutedSpeech(c),{r},{true},processingStarted={asked++}))
-        VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}.set(null,store)
         controller.recover(take(1).recording!!);untilReady(controller)
         assertEquals(1,asked)
         controller.close()
