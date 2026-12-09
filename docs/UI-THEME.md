@@ -21,7 +21,7 @@ The feeling is a comfortable writing studio. Most of each screen is warm paper w
 | Soft peach | `#FAE6D9` | `#493429` | Weekly recap and insight badge backgrounds |
 | Recording red | `#B3362B` | `#E5786D` | Active recording and errors, always with a label or icon |
 
-Primary buttons stay teal even in a writing or insights section. Lavender and peach identify content rather than competing with the main action. Ordinary settings and saved text keep neutral surfaces. Secondary text uses the theme's readable muted ink, never a pastel foreground.
+Primary buttons stay teal even in a writing or insights section. Lavender and peach identify content rather than competing with the main action. Ordinary settings and saved text keep neutral surfaces. Secondary text uses the theme's readable muted ink, never a pastel foreground. A disabled control draws its text and icon in `disabledContentColor()` (the same secondary ink, no extra fade), so "not available now" looks the same on buttons, chips, dock actions and tabs and keeps the 4.5:1 contrast; a chosen tab keeps its accent underline while disabled.
 
 ## Screen plan
 

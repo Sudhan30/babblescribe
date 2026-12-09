@@ -55,8 +55,8 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
                         }
                         .padding(vertical = Spacing.s8),
                     style = MaterialTheme.typography.labelLarge,
-                    color = (if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-                        .let { if (enabled) it else it.copy(alpha = 0.38f) },
+                    // Disabled tabs share the app's one disabled colour; the chosen one still shows its underline, so the choice stays readable.
+                    color = if (!enabled) disabledContentColor() else if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

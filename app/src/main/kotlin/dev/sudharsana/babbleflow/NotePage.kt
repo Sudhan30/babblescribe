@@ -6,6 +6,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.FlowRow
 import dev.sudharsana.babbleflow.ui.components.ActionChip
+import dev.sudharsana.babbleflow.ui.components.fitLabelSize
+import dev.sudharsana.babbleflow.ui.components.disabledContentColor
 import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
 import android.content.Context
 import dev.sudharsana.babbleflow.ui.components.localizedContext
@@ -42,8 +44,6 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.platform.LocalDensity
@@ -95,7 +95,13 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.rememberTextMeasurer
+import dev.sudharsana.babbleflow.ui.components.fitsWithoutCutting
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import dev.sudharsana.babbleflow.ui.components.CardSlice
 import dev.sudharsana.babbleflow.ui.components.dialogNavigationBarsInsets
@@ -316,20 +322,14 @@ import java.util.UUID
                             // While the keyboard is up the dock keeps one slim row of icons (each still named for TalkBack), so the text keeps its room.
                             // Otherwise, at a large font the four labels cannot share one row without cutting a word, so they take two rows of two.
                             val compact = WindowInsets.isImeVisible
-                            val items = buildList<@Composable RowScope.() -> Unit> {
-                                add { DockAction(Icons.Rounded.ContentCopy, stringResource(R.string.note_copy), { TranscriptActions.copy(c, text) }, Modifier.weight(1f).testTag("dock-copy"), enabled = text.isNotBlank(), compact = compact) }
-                                add { DockAction(Icons.Rounded.Share, stringResource(R.string.note_share), { TranscriptActions.share(c, text, subject = title) }, Modifier.weight(1f).testTag("dock-share"), enabled = text.isNotBlank(), compact = compact) }
+                            val actions = buildList {
+                                add(DockItem(Icons.Rounded.ContentCopy, stringResource(R.string.note_copy), { TranscriptActions.copy(c, text) }, "dock-copy", enabled = text.isNotBlank()))
+                                add(DockItem(Icons.Rounded.Share, stringResource(R.string.note_share), { TranscriptActions.share(c, text, subject = title) }, "dock-share", enabled = text.isNotBlank()))
                                 if (rerunAvailable == RerunAvailability.AVAILABLE) {
-                                    add {
-                                        DockAction(
-                                            Icons.Rounded.GraphicEq, stringResource(R.string.note_transcribe_again), { rerunning = true },
-                                            Modifier.weight(1f).testTag("transcribe-again"), enabled = rerunReason == null, compact = compact,
-                                        )
-                                    }
+                                    add(DockItem(Icons.Rounded.GraphicEq, stringResource(R.string.note_transcribe_again), { rerunning = true }, "transcribe-again", enabled = rerunReason == null))
                                 }
-                                add { DockAction(Icons.Rounded.Tune, stringResource(R.string.note_tools), { toolsOpen = true }, Modifier.weight(1f).testTag("dock-tools"), compact = compact) }
+                                add(DockItem(Icons.Rounded.Tune, stringResource(R.string.note_tools), { toolsOpen = true }, "dock-tools"))
                             }
-                            val perRow = if (!compact && LocalDensity.current.fontScale > 1.3f) 2 else items.size
                             Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.s8, vertical = Spacing.s4)) {
                                 // Q9: the phone wrote this note and the paired server answers its health check. Never automatic: only this tap runs it.
                                 if (offersBetter && recording != null && rerunAvailable == RerunAvailability.AVAILABLE) {
@@ -349,12 +349,7 @@ import java.util.UUID
                                         Modifier.fillMaxWidth().padding(vertical = Spacing.s4).testTag("shared-better"), enabled = rerunReason == null,
                                     )
                                 }
-                                items.chunked(perRow).forEach { rowItems ->
-                                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                                        rowItems.forEach { it() }
-                                        repeat(perRow - rowItems.size) { Spacer(Modifier.weight(1f)) }
-                                    }
-                                }
+                                DockRows(actions, compact)
                             }
                         }
                     }
@@ -677,9 +672,50 @@ import java.util.UUID
     }
 }
 
-/** One dock action: an icon over a label, at least 48dp tall, wrapping its label rather than cutting it. [compact] shows the icon alone, named for TalkBack. */
-@Composable private fun DockAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, compact: Boolean = false) {
-    val tint = MaterialTheme.colorScheme.onSurface.let { if (enabled) it else it.copy(alpha = 0.38f) }
+/** One action in the note dock. [tag] is its test tag. */
+internal class DockItem(val icon: ImageVector, val label: String, val onClick: () -> Unit, val tag: String, val enabled: Boolean = true)
+
+/**
+ * The dock's actions, every one the same height. They share one row while each label shows whole at the smallest size its row allows, and take two
+ * rows of two when one cannot (a large font, a narrow phone, a long word) rather than cut a word. [compact] shows icons alone (the keyboard is up).
+ */
+@Composable internal fun DockRows(actions: List<DockItem>, compact: Boolean) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelMedium
+    val largeText = LocalDensity.current.fontScale > 1.3f
+    // Every cell takes the height of the tallest one, in one row or two. The label sizes are worked out here (see fitLabelSize) so a cell's height is
+    // known before it is measured, and the cells are measured once, at that height.
+    SubcomposeLayout { constraints ->
+        val width = constraints.maxWidth
+        val padding = 2 * Spacing.s4.roundToPx()
+        fun sizes(perRow: Int) = actions.map { fitLabelSize(measurer, it.label, style, BAR_LABEL_MIN_SP.sp, width / perRow - padding) }
+        // All in one row when every label shows whole at its smallest size (or the keyboard is up and only icons show); otherwise two to a row.
+        val inOneRow = compact || (!largeText && actions.all {
+            measurer.measure(it.label, style.copy(fontSize = BAR_LABEL_MIN_SP.sp), maxLines = 2, constraints = Constraints(maxWidth = (width / actions.size - padding).coerceAtLeast(0))).fitsWithoutCutting()
+        })
+        val perRow = if (inOneRow) actions.size else 2
+        val labelSizes = if (compact) actions.map { style.fontSize } else sizes(perRow)
+        val cells = subcompose(Unit) {
+            actions.forEachIndexed { i, a -> DockAction(a.icon, a.label, a.onClick, Modifier.testTag(a.tag), a.enabled, compact, labelSizes[i]) }
+        }
+        val height = cells.maxOfOrNull { it.minIntrinsicHeight(width / perRow) } ?: 0
+        val rows = (cells.size + perRow - 1) / perRow
+        val placed = cells.mapIndexed { i, cell ->
+            val column = i % perRow
+            val left = width * column / perRow
+            Triple(cell.measure(Constraints.fixed(width * (column + 1) / perRow - left, height)), left, (i / perRow) * height)
+        }
+        layout(width, height * rows) { placed.forEach { (p, x, y) -> p.place(x, y) } }
+    }
+}
+
+/**
+ * One dock action: an icon over a label, at least 48dp tall. The label is shown at [labelSize] (see [fitLabelSize]): on one line where it fits, at its
+ * normal size on two lines where it does not, and never cut. [compact] shows the icon alone, named for TalkBack. A disabled action uses the app's
+ * one disabled colour.
+ */
+@Composable private fun DockAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, compact: Boolean, labelSize: TextUnit) {
+    val tint = if (enabled) MaterialTheme.colorScheme.onSurface else disabledContentColor()
     Column(
         modifier.fillMaxHeight().heightIn(min = if (compact) 48.dp else 56.dp).clip(MaterialTheme.shapes.medium)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -687,6 +723,6 @@ import java.util.UUID
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, if (compact) label else null, Modifier.size(24.dp), tint = tint)
-        if (!compact) Text(label, style = MaterialTheme.typography.labelMedium, color = tint, textAlign = TextAlign.Center, maxLines = 2)
+        if (!compact) Text(label, style = MaterialTheme.typography.labelMedium.copy(fontSize = labelSize), color = tint, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
