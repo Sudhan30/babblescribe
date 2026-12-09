@@ -20,6 +20,7 @@ class NoReviewInOssTest {
 
     @Test fun `the oss prompt stores nothing`() {
         val app = RuntimeEnvironment.getApplication()
+        awaitStartupStamp(app)
         app.appPrefs().edit().clear().commit()
         val before = app.appPrefs().all.toMap()
         val prompt = flavorReviewPrompt()

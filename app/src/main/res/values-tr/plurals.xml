@@ -116,6 +116,10 @@
         <item quantity="one">%1$d saniye kaydedildi</item>
         <item quantity="other">%1$d saniye kaydedildi</item>
     </plurals>
+    <plurals name="l10n_st_bd_polished_sections">
+        <item quantity="one">%1$d bölüm düzenlendi</item>
+        <item quantity="other">%1$d bölüm düzenlendi</item>
+    </plurals>
     <plurals name="l10n_fin_b_calls">
         <item quantity="one">%1$s çağrı</item>
         <item quantity="other">%1$s çağrı</item>

@@ -29,6 +29,9 @@ internal data class SpeechPreview(val language: String, val onPhone: Boolean, va
     val tag: String? get() = language.takeIf { it.isNotBlank() && !it.equals("auto", true) }?.substringBefore('-')?.substringBefore('_')?.uppercase()
 
     companion object {
+        /** The read the Recorder badge runs off the main thread. A test swaps it to hold the read; production never does. */
+        internal var recorderRead: (Context, String?) -> SpeechPreview? = { c, language -> read(c, language) }
+
         fun read(c: Context): SpeechPreview? =
             runCatching { SpeechFlows.firstRunnable(c) }.getOrNull()?.let { SpeechPreview(it.language, it.isPhone, PreviewRoute.of(c, it)) }
 

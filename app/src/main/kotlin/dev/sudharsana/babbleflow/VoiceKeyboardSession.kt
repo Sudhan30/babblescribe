@@ -1,12 +1,15 @@
 package dev.sudharsana.babbleflow
 
 import android.view.inputmethod.EditorInfo
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What the session needs from the input method service. Keeps the coordinator testable on the JVM. */
 internal interface KeyboardHost {
@@ -29,6 +32,11 @@ internal interface KeyboardHost {
      * many units only when it equals [inserted]. The read text is compared and dropped at once; it is never logged or kept.
      */
     fun undoInsert(inserted: String): UndoOutcome = UndoOutcome.NO_CONNECTION
+    /**
+     * Whether the audio of take [sessionId] is kept and listed in Notes. It reads the recording store (disk), so the session calls it
+     * only off the main thread.
+     */
+    fun audioKept(sessionId: String): Boolean = false
 }
 
 /**
@@ -43,6 +51,8 @@ internal class VoiceKeyboardSession(
     private val onOwnership: (String?) -> Unit = { VoiceKeyboardPresence.ownedSession = it },
     /** Reads the field's autofill id. Replaceable because the platform getter is missing on older versions. */
     private val autofill: (EditorInfo?) -> android.view.autofill.AutofillId? = ::autofillOf,
+    /** Where [KeyboardHost.audioKept] runs. Replaceable so a test can run it on its own clock. */
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val gesture = MicGesture()
     private val _ui = MutableStateFlow(PanelUi())
@@ -56,11 +66,14 @@ internal class VoiceKeyboardSession(
     private var ephemeral = false
     private var ownSession: String? = null
     private var notice: LocalNotice? = null
+    /** True from the moment the panel is hidden until it is shown again. Starts true: no panel has been shown yet. */
+    private var panelHidden = true
     private var cancelArmed = false
     private var stalled = false
     private var delivered = ""
     private var handledError = ""
     private var noticeJob: Job? = null
+    private var keptJob: Job? = null
     private var armJob: Job? = null
     private var stallJob: Job? = null
     private var stallKey = ""
@@ -91,6 +104,8 @@ internal class VoiceKeyboardSession(
             next.autofill == target.autofill
         target = if (same) next else next.copy(generation = target.generation + 1)
         dropUndo()
+        // A new field is a new action: the old failure no longer concerns what the person is looking at.
+        if (!same) clearStickyError()
         // The caret is known only when the app reported one: -1 means it did not.
         caret = if (info != null && info.initialSelStart >= 0 && info.initialSelEnd >= 0) Caret(info.initialSelStart, info.initialSelEnd) else null
         inputActive = true
@@ -116,15 +131,22 @@ internal class VoiceKeyboardSession(
         refresh()
     }
 
-    /** The panel is about to be visible. */
+    /**
+     * The panel is about to be visible. The system also calls this after a restart of the same field while the panel never left the
+     * screen (apps such as chat and web views restart input often). That must not wipe a failure the person has not acted on, so a
+     * sticky error is cleared only when the panel really was hidden since. A new field clears it in [onStartInput].
+     */
     fun onPanelShown() {
+        val wasHidden = panelHidden
+        panelHidden = false
         dropUndo()
-        notice = null
+        if (wasHidden || notice?.sticky() != true) clearNotice()
         refresh()
     }
 
     /** The panel was hidden or the input view finished. Recording never continues unseen. */
     fun onPanelHidden() {
+        panelHidden = true
         dropUndo()
         gesture.reset()
         if (own() && controller.state.value.phase == StudioPhase.RECORDING) stopOrCancel()
@@ -133,7 +155,7 @@ internal class VoiceKeyboardSession(
 
     fun onDestroy() {
         undo.drop(); undoJob?.cancel(); undoWaitJob?.cancel()
-        returnJob?.cancel(); noticeJob?.cancel(); armJob?.cancel(); stallJob?.cancel(); collector?.cancel()
+        returnJob?.cancel(); noticeJob?.cancel(); keptJob?.cancel(); armJob?.cancel(); stallJob?.cancel(); collector?.cancel()
         val s = controller.state.value
         if (own() && s.phase in setOf(StudioPhase.RECORDING, StudioPhase.PROCESSING)) {
             if (ephemeral) controller.cancel()
@@ -154,7 +176,12 @@ internal class VoiceKeyboardSession(
 
     // --- mic ---
 
-    fun micDown() = act(when (_ui.value.mic) {
+    fun micDown() {
+        clearStickyError()
+        micDownCommand()
+    }
+
+    private fun micDownCommand() = act(when (_ui.value.mic) {
         MicAction.START, MicAction.STOP -> gesture.down(clock())
         MicAction.STOP_OTHER -> { stopForeign(); MicCommand.NONE }
         MicAction.ALLOW -> { host.openMicPermission(); MicCommand.NONE }
@@ -167,6 +194,7 @@ internal class VoiceKeyboardSession(
 
     /** Screen reader activation: a single click toggles. */
     fun micClick() {
+        clearStickyError()
         when (_ui.value.mic) {
             MicAction.START, MicAction.STOP -> act(gesture.click())
             MicAction.STOP_OTHER -> stopForeign()
@@ -205,7 +233,7 @@ internal class VoiceKeyboardSession(
         } else {
             gesture.reset()
             ownSession = null
-            if (s.phase == StudioPhase.ERROR) showNotice(LocalNotice(PillKind.ERROR, StatusId.LITERAL, s.message.take(90), OverlayPill.ERROR_MS))
+            if (s.phase == StudioPhase.ERROR) showNotice(LocalNotice(PillKind.ERROR, StatusId.LITERAL, s.message.take(90)))
         }
     }
 
@@ -324,7 +352,7 @@ internal class VoiceKeyboardSession(
     }
 
     /** Any key on the panel drops the token: typing or moving the caret after an insertion makes Undo unsafe. */
-    fun keyPressed() { dropUndo(); refresh() }
+    fun keyPressed() { dropUndo(); clearStickyError(); refresh() }
 
     private fun undoExpired() = endUndoNotice()
 
@@ -351,12 +379,19 @@ internal class VoiceKeyboardSession(
         } else if (mine && s.phase == StudioPhase.ERROR && handledError != s.sessionId) {
             handledError = s.sessionId
             gesture.reset()
-            showNotice(LocalNotice(PillKind.ERROR, StatusId.LITERAL, s.message.ifBlank { "Something went wrong" }.take(90), OverlayPill.ERROR_MS))
+            // No timeout: the failure stays until the next action, so a person who looked away still learns it and where the audio is.
+            val shown = LocalNotice(PillKind.ERROR, if (s.message.isBlank()) StatusId.ERROR_GENERIC else StatusId.LITERAL, s.message.take(90))
+            showNotice(shown)
+            // The recording store is read off the main thread. A private take never keeps audio, so it is never asked.
+            // An interrupted take's own message already says where the audio is, so the line would repeat it.
+            if (!ephemeral && !s.privateResult && s.sessionId.isNotBlank() && s.failure?.fault != StudioFault.INTERRUPTED) markAudioKept(shown, s.sessionId)
             if (!host.panelVisible() && !ephemeral) host.postResultNotification(s, false)
             if (ephemeral) controller.cancel()
         }
         watchStall(s, mine)
         if (!mine && ownSession != null && s.phase == StudioPhase.IDLE) gesture.reset()
+        // A take that starts anywhere (this keyboard, Studio, the floating mic) ends the old failure, so the panel shows the busy take and a tap never stops a recording by surprise.
+        if (s.phase == StudioPhase.RECORDING || s.phase == StudioPhase.PROCESSING) clearStickyError()
         refresh()
     }
 
@@ -376,7 +411,7 @@ internal class VoiceKeyboardSession(
         val wasEphemeral = ephemeral
         if (text == null) {
             val pill = OverlayPill.forSession(s, null, "keyboard")
-            showNotice(LocalNotice(PillKind.NOTICE, StatusId.LITERAL, pill.text.ifBlank { "Nothing to insert" }, OverlayPill.NOTICE_MS))
+            showNotice(LocalNotice(PillKind.NOTICE, if (pill.text.isBlank()) StatusId.NOTHING_TO_INSERT else StatusId.LITERAL, pill.text, OverlayPill.NOTICE_MS))
             if (wasEphemeral) controller.cancel()
             return
         }
@@ -437,7 +472,21 @@ internal class VoiceKeyboardSession(
         refresh()
     }
 
-    private fun clearNotice() { noticeJob?.cancel(); notice = null }
+    private fun clearNotice() { noticeJob?.cancel(); keptJob?.cancel(); notice = null }
+
+    /** An error notice with no timeout. Only an action by the person ends it. */
+    private fun LocalNotice.sticky() = kind == PillKind.ERROR && holdMs == 0L
+
+    private fun clearStickyError() { if (notice?.sticky() == true) { clearNotice(); refresh() } }
+
+    /** Adds the "audio is kept" line to [shown] when the recording exists, unless another notice replaced it meanwhile. */
+    private fun markAudioKept(shown: LocalNotice, sessionId: String) {
+        keptJob?.cancel()
+        keptJob = scope.launch {
+            val kept = withContext(io) { runCatching { host.audioKept(sessionId) }.getOrDefault(false) }
+            if (kept && notice === shown) { notice = shown.copy(audioKept = true); refresh() }
+        }
+    }
 
     fun refresh() {
         _ui.value = KeyboardPanel.map(

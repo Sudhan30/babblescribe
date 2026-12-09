@@ -70,13 +70,30 @@ class EditorialUiTest {
         compose.onNodeWithText("Search your notes").assertExists()
     }
 
+    private val modelsIntro = "Models that live on your phone: speech, speaker labels and polishing. No account, API key or server needed."
+
     @Test fun modelsBackReturnsToSettings() {
-        // An outside "models" lands on the Speech step; Models is one tap in, and Back walks up one step at a time.
+        // An outside "models" (a download notification, the floating mic Models button) opens Models itself with Settings under
+        // it. Back goes up to the Settings board, a screen the person knows, then to Home; it never exits the app or skips to Speech.
         compose.setContent { BabbleFlowApp(compose.activity, "models") }
-        compose.onNodeWithText("Models on this phone").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Back to speech").performClick()
+        compose.onNodeWithText(modelsIntro).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back to speech").assertDoesNotExist()
         compose.onNodeWithContentDescription("Back to settings").performClick()
         compose.onNodeWithText("FROM VOICE TO WORDS").assertIsDisplayed()
+        compose.onNodeWithText(modelsIntro).assertDoesNotExist()
+        systemBack()
+        compose.onNodeWithText("Choose a speech model to begin.").assertIsDisplayed()
+        assertFalse(compose.activity.isFinishing)
+    }
+
+    @Test fun systemBackFromAnOutsideModelsWalksSettingsThenHome() {
+        compose.setContent { BabbleFlowApp(compose.activity, "models") }
+        compose.onNodeWithText(modelsIntro).assertIsDisplayed()
+        systemBack()
+        compose.onNodeWithText("FROM VOICE TO WORDS").assertIsDisplayed()
+        systemBack()
+        compose.onNodeWithText("Choose a speech model to begin.").assertIsDisplayed()
+        assertFalse(compose.activity.isFinishing)
     }
 
     private fun systemBack() = compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
@@ -86,11 +103,11 @@ class EditorialUiTest {
         compose.onAllNodesWithText("Settings", useUnmergedTree = true).onLast().performClick()
         compose.onNodeWithText("Speech").performClick()
         compose.onNodeWithText("Models on this phone").performScrollTo().performClick()
-        compose.onNodeWithText("Models that live on your phone: speech, speaker labels and polishing. No account, API key or server needed.").assertIsDisplayed()
+        compose.onNodeWithText(modelsIntro).assertIsDisplayed()
         compose.onNodeWithContentDescription("Back to speech").performClick()
         compose.onNodeWithContentDescription("Back to settings").performClick()
         compose.onNodeWithText("FROM VOICE TO WORDS").assertIsDisplayed()
-        compose.onNodeWithText("Models that live on your phone: speech, speaker labels and polishing. No account, API key or server needed.").assertDoesNotExist()
+        compose.onNodeWithText(modelsIntro).assertDoesNotExist()
     }
 
     @Test fun systemBackFromSpeechModelsLandsOnSettings() {
@@ -137,7 +154,10 @@ class EditorialUiTest {
     @Test fun everyLegacyScreenNameResolvesToADestination() {
         for (name in listOf("home", "history", "settings", "providers", "server", "backup", "setup", "studio", "insights", "speech", "polishing", "writing", "typing", "more"))
             assertEquals(name, Routes.resolve(name))
-        for (old in listOf("models", "welcome", "flow", "speaker-flow")) assertEquals(Routes.SPEECH, Routes.resolve(old))
+        for (old in listOf("welcome", "flow", "speaker-flow")) assertEquals(Routes.SPEECH, Routes.resolve(old))
+        // "models" is no old name of a step: it is its own screen, so the download notices and the floating mic button open it.
+        assertEquals(Routes.MODELS, Routes.resolve("models"))
+        assertEquals("models?language=ta", Routes.resolve("models?language=ta"))
         for (old in listOf("polish-style", "polish-flow")) assertEquals(Routes.POLISHING, Routes.resolve(old))
         assertEquals(Routes.TYPING, Routes.resolve("snippets"))
         for (old in listOf("recordings", "library", "notes")) assertEquals(Routes.HISTORY, Routes.resolve(old))

@@ -56,6 +56,24 @@ private fun savedSpeechJobs(c: Context): List<JSONObject> {
         .sortedByDescending { it.optLong("created_at") }
 }
 
+/** The words shown for a job's state. The stored value stays the raw one; an unknown or empty value reads "unknown". */
+internal fun jobStatusLabel(status: String) = when (status) {
+    "pending" -> R.string.l10n_st_sj_status_pending
+    "queued" -> R.string.l10n_st_sj_status_queued
+    "running" -> R.string.l10n_st_sj_status_running
+    "complete" -> R.string.l10n_st_sj_status_complete
+    "failed" -> R.string.l10n_st_sj_status_failed
+    "interrupted" -> R.string.l10n_st_sj_status_interrupted
+    "cancelled" -> R.string.l10n_st_sj_status_cancelled
+    else -> R.string.l10n_st_sj_status_unknown
+}
+
+/** The label of the Generate speech button: the busy wording while the job is being queued. */
+internal fun speakButtonLabel(busy: Boolean) = if (busy) R.string.l10n_st_sj_queuing else R.string.l10n_st_sj_generate
+
+/** The label of the check button on a saved job: "Download again" once the audio is already on the phone. */
+internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_st_sj_again else R.string.l10n_st_sj_check
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun SpeakButton(c: Context, text: String) {
     var voices by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -89,7 +107,7 @@ private fun savedSpeechJobs(c: Context): List<JSONObject> {
             }
         }
         PrimaryButton(
-            if (busy) "Queuing speech…" else "Generate speech",
+            stringResource(speakButtonLabel(busy)),
             {
                 busy = true
                 scope.launch {
@@ -161,7 +179,7 @@ private fun savedSpeechJobs(c: Context): List<JSONObject> {
             var local by remember(id, revision) { mutableStateOf(runCatching { generated.get(id) }.getOrNull()) }
             Column(Modifier.padding(vertical = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 Text(
-                    stringResource(R.string.l10n_st_sj_synthetic, job.optString("language"), status),
+                    stringResource(R.string.l10n_st_sj_synthetic, job.optString("language"), stringResource(jobStatusLabel(status))),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(job.getString("text").take(160), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -184,7 +202,7 @@ private fun savedSpeechJobs(c: Context): List<JSONObject> {
                                             Intent(Intent.ACTION_SEND).setType("audio/wav")
                                                 .putExtra(Intent.EXTRA_STREAM, uri)
                                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-                                            "Share generated speech",
+                                            c.getString(R.string.l10n_st_sj_share_chooser),
                                         ),
                                     )
                                 } catch (cancelled: CancellationException) {
@@ -201,7 +219,7 @@ private fun savedSpeechJobs(c: Context): List<JSONObject> {
                         scope.launch {
                             try {
                                 val client = VoiceServerClient(c)
-                                check(client.serverUrl == job.getString("server")) { "Pair with this job’s original server" }
+                                check(client.serverUrl == job.getString("server")) { c.getString(R.string.l10n_st_sj_pair_original) }
                                 client.submit("speech", job.getString("text"), job.getString("language"), job.getString("voice_id"), id = id)
                                 val done = client.waitForJob(id) { status = it.takeIf { s -> s in KNOWN_JOB_STATUSES } ?: "unknown" }
                                 status = done.getString("status").takeIf { it in KNOWN_JOB_STATUSES } ?: "unknown"
@@ -214,12 +232,12 @@ private fun savedSpeechJobs(c: Context): List<JSONObject> {
                                 message = e.message.orEmpty()
                             }
                         }
-                    }) { Text(if (local == null) "Check or download" else "Download again") }
+                    }) { Text(stringResource(fetchButtonLabel(local != null))) }
                     TextAction({
                         scope.launch {
                             runCatching {
                                 val client = VoiceServerClient(c)
-                                check(client.serverUrl == job.getString("server")) { "Pair with this job’s original server" }
+                                check(client.serverUrl == job.getString("server")) { c.getString(R.string.l10n_st_sj_pair_original) }
                                 client.cancel(id)
                                 status = "cancelled"
                                 job.put("status", status)
@@ -232,7 +250,7 @@ private fun savedSpeechJobs(c: Context): List<JSONObject> {
                             scope.launch {
                                 runCatching {
                                     val client = VoiceServerClient(c)
-                                    check(client.serverUrl == job.getString("server")) { "Pair with this job’s original server" }
+                                    check(client.serverUrl == job.getString("server")) { c.getString(R.string.l10n_st_sj_pair_original) }
                                     client.cancel(id)
                                     generated.delete(id)
                                     speechJobs(c).delete(id)

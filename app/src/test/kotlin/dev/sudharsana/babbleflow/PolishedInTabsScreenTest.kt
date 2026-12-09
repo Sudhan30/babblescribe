@@ -37,7 +37,8 @@ class PolishedInTabsScreenTest {
     private val oldCall = RewriteRun.polishedCall
     private val source = "Treffen um 11 Uhr am Freitag."
     private var calls = 0
-    private var delayMs = 0L
+    /** When set, a run stays "still running" until the test completes it (a cancel needs no release). No delay, so no clock decides what the screen shows. */
+    private var hold: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     private var answer = "Meeting at 11 on Friday."
     private lateinit var repo: TranscriptRepository
     private lateinit var note: TranscriptEntry
@@ -49,7 +50,7 @@ class PolishedInTabsScreenTest {
         gate(true)
         RewriteRun.polishedCall = { _, text, code, _, _ ->
             calls++; assertEquals("the run reads the original words", source, text); assertEquals("en", code)
-            if (delayMs > 0) kotlinx.coroutines.delay(delayMs)
+            hold?.await()
             answer
         }
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); val cipher = AesHistoryCipher { key }
@@ -57,7 +58,7 @@ class PolishedInTabsScreenTest {
         note = TranscriptEntry(id = "n", text = source, original = source, title = "Mine", reportedLanguage = "de")
         runBlocking { assertTrue(repo.save(note, repo.policy())) }
     }
-    @After fun teardown() { RewriteRun.polishedCall = oldCall }
+    @After fun teardown() { hold?.complete(Unit); RewriteRun.polishedCall = oldCall }
 
     private fun gate(allowed: Boolean) {
         app.saveConnection(ProviderProfile("sp", "Speech", "speech", "transcription", "https://nas.local/v1", "w", allowNoKey = true), "")
@@ -76,7 +77,7 @@ class PolishedInTabsScreenTest {
         // The writing route is read off the main thread, and when it lands the page changes above the tab row: the Suggest title button turns on, or a
         // line saying why it is off is inserted and moves the tabs down. A tap pressed before that move and released after it ends outside the tab and is
         // dropped. Wait for the route so the layout is settled before any tap.
-        compose.waitUntilIdling { exists("title-note") || enabled("suggest-title") }
+        compose.awaitNotePageSettled()
     }
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun text(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
@@ -190,10 +191,11 @@ class PolishedInTabsScreenTest {
         assertEquals(0, calls); assertTrue(versions().isEmpty())
     }
     @Test fun `two taps in one frame send once`() {
-        delayMs = 1_500
+        hold = kotlinx.coroutines.CompletableDeferred()
         open()
         openPanel()
         compose.onNodeWithTag("polish-offer-run").performScrollTo().performTouchInput { click(); click() }
+        hold!!.complete(Unit)   // the run ends only now, after both taps, however long they took
         idle { shown() == answer }
         assertEquals(1, calls)
     }
@@ -201,7 +203,7 @@ class PolishedInTabsScreenTest {
         open()
         generateEnglish()
         val before = versions().map { it.id }; val active = runBlocking { repo.entry(note.id)!!.activeVersionId }
-        delayMs = 5_000; answer = "A different version."
+        hold = kotlinx.coroutines.CompletableDeferred(); answer = "A different version."
         tap("polish-again")
         idle { compose.onAllNodesWithTag("polish-cancel").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("polish-cancel").performClick()
@@ -234,7 +236,7 @@ class PolishedInTabsScreenTest {
         assertEquals(source, shown()); assertTrue(versions().isEmpty()); assertEquals(source, savedText())
     }
     @Test fun `progress shows in place and Cancel stops the run without a version`() {
-        delayMs = 5_000
+        hold = kotlinx.coroutines.CompletableDeferred()
         open()
         runFromPanel()
         idle { compose.onAllNodesWithTag("polish-cancel").fetchSemanticsNodes().isNotEmpty() }
@@ -293,7 +295,7 @@ class PolishedInTabsScreenTest {
     @Test @Config(qualifiers = "ja-w412dp-h892dp-xhdpi") fun `in Japanese a cancelled run on a language version hides the stopped line and shows the result line again`() {
         open()
         generateEnglish()
-        delayMs = 5_000; answer = "A different version."
+        hold = kotlinx.coroutines.CompletableDeferred(); answer = "A different version."
         tap("polish-again")
         idle { exists("polish-cancel") }
         compose.onNodeWithTag("polish-cancel").performClick()

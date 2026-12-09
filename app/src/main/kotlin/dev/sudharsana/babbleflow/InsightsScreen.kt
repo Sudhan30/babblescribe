@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -116,6 +117,8 @@ private enum class InsightEdit { GOAL, TYPING }
 @Composable internal fun InsightsScreen(
     c: Context, prefs: SharedPreferences, entries: List<TranscriptEntry>, revision: Int,
     loading: Boolean, error: String, navigate: (String) -> Unit, now: Instant? = null, zone: ZoneId = ZoneId.systemDefault(),
+    /** The empty state's Record a thought: starts and locks a take in place through the app's quick take gate, as Home's button does. */
+    onRecord: () -> Unit = {},
 ) {
     var selection by rememberSaveable { mutableStateOf(InsightGrain.WEEK.name) }
     val grain = InsightGrain.parse(selection)
@@ -164,7 +167,7 @@ private enum class InsightEdit { GOAL, TYPING }
         verticalArrangement = Arrangement.spacedBy(Spacing.section),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
-            Text(stringResource(R.string.insx_headline), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(R.string.insx_headline), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
             recap?.takeIf { it.weekKey != dismissedWeek }?.let { card ->
                 RecapCard(
                     card,
@@ -199,7 +202,7 @@ private enum class InsightEdit { GOAL, TYPING }
             // Dimmed, not removed, while the figures for a new grain are worked out, so the page does not flash.
             s != null -> Box(Modifier.alpha(if (calculating) 0.4f else 1f)) {
                 InsightsBody(
-                    c, s, typing, goal, navigate, onClearFilters = { filter = InsightFilter() },
+                    c, s, typing, goal, navigate, onRecord, onClearFilters = { filter = InsightFilter() },
                     hidden = hidden, onHide = { setHidden(hidden + it) }, onManageHidden = { showHidden = true },
                     onEditGoal = { edit(InsightEdit.GOAL, goal.toString()) },
                     onEditTyping = { edit(InsightEdit.TYPING, if (typing > 0) typing.toString() else DEFAULT_TYPING_WPM.toString()) },
@@ -257,7 +260,7 @@ private enum class InsightEdit { GOAL, TYPING }
 }
 
 @Composable private fun InsightsBody(
-    c: Context, s: InsightStats, typing: Int, goal: Int, navigate: (String) -> Unit, onClearFilters: () -> Unit,
+    c: Context, s: InsightStats, typing: Int, goal: Int, navigate: (String) -> Unit, onRecord: () -> Unit, onClearFilters: () -> Unit,
     hidden: Set<String>, onHide: (String) -> Unit, onManageHidden: () -> Unit, onEditGoal: () -> Unit, onEditTyping: () -> Unit,
     themesFixtures: Boolean = false, entries: List<TranscriptEntry> = emptyList(), zone: ZoneId = ZoneId.systemDefault(),
 ) {
@@ -276,7 +279,7 @@ private enum class InsightEdit { GOAL, TYPING }
                     stringResource(R.string.insx_empty_none_body),
                     title = stringResource(R.string.insx_empty_none_title), icon = Icons.Rounded.BarChart, tone = SectionTone.INSIGHTS,
                     modifier = Modifier.padding(vertical = 0.dp),
-                    action = { PrimaryButton(stringResource(R.string.insx_empty_none_action), { navigate("studio") }) },
+                    action = { PrimaryButton(stringResource(R.string.insx_empty_none_action), onRecord, Modifier.testTag("insights-empty-record")) },
                 )
                 s.filter.active -> EmptyState(
                     stringResource(R.string.insx_empty_filter_body, s.label),
@@ -585,7 +588,7 @@ private val InsightFilterSaver = listSaver<InsightFilter, Any>(
             )
         }
     }
-    Section(stringResource(R.string.insx_activity), tone = SectionTone.INSIGHTS, card = false, action = {
+    Section(stringResource(R.string.insx_activity), tone = SectionTone.INSIGHTS, card = false, stackActionAtLargeText = true, action = {
         ListToggle(asList, stringResource(if (showCalendar) R.string.insy_chart_calendar else R.string.insy_chart_chart), "insight-activity-list") { asList = !asList }
     }, style = GroupStyle.Primary) {
         Column(Modifier.padding(top = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
@@ -643,7 +646,7 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
 
 @Composable internal fun GoalSection(s: InsightStats, goal: Int, onEdit: () -> Unit) {
     val ctx = localizedContext()
-    Section(stringResource(R.string.insx_weekly_goal), tone = SectionTone.INSIGHTS, action = {
+    Section(stringResource(R.string.insx_weekly_goal), tone = SectionTone.INSIGHTS, stackActionAtLargeText = true, action = {
         TextButton(onEdit, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.insx_edit_goal), style = MaterialTheme.typography.labelLarge) }
     }) {
         Column(Modifier.padding(vertical = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
@@ -704,13 +707,16 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
 
 @Composable private fun SetupsSection(s: InsightStats) {
     val ctx = localizedContext()
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
     Section(stringResource(R.string.insx_setups), style = GroupStyle.Primary) {
         s.setups.take(8).forEach { setup ->
             val measured = if (setup.timedTakes > 0) " " + stringResource(R.string.insx_measured, setup.timedTakes) else ""
             ListRow(
                 setup.provider,
                 supporting = stringResource(R.string.insx_setup_supporting, setup.model, takesLabel(ctx, setup.takes), insightWait(ctx, setup.speechWaitMs), measured),
-                supportingMaxLines = 3,
+                // At large text the words total drops under the names and the details may use every line they need.
+                supportingMaxLines = if (largeText) Int.MAX_VALUE else 3,
+                trailingBelow = largeText,
                 trailing = { TabularValue(wordsLabel(ctx, setup.words, count(setup.words))) },
             )
         }
@@ -757,7 +763,13 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
             stringResource(R.string.insx_edited_after), stringResource(R.string.insx_x_of_y, s.changedTakes, s.takes),
             supporting = stringResource(R.string.insx_edited_note),
         )
-        Row(Modifier.fillMaxWidth().padding(top = Spacing.s16), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+        // Side by side the two labels need a word each per line; at large text they stack so each keeps its whole width.
+        if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) {
+            Column(Modifier.fillMaxWidth().padding(top = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                SecondaryButton(stringResource(R.string.insx_copy_summary), { TranscriptActions.copy(c, s.summary(c)) }, Modifier.fillMaxWidth())
+                SecondaryButton(stringResource(R.string.insx_share_summary), { TranscriptActions.share(c, s.summary(c), c.getString(R.string.insx_share_subject)) }, Modifier.fillMaxWidth())
+            }
+        } else Row(Modifier.fillMaxWidth().padding(top = Spacing.s16), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
             SecondaryButton(stringResource(R.string.insx_copy_summary), { TranscriptActions.copy(c, s.summary(c)) }, Modifier.weight(1f))
             SecondaryButton(stringResource(R.string.insx_share_summary), { TranscriptActions.share(c, s.summary(c), c.getString(R.string.insx_share_subject)) }, Modifier.weight(1f))
         }

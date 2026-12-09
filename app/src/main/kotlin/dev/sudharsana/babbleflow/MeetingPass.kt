@@ -82,6 +82,16 @@ internal interface MeetingSpeech {
     /** A new subset starts at its first step again. */
     fun restart()
     fun trace(): List<SpeechStepRow>
+    /**
+     * Lets go of what this speech flow holds in memory, such as the loaded phone model. Called when the pass ends however it ends, and before the speaker
+     * step starts, so the speaker model and the speech model are never loaded together. Safe to call any number of times; a later part loads again.
+     */
+    fun close() {}
+    /**
+     * Returns when no speech model of an ended pass is still loading or closing (a Cancel that landed during a model load leaves the load to finish on
+     * its own). Called after [close] and before the speaker step, so the speaker model never loads next to a speech model. Bounded, and cancellable.
+     */
+    suspend fun awaitReleased() {}
 }
 
 /** The note side of a pass: reading and saving the note and listing its versions. The real one wraps [TranscriptRepository]. */
@@ -195,18 +205,20 @@ internal class MeetingPassRunner(private val d: PassDeps) {
         if (resuming && !req.resume) return@guarded PassResult.Refused(ALREADY_FINDING)
         if (resuming && meeting.pending?.maybeBilled == true && !req.confirmed) return@guarded PassResult.NeedsConfirm
         val speech = d.speech(record.language.takeIf { it.isNotBlank() })
-        val steps = d.speakerSteps()
-        val runnable = d.speakerExecutor.runnable(steps, d.speakerRoute(), ((record.durationMs + 999) / 1000).toInt())
-        val key = MeetingPassFlow.forPlan(runnable.map(MeetingPassFlow::speakerKey), speech.steps, PassModeChoice.choose(speech.steps))
-        if (!flowOk(req.flow, meeting.pending?.flow, key, resuming)) return@guarded PassResult.FlowChanged
-        speech.restrictTo(MeetingPassFlow.speechNames(key))
-        val count = req.speakers?.takeIf { it in 1..SpeakerSegments.MAX_SPEAKERS } ?: if (resuming) meeting.speakerCount else null
-        start(meeting, epoch, MeetingPending(if (resuming) meeting.pending?.step ?: "speakers" else "speakers", attempts = (meeting.pending?.attempts ?: -1).let { if (resuming) it + 1 else 0 }.coerceIn(0, MeetingValidator.MAX_ATTEMPTS),
-            maybeBilled = meeting.pending?.maybeBilled == true, flow = key), count)
-        val billed = { markBilled(req.noteId, epoch) }
-        speech.onBilledSend = billed
-        // Only the steps the line and the flow key named: a rule that changes while a step runs must not bring in a step the user was never shown.
-        pipeline(req, epoch, record, count, speech, runnable, progress, hadPass)
+        try {
+            val steps = d.speakerSteps()
+            val runnable = d.speakerExecutor.runnable(steps, d.speakerRoute(), ((record.durationMs + 999) / 1000).toInt())
+            val key = MeetingPassFlow.forPlan(runnable.map(MeetingPassFlow::speakerKey), speech.steps, PassModeChoice.choose(speech.steps))
+            if (!flowOk(req.flow, meeting.pending?.flow, key, resuming)) return@guarded PassResult.FlowChanged
+            speech.restrictTo(MeetingPassFlow.speechNames(key))
+            val count = req.speakers?.takeIf { it in 1..SpeakerSegments.MAX_SPEAKERS } ?: if (resuming) meeting.speakerCount else null
+            start(meeting, epoch, MeetingPending(if (resuming) meeting.pending?.step ?: "speakers" else "speakers", attempts = (meeting.pending?.attempts ?: -1).let { if (resuming) it + 1 else 0 }.coerceIn(0, MeetingValidator.MAX_ATTEMPTS),
+                maybeBilled = meeting.pending?.maybeBilled == true, flow = key), count)
+            val billed = { markBilled(req.noteId, epoch) }
+            speech.onBilledSend = billed
+            // Only the steps the line and the flow key named: a rule that changes while a step runs must not bring in a step the user was never shown.
+            pipeline(req, epoch, record, count, speech, runnable, progress, hadPass)
+        } finally { closeSpeech(speech) }
     }
 
     /** "Get the transcript without speakers": the same speech flow over the whole recording in 30 s parts, no times, saved as the note with no pass. */
@@ -214,42 +226,47 @@ internal class MeetingPassRunner(private val d: PassDeps) {
         val charged = meeting.status == MeetingStatus.FINDING && meeting.pending?.maybeBilled == true
         if (charged && !confirmed) return@guarded PassResult.NeedsConfirm
         val speech = d.speech(record.language.takeIf { it.isNotBlank() })
-        val key = MeetingPassFlow.forPlain(speech.steps)
-        if (!flowOk(flow, meeting.pending?.flow, key, meeting.status == MeetingStatus.FINDING)) return@guarded PassResult.FlowChanged
-        speech.restrictTo(MeetingPassFlow.speechNames(key))
-        start(meeting, epoch, MeetingPending("plain", maybeBilled = meeting.pending?.maybeBilled == true, flow = key), meeting.speakerCount)
-        speech.onBilledSend = { markBilled(noteId, epoch) }
-        speech.restart()
-        cleanParts(record)
-        val texts = ArrayList<String>(); var language: String? = null; var producer: SpeechStepInfo? = null
-        val parts = d.recordings.speechChunks(record)
-        val total = ((record.durationMs + 29_999) / 30_000).toInt().coerceAtLeast(1)
-        for ((i, chunk) in parts.withIndex()) {
-            currentCoroutineContext().ensureActive()
-            progress(PassProgress(PassStage.PLAIN, i + 1, total))
-            val result = if (silent(chunk)) null else speech.part(chunk, i, false, Subset.ALL)
-            chunk.fill(0)
-            when (result) {
-                null -> d.recordings.text(noteId, i, StudioText(""))
-                is PartResult.Text -> {
-                    d.recordings.text(noteId, i, StudioText(result.text, language = result.language))
-                    if (result.text.isNotBlank()) texts += result.text.trim()
-                    language = language ?: result.language; producer = result.producer ?: producer
-                }
-                is PartResult.Failed -> when (result.kind) {
-                    FailureKind.EMPTY -> d.recordings.text(noteId, i, StudioText(""))
-                    FailureKind.CANCELLED -> throw CancellationException("cancelled")
-                    else -> return@guarded PassResult.Failed(result.note, offerPlain = false, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED)
+        try {
+            val key = MeetingPassFlow.forPlain(speech.steps)
+            if (!flowOk(flow, meeting.pending?.flow, key, meeting.status == MeetingStatus.FINDING)) return@guarded PassResult.FlowChanged
+            speech.restrictTo(MeetingPassFlow.speechNames(key))
+            start(meeting, epoch, MeetingPending("plain", maybeBilled = meeting.pending?.maybeBilled == true, flow = key), meeting.speakerCount)
+            speech.onBilledSend = { markBilled(noteId, epoch) }
+            speech.restart()
+            // A plain pass has no speaker step, so this is the one place it waits for the model of a pass that was cancelled while it loaded: its first part
+            // (or the fall back to This phone after a server fails) must not load a second model next to the late one. Bounded, and a Cancel ends it at once.
+            speech.awaitReleased()
+            cleanParts(record)
+            val texts = ArrayList<String>(); var language: String? = null; var producer: SpeechStepInfo? = null
+            val parts = d.recordings.speechChunks(record)
+            val total = ((record.durationMs + 29_999) / 30_000).toInt().coerceAtLeast(1)
+            for ((i, chunk) in parts.withIndex()) {
+                currentCoroutineContext().ensureActive()
+                progress(PassProgress(PassStage.PLAIN, i + 1, total))
+                val result = if (silent(chunk)) null else speech.part(chunk, i, false, Subset.ALL)
+                chunk.fill(0)
+                when (result) {
+                    null -> d.recordings.text(noteId, i, StudioText(""))
+                    is PartResult.Text -> {
+                        d.recordings.text(noteId, i, StudioText(result.text, language = result.language))
+                        if (result.text.isNotBlank()) texts += result.text.trim()
+                        language = language ?: result.language; producer = result.producer ?: producer
+                    }
+                    is PartResult.Failed -> when (result.kind) {
+                        FailureKind.EMPTY -> d.recordings.text(noteId, i, StudioText(""))
+                        FailureKind.CANCELLED -> throw CancellationException("cancelled")
+                        else -> return@guarded PassResult.Failed(result.note, offerPlain = false, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED)
+                    }
                 }
             }
-        }
-        if (texts.isEmpty()) return@guarded PassResult.Failed(NO_SPEECH, offerPlain = false)
-        progress(PassProgress(PassStage.SAVING))
-        val text = texts.joinToString("\n").let(MeetingNoteText::cut)
-        val entry = noteEntry(noteId, record, text, speech, producer?.name.orEmpty(), producer?.model.orEmpty(), language, mode = if (producer?.network == EngineNetwork.NONE) "phone" else "remote")
-        if (!d.notes.save(entry)) return@guarded PassResult.Failed(NOT_SAVED, offerPlain = false)
-        finish(noteId, epoch, MeetingStatus.READY, null)
-        PassResult.Saved(noteId, null, null)
+            if (texts.isEmpty()) return@guarded PassResult.Failed(NO_SPEECH, offerPlain = false)
+            progress(PassProgress(PassStage.SAVING))
+            val text = texts.joinToString("\n").let(MeetingNoteText::cut)
+            val entry = noteEntry(noteId, record, text, speech, producer?.name.orEmpty(), producer?.model.orEmpty(), language, mode = if (producer?.network == EngineNetwork.NONE) "phone" else "remote")
+            if (!d.notes.save(entry)) return@guarded PassResult.Failed(NOT_SAVED, offerPlain = false)
+            finish(noteId, epoch, MeetingStatus.READY, null)
+            PassResult.Saved(noteId, null, null)
+        } finally { closeSpeech(speech) }
     }
 
     // ---- the pipeline ----------------------------------------------------------------------------------------------------------------
@@ -263,6 +280,10 @@ internal class MeetingPassRunner(private val d: PassDeps) {
         var plan = PassModeChoice.choose(speech.steps)
         if (plan == PassPlan.NONE && steps.none { it.engine.caps.allInOne }) return PassResult.Failed(NO_SPEAKERS, offerPlain = true)
         progress(PassProgress(PassStage.SPEAKERS, step = steps.firstOrNull()?.name.orEmpty()))
+        // The speech model is let go before the speaker model loads (6 GB phones): the two are never in memory together.
+        closeSpeech(speech)
+        // A speech model of a pass that was cancelled while it loaded may still be loading or closing: wait for it (a Cancel still ends this at once).
+        speech.awaitReleased()
         val startedAt = d.now()
         val found = d.speakerExecutor.execute(d.speakerRoute(), steps, audio, count) { markBilled(noteId, epoch) }
         val tookMs = (d.now() - startedAt).coerceAtLeast(0)
@@ -448,6 +469,9 @@ internal class MeetingPassRunner(private val d: PassDeps) {
 
     private class Started(val epoch: Long, val record: VoiceRecording, val meeting: MeetingRecord, val hadPass: Boolean)
 
+    /** Closes the speech flow's hold on memory. A close that throws must not hide the pass's own result or its cancellation. */
+    private fun closeSpeech(speech: MeetingSpeech) { try { speech.close() } catch (_: Exception) {} }
+
     /** Checks the meeting can start a pass, runs [body], and turns every way out into the right status. A kill never reaches the code after [body]. */
     private suspend fun guarded(noteId: String, plain: Boolean, body: suspend (Long, VoiceRecording, MeetingRecord, Boolean) -> PassResult): PassResult {
         val epoch = d.epoch()
@@ -459,6 +483,8 @@ internal class MeetingPassRunner(private val d: PassDeps) {
         if (!resuming && !MeetingStatus.canMove(meeting.status, MeetingStatus.FINDING)) return PassResult.Refused(NOT_CLOSED)
         val hadPass = d.meetings.listPasses(noteId, epoch).isNotEmpty()
         try {
+            // A Cancel that landed before this pass began stops it here, before any engine is called, and settles the meeting like any other Cancel.
+            currentCoroutineContext().ensureActive()
             val result = body(epoch, record, meeting, hadPass)
             if (result is PassResult.Failed || result === PassResult.NeedsConfirm) settle(noteId, epoch, hadPass, if (result is PassResult.Failed) result.message else null, keepFinding = result === PassResult.NeedsConfirm)
             return result

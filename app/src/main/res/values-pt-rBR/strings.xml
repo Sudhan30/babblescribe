@@ -2,17 +2,9 @@
 <resources>
     <string name="app_name">BabbleScribe</string>
     <string name="accessibility_description">Microfone flutuante do BabbleScribe. Mostra um microfone sobre outros apps enquanto o teclado está aberto e digita as palavras ditadas no campo em que você estava. Não é uma ferramenta de acessibilidade. Ignora campos que os apps marcam como senhas.</string>
-    <string name="language">Idioma</string>
-    <string name="english">Inglês</string>
-    <string name="french">Francês</string>
     <string name="cancel">Cancelar</string>
 
-    <string name="checking">Verificando…</string>
 
-    <string name="about">Sobre</string>
-    <string name="version">Versão</string>
-    <string name="granted">Concedida</string>
-    <string name="enabled">Ativado</string>
     <string name="save">Salvar</string>
     <string name="connection_key_cleared_note">Você mudou o endereço, então a chave salva foi apagada. Digite a chave do novo endereço.</string>
     <string name="server_save_and_use">Salvar e usar meu servidor GPU</string>
@@ -25,14 +17,8 @@
     <string name="insights_goal_that_week">%1$s naquela semana</string>
     <string name="insights_goal_reached_that_week">Você atingiu sua meta semanal naquela semana.</string>
     <string name="insights_goal_short_that_week">Aquela semana terminou a %1$s da sua meta.</string>
-    <string name="transcription_languages">Idiomas preferidos</string>
     <string name="delete">Excluir</string>
-    <string name="later">Depois</string>
 
-    <string name="setup">Configuração</string>
-    <string name="engine">Mecanismo</string>
-    <string name="groq_api_key">Chave de API da Groq</string>
-    <string name="github">GitHub</string>
     <string name="model_quality_best_value">★★★ Melhor custo-benefício</string>
     <string name="model_quality_stars">★★★</string>
     <string name="model_quality_best">★★★★ Melhor qualidade</string>
@@ -269,10 +255,11 @@
     <string name="vk_mic_needed">O BabbleScribe precisa do microfone</string>
     <string name="vk_allow_mic">Permitir o microfone</string>
     <string name="vk_open_app">Abrir o BabbleScribe</string>
+    <string name="vk_error_generic">Algo deu errado</string>
+    <string name="vk_nothing_to_insert">Nada para inserir</string>
     <string name="vk_busy_overlay">O microfone flutuante está gravando</string>
     <string name="vk_busy_studio">Gravando no BabbleScribe</string>
     <string name="vk_busy_processing">Finalizando outro ditado…</string>
-    <string name="vk_stop">Parar</string>
     <string name="vk_cd_start">Iniciar ditado</string>
     <string name="vk_cd_stop">Parar ditado</string>
     <string name="vk_cd_discard">Descartar gravação</string>
@@ -424,12 +411,6 @@
     <string name="rerun_choose_hint">Escolha um modelo baixado ou oferecido por uma API de voz para esta execução.</string>
     <string name="rerun_current_hint">Usa suas configurações de voz salvas para esta execução.</string>
     <string name="rerun_model_title">Modelo de voz</string>
-    <string name="google_backup_owner_validation">Versão de validação do proprietário. Verifique o desempenho da senha antes de ativar o backup e teste o acesso, o backup e a restauração no telefone. O recurso não está ativado nas versões normais.</string>
-    <string name="google_backup_check_speed">Verificar velocidade da senha</string>
-    <string name="google_backup_check_running">Verificando velocidade…</string>
-    <string name="google_backup_check_passed">Verificação aprovada: %1$d ms.</string>
-    <string name="google_backup_check_slow">A verificação levou %1$d ms, acima de 3 segundos. Mantenha o backup desativado.</string>
-    <string name="google_backup_check_failed">Não foi possível verificar a velocidade. Feche outros apps e tente novamente.</string>
 
     <!-- On phone polishing (design onphone-polishing, PR 6) -->
     <string name="phone_this_phone">Este celular</string>
@@ -621,7 +602,6 @@
     <string name="meeting_charging_text">Sua reunião está pronta para os rótulos de falantes.</string>
     <string name="meeting_view_status_recorded">Salva neste celular · %1$d min</string>
     <string name="meeting_view_status_failed">Falantes não encontrados</string>
-    <string name="meeting_view_status_interrupted">A gravação parou antes da hora</string>
     <string name="meeting_view_title">Reunião</string>
     <string name="meeting_view_provider_unknown">O serviço de voz</string>
     <string name="meeting_view_gone">Esta reunião não está mais neste celular.</string>
@@ -641,7 +621,6 @@
     <string name="meeting_view_plain">Transcrição sem falantes</string>
     <string name="meeting_view_charged">%1$s pode já ter cobrado por esta reunião.</string>
     <string name="meeting_view_charged_cost">%1$s pode já ter cobrado por esta reunião (cerca de %2$s).</string>
-    <string name="meeting_view_working">Descobrindo quem falou</string>
     <string name="history_no_match">Nenhuma nota corresponde à sua busca.</string>
     <string name="notes_search_clear">Limpar pesquisa</string>
 
@@ -685,7 +664,6 @@
     <string name="diagnostics_saving">Salvando…</string>
     <string name="problem_network">Não foi possível acessar o servidor. Verifique sua conexão e tente novamente.</string>
     <string name="problem_unlock">Não foi possível desbloquear. Verifique a chave de recuperação.</string>
-    <string name="notes_this_week_title">Esta semana</string>
     <string name="home_week_title">Esta semana</string>
     <string name="home_week_goal">Meta %1$s</string>
     <string name="home_week_open">Abrir seu progresso semanal em Insights</string>
@@ -843,7 +821,6 @@
     <string name="secret_show">Mostrar</string>
     <string name="secret_hide">Ocultar</string>
     <string name="learn_more">Saiba mais</string>
-    <string name="learn_show_less">Mostrar menos</string>
     <string name="state_expanded">Expandido</string>
     <string name="state_collapsed">Recolhido</string>
     <string name="step_state_done">Concluído</string>
@@ -1534,7 +1511,6 @@
     <string name="notes_filter_show_all">Mostrar todas as notas</string>
     <string name="history_error_safe">%1$s Seus arquivos salvos estão seguros. Verifique o armazenamento do celular e abra o BabbleScribe novamente.</string>
     <string name="history_empty_body">Grave um pensamento ou use o microfone flutuante. Suas notas aparecem aqui.</string>
-    <string name="history_empty_action">Gravar algo</string>
     <string name="versions_done">Concluído</string>
     <string name="versions_in_use">em uso</string>
     <string name="versions_no_recognition">Nenhum texto de reconhecimento foi mantido.</string>
@@ -1587,7 +1563,7 @@
     <string name="tdy_long_custom">Nota longa · seu estilo foi aplicado a cada parte separadamente</string>
     <string name="tdy_partial_polished">%1$d de %2$d refinadas · %3$d mantidas como faladas</string>
     <string name="tdy_partial_polished_split">%1$d de %2$d refinadas · %3$d mantidas como faladas · seu estilo foi aplicado a cada parte separadamente</string>
-    <string name="preset_note_openrouter">Use uma chave do OpenRouter. Cada etapa escolhe o próprio modelo; a lista de modelos é filtrada conforme a tarefa. Os preços variam bastante; o Whisper Large V3 Turbo é o mais barato para voz.</string>
+    <string name="preset_note_openrouter">Use uma chave do OpenRouter. Cada etapa escolhe o próprio modelo; a lista de modelos é filtrada conforme a tarefa. Os preços variam bastante.</string>
     <string name="preset_note_groq">Voz e texto muito rápidos. Use uma chave de API do Groq.</string>
     <string name="preset_note_openai">Use uma chave de API da OpenAI. O whisper-1 e os modelos de transcrição gpt-4o continuam funcionando até a OpenAI encerrá-los em 2027-02-26; digite um deles no campo ID do modelo para continuar usando.</string>
     <string name="preset_note_elevenlabs">Use uma chave de API da ElevenLabs com acesso a voz para texto. O plano gratuito inclui cerca de 30 minutos por mês. As palavras do dicionário não são enviadas, pois a ElevenLabs cobra 20%% a mais por elas.</string>
@@ -1672,7 +1648,6 @@
     <string name="l10n_bk_note_frozen">As Configurações do seu último backup são de %1$s: %2$s. As notas estão atualizadas.</string>
     <string name="l10n_bk_recordings">Gravações</string>
     <string name="l10n_bk_recordings_count">Gravações (%1$d · %2$s)</string>
-    <string name="l10n_bk_debug_only">Somente na versão de depuração: o backup não estará nas versões publicadas até que a restauração esteja.</string>
     <string name="l10n_bk_what_to_back_up">O que incluir no backup</string>
     <string name="l10n_bk_notes">Notas</string>
     <string name="l10n_bk_settings">Configurações</string>
@@ -2014,14 +1989,67 @@
     <string name="l10n_st_sj_refresh">Atualizar a fala gerada</string>
     <string name="l10n_st_sj_empty">A fala que você gerar a partir de uma transcrição aparece aqui.</string>
     <string name="l10n_st_sj_synthetic">Sintética · %1$s · %2$s</string>
+    <string name="l10n_st_sj_status_pending">pendente</string>
+    <string name="l10n_st_sj_status_queued">na fila</string>
+    <string name="l10n_st_sj_status_running">em andamento</string>
+    <string name="l10n_st_sj_status_complete">concluída</string>
+    <string name="l10n_st_sj_status_failed">falhou</string>
+    <string name="l10n_st_sj_status_interrupted">interrompida</string>
+    <string name="l10n_st_sj_status_cancelled">cancelada</string>
+    <string name="l10n_st_sj_status_unknown">desconhecido</string>
     <string name="l10n_st_sj_save">Salvar áudio</string>
     <string name="l10n_st_sj_share">Compartilhar áudio</string>
     <string name="l10n_st_sj_cancel">Cancelar</string>
     <string name="l10n_st_sj_delete">Excluir áudio</string>
+    <string name="l10n_st_sj_queuing">Colocando a fala na fila…</string>
+    <string name="l10n_st_sj_generate">Gerar fala</string>
+    <string name="l10n_st_sj_share_chooser">Compartilhar a fala gerada</string>
+    <string name="l10n_st_sj_check">Verificar ou baixar</string>
+    <string name="l10n_st_sj_again">Baixar novamente</string>
+    <string name="l10n_st_sj_pair_original">Pareie com o servidor original desta tarefa</string>
     <string name="l10n_st_bd_open_note">Abrir nota</string>
     <string name="l10n_st_bd_close">Fechar</string>
     <string name="l10n_st_bd_summary">Resumo</string>
     <string name="l10n_st_bd_row">%1$s: %2$s</string>
+    <string name="l10n_st_bd_calls_cost">Chamadas e custo</string>
+    <string name="l10n_st_bd_length">Duração da gravação</string>
+    <string name="l10n_st_bd_total_time">Tempo total</string>
+    <string name="l10n_st_bd_total_cost">Custo total</string>
+    <string name="l10n_st_bd_stop_text">De Parar até o texto</string>
+    <string name="l10n_st_bd_stop_polished">De Parar até o texto refinado</string>
+    <string name="l10n_st_bd_not_known">Não conhecido</string>
+    <string name="l10n_st_bd_no_link">Este ditado foi salvo antes de suas chamadas serem vinculadas a ele, então o custo não é conhecido. As etapas acima vêm do rastro salvo.</string>
+    <string name="l10n_st_bd_no_rows">Não há registro de chamadas salvo para este ditado. Os detalhes das chamadas ficam por 90 dias, e Limpar histórico os remove.</string>
+    <string name="l10n_st_bd_time_both">%1$s (fala %2$s, refinamento %3$s)</string>
+    <string name="l10n_st_bd_time_speech">%1$s (fala %2$s)</string>
+    <string name="l10n_st_bd_time_polishing">%1$s (refinamento %2$s)</string>
+    <string name="l10n_st_bd_cost_both">%1$s informado mais cerca de %2$s estimado</string>
+    <string name="l10n_st_bd_cost_reported">%1$s, informado pelo serviço</string>
+    <string name="l10n_st_bd_cost_estimated">Cerca de %1$s, estimado</string>
+    <string name="l10n_st_bd_cost_and_credits">%1$s, %2$s</string>
+    <string name="l10n_st_bd_pair">%1$s, %2$s</string>
+    <string name="l10n_st_bd_model">Modelo: %1$s</string>
+    <string name="l10n_st_bd_audio">Duração do áudio: %1$s</string>
+    <string name="l10n_st_bd_time_taken">Tempo gasto: %1$s</string>
+    <string name="l10n_st_bd_time_not_recorded">Tempo gasto: não registrado</string>
+    <string name="l10n_st_bd_result">Resultado: %1$s</string>
+    <string name="l10n_st_bd_done">Concluído</string>
+    <string name="l10n_st_bd_waited">Aguardou, seu servidor estava ocupado</string>
+    <string name="l10n_st_bd_trouble_took_over">%1$s: %2$s, %3$s assumiu</string>
+    <string name="l10n_st_bd_trouble_alone">%1$s: %2$s, nenhuma outra etapa pôde assumir</string>
+    <string name="l10n_st_bd_skip_setup_phone">nenhum modelo pronto, confira Modelos</string>
+    <string name="l10n_st_bd_fail_no_language_model">Sem modelo de fala para este idioma</string>
+    <string name="l10n_st_bd_polish_skip_run">fora do resto desta execução após um problema</string>
+    <string name="l10n_st_bd_polish_skip_cooling">em pausa após ficar ocupado</string>
+    <string name="l10n_st_bd_tokens">Tokens: %1$d de entrada, %2$d de saída</string>
+    <string name="l10n_st_bd_status_rejected">Rejeitado</string>
+    <string name="l10n_st_bd_cost_own">Custo: roda no seu próprio hardware</string>
+    <string name="l10n_st_bd_cost_maybe">Custo: pode ter sido cobrado</string>
+    <string name="l10n_st_bd_cost_maybe_about">Custo: pode ter sido cobrado, cerca de %1$s</string>
+    <string name="l10n_st_bd_cost_line_reported">Custo: %1$s, informado pelo serviço</string>
+    <string name="l10n_st_bd_cost_line_estimated">Custo: cerca de %1$s, estimado</string>
+    <string name="l10n_st_bd_cost_line_unknown">Custo: não conhecido</string>
+    <string name="l10n_st_bd_credits">Créditos: cerca de %1$d</string>
     <string name="l10n_st_rec_meeting_stopped">A gravação da reunião parou. O áudio até aqui foi mantido.</string>
     <string name="l10n_st_rec_transcription_stopped">A transcrição parou. Toque em Transcrever para continuar.</string>
     <string name="l10n_st_lr_update">Seu servidor precisa de uma atualização para encontrar temas</string>
@@ -2127,6 +2155,14 @@
     <string name="l10n_set_polish_details">Detalhes</string>
     <string name="l10n_set_model_licences_empty">Nenhum modelo de refinamento está neste telefone. A licença dele aparece aqui depois que você baixar um.</string>
     <string name="l10n_set_licences_libraries">Bibliotecas</string>
+    <string name="l10n_set_licences_doc_of">Licença de %1$s</string>
+    <string name="l10n_set_licences_font_of">Licença da fonte %1$s</string>
+    <string name="l10n_set_licences_notices">Avisos e atribuições</string>
+    <string name="l10n_set_licences_notices_sub">Projetos originais, fontes e modelos de voz</string>
+    <string name="l10n_set_licences_with_speakers">%1$s, rótulos de falantes</string>
+    <string name="l10n_set_licences_with_speech_model">%1$s, modelo de voz</string>
+    <string name="l10n_set_licences_not_affiliated">O BabbleScribe não tem afiliação com ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic ou Google.</string>
+    <string name="l10n_set_licences_unavailable">Texto da licença indisponível.</string>
     <string name="l10n_set_themes_cancel">Cancelar</string>
     <string name="l10n_set_themes_continue">Continuar</string>
     <string name="l10n_set_themes_retry_failed">Tentar de novo as notas com falha</string>
@@ -2304,6 +2340,10 @@
     <string name="l10n_fin_c_bk_server_change">O Google Drive não concluiu a alteração. Nada foi perdido; tente novamente.</string>
     <string name="l10n_fin_c_bk_memory">Memória insuficiente neste telefone. Feche outros apps e tente novamente.</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Seu backup do Google foi redefinido em outro telefone.</string>
+    <string name="l10n_fin_c_bk_notice_title">Backup do BabbleScribe</string>
+    <string name="l10n_fin_c_bk_notice_channel">Backup</string>
+    <string name="l10n_fin_c_bk_notice_quota">Seu armazenamento do Google está cheio, então o BabbleScribe não pode fazer backup.</string>
+    <string name="l10n_fin_c_bk_notice_key_files">Há arquivos inesperados demais onde o BabbleScribe guarda a chave do backup no Google Drive, então o backup parou. Abra as configurações de backup.</string>
     <string name="l10n_fin_c_bk_save_change">Não foi possível salvar a alteração neste telefone. Tente novamente.</string>
     <string name="l10n_fin_c_bk_restore_not_offered">A restauração ainda não está disponível nesta versão.</string>
     <string name="l10n_fin_c_bk_drive_answer">O Google Drive não respondeu como esperado. Tente novamente mais tarde.</string>

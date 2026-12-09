@@ -29,8 +29,7 @@ class ModelsScreenLiveProgressTest {
 
     @After fun tearDown() {
         ModelDownloader.cancel(model)
-        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-        while (ModelDownloader.isBusy(model) && System.nanoTime() < end) Thread.sleep(10)
+        awaitTrue("the cancelled download to stop being busy", seen = { "busy=${ModelDownloader.isBusy(model)}" }) { !ModelDownloader.isBusy(model) }
         ModelDownloader.delete(compose.activity, model)
         server.shutdown()
     }

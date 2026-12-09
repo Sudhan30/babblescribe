@@ -176,7 +176,7 @@ class NoteDeletionTest {
     @Test fun `delete all removes every note, meeting record and recording and leaves other folders alone`() {
         take("a"); take("b"); take("c", status = "saved")
         val parent = root.parentFile!!
-        val others = listOf(File(parent, "generated-speech"), File(parent, "voice-jobs"), File(app.cacheDir, "private-voice-${UUID.randomUUID()}")).onEach {
+        val others = listOf(File(parent, "generated-speech"), File(parent, "voice-jobs"), privateTakeRoot(app)).onEach {
             it.mkdirs(); File(it, "keep.bin").writeText("keep")
         }
         val before = others.map { it.walkTopDown().count() }
@@ -605,9 +605,9 @@ class NoteDeletionTest {
     }
 
     private fun inject(block: () -> Unit) {
-        val field = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
-        field.set(null, recordings)
-        try { block() } finally { field.set(null, null) }
+        // The same folder and cipher under the process wide name, installed under the store's own lock so the startup thread cannot overwrite it.
+        VoiceRecordingStore.createForTest(recordings.root, cipher)
+        try { block() } finally { VoiceRecordingStore.resetForTest() }
     }
     private fun stamp(cutoff: Long, newest: Long) = app.appPrefs().edit().putLong(NoteDeletion.CUTOFF_PREF, cutoff).putLong(NoteDeletion.NEWEST_PREF, newest).commit()
     private fun recordingAt(id: String, at: Long) { audio(id); recordings.modify(id) { it.copy(createdAt = at) } }

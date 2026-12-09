@@ -2,17 +2,9 @@
 <resources>
     <string name="app_name">BabbleScribe</string>
     <string name="accessibility_description">Floating mic for BabbleScribe. Shows a mic over other apps while your keyboard is open and types your dictated words into the field you were in. Not an accessibility tool. Skips fields that apps mark as passwords.</string>
-    <string name="language">Language</string>
-    <string name="english">English</string>
-    <string name="french">French</string>
     <string name="cancel">Cancel</string>
 
-    <string name="checking">Checking...</string>
 
-    <string name="about">About</string>
-    <string name="version">Version</string>
-    <string name="granted">Granted</string>
-    <string name="enabled">Enabled</string>
     <string name="save">Save</string>
     <string name="connection_key_cleared_note">You changed the address, so the saved key was cleared. Enter the key for the new address.</string>
     <string name="server_save_and_use">Save and use my GPU server</string>
@@ -25,14 +17,8 @@
     <string name="insights_goal_that_week">%1$s that week</string>
     <string name="insights_goal_reached_that_week">You reached your weekly goal that week.</string>
     <string name="insights_goal_short_that_week">That week ended %1$s short of your goal.</string>
-    <string name="transcription_languages">Preferred languages</string>
     <string name="delete">Delete</string>
-    <string name="later">Later</string>
 
-    <string name="setup">Setup</string>
-    <string name="engine">Engine</string>
-    <string name="groq_api_key">Groq API key</string>
-    <string name="github">GitHub</string>
     <string name="model_quality_best_value">★★★ Best value</string>
     <string name="model_quality_stars">★★★</string>
     <string name="model_quality_best">★★★★ Best quality</string>
@@ -267,10 +253,11 @@
     <string name="vk_mic_needed">BabbleScribe needs the microphone</string>
     <string name="vk_allow_mic">Allow microphone</string>
     <string name="vk_open_app">Open BabbleScribe</string>
+    <string name="vk_error_generic">Something went wrong</string>
+    <string name="vk_nothing_to_insert">Nothing to insert</string>
     <string name="vk_busy_overlay">The floating mic is recording</string>
     <string name="vk_busy_studio">Recording in BabbleScribe</string>
     <string name="vk_busy_processing">Finishing another dictation…</string>
-    <string name="vk_stop">Stop</string>
     <string name="vk_cd_start">Start dictation</string>
     <string name="vk_cd_stop">Stop dictation</string>
     <string name="vk_cd_discard">Discard recording</string>
@@ -423,12 +410,12 @@
     <string name="rerun_choose_hint">Choose a downloaded model or any model offered by a speech API for this run.</string>
     <string name="rerun_current_hint">Uses your saved speech settings for this run.</string>
     <string name="rerun_model_title">Speech model</string>
-    <string name="google_backup_owner_validation">Owner validation build. Check password performance before turning on backup, then test sign in, backup and restore on your phone. This is not enabled in normal releases.</string>
-    <string name="google_backup_check_speed">Check backup password speed</string>
-    <string name="google_backup_check_running">Checking password speed…</string>
-    <string name="google_backup_check_passed">Password check passed: %1$d ms.</string>
-    <string name="google_backup_check_slow">Password check took %1$d ms, above the 3 second budget. Keep backup off.</string>
-    <string name="google_backup_check_failed">Could not check password speed. Close other apps and try again.</string>
+    <string name="google_backup_owner_validation" translatable="false">Owner validation build. Check password performance before turning on backup, then test sign in, backup and restore on your phone. This is not enabled in normal releases.</string>
+    <string name="google_backup_check_speed" translatable="false">Check backup password speed</string>
+    <string name="google_backup_check_running" translatable="false">Checking password speed…</string>
+    <string name="google_backup_check_passed" translatable="false">Password check passed: %1$d ms.</string>
+    <string name="google_backup_check_slow" translatable="false">Password check took %1$d ms, above the 3 second budget. Keep backup off.</string>
+    <string name="google_backup_check_failed" translatable="false">Could not check password speed. Close other apps and try again.</string>
 
     <!-- On phone polishing (design onphone-polishing, PR 6) -->
     <string name="phone_this_phone">This phone</string>
@@ -620,7 +607,6 @@
     <string name="meeting_charging_text">Your meeting is ready for speaker labels.</string>
     <string name="meeting_view_status_recorded">Saved on this phone · %1$d min</string>
     <string name="meeting_view_status_failed">Speakers not found</string>
-    <string name="meeting_view_status_interrupted">Recording stopped early</string>
     <string name="meeting_view_title">Meeting</string>
     <string name="meeting_view_provider_unknown">The speech service</string>
     <string name="meeting_view_gone">This meeting is no longer on this phone.</string>
@@ -640,7 +626,6 @@
     <string name="meeting_view_plain">Transcript without speakers</string>
     <string name="meeting_view_charged">%1$s may already have charged for this meeting.</string>
     <string name="meeting_view_charged_cost">%1$s may already have charged for this meeting (about %2$s).</string>
-    <string name="meeting_view_working">Finding who spoke</string>
     <string name="history_no_match">No notes match your search.</string>
     <string name="notes_search_clear">Clear search</string>
 
@@ -684,7 +669,6 @@
     <string name="diagnostics_saving">Saving…</string>
     <string name="problem_network">Could not reach the server. Check your connection and try again.</string>
     <string name="problem_unlock">Could not unlock it. Check the recovery key.</string>
-    <string name="notes_this_week_title">This week</string>
     <string name="home_week_title">This week</string>
     <string name="home_week_goal">Goal %1$s</string>
     <string name="home_week_open">Open your weekly progress in Insights</string>
@@ -842,7 +826,6 @@
     <string name="secret_show">Show</string>
     <string name="secret_hide">Hide</string>
     <string name="learn_more">Learn more</string>
-    <string name="learn_show_less">Show less</string>
     <string name="state_expanded">Expanded</string>
     <string name="state_collapsed">Collapsed</string>
     <string name="step_state_done">Done</string>
@@ -1533,7 +1516,6 @@
     <string name="notes_filter_show_all">Show all notes</string>
     <string name="history_error_safe">%1$s Your saved files are safe. Check the phone\'s storage and reopen BabbleScribe.</string>
     <string name="history_empty_body">Record a thought or use the floating mic. Your notes appear here.</string>
-    <string name="history_empty_action">Record something</string>
     <string name="versions_done">Done</string>
     <string name="versions_in_use">in use</string>
     <string name="versions_no_recognition">No recognition text was kept.</string>
@@ -1586,7 +1568,7 @@
     <string name="tdy_long_custom">Long note · your style ran on each part separately</string>
     <string name="tdy_partial_polished">%1$d of %2$d polished · %3$d kept as spoken</string>
     <string name="tdy_partial_polished_split">%1$d of %2$d polished · %3$d kept as spoken · your style ran on each part separately</string>
-    <string name="preset_note_openrouter">Use an OpenRouter key. Each step picks its own model; the model list is filtered to the task. Prices differ a lot; Whisper Large V3 Turbo is the cheapest for speech.</string>
+    <string name="preset_note_openrouter">Use an OpenRouter key. Each step picks its own model; the model list is filtered to the task. Prices differ a lot.</string>
     <string name="preset_note_groq">Very fast speech and text. Use a Groq API key.</string>
     <string name="preset_note_openai">Use an OpenAI API key. whisper-1 and the gpt-4o transcribe models still work until OpenAI shuts them down on 2027-02-26; type one of them in the Model ID field to keep using it.</string>
     <string name="preset_note_elevenlabs">Use an ElevenLabs API key with speech to text access. The free plan includes about 30 minutes a month. Dictionary words are not sent, since ElevenLabs charges 20%% more for them.</string>
@@ -1671,7 +1653,7 @@
     <string name="l10n_bk_note_frozen">Settings in your latest backup are from %1$s: %2$s. Notes are up to date.</string>
     <string name="l10n_bk_recordings">Recordings</string>
     <string name="l10n_bk_recordings_count">Recordings (%1$d · %2$s)</string>
-    <string name="l10n_bk_debug_only">Debug build only: backing up is not in releases until restore is.</string>
+    <string name="l10n_bk_debug_only" translatable="false">Debug build only: backing up is not in releases until restore is.</string>
     <string name="l10n_bk_what_to_back_up">What to back up</string>
     <string name="l10n_bk_notes">Notes</string>
     <string name="l10n_bk_settings">Settings</string>
@@ -2013,14 +1995,67 @@
     <string name="l10n_st_sj_refresh">Refresh generated speech</string>
     <string name="l10n_st_sj_empty">Speech you generate from a transcript appears here.</string>
     <string name="l10n_st_sj_synthetic">Synthetic · %1$s · %2$s</string>
+    <string name="l10n_st_sj_status_pending">pending</string>
+    <string name="l10n_st_sj_status_queued">queued</string>
+    <string name="l10n_st_sj_status_running">running</string>
+    <string name="l10n_st_sj_status_complete">complete</string>
+    <string name="l10n_st_sj_status_failed">failed</string>
+    <string name="l10n_st_sj_status_interrupted">interrupted</string>
+    <string name="l10n_st_sj_status_cancelled">cancelled</string>
+    <string name="l10n_st_sj_status_unknown">unknown</string>
     <string name="l10n_st_sj_save">Save audio</string>
     <string name="l10n_st_sj_share">Share audio</string>
     <string name="l10n_st_sj_cancel">Cancel</string>
     <string name="l10n_st_sj_delete">Delete audio</string>
+    <string name="l10n_st_sj_queuing">Queuing speech…</string>
+    <string name="l10n_st_sj_generate">Generate speech</string>
+    <string name="l10n_st_sj_share_chooser">Share generated speech</string>
+    <string name="l10n_st_sj_check">Check or download</string>
+    <string name="l10n_st_sj_again">Download again</string>
+    <string name="l10n_st_sj_pair_original">Pair with this job’s original server</string>
     <string name="l10n_st_bd_open_note">Open note</string>
     <string name="l10n_st_bd_close">Close</string>
     <string name="l10n_st_bd_summary">Summary</string>
     <string name="l10n_st_bd_row">%1$s: %2$s</string>
+    <string name="l10n_st_bd_calls_cost">Calls and cost</string>
+    <string name="l10n_st_bd_length">Recording length</string>
+    <string name="l10n_st_bd_total_time">Total time</string>
+    <string name="l10n_st_bd_total_cost">Total cost</string>
+    <string name="l10n_st_bd_stop_text">Stop to text</string>
+    <string name="l10n_st_bd_stop_polished">Stop to polished</string>
+    <string name="l10n_st_bd_not_known">Not known</string>
+    <string name="l10n_st_bd_no_link">This dictation was saved before its calls were linked to it, so the cost is not known. The steps above come from its saved trace.</string>
+    <string name="l10n_st_bd_no_rows">No call record is stored for this dictation. Call details are kept for 90 days, and Clear history removes them.</string>
+    <string name="l10n_st_bd_time_both">%1$s (speech %2$s, polishing %3$s)</string>
+    <string name="l10n_st_bd_time_speech">%1$s (speech %2$s)</string>
+    <string name="l10n_st_bd_time_polishing">%1$s (polishing %2$s)</string>
+    <string name="l10n_st_bd_cost_both">%1$s reported plus about %2$s estimated</string>
+    <string name="l10n_st_bd_cost_reported">%1$s, reported by the service</string>
+    <string name="l10n_st_bd_cost_estimated">About %1$s, estimated</string>
+    <string name="l10n_st_bd_cost_and_credits">%1$s, %2$s</string>
+    <string name="l10n_st_bd_pair">%1$s, %2$s</string>
+    <string name="l10n_st_bd_model">Model: %1$s</string>
+    <string name="l10n_st_bd_audio">Audio length: %1$s</string>
+    <string name="l10n_st_bd_time_taken">Time taken: %1$s</string>
+    <string name="l10n_st_bd_time_not_recorded">Time taken: not recorded</string>
+    <string name="l10n_st_bd_result">Result: %1$s</string>
+    <string name="l10n_st_bd_done">Done</string>
+    <string name="l10n_st_bd_waited">Waited, your server was busy</string>
+    <string name="l10n_st_bd_trouble_took_over">%1$s %2$s, %3$s took over</string>
+    <string name="l10n_st_bd_trouble_alone">%1$s %2$s, no other step could take over</string>
+    <string name="l10n_st_bd_skip_setup_phone">no model ready, check Models</string>
+    <string name="l10n_st_bd_fail_no_language_model">No speech model for this language</string>
+    <string name="l10n_st_bd_polish_skip_run">left out for the rest of this run after trouble</string>
+    <string name="l10n_st_bd_polish_skip_cooling">cooling down after being busy</string>
+    <string name="l10n_st_bd_tokens">Tokens: %1$d in, %2$d out</string>
+    <string name="l10n_st_bd_status_rejected">Rejected</string>
+    <string name="l10n_st_bd_cost_own">Cost: runs on your own hardware</string>
+    <string name="l10n_st_bd_cost_maybe">Cost: may have been charged</string>
+    <string name="l10n_st_bd_cost_maybe_about">Cost: may have been charged, about %1$s</string>
+    <string name="l10n_st_bd_cost_line_reported">Cost: %1$s, reported by the service</string>
+    <string name="l10n_st_bd_cost_line_estimated">Cost: about %1$s, estimated</string>
+    <string name="l10n_st_bd_cost_line_unknown">Cost: not known</string>
+    <string name="l10n_st_bd_credits">Credits: about %1$d</string>
     <string name="l10n_st_rec_meeting_stopped">Meeting recording stopped. The audio so far is kept.</string>
     <string name="l10n_st_rec_transcription_stopped">Transcription stopped. Tap Transcribe to continue.</string>
     <string name="l10n_st_lr_update">Your server needs an update to find themes</string>
@@ -2126,6 +2161,14 @@
     <string name="l10n_set_polish_details">Details</string>
     <string name="l10n_set_model_licences_empty">No polishing model is on this phone. Its licence shows here once you download one.</string>
     <string name="l10n_set_licences_libraries">Libraries</string>
+    <string name="l10n_set_licences_doc_of">%1$s licence</string>
+    <string name="l10n_set_licences_font_of">%1$s font licence</string>
+    <string name="l10n_set_licences_notices">Notices and attributions</string>
+    <string name="l10n_set_licences_notices_sub">Upstream projects, fonts and speech models</string>
+    <string name="l10n_set_licences_with_speakers">%1$s, speaker labels</string>
+    <string name="l10n_set_licences_with_speech_model">%1$s, speech model</string>
+    <string name="l10n_set_licences_not_affiliated">BabbleScribe is not affiliated with ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic or Google.</string>
+    <string name="l10n_set_licences_unavailable">Licence text unavailable.</string>
     <string name="l10n_set_themes_cancel">Cancel</string>
     <string name="l10n_set_themes_continue">Continue</string>
     <string name="l10n_set_themes_retry_failed">Retry failed notes</string>
@@ -2303,6 +2346,10 @@
     <string name="l10n_fin_c_bk_server_change">Google Drive did not finish the change. Nothing was lost; try again.</string>
     <string name="l10n_fin_c_bk_memory">Not enough memory on this phone. Close other apps and try again.</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Your Google backup was reset on another phone.</string>
+    <string name="l10n_fin_c_bk_notice_title">BabbleScribe backup</string>
+    <string name="l10n_fin_c_bk_notice_channel">Backup</string>
+    <string name="l10n_fin_c_bk_notice_quota">Your Google storage is full, so BabbleScribe cannot back up.</string>
+    <string name="l10n_fin_c_bk_notice_key_files">Far too many unexpected files sit where BabbleScribe keeps its backup key in Google Drive, so backing up stopped. Open Backup settings.</string>
     <string name="l10n_fin_c_bk_save_change">Could not save the change on this phone. Try again.</string>
     <string name="l10n_fin_c_bk_restore_not_offered">Restoring is not available in this version yet.</string>
     <string name="l10n_fin_c_bk_drive_answer">Google Drive did not answer as expected. Try again later.</string>

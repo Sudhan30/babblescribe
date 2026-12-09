@@ -62,8 +62,7 @@ class NotesScreenshotTest {
         val route = StudioRoute(false, profile.model, profile.name, profile.speechConfig())
         studio = StudioViewModel(c, history, { Mic() }, StudioSpeechProcessor { _, _ -> gate.await(); StudioText(spoken, language = "en") }, { route }, { true })
         val key2 = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        val store = VoiceRecordingStore(File(c.cacheDir, "notes-shot-voices-${UUID.randomUUID()}"), AesHistoryCipher { key2 })
-        VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, store)
+        val store = VoiceRecordingStore.createForTest(File(c.cacheDir, "notes-shot-voices-${UUID.randomUUID()}"), AesHistoryCipher { key2 })
     }
 
     private fun capture(name: String, appearance: String) {
@@ -146,7 +145,7 @@ class NotesScreenshotTest {
         app("studio", appearance)
         compose.onNodeWithText("Ready to record.").assertIsDisplayed()
         capture("studio-idle", appearance)
-        compose.onNodeWithContentDescription("Start recording").performClick()
+        compose.startRecordingOnScreen(compose.activity, studio)
         compose.onNodeWithText("Listening…").assertIsDisplayed()
         capture("studio-recording", appearance)
         compose.onNodeWithContentDescription("Stop and transcribe").performClick()
@@ -215,7 +214,7 @@ class NotesScreenshotTest {
 
     @Test fun recorderHidesTheAppPanelWhileRecording() {
         app("studio", "Light")
-        compose.onNodeWithContentDescription("Start recording").performClick()
+        compose.startRecordingOnScreen(compose.activity, studio)
         compose.onNodeWithText("Listening…").assertIsDisplayed()
         compose.onNodeWithTag("bar-panel-cue").assertDoesNotExist()
         compose.runOnIdle { studio.cancel() }

@@ -32,9 +32,6 @@ HOST = "babblescribe.com"
 APP_PACKAGE = "dev.sudharsana.babblescribe"
 APP_CERT_SHA256 = "69:F9:A8:5E:00:77:E0:08:B0:C8:FE:42:0F:BB:F6:50:CB:7C:3F:28:9F:C1:D3:58:4B:A0:D6:A9:EE:EB:AF:05"
 
-# Set to the public repository URL when the source is released. While None, the page shows no link.
-SOURCE_URL = None
-
 # Bar heights for the hero wave, as (height, soft) pairs. Fixed so the build is reproducible.
 WAVE = [14, 26, 40, 58, 36, 70, 92, 60, 44, 78, 100, 64, 38, 84, 56, 30, 66, 48, 22, 34, 16]
 
@@ -73,12 +70,6 @@ def wave_svg() -> str:
         soft = ' class="soft"' if i % 3 == 0 else ""
         bars.append(f'<rect{soft} x="{x}" y="{y}" width="{w}" height="{h}" rx="{round(w / 2, 2)}"/>')
     return "\n".join(bars)
-
-
-def source_link() -> str:
-    if not SOURCE_URL:
-        return ""
-    return f'<p><a href="{SOURCE_URL}">Read the source code on GitHub</a></p>'
 
 
 PERSON = {
@@ -206,7 +197,7 @@ def build_files() -> dict:
     css_path = f"/assets/site.{short_hash(css)}.css"
 
     index_template = (SITE / "index.html").read_text(encoding="utf-8")
-    common = {"mark": mark_svg(), "wave": wave_svg(), "source_link": source_link(), "jsonld": json_ld(index_template)}
+    common = {"mark": mark_svg(), "wave": wave_svg(), "jsonld": json_ld(index_template)}
     header = fill((SITE / "_header.html").read_text(encoding="utf-8"), common)
     footer = (SITE / "_footer.html").read_text(encoding="utf-8")
     common = {**common, "header": header, "footer": footer}
