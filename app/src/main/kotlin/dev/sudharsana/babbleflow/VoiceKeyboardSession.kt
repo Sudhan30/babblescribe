@@ -504,8 +504,9 @@ internal class VoiceKeyboardSession(
     private fun recheckHostFacts() { readHostFacts(); refresh() }
 
     fun refresh() {
-        // A locked answer is read again: the unlock is not announced to the keyboard, and no level ticks arrive while the phone is locked.
-        val f = facts?.takeIf { !it.keyguardLocked } ?: HostFacts(host.micGranted(), host.keyguardLocked()).also { facts = it }
+        // A locked or not granted answer is read again: neither the unlock nor the grant is announced to the keyboard, and no level ticks arrive
+        // while the phone is locked or the microphone is not granted (no take can run), so the extra read never lands on a tick.
+        val f = facts?.takeIf { !it.keyguardLocked && it.micGranted } ?: HostFacts(host.micGranted(), host.keyguardLocked()).also { facts = it }
         _ui.value = KeyboardPanel.map(
             PanelInput(controller.state.value, ownSession, field, f.micGranted, f.keyguardLocked, notice, cancelArmed, stalled)
         ).copy(enter = enter)

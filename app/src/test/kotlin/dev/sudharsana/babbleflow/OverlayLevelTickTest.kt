@@ -57,6 +57,16 @@ class OverlayLevelTickTest {
     private val handler get() = DictationOverlayService::class.java.getDeclaredField("handler").apply { isAccessible = true }.get(service) as android.os.Handler
     private val poller get() = DictationOverlayService::class.java.getDeclaredField("focusPoller").apply { isAccessible = true }.get(service) as Runnable
     private fun pollerPending() = handler.hasCallbacks(poller)
+    /** How many calls of the poll wait in the main queue. hasCallbacks cannot tell one from two. */
+    private fun pollerCalls(): Int {
+        val callback = android.os.Message::class.java.getDeclaredField("callback").apply { isAccessible = true }
+        val next = android.os.Message::class.java.getDeclaredField("next").apply { isAccessible = true }
+        var n = 0
+        val queue = Looper.getMainLooper().queue
+        var m = android.os.MessageQueue::class.java.getDeclaredField("mMessages").apply { isAccessible = true }.get(queue) as android.os.Message?
+        while (m != null) { if (callback.get(m) === poller) n++; m = next.get(m) as android.os.Message? }
+        return n
+    }
     private fun record() { controller.start(source = "overlay", copyOnReady = true); idleNow() }
 
     @Test fun `fifty level ticks do not make the state collector ask the window manager or the keyguard again`() {
@@ -105,5 +115,27 @@ class OverlayLevelTickTest {
         assertTrue("running again", pollerPending())
         service.refreshMasterEnabled(); idleFor(50)
         assertTrue("one call to refresh keeps it running", pollerPending())
+    }
+
+    @Test fun `the poll is never posted twice, however often the switch and the refresh ask`() {
+        assertEquals("one call pending at the start", 1, pollerCalls())
+        app.appPrefs().edit().putBoolean("service_master_enabled", false).commit()
+        idleFor(2_000)
+        assertEquals("none pending while off", 0, pollerCalls())
+        app.appPrefs().edit().putBoolean("service_master_enabled", true).commit()
+        service.refreshMasterEnabled()                     // the switch listener posts a rearm too: two askers, one pending call
+        service.refreshMasterEnabled()
+        idleNow()
+        assertEquals("one call pending after on and refresh", 1, pollerCalls())
+        for (i in 1..8) { idleFor(250); assertEquals("one call pending after ${i * 250} ms", 1, pollerCalls()) }
+    }
+
+    @Test fun `nothing of the poll is left pending after onDestroy`() {
+        assertTrue(pollerPending())
+        service.onDestroy()
+        assertFalse("not pending", pollerPending())
+        assertEquals("not in the queue", 0, pollerCalls())
+        idleFor(2_000)
+        assertEquals("and it does not come back", 0, pollerCalls())
     }
 }

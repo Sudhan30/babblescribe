@@ -1101,6 +1101,17 @@ class VoiceKeyboardSessionTest {
         assertEquals(MicAction.START, session.ui.value.mic)
     }
 
+    @Test fun `a grant given while the panel is only hidden shows on the next redraw, without a new show`() = runTest(dispatcher) {
+        host.granted = false
+        focus()
+        assertEquals(MicAction.ALLOW, session.ui.value.mic)
+        session.onPanelHidden()                            // reads the facts with the grant off
+        assertEquals(MicAction.ALLOW, session.ui.value.mic)
+        host.granted = true                                // the window is shown again without onStartInputView, so onPanelShown does not run
+        session.refresh()
+        assertEquals("the grant shows at once, as the redraw read it before the cache", MicAction.START, session.ui.value.mic)
+    }
+
     @Test fun `loading the language model is its own status, with the language code kept for the panel`() {
         val processing = StudioState(phase = StudioPhase.PROCESSING, source = "keyboard", sessionId = "s", loadingLanguage = "ta")
         val ui = KeyboardPanel.map(PanelInput(processing, "s", FieldPolicy(), true, false))
