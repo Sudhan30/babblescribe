@@ -51,6 +51,8 @@ internal class AuditApp(
     private var generation by mutableIntStateOf(0)
     private var shareSheet by mutableStateOf(false)
     private var meetingShown by mutableStateOf<MeetingResult?>(null)
+    /** The "stopped early" text the phone shows with Continue and Finish while a meeting waits in the sweep; null for every other state. */
+    private var meetingInterrupted by mutableStateOf<String?>(null)
 
     /** The name of this configuration, for the output folder. */
     val name: String get() = "${if (dark) "dark" else "light"}-${c.resources.configuration.screenWidthDp}x${c.resources.configuration.screenHeightDp}-$scale-${if (populated) "populated" else "empty"}"
@@ -80,7 +82,7 @@ internal class AuditApp(
             val done = meetingShown
             if (done != null) BabbleFlowTheme(dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    MeetingContent(MeetingUi(spaceLine = "About 3 h 40 min of space", finished = done, note = done.message))
+                    MeetingContent(MeetingUi(spaceLine = "About 3 h 40 min of space", finished = done, note = done.message, interrupted = meetingInterrupted))
                 }
             }
             else if (!shareSheet) key(route, generation) { BabbleFlowApp(c, route, history) }
@@ -147,7 +149,7 @@ internal class AuditApp(
 
     private fun open(visit: Visit) {
         visit.prepare()
-        compose.runOnIdle { route = visit.start; generation++; shareSheet = false; meetingShown = null }
+        compose.runOnIdle { route = visit.start; generation++; shareSheet = false; meetingShown = null; meetingInterrupted = null }
         compose.waitForIdle()
         visit.taps.forEach { compose.onNodeWithText(it).performScrollTo().performClick(); compose.waitForIdle() }
         visit.then()
@@ -202,7 +204,7 @@ internal class AuditApp(
         FIRST_RUN -> listOf("first-run-model" to { compose.onNodeWithTag("first-run-card-phone").performScrollTo().performClick(); compose.waitForIdle() })
         Routes.HOME -> listOf(
             MEETING_SAVED to { compose.runOnIdle { meetingShown = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.RECORDED, "Meeting saved on this phone · 60 min", true) }; compose.awaitTag("meeting-open") },
-            MEETING_INTERRUPTED to { compose.runOnIdle { meetingShown = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.INTERRUPTED, "Microphone interrupted; the captured audio has been kept.", true) }; compose.awaitTag("meeting-notes") },
+            MEETING_INTERRUPTED to { compose.runOnIdle { meetingShown = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.INTERRUPTED, "Microphone interrupted; the captured audio has been kept.", true); meetingInterrupted = "42 min kept" }; compose.awaitTag("meeting-finish") },
         )
         else -> emptyList()
     }

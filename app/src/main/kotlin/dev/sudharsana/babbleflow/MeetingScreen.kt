@@ -220,7 +220,8 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
             ui.interrupted?.let { kept ->
                 Column(Modifier.padding(top = Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                     Text(stringResource(R.string.meeting_stopped_early, kept), style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("meeting-interrupted"))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                    // Wraps like the Open Notes and Done pair below: at the largest text size on a narrow phone "Finish" drops to a second line instead of breaking mid word.
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                         SecondaryButton(stringResource(R.string.meeting_recovery_continue), onContinue, Modifier.testTag("meeting-continue"), enabled = ui.phase == StudioPhase.IDLE && ui.microphone)
                         SecondaryButton(stringResource(R.string.meeting_recovery_finish), onFinishInterrupted, Modifier.testTag("meeting-finish"))
                     }
