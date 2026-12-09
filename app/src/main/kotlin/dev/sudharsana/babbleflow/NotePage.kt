@@ -286,13 +286,17 @@ import java.util.UUID
             // Read before the save: a note that holds an expansion is never mined for corrections.
             val usedSnippets = runCatching { history.entry(entry.id)?.snippetsUsed }.getOrNull() ?: entry.snippetsUsed
             runCatching { history.update(entry.id, savingText, savingTitle, pinned, visit) }
-                .onSuccess {
+                .onSuccess { written ->
+                    // The history gives null when the note is no longer there (deleted or cleared while this page was open): nothing was written, so this is a refused save, not a saved one.
+                    if (written == null) { message = c.getString(R.string.note_save_failed); return@onSuccess }
                     message = c.getString(R.string.note_saved)
                     val privateNow = controller?.state?.value?.let { it.gatesPrivate } ?: false
                     offers = if (typedOnly) CorrectionOffers.forSave(savedText, savingText, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
                     savedText = savingText
                     // The title is written with the text, so it counts as saved now; waiting for the app to re-read the history would leave Save drawn over a saved note.
-                    savedTitle.value = savingTitle
+                    // Exactly what the store wrote: it keeps the title trimmed. Remembering the untrimmed field would let the re-read see "the field equals what was saved" and
+                    // overwrite the field with the trimmed title while the cursor is in it, dropping a space typed at the end.
+                    savedTitle.value = savingTitle.trim()
                     typedOnly = true
                     if (thenClose) close()
                 }
@@ -464,7 +468,7 @@ import java.util.UUID
                                                 {
                                                     scope.launch {
                                                         // Only the title is written, so no stale text from this screen can reach the note.
-                                                        if (history.setTypedTitle(entry.id, s)) { title = s; savedTitle.value = s; suggestion = null } else titleNote = c.getString(R.string.note_title_save_failed)
+                                                        if (history.setTypedTitle(entry.id, s)) { title = s.trim(); savedTitle.value = s.trim(); suggestion = null } else titleNote = c.getString(R.string.note_title_save_failed)
                                                     }
                                                 },
                                                 { Text(stringResource(R.string.note_use_title, s)) }, Modifier.testTag("title-chip"),

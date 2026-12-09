@@ -1,0 +1,369 @@
+package dev.sudharsana.babbleflow
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import javax.crypto.KeyGenerator
+
+/**
+ * The save state of the note page, case by case: Save is drawn exactly while something is unsaved, and Back asks exactly then. Each test drives one way the
+ * saved state can move (a save that fails or is refused, one that runs, a title written by something else, a version, a kept rewrite, the history read
+ * again, a rotation) and checks both at the end. The list of notes the page is given is a state here, so a test can hand it the stored note after a save, as
+ * the app does when it reads the history again.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class NoteSaveStateTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val app get() = compose.activity
+    private lateinit var repo: TranscriptRepository
+    private lateinit var versions: NoteVersions
+    private lateinit var note: TranscriptEntry
+    private var closed = 0
+    private var entries by mutableStateOf(emptyList<TranscriptEntry>())
+    private var oldCleaner: ((android.content.Context) -> DictationCleaner)? = null
+
+    /** Fails version writes on demand: a text edit keeps the old text as a version first, so this makes a save fail. */
+    private class Switch(private val inner: HistoryCipher) : HistoryCipher {
+        @Volatile var fail = false
+        override fun encrypt(bytes: ByteArray, aad: ByteArray): ByteArray { check(!fail) { "disk full" }; return inner.encrypt(bytes, aad) }
+        override fun decrypt(bytes: ByteArray, aad: ByteArray) = inner.decrypt(bytes, aad)
+    }
+    private lateinit var versionCipher: Switch
+
+    private class Rewriter : DictationCleaner {
+        override suspend fun clean(document: CleanupDocument, route: DictationCleanupRoute, language: String, dictionary: List<String>, progress: (Int) -> Unit) =
+            DictationCleanupResult("Hello there.", "cleaned", style = PolishStyles.LIGHT, cleanedSections = 1, totalSections = 1)
+    }
+
+    @Before fun setup() {
+        app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        oldCleaner = PolishSample.cleanerFor
+        app.saveConnection(ProviderProfile("or", "OpenRouter", "text", "chat", "https://openrouter.ai/api/v1", "m", allowNoKey = true), "")
+        PolishFlows.choose(app, true, "or", "m")
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); val cipher = AesHistoryCipher { key }
+        versionCipher = Switch(cipher)
+        versions = NoteVersions(NoteVersionDatabase(app, "nss-v-${UUID.randomUUID()}.db"), versionCipher)
+        repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "nss-h-${UUID.randomUUID()}.db"), cipher), null, versions)
+        note = TranscriptEntry(id = "n", text = "um hello there", original = "um hello there", title = "Plan")
+        runBlocking { assertTrue(repo.save(note, repo.policy())) }
+        entries = listOf(note)
+    }
+    @After fun teardown() { oldCleaner?.let { PolishSample.cleanerFor = it } }
+
+    private fun show() {
+        compose.setContent { BabbleFlowTheme(false) { NotePage(app, repo, entries, note.id, {}, { closed++ }) } }
+        ready()
+    }
+    private fun ready() {
+        compose.waitUntilIdling { compose.onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty() }
+        compose.awaitNotePageSettled()
+    }
+    private fun stored() = runBlocking { repo.entry("n") }
+    private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    private fun saveDrawn() = exists("note-save")
+    private fun back() = compose.onNodeWithContentDescription(app.getString(R.string.notes_back_to_list)).performClick()
+    private fun typeText(text: String) = compose.onNodeWithTag("transcript-text").performTextReplacement(text)
+    private fun typeTitle(title: String) = compose.onNodeWithTag("transcript-title").performTextReplacement(title)
+    /** The app reads the history again after every write: it hands the page the stored note. */
+    private fun readHistoryAgain() { entries = listOf(stored()!!); compose.waitForIdle() }
+
+    /** Back asks, and Keep editing leaves the page as it was. */
+    private fun assertBackAsks() {
+        val before = closed
+        back(); compose.waitUntilIdling { exists("unsaved-save") }
+        assertEquals("Back closed the note over an unsaved edit", before, closed)
+        compose.onNodeWithTag("unsaved-keep").performClick(); compose.waitUntilIdling { !exists("unsaved-save") }
+    }
+    /** Back closes at once, asking nothing. */
+    private fun assertBackCloses() {
+        val before = closed
+        back(); compose.waitUntilIdling { closed == before + 1 }
+        assertFalse("Back asked over a note with nothing unsaved", exists("unsaved-save"))
+    }
+    private fun holdVersionStore(): Pair<CountDownLatch, Thread> {
+        val held = CountDownLatch(1); val release = CountDownLatch(1)
+        val holder = Thread { synchronized(versions) { held.countDown(); release.await(30, TimeUnit.SECONDS) } }.apply { start() }
+        assertTrue("the test could not hold the version store", held.await(10, TimeUnit.SECONDS))
+        return release to holder
+    }
+    private fun saving() = compose.onAllNodes(hasTestTag("note-save") and hasText("Saving…")).fetchSemanticsNodes().isNotEmpty()
+
+    // The saved title
+
+    /**
+     * The store writes the title trimmed. The page must remember exactly that: remembering the field as typed made the next read of the history see "the field
+     * equals what was saved" and overwrite the field with the trimmed title while the cursor was in it, so a space typed at the end vanished and the next word ran into the last.
+     */
+    @Test fun `a title typed with a space at its end keeps it when the history is read again, and Save is gone`() {
+        show()
+        typeTitle("New title ")
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+        compose.tapSaveOnNotePage()
+        compose.waitUntilIdling { stored()?.title == "New title" }
+        compose.waitUntilIdling { !saveDrawn() }
+        readHistoryAgain()
+        compose.onNodeWithTag("transcript-title").assertTextEquals("New title ")
+        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
+        assertBackCloses()
+    }
+
+    /** The same read arriving before the save has told the page (the order is not fixed) ends in the same place. */
+    @Test fun `typing on after the history is read again keeps the space between the words`() {
+        show()
+        typeTitle("New title ")
+        compose.tapSaveOnNotePage()
+        compose.waitUntilIdling { stored()?.title == "New title" && !saveDrawn() }
+        readHistoryAgain()
+        compose.onNodeWithTag("transcript-title").performTextInput("again")
+        compose.onNodeWithTag("transcript-title").assertTextEquals("New title again")
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+    }
+
+    // A save that fails, is refused, or runs
+
+    @Test fun `a save that fails keeps Save drawn and enabled, says nothing was saved, and Back asks`() {
+        show()
+        typeText("Hello there.")
+        versionCipher.fail = true
+        compose.tapSaveOnNotePage()
+        compose.waitUntilIdling { !saving() && compose.onAllNodesWithText(app.getString(R.string.note_saved)).fetchSemanticsNodes().isEmpty() && messageShown() }
+        assertEquals("a failed save wrote the note", "um hello there", stored()?.text)
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+        compose.onNodeWithTag("note-save").assertTextContains("Save changes")
+        compose.onAllNodesWithText(app.getString(R.string.note_saved)).assertCountEquals(0)
+        assertBackAsks()
+        // The problem goes away: the same edit saves, and then nothing is unsaved.
+        versionCipher.fail = false
+        compose.tapSaveOnNotePage()
+        compose.waitUntilIdling { stored()?.text == "Hello there." && !saveDrawn() }
+        assertBackCloses()
+    }
+    private fun messageShown() = compose.onAllNodesWithText(app.getString(R.string.note_save_failed), substring = true).fetchSemanticsNodes().isNotEmpty() ||
+        compose.onAllNodesWithText(userText(app, VersionKeepException.MESSAGE), substring = true).fetchSemanticsNodes().isNotEmpty()
+
+    /** The history gives nothing back when the note is gone (cleared or deleted while the page was open): that is a refused save, not a saved one. */
+    @Test fun `a save the history refuses because the note is gone is not counted as saved`() {
+        show()
+        typeText("Hello there.")
+        runBlocking { repo.delete("n") }
+        compose.tapSaveOnNotePage()
+        compose.waitUntilIdling { messageShown() }
+        compose.onAllNodesWithText(app.getString(R.string.note_saved)).assertCountEquals(0)
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+        assertBackAsks()
+    }
+
+    @Test fun `Save and close from the Back question does not close over a refused save`() {
+        show()
+        typeText("Hello there.")
+        runBlocking { repo.delete("n") }
+        back(); compose.waitUntilIdling { exists("unsaved-save") }
+        compose.onNodeWithTag("unsaved-save").performClick()
+        compose.waitUntilIdling { messageShown() }
+        assertEquals("the note closed although nothing was written", 0, closed)
+        assertTrue(saveDrawn())
+    }
+
+    @Test fun `while a save runs the text cannot be edited, the title can, and a second tap on Save or on Save and close reaches nothing`() {
+        show()
+        typeText("Hello there.")
+        compose.awaitNotePageSettled()
+        val (release, holder) = holdVersionStore()
+        try {
+            compose.tapSaveOnNotePage()
+            compose.waitUntilIdling { saving() }
+            compose.onNodeWithTag("transcript-text").assertIsNotEnabled()
+            compose.onNodeWithTag("transcript-title").assertIsEnabled()
+            compose.onNodeWithTag("note-save").assertIsNotEnabled()
+            // Back still asks while the save runs (the text is not saved yet), and its Save and close is off too.
+            back(); compose.waitUntilIdling { exists("unsaved-save") }
+            compose.onNodeWithTag("unsaved-save").assertIsNotEnabled()
+            assertEquals(0, closed)
+            compose.onNodeWithTag("unsaved-keep").performClick(); compose.waitUntilIdling { !exists("unsaved-save") }
+        } finally { release.countDown(); holder.join(10_000) }
+        compose.waitUntilIdling { stored()?.text == "Hello there." && !saveDrawn() }
+        compose.onNodeWithTag("transcript-text").assertIsEnabled()
+        val edits = runBlocking { repo.versionsOf("n") }.count { it.kind == VersionKind.EDIT }
+        assertEquals("one Save is one edit version", 1, edits)
+        assertBackCloses()
+    }
+
+    // A title written by something other than typing
+
+    @Test fun `a title written by Use this title while the text is unsaved leaves Save drawn and Back asking`() {
+        val saved = TitleSuggester.serviceFor
+        try {
+            TitleSuggester.serviceFor = { TitleService { _, _, _ -> "Rent and repairs " } }
+            val p = ProviderProfile("cleanup", "Cleanup", "text", "chat", "https://cleanup.local/v1", "model", allowNoKey = true)
+            app.saveConnection(p, ""); PolishFlows.choose(app, true, p.id, p.model)
+            show()
+            compose.waitUntilIdling { runCatching { compose.onNodeWithTag("suggest-title").assertIsEnabled() }.isSuccess }
+            // A typed title, so the suggestion comes as a chip; the text is edited and not saved.
+            runBlocking { repo.setTypedTitle("n", "My own") }
+            readHistoryAgain()
+            compose.waitUntilIdling { runCatching { compose.onNodeWithTag("transcript-title").assertTextEquals("My own") }.isSuccess }
+            typeText("um hello there, edited")
+            compose.onNodeWithTag("suggest-title").performScrollTo().performClick()
+            compose.waitUntilIdling { exists("title-chip") }
+            compose.onNodeWithTag("title-chip").performClick()
+            compose.waitUntilIdling { stored()?.title == "Rent and repairs" && !exists("title-chip") }
+            compose.onNodeWithTag("transcript-title").assertTextEquals("Rent and repairs")
+            assertTrue("the text is still unsaved, so Save must stay", saveDrawn())
+            assertBackAsks()
+        } finally { TitleSuggester.serviceFor = saved }
+    }
+
+    // A version, a kept rewrite
+
+    private fun noteWithAnOlderVersion(): String {
+        runBlocking { repo.update("n", "Hello there, second words.", "Plan", false) }
+        val older = runBlocking { repo.versionsOf("n") }.first { it.text == "um hello there" }
+        note = stored()!!; entries = listOf(note)
+        return older.id
+    }
+    private fun useOlderVersion(id: String) {
+        compose.onNodeWithTag("note-more").performClick()
+        compose.waitUntilIdling { exists("menu-versions") }
+        compose.onNodeWithTag("menu-versions").performClick()
+        compose.waitUntilIdling { exists("use-$id") }
+        compose.onNodeWithTag("use-$id").performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithText("Now using", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `Use this version shows the version as saved, so Save is not drawn and Back closes`() {
+        val id = noteWithAnOlderVersion()
+        show()
+        useOlderVersion(id)
+        compose.onNodeWithTag("transcript-text").assertTextEquals("um hello there")
+        compose.waitUntilIdling { !saveDrawn() }
+        assertBackCloses()
+    }
+
+    @Test fun `Use this version leaves a title typed before it unsaved, so Save is drawn and Back asks`() {
+        val id = noteWithAnOlderVersion()
+        show()
+        typeTitle("Typed before")
+        useOlderVersion(id)
+        compose.onNodeWithTag("transcript-text").assertTextEquals("um hello there")
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Typed before")
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+        assertBackAsks()
+    }
+
+    private fun keepALightRewrite() {
+        PolishSample.cleanerFor = { Rewriter() }
+        compose.onNodeWithTag("dock-tools").performClick()
+        compose.waitUntilIdling { exists("note-tools-sheet") }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitUntilIdling { compose.onAllNodes(hasTestTag("tidy-light") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("tidy-light").performClick()
+        compose.waitUntilIdling { exists("tidy-keep") }
+        compose.onNodeWithTag("tidy-keep").performClick()
+        compose.waitUntilIdling { stored()?.text == "Hello there." }
+        compose.onNodeWithContentDescription("Close sheet").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitUntilIdling { !exists("note-tools-sheet") }
+        compose.waitUntilIdling { runCatching { compose.onNodeWithTag("transcript-text").assertTextEquals("Hello there.") }.isSuccess }
+    }
+
+    @Test fun `a rewrite kept from Tools is saved, so Save is not drawn and Back closes`() {
+        show()
+        keepALightRewrite()
+        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
+        assertBackCloses()
+    }
+
+    @Test fun `a rewrite kept from Tools leaves a title typed before it unsaved, so Save is drawn and Back asks`() {
+        show()
+        typeTitle("Typed before")
+        keepALightRewrite()
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Typed before")
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+        assertBackAsks()
+    }
+
+    // The history read again, and a rotation
+
+    @Test fun `a read of the history that brings the note's own title changes nothing, and an unsaved edit stays unsaved`() {
+        show()
+        typeTitle("Typed, not saved")
+        typeText("um hello there!")
+        // The app read the history again (another note changed): this note arrives as it was stored.
+        readHistoryAgain()
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Typed, not saved")
+        compose.onNodeWithTag("transcript-text").assertTextEquals("um hello there!")
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+        assertBackAsks()
+    }
+
+    /** A title that arrives from outside while the field was never typed in fills the field, and nothing is unsaved. */
+    @Test fun `a title that arrives from outside fills an untouched field and leaves nothing unsaved`() {
+        show()
+        runBlocking { repo.setTypedTitle("n", "Written elsewhere") }
+        readHistoryAgain()
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Written elsewhere")
+        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
+        assertBackCloses()
+    }
+
+    /** A title that arrives from outside while the field holds a typed edit leaves the field alone (the cursor may be in it) and the edit stays unsaved. */
+    @Test fun `a title that arrives from outside never overwrites a typed edit`() {
+        show()
+        typeTitle("Typed, not saved")
+        runBlocking { repo.setTypedTitle("n", "Written elsewhere") }
+        readHistoryAgain()
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Typed, not saved")
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+        assertBackAsks()
+    }
+
+    @Test fun `a rotation keeps unsaved edits, Save drawn and Back asking`() {
+        val tester = StateRestorationTester(compose)
+        tester.setContent { BabbleFlowTheme(false) { NotePage(app, repo, entries, note.id, {}, { closed++ }) } }
+        ready()
+        typeText("Hello there.")
+        typeTitle("Typed title")
+        compose.waitForIdle()
+        tester.emulateSavedInstanceStateRestore()
+        ready()
+        compose.onNodeWithTag("transcript-text").assertTextEquals("Hello there.")
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Typed title")
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+        assertBackAsks()
+    }
+
+    @Test fun `a rotation after a save and a read of the history leaves nothing unsaved`() {
+        val tester = StateRestorationTester(compose)
+        tester.setContent { BabbleFlowTheme(false) { NotePage(app, repo, entries, note.id, {}, { closed++ }) } }
+        ready()
+        typeText("Hello there.")
+        typeTitle("New title ")
+        compose.tapSaveOnNotePage()
+        compose.waitUntilIdling { stored()?.text == "Hello there." && !saveDrawn() }
+        readHistoryAgain()
+        tester.emulateSavedInstanceStateRestore()
+        ready()
+        compose.onNodeWithTag("transcript-text").assertTextEquals("Hello there.")
+        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
+        assertBackCloses()
+    }
+}
