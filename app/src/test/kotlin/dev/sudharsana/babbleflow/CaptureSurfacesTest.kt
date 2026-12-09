@@ -113,7 +113,7 @@ class CaptureSurfacesTest {
     }
 
     @Test fun `a finished meeting notice does not show on the Recorder`() {
-        val done = StudioState(phase = StudioPhase.IDLE, message = "Meeting saved", meeting = MeetingResult("n", 60_000, MeetingStatus.RECORDED, "Meeting saved"))
+        val done = StudioState(phase = StudioPhase.IDLE, message = "Meeting saved", meeting = MeetingResult("n", 60_000, MeetingStatus.RECORDED, "Meeting saved", true))
         assertFalse(showsGenericMessage(done))
         assertTrue(showsGenericMessage(done.copy(meeting = null)))
         assertFalse(showsGenericMessage(done.copy(meeting = null, phase = StudioPhase.PROCESSING)))

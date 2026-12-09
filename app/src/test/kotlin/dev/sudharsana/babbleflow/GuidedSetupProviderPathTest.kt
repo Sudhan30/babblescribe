@@ -40,6 +40,18 @@ class GuidedSetupProviderPathTest {
         compose.onNodeWithText("Skip practice").assertDoesNotExist()
     }
 
+    @Test fun `the microphone step on the provider path never says the sound stays on this phone`() {
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                CompositionLocalProvider(LocalSetupViaProvider provides true) { MicStepContent(MicStep.ASK, {}, {}, {}, {}, {}, practiceOnPath = false) }
+            }
+        }
+        // On a cloud connection or your own server the audio leaves the phone, so no sentence on this step may place the speech to text work on it.
+        compose.onNodeWithText(compose.activity.getString(R.string.l10n_su_g_mic_body)).assertIsDisplayed()
+        compose.onNodeWithText("on this phone", substring = true, ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("turned into text", substring = true, ignoreCase = true).assertDoesNotExist()
+    }
+
     @Test fun `the microphone step on the phone path says Step 4 of 6 and Skip practice`() {
         compose.setContent { BabbleFlowTheme(false) { MicStepContent(MicStep.ASK, {}, {}, {}, {}, {}) } }
         compose.onNodeWithText("Step 4 of 6 · Microphone").assertIsDisplayed()

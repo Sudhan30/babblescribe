@@ -1856,12 +1856,12 @@
     <string name="l10n_su_g_back_cancel">Back and cancel download</string>
     <string name="l10n_su_g_download_recommended">Download recommended model</string>
     <string name="l10n_su_g_download_named">Download %1$s</string>
-    <string name="l10n_su_g_fail_network">The download stopped before it finished. Check your connection, then retry. Nothing partial was kept.</string>
+    <string name="l10n_su_g_fail_network">The download stopped before it finished. Check your connection, then tap Retry download to continue where it left off.</string>
     <string name="l10n_su_g_fail_checksum">The file did not pass its integrity check and was deleted. Retry on a network you trust.</string>
     <string name="l10n_su_g_fail_storage">Not enough free space. Free some space, then retry.</string>
     <string name="l10n_su_g_fail_other">%1$s. Nothing partial was kept.</string>
     <string name="l10n_su_g_mic_head">Allow the microphone</string>
-    <string name="l10n_su_g_mic_body">BabbleScribe listens only while you are recording. The sound is turned into text on this phone.</string>
+    <string name="l10n_su_g_mic_body">BabbleScribe listens only while you are recording.</string>
     <string name="l10n_su_g_mic_retry">Without the microphone BabbleScribe cannot hear you. You can try again, or finish setup and allow it later.</string>
     <string name="l10n_su_g_try_again">Try again</string>
     <string name="l10n_su_g_mic_settings">If Android does not show the permission box, open Settings, choose Permissions, then Microphone, and allow it. Come back here when you are done.</string>
