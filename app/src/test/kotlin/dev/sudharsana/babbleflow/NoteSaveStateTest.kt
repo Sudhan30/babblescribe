@@ -371,6 +371,44 @@ class NoteSaveStateTest {
         assertBackAsks()
     }
 
+    /**
+     * The list catches up with the page's own save after the user typed the previous title back: the field equals the title the list showed before, but it
+     * differs from what the page wrote, so the list's title must not replace it. Typing on shows it: a replaced field would read "TypeXd" instead of "PlanX".
+     */
+    @Test fun `a list that brings the page's own saved title does not replace the previous title typed back`() {
+        show()
+        saveTitle("Typed")
+        typeTitle("Plan")
+        waitSaveDrawn()
+        readHistoryAgain()
+        compose.onNodeWithTag("transcript-title").performTextInput("X")
+        compose.onNodeWithTag("transcript-title").assertTextEquals("PlanX")
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+        assertBackAsks()
+    }
+
+    /**
+     * The list moves to another title while a save runs, so the page cannot tell what the store holds: the save must not count its own title as saved over
+     * it. Save stays drawn and Back asks once the save has landed (the text is saved, the title is not known to be).
+     */
+    @Test fun `a list that moves while a save runs leaves the title unsaved when the save lands`() {
+        show()
+        typeTitle("Typed B")
+        typeText("Hello there.")
+        compose.awaitNotePageSettled()
+        val (release, holder) = holdVersionStore()
+        try {
+            compose.tapSaveOnNotePage()
+            compose.waitUntilIdling { saving() }
+            // The list shows another title now (the effect has run once the page is idle), before the save lands.
+            entries = listOf(stored()!!.copy(title = "Elsewhere")); compose.waitForIdle()
+        } finally { release.countDown(); holder.join(10_000) }
+        compose.waitUntilIdling { stored()?.text == "Hello there." && !saving() }
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Typed B")
+        assertTrue("the page counted its own title as saved over a list that moved", saveDrawn())
+        assertBackAsks()
+    }
+
     /** A save of the text alone sets the unchanged title as its own; a title from outside afterwards still fills the field the user never typed in. */
     @Test fun `after a save of the text alone a title from outside still fills the untouched field`() {
         show()

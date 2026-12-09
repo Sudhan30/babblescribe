@@ -84,10 +84,11 @@ class SuggestTitleUiTest {
         compose.onNodeWithTag("title-chip").performClick()
         compose.waitUntilIdling {stored().title=="Rent and repairs"}
         assertNull("the chip makes it typed",stored().titleSource)
-        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
         // The store is updated before the screen drops the chip (the page clears it on the main looper afterwards), so wait for the chip to be gone, then assert.
+        // The chip goes in the same step that sets the page's own title, so Save is checked only after that step has run.
         compose.waitUntilIdling {compose.onAllNodesWithTag("title-chip").fetchSemanticsNodes().isEmpty()}
         compose.onAllNodesWithTag("title-chip").assertCountEquals(0)
+        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
     }
     @Test fun `a title typed in the field but not saved also gets only the chip`() {
         connect();show();ready()

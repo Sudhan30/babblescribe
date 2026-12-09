@@ -187,10 +187,13 @@ import java.util.UUID
     // A title that lands from outside (a suggestion) shows up unless the user has typed over the field.
     // savedTitle is only the title the list last showed: no write of this page assigns it.
     val savedTitle = remember(entry.id) { mutableStateOf(entry.title) }
-    // The title this page itself wrote last, trimmed as the store keeps it. It holds until the list brings a changed title (the effect clears it)
-    // and is read only by the unsaved test, never by the rule that replaces the field.
+    // The title this page itself wrote last, trimmed as the store keeps it. It holds until the list brings a changed title (the effect clears it).
+    // The unsaved test reads it as the saved title; the effect only uses it to leave a field alone that differs from it (an edit typed after the write).
     var ownTitle by remember(entry.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(entry.title) { if (title == savedTitle.value) title = entry.title; savedTitle.value = entry.title; ownTitle = null }
+    LaunchedEffect(entry.title) {
+        if (title == savedTitle.value && (ownTitle == null || title.trim() == ownTitle)) title = entry.title
+        savedTitle.value = entry.title; ownTitle = null
+    }
     var suggesting by remember(entry.id) { mutableStateOf(false) }
     var suggestion by remember(entry.id) { mutableStateOf<String?>(null) }
     var titleNote by remember(entry.id) { mutableStateOf("") }
@@ -287,6 +290,8 @@ import java.util.UUID
             ownBusy = true
             // What this save writes, taken now: the title field stays editable while the save runs, so a later read of [title] could count a keystroke as saved that was never written.
             val savingText = text; val savingTitle = title
+            // The title the list showed when the save started: if the list moves before the save lands, the page cannot tell what the store holds, so it asks (see ownTitle below).
+            val listTitle = savedTitle.value
             // Read before the save: a note that holds an expansion is never mined for corrections.
             val usedSnippets = runCatching { history.entry(entry.id)?.snippetsUsed }.getOrNull() ?: entry.snippetsUsed
             runCatching { history.update(entry.id, savingText, savingTitle, pinned, visit) }
@@ -298,8 +303,8 @@ import java.util.UUID
                     offers = if (typedOnly) CorrectionOffers.forSave(savedText, savingText, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
                     savedText = savingText
                     // The title is written with the text, so it counts as saved now; waiting for the app to re-read the history would leave Save drawn over a saved note.
-                    // Exactly what the store wrote (the snapshot, trimmed as the store keeps it). Only the unsaved test reads it; savedTitle stays the list's title, so a re-read never overwrites the field.
-                    ownTitle = savingTitle.trim()
+                    // Exactly what the store wrote (the snapshot, trimmed as the store keeps it), unless the list moved while the save ran. savedTitle stays the list's title, so the page's own write never makes a re-read overwrite the field.
+                    if (savedTitle.value == listTitle) ownTitle = savingTitle.trim()
                     typedOnly = true
                     if (thenClose) close()
                 }
