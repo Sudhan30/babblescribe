@@ -131,18 +131,17 @@ class BuildSiteTest(unittest.TestCase):
         self.assertIn(releases, llms)
         self.assertNotIn("coming soon", llms.lower())
 
-    def test_no_repository_link_in_a_page_that_has_no_source_url(self):
-        self.assertIsNone(build_site.SOURCE_URL)
+    def test_every_html_page_links_to_the_repository(self):
+        repo = "https://github.com/Sudhan30/babblescribe"
+        pages = {path: body.decode() for path, (ctype, body, _) in self.files.items() if ctype.startswith("text/html")}
+        self.assertGreaterEqual(len(pages), 4, "expected the home, connect, privacy and 404 pages")
+        for path, html in pages.items():
+            self.assertRegex(html, rf'<a [^>]*href="{re.escape(repo)}"', f"{path} has no link to the repository")
+
+    def test_store_words_are_absent_from_the_home_page_and_llms_txt(self):
         for word in ("f-droid", "obtainium"):
             self.assertNotIn(word, self.files["/"][1].decode().lower())
             self.assertNotIn(word, self.files["/llms.txt"][1].decode().lower())
-
-    def test_source_link_renders_when_set(self):
-        build_site.SOURCE_URL = "https://example.org/repo"
-        try:
-            self.assertIn('href="https://example.org/repo"', build_site.source_link())
-        finally:
-            build_site.SOURCE_URL = None
 
     def test_worker_source_has_required_headers(self):
         out = Path(tempfile.mkdtemp()) / "worker.js"
