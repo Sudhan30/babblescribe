@@ -6,9 +6,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import dev.sudharsana.babbleflow.ui.theme.LightColorScheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -386,5 +388,34 @@ class NotesListUiTest {
         compose.setContent { BabbleFlowTheme(false) { VersionsDialog(versions, "v3", {}, canUse = true, onUse = {}) } }
         compose.waitForIdle()
         compose.onAllNodes(hasTestTag("version-divider-0").or(hasTestTag("version-divider-1")).or(hasTestTag("version-divider-2")), useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    /** How many pixels of the unmerged node with [text] are exactly [color]: a glyph is drawn solid in its own colour at its core. */
+    private fun inkOf(text: String, color: androidx.compose.ui.graphics.Color): Int {
+        val img = compose.onNode(hasText(text), useUnmergedTree = true).captureToImage()
+        val px = IntArray(img.width * img.height).also { img.readPixels(it) }
+        return px.count { it == color.toArgb() }
+    }
+
+    @Test fun `the trailing action word is drawn quiet, in the muted text colour and not the accent`() {
+        source.recs["a"] = rec("a", "saved");source.recs["c"] = rec("c", "interrupted")
+        show(emptyList())
+        compose.waitUntilIdling { count("take-a") == 1 && count("take-c") == 1 }
+        val scheme = LightColorScheme
+        for (word in listOf("Try again", "Continue")) {
+            assertTrue("$word has ink in onSurfaceVariant", inkOf(word, scheme.onSurfaceVariant) > 0)
+            assertEquals("$word has no ink in the accent colour", 0, inkOf(word, scheme.primary))
+        }
+        assertEquals("the row is still one TalkBack stop with the same description", "Not transcribed yet. Try again. Has audio", description("take-a"))
+    }
+
+    @Test fun `a meeting row brings the Meetings chip`() {
+        source.notes = listOf(note("m1", recordingId = "m1"), note("n2"))
+        source.recs["m1"] = rec("m1", "complete")
+        source.meetings = mapOf("m1" to MeetingRecord("m1", MeetingStatus.READY))
+        show(source.notes)
+        compose.waitUntilIdling { marks("mark-meeting") == 1 }
+        compose.onNodeWithTag("notes-filter-meetings").assertExists();compose.onNodeWithTag("notes-filter-all").assertExists()
+        compose.onAllNodesWithTag("notes-filter-pinned").assertCountEquals(0)
     }
 }
