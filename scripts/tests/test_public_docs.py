@@ -5,9 +5,9 @@ Run: python3 -I -m unittest discover -s scripts/tests
 The scan reads every tracked Markdown, shell, Python and HTML file under docs/, scripts/, site/,
 tools/ (when it exists) and the repository root. It flags home directory paths and paths under
 the system state directory. It matches Windows paths (single or doubled backslashes), a home folder
-under another folder, a lower case users folder, and a path that climbs out of an allowed tool
-folder with "..". It matches text only: it does not catch a machine or a network named in plain
-words.
+under another folder (including the macOS data volume forms), a lower case users folder, and a path
+that climbs out of an allowed tool folder with "..". It matches text only: it does not catch a
+machine or a network named in plain words.
 """
 import re
 import subprocess
@@ -24,25 +24,32 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 # A Windows path is a hit with single or doubled backslashes (as written inside Python or JSON).
 # A home folder under another folder (/var/home/, /export/home/) is a hit, and so is a lower case
 # users folder (macOS paths ignore case). Both start at a boundary, so a URL path is not a hit.
+# The macOS forms /private/var/home/ and /System/Volumes/Data/Users/ (or /Volumes/NAME/Users/) are
+# spelled out, because a general nested match would also flag a URL.
 BOUNDARY = r"(?<![\w.\-])(?<![\w.\-]/)"
 TOOL_DIRS = r"(?!\.(?:android|gradle|m2)[\\/])"
-HOME_PARENTS = r"(?:var|export|net|srv|data|mnt|opt|usr|nfs)"
+HOME_PARENTS = r"(?:var|export|net|srv|data|mnt|opt|usr|nfs|storage)"
 PATTERNS = (
     re.compile(r"(?<![\w~])~/" + TOOL_DIRS + r"[A-Za-z0-9_.]"),
     # A backslash form needs a folder name of 3 or more characters, so a regex such as ~\d is not a hit.
     re.compile(r"(?<![\w~])~\\+" + TOOL_DIRS + r"[A-Za-z0-9_.][\w.-]{2,}"),
     re.compile(r"(?<![\w~])~[A-Za-z][\w.-]*/"),
     re.compile(r"\$\{?HOM[E]\}?\"?/" + TOOL_DIRS + r"[A-Za-z0-9_.]"),
+    re.compile(r"\$\{?HOM[E]\}?\"?\\+" + TOOL_DIRS + r"[A-Za-z0-9_.][\w.-]{2,}"),
     re.compile(
-        r"(?<![\w~])(?:~|\$\{?HOM[E]\}?\"?)[\\/]\.(?:android|gradle|m2)[\\/](?:[^\s\"'`]*[\\/])?\.\.(?![\w.-])"
+        r"(?<![\w~])(?:~|\$\{?HOM[E]\}?\"?)[\\/]+\.(?:android|gradle|m2)[\\/]+(?:[^\s\"'`]*[\\/])?\.\.(?![\w.-])"
     ),
     re.compile(BOUNDARY + r"/hom[e]/[A-Za-z0-9_.-]+"),
     re.compile(BOUNDARY + r"/" + HOME_PARENTS + r"/hom[e]/[A-Za-z0-9_.-]+"),
+    re.compile(BOUNDARY + r"/private/var/hom[e]/[A-Za-z0-9_.-]+"),
     re.compile(BOUNDARY + r"/Use[r]s/[A-Za-z0-9_.-]+", re.IGNORECASE),
+    re.compile(
+        BOUNDARY + r"/(?:System/Volumes/Data|Volumes/[^/\s]+)/Use[r]s/[A-Za-z0-9_.-]+", re.IGNORECASE
+    ),
     re.compile(r"/mnt/[a-z]/Use[r]s/", re.IGNORECASE),
     re.compile(r"[A-Za-z]:[\\/]+Use[r]s[\\/]", re.IGNORECASE),
-    re.compile(r"%USERPROFIL[E]%|\$env:USERPROFIL[E]", re.IGNORECASE),
-    re.compile(r"%HOMEPAT[H]%|\$env:HOMEPAT[H]", re.IGNORECASE),
+    re.compile(r"%USERPROFIL[E]%|\$\{?env:USERPROFIL[E]\}?", re.IGNORECASE),
+    re.compile(r"%HOMEPAT[H]%|\$\{?env:HOMEPAT[H]\}?", re.IGNORECASE),
     re.compile(BOUNDARY + r"/roo[t]/"),
     re.compile(r"/var/li[b]/"),
 )
@@ -52,7 +59,10 @@ SCANNED_DIRS = ("docs", "scripts", "site", "tools")
 
 
 def find_private_details(line):
-    """Return the matched texts in one line. A path under ~/.android/, ~/.gradle/ or ~/.m2/ is not a hit."""
+    """Return the matched texts in one line.
+
+    A path under ~/.android/, ~/.gradle/ or ~/.m2/ is not a hit, unless it climbs out with "..".
+    """
     return [m.group(0) for pattern in PATTERNS for m in pattern.finditer(line)]
 
 
@@ -103,6 +113,7 @@ class MatcherTest(unittest.TestCase):
             "C:" + "/Use" + "rs/someone/x",
             "cd %USERPROFIL" + "E%\\Desktop",
             "cd $env:USERPROFIL" + "E\\Desktop",
+            "cd ${env:USERPROFIL" + "E}\\Desktop",
             "cat /roo" + "t/x",
             "[brief](file://" + linux_home + "/brief.md)",
             "[brief](file://" + mac_home + "/brief.md)",
@@ -126,6 +137,10 @@ class MatcherTest(unittest.TestCase):
             "cd %HOMEPAT" + "H%\\Desktop",
             "cd %homepat" + "h%\\Desktop",
             "cd $env:HOMEPAT" + "H\\Desktop",
+            "cd ${env:HOMEPAT" + "H}\\Desktop",
+            "cd $HOM" + "E\\Desktop\\x",
+            'p = "$HOM' + 'E\\\\Desktop\\\\x"',
+            'cd "$HOM' + 'E"\\Desktop',
         ):
             with self.subTest(line=line):
                 self.assertTrue(find_private_details(line), line)
@@ -135,6 +150,10 @@ class MatcherTest(unittest.TestCase):
             "C:" + "\\Program Files\\Example\\app.exe",
             'path = "C:' + "\\\\Windows\\\\Temp" + '"',
             "Keystore: ~\\.android\\debug.keystore",
+            "Keystore: $HOME\\.android\\debug.keystore",
+            'k = "$HOME\\\\.android\\\\debug.keystore"',
+            "Set $env:HOMEDRIVE and ${env:HOMEDRIVE} before the build.",
+            "A regex such as $HOME\\d is not a path.",
             "Set the variable HOMEPAGE to the start page.",
             "Show %HOMEPAGE% in the title and $env:HOMEDRIVE alone.",
             "A regex such as ~\\d is not a path.",
@@ -151,6 +170,12 @@ class MatcherTest(unittest.TestCase):
             "open /" + "users/someone/x",
             "open /" + "USERS/someone/x",
             "[brief](file:///" + "users/someone/brief.md)",
+            "cd /storage/" + "home/someone/x",
+            "cd /private/var/" + "home/someone/x",
+            "cd /System/Volumes/Data/" + "Users/someone/x",
+            "cd /Volumes/Backup/" + "Users/someone/x",
+            "cd /volumes/Backup/" + "users/someone/x",
+            "[brief](file:///private/var/" + "home/someone/brief.md)",
         ):
             with self.subTest(line=line):
                 self.assertTrue(find_private_details(line), line)
@@ -164,6 +189,12 @@ class MatcherTest(unittest.TestCase):
             "Read docs/users/guide.md and site/home/index.html.",
             "Open home.md, home-screen.png or the homepage.",
             "See api/var/home/notes for the layout.",
+            "https://example.com/private/var/home/page",
+            "https://example.com/storage/home/page",
+            "https://example.com/System/Volumes/Data/Users/page",
+            "https://example.com/Volumes/Backup/Users/page",
+            "Read docs/private/var/home/notes.md and the Volumes/Backup/Users page.",
+            "Open /Volumes/Backup/documents and /private/var/log.",
         ):
             with self.subTest(line=line):
                 self.assertEqual([], find_private_details(line), line)
@@ -176,6 +207,8 @@ class MatcherTest(unittest.TestCase):
             "cat $HOM" + "E/.android/../x/key",
             'cat "$HOM' + 'E"/.android/../x/key',
             "cat ~" + "\\.android\\..\\x\\key",
+            'p = "~' + "\\\\.android\\\\..\\\\Desktop" + '"',
+            'p = "$HOM' + 'E\\\\.gradle\\\\..\\\\x"',
             "cat ~/" + ".android/..",
         ):
             with self.subTest(line=line):
