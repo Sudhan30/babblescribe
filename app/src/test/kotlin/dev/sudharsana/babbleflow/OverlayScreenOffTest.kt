@@ -26,6 +26,7 @@ import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.LockSupport
 import javax.crypto.KeyGenerator
 
 /**
@@ -82,9 +83,10 @@ class OverlayScreenOffTest {
     private fun stopViaPill() {
         DictationOverlayService::class.java.getDeclaredMethod("stopAndTranscribe").apply { isAccessible = true }.invoke(service); idleFor(50)
     }
+    /** Waits on a condition, letting work done on another thread reach the paused main looper, for as long as a starved machine needs. */
     private fun until(what: String, done: () -> Boolean) {
-        var waited = 0
-        while (!done() && waited < 300) { idleFor(50); Thread.sleep(20); waited++ }
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MILLIS)
+        while (!done() && System.nanoTime() < deadline) { idleFor(50); LockSupport.parkNanos(1_000_000) }
         assertTrue("$what: ${controller.state.value.phase}", done())
     }
 
