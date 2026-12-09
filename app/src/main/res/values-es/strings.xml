@@ -2017,7 +2017,7 @@
     <string name="l10n_st_bd_stop_polished">De Detener al texto pulido</string>
     <string name="l10n_st_bd_not_known">No se conoce</string>
     <string name="l10n_st_bd_no_link">Este dictado se guardó antes de vincularle sus llamadas, así que no se conoce el costo. Los pasos de arriba vienen de su registro guardado.</string>
-    <string name="l10n_st_bd_no_rows">No hay registro de llamadas guardado para este dictado. Los detalles se conservan 90 días y Borrar el historial los elimina.</string>
+    <string name="l10n_st_bd_no_rows">No hay registro de llamadas guardado para este dictado. Los detalles se conservan 90 días y «%1$s» o «%2$s» los eliminan.</string>
     <string name="l10n_st_bd_time_both">%1$s (voz %2$s, pulido %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (voz %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (pulido %2$s)</string>

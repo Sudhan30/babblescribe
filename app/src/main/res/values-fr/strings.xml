@@ -2020,7 +2020,7 @@
     <string name="l10n_st_bd_stop_polished">Arrêt jusqu\'au texte retouché</string>
     <string name="l10n_st_bd_not_known">Non connu</string>
     <string name="l10n_st_bd_no_link">Cette dictée a été enregistrée avant que ses appels lui soient associés, donc le coût n\'est pas connu. Les étapes ci-dessus viennent de sa trace enregistrée.</string>
-    <string name="l10n_st_bd_no_rows">Aucun relevé d\'appels n\'est conservé pour cette dictée. Les détails des appels sont gardés 90 jours, et Effacer l\'historique les supprime.</string>
+    <string name="l10n_st_bd_no_rows">Aucun relevé d\'appels n\'est conservé pour cette dictée. Les détails des appels sont gardés 90 jours, et « %1$s » ou « %2$s » les supprime.</string>
     <string name="l10n_st_bd_time_both">%1$s (voix %2$s, retouche %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (voix %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (retouche %2$s)</string>
