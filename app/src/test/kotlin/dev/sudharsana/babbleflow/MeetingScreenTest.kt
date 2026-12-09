@@ -3,6 +3,9 @@ package dev.sudharsana.babbleflow
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,8 +26,8 @@ class MeetingScreenTest {
     private val calls = mutableListOf<String>()
     private fun show(ui: MeetingUi) {
         compose.setContent {
-            BabbleFlowTheme {
-                MeetingContent(ui, { calls += "start" }, { calls += "continue" }, { calls += "finish" }, { calls += "pause" }, { calls += "end" }, { calls += "mic" }, { calls += "done" }, { calls += "notes" })
+            BabbleFlowTheme(false) {
+                MeetingContent(ui, { calls += "start" }, { calls += "continue" }, { calls += "finish" }, { calls += "pause" }, { calls += "end" }, { calls += "mic" }, { calls += "done" }, { calls += "notes" }, { calls += "open" })
             }
         }
     }
@@ -61,9 +64,59 @@ class MeetingScreenTest {
         tag("meeting-interrupted").assertTextContains("42 min kept", substring = true)
         tag("meeting-continue").performClick(); tag("meeting-finish").performClick(); assertEquals(listOf("continue", "finish"), calls)
     }
-    @Test fun `a saved meeting shows its result with Open Notes and Done`() {
-        show(MeetingUi(finished = MeetingResult("m1", 60_000, MeetingStatus.RECORDED, "Meeting saved on this phone · 1 min"), note = "Meeting saved on this phone · 1 min"))
-        tag("meeting-headline").assertTextEquals("Meeting saved"); tag("meeting-notes").performClick(); tag("meeting-done").performClick(); assertEquals(listOf("notes", "done"), calls)
+    private val context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val saved = MeetingResult("m1", 60_000, MeetingStatus.RECORDED, "Meeting saved on this phone · 1 min")
+
+    /** True when the button with [tag] is drawn with the filled accent colour. A button is filled when a pixel just inside its left edge is the accent. */
+    private fun isFilled(tag: String): Boolean {
+        val image = tag(tag).captureToImage(); val map = image.toPixelMap()
+        val inset = (6 * context.resources.displayMetrics.density).toInt()
+        return map[inset, image.height / 2].toArgb() == dev.sudharsana.babbleflow.ui.theme.LightColorScheme.primary.toArgb()
+    }
+    private val buttonTags = listOf("meeting-start", "meeting-open", "meeting-notes", "meeting-done", "meeting-continue", "meeting-finish")
+    private fun filledButtons() = buttonTags.filter { compose.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() && isFilled(it) }
+    private fun top(tag: String) = tag(tag).fetchSemanticsNode().boundsInRoot.top
+
+    @Test fun `a saved meeting has one main button, no Open Notes and no intro`() {
+        show(MeetingUi(finished = saved, note = saved.message))
+        tag("meeting-headline").assertTextEquals("Meeting saved")
+        assertEquals("only Open meeting is filled", listOf("meeting-open"), filledButtons())
+        tag("meeting-notes").assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.meeting_open_notes)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.meeting_intro)).assertDoesNotExist()
+        tag("meeting-open").assertTextEquals("Open meeting").assertHeightIsAtLeast(48.dp).performClick()
+        tag("meeting-done").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf("open", "done"), calls)
+    }
+    @Test fun `after a save Start is a secondary button that still starts a meeting`() {
+        show(MeetingUi(finished = saved, note = saved.message))
+        tag("meeting-start").assertTextEquals("Start").assertIsEnabled().assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf("start"), calls); assertFalse(isFilled("meeting-start"))
+    }
+    @Test fun `after a save the reading order stays Start, Open meeting, Done`() {
+        show(MeetingUi(finished = saved, note = saved.message))
+        assertTrue(top("meeting-start") < top("meeting-open")); assertTrue(top("meeting-open") < top("meeting-done"))
+    }
+    @Test fun `after a save without the microphone the ask is secondary too, so Open meeting stays the only filled button`() {
+        show(MeetingUi(microphone = false, finished = saved, note = saved.message))
+        tag("meeting-start").assertTextContains("Allow microphone").performClick(); assertEquals(listOf("mic"), calls)
+        assertEquals(listOf("meeting-open"), filledButtons())
+    }
+    @Test fun `the idle screen keeps the intro and one filled Start, with no result buttons`() {
+        show(MeetingUi())
+        compose.onNodeWithText(context.getString(R.string.meeting_intro)).assertExists()
+        assertEquals(listOf("meeting-start"), filledButtons())
+        tag("meeting-open").assertDoesNotExist(); tag("meeting-notes").assertDoesNotExist(); tag("meeting-done").assertDoesNotExist()
+    }
+    @Test fun `a finished meeting with no stored note keeps today's screen`() {
+        // This is what a take that captured no audio leaves: a result with no note id and a message.
+        val failed = MeetingResult(null, 0L, null, "Nothing was recorded.")
+        show(MeetingUi(finished = failed, note = failed.message))
+        tag("meeting-headline").assertTextEquals("Ready to record a meeting.")
+        compose.onNodeWithText(context.getString(R.string.meeting_intro)).assertExists()
+        assertEquals(listOf("meeting-start"), filledButtons())
+        tag("meeting-open").assertDoesNotExist()
+        tag("meeting-notes").assertTextEquals("Open Notes").performClick(); tag("meeting-done").performClick(); assertEquals(listOf("notes", "done"), calls)
     }
     @Test fun `Home has a quiet Record a meeting button that opens the Meeting screen, and none while setup is unfinished`() {
         compose.setContent { BabbleFlowTheme { HomeContent(HomeUiState(), onMeeting = { calls += "meeting" }) } }

@@ -46,6 +46,7 @@ internal class AuditApp(
     private var route by mutableStateOf(Routes.HOME)
     private var generation by mutableIntStateOf(0)
     private var shareSheet by mutableStateOf(false)
+    private var meetingSaved by mutableStateOf(false)
 
     /** The name of this configuration, for the output folder. */
     val name: String get() = "${if (dark) "dark" else "light"}-${c.resources.configuration.screenWidthDp}x${c.resources.configuration.screenHeightDp}-$scale-${if (populated) "populated" else "empty"}"
@@ -70,7 +71,12 @@ internal class AuditApp(
         assertEquals("The test must set @Config(fontScale = $scale)", scale, c.resources.configuration.fontScale)
         compose.setContent {
             // The share sheet lives in its own activity, over another app. Here it stands alone, so no screen of this app sits behind it and gets judged as part of it.
-            if (!shareSheet) key(route, generation) { BabbleFlowApp(c, route, history) }
+            // The Meeting screen after a save needs a finished recording in the studio's state, which a walk cannot make; it stands alone, like the share sheet.
+            if (meetingSaved) BabbleFlowTheme(dark) {
+                val done = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.RECORDED, "Meeting saved on this phone · 60 min")
+                MeetingContent(MeetingUi(spaceLine = "About 3 h 40 min of space", finished = done, note = done.message))
+            }
+            else if (!shareSheet) key(route, generation) { BabbleFlowApp(c, route, history) }
             else BabbleFlowTheme(dark) {
                 ShareSheet(c, 2, 0, 120_000L, false, { _, _ -> }, { shareSheet = false }, FakeShareFacts(languages = listOf("ta", "en")))
             }
@@ -134,7 +140,7 @@ internal class AuditApp(
 
     private fun open(visit: Visit) {
         visit.prepare()
-        compose.runOnIdle { route = visit.start; generation++; shareSheet = false }
+        compose.runOnIdle { route = visit.start; generation++; shareSheet = false; meetingSaved = false }
         compose.waitForIdle()
         visit.taps.forEach { compose.onNodeWithText(it).performScrollTo().performClick(); compose.waitForIdle() }
         visit.then()
@@ -187,6 +193,7 @@ internal class AuditApp(
     /** Steps of the First Run flow after the chooser, reached by tapping. Each runs on a fresh copy of the screen. */
     private fun steps(visit: Visit): List<Pair<String, () -> Unit>> = when (visit.name) {
         FIRST_RUN -> listOf("first-run-model" to { compose.onNodeWithTag("first-run-card-phone").performScrollTo().performClick(); compose.waitForIdle() })
+        Routes.HOME -> listOf(MEETING_SAVED to { compose.runOnIdle { meetingSaved = true }; compose.awaitTag("meeting-open") })
         else -> emptyList()
     }
 
@@ -268,9 +275,10 @@ internal class AuditApp(
     companion object {
         private const val AUDIO_ONLY = "audio-only-note"
         private const val FIRST_RUN = "first-run"
+        private const val MEETING_SAVED = "meeting-saved"
 
         /** The newest screens. A walk that never reached one of them has silently stopped auditing it, so both tests assert these were visited. */
         fun newScreens(populated: Boolean): Set<String> =
-            setOf(FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided") + (if (populated) setOf(AUDIO_ONLY) else emptySet())
+            setOf(FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED) + (if (populated) setOf(AUDIO_ONLY) else emptySet())
     }
 }

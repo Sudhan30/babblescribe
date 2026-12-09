@@ -166,6 +166,8 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
     onOpenMeeting: () -> Unit = {},
 ) {
     val recording = ui.phase == StudioPhase.RECORDING
+    // A finished meeting whose note is stored. The one main action is then Open meeting; a meeting that could not be saved (no note) keeps today's screen.
+    val saved = !recording && ui.finished?.noteId != null
     val c = androidx.compose.ui.platform.LocalContext.current
     NotesPage(lifts = true) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
@@ -174,13 +176,14 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
                     ui.saving -> stringResource(R.string.meeting_head_saving)
                     recording && ui.paused -> stringResource(R.string.meeting_head_paused)
                     recording -> stringResource(R.string.meeting_head_recording)
-                    ui.finished != null && ui.finished.noteId != null -> stringResource(R.string.meeting_head_saved)
+                    saved -> stringResource(R.string.meeting_head_saved)
                     else -> stringResource(R.string.meeting_head_idle)
                 },
                 style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("meeting-headline"),
             )
-            if (!recording) {
+            // The intro explains what a meeting recording is. Once one is saved it is stale, so it goes.
+            if (!recording && !saved) {
                 Text(
                     stringResource(R.string.meeting_intro),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -201,7 +204,11 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
             Text(stringResource(R.string.meeting_background_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             if (ui.spaceLine.isNotBlank()) Text(ui.spaceLine, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("meeting-space"))
-            if (!ui.microphone) PrimaryButton(stringResource(R.string.vk_allow_mic), onAllowMicrophone, Modifier.fillMaxWidth().testTag("meeting-start"), icon = Icons.Rounded.Mic)
+            // After a save Start is a secondary button, so Open meeting is the only filled one. Same tag, same 48dp height, same place in the reading order.
+            if (!ui.microphone) {
+                if (saved) SecondaryButton(stringResource(R.string.vk_allow_mic), onAllowMicrophone, Modifier.fillMaxWidth().testTag("meeting-start"), icon = Icons.Rounded.Mic)
+                else PrimaryButton(stringResource(R.string.vk_allow_mic), onAllowMicrophone, Modifier.fillMaxWidth().testTag("meeting-start"), icon = Icons.Rounded.Mic)
+            } else if (saved) SecondaryButton(stringResource(R.string.share_sheet_start), onStart, Modifier.fillMaxWidth().testTag("meeting-start"), enabled = ui.phase == StudioPhase.IDLE, icon = Icons.Rounded.Mic)
             else PrimaryButton(stringResource(R.string.share_sheet_start), onStart, Modifier.fillMaxWidth().testTag("meeting-start"), enabled = ui.phase == StudioPhase.IDLE, icon = Icons.Rounded.Mic)
             if (ui.waiting.isNotBlank() && ui.microphone) {
                 Text(userText(c, ui.waiting), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -217,8 +224,11 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
                 }
             }
             if (ui.finished != null) {
-                if (ui.finished.noteId != null) PrimaryButton(stringResource(R.string.meeting_find_open), onOpenMeeting, Modifier.fillMaxWidth().testTag("meeting-open"))
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                if (saved) {
+                    PrimaryButton(stringResource(R.string.meeting_find_open), onOpenMeeting, Modifier.fillMaxWidth().testTag("meeting-open"))
+                    SecondaryButton(stringResource(R.string.versions_done), onDone, Modifier.testTag("meeting-done"))
+                } else Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                    // No note was stored (nothing was captured): the screen stays as it was, with a way to the notes list.
                     SecondaryButton(stringResource(R.string.meeting_open_notes), onOpenNotes, Modifier.testTag("meeting-notes"))
                     SecondaryButton(stringResource(R.string.versions_done), onDone, Modifier.testTag("meeting-done"))
                 }
