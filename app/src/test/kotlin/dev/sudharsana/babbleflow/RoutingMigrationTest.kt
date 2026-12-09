@@ -80,6 +80,25 @@ class RoutingMigrationTest {
         assertEquals("Ollama / Local Llama", plan(state(profilesJson(text("t", "Ollama / Local Llama", base = "https://x.example.com")))).connections.single().name)
     }
 
+    @Test fun `the legacy preset titles are pinned, in order`() {
+        assertEquals(
+            listOf(
+                "Google Gemini", "Groq Llama (Ultra fast)", "Ollama / Local Llama", "OpenRouter Llama", "My GPU / compatible speech server",
+                "OpenAI speech", "Groq speech", "ElevenLabs speech to text", "OpenRouter speech", "Custom speech API", "Anthropic / Claude",
+                "OpenAI / Codex API models", "OpenRouter", "Groq text", "Local / open-source text server", "Custom Chat Completions API",
+                "Custom Responses API", "Custom Anthropic Messages API",
+            ),
+            LEGACY_PRESET_TITLES,
+        )
+    }
+
+    @Test fun `a merged group of generic legacy names is renamed by host and a name the user typed is kept`() {
+        val groq = "https://api.groq.com/openai/v1"
+        assertEquals("Groq", plan(state(profilesJson(speech("s", "Groq speech", base = groq), text("t", "Groq Llama (Ultra fast)", base = groq)))).connections.single().name)
+        assertEquals("OpenRouter", plan(state(profilesJson(speech("s", "OpenRouter speech"), text("t", "OpenRouter Llama")))).connections.single().name)
+        assertEquals("My Groq", plan(state(profilesJson(speech("s", "Groq speech", base = groq), text("t", "My Groq", base = groq)))).connections.single().name)
+    }
+
     @Test fun `equal bases merge whatever the spelling, and every member rebuilds its own address`() {
         val p = plan(state(profilesJson(speech("s", "A", base = "https://OpenRouter.ai/api/v1/"), text("t", "B", base = or))))
         assertEquals(1, p.connections.size)
