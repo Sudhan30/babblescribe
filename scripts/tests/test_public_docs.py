@@ -5,8 +5,10 @@ Run: python3 -I -m unittest discover -s scripts/tests
 The scan reads every tracked Markdown, shell, Python and HTML file under docs/, scripts/, site/,
 tools/ (when it exists) and the repository root. It flags home directory paths and paths under
 the system state directory. It matches Windows paths (single or doubled backslashes), a home folder
-under another folder (including the macOS data volume forms), a lower case users folder, and a path
-that climbs out of an allowed tool folder with "..". It matches text only: it does not catch a
+directly under one of the listed common parent folders (HOME_PARENTS below) plus the macOS data
+volume forms (a volume name of up to four words, with a plain or backslash escaped space), a lower
+case users folder, and a path that climbs out of an allowed tool folder with "..". A home folder
+one level deeper or under another parent is not covered. It matches text only: it does not catch a
 machine or a network named in plain words.
 """
 import re
@@ -22,12 +24,17 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 # A tilde or HOME path is a hit under any folder except the standard tool folders in TOOL_DIRS,
 # and a path that starts in a tool folder is a hit again once it climbs out with "..".
 # A Windows path is a hit with single or doubled backslashes (as written inside Python or JSON).
-# A home folder under another folder (/var/home/, /export/home/) is a hit, and so is a lower case
-# users folder (macOS paths ignore case). Both start at a boundary, so a URL path is not a hit.
+# A home folder directly under one of the listed parents in HOME_PARENTS (/var/home/,
+# /export/home/) is a hit, and so is a lower case users folder (macOS paths ignore case). Both
+# start at a boundary, so a URL path is not a hit.
 # The macOS forms /private/var/home/ and /System/Volumes/Data/Users/ (or /Volumes/NAME/Users/) are
-# spelled out, because a general nested match would also flag a URL.
+# spelled out, because a general nested match would also flag a URL. A volume name may hold up to
+# four words joined by a space or a backslash and a space (the default boot volume has two words);
+# it stops at a slash, a quote or the end of the line, so prose is not a hit.
 BOUNDARY = r"(?<![\w.\-])(?<![\w.\-]/)"
 TOOL_DIRS = r"(?!\.(?:android|gradle|m2)[\\/])"
+VOLUME_WORD = r"[^/\s\\\"'`]+"
+VOLUME_NAME = VOLUME_WORD + r"(?:(?: |\\ )" + VOLUME_WORD + r"){0,3}"
 HOME_PARENTS = r"(?:var|export|net|srv|data|mnt|opt|usr|nfs|storage)"
 PATTERNS = (
     re.compile(r"(?<![\w~])~/" + TOOL_DIRS + r"[A-Za-z0-9_.]"),
@@ -44,7 +51,8 @@ PATTERNS = (
     re.compile(BOUNDARY + r"/private/var/hom[e]/[A-Za-z0-9_.-]+"),
     re.compile(BOUNDARY + r"/Use[r]s/[A-Za-z0-9_.-]+", re.IGNORECASE),
     re.compile(
-        BOUNDARY + r"/(?:System/Volumes/Data|Volumes/[^/\s]+)/Use[r]s/[A-Za-z0-9_.-]+", re.IGNORECASE
+        BOUNDARY + r"/(?:System/Volumes/Data|Volumes/" + VOLUME_NAME + r")/Use[r]s/[A-Za-z0-9_.-]+",
+        re.IGNORECASE,
     ),
     re.compile(r"/mnt/[a-z]/Use[r]s/", re.IGNORECASE),
     re.compile(r"[A-Za-z]:[\\/]+Use[r]s[\\/]", re.IGNORECASE),
@@ -175,6 +183,9 @@ class MatcherTest(unittest.TestCase):
             "cd /System/Volumes/Data/" + "Users/someone/x",
             "cd /Volumes/Backup/" + "Users/someone/x",
             "cd /volumes/Backup/" + "users/someone/x",
+            "cd /Volumes/Example Disk/" + "Users/someone/x",
+            'cd "/Volumes/Example Disk/' + 'Users/someone/x"',
+            "cd /Volumes/Example\\ Disk/" + "Users/someone/x",
             "[brief](file:///private/var/" + "home/someone/brief.md)",
         ):
             with self.subTest(line=line):
@@ -195,6 +206,9 @@ class MatcherTest(unittest.TestCase):
             "https://example.com/Volumes/Backup/Users/page",
             "Read docs/private/var/home/notes.md and the Volumes/Backup/Users page.",
             "Open /Volumes/Backup/documents and /private/var/log.",
+            "The Volumes folder and the Users folder are not a path.",
+            "Open /Volumes/Example Disk and read about the Users folder.",
+            "See /Volumes/Example Disk or /Volumes/Backup in the notes about Users/ rules.",
         ):
             with self.subTest(line=line):
                 self.assertEqual([], find_private_details(line), line)
