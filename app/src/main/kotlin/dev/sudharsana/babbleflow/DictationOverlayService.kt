@@ -14,8 +14,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -49,7 +47,7 @@ class DictationOverlayService : AccessibilityService() {
     companion object {
         var instance: DictationOverlayService? = null
         private const val TAG = "BabbleScribe"
-        private const val SAMPLE_RATE = 16000
+        private const val MASTER_KEY = "service_master_enabled"
         private const val MARGIN_DP = 8
         /** Above this system font scale the HUD shows the language code instead of its name. */
         private const val LARGE_FONT_SCALE = 1.3f
@@ -64,13 +62,6 @@ class DictationOverlayService : AccessibilityService() {
 
         // A focus/keyboard change must hold this long before the overlay shows or hides.
         private const val OVERLAY_DEBOUNCE_MS = 300L
-
-        // Placeholder rounded square shown by Settings while choosing the bubble position (drawn in the accent colour).
-        private const val PREVIEW_HIDE_MS = 1500L
-
-        // Peak 16-bit amplitude below which a recording is treated as silence.
-        // Whisper invents text such as "Thank you." for silent audio.
-        private const val SILENCE_PEAK = 500
 
         /** The error chip: an icon and "Tap for options". */
         private const val CHIP_WIDTH_DP = 168
@@ -308,13 +299,10 @@ class DictationOverlayService : AccessibilityService() {
     // often survive keyboard dismissal, so neither is a visibility signal.
     private var imeVisibleSignal = false
     private var button: ImageView? = null
-    // [ui] Smoothed recording level for the voice-reactive overlay (main thread).
-    private var audioLevel = 0f
     private var spinner: ProgressBar? = null
     private var feedbackView: TextView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
     private var feedbackLayoutParams: WindowManager.LayoutParams? = null
-    private var stopTone: ToneGenerator? = null
     private var recordingTarget: AccessibilityNodeInfo? = null
     // Undo for the last insertion (ADR-010 BW-008). Memory only; see OverlayUndo.
     private val overlayUndo = OverlayUndo { SystemClock.elapsedRealtime() }
@@ -344,14 +332,24 @@ class DictationOverlayService : AccessibilityService() {
             feedbackView?.visibility = View.GONE
         }?.start()
     }
+    /**
+     * The failsafe poll. While the master switch is off the overlay never shows, so a cycle that finds it off is the last: it still runs once, so a pending undo
+     * is dropped, and then it does not post itself again. [rearmFocusPoller] starts it again when the switch changes.
+     */
     private val focusPoller = object : Runnable {
         override fun run() {
             refreshKeyboardSignal()
             reconcilePill()
             checkUndoStillHere()
             restyleIfDue()
-            handler.postDelayed(this, FOCUS_POLL_MS)
+            if (masterEnabled()) handler.postDelayed(this, FOCUS_POLL_MS)
         }
+    }
+
+    /** Starts the poll again after the master switch changed. One pending call at most. */
+    private fun rearmFocusPoller() {
+        handler.removeCallbacks(focusPoller)
+        handler.postDelayed(focusPoller, FOCUS_POLL_MS)
     }
 
     private val dp get() = resources.displayMetrics.density
@@ -379,20 +377,15 @@ class DictationOverlayService : AccessibilityService() {
         handler.post { restyleIfDue() }
     }
 
+    /** The appearance choice rebuilds the overlay when idle. The master switch restarts the poll, whoever wrote it, so a switch turned on without a call to [refreshMasterEnabled] cannot leave it stopped. */
     private val appearanceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == AppearanceMode.KEY) handler.post { restyleIfDue() }
+        if (key == MASTER_KEY) handler.post { rearmFocusPoller() }
     }
 
     override fun onServiceConnected() {
         appPrefs().registerOnSharedPreferenceChangeListener(appearanceListener)
         instance = this
-        try {
-            stopTone?.release()
-            stopTone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70)
-        } catch (e: RuntimeException) {
-            stopTone = null
-            Log.w(TAG, "Recording stop tone unavailable", e)
-        }
         try {showOverlay()}catch(e:Exception) {
             Log.e(TAG,"Could not create floating microphone",e)
             toast("Android could not show the floating mic. Open BabbleScribe → Permissions & setup → Show floating mic now.")
@@ -406,6 +399,7 @@ class DictationOverlayService : AccessibilityService() {
         }
         handler.post(focusPoller)
         collectAudioLevel()
+        lastVisibilityKey=null
         sessionScope.launch {
             RecordingRuntime.get(this@DictationOverlayService).state.collect {session->
               try {
@@ -423,7 +417,9 @@ class DictationOverlayService : AccessibilityService() {
                     handler.removeCallbacks(timerRunnable);handler.post(timerRunnable)
                 }
                 showLanguageLabel(session)
-                updateOverlayVisibility()
+                // Level ticks arrive on every emission and cannot change whether the overlay shows: skip the window and keyguard reads for them.
+                val visibilityKey=VisibilityKey(session.phase,session.source,session.paused,session.sessionId)
+                if(visibilityKey!=lastVisibilityKey) {visibilityChecks++;updateOverlayVisibility();lastVisibilityKey=visibilityKey}
                 var doneLabel:String?=null
                 if(session.phase==StudioPhase.READY && session.source=="overlay" && deliveredSession!=session.sessionId) {
                     deliveredSession=session.sessionId
@@ -507,9 +503,6 @@ class DictationOverlayService : AccessibilityService() {
         overlayAnimator?.cancel()
         recordingTarget?.recycle()
         recordingTarget = null
-        removePositionPreview()
-        stopTone?.release()
-        stopTone = null
         handler.removeCallbacks(overlayVisibilityDebounce)
         handler.removeCallbacks(focusPoller)
         removeOverlay()
@@ -526,7 +519,6 @@ class DictationOverlayService : AccessibilityService() {
     }
 
     val isDictationBusy: Boolean get() = state != State.IDLE
-    fun reloadModel() { /* Shared session loads the selected model for inference. */ }
 
     // --- Keyboard-triggered overlay visibility ---
 
@@ -572,6 +564,11 @@ class DictationOverlayService : AccessibilityService() {
             keyboardVisible() && !VoiceKeyboardPresence.showing
 
     private var pendingOverlayVisibility:Boolean?=null
+    /** What the state collector last ran [updateOverlayVisibility] for. Null until the first emission of a collector. */
+    private data class VisibilityKey(val phase:StudioPhase,val source:String,val paused:Boolean,val sessionId:String)
+    private var lastVisibilityKey:VisibilityKey?=null
+    /** How many times the state collector worked out the overlay's visibility. Read by tests; the focus poll and the window insets ask on their own. */
+    @Volatile internal var visibilityChecks=0
     private fun updateOverlayVisibility() {
         val shouldShow=wantsOverlay()
         if(!shouldShow) {
@@ -599,7 +596,7 @@ class DictationOverlayService : AccessibilityService() {
         if (shouldShow) animateOverlayIn() else animateOverlayOut()
     }
 
-    private fun masterEnabled() = prefs().getBoolean("service_master_enabled", true)
+    private fun masterEnabled() = prefs().getBoolean(MASTER_KEY, true)
 
     /** Called from MainActivity when the "Background service" switch is
      * toggled, so an already-idle overlay hides/shows immediately instead
@@ -609,6 +606,7 @@ class DictationOverlayService : AccessibilityService() {
         // toggle cannot leave a response already posted by the old command valid.
         if (!masterEnabled() && commandRunning) goIdle()
         handler.post { refreshKeyboardSignal() }
+        rearmFocusPoller()
     }
 
     /** Reattach a lost or off-screen window without changing Android's permission grant. */
@@ -723,7 +721,7 @@ class DictationOverlayService : AccessibilityService() {
         screenW, screenH, ringSize, (MARGIN_DP * dp).toInt()
     )
 
-    /** Moves the bubble to its saved home position and drops the preview. */
+    /** Moves the bubble to its saved home position. */
     fun refreshPosition() {
         handler.post {
             try {
@@ -738,68 +736,10 @@ class DictationOverlayService : AccessibilityService() {
                     positionFeedback(feedbackParams, lp)
                     feedbackView?.let { wm.updateViewLayout(it, feedbackParams) }
                 }
-                removePositionPreview()
             } catch (e: Exception) {
                 Log.e(TAG, "refreshPosition failed", e)
             }
         }
-    }
-
-    private var previewView: View? = null
-    private var previewParams: WindowManager.LayoutParams? = null
-    private val hidePositionPreview = Runnable { removePositionPreview() }
-
-    /** Shows a placeholder rounded square where the bubble would sit for [percent] and
-     * [onLeft], so Settings can preview a position before it is applied. It
-     * disappears on its own a moment after the last call. */
-    fun previewPosition(percent: Int, onLeft: Boolean) {
-        handler.post {
-            try {
-                val wm = getSystemService(WINDOW_SERVICE) as WindowManager
-                val size = layoutParams?.width
-                    ?: (BubbleSize.dimensions(currentBubbleSizePercent()).ringDp * dp).toInt()
-                val position = BubbleSize.positionFor(
-                    percent, onLeft, screenW, screenH, size, (MARGIN_DP * dp).toInt()
-                )
-                val existing = previewView
-                val params = previewParams ?: WindowManager.LayoutParams(
-                    size, size,
-                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
-                    PixelFormat.TRANSLUCENT
-                ).apply { gravity = Gravity.TOP or Gravity.START }
-                params.width = size
-                params.height = size
-                params.x = position.x
-                params.y = position.y
-                if (existing == null) {
-                    val circle = View(this).apply {
-                        background = squircle((style.accent and 0x00FFFFFF) or 0x44000000, style.accent, (2 * dp).toInt(), size)
-                    }
-                    wm.addView(circle, params)
-                    previewView = circle
-                    previewParams = params
-                } else {
-                    wm.updateViewLayout(existing, params)
-                }
-                handler.removeCallbacks(hidePositionPreview)
-                handler.postDelayed(hidePositionPreview, PREVIEW_HIDE_MS)
-            } catch (e: Exception) {
-                Log.e(TAG, "previewPosition failed", e)
-            }
-        }
-    }
-
-    private fun removePositionPreview() {
-        handler.removeCallbacks(hidePositionPreview)
-        val view = previewView ?: return
-        try {
-            (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(view)
-        } catch (e: Exception) {
-            Log.e(TAG, "removePositionPreview failed", e)
-        }
-        previewView = null
-        previewParams = null
     }
 
     private fun currentBubbleSizePercent(): Int = BubbleSize.preferencePercent(
@@ -1292,7 +1232,7 @@ class DictationOverlayService : AccessibilityService() {
 
     /** [ui] Recording tints the button's icon soft red with a thin red
      * outline (and onAudioLevel makes the button follow your voice);
-     * otherwise the original hairline. The icon itself is set by setIcon. */
+     * otherwise the original hairline. */
     private fun applyLook(recording: Boolean) {
         lastRecordingLook = recording
         // A confirm tap belongs to one take: it never carries over a change of look.
@@ -1306,18 +1246,11 @@ class DictationOverlayService : AccessibilityService() {
             val buttonPx = (BubbleSize.dimensions(currentBubbleSizePercent()).buttonDp * dp).toInt()
             b.background = if (recording) squircle(style.buttonFill, style.recording, (1.5f * dp).toInt(), buttonPx) else null
             b.imageTintList = ColorStateList.valueOf(style.buttonMark)
-            audioLevel = 0f
             levelRing?.reset()
             b.animate().cancel()
             b.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
             if (recording) expandOverlay() else if (pill.kind == PillKind.HIDDEN) collapseOverlay()
         }
-    }
-
-    /** Swaps the overlay's icon: the app logo while idle, the mic glyph
-     * while recording/transcribing. */
-    private fun setIcon(res: Int) {
-        handler.post { button?.setImageResource(res) }
     }
 
     // --- Error recovery panel ---
@@ -1454,7 +1387,7 @@ class DictationOverlayService : AccessibilityService() {
     private fun checkUndoStillHere() {
         if (!overlayUndo.isLive) return
         if (overlayUndo.expireIfDue()) { undoExpired(); return }
-        if (!prefs().getBoolean("service_master_enabled", true) || !overlayUndo.stillHere(undoEnv)) dropUndo()
+        if (!prefs().getBoolean(MASTER_KEY, true) || !overlayUndo.stillHere(undoEnv)) dropUndo()
     }
 
     internal fun undoTokenLive() = overlayUndo.token() != null
@@ -1998,13 +1931,10 @@ class DictationOverlayService : AccessibilityService() {
     }
 
     /** [ui] Voice-reactive recording: [level] (0..1, the latest audio
-     * buffer's peak) drives the button's size. VU-style smoothing -- rises
-     * at once, falls slowly -- so it swells as you speak and settles when
-     * you're quiet. Max 1.15x fits inside the overlay window (56dp around a
-     * 44dp button). Runs on the main thread. */
+     * buffer's peak) drives the waveform and the level ring. Runs on the
+     * main thread. */
     private fun onAudioLevel(level: Float) {
         if (state != State.RECORDING) return
-        audioLevel = OverlayLook.smooth(audioLevel, level)
         waveformView?.setLevel(level)
         levelRing?.setLevel(level)
     }
@@ -2212,11 +2142,6 @@ class DictationOverlayService : AccessibilityService() {
         return false
     }
 
-    private fun reset(msg: String) {
-        toast(msg)
-        goIdle()
-    }
-
     /** The state collector threw. Release a running command the way [goIdle] does, so it cannot finish into a pill that already reset. */
     internal fun recoverFromStateFailure() {
         // Each step alone: this runs in a catch with no handler above it, and one failing step must not stop the next or crash the process.
@@ -2234,7 +2159,6 @@ class DictationOverlayService : AccessibilityService() {
         commandRunning = false
         applyPill(PillState())
         applyLook(false) // [ui]
-        setIcon(R.drawable.ic_brand_mark)
         setOpacity(active = false)
         updateOverlayVisibility()
     }

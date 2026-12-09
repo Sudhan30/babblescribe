@@ -46,7 +46,9 @@ class VoiceKeyboardSessionTest {
     private class FakeMic : StudioAudioSource {
         var started = 0; var stopped = 0; var cancelled = 0
         private var complete: ((CapturedAudio) -> Unit)? = null
-        override fun start(onLevel: (Float, Long) -> Unit, onComplete: (CapturedAudio) -> Unit, onError: (String) -> Unit) { started++; complete = onComplete; onLevel(.5f, 1000) }
+        /** The take's level callback, so a test can feed more ticks. */
+        var level: ((Float, Long) -> Unit)? = null
+        override fun start(onLevel: (Float, Long) -> Unit, onComplete: (CapturedAudio) -> Unit, onError: (String) -> Unit) { started++; complete = onComplete; level = onLevel; onLevel(.5f, 1000) }
         override fun stop() { stopped++ }
         override fun cancel() { cancelled++ }
         fun finish(data: CapturedAudio) { complete!!(data) }
@@ -77,8 +79,10 @@ class VoiceKeyboardSessionTest {
         val models = mutableListOf<String>()
         override fun openModels(language: String) { models.add(language) }
         override fun postResultNotification(state: StudioState, kept: Boolean) { notifications.add(kept) }
-        override fun micGranted() = granted
-        override fun keyguardLocked() = locked
+        /** How often the session asked, so a test can see that a level tick does not. */
+        var micReads = 0; var keyguardReads = 0
+        override fun micGranted(): Boolean { micReads++; return granted }
+        override fun keyguardLocked(): Boolean { keyguardReads++; return locked }
         override fun autoReturn() = auto
         val undoRequests = mutableListOf<String>()
         var undoOutcome = UndoOutcome.DELETED
@@ -1048,8 +1052,35 @@ class VoiceKeyboardSessionTest {
     @Test fun `the toggle is disabled while the phone is locked`() = runTest(dispatcher) {
         pairSession(); focus()
         assertTrue(session.ui.value.toggle!!.enabled)
-        host.locked = true; session.refresh()
+        // The screen off path reads the keyguard again, see the test on how often the session asks.
+        host.locked = true; session.onPanelHidden()
         assertFalse(session.ui.value.toggle!!.enabled)
+    }
+
+    @Test fun `the microphone grant and the keyguard are read once per show, not on every level tick`() = runTest(dispatcher) {
+        focus()
+        val mics = host.micReads; val locks = host.keyguardReads
+        session.onPanelShown(); runCurrent()
+        assertEquals("one read of the grant per show", mics + 1, host.micReads); assertEquals("one read of the keyguard per show", locks + 1, host.keyguardReads)
+        session.onStartInput(info(field = 8), false); runCurrent()
+        assertEquals(mics + 2, host.micReads); assertEquals(locks + 2, host.keyguardReads)
+        now = 0; session.micDown(); runCurrent()
+        assertEquals(StudioPhase.RECORDING, controller.state.value.phase)
+        val micsInTake = host.micReads; val locksInTake = host.keyguardReads
+        for (i in 1..50) { mic.level!!(((i - 1) % 10 + 1) / 10f, i * 100L); runCurrent() }
+        assertEquals("the panel still follows the level", 1f, session.ui.value.level, 1e-6f)
+        assertEquals("no read of the grant on a level tick", micsInTake, host.micReads)
+        assertEquals("no read of the keyguard on a level tick", locksInTake, host.keyguardReads)
+        session.micCancel(); controller.cancel(); runCurrent()
+    }
+
+    @Test fun `a grant given while the panel is hidden shows at the next show`() = runTest(dispatcher) {
+        host.granted = false
+        focus()
+        assertEquals(MicAction.ALLOW, session.ui.value.mic)
+        session.onPanelHidden(); host.granted = true
+        session.onPanelShown(); runCurrent()
+        assertEquals(MicAction.START, session.ui.value.mic)
     }
 
     @Test fun `loading the language model is its own status, with the language code kept for the panel`() {

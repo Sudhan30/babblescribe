@@ -1,0 +1,109 @@
+package dev.sudharsana.babbleflow
+
+import android.os.Looper
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+import java.util.UUID
+import javax.crypto.KeyGenerator
+
+/**
+ * What the floating mic does on the main thread for every audio level tick, and while the master switch is off. The window and keyguard reads that decide
+ * whether the overlay shows run only when the take changes (phase, source, paused or session), never per tick, and the focus poll stops posting itself while
+ * the master switch is off and starts again when it is turned on.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class OverlayLevelTickTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+    private val runtimeField get() = RecordingRuntime::class.java.getDeclaredField("controller").apply { isAccessible = true }
+    private lateinit var controller: StudioController
+    private lateinit var service: DictationOverlayService
+
+    private val mic = object : StudioAudioSource {
+        var level: ((Float, Long) -> Unit)? = null
+        override fun start(onLevel: (Float, Long) -> Unit, onComplete: (CapturedAudio) -> Unit, onError: (String) -> Unit) { level = onLevel }
+        override fun stop() {}
+        override fun cancel() {}
+    }
+
+    @Before fun setup() {
+        app.appPrefs().edit().clear().putBoolean("use_local", false).putInt(Prefs.A11Y_DISCLOSURE_VERSION, AccessibilityDisclosure.VERSION).commit()
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "overlay-level-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
+        controller = StudioController(app, repo, { mic }, StudioSpeechProcessor { _, _ -> StudioText("x") },
+            { StudioRoute(false, "whisper-large-v3", "Fixture", ServerConfig("https://speech.example", allowNoKey = true)) }, { true })
+        runtimeField.set(null, controller)
+        service = Robolectric.buildService(DictationOverlayService::class.java).create().get().also {
+            DictationOverlayService::class.java.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(it)
+        }
+        idleFor(50)
+    }
+    @After fun cleanup() { runCatching { service.onDestroy() }; controller.close(); runtimeField.set(null, null) }
+
+    private fun idleFor(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+    /** Runs what is due now, without moving the clock: the 500 ms poll must not run inside a burst of ticks. */
+    private fun idleNow() = shadowOf(Looper.getMainLooper()).idle()
+    private val handler get() = DictationOverlayService::class.java.getDeclaredField("handler").apply { isAccessible = true }.get(service) as android.os.Handler
+    private val poller get() = DictationOverlayService::class.java.getDeclaredField("focusPoller").apply { isAccessible = true }.get(service) as Runnable
+    private fun pollerPending() = handler.hasCallbacks(poller)
+    private fun record() { controller.start(source = "overlay", copyOnReady = true); idleNow() }
+
+    @Test fun `fifty level ticks do not make the state collector ask the window manager or the keyguard again`() {
+        record()
+        assertEquals(StudioPhase.RECORDING, controller.state.value.phase)
+        val before = service.visibilityChecks
+        for (i in 1..50) { mic.level!!(((i - 1) % 10 + 1) / 10f, i * 100L); idleNow() }
+        assertEquals("the ticks reached the state", 5_000L, controller.state.value.durationMs)
+        assertEquals(before, service.visibilityChecks)
+    }
+
+    @Test fun `a change of phase, pause or session asks again`() {
+        val idle = service.visibilityChecks
+        record()
+        assertTrue("a take starts", service.visibilityChecks > idle)
+        val recording = service.visibilityChecks
+        controller.pauseResume(); idleNow()
+        assertTrue("paused", controller.state.value.paused)
+        assertTrue("a pause", service.visibilityChecks > recording)
+        val paused = service.visibilityChecks
+        controller.pauseResume(); idleNow()
+        assertFalse(controller.state.value.paused)
+        assertTrue("a resume", service.visibilityChecks > paused)
+        val resumed = service.visibilityChecks
+        controller.cancel(); idleNow()
+        assertTrue("the take ends", service.visibilityChecks > resumed)
+        val ended = service.visibilityChecks
+        record()
+        assertTrue("a new take", service.visibilityChecks > ended)
+    }
+
+    @Test fun `the poll posts itself while the master switch is on`() {
+        assertTrue(pollerPending())
+        idleFor(2_000)
+        assertTrue("still running after several cycles", pollerPending())
+    }
+
+    @Test fun `with the master switch off the poll has nothing pending after one cycle, and turning it on starts it again`() {
+        app.appPrefs().edit().putBoolean("service_master_enabled", false).commit()
+        idleFor(2_000)
+        assertFalse("nothing pending", pollerPending())
+        idleFor(5_000)
+        assertFalse("and it stays stopped", pollerPending())
+        app.appPrefs().edit().putBoolean("service_master_enabled", true).commit()
+        idleFor(50)
+        assertTrue("running again", pollerPending())
+        service.refreshMasterEnabled(); idleFor(50)
+        assertTrue("one call to refresh keeps it running", pollerPending())
+    }
+}

@@ -92,6 +92,7 @@ internal class VoiceKeyboardSession(
     // --- editor lifecycle ---
 
     fun onStartInput(info: EditorInfo?, restarting: Boolean) {
+        readHostFacts()
         val inputType = info?.inputType ?: 0
         val next = EditorTarget(target.generation, info?.packageName, info?.fieldId ?: -1, inputType, autofill(info))
         val fresh = FieldPolicy.from(inputType, info?.imeOptions ?: 0, info?.privateImeOptions)
@@ -137,6 +138,7 @@ internal class VoiceKeyboardSession(
      * sticky error is cleared only when the panel really was hidden since. A new field clears it in [onStartInput].
      */
     fun onPanelShown() {
+        readHostFacts()
         val wasHidden = panelHidden
         panelHidden = false
         dropUndo()
@@ -146,6 +148,7 @@ internal class VoiceKeyboardSession(
 
     /** The panel was hidden or the input view finished. Recording never continues unseen. */
     fun onPanelHidden() {
+        readHostFacts()
         panelHidden = true
         dropUndo()
         gesture.reset()
@@ -488,9 +491,17 @@ internal class VoiceKeyboardSession(
         }
     }
 
+    /** The microphone grant and the keyguard, as read at the last show, new field or screen off. Null until the first read. */
+    private var facts: HostFacts? = null
+    private class HostFacts(val micGranted: Boolean, val keyguardLocked: Boolean)
+
+    /** Reads the two host answers anew. Called when the panel is shown, a field starts and the screen goes off, never per level tick. */
+    private fun readHostFacts() { facts = HostFacts(host.micGranted(), host.keyguardLocked()) }
+
     fun refresh() {
+        val f = facts ?: HostFacts(host.micGranted(), host.keyguardLocked()).also { facts = it }
         _ui.value = KeyboardPanel.map(
-            PanelInput(controller.state.value, ownSession, field, host.micGranted(), host.keyguardLocked(), notice, cancelArmed, stalled)
+            PanelInput(controller.state.value, ownSession, field, f.micGranted, f.keyguardLocked, notice, cancelArmed, stalled)
         ).copy(enter = enter)
     }
 
