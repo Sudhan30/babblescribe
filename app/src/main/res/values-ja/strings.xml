@@ -1881,11 +1881,9 @@
     <string name="l10n_su_p_style">スタイル</string>
     <string name="l10n_su_p_recommended_paren">（おすすめ）</string>
     <string name="l10n_su_p_style_off">オフ</string>
-    <string name="l10n_su_p_style_light">ライト</string>
     <string name="l10n_su_p_style_light_d">言いよどみ、句読点、大文字</string>
-    <string name="l10n_su_p_style_polished">しっかり整える</string>
     <string name="l10n_su_p_style_polished_d">文法も直し、文をなめらかにします</string>
-    <string name="l10n_su_p_phone_light">この端末では、%1$s はライトとして整形します。</string>
+    <string name="l10n_su_p_phone_light">この端末では、%1$s は軽い仕上げを使います。</string>
     <string name="l10n_su_p_polish_phone">この端末で整形</string>
     <string name="l10n_su_p_writing_tools">文章作成ツール</string>
     <string name="l10n_su_p_keep_going">先に進めます。ダウンロードはバックグラウンドで続きます。</string>
@@ -2280,10 +2278,6 @@
     <string name="l10n_fin_c_speed_balanced">バランス型</string>
     <string name="l10n_fin_c_speed_slow">やや低速</string>
     <string name="l10n_fin_c_speed_slowest">最も低速</string>
-    <string name="l10n_fin_c_pstyle_fillers">フィラーのみ</string>
-    <string name="l10n_fin_c_pstyle_light">軽め</string>
-    <string name="l10n_fin_c_pstyle_polished">仕上げ</string>
-    <string name="l10n_fin_c_pstyle_custom">カスタム</string>
     <string name="l10n_fin_c_style_fillers">フィラーのみ削除</string>
     <string name="l10n_fin_c_style_light">軽い仕上げ</string>
     <string name="l10n_fin_c_style_custom">カスタム</string>

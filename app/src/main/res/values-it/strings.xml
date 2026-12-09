@@ -1881,11 +1881,9 @@
     <string name="l10n_su_p_style">Stile</string>
     <string name="l10n_su_p_recommended_paren">\u0020(consigliato)</string>
     <string name="l10n_su_p_style_off">Disattivato</string>
-    <string name="l10n_su_p_style_light">Leggero</string>
     <string name="l10n_su_p_style_light_d">riempitivi, punteggiatura, maiuscole</string>
-    <string name="l10n_su_p_style_polished">Rifinito</string>
     <string name="l10n_su_p_style_polished_d">corregge anche la grammatica e rende le frasi più fluide</string>
-    <string name="l10n_su_p_phone_light">Su questo telefono, %1$s rifinisce come Leggero.</string>
+    <string name="l10n_su_p_phone_light">Su questo telefono, %1$s usa la rifinitura leggera.</string>
     <string name="l10n_su_p_polish_phone">Rifinisci su questo telefono</string>
     <string name="l10n_su_p_writing_tools">Strumenti di scrittura</string>
     <string name="l10n_su_p_keep_going">Puoi andare avanti. Il download continua in background.</string>
@@ -2280,10 +2278,6 @@
     <string name="l10n_fin_c_speed_balanced">Bilanciato</string>
     <string name="l10n_fin_c_speed_slow">Lento</string>
     <string name="l10n_fin_c_speed_slowest">Il più lento</string>
-    <string name="l10n_fin_c_pstyle_fillers">Solo intercalari</string>
-    <string name="l10n_fin_c_pstyle_light">Leggero</string>
-    <string name="l10n_fin_c_pstyle_polished">Rifinito</string>
-    <string name="l10n_fin_c_pstyle_custom">Personalizzato</string>
     <string name="l10n_fin_c_style_fillers">Rimuovi solo gli intercalari</string>
     <string name="l10n_fin_c_style_light">Rifinitura leggera</string>
     <string name="l10n_fin_c_style_custom">Personalizzato</string>

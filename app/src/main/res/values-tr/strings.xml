@@ -1881,11 +1881,9 @@
     <string name="l10n_su_p_style">Stil</string>
     <string name="l10n_su_p_recommended_paren">\u0020(önerilir)</string>
     <string name="l10n_su_p_style_off">Kapalı</string>
-    <string name="l10n_su_p_style_light">Hafif</string>
     <string name="l10n_su_p_style_light_d">dolgu sözcükleri, noktalama, büyük harfler</string>
-    <string name="l10n_su_p_style_polished">Cilalı</string>
     <string name="l10n_su_p_style_polished_d">ayrıca dilbilgisini düzeltir ve cümleleri akıcılaştırır</string>
-    <string name="l10n_su_p_phone_light">Bu telefonda %1$s, Hafif olarak düzeltir.</string>
+    <string name="l10n_su_p_phone_light">Bu telefonda %1$s, Hafif cilalama kullanır.</string>
     <string name="l10n_su_p_polish_phone">Bu telefonda düzelt</string>
     <string name="l10n_su_p_writing_tools">Yazma araçları</string>
     <string name="l10n_su_p_keep_going">Devam edebilirsiniz. İndirme arka planda sürer.</string>
@@ -2280,10 +2278,6 @@
     <string name="l10n_fin_c_speed_balanced">Dengeli</string>
     <string name="l10n_fin_c_speed_slow">Yavaş</string>
     <string name="l10n_fin_c_speed_slowest">En yavaş</string>
-    <string name="l10n_fin_c_pstyle_fillers">Yalnızca dolgu sözcükleri</string>
-    <string name="l10n_fin_c_pstyle_light">Hafif</string>
-    <string name="l10n_fin_c_pstyle_polished">Cilalı</string>
-    <string name="l10n_fin_c_pstyle_custom">Özel</string>
     <string name="l10n_fin_c_style_fillers">Yalnızca dolgu sözcüklerini kaldır</string>
     <string name="l10n_fin_c_style_light">Hafif cilalama</string>
     <string name="l10n_fin_c_style_custom">Özel</string>
