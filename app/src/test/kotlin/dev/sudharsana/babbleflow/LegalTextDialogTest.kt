@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
@@ -67,6 +68,11 @@ class LegalTextDialogTest {
         // Scrolling to the end composes the last chunk and drops the first.
         list.performScrollToIndex(total - 1)
         compose.waitForIdle()
-        assertTrue(compose.onAllNodesWithTag("legal-text-list").fetchSemanticsNodes().isNotEmpty())
+        val all = readLegalChunks(compose.activity, LITERTLM_NOTICE_ASSET)
+        val lastStart = all.last().lines().first { it.isNotBlank() }.trim().take(40)
+        val firstStart = all.first().lines().first { it.isNotBlank() }.trim().take(40)
+        assertEquals("Abseil", firstStart)
+        assertTrue("the last chunk should be composed after scrolling to the end", compose.onAllNodesWithText(lastStart, substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("the first chunk should be gone after scrolling to the end", compose.onAllNodesWithText(firstStart, substring = true).fetchSemanticsNodes().isEmpty())
     }
 }

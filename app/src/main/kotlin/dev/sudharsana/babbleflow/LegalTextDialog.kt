@@ -47,7 +47,7 @@ internal fun readLegalChunks(c: Context, path: String): List<String> =
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets.safeDrawing,
-            topBar = { AppTopBar(doc.title(c), onBack = onClose, backDescription = c.getString(R.string.sheet_back)) },
+            topBar = { AppTopBar(doc.title(c), onBack = onClose, backDescription = c.getString(R.string.sheet_back), titleMaxLines = 4) },
         ) { padding ->
             val list = chunks
             if (list == null) {
