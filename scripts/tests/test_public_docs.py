@@ -15,15 +15,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 
 # Each pattern keeps one character in brackets so that this file does not match itself.
-# A path starts at a boundary, so a URL or a repo folder named "home" is not a hit.
-# A tilde path is a hit under any folder except a dot folder such as ~/.android/.
+# A path starts at a boundary, so a URL or a repo folder named "home" is not a hit. A path right
+# after a slash is still a hit when the slash starts a URL scheme such as a file URL.
+# A tilde or HOME path is a hit under any folder except the standard tool folders in TOOL_DIRS.
+BOUNDARY = r"(?<![\w.\-])(?<![\w.\-]/)"
+TOOL_DIRS = r"(?!\.(?:android|gradle|m2)/)"
 PATTERNS = (
-    re.compile(r"~/(?!\.)[A-Za-z0-9_]"),
-    re.compile(r"\$\{?HOM[E]\}?/[A-Za-z0-9_]"),
-    re.compile(r"(?<![\w.\-/])/hom[e]/[A-Za-z0-9_.-]+"),
-    re.compile(r"(?<![\w.\-/])/Use[r]s/[A-Za-z0-9_.-]+"),
-    re.compile(r"[A-Za-z]:\\Use[r]s\\"),
-    re.compile(r"(?<![\w.\-/])/roo[t]/"),
+    re.compile(r"(?<![\w~])~/" + TOOL_DIRS + r"[A-Za-z0-9_.]"),
+    re.compile(r"(?<![\w~])~[A-Za-z][\w.-]*/"),
+    re.compile(r"\$\{?HOM[E]\}?\"?/" + TOOL_DIRS + r"[A-Za-z0-9_.]"),
+    re.compile(BOUNDARY + r"/hom[e]/[A-Za-z0-9_.-]+"),
+    re.compile(BOUNDARY + r"/Use[r]s/[A-Za-z0-9_.-]+"),
+    re.compile(r"/mnt/[a-z]/Use[r]s/", re.IGNORECASE),
+    re.compile(r"[A-Za-z]:[\\/]Use[r]s[\\/]", re.IGNORECASE),
+    re.compile(r"%USERPROFIL[E]%|\$env:USERPROFIL[E]", re.IGNORECASE),
+    re.compile(BOUNDARY + r"/roo[t]/"),
     re.compile(r"/var/li[b]/"),
 )
 
@@ -32,7 +38,7 @@ SCANNED_DIRS = ("docs", "scripts", "site", "tools")
 
 
 def find_private_details(line):
-    """Return the matched texts in one line. A path under ~/.android/ is not a hit."""
+    """Return the matched texts in one line. A path under ~/.android/, ~/.gradle/ or ~/.m2/ is not a hit."""
     return [m.group(0) for pattern in PATTERNS for m in pattern.finditer(line)]
 
 
@@ -79,7 +85,19 @@ class MatcherTest(unittest.TestCase):
             "cp x ${HOM" + "E}/Desktop/x",
             "cp x $HOM" + "E/notes/x",
             "C:" + "\\Use" + "rs\\someone\\x",
+            "c:" + "\\use" + "rs\\someone\\x",
+            "C:" + "/Use" + "rs/someone/x",
+            "cd %USERPROFIL" + "E%\\Desktop",
+            "cd $env:USERPROFIL" + "E\\Desktop",
             "cat /roo" + "t/x",
+            "[brief](file://" + linux_home + "/brief.md)",
+            "[brief](file://" + mac_home + "/brief.md)",
+            "cd /mnt/c/" + "Users/someone/x",
+            'cp x "$HOM' + 'E"/Desktop/x',
+            "cat ~/" + ".config/someone/key.p12",
+            "cat $HOM" + "E/.ssh/id",
+            "cat ~/" + ".claude/projects/x",
+            "cd ~some" + "one/Desktop/x",
         ):
             with self.subTest(line=line):
                 self.assertTrue(find_private_details(line), line)
@@ -99,6 +117,9 @@ class MatcherTest(unittest.TestCase):
             "https://example.com/home/page",
             "docs/screenshots/example/home/a.png",
             "Run ~/.gradle/init.sh and ~/.m2/settings.xml.",
+            "Use ~/.android/debug.keystore or $HOME/.android/debug.keystore.",
+            "Rough size is ~5/10 and ~~struck~~ text.",
+            "[page](https://example.com/Users/page)",
             "Open the root of the repo.",
         ):
             with self.subTest(line=line):
