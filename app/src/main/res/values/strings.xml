@@ -1080,7 +1080,6 @@
     <string name="polishscr_add_connection_title">Add polishing connection</string>
     <string name="polishscr_join_title">%1$s joins your polishing flow as step %2$d</string>
     <!-- Insights page (finished look PR 11) -->
-    <string name="insx_headline">See your voice\nadd up.</string>
     <string name="insx_share_recap">Share weekly recap</string>
     <string name="insx_error_history">Your history has not been deleted. Reopen BabbleScribe to try reading it again.</string>
     <string name="insx_number_range">Choose a number from 1 to %1$s.</string>
@@ -1106,6 +1105,7 @@
     <string name="insx_collapsed">Collapsed</string>
     <string name="insx_filters_count">Filters (%1$d)</string>
     <string name="insx_filters">Filters</string>
+    <string name="insx_more_details">More details</string>
     <string name="insx_filter_source">Source</string>
     <string name="insx_filter_language">Language hint</string>
     <string name="insx_filter_setup">Speech setup</string>

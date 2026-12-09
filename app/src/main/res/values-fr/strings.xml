@@ -1078,7 +1078,6 @@
     <string name="polishscr_add_connection_title">Ajouter une connexion de retouche</string>
     <string name="polishscr_join_title">%1$s rejoint votre flux de retouche comme étape %2$d</string>
     <!-- Insights page (finished look PR 11) -->
-    <string name="insx_headline">Voyez votre voix\ns\'additionner.</string>
     <string name="insx_share_recap">Partager le récap de la semaine</string>
     <string name="insx_error_history">Votre historique n\'a pas été supprimé. Rouvrez BabbleScribe pour essayer de le relire.</string>
     <string name="insx_number_range">Choisissez un nombre de 1 à %1$s.</string>
@@ -1104,6 +1103,7 @@
     <string name="insx_collapsed">Réduit</string>
     <string name="insx_filters_count">Filtres (%1$d)</string>
     <string name="insx_filters">Filtres</string>
+    <string name="insx_more_details">Plus de détails</string>
     <string name="insx_filter_source">Source</string>
     <string name="insx_filter_language">Indice de langue</string>
     <string name="insx_filter_setup">Configuration vocale</string>
