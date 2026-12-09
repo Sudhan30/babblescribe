@@ -821,7 +821,6 @@
     <string name="secret_show">Показать</string>
     <string name="secret_hide">Скрыть</string>
     <string name="learn_more">Подробнее</string>
-    <string name="learn_show_less">Свернуть</string>
     <string name="state_expanded">Развёрнуто</string>
     <string name="state_collapsed">Свёрнуто</string>
     <string name="step_state_done">Готово</string>
