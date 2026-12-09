@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * The one look of "not available now" for text and icons: the secondary ink, with no extra alpha, so it keeps the 4.5:1 contrast the palette is tested for.
- * Buttons, chips, dock actions and tabs all use this; a disabled control is told apart by this colour and by its missing click, not by fading.
+ * The shared buttons (PrimaryButton, SecondaryButton, ActionChip), the note dock and ChoiceTabs use this; they are told apart when disabled by this colour and by their missing click, not by fading. Plain Material text buttons elsewhere keep their default look for now.
  */
 @Composable internal fun disabledContentColor(): Color = MaterialTheme.colorScheme.onSurfaceVariant
 
