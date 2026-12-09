@@ -23,7 +23,6 @@ class SilentTakeTest {
     private lateinit var repo:TranscriptRepository
     private lateinit var store:VoiceRecordingStore
     private val route=StudioRoute(false,"whisper-large-v3","Fixture GPU",ServerConfig("https://speech.example","whisper-large-v3","auto",true,allowNoKey=true))
-    private val storeField get()=VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}
     private val controllers=mutableListOf<StudioController>()
     /** Loud enough to pass the absolute silence check (peak 64), quiet enough to be room noise. */
     private fun roomNoise()=TestPcm.noise(2000,-50.0)
@@ -32,9 +31,9 @@ class SilentTakeTest {
         app.appPrefs().edit().clear().commit()
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey();val cipher=AesHistoryCipher {key}
         repo=TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app,"silent-${UUID.randomUUID()}.db"),cipher))
-        store=VoiceRecordingStore(File(app.cacheDir,"silent-${UUID.randomUUID()}"),cipher);storeField.set(null,store)
+        store=VoiceRecordingStore.createForTest(File(app.cacheDir,"silent-${UUID.randomUUID()}"),cipher)
     }
-    @After fun cleanup() {controllers.forEach {it.close()};storeField.set(null,null);store.root.deleteRecursively()}
+    @After fun cleanup() {controllers.forEach {it.close()};VoiceRecordingStore.resetForTest();store.root.deleteRecursively()}
     private fun waitUntil(what:String,test:()->Boolean) {
         val deadline=System.nanoTime()+WAIT_MILLIS*1_000_000L
         while(System.nanoTime()<deadline) {if(test())return;Thread.sleep(5)}

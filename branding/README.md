@@ -14,9 +14,8 @@ Master: `babblescribe-mark.svg`. Ink on transparent, 108 by 108 canvas, stroke w
 | App ink | `#243832` | |
 | App background | `#FAF8F3` | `#121C19` |
 | App teal (launcher, splash, primary controls) | `#156B60` | `#92D5C4` |
-| Existing docs site ink blue | `#2E4A7D` | `#7E9BD0` |
 
-The app's full palette and placement rules are in `docs/UI-THEME.md`. The existing docs site keeps its own colours until its next visual update. The master SVG stays ink on transparent; exported launcher artwork uses the app palette.
+The app's full palette and placement rules are in `docs/UI-THEME.md`. The master SVG stays ink on transparent; exported launcher artwork uses the app palette.
 
 ## Safe zone
 
@@ -36,7 +35,6 @@ The artwork, including strokes and the tail, fits inside a circle of radius 28.8
 | `app/src/main/res/values/colors.xml`, `ic_launcher_background` | Accent launcher background |
 | `app/src/main/res/drawable/splash_mark.xml`, `splash_mark_animated.xml`, `animator/splash_wave_draw.xml` | Splash, wave draws on in 600 ms |
 | `app/src/main/res/drawable/ic_brand_mark.xml` | Home header, cropped to the artwork and tinted in code |
-| `docs/logo.svg`, `docs/favicon.svg` | Docs site (favicon follows dark mode) |
 
 The vector drawables use the same path data as the master. Android `pathData` accepts SVG arcs.
 

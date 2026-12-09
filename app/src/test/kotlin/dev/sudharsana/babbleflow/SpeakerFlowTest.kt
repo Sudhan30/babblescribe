@@ -219,6 +219,17 @@ class SpeakerFlowTest {
         assertTrue(CLOUD_SPEAKER_ENGINES)
     }
 
+    @Test fun `the offer and the engine read one rule for every connection kind`() {
+        val step = scribe()
+        ConnectionKind.values().forEach { kind ->
+            val con = eleven().toConnection().copy(kind = kind)
+            assertEquals("$kind", cloudSpeakerEngine(con, step, "k") != null, hasSpeakerEngine(kind))
+        }
+        assertTrue(hasSpeakerEngine(ConnectionKind.ELEVENLABS))
+        assertFalse(hasSpeakerEngine(ConnectionKind.DEEPGRAM))
+        assertTrue("a Deepgram step somebody saved stays valid", ConnectionKind.DEEPGRAM.speakers)
+    }
+
     // The screen's status words
 
     @Test fun `step status says what stops a step, in plain words`() {

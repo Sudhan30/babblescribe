@@ -26,7 +26,7 @@ class SpeechFlowTest {
     private fun flow(vararg steps:FlowStep)=SpeechFlow(2,steps.toList())
     private fun saveFlow(vararg steps:FlowStep)=SpeechFlows.save(c,flow(*steps))
 
-    @Before fun reset() {p.edit().clear().putBoolean("provider_profiles_migrated",true).commit()}
+    @Before fun reset() {awaitStartupStamp(c);p.edit().clear().putBoolean("provider_profiles_migrated",true).commit()}
 
     @Test fun `a fresh install keeps audio on the phone`() {
         assertEquals(listOf(PHONE_TARGET),targets(SpeechFlows.load(c)))

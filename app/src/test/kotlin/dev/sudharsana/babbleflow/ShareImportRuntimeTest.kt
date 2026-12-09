@@ -2,6 +2,7 @@ package dev.sudharsana.babbleflow
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -429,10 +430,14 @@ class ShareImportRuntimeTest {
     @Test fun `the phone model opens once for the whole job and closes when it ends`() {
         val job = add(ShareDestination.NO_CLOUD)
         var opens = 0
-        val wake = FakeWake()
-        val phone = PhoneSide(routeStep("This phone", FakeEngine(EngineNetwork.NONE), phone = true)) { opens++; fakeSession(wake) }
+        val wake = FakeWake(); val sessions = java.util.concurrent.CopyOnWriteArrayList<PhoneEngine.Session>()
+        val phone = PhoneSide(routeStep("This phone", FakeEngine(EngineNetwork.NONE), phone = true)) { opens++; fakeSession(wake).also { sessions += it } }
         val route = NoCloudRoute(null, phone, setOf("en"), emptyList(), gate)
         run(job.id, deps(route = route))
+        // Each session's own signal says its model is gone, however long its load took on the shared thread. The lock goes back in a handler of that signal that
+        // can run on another thread a moment later, so wait for the count as well; only then is the exact count meaningful.
+        runBlocking { withTimeout(WAIT_MILLIS) { sessions.forEach { it.recognizer.awaitReleased() } } }
+        awaitReleases(wake, 1)
         assertEquals(1, opens); assertEquals(1, wake.acquires); assertEquals("released with the model, once", 1, wake.releases)
     }
 
@@ -579,8 +584,9 @@ class ShareImportRuntimeTest {
         real.add(ShareJob("p1", ShareDestination.NO_CLOUD, "en", 2, ShareState.PAUSED_ASK, failure = ShareFailure.ROUTE_NONE))
         real.add(ShareJob("r1", ShareDestination.NO_CLOUD, "en", 3, ShareState.PAUSED_ASK))
         ShareImportRuntime.dismiss(app, "f1"); ShareImportRuntime.cancel(app, "p1"); ShareImportRuntime.dismiss(app, "r1")
-        val deadline = System.nanoTime() + 10_000_000_000L
-        while (discarded.size < 2 && System.nanoTime() < deadline) Thread.sleep(5)
+        // The job goes AFTER the discarder has returned (discardThenForget removes it only when the delete worked), so waiting for the discarder to be
+        // called is not enough: the job can still be listed, marked FAILED. Wait for the removal itself, on the job list's own change signal.
+        runBlocking { withTimeout(20_000) { real.changes.first { real.get("f1") == null && real.get("p1") == null } } }
         assertEquals(setOf("f1", "p1"), discarded.toSet())
         assertNull(real.get("f1")); assertNull(real.get("p1")); assertNotNull("Dismiss only ends a failed job", real.get("r1"))
         ShareJobs.resetForTest(); File(app.noBackupFilesDir, "share-jobs.json").delete()

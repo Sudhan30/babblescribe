@@ -3,7 +3,7 @@
 *   **Author:** Sudharsana
 *   **Status:** Approved (owner, 2026-11-25, section by section)
 *   **Date:** 2026-11-25
-*   **Brief:** `concepts_brief-share-audio.md` (owner's Desktop; seven zero context reviews, 2026-11-25)
+*   **Brief:** a brief kept outside the repo (seven zero context reviews, 2026-11-25)
 
 --------------------------------------------------------------------------------
 

@@ -272,6 +272,7 @@ class AudioImportDecoderTest {
     }
 
     @Test fun `the decoder takes no path and writes no file`() {
+        awaitStartupStamp(context) // the application's startup sweeps also add and remove files; count after they finish
         val before = context.filesDir.walkTopDown().count() + context.cacheDir.walkTopDown().count()
         run(Script(listOf(audio()), listOf(tone(16000))))
         assertEquals(before, context.filesDir.walkTopDown().count() + context.cacheDir.walkTopDown().count())

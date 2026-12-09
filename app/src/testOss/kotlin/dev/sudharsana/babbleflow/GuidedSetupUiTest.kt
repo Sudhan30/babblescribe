@@ -57,6 +57,8 @@ class GuidedSetupUiTest {
         // A download thread another test left behind would keep a model "busy" and hide an install. Wait on that condition, not on a clock.
         val until = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30)
         while (MODEL_CATALOG.any { ModelDownloader.isBusy(it) } && System.nanoTime() < until) Thread.sleep(5)
+        // The application's startup threads write bookkeeping preferences and files at any moment; let them finish before clearing, so nothing lands after.
+        awaitStartupStamp(compose.activity)
         prefs.edit().clear().commit()
         File(compose.activity.filesDir, "models").deleteRecursively()
         MODEL_CATALOG.forEach { ModelDownloader.delete(compose.activity, it) }
@@ -118,7 +120,7 @@ class GuidedSetupUiTest {
             compose.onNodeWithText("Choose a different model").performClick()
             compose.onNodeWithText("Whisper Base (multilingual)").performClick()
             compose.onNodeWithText("Download Whisper Base (multilingual)").assertIsDisplayed()
-            assertEquals(emptySet<String>(), prefs.all.keys - setOf(NoteDeletion.CUTOFF_PREF, NoteDeletion.NEWEST_PREF)) // picking changes nothing on disk
+            assertEquals(emptySet<String>(), prefs.all.keys) // picking changes nothing on disk
             compose.onNodeWithText("Download Whisper Base (multilingual)").performClick()
             // The emulated network is metered, so the question comes first and nothing starts until the confirm tap.
             if (isMetered(compose.activity)) {
@@ -152,7 +154,7 @@ class GuidedSetupUiTest {
         compose.onNodeWithText("On my phone").performClick()
         compose.onNodeWithText("Back").performClick() // model step back to the chooser
         compose.onNodeWithText("How should BabbleScribe hear you?").assertIsDisplayed()
-        assertEquals(emptySet<String>(), prefs.all.keys - setOf(NoteDeletion.CUTOFF_PREF, NoteDeletion.NEWEST_PREF))
+        assertEquals(emptySet<String>(), prefs.all.keys)
         assertTrue(FirstRun.needed(c, prefs))
 
         // With the model present, back out of the microphone step: the stored route stays the activated phone route.

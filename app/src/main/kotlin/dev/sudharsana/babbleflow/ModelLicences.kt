@@ -41,7 +41,7 @@ internal object ModelLicences {
     }
 
     fun text(c: Context, licence: LocalPolishLicence): String =
-        runCatching { c.resources.openRawResource(rawRes(licence)).bufferedReader().use { it.readText() } }.getOrDefault("Licence text unavailable.")
+        runCatching { c.resources.openRawResource(rawRes(licence)).bufferedReader().use { it.readText() } }.getOrDefault(c.getString(R.string.l10n_set_licences_unavailable))
 
     /** The catalog models whose files are on this phone, in speed order. Reads files: call it off the main thread. */
     fun downloaded(c: Context, downloader: LocalModelDownloader = LocalModelDownloader(c.filesDir, java.io.File(c.cacheDir, "litertlm"))): List<LocalPolishModel> =

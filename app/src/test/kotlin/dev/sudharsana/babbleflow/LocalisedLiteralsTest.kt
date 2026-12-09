@@ -7,7 +7,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.sudharsana.babbleflow.ui.components.FormField
-import dev.sudharsana.babbleflow.ui.components.LearnMore
+import dev.sudharsana.babbleflow.ui.components.LearnMoreSettings
 import dev.sudharsana.babbleflow.ui.components.SetupStep
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
 import org.junit.Assert.*
@@ -64,11 +64,12 @@ class LocalisedLiteralsTest {
     }
 
     @Test fun `Learn more and its state are localised`() {
-        compose.setContent { BabbleFlowTheme(false) { LearnMore("summary", "detail") } }
+        compose.setContent { BabbleFlowTheme(false) { LearnMoreSettings("detail") } }
         val node = compose.onNodeWithText(c.getString(R.string.learn_more))
         assertEquals(c.getString(R.string.state_collapsed), node.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
         node.performClick()
-        compose.onNodeWithText(c.getString(R.string.learn_show_less)).assertExists()
+        assertEquals(c.getString(R.string.state_expanded), node.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        compose.onNodeWithText("detail").assertExists()
     }
 
     @Test fun `a setup step says Done or Not done in the phone's language`() {

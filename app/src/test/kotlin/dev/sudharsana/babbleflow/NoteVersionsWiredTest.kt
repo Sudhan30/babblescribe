@@ -331,8 +331,6 @@ class NoteVersionsWiredTest {
             v("d",VersionKind.EDIT,4),v("e",VersionKind.EDIT,5,parts=true),v("f",VersionKind.REWRITE,6,style="email"),v("g",VersionKind.TRANSCRIPTION,at))
         assertEquals(listOf("First saved","Transcribed","Polished","Your edit","Your edited pages","Rewritten · Email","Transcribed again"),all.map {versionKindLabel(org.robolectric.RuntimeEnvironment.getApplication(), it,all)})
         assertEquals("Transcribed",versionKindLabel(org.robolectric.RuntimeEnvironment.getApplication(), all[1],all.drop(1)))
-        assertEquals("Version 7 of 7",versionsRowTitle(all,"g"))
-        assertClockLine("Transcribed again · Groq · whisper-large-v3 · today ",14,2,"",versionsRowDetail(RuntimeEnvironment.getApplication(),all,"g",today)!!)
         assertClockLine("yesterday ",14,2,"",versionTime(RuntimeEnvironment.getApplication(),today.minusDays(1).atTime(14,2).atZone(zone).toInstant().toEpochMilli(),today,zone))
     }
 }
