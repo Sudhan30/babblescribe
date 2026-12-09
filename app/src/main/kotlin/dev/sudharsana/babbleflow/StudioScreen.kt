@@ -481,7 +481,15 @@ internal fun showsGenericMessage(state: StudioState): Boolean =
 
 /** Read only mark that this take is private: not saved to history or stats. Icon and words, never colour alone. */
 @Composable internal fun PrivateSessionChip() {
-    StatusBadge(stringResource(R.string.studio_private_chip), Modifier.testTag("private-chip"), Icons.Rounded.Lock, BadgeTone.NEUTRAL)
+    androidx.compose.material3.Surface(
+        shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.testTag("private-chip"),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Rounded.Lock, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.studio_private_chip), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 /** The words of the route badge. Only a connection outside your own network is "Cloud". */

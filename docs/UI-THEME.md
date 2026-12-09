@@ -58,7 +58,7 @@ Keep Inter, the established type scale, 24dp page gutters, 48dp action targets a
 | Do something | `ActionChip(onClick, label, modifier, enabled)` | A chip that runs one action. |
 | Show a state | `StatusBadge(text, modifier, icon, tone)` | A read only pill with words and an optional icon. `tone` is `BadgeTone.NEUTRAL`, `ACCENT` or `PROBLEM` and only sets colours, so the words and icon always carry the meaning. It takes no tap. |
 
-A caller tags a chip or badge through `modifier` (`Modifier.testTag(...)`). Do not build a `FilterChip` or copy `filterChipBorder` on a new screen: `SharedChipsTest` fails on it. That test lists the held screens that still keep their own copy (Models, Server, Speech jobs, Personal voice). The list may only shrink as the Settings redesign moves them onto these parts.
+A caller tags a chip or badge through `modifier` (`Modifier.testTag(...)`). Do not build a `FilterChip` or copy `filterChipBorder` on a new screen: `SharedChipsTest` fails on it. That test lists the held screens that still keep their own copy (Models, Server, Speech jobs, Personal voice). The list may only shrink as the Settings redesign moves them onto these parts. The Recorder's private session chip also keeps its own look for now (a small rounded rectangle with the larger label type), so adopting `StatusBadge` there is a visible change and needs an owner decision.
 
 Dark mode uses the same roles with deep green surfaces and lighter accents. It never reuses a light pastel as a large dark background. System, Light and Dark appearance preferences continue to work. Wallpaper colours do not override the palette.
 

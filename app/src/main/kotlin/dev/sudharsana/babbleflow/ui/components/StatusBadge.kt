@@ -22,7 +22,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
 internal enum class BadgeTone { NEUTRAL, ACCENT, PROBLEM }
 
 /**
- * A small read only pill that shows a state (where a take goes, that a take is private). It never takes a tap; use [ActionChip] to do something and
+ * A small read only pill that shows a state (where a take goes). It never takes a tap; use [ActionChip] to do something and
  * [ChoiceChip] to pick. Give it words, and an [icon] when one helps: a tone is never the only signal. The icon is decorative (the text is read).
  * A caller adds a test tag or its own screen reader text through [modifier].
  */
