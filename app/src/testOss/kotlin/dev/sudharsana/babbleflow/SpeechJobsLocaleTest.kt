@@ -41,7 +41,7 @@ class SpeechJobsLocaleTest {
         compose.waitUntilIdling { compose.onAllNodesWithText("hola").fetchSemanticsNodes().size == 4 }
         compose.onNodeWithText("Sintética · es · en cola").assertExists()
         compose.onNodeWithText("Sintética · es · completada").assertExists()
-        compose.onNodeWithText("Sintética · es · desconocido").assertExists()
+        compose.onNodeWithText("Sintética · es · desconocida").assertExists()
         compose.onNodeWithText("Sintética · es · pendiente").assertExists()
         for (english in listOf("queued", "complete", "surprise", "pending", "unknown")) compose.onAllNodesWithText(english, substring = true).assertCountEquals(0)
     }

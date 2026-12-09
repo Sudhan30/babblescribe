@@ -106,7 +106,6 @@ internal object DictationBreakdown {
     // Every word this sheet shows follows the phone's language: titles, summary, step lines, reason words and cost lines. The stored reason and failure codes stay as they are; only the words shown change. The note page trace has its own wording in HistoryScreen.kt.
     private fun skipLabel(c: Context, reason: String?): String = when (reason) {
         "setup_phone" -> c.getString(R.string.l10n_st_bd_skip_setup_phone)
-        "model_language" -> c.getString(R.string.l10n_st_bd_skip_model_language)
         else -> dev.sudharsana.babbleflow.skipLabel(c, reason)
     }
 

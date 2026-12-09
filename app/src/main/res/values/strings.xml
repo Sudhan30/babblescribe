@@ -826,7 +826,6 @@
     <string name="secret_show">Show</string>
     <string name="secret_hide">Hide</string>
     <string name="learn_more">Learn more</string>
-    <string name="learn_show_less">Show less</string>
     <string name="state_expanded">Expanded</string>
     <string name="state_collapsed">Collapsed</string>
     <string name="step_state_done">Done</string>
@@ -1517,7 +1516,6 @@
     <string name="notes_filter_show_all">Show all notes</string>
     <string name="history_error_safe">%1$s Your saved files are safe. Check the phone\'s storage and reopen BabbleScribe.</string>
     <string name="history_empty_body">Record a thought or use the floating mic. Your notes appear here.</string>
-    <string name="history_empty_action">Record something</string>
     <string name="versions_done">Done</string>
     <string name="versions_in_use">in use</string>
     <string name="versions_no_recognition">No recognition text was kept.</string>
@@ -2046,7 +2044,6 @@
     <string name="l10n_st_bd_trouble_took_over">%1$s %2$s, %3$s took over</string>
     <string name="l10n_st_bd_trouble_alone">%1$s %2$s, no other step could take over</string>
     <string name="l10n_st_bd_skip_setup_phone">no model ready, check Models</string>
-    <string name="l10n_st_bd_skip_model_language">Model does not cover this language</string>
     <string name="l10n_st_bd_fail_no_language_model">No speech model for this language</string>
     <string name="l10n_st_bd_polish_skip_run">left out for the rest of this run after trouble</string>
     <string name="l10n_st_bd_polish_skip_cooling">cooling down after being busy</string>
