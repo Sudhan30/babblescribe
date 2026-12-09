@@ -1565,7 +1565,7 @@
     <string name="tdy_long_custom">Nota larga · tu estilo se aplicó a cada parte por separado</string>
     <string name="tdy_partial_polished">%1$d de %2$d pulidas · %3$d se conservan como se dijeron</string>
     <string name="tdy_partial_polished_split">%1$d de %2$d pulidas · %3$d se conservan como se dijeron · tu estilo se aplicó a cada parte por separado</string>
-    <string name="preset_note_openrouter">Usa una clave de OpenRouter. Cada paso elige su propio modelo; la lista de modelos se filtra según la tarea. Los precios varían mucho; Whisper Large V3 Turbo es el más barato para voz.</string>
+    <string name="preset_note_openrouter">Usa una clave de OpenRouter. Cada paso elige su propio modelo; la lista de modelos se filtra según la tarea. Los precios varían mucho.</string>
     <string name="preset_note_groq">Voz y texto muy rápidos. Usa una clave de API de Groq.</string>
     <string name="preset_note_openai">Usa una clave de API de OpenAI. whisper-1 y los modelos de transcripción gpt-4o siguen funcionando hasta que OpenAI los cierre el 2027-02-26; escribe uno de ellos en el campo ID del modelo para seguir usándolo.</string>
     <string name="preset_note_elevenlabs">Usa una clave de API de ElevenLabs con acceso a voz a texto. El plan gratuito incluye unos 30 minutos al mes. Las palabras del diccionario no se envían, porque ElevenLabs cobra un 20%% más por ellas.</string>
