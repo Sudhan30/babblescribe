@@ -43,36 +43,6 @@
    "reason": "A line limit cuts this text at the owner font scale 1.15. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
   },
   {
-   "route": "licences",
-   "kind": "cutoff",
-   "text": "Apache License #, speaker labels",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
-  },
-  {
-   "route": "licences",
-   "kind": "cutoff",
-   "text": "MIT License, speaker labels",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
-  },
-  {
-   "route": "licences",
-   "kind": "cutoff",
-   "text": "OpenMDW License #, speech model",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
-  },
-  {
-   "route": "licences",
-   "kind": "cutoff",
-   "text": "SIL Open Font License #",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
-  },
-  {
-   "route": "licences",
-   "kind": "cutoff",
-   "text": "Upstream projects, fonts and speech models",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
-  },
-  {
    "route": "models",
    "kind": "cutoff",
    "text": "Start here · ~# MB · # languages",

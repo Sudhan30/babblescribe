@@ -52,6 +52,7 @@ class LicencesScreenTest {
             "Inter font licence" to "SIL Open Font License 1.1",
             "sherpa-onnx licence" to "Apache License 2.0",
             "ONNX Runtime licence" to "MIT License",
+            "LiteRT LM third party notices" to "Open source code inside the library",
             "pyannote segmentation licence" to "MIT License, speaker labels",
             "Nemotron licence" to "OpenMDW License 1.1, speech model",
             "3D-Speaker CAM++ licence" to "Apache License 2.0, speaker labels",

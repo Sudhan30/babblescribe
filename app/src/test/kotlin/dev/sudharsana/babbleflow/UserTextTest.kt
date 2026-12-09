@@ -34,6 +34,17 @@ class UserTextTest {
         assertEquals("A provider said no", userText(c, "A provider said no"))
     }
 
+    /** Every reason a TitleButtonRoute.Unavailable carries: the three it owns, the paused one it borrows, and the private session one it borrows from UserText. */
+    private val titleReasons = listOf(TitleButtonRoute.NOTHING_CHOSEN, TitleButtonRoute.CLOUD_OFF, TitleButtonRoute.PHONE_ONLY, PhoneOnly.TITLE_PAUSED, UserText.CLOUD_OFF_PRIVATE)
+
+    @Test fun `in English every Suggest title reason reads as it always did`() {
+        titleReasons.forEach { assertEquals(it, userText(c, it)) }
+    }
+
+    @Test @Config(qualifiers = "ja") fun `in Japanese every Suggest title reason is in the phone's language`() {
+        titleReasons.forEach { reason -> assertTrue("still English: $reason", userText(c, reason).any { it.code > 0x2FF }) }
+    }
+
     @Test fun `in English the studio, step and polishing messages read as they always did`() {
         listOf(
             StudioController.PRIVATE_RECOVER_MESSAGE, StudioController.RERUN_KEEP_MESSAGE, StudioController.RERUN_SAVED_MESSAGE,
