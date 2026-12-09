@@ -218,7 +218,11 @@ internal object TranscribeAgainPlan {
     val sendArmed = rememberArmedAfterTap(!addingApi && modelFor == null && picking.isEmpty())
     // Adding a connection ends in the connection editor (a full screen of its own). The sheet steps aside for it and comes back with every choice kept.
     if (addingApi) {
-        AddSpeechStep(c, onPicked = { connection -> revision++; addingApi = false; modelFor = true to connection }, onClose = { addingApi = false })
+        AddSpeechStep(c, onPicked = { connection ->
+        // Adding a speech API is only reachable from Choose a model. useCurrent is not saved, so after Android closed the app it is back on its default (true):
+        // set it here, or the model the person is about to pick would be ignored and Run would send the saved flow.
+        useCurrent = false; revision++; addingApi = false; modelFor = true to connection
+    }, onClose = { addingApi = false })
         return
     }
     val step = modelFor?.let { (isSpeech, connection) ->

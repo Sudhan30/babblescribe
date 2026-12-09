@@ -46,7 +46,7 @@ import java.util.UUID
 import javax.crypto.KeyGenerator
 
 /**
- * How many touches each of the eight common tasks takes, counted from the screen the task starts on (design finished look, G2). A later change to the
+ * How many touches each of the common tasks (nine rows: 4b is a variant of task 4) takes, counted from the screen the task starts on (design finished look, G2). A later change to the
  * look must not add a tap to any of them: the count here is a ceiling, and a PR that raises one needs the owner's approval, written next to the number.
  *
  * What counts: every tap on a control, from the starting screen to the tap that does the task, scrolling not counted (a scroll is not a decision) and typing
@@ -59,7 +59,7 @@ import javax.crypto.KeyGenerator
  * | 2 Turn polishing on | Settings | 2 |
  * | 3 Change the polishing style | Settings | 3 |
  * | 4 Transcribe a note again | Notes | 3 (the sheet opens on Use current setup; was 6 when it opened on Choose a model and the task picked another model) |
- * | 4b Transcribe a note again with another model | Notes | 7 (one more than the old 6: the Choose a model tab; owner decision recorded in the PR that made the sheet open on Use current setup) |
+ * | 4b Transcribe a note again with another model | Notes | 7 (one more than the old 6: the Choose a model tab; owner approval pending in PR 69, do not merge without it) |
  * | 5 Pin a note | the open note | 1 |
  * | 6 Delete a note | the open note | 3 (2 to reach the confirmation; was 2 and 1, approved in the finished look design, PR 8) |
  * | 7 Copy a note | the open note | 1 |

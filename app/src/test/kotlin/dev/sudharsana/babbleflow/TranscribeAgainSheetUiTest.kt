@@ -55,14 +55,28 @@ class TranscribeAgainSheetUiTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
         compose.onNodeWithText("Add speech connection").assertExists()
+        // Finish the add flow after the restore: the picked model must be the one that runs, not the saved flow (useCurrent is not saved).
+        compose.onNodeWithText("Groq").performClick()
+        compose.waitForIdle()
+        settle()
+        compose.onNodeWithText("Use this model").performClick()
+        settle()
+        compose.onNodeWithTag("rerun-speech").assertExists()
+        compose.onNodeWithText("Send to Groq").assertExists().performClick()
+        assertEquals("groq",ran!!.speech?.target)
     }
     @Test fun `a new sheet opens on the current setup, says what will run, and runs it after the arm delay`() {
+        // Hold the composition clock so the arm delay cannot pass while the first assertions run.
+        compose.mainClock.autoAdvance=false
         show()
         compose.onNodeWithTag("rerun-mode").assertExists()
         compose.onNodeWithText("Uses your saved speech settings for this run.").assertExists()
         compose.onNodeWithTag("rerun-speech").assertDoesNotExist()
         compose.onNodeWithTag("rerun-line").assertTextEquals(TranscribeAgainPlan.goesToServer(app))
+        // The page can now send after one tap, so the arm delay is the only thing between a double tap on the note's button and this one.
+        compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction()).assertIsNotEnabled()
         settle()
+        compose.mainClock.autoAdvance=true
         compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction()).assertIsEnabled().performClick()
         assertNull(ran!!.speech); assertEquals(PolishChoice.AsNow, ran!!.polish); assertNull(ran!!.consentAt)
         assertEquals("the saved flow is not changed",listOf("nas"),SpeechFlows.load(app).steps.map {it.target})
