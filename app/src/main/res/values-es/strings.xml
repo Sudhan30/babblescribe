@@ -1075,7 +1075,6 @@
     <string name="polishscr_add_connection_title">Añadir conexión de pulido</string>
     <string name="polishscr_join_title">%1$s se une a tu flujo de pulido como paso %2$d</string>
     <!-- Insights page (finished look PR 11) -->
-    <string name="insx_headline">Mira cómo\ntu voz suma.</string>
     <string name="insx_share_recap">Compartir resumen semanal</string>
     <string name="insx_error_history">Tu historial no se ha borrado. Vuelve a abrir BabbleScribe para intentar leerlo de nuevo.</string>
     <string name="insx_number_range">Elige un número del 1 al %1$s.</string>
@@ -1101,6 +1100,7 @@
     <string name="insx_collapsed">Contraído</string>
     <string name="insx_filters_count">Filtros (%1$d)</string>
     <string name="insx_filters">Filtros</string>
+    <string name="insx_more_details">Más detalles</string>
     <string name="insx_filter_source">Origen</string>
     <string name="insx_filter_language">Pista de idioma</string>
     <string name="insx_filter_setup">Configuración de voz</string>
@@ -1191,8 +1191,8 @@
     <string name="tt_fmt_actions_hint">Tareas concretas, con responsables y fechas solo cuando se mencionan.</string>
     <string name="tt_fmt_concise">Conciso</string>
     <string name="tt_fmt_concise_hint">Los mismos puntos con menos palabras.</string>
-    <string name="tt_fmt_polished_in">Pulida en otro idioma</string>
-    <string name="tt_fmt_polished_in_hint">La misma nota, escrita en un idioma que elijas.</string>
+    <string name="tt_fmt_polished_in">Pulida, escrita en el idioma que elijas</string>
+    <string name="tt_fmt_polished_in_hint">Pulido, con el resultado escrito en el idioma que elijas.</string>
     <string name="tt_section">Da forma a tus ideas</string>
     <string name="tt_intro">Convierte un dictado en bruto en un borrador claro.</string>
     <string name="tt_format">Formato</string>
@@ -1519,7 +1519,7 @@
     <string name="versions_no_recognition">No se guardó ningún texto de reconocimiento.</string>
     <string name="versions_hide_recognition">Ocultar reconocimiento</string>
     <string name="versions_show_recognition">Mostrar reconocimiento</string>
-    <string name="polish_add_language">Pulir en otro idioma</string>
+    <string name="polish_add_language">Pulir, escribiendo en el idioma que elijas</string>
     <string name="polish_again">Pulir de nuevo</string>
     <string name="polish_switch_title">¿Cambiar de versión?</string>
     <string name="polish_switch_body">Tienes cambios sin guardar. Al cambiar, el texto del editor se reemplaza por esta versión.</string>
@@ -1528,7 +1528,7 @@
     <string name="polish_offer_checking">Comprobando adónde irá esto.</string>
     <string name="polish_offer_server">Usa tu servidor vinculado.</string>
     <string name="polish_offer_connection">Usa tu conexión de escritura: %1$s</string>
-    <string name="polish_offer_run">Pulir en %1$s</string>
+    <string name="polish_offer_run">Pulir, escribiendo en %1$s</string>
     <string name="rerun_model_size">~%1$d MB</string>
     <string name="rerun_intro">Vuelve a procesar la grabación guardada. Tu texto actual se conserva en Versiones.</string>
     <string name="rerun_fillers_row">Solo quitar muletillas · en este teléfono</string>
@@ -1884,11 +1884,9 @@
     <string name="l10n_su_p_style">Estilo</string>
     <string name="l10n_su_p_recommended_paren">\u0020(recomendado)</string>
     <string name="l10n_su_p_style_off">Desactivado</string>
-    <string name="l10n_su_p_style_light">Ligero</string>
     <string name="l10n_su_p_style_light_d">muletillas, puntuación, mayúsculas</string>
-    <string name="l10n_su_p_style_polished">Pulido</string>
     <string name="l10n_su_p_style_polished_d">también corrige la gramática y suaviza las frases</string>
-    <string name="l10n_su_p_phone_light">En este teléfono, %1$s pule como Ligero.</string>
+    <string name="l10n_su_p_phone_light">En este teléfono, %1$s usa Pulido ligero.</string>
     <string name="l10n_su_p_polish_phone">Pulir en este teléfono</string>
     <string name="l10n_su_p_writing_tools">Herramientas de escritura</string>
     <string name="l10n_su_p_keep_going">Puedes seguir. La descarga continúa en segundo plano.</string>
@@ -2022,7 +2020,7 @@
     <string name="l10n_st_bd_stop_polished">De Detener al texto pulido</string>
     <string name="l10n_st_bd_not_known">No se conoce</string>
     <string name="l10n_st_bd_no_link">Este dictado se guardó antes de vincularle sus llamadas, así que no se conoce el costo. Los pasos de arriba vienen de su registro guardado.</string>
-    <string name="l10n_st_bd_no_rows">No hay registro de llamadas guardado para este dictado. Los detalles se conservan 90 días y Borrar el historial los elimina.</string>
+    <string name="l10n_st_bd_no_rows">No hay registro de llamadas guardado para este dictado. Los detalles se conservan 90 días y «%1$s» o «%2$s» los eliminan.</string>
     <string name="l10n_st_bd_time_both">%1$s (voz %2$s, pulido %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (voz %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (pulido %2$s)</string>
@@ -2281,10 +2279,6 @@
     <string name="l10n_fin_c_speed_balanced">Equilibrado</string>
     <string name="l10n_fin_c_speed_slow">Lento</string>
     <string name="l10n_fin_c_speed_slowest">Más lento</string>
-    <string name="l10n_fin_c_pstyle_fillers">Solo muletillas</string>
-    <string name="l10n_fin_c_pstyle_light">Ligero</string>
-    <string name="l10n_fin_c_pstyle_polished">Pulido</string>
-    <string name="l10n_fin_c_pstyle_custom">Personalizado</string>
     <string name="l10n_fin_c_style_fillers">Quitar solo las muletillas</string>
     <string name="l10n_fin_c_style_light">Pulido ligero</string>
     <string name="l10n_fin_c_style_custom">Personalizado</string>
@@ -2560,10 +2554,10 @@
     <string name="pair_setup_no_language">Ningún idioma coincide con tu búsqueda.</string>
     <string name="l10n_su_g_skip_for_now">Omitir por ahora</string>
     <string name="polish_tab_original">Original</string>
-    <string name="polish_tab_description">Pulido en %1$s</string>
+    <string name="polish_tab_description">Pulido, escrito en %1$s</string>
     <string name="polish_tab_route_line">Pestañas de idioma: %1$s</string>
-    <string name="polish_result_line">Pulido en %1$s.</string>
-    <string name="polish_result_line_by">Pulido en %1$s por %2$s.</string>
+    <string name="polish_result_line">Pulido, escrito en %1$s.</string>
+    <string name="polish_result_line_by">Pulido, escrito en %1$s por %2$s.</string>
     <string name="tdy_cloud_off_notice">No pulido · el pulido en la nube está desactivado aquí · se conservan tus palabras originales</string>
     <string name="tdy_polish_paused_notice">El pulido está en pausa mientras Solo en este teléfono está activado</string>
     <string name="studio_orb_needs_mic">Necesita el micrófono</string>

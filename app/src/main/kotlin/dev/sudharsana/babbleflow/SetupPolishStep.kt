@@ -40,8 +40,8 @@ import java.io.File
 /** The three styles of the setup step. Off switches the polishing flow off; the other two are the styles stored under [PolishStyles.PREF_STYLE]. */
 internal enum class SetupStyle(val label: String, val detail: String, val styleId: String?, val labelRes: Int, val detailRes: Int?) {
     OFF("Off", "", null, R.string.l10n_su_p_style_off, null),
-    LIGHT("Light", "fillers, punctuation, capitals", PolishStyles.LIGHT, R.string.l10n_su_p_style_light, R.string.l10n_su_p_style_light_d),
-    POLISHED("Polished", "also fixes grammar and smooths sentences", PolishStyles.POLISHED, R.string.l10n_su_p_style_polished, R.string.l10n_su_p_style_polished_d),
+    LIGHT("Light", "fillers, punctuation, capitals", PolishStyles.LIGHT, R.string.l10n_fin_c_style_light, R.string.l10n_su_p_style_light_d),
+    POLISHED("Polished", "also fixes grammar and smooths sentences", PolishStyles.POLISHED, R.string.l10n_fin_c_style_polished, R.string.l10n_su_p_style_polished_d),
 }
 
 /** What the download of the chosen phone model looks like on the step. */

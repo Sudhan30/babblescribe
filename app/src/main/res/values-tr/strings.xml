@@ -1075,7 +1075,6 @@
     <string name="polishscr_add_connection_title">Düzenleme bağlantısı ekle</string>
     <string name="polishscr_join_title">%1$s düzenleme akışınıza %2$d. adım olarak katılıyor</string>
     <!-- Insights page (finished look PR 11) -->
-    <string name="insx_headline">Sesinizin\nbirikişini görün.</string>
     <string name="insx_share_recap">Haftalık özeti paylaş</string>
     <string name="insx_error_history">Geçmişiniz silinmedi. Yeniden okumayı denemek için BabbleScribe\'ı tekrar açın.</string>
     <string name="insx_number_range">1 ile %1$s arasında bir sayı seçin.</string>
@@ -1101,6 +1100,7 @@
     <string name="insx_collapsed">Daraltıldı</string>
     <string name="insx_filters_count">Filtreler (%1$d)</string>
     <string name="insx_filters">Filtreler</string>
+    <string name="insx_more_details">Daha fazla ayrıntı</string>
     <string name="insx_filter_source">Kaynak</string>
     <string name="insx_filter_language">Dil ipucu</string>
     <string name="insx_filter_setup">Konuşma kurulumu</string>
@@ -1191,8 +1191,8 @@
     <string name="tt_fmt_actions_hint">Somut görevler; sorumlular ve tarihler yalnızca belirtildiyse yer alır.</string>
     <string name="tt_fmt_concise">Kısa</string>
     <string name="tt_fmt_concise_hint">Aynı noktalar daha az sözcükle.</string>
-    <string name="tt_fmt_polished_in">Başka bir dilde düzenlenmiş</string>
-    <string name="tt_fmt_polished_in_hint">Aynı not, seçtiğiniz bir dilde yazılmış.</string>
+    <string name="tt_fmt_polished_in">Düzenlenmiş, seçtiğiniz dilde yazılmış</string>
+    <string name="tt_fmt_polished_in_hint">Düzenleme, sonuç seçtiğiniz dilde yazılır.</string>
     <string name="tt_section">Düşüncelerinize şekil verin</string>
     <string name="tt_intro">Ham dikteyi net bir taslağa dönüştürün.</string>
     <string name="tt_format">Biçim</string>
@@ -1519,7 +1519,7 @@
     <string name="versions_no_recognition">Tanınan metin saklanmadı.</string>
     <string name="versions_hide_recognition">Tanımayı gizle</string>
     <string name="versions_show_recognition">Tanımayı göster</string>
-    <string name="polish_add_language">Başka bir dilde düzenle</string>
+    <string name="polish_add_language">Düzenle, seçtiğiniz dilde yazarak</string>
     <string name="polish_again">Yeniden düzenle</string>
     <string name="polish_switch_title">Sürüm değiştirilsin mi?</string>
     <string name="polish_switch_body">Kaydedilmemiş değişiklikleriniz var. Geçiş yapmak, düzenleyicideki metni bu sürümle değiştirir.</string>
@@ -1528,7 +1528,7 @@
     <string name="polish_offer_checking">Bunun nereye gideceği kontrol ediliyor.</string>
     <string name="polish_offer_server">Eşleştirdiğiniz sunucuyu kullanır.</string>
     <string name="polish_offer_connection">Yazma bağlantınızı kullanır: %1$s</string>
-    <string name="polish_offer_run">%1$s dilinde düzenle</string>
+    <string name="polish_offer_run">Düzenle, %1$s dilinde yazarak</string>
     <string name="rerun_model_size">~%1$d MB</string>
     <string name="rerun_intro">Kayıtlı kaydı yeniden işler. Mevcut metniniz Sürümler altında kalır.</string>
     <string name="rerun_fillers_row">Yalnızca dolgu sözcüklerini kaldır · bu telefonda</string>
@@ -1884,11 +1884,9 @@
     <string name="l10n_su_p_style">Stil</string>
     <string name="l10n_su_p_recommended_paren">\u0020(önerilir)</string>
     <string name="l10n_su_p_style_off">Kapalı</string>
-    <string name="l10n_su_p_style_light">Hafif</string>
     <string name="l10n_su_p_style_light_d">dolgu sözcükleri, noktalama, büyük harfler</string>
-    <string name="l10n_su_p_style_polished">Cilalı</string>
     <string name="l10n_su_p_style_polished_d">ayrıca dilbilgisini düzeltir ve cümleleri akıcılaştırır</string>
-    <string name="l10n_su_p_phone_light">Bu telefonda %1$s, Hafif olarak düzeltir.</string>
+    <string name="l10n_su_p_phone_light">Bu telefonda %1$s, Hafif cilalama kullanır.</string>
     <string name="l10n_su_p_polish_phone">Bu telefonda düzelt</string>
     <string name="l10n_su_p_writing_tools">Yazma araçları</string>
     <string name="l10n_su_p_keep_going">Devam edebilirsiniz. İndirme arka planda sürer.</string>
@@ -2022,7 +2020,7 @@
     <string name="l10n_st_bd_stop_polished">Durdur\'dan düzenlenmiş metne</string>
     <string name="l10n_st_bd_not_known">Bilinmiyor</string>
     <string name="l10n_st_bd_no_link">Bu dikte, çağrıları kendisine bağlanmadan önce kaydedildi; bu yüzden maliyet bilinmiyor. Yukarıdaki adımlar, dikteyle birlikte saklanan izden geliyor.</string>
-    <string name="l10n_st_bd_no_rows">Bu dikte için saklanan bir çağrı kaydı yok. Çağrı ayrıntıları 90 gün saklanır ve Geçmişi temizle bunları siler.</string>
+    <string name="l10n_st_bd_no_rows">Bu dikte için saklanan bir çağrı kaydı yok. Çağrı ayrıntıları 90 gün saklanır ve «%1$s» veya «%2$s» bunları siler.</string>
     <string name="l10n_st_bd_time_both">%1$s (konuşma %2$s, metni düzenleme %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (konuşma %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (metni düzenleme %2$s)</string>
@@ -2281,10 +2279,6 @@
     <string name="l10n_fin_c_speed_balanced">Dengeli</string>
     <string name="l10n_fin_c_speed_slow">Yavaş</string>
     <string name="l10n_fin_c_speed_slowest">En yavaş</string>
-    <string name="l10n_fin_c_pstyle_fillers">Yalnızca dolgu sözcükleri</string>
-    <string name="l10n_fin_c_pstyle_light">Hafif</string>
-    <string name="l10n_fin_c_pstyle_polished">Cilalı</string>
-    <string name="l10n_fin_c_pstyle_custom">Özel</string>
     <string name="l10n_fin_c_style_fillers">Yalnızca dolgu sözcüklerini kaldır</string>
     <string name="l10n_fin_c_style_light">Hafif cilalama</string>
     <string name="l10n_fin_c_style_custom">Özel</string>
@@ -2560,10 +2554,10 @@
     <string name="pair_setup_no_language">Aramanızla eşleşen dil yok.</string>
     <string name="l10n_su_g_skip_for_now">Şimdilik atla</string>
     <string name="polish_tab_original">Özgün</string>
-    <string name="polish_tab_description">%1$s dilinde düzenlendi</string>
+    <string name="polish_tab_description">Düzenlendi, %1$s dilinde yazıldı</string>
     <string name="polish_tab_route_line">Dil sekmeleri: %1$s</string>
-    <string name="polish_result_line">%1$s dilinde düzenlendi.</string>
-    <string name="polish_result_line_by">%1$s dilinde %2$s ile düzenlendi.</string>
+    <string name="polish_result_line">Düzenlendi, %1$s dilinde yazıldı.</string>
+    <string name="polish_result_line_by">Düzenlendi, %1$s dilinde yazıldı, %2$s ile.</string>
     <string name="tdy_cloud_off_notice">Düzenlenmedi · bulutta düzenleme burada kapalı · özgün sözcükler korundu</string>
     <string name="tdy_polish_paused_notice">Yalnızca bu telefonda açıkken metin düzenleme duraklatıldı</string>
     <string name="studio_orb_needs_mic">Mikrofon gerekli</string>

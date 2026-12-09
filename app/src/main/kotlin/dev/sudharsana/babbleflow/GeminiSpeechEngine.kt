@@ -299,6 +299,14 @@ class GeminiSpeechEngine(
             return canGenerate && id.startsWith("gemini-") && validModel(id) && EXCLUDED.none { it in id }
         }
 
+        /** True for a model of the list that writes text: `generateContent` (or no method list), without text to speech, image, live, embedding and the other kinds in [EXCLUDED]. Gemma models stay. */
+        internal fun textModel(item: JSONObject): Boolean {
+            val id = item.optString("name").removePrefix("models/")
+            val methods = item.optJSONArray("supportedGenerationMethods")
+            val canGenerate = methods == null || (0 until methods.length()).any { methods.optString(it) == "generateContent" }
+            return canGenerate && EXCLUDED.none { it in id }
+        }
+
         /** Error kinds. A 429 with a daily quota is out of quota; any other is a rate limit that carries Google's own wait. Never echoes a body. */
         fun classify(status: Int, headers: Headers, bodySnippet: String, nowMs: Long = System.currentTimeMillis()): Failed {
             val (base, headerWait) = ProviderFailures.kind(status, headers, bodySnippet, nowMs)

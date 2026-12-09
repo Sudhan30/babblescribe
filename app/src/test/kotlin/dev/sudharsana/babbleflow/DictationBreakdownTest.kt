@@ -200,7 +200,7 @@ class DictationBreakdownTest {
         assertEquals(listOf("Not recorded", "Not recorded", "Not known"), x.summary.map { it.value })
         assertEquals(listOf(c.getString(R.string.insx_fig_not_recorded), c.getString(R.string.insx_fig_not_recorded), c.getString(R.string.l10n_st_bd_not_known)), x.summary.map { it.value })
         assertEquals(c.getString(R.string.l10n_st_bd_no_link), x.costNote)
-        assertEquals(c.getString(R.string.l10n_st_bd_no_rows), build(entry(), emptyList()).costNote)
+        assertEquals(c.getString(R.string.l10n_st_bd_no_rows, c.getString(R.string.notes_delete_all), c.getString(R.string.l10n_set_usage_clear_button)), build(entry(), emptyList()).costNote)
         assertNull(build(entry(), listOf(call())).costNote)
     }
 

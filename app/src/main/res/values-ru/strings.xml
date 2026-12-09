@@ -1075,7 +1075,6 @@
     <string name="polishscr_add_connection_title">Добавить подключение для улучшения текста</string>
     <string name="polishscr_join_title">%1$s присоединяется к вашему потоку улучшения как шаг %2$d</string>
     <!-- Insights page (finished look PR 11) -->
-    <string name="insx_headline">Смотрите, как\nрастёт ваш голос.</string>
     <string name="insx_share_recap">Поделиться итогами недели</string>
     <string name="insx_error_history">Ваша история не удалена. Откройте BabbleScribe снова, чтобы попробовать прочитать её ещё раз.</string>
     <string name="insx_number_range">Выберите число от 1 до %1$s.</string>
@@ -1101,6 +1100,7 @@
     <string name="insx_collapsed">Свёрнуто</string>
     <string name="insx_filters_count">Фильтры (%1$d)</string>
     <string name="insx_filters">Фильтры</string>
+    <string name="insx_more_details">Подробнее</string>
     <string name="insx_filter_source">Источник</string>
     <string name="insx_filter_language">Подсказка языка</string>
     <string name="insx_filter_setup">Настройка речи</string>
@@ -1191,8 +1191,8 @@
     <string name="tt_fmt_actions_hint">Конкретные задачи; исполнители и сроки указываются, только если они прозвучали.</string>
     <string name="tt_fmt_concise">Кратко</string>
     <string name="tt_fmt_concise_hint">Те же мысли меньшим числом слов.</string>
-    <string name="tt_fmt_polished_in">Улучшено на другом языке</string>
-    <string name="tt_fmt_polished_in_hint">Та же заметка, написанная на выбранном вами языке.</string>
+    <string name="tt_fmt_polished_in">Улучшено, написано на выбранном вами языке</string>
+    <string name="tt_fmt_polished_in_hint">Улучшение текста, результат написан на выбранном вами языке.</string>
     <string name="tt_section">Придайте мыслям форму</string>
     <string name="tt_intro">Превратите сырую диктовку в чёткий черновик.</string>
     <string name="tt_format">Формат</string>
@@ -1519,7 +1519,7 @@
     <string name="versions_no_recognition">Текст распознавания не сохранён.</string>
     <string name="versions_hide_recognition">Скрыть распознавание</string>
     <string name="versions_show_recognition">Показать распознавание</string>
-    <string name="polish_add_language">Улучшить текст на другом языке</string>
+    <string name="polish_add_language">Улучшить текст, написав на выбранном языке</string>
     <string name="polish_again">Улучшить ещё раз</string>
     <string name="polish_switch_title">Переключить версию?</string>
     <string name="polish_switch_body">У вас есть несохранённые изменения. При переключении текст в редакторе будет заменён этой версией.</string>
@@ -1528,7 +1528,7 @@
     <string name="polish_offer_checking">Проверяем, куда это отправится.</string>
     <string name="polish_offer_server">Использует ваш связанный сервер.</string>
     <string name="polish_offer_connection">Использует ваше подключение для текста: %1$s</string>
-    <string name="polish_offer_run">Улучшить текст: %1$s</string>
+    <string name="polish_offer_run">Улучшить текст, написав на языке: %1$s</string>
     <string name="rerun_model_size">~%1$d МБ</string>
     <string name="rerun_intro">Заново обрабатывает сохранённую запись. Текущий текст останется в разделе «Версии».</string>
     <string name="rerun_fillers_row">Только убрать слова-паразиты · на этом телефоне</string>
@@ -1884,11 +1884,9 @@
     <string name="l10n_su_p_style">Стиль</string>
     <string name="l10n_su_p_recommended_paren">\u0020(рекомендуется)</string>
     <string name="l10n_su_p_style_off">Выкл.</string>
-    <string name="l10n_su_p_style_light">Лёгкий</string>
     <string name="l10n_su_p_style_light_d">слова-паразиты, пунктуация, заглавные буквы</string>
-    <string name="l10n_su_p_style_polished">Отточенный</string>
     <string name="l10n_su_p_style_polished_d">также исправляет грамматику и сглаживает предложения</string>
-    <string name="l10n_su_p_phone_light">На этом телефоне %1$s правит в режиме «Лёгкий».</string>
+    <string name="l10n_su_p_phone_light">На этом телефоне %1$s использует стиль «Лёгкая обработка».</string>
     <string name="l10n_su_p_polish_phone">Правка на этом телефоне</string>
     <string name="l10n_su_p_writing_tools">Инструменты письма</string>
     <string name="l10n_su_p_keep_going">Можно продолжать. Загрузка идёт в фоне.</string>
@@ -2022,7 +2020,7 @@
     <string name="l10n_st_bd_stop_polished">От «Стоп» до улучшенного текста</string>
     <string name="l10n_st_bd_not_known">Неизвестно</string>
     <string name="l10n_st_bd_no_link">Эта диктовка была сохранена до того, как с ней связали вызовы, поэтому стоимость неизвестна. Шаги выше взяты из её сохранённого журнала обработки.</string>
-    <string name="l10n_st_bd_no_rows">Для этой диктовки нет сохранённой записи вызовов. Сведения о вызовах хранятся 90 дней, а Очистить историю их удаляет.</string>
+    <string name="l10n_st_bd_no_rows">Для этой диктовки нет сохранённой записи вызовов. Сведения о вызовах хранятся 90 дней, а «%1$s» или «%2$s» удаляет их.</string>
     <string name="l10n_st_bd_time_both">%1$s (речь %2$s, улучшение текста %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (речь %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (улучшение текста %2$s)</string>
@@ -2281,10 +2279,6 @@
     <string name="l10n_fin_c_speed_balanced">Сбалансированная</string>
     <string name="l10n_fin_c_speed_slow">Медленная</string>
     <string name="l10n_fin_c_speed_slowest">Самая медленная</string>
-    <string name="l10n_fin_c_pstyle_fillers">Только слова-паразиты</string>
-    <string name="l10n_fin_c_pstyle_light">Лёгкая</string>
-    <string name="l10n_fin_c_pstyle_polished">Отшлифованная</string>
-    <string name="l10n_fin_c_pstyle_custom">Своя</string>
     <string name="l10n_fin_c_style_fillers">Убрать только слова-паразиты</string>
     <string name="l10n_fin_c_style_light">Лёгкая обработка</string>
     <string name="l10n_fin_c_style_custom">Своя</string>
@@ -2560,10 +2554,10 @@
     <string name="pair_setup_no_language">Нет языков, подходящих под поиск.</string>
     <string name="l10n_su_g_skip_for_now">Пропустить пока</string>
     <string name="polish_tab_original">Оригинал</string>
-    <string name="polish_tab_description">Улучшено на языке: %1$s</string>
+    <string name="polish_tab_description">Улучшено, написано на языке: %1$s</string>
     <string name="polish_tab_route_line">Вкладки языков: %1$s</string>
-    <string name="polish_result_line">Улучшено на языке: %1$s.</string>
-    <string name="polish_result_line_by">Улучшено на языке: %1$s. Выполнил: %2$s.</string>
+    <string name="polish_result_line">Улучшено, написано на языке: %1$s.</string>
+    <string name="polish_result_line_by">Улучшено, написано на языке: %1$s. Выполнил: %2$s.</string>
     <string name="tdy_cloud_off_notice">Не улучшено · улучшение текста в облаке здесь отключено · исходный текст сохранён</string>
     <string name="tdy_polish_paused_notice">Улучшение текста приостановлено, пока включено «Только на этом телефоне»</string>
     <string name="studio_orb_needs_mic">Нужен микрофон</string>

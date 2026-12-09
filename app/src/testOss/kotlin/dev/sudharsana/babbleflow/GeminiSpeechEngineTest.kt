@@ -259,7 +259,8 @@ class GeminiSpeechEngineTest {
             {"name":"models/gemma-3-27b-it","supportedGenerationMethods":["generateContent"]},
             {"name":"models/gemini-2.5-pro","supportedGenerationMethods":["generateContent"]}]}"""
         assertEquals(listOf("gemini-2.5-flash", "gemini-2.5-pro"), parseModels(json, "speech", false, gemini = true).map { it.id })
-        assertEquals(7, parseModels(json, "text", false).size) // polishing keeps its list as it was
+        assertEquals(7, parseModels(json, "text", false).size) // a list that is not from a Gemini connection keeps every model
+        assertEquals(listOf("gemini-2.5-flash", "gemini-2.5-pro", "gemma-3-27b-it"), parseModels(json, "text", false, geminiText = true).map { it.id }) // a Gemini polishing list keeps models that write text
     }
 
     // Connection, flow and gates.

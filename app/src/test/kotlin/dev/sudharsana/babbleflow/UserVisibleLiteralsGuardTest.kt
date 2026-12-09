@@ -22,7 +22,7 @@ class UserVisibleLiteralsGuardTest {
 
     /** Literals that are keys, ids or file names, never shown as written. Filter keys are mapped to resources where they are drawn. */
     private val allowed = setOf(
-        "All", "Downloaded", "Fits my languages", "Fillers only", "Light", "Polished", "Custom", "Cleaned", "My GPU server", "GPU server", "On my phone", "My cloud key",
+        "All", "Downloaded", "Fits my languages", "Light", "Polished", "Custom", "Cleaned", "My GPU server", "GPU server", "On my phone", "My cloud key",
         "BabbleScribe-transcript.txt", "This note was removed from history",
         "Balance not available with this key", "Could not check the balance",
     )
