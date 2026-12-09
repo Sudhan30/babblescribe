@@ -110,15 +110,8 @@ internal object PolishingList {
     fun stylesText(model: LocalPolishModel, c: Context? = null): String =
         PolishStyles.IDS.filter { it in model.styles }.joinToString(", ") { styleName(it, c) }
 
-    private fun styleName(id: String, c: Context?): String {
-        val (english, res) = when (id) {
-            PolishStyles.FILLERS -> "Fillers only" to R.string.l10n_fin_c_pstyle_fillers
-            PolishStyles.LIGHT -> "Light" to R.string.l10n_fin_c_pstyle_light
-            PolishStyles.POLISHED -> "Polished" to R.string.l10n_fin_c_pstyle_polished
-            else -> "Custom" to R.string.l10n_fin_c_pstyle_custom
-        }
-        return c?.getString(res) ?: english
-    }
+    private fun styleName(id: String, c: Context?): String =
+        if (c != null) PolishStyles.displayName(c, id) else PolishStyles.displayName(id)
 
     /** "All languages" for an empty set, else the names in the phone's language. */
     fun languagesText(model: LocalPolishModel, locale: java.util.Locale = java.util.Locale.getDefault(), c: Context? = null): String =

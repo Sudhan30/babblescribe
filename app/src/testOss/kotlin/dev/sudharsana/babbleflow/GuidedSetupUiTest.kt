@@ -189,6 +189,14 @@ class GuidedSetupUiTest {
         compose.onNodeWithText("Check again").assertIsDisplayed()
     }
 
+    @Test fun aNetworkFailureSaysTheDownloadContinuesWhereItStopped() {
+        compose.setContent { BabbleFlowTheme(false) { modelStep(ModelPhase.Failed(DownloadFailure.NETWORK, "x"))() } }
+        // The partial files are kept after a network failure and Retry resumes them (ModelDownloader keepPartial, ModelDownloadResumeTest), so the text must not say otherwise.
+        compose.onNodeWithText(compose.activity.getString(R.string.l10n_su_g_fail_network)).assertIsDisplayed()
+        compose.onNodeWithText("Nothing partial", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("continue where it left off", substring = true).assertIsDisplayed()
+    }
+
     // ---- Renders: one per step state, light and dark ----
 
     private var darkState by mutableStateOf(false)

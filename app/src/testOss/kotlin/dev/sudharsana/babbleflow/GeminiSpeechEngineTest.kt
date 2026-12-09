@@ -58,6 +58,7 @@ class GeminiSpeechEngineTest {
             val sent = server.takeRequest()
             assertEquals("POST", sent.method); assertEquals("/v1beta/models/gemini-2.5-flash:generateContent", sent.requestUrl!!.encodedPath)
             assertEquals(key, sent.getHeader("x-goog-api-key")); assertNull(sent.getHeader("Authorization"))
+            assertEquals("BabbleScribe Android", sent.getHeader("User-Agent"))
             assertTrue(sent.getHeader("Content-Type")!!.startsWith("application/json"))
             assertNull(sent.requestUrl!!.query); assertFalse(sent.requestUrl.toString().contains(key))
             val raw = sent.body.readUtf8(); assertFalse(raw.contains(key))

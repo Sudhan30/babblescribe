@@ -126,16 +126,25 @@ class TranscribeAgainNoteUiTest {
         }
         val page=compose.onNode(hasScrollAction() and hasAnyDescendant(hasTestTag("transcript-title")))
         fun range()=page.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange]
-        var swipes=0
-        while(range().value()<range().maxValue()-1f && swipes<40) {
-            page.performTouchInput {
-                val x=if(inMargin) 4f else centerX
-                swipe(androidx.compose.ui.geometry.Offset(x,height*.8f),androidx.compose.ui.geometry.Offset(x,height*.2f),300)
+        fun swipeToTheEnd() {
+            var swipes=0
+            while(range().value()<range().maxValue()-1f && swipes<40) {
+                page.performTouchInput {
+                    val x=if(inMargin) 4f else centerX
+                    swipe(androidx.compose.ui.geometry.Offset(x,height*.8f),androidx.compose.ui.geometry.Offset(x,height*.2f),300)
+                }
+                compose.waitForIdle()
+                swipes++
             }
-            compose.waitForIdle()
-            swipes++
+            assertTrue("must reach the actual end after $swipes swipes: ${range().value()} / ${range().maxValue()}",range().value()>=range().maxValue()-1f)
         }
-        assertTrue("must reach the actual end after $swipes swipes: ${range().value()} / ${range().maxValue()}",range().value()>=range().maxValue()-1f)
+        // The page ends with the closed Details row; the facts behind it are not on the page until it is opened.
+        swipeToTheEnd()
+        compose.onNodeWithText("Details").assertIsDisplayed()
+        compose.onAllNodesWithText("END OF NOTE").assertCountEquals(0)
+        compose.onNodeWithText("Details").performClick()
+        compose.waitForIdle()
+        swipeToTheEnd()
         compose.onNodeWithText("END OF NOTE").assertIsDisplayed()
         compose.onNodeWithText("Show original").assertIsDisplayed()
         compose.onNodeWithTag("transcribe-again").assertIsDisplayed().performTouchInput {click()}
@@ -255,7 +264,6 @@ class TranscribeAgainNoteUiTest {
         compose.awaitTag("transcribe-again")
         compose.onNodeWithTag("transcribe-again").performTouchInput {click()}
         compose.onNodeWithTag("transcribe-again-sheet").assertExists()
-        compose.onNodeWithText("Use current setup").performClick()
         compose.mainClock.advanceTimeBy(400);compose.waitForIdle()
         compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction() and hasAnyAncestor(hasTestTag("transcribe-again-sheet"))).performClick()
         assertEquals("the note closed before the recorder opened",1,closed)

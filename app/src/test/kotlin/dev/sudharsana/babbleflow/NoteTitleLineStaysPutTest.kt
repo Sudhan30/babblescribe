@@ -26,8 +26,8 @@ import javax.crypto.KeyGenerator
 /**
  * The note page must not jump when its title line loads. Where a title suggestion would go is read on an IO thread, and the line saying why Suggest
  * title is off (`title-note`) is inserted between the title and the text only when that read says "nothing to ask". Before the fix everything under the
- * title (the polish tabs, the text, Save) moved down by that line a moment after the page opened. Each test holds the read behind a gate, measures the
- * text and Save, lets the read land and measures again.
+ * title (the polish tabs, the text, what sits under it) moved down by that line a moment after the page opened. Each test holds the read behind a gate, measures the
+ * text and the meta line under it, lets the read land and measures again.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
@@ -79,15 +79,15 @@ class NoteTitleLineStaysPutTest {
 
     private fun assertNothingMovesWhenTheLineLoads(reason: String = TitleButtonRoute.NOTHING_CHOSEN) {
         hold(TitleButtonRoute.Unavailable(reason)); open()
-        val text = bounds("transcript-text"); val save = bounds("note-save")
+        val text = bounds("transcript-text"); val below = bounds("note-meta")
         assertFalse("the line must still be waiting for its read", lineShown())
         landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
         assertEquals("the text moved when the title line loaded (reason: $reason)", text, bounds("transcript-text"))
-        assertEquals("Save moved when the title line loaded (reason: $reason)", save, bounds("note-save"))
+        assertEquals("what sits under the text moved when the title line loaded (reason: $reason)", below, bounds("note-meta"))
         compose.onNodeWithTag("title-note").assertTextEquals(reason)
     }
 
-    @Test fun `the text and Save stay put when the title line loads on first open`() = assertNothingMovesWhenTheLineLoads()
+    @Test fun `the text and what sits under it stay put when the title line loads on first open`() = assertNothingMovesWhenTheLineLoads()
     @Test fun `they stay put at font scale 2`() { RuntimeEnvironment.setFontScale(2f); assertNothingMovesWhenTheLineLoads() }
     @Test @Config(qualifiers = "w892dp-h412dp-xhdpi") fun `they stay put in landscape`() = assertNothingMovesWhenTheLineLoads()
     @Test @Config(qualifiers = "w892dp-h412dp-xhdpi") fun `they stay put in landscape at font scale 2`() { RuntimeEnvironment.setFontScale(2f); assertNothingMovesWhenTheLineLoads() }
@@ -106,13 +106,13 @@ class NoteTitleLineStaysPutTest {
 
     /** A rarer reason is a different length, so the page moves by the difference, once, and the line still says the real reason. Never by the whole line. */
     @Test fun `a rarer reason shows its own words and moves the page by the difference only`() {
-        val full = run { hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open(); val t = bounds("note-save").top; landed(); t }
+        val full = run { hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open(); val t = bounds("note-meta").top; landed(); t }
         hold(TitleButtonRoute.Unavailable(TitleButtonRoute.CLOUD_OFF)); open()
-        val waiting = bounds("note-save").top
+        val waiting = bounds("note-meta").top
         landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
         compose.onNodeWithTag("title-note").assertTextEquals(TitleButtonRoute.CLOUD_OFF)
         assertEquals("the stand in is the same room whatever the read will say", full, waiting, 0.5f)
-        val shift = Math.abs(bounds("note-save").top - waiting)
+        val shift = Math.abs(bounds("note-meta").top - waiting)
         assertTrue("a rarer reason must move the page by less than a whole line (moved $shift px)", shift < 73f)
     }
 
@@ -122,23 +122,23 @@ class NoteTitleLineStaysPutTest {
      */
     @Test fun `with a route ready no line is shown and the very first open with nothing stored gives the reserved row back once`() {
         hold(ready); open()
-        val waiting = bounds("note-save")
+        val waiting = bounds("note-meta")
         landed(); compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         assertFalse(lineShown())
-        assertTrue("the loaded page must not keep the reserved row", bounds("note-save").top < waiting.top)
+        assertTrue("the loaded page must not keep the reserved row", bounds("note-meta").top < waiting.top)
     }
 
     /** After one read found a route ready, every later open of the page reserves nothing and moves nothing when its read lands. */
     @Test fun `once a route was read ready the next opens move nothing`() {
         hold(ready); open(); landed()
         compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle()
-        val loaded = bounds("note-save")
+        val loaded = bounds("note-meta")
         repeat(2) {
             hold(ready); open()
-            assertEquals("a later open must not reserve the row", loaded, bounds("note-save"))
-            assertEquals(loaded.top, bounds("note-save").top, 0f)
+            assertEquals("a later open must not reserve the row", loaded, bounds("note-meta"))
+            assertEquals(loaded.top, bounds("note-meta").top, 0f)
             landed(); compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle()
-            assertEquals("Save moved when the read landed on a later open", loaded, bounds("note-save"))
+            assertEquals("the page moved when the read landed on a later open", loaded, bounds("note-meta"))
             assertFalse(lineShown())
         }
     }
@@ -153,9 +153,9 @@ class NoteTitleLineStaysPutTest {
     @Test fun `a setup that stops being ready shows its line once and the next open holds the room`() {
         hold(ready); open(); landed(); compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle()
         hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open()
-        val before = bounds("note-save").top
+        val before = bounds("note-meta").top
         landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
-        assertTrue("the line is inserted once, pushing the page down", bounds("note-save").top > before)
+        assertTrue("the line is inserted once, pushing the page down", bounds("note-meta").top > before)
         assertNothingMovesWhenTheLineLoads()
     }
 
@@ -177,12 +177,12 @@ class NoteTitleLineStaysPutTest {
     /** The point of keeping it: after a start of the app a person whose route is ready sees no rise on the first note they open. */
     @Test fun `after a start of the app a ready route's first open moves nothing`() {
         hold(ready); open(); landed(); readyLoaded()
-        val loaded = bounds("note-save")
+        val loaded = bounds("note-meta")
         startOfTheApp()
         hold(ready); reopen(); compose.waitUntilIdling { compose.onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle()
-        assertEquals("the first open after a start must not reserve the row", loaded, bounds("note-save"))
+        assertEquals("the first open after a start must not reserve the row", loaded, bounds("note-meta"))
         landed(); readyLoaded()
-        assertEquals("Save moved when the read landed on the first open after a start", loaded, bounds("note-save"))
+        assertEquals("the page moved when the read landed on the first open after a start", loaded, bounds("note-meta"))
         assertFalse(lineShown())
     }
 
@@ -198,9 +198,9 @@ class NoteTitleLineStaysPutTest {
         hold(ready); open(); landed(); readyLoaded()
         startOfTheApp()
         hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open()
-        val before = bounds("note-save").top
+        val before = bounds("note-meta").top
         landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
-        assertTrue("the line is inserted once, pushing the page down", bounds("note-save").top > before)
+        assertTrue("the line is inserted once, pushing the page down", bounds("note-meta").top > before)
         assertEquals(false, stored())
         startOfTheApp()
         assertNothingMovesWhenTheLineLoads()
@@ -230,11 +230,11 @@ class NoteTitleLineStaysPutTest {
     @Test fun `once loaded the page is where it would be with no wait`() {
         hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open()
         landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
-        val slow = bounds("note-save")
+        val slow = bounds("note-meta")
         TitleButtonRoute.pageRead = { _, _ -> TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN) }
         reopen()
         compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
-        assertEquals(slow, bounds("note-save"))
+        assertEquals(slow, bounds("note-meta"))
     }
 
     /** What the screen reader walks holds the line only when it is real. */

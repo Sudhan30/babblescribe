@@ -25,6 +25,13 @@ class LicencesScreenTest {
         assertTrue(notice.contains("Pol Avec (kafkasl)"))
     }
 
+    @Test fun `NOTICE lists every downloadable polishing model by its exact URL and the LiteRT LM library`() {
+        val notice = readLegalAsset(context, "legal/NOTICE")
+        assertTrue(notice.contains("POLISHING MODELS"))
+        for (model in LocalPolishModels.ALL) for (url in model.urls) assertTrue("NOTICE does not list ${model.id} at $url", notice.contains(url))
+        assertTrue(notice.contains("com.google.ai.edge.litertlm"))
+    }
+
     @Test fun `generated third party library list is bundled and not empty`() {
         val json = readLegalAsset(context, LIBRARIES_ASSET)
         val count = org.json.JSONObject(json).getJSONArray("libraries").length()
