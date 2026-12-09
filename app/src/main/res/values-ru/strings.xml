@@ -2226,7 +2226,7 @@
     <string name="l10n_fin_a_filter_all">Все</string>
     <string name="l10n_fin_a_filter_downloaded">Загруженные</string>
     <string name="l10n_fin_a_filter_fits">Подходят для моих языков</string>
-    <string name="l10n_fin_b_intro">Обращения этого телефона к вашим подключениям. Пометка «около» означает оценку.</string>
+    <string name="l10n_fin_b_intro">Вызовы, которые этот телефон направлял вашим подключениям. Пометка «около» означает оценку.</string>
     <string name="l10n_fin_b_period_today">Сегодня</string>
     <string name="l10n_fin_b_period_7">7 дней</string>
     <string name="l10n_fin_b_period_30">30 дней</string>
@@ -2254,7 +2254,7 @@
     <string name="l10n_fin_b_cost_both">%1$s плюс около %2$s</string>
     <string name="l10n_fin_b_about">около %1$s</string>
     <string name="l10n_fin_b_not_reported">не сообщается</string>
-    <string name="l10n_fin_b_no_calls">Нет обращений</string>
+    <string name="l10n_fin_b_no_calls">Нет вызовов</string>
     <string name="l10n_fin_b_tokens">%1$s токенов</string>
     <string name="l10n_fin_b_about_credits">около %1$s кредитов</string>
     <string name="l10n_fin_b_failed">ошибок: %1$s</string>
