@@ -15,23 +15,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 
 # Each pattern keeps one character in brackets so that this file does not match itself.
+# A path starts at a boundary, so a URL or a repo folder named "home" is not a hit.
+# A tilde path is a hit under any folder except a dot folder such as ~/.android/.
 PATTERNS = (
-    re.compile(r"~/Desk[t]op"),
-    re.compile(r"\$HOME/Desk[t]op"),
-    re.compile(r"/hom[e]/[A-Za-z0-9_.-]+"),
-    re.compile(r"/Use[r]s/[A-Za-z0-9_.-]+"),
+    re.compile(r"~/(?!\.)[A-Za-z0-9_]"),
+    re.compile(r"\$\{?HOM[E]\}?/[A-Za-z0-9_]"),
+    re.compile(r"(?<![\w.\-/])/hom[e]/[A-Za-z0-9_.-]+"),
+    re.compile(r"(?<![\w.\-/])/Use[r]s/[A-Za-z0-9_.-]+"),
+    re.compile(r"[A-Za-z]:\\Use[r]s\\"),
+    re.compile(r"(?<![\w.\-/])/roo[t]/"),
     re.compile(r"/var/li[b]/"),
 )
 
 SUFFIXES = {".md", ".sh", ".py", ".html"}
 SCANNED_DIRS = ("docs", "scripts", "site", "tools")
-
-# These two files still hold such details. A later task, which waits for the maintainer, removes
-# them from the files and then deletes these two entries. Exact file names only.
-ALLOWED_FILES = frozenset({
-    "docs/HANDOFF.md",
-    "docs/phone-lab.md",
-})
 
 
 def find_private_details(line):
@@ -54,8 +51,6 @@ def tracked_files():
 def scan(names, read):
     hits = []
     for name in names:
-        if name in ALLOWED_FILES:
-            continue
         for number, line in enumerate(read(name).splitlines(), start=1):
             for found in find_private_details(line):
                 hits.append(f"{name}:{number}: {found}")
@@ -79,6 +74,12 @@ class MatcherTest(unittest.TestCase):
             "cp x " + env_desktop,
             "cd " + linux_home,
             "open " + mac_home,
+            "Brief: ~/" + "Documents/brief.md",
+            "Brief: ~/" + "desktop/x",
+            "cp x ${HOM" + "E}/Desktop/x",
+            "cp x $HOM" + "E/notes/x",
+            "C:" + "\\Use" + "rs\\someone\\x",
+            "cat /roo" + "t/x",
         ):
             with self.subTest(line=line):
                 self.assertTrue(find_private_details(line), line)
@@ -95,6 +96,10 @@ class MatcherTest(unittest.TestCase):
             "Models hosted on the user's own home network or tailnet are blocked in v1.",
             "Put the file in your home folder.",
             "See /usr/lib/ and /var/log/ for system files.",
+            "https://example.com/home/page",
+            "docs/screenshots/example/home/a.png",
+            "Run ~/.gradle/init.sh and ~/.m2/settings.xml.",
+            "Open the root of the repo.",
         ):
             with self.subTest(line=line):
                 self.assertEqual([], find_private_details(line), line)
@@ -105,12 +110,6 @@ class MatcherTest(unittest.TestCase):
         self.assertEqual(1, len(hits), hits)
         self.assertTrue(hits[0].startswith("docs/example.md:2: "), hits)
 
-    def test_allowed_files_are_skipped_by_exact_name_only(self):
-        planted = "~/" + "Desktop/x.md"
-        self.assertEqual([], scan(["docs/HANDOFF.md"], lambda name: planted))
-        self.assertEqual(1, len(scan(["docs/HANDOFF.md.bak"], lambda name: planted)))
-        self.assertEqual(1, len(scan(["docs/other/HANDOFF.md"], lambda name: planted)))
-
 
 class TrackedFilesTest(unittest.TestCase):
     def test_the_scan_sees_files(self):
@@ -118,12 +117,6 @@ class TrackedFilesTest(unittest.TestCase):
         self.assertIn("README.md", names)
         self.assertTrue(any(n.startswith("docs/designs/") for n in names), "design docs not scanned")
         self.assertTrue(any(n.startswith("scripts/") for n in names), "scripts not scanned")
-
-    def test_allowed_files_exist(self):
-        # An entry for a file that is gone is stale: delete it.
-        for name in ALLOWED_FILES:
-            with self.subTest(name=name):
-                self.assertTrue((ROOT / name).is_file(), name)
 
     def test_no_home_directory_paths_in_tracked_files(self):
         hits = scan(tracked_files(), read_tracked)
