@@ -4,8 +4,10 @@ Run: python3 -I -m unittest discover -s scripts/tests
 
 The scan reads every tracked Markdown, shell, Python and HTML file under docs/, scripts/, site/,
 tools/ (when it exists) and the repository root. It flags home directory paths and paths under
-the system state directory. It matches text only: it does not catch a machine or a network named
-in plain words.
+the system state directory. It matches Windows paths (single or doubled backslashes), a home folder
+under another folder, a lower case users folder, and a path that climbs out of an allowed tool
+folder with "..". It matches text only: it does not catch a machine or a network named in plain
+words.
 """
 import re
 import subprocess
@@ -17,18 +19,30 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 # Each pattern keeps one character in brackets so that this file does not match itself.
 # A path starts at a boundary, so a URL or a repo folder named "home" is not a hit. A path right
 # after a slash is still a hit when the slash starts a URL scheme such as a file URL.
-# A tilde or HOME path is a hit under any folder except the standard tool folders in TOOL_DIRS.
+# A tilde or HOME path is a hit under any folder except the standard tool folders in TOOL_DIRS,
+# and a path that starts in a tool folder is a hit again once it climbs out with "..".
+# A Windows path is a hit with single or doubled backslashes (as written inside Python or JSON).
+# A home folder under another folder (/var/home/, /export/home/) is a hit, and so is a lower case
+# users folder (macOS paths ignore case). Both start at a boundary, so a URL path is not a hit.
 BOUNDARY = r"(?<![\w.\-])(?<![\w.\-]/)"
-TOOL_DIRS = r"(?!\.(?:android|gradle|m2)/)"
+TOOL_DIRS = r"(?!\.(?:android|gradle|m2)[\\/])"
+HOME_PARENTS = r"(?:var|export|net|srv|data|mnt|opt|usr|nfs)"
 PATTERNS = (
     re.compile(r"(?<![\w~])~/" + TOOL_DIRS + r"[A-Za-z0-9_.]"),
+    # A backslash form needs a folder name of 3 or more characters, so a regex such as ~\d is not a hit.
+    re.compile(r"(?<![\w~])~\\+" + TOOL_DIRS + r"[A-Za-z0-9_.][\w.-]{2,}"),
     re.compile(r"(?<![\w~])~[A-Za-z][\w.-]*/"),
     re.compile(r"\$\{?HOM[E]\}?\"?/" + TOOL_DIRS + r"[A-Za-z0-9_.]"),
+    re.compile(
+        r"(?<![\w~])(?:~|\$\{?HOM[E]\}?\"?)[\\/]\.(?:android|gradle|m2)[\\/](?:[^\s\"'`]*[\\/])?\.\.(?![\w.-])"
+    ),
     re.compile(BOUNDARY + r"/hom[e]/[A-Za-z0-9_.-]+"),
-    re.compile(BOUNDARY + r"/Use[r]s/[A-Za-z0-9_.-]+"),
+    re.compile(BOUNDARY + r"/" + HOME_PARENTS + r"/hom[e]/[A-Za-z0-9_.-]+"),
+    re.compile(BOUNDARY + r"/Use[r]s/[A-Za-z0-9_.-]+", re.IGNORECASE),
     re.compile(r"/mnt/[a-z]/Use[r]s/", re.IGNORECASE),
-    re.compile(r"[A-Za-z]:[\\/]Use[r]s[\\/]", re.IGNORECASE),
+    re.compile(r"[A-Za-z]:[\\/]+Use[r]s[\\/]", re.IGNORECASE),
     re.compile(r"%USERPROFIL[E]%|\$env:USERPROFIL[E]", re.IGNORECASE),
+    re.compile(r"%HOMEPAT[H]%|\$env:HOMEPAT[H]", re.IGNORECASE),
     re.compile(BOUNDARY + r"/roo[t]/"),
     re.compile(r"/var/li[b]/"),
 )
@@ -101,6 +115,84 @@ class MatcherTest(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertTrue(find_private_details(line), line)
+
+    def test_windows_paths_with_doubled_backslashes_are_flagged(self):
+        # Doubled backslashes are how a Windows path looks inside Python or JSON source.
+        for line in (
+            'path = "C:' + "\\\\Use" + 'rs\\\\someone\\\\x"',
+            '{"dir": "d:' + "\\\\use" + 'rs\\\\someone"}',
+            "cd ~" + "\\Desktop\\x",
+            'p = "~' + "\\\\Desktop\\\\x" + '"',
+            "cd %HOMEPAT" + "H%\\Desktop",
+            "cd %homepat" + "h%\\Desktop",
+            "cd $env:HOMEPAT" + "H\\Desktop",
+        ):
+            with self.subTest(line=line):
+                self.assertTrue(find_private_details(line), line)
+
+    def test_windows_near_misses_are_not_flagged(self):
+        for line in (
+            "C:" + "\\Program Files\\Example\\app.exe",
+            'path = "C:' + "\\\\Windows\\\\Temp" + '"',
+            "Keystore: ~\\.android\\debug.keystore",
+            "Set the variable HOMEPAGE to the start page.",
+            "Show %HOMEPAGE% in the title and $env:HOMEDRIVE alone.",
+            "A regex such as ~\\d is not a path.",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual([], find_private_details(line), line)
+
+    def test_home_under_another_folder_and_lower_case_users_are_flagged(self):
+        for line in (
+            "cd /var/" + "home/someone/x",
+            "cd /export/" + "home/someone/x",
+            "cd /srv/" + "home/someone/x",
+            "[brief](file:///export/" + "home/someone/brief.md)",
+            "open /" + "users/someone/x",
+            "open /" + "USERS/someone/x",
+            "[brief](file:///" + "users/someone/brief.md)",
+        ):
+            with self.subTest(line=line):
+                self.assertTrue(find_private_details(line), line)
+
+    def test_urls_and_file_names_with_home_or_users_are_not_flagged(self):
+        for line in (
+            "https://example.com/users/page",
+            "GET https://api.example.com/v1/users/42",
+            "https://example.com/var/home/page",
+            "https://example.com/export/home/page",
+            "Read docs/users/guide.md and site/home/index.html.",
+            "Open home.md, home-screen.png or the homepage.",
+            "See api/var/home/notes for the layout.",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual([], find_private_details(line), line)
+
+    def test_paths_that_climb_out_of_a_tool_folder_are_flagged(self):
+        for line in (
+            "cat ~/" + ".android/../Desktop/x",
+            "cat ~/" + ".gradle/caches/../../Documents/x",
+            "cat ~/" + ".m2/../x/key",
+            "cat $HOM" + "E/.android/../x/key",
+            'cat "$HOM' + 'E"/.android/../x/key',
+            "cat ~" + "\\.android\\..\\x\\key",
+            "cat ~/" + ".android/..",
+        ):
+            with self.subTest(line=line):
+                self.assertTrue(find_private_details(line), line)
+
+    def test_ordinary_relative_paths_with_dots_are_not_flagged(self):
+        for line in (
+            "Run ../scripts/build.sh from docs/ or ../../tools/x.py.",
+            "cd ../build && ls ..",
+            "Copy path/to/../file.txt into place.",
+            "Use ~/.android/debug.keystore and ~/.gradle/caches/modules-2.",
+            "Use $HOME/.android/avd.ini inside the tool folder.",
+            "Keep ~/.m2/settings.xml and ~/.android/debug.keystore.bak.",
+            "Ellipsis ... and ~/.gradle/init.d/a..b are not a climb.",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual([], find_private_details(line), line)
 
     def test_state_directory_path_is_flagged(self):
         line = "data lives in /" + "var/lib/example/data"
