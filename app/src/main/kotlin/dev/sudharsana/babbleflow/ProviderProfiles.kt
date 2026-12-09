@@ -46,7 +46,7 @@ data class ProviderProfile(
         val url = endpoint.removeSuffix(suffix)+"/models"
         // OpenRouter lists only text models by default; speech models need an explicit output modality.
         val parsed = url.toHttpUrlOrNull()
-        if(parsed?.host=="openrouter.ai") return parsed.newBuilder().addQueryParameter("output_modalities",if(role=="speech") "transcription" else "text").build().toString()
+        if(parsed!=null && normalizedHost(parsed.host)=="openrouter.ai") return parsed.newBuilder().addQueryParameter("output_modalities",if(role=="speech") "transcription" else "text").build().toString()
         return url
     }
     fun validate(key:String) {
