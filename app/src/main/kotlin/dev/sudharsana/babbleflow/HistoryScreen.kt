@@ -98,7 +98,7 @@ import dev.sudharsana.babbleflow.ui.components.DocumentColumn
 import dev.sudharsana.babbleflow.ui.components.DocumentField
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.EmptyState
-import dev.sudharsana.babbleflow.ui.components.LearnMore
+import dev.sudharsana.babbleflow.ui.components.LearnMoreSettings
 import dev.sudharsana.babbleflow.ui.components.ListRow
 import dev.sudharsana.babbleflow.ui.components.NotesPage
 import dev.sudharsana.babbleflow.ui.components.PrimaryButton
@@ -165,6 +165,8 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
     index: NotesIndexHolder? = null,
     /** Whether Share audio in is on in this build. The Shared audio chip shows only then. */
     shareAudioEnabled: Boolean = c.resources.getBoolean(R.bool.share_audio_enabled),
+    /** The empty state's Record a thought: starts and locks a take in place through the app's quick take gate, as Home's button does. */
+    onRecord: () -> Unit = {},
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     // Remembered for the session only: it survives rotation but is never written to storage.
@@ -235,7 +237,7 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
                         rows.isEmpty() -> EmptyState(
                             stringResource(R.string.history_empty_body),
                             title = stringResource(R.string.quick_widget_no_notes), icon = Icons.Rounded.Mic, tone = SectionTone.CAPTURE,
-                            action = { PrimaryButton(stringResource(R.string.history_empty_action), { navigate("studio") }) },
+                            action = { PrimaryButton(stringResource(R.string.insx_empty_none_action), onRecord, Modifier.testTag("notes-empty-record")) },
                         )
                         chip != NotesFilter.ALL && search.isBlank() -> EmptyState(
                             stringResource(R.string.notes_filter_empty), icon = Icons.Rounded.SearchOff,
@@ -273,11 +275,10 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
             }
             if (rows.isNotEmpty()) {
                 item(key = "learn-more", contentType = "learn-more") {
-                    LearnMore(
-                        stringResource(R.string.history_learn_summary),
-                        stringResource(R.string.history_learn_detail),
-                        Modifier.padding(top = Spacing.section),
-                    )
+                    Column(Modifier.fillMaxWidth().padding(top = Spacing.section), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                        Text(stringResource(R.string.history_learn_summary), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        LearnMoreSettings(stringResource(R.string.history_learn_detail))
+                    }
                 }
             }
         }

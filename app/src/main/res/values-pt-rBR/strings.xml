@@ -821,7 +821,6 @@
     <string name="secret_show">Mostrar</string>
     <string name="secret_hide">Ocultar</string>
     <string name="learn_more">Saiba mais</string>
-    <string name="learn_show_less">Mostrar menos</string>
     <string name="state_expanded">Expandido</string>
     <string name="state_collapsed">Recolhido</string>
     <string name="step_state_done">Concluído</string>
@@ -1512,7 +1511,6 @@
     <string name="notes_filter_show_all">Mostrar todas as notas</string>
     <string name="history_error_safe">%1$s Seus arquivos salvos estão seguros. Verifique o armazenamento do celular e abra o BabbleScribe novamente.</string>
     <string name="history_empty_body">Grave um pensamento ou use o microfone flutuante. Suas notas aparecem aqui.</string>
-    <string name="history_empty_action">Gravar algo</string>
     <string name="versions_done">Concluído</string>
     <string name="versions_in_use">em uso</string>
     <string name="versions_no_recognition">Nenhum texto de reconhecimento foi mantido.</string>
@@ -2040,7 +2038,6 @@
     <string name="l10n_st_bd_trouble_took_over">%1$s: %2$s, %3$s assumiu</string>
     <string name="l10n_st_bd_trouble_alone">%1$s: %2$s, nenhuma outra etapa pôde assumir</string>
     <string name="l10n_st_bd_skip_setup_phone">nenhum modelo pronto, confira Modelos</string>
-    <string name="l10n_st_bd_skip_model_language">O modelo não cobre este idioma</string>
     <string name="l10n_st_bd_fail_no_language_model">Sem modelo de fala para este idioma</string>
     <string name="l10n_st_bd_polish_skip_run">fora do resto desta execução após um problema</string>
     <string name="l10n_st_bd_polish_skip_cooling">em pausa após ficar ocupado</string>

@@ -96,7 +96,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.sudharsana.babbleflow.ui.components.DocumentField
-import dev.sudharsana.babbleflow.ui.components.LearnMore
+import dev.sudharsana.babbleflow.ui.components.LearnMoreSettings
 import dev.sudharsana.babbleflow.ui.components.ListRow
 import dev.sudharsana.babbleflow.ui.components.NoteSwitchRow
 import dev.sudharsana.babbleflow.ui.components.NotesPage
@@ -305,20 +305,20 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
 
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
             if (prefs.getBoolean("save_history", true)) {
-                LearnMore(
-                    stringResource(R.string.l10n_st_encrypted_on_phone),
-                    stringResource(R.string.studio_private_temporary),
-                )
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                    Text(stringResource(R.string.l10n_st_encrypted_on_phone), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LearnMoreSettings(stringResource(R.string.studio_private_temporary))
+                }
             } else {
-                LearnMore(
-                    stringResource(R.string.l10n_st_history_paused),
-                    stringResource(R.string.l10n_st_history_paused_body),
-                )
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                    Text(stringResource(R.string.l10n_st_history_paused), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LearnMoreSettings(stringResource(R.string.l10n_st_history_paused_body))
+                }
             }
-            LearnMore(
-                stringResource(R.string.l10n_st_recording_continues),
-                stringResource(R.string.l10n_st_recording_continues_body),
-            )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                Text(stringResource(R.string.l10n_st_recording_continues), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LearnMoreSettings(stringResource(R.string.l10n_st_recording_continues_body))
+            }
         }
     }
 

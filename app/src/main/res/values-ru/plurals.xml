@@ -181,10 +181,10 @@
         <item quantity="other">Улучшено %1$d раздела</item>
     </plurals>
     <plurals name="l10n_fin_b_calls">
-        <item quantity="one">%1$s обращение</item>
-        <item quantity="few">%1$s обращения</item>
-        <item quantity="many">%1$s обращений</item>
-        <item quantity="other">%1$s обращения</item>
+        <item quantity="one">%1$s вызов</item>
+        <item quantity="few">%1$s вызова</item>
+        <item quantity="many">%1$s вызовов</item>
+        <item quantity="other">%1$s вызова</item>
     </plurals>
     <plurals name="l10n_fin_b_requests">
         <item quantity="one">%1$d запрос</item>

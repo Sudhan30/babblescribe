@@ -821,7 +821,6 @@
     <string name="secret_show">显示</string>
     <string name="secret_hide">隐藏</string>
     <string name="learn_more">了解更多</string>
-    <string name="learn_show_less">收起</string>
     <string name="state_expanded">已展开</string>
     <string name="state_collapsed">已折叠</string>
     <string name="step_state_done">完成</string>
@@ -1512,7 +1511,6 @@
     <string name="notes_filter_show_all">显示所有笔记</string>
     <string name="history_error_safe">%1$s 已保存的文件是安全的。请检查手机存储空间，然后重新打开 BabbleScribe。</string>
     <string name="history_empty_body">录一段想法，或使用悬浮麦克风。您的笔记会显示在这里。</string>
-    <string name="history_empty_action">开始录音</string>
     <string name="versions_done">完成</string>
     <string name="versions_in_use">使用中</string>
     <string name="versions_no_recognition">未保留识别文本。</string>
@@ -2040,9 +2038,8 @@
     <string name="l10n_st_bd_trouble_took_over">%1$s：%2$s，由 %3$s 接手</string>
     <string name="l10n_st_bd_trouble_alone">%1$s：%2$s，没有其他步骤可以接手</string>
     <string name="l10n_st_bd_skip_setup_phone">没有可用的模型，请检查“模型”</string>
-    <string name="l10n_st_bd_skip_model_language">该模型不支持此语言</string>
     <string name="l10n_st_bd_fail_no_language_model">没有适用于此语言的语音模型</string>
-    <string name="l10n_st_bd_polish_skip_run">出现问题后，本次运行的剩余部分已将其排除</string>
+    <string name="l10n_st_bd_polish_skip_run">出现问题后，本次运行余下部分不再使用</string>
     <string name="l10n_st_bd_polish_skip_cooling">繁忙后暂停使用</string>
     <string name="l10n_st_bd_tokens">token：输入 %1$d，输出 %2$d</string>
     <string name="l10n_st_bd_status_rejected">已拒绝</string>

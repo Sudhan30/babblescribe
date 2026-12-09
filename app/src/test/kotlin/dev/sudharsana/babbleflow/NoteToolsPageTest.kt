@@ -68,6 +68,7 @@ class NoteToolsPageTest {
 
     private fun host(c: ComponentActivity) = c.let {
         compose.setContent { BabbleFlowTheme(false) { NotePage(it, repo, listOf(a, b), shown, {}, {}) } }
+        compose.awaitNotePageSettled()
     }
     private fun chipReady() = compose.waitUntilIdling { compose.onAllNodes(hasTestTag("tidy-light") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
     private fun holder() = androidx.lifecycle.ViewModelProvider(compose.activity)[NoteToolsHolder::class.java]
