@@ -821,7 +821,6 @@
     <string name="secret_show">Göster</string>
     <string name="secret_hide">Gizle</string>
     <string name="learn_more">Daha fazla bilgi</string>
-    <string name="learn_show_less">Daha az göster</string>
     <string name="state_expanded">Genişletildi</string>
     <string name="state_collapsed">Daraltıldı</string>
     <string name="step_state_done">Bitti</string>

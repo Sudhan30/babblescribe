@@ -826,7 +826,6 @@
     <string name="secret_show">Show</string>
     <string name="secret_hide">Hide</string>
     <string name="learn_more">Learn more</string>
-    <string name="learn_show_less">Show less</string>
     <string name="state_expanded">Expanded</string>
     <string name="state_collapsed">Collapsed</string>
     <string name="step_state_done">Done</string>
