@@ -235,7 +235,7 @@ class DictationOverlayService : AccessibilityService() {
         if (holdDeadline == NO_DEADLINE) RecordingRuntime.peek()?.state?.value?.takeIf { endsOnScreenOff(it) }?.let { syncKeepScreenOn(it) }
     }
     /**
-     * Holds the screen on while a screen off would end the take, so that only the power button ends it and a take longer than the screen timeout is not cut
+     * Holds the screen on while a screen off would end the take, so that a take longer than the screen timeout is not cut
      * short, for at most [SilenceStop.IDLE_CAP_MS] since the take began or the person last touched the floating mic, the rule the app uses for a take nobody
      * touches. When that time is up only the bit is cleared, by one delayed call ([holdExpiry]); the take itself is not stopped. The screen then times out as
      * usual and the screen off stop ends the take with its words kept. Derived from the shared session in the state collector, and once more when the window
