@@ -53,6 +53,8 @@ Accepted (2026-11-07). The owner approved this ADR directly, without the EGM des
 
 Amendment (2026-11-12, M5): `ConnectionKind.speakers` is true for `ELEVENLABS` and `DEEPGRAM`. A Deepgram connection was added in PR #192 after this ADR was written, and its pre recorded API can diarize (`diarize=true`, a `speaker` on each word), so it can serve an all in one speaker step. M5 only lets the flow hold such a step; the Deepgram engine is a later PR (the "Later" row of section 8). The speaker labels screen is its own route (`speaker-flow`, `SpeakerFlowScreen.kt`) opened from Connections, like the polishing flow, not a section inside `FlowScreen.kt`. A cloud step can be saved with its consent now but reads "Not available yet" until M7 adds the ElevenLabs engine.
 
+Amendment (2026-12-08): Deepgram is not offered until its engine exists. The Speaker labels screen offers a connection kind only when `hasSpeakerEngine` is true (today ElevenLabs), and `cloudSpeakerEngine` asks the same rule. `ConnectionKind.speakers` stays true for Deepgram, so a Deepgram speaker step saved earlier stays valid, reads "Not available yet" and can be removed by hand; nothing saved is deleted.
+
 Naming: code uses `SpeakerFlow` (pref `speaker_flow`), `SpeakerEngine`, `SpeakerFlowExecutor`, `PhoneSpeakerEngine`, `ScribeSpeakerEngine`, `TimedWord`, `SpeakerTurn`, `SpeakerAligner`, `MeetingStore` (file `babblescribe-meetings.db`: a new file must not use the retired name, because `scripts/check-brand.sh` freezes only the existing `babbleflow-*.db` names), `MeetingRecord`, `SpeakerPass`, `SpeakerSegment`, `MeetingAudioEncoder`, `MeetingPassService`, `MeetingPassWorker`, `MeetingScreen`, `SpeakersSheet`, `MeetingSummary`, `MeetingExport`. Note `source` value `meeting`. Usage feature `speakers`. The UI says "Meeting", "End", "Speaker labels", "Find who spoke", "Speakers", "Summary", "Action items", "Transcript".
 
 ---
@@ -483,7 +485,7 @@ Version bumps and release builds follow M2 (reliable long recordings, transcriba
 | ElevenLabs only | one request, best known labels | cloud only; no answer for Phone and my server only; free plan is about 30 min a month | minutes after End |
 | Diarize each 30 s Studio part | reuses the pipeline | speaker numbers restart every part | as today |
 | Phone path in one window for the whole meeting | simplest | about 230 MB of float samples an hour in memory | none |
-| Server diarization job | phone stays cool | no speaker model on the server; gated weights need a token the MSI lacks; new job type and deploy | queue |
+| Server diarization job | phone stays cool | no speaker model on the server; gated weights need a token the GPU server lacks; new job type and deploy | queue |
 | Gemini as a speaker step | connection exists | text only kind; no dependable times; can skip or invent lines | one call |
 | Reverb diarization models | good accuracy reported | licence believed non commercial; v2 is 254 MB | similar |
 | Upload 16 kHz WAV only | no encoder | 115 MB an hour in one request | about 6 min an hour at 5 Mbps |

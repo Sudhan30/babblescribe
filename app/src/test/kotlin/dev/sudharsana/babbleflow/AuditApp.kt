@@ -43,8 +43,6 @@ internal class AuditApp(
     private val dark: Boolean, private val scale: Float, private val populated: Boolean,
 ) {
     private val c get() = compose.activity
-    private val voiceField = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
-    private var previousVoice: Any? = null
     private var route by mutableStateOf(Routes.HOME)
     private var generation by mutableIntStateOf(0)
     private var shareSheet by mutableStateOf(false)
@@ -52,20 +50,20 @@ internal class AuditApp(
     /** The name of this configuration, for the output folder. */
     val name: String get() = "${if (dark) "dark" else "light"}-${c.resources.configuration.screenWidthDp}x${c.resources.configuration.screenHeightDp}-$scale-${if (populated) "populated" else "empty"}"
 
-    fun restore() { voiceField.set(null, previousVoice); UsageSinks.resetForTest(); BrowserPanel.resetForTest() }
+    fun restore() { VoiceRecordingStore.resetForTest(); UsageSinks.resetForTest(); BrowserPanel.resetForTest() }
 
     fun start() {
         // The editor shows Get a key only when a browser panel exists; Robolectric has none, so name one (nothing is ever opened).
         BrowserPanel.findBrowser = { "com.example.browser" }
         // The usage log is a process wide singleton. One left by an earlier test in the same JVM shows rows on the Usage screen and changes what the audit finds.
+        // Wait for the application's own startup work first: its usage thread could otherwise build a sink right after this reset.
+        awaitStartupStamp(c)
         UsageSinks.resetForTest()
         c.appPrefs().edit().clear().putString(FirstRun.KEY, "phone").putString("appearance", if (dark) "Dark" else "Light").commit()
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val cipher = AesHistoryCipher { key }
         val history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "audit-${UUID.randomUUID()}.db"), cipher))
-        previousVoice = voiceField.get(null)
-        val recordings = VoiceRecordingStore(File(c.cacheDir, "audit-recordings-${UUID.randomUUID()}"), cipher)
-        voiceField.set(null, recordings)
+        val recordings = VoiceRecordingStore.createForTest(File(c.cacheDir, "audit-recordings-${UUID.randomUUID()}"), cipher)
         if (populated) populate(history, recordings)
         // The font scale is the activity's real configuration (`@Config(fontScale = ...)` on the test), not a fake LocalDensity: a dialog or a sheet is its
         // own window with its own density, and a faked scale never reaches it (design finished look, Q7).
@@ -119,10 +117,10 @@ internal class AuditApp(
     }
 
     /**
-     * Scrolls the Notes list to the first seeded note, once the list has stopped changing under it. Until the audio index joins, the list shows note rows only,
-     * and the join re-keys a note that has audio (`note:audit-0` becomes `take:audit-take`), so its row is removed and drawn again under the new key. A tap
-     * that lands in between is lost and the note never opens. The row under its final key (`swipe-take:audit-take`, tagged by SwipeToPinRow) exists only after
-     * the join, so waiting for it proves exactly the condition the tap needs; the idle waits let the rows that were just added finish their fade in.
+     * Scrolls the Notes list to the first seeded note, once the audio index has joined. Until then the list shows note rows only; the row keeps its item
+     * identity across the join (`NotesRows.identity`), but its content and its target change (a meeting opens the Meeting view, not the note page), so the tap
+     * waits for the final state. The row under its final tag (`swipe-take:audit-take`, tagged by SwipeToPinRow) exists only after the join, so waiting for it
+     * proves exactly that; the idle waits let the rows that were just added finish their fade in.
      */
     private fun scrollToFirstAuditNote() {
         scrollToAuditRow("swipe-take:audit-take")

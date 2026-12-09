@@ -3,6 +3,7 @@ package dev.sudharsana.babbleflow
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -36,12 +37,13 @@ class TakeTimingsTest {
         override fun cancel() {}
         fun finish(data:CapturedAudio) {done!!(data)}
     }
+    @After fun resetStore() {VoiceRecordingStore.resetForTest()}
     @Before fun setup() {
         runCatching {androidx.work.WorkManager.initialize(c,androidx.work.Configuration.Builder().build())}
         c.appPrefs().edit().clear().commit()
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
         history=TranscriptRepository(c,TranscriptStore(TranscriptDatabase(c,"timings-${UUID.randomUUID()}.db"),AesHistoryCipher {key}))
-        store=VoiceRecordingStore(File(c.cacheDir,"timings-${UUID.randomUUID()}"),AesHistoryCipher {key})
+        store=VoiceRecordingStore.createForTest(File(c.cacheDir,"timings-${UUID.randomUUID()}"),AesHistoryCipher {key})
     }
     private val speech=StudioSpeechProcessor {_,_->clock+=700;StudioText("hello world",engine=facts)}
     private val cleaner=DictationCleaner {_,_,_,_,_->clock+=2_500;DictationCleanupResult("Hello world.","cleaned",style=PolishStyles.LIGHT,cleanedSections=1,totalSections=1)}
@@ -51,12 +53,10 @@ class TakeTimingsTest {
         while(controller.state.value.phase==StudioPhase.PROCESSING || controller.state.value.phase==StudioPhase.RECORDING) {delay(10);yield()}
     }
     private fun TestScope.untilReady(controller:StudioController) {
-        repeat(500) {runCurrent();if(controller.state.value.phase==StudioPhase.READY)return;Thread.sleep(10)}
-        fail("take did not finish: ${controller.state.value.phase} ${controller.state.value.message}")
+        awaitTrue("the take to be READY",seen={"${controller.state.value.phase} ${controller.state.value.message}"}) {runCurrent();controller.state.value.phase==StudioPhase.READY}
     }
     private fun recording():VoiceRecording {
         val id=UUID.randomUUID().toString();store.create(id,16000);store.append(id,TestPcm.speechMs(1_000))
-        VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}.set(null,store)
         return store.get(id).copy(status="saved")
     }
 

@@ -71,9 +71,36 @@ class PhoneEngine(
 
         val isClosed: Boolean get() = closed.get()
 
+        /**
+         * Ends the session. The model closes before this returns when it is loaded. When its load is still running (a cancel that landed during the load)
+         * this does not wait for it: the load closes its own result when it ends. The wake lock is then kept until that has happened, so the CPU stays
+         * awake for as long as a model can be in memory, and [awaitClosedModels] lets the next speaker step wait for it.
+         */
         override fun close() {
             if (!closed.compareAndSet(false, true)) return
-            try { recognizer.closeNow() } finally { wake.release() }
+            try { recognizer.closeNow() } finally {
+                if (!recognizer.isReleased) { late.add(recognizer); recognizer.onReleased { late.remove(recognizer) } }
+                recognizer.onReleased { wake.release() }
+            }
+        }
+
+        companion object {
+            /** Holders of closed sessions whose model is still loading or closing. */
+            private val late: MutableSet<TakeRecognizer> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+            /** The longest the next speaker step waits for a model of an ended pass. A native load takes seconds; this is a guard against a load that never ends. */
+            internal const val LATE_WAIT_MS = 120_000L
+
+            /** True while a closed session's model is still loading or being closed. */
+            internal fun anyLate(): Boolean = late.isNotEmpty()
+
+            /**
+             * Returns when every model of a closed session is out of memory, or after [timeoutMs]. Cancellable, so a Cancel is answered at once. Call it
+             * before a model of another kind loads, so the speaker model and a speech model of an ended pass are never in memory together.
+             */
+            internal suspend fun awaitClosedModels(timeoutMs: Long = LATE_WAIT_MS) {
+                kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { late.toList().forEach { it.awaitReleased() } }
+            }
         }
     }
 
@@ -117,14 +144,14 @@ internal interface WakeLockPort {
 }
 
 /** The real [WakeLockPort]: `PARTIAL_WAKE_LOCK`, not reference counted, with a time limit as a safety net. [release] may be called any number of times. */
-internal class PartialWakeLock(private val context: Context) : WakeLockPort {
+internal class PartialWakeLock(private val context: Context, private val tag: String = SHARE_IMPORT_TAG, private val timeoutMs: Long = TIMEOUT_MS) : WakeLockPort {
     private var lock: android.os.PowerManager.WakeLock? = null
     @Synchronized override fun acquire() {
         if (lock != null) return
         val manager = context.getSystemService(android.os.PowerManager::class.java) ?: return
-        lock = manager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "babblescribe:share-import").apply {
+        lock = manager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, tag).apply {
             setReferenceCounted(false)
-            acquire(TIMEOUT_MS)
+            acquire(timeoutMs)
         }
     }
     @Synchronized override fun release() {
@@ -132,7 +159,18 @@ internal class PartialWakeLock(private val context: Context) : WakeLockPort {
         lock = null
     }
     companion object {
+        /** The tag a shared file's job has always used; the default, so that caller is unchanged. */
+        const val SHARE_IMPORT_TAG = "babblescribe:share-import"
+        /** The tag of the lock the meeting pass service holds for a whole pass. */
+        const val MEETING_PASS_TAG = "babblescribe:meeting-pass"
+        /** The tag of the lock that lives with the phone model a meeting pass holds loaded. */
+        const val MEETING_MODEL_TAG = "babblescribe:meeting-pass-model"
         /** A 40 minute file on a slow phone model, with room to spare. */
         const val TIMEOUT_MS = 3L * 60 * 60 * 1000
+        /**
+         * The cap of the meeting pass locks: Android's own limit for a data sync service (6 hours), which ends the service through onTimeout. A meeting is up to
+         * 4 hours long, and the speaker step plus the speech parts on a slow phone can run past [TIMEOUT_MS]; a lock that expired earlier would let the CPU sleep mid pass.
+         */
+        const val MEETING_TIMEOUT_MS = 6L * 60 * 60 * 1000
     }
 }

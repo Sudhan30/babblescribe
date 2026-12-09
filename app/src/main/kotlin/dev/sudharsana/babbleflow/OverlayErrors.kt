@@ -39,9 +39,8 @@ data class OverlayError(
  */
 object OverlayErrors {
     /**
-     * The `screen` name the overlay sends for [screen]. A bare "models" from outside now lands on the Speech step, so the
-     * Models button asks for Models filtered to [language] (a known code), which opens Models itself. Without a known language
-     * it falls back to the plain name, which opens the Speech step one tap away from Models.
+     * The `screen` name the overlay sends for [screen]. The Models button asks for Models filtered to [language] (a known
+     * code). Without a known language it falls back to the plain name, which opens Models unfiltered.
      */
     fun appTarget(screen: String, language: String?): String = if (screen == Routes.MODELS) Routes.models(language) else screen
 

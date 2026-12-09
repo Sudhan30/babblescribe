@@ -122,7 +122,7 @@ internal object Routes {
         Destination(SNIPPETS, R.string.routes_title_snippets, R.string.routes_back_snippets, underSettings, null, false),
         // The step screens. Their aliases are the old names of the screens now reached from inside each step: an outside link
         // with an old name lands on the step. Inside the app those screens are still real routes (see [resolveInternal]).
-        Destination(SPEECH, R.string.routes_title_speech, R.string.routes_back_speech, underSettings, BarItem.SETTINGS, true, listOf(WELCOME, FLOW, MODELS, SPEAKER_FLOW)),
+        Destination(SPEECH, R.string.routes_title_speech, R.string.routes_back_speech, underSettings, BarItem.SETTINGS, true, listOf(WELCOME, FLOW, SPEAKER_FLOW)),
         Destination(POLISHING, R.string.routes_title_polishing, R.string.routes_back_polishing, underSettings, BarItem.SETTINGS, true, listOf(POLISH_STYLE, POLISH_FLOW)),
         Destination(WRITING, R.string.routes_title_writing, R.string.routes_back_writing, underSettings, BarItem.SETTINGS, true),
         Destination(TYPING, R.string.routes_title_typing, R.string.routes_back_typing, underSettings, BarItem.SETTINGS, true, listOf(SNIPPETS)),
@@ -133,7 +133,7 @@ internal object Routes {
     /** Names an outside caller may send: every route except a note or a meeting view (they need an id) plus every alias. */
     private val byExternalName: Map<String, String> = run {
         val outside = destinations.filter { it.route != NOTE && it.route != MEETING_VIEW && it.route != MEETING_NOTE }
-        // Aliases go last so an alias wins over a route of the same name: the old "models" lands on the Speech step.
+        // Aliases go last so an alias wins over a route of the same name: the old "flow" lands on the Speech step. "models" is not an alias: it opens Models.
         outside.associate { it.route to it.route } + outside.flatMap { d -> d.aliases.map { it to d.route } }
     }
     /** Route names the app itself navigates to; an old name that now has a step screen is still a real screen inside the app. */

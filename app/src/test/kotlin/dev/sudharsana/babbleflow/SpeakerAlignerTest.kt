@@ -365,19 +365,15 @@ class SpeakerAlignerTest {
     }
     @Test fun `turn chunks of 20000 turns finish in well under a second`() {
         val turns = (0 until 20_000).map { t("s${(it / 10) % 3}", it * 1_000L, it * 1_000L + if (it % 5 == 0) 200 else 900) }   // runs of ten merge
-        val start = System.nanoTime()
-        val out = chunks(turns, audioMs = 20_100_000)
-        val ms = (System.nanoTime() - start) / 1_000_000
-        assertTrue(out.isNotEmpty()); assertTrue("took $ms ms", ms < 1_000)
+        val (out, ms) = cpuMillisOf { chunks(turns, audioMs = 20_100_000) }
+        assertTrue(out.isNotEmpty()); assertTrue("took $ms ms of CPU", ms < 1_000)
     }
 
     // ---- hostile and out of range times ----
     @Test fun `a turn ending at Long MAX_VALUE or at 1e12 finishes fast with bounded chunks`() {
         listOf(Long.MAX_VALUE, 1_000_000_000_000L).forEach { end ->
-            val start = System.nanoTime()
-            val out = chunks(listOf(t("a", 0, end)))
-            val ms = (System.nanoTime() - start) / 1_000_000
-            assertTrue("took $ms ms", ms < 1_000)
+            val (out, ms) = cpuMillisOf { chunks(listOf(t("a", 0, end))) }
+            assertTrue("took $ms ms of CPU", ms < 1_000)
             assertTrue("${out.size} chunks", out.size <= MeetingValidator.MAX_MS / 29_000 + 2)
             assertEquals(MeetingValidator.MAX_MS, out.last().endMs); assertTrue(out.all { it.startMs >= 0 && it.endMs - it.startMs <= 30_300 })
         }
@@ -442,10 +438,8 @@ class SpeakerAlignerTest {
     // ---- delta audit ----
     @Test fun `2000 overlapping full length turns are refused, not planned`() {
         val turns = (0 until 2_000).map { t(if (it % 2 == 0) "a" else "b", 0, Long.MAX_VALUE) }
-        val start = System.nanoTime()
-        val plan = SpeakerAligner.turnChunks(turns)
-        val ms = (System.nanoTime() - start) / 1_000_000
-        assertTrue(plan is TurnChunking.Refused); assertTrue("took $ms ms", ms < 500)
+        val (plan, ms) = cpuMillisOf { SpeakerAligner.turnChunks(turns) }
+        assertTrue(plan is TurnChunking.Refused); assertTrue("took $ms ms of CPU", ms < 500)
         plan as TurnChunking.Refused
         assertTrue(plan.plannedMs > plan.budgetMs); assertEquals(2 * MeetingValidator.MAX_MS, plan.budgetMs)
         // the budget follows the audio length
@@ -519,10 +513,8 @@ class SpeakerAlignerTest {
     @Test fun `a turn every 1 second for 8 hours is refused by the request count, not just the audio`() {
         // 28,800 back to back 1 s turns fill 8 hours: padded audio stays under the budget, but that is 28,800 requests.
         val turns = (0 until 28_800).map { t(if (it % 2 == 0) "a" else "b", it * 1_000L, it * 1_000L + 1_000) }
-        val start = System.nanoTime()
-        val plan = SpeakerAligner.turnChunks(turns)
-        val ms = (System.nanoTime() - start) / 1_000_000
-        assertTrue(plan is TurnChunking.Refused); assertTrue("took $ms ms", ms < 5_000)
+        val (plan, ms) = cpuMillisOf { SpeakerAligner.turnChunks(turns) }
+        assertTrue(plan is TurnChunking.Refused); assertTrue("took $ms ms of CPU", ms < 5_000)
         plan as TurnChunking.Refused
         assertTrue(plan.plannedMs <= plan.budgetMs); assertTrue(plan.plannedChunks > plan.chunkCap)
         assertEquals(MeetingValidator.MAX_MS / 1_500 + 100, plan.chunkCap)
@@ -546,11 +538,9 @@ class SpeakerAlignerTest {
     @Test fun `a long text with 20000 windows cuts in one pass`() {
         val text = "word ".repeat(20_000).trim()   // about 100,000 characters
         val turns = (0 until 20_000).map { t(if (it % 2 == 0) "a" else "b", it * 5L, it * 5L + 5) }
-        val start = System.nanoTime()
-        val out = SpeakerAligner.alignSegments(listOf(TimedSegment(text, 0, 100_000)), turns)
-        val ms = (System.nanoTime() - start) / 1_000_000
+        val (out, ms) = cpuMillisOf { SpeakerAligner.alignSegments(listOf(TimedSegment(text, 0, 100_000)), turns) }
         assertEquals(20_000, out.size); assertEquals(text.replace(" ", ""), out.joinToString("") { it.text }.replace(" ", ""))
-        assertTrue("took $ms ms", ms < 1_000)
+        assertTrue("took $ms ms of CPU", ms < 1_000)
     }
     @Test fun `break points are found once and the nearest wins, the lower on a tie`() {
         val breaks = SpeakerAligner.breakPoints("ab cd,ef gh")
@@ -568,7 +558,8 @@ class SpeakerAlignerTest {
     private val STEPS_PER_NLOGN = 24L
     /** A backstop only, large enough for the slowest CI runner. It cannot tell good code from bad, the step count does. */
     private val BACKSTOP_MS = 10_000
-    private fun timed(block: () -> Unit): Long { val start = System.nanoTime(); block(); return (System.nanoTime() - start) / 1_000_000 }
+    /** CPU time of this thread, run once and cold: the step count is the real gate, and these blocks also fill the [SpeakerAligner.Work] they are given. */
+    private fun timed(block: () -> Unit): Long { val start = threadCpuNanos(); block(); return (threadCpuNanos() - start) / 1_000_000 }
     private val DAY8 = MeetingValidator.MAX_MS
     private fun spread(count: Int, speakers: Int = 4) = (0 until count).map { t("s${it % speakers}", it * (DAY8 / count), it * (DAY8 / count) + 1_000) }
     private fun budget(n: Int) = STEPS_PER_NLOGN * n * (32 - Integer.numberOfLeadingZeros(n))

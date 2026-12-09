@@ -3,7 +3,7 @@
 *   **Author:** Sudhan30
 *   **Status:** Approved (owner, 2026-11-24)
 *   **Date:** 2026-11-24
-*   **Brief:** `~/Desktop/concepts_brief-guided-connect.md` (owner answers Q1 to Q10 recorded there)
+*   **Brief:** a brief kept outside the repo (owner answers Q1 to Q10 recorded there)
 
 --------------------------------------------------------------------------------
 

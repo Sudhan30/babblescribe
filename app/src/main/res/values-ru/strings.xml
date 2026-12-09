@@ -2,17 +2,9 @@
 <resources>
     <string name="app_name">BabbleScribe</string>
     <string name="accessibility_description">Плавающий микрофон BabbleScribe. Показывает микрофон поверх других приложений, пока открыта клавиатура, и вводит надиктованные слова в поле, где вы находились. Это не инструмент специальных возможностей. Пропускает поля, которые приложения помечают как пароли.</string>
-    <string name="language">Язык</string>
-    <string name="english">Английский</string>
-    <string name="french">Французский</string>
     <string name="cancel">Отмена</string>
 
-    <string name="checking">Проверка…</string>
 
-    <string name="about">О приложении</string>
-    <string name="version">Версия</string>
-    <string name="granted">Разрешено</string>
-    <string name="enabled">Включено</string>
     <string name="save">Сохранить</string>
     <string name="connection_key_cleared_note">Вы изменили адрес, поэтому сохранённый ключ удалён. Введите ключ для нового адреса.</string>
     <string name="server_save_and_use">Сохранить и использовать мой сервер GPU</string>
@@ -25,14 +17,8 @@
     <string name="insights_goal_that_week">%1$s за ту неделю</string>
     <string name="insights_goal_reached_that_week">На той неделе вы достигли недельной цели.</string>
     <string name="insights_goal_short_that_week">Та неделя закончилась в %1$s от вашей цели.</string>
-    <string name="transcription_languages">Предпочитаемые языки</string>
     <string name="delete">Удалить</string>
-    <string name="later">Позже</string>
 
-    <string name="setup">Настройка</string>
-    <string name="engine">Движок</string>
-    <string name="groq_api_key">Ключ API Groq</string>
-    <string name="github">GitHub</string>
     <string name="model_quality_best_value">★★★ Лучшее соотношение</string>
     <string name="model_quality_stars">★★★</string>
     <string name="model_quality_best">★★★★ Лучшее качество</string>
@@ -274,7 +260,6 @@
     <string name="vk_busy_overlay">Плавающий микрофон записывает</string>
     <string name="vk_busy_studio">Идёт запись в BabbleScribe</string>
     <string name="vk_busy_processing">Завершается другая диктовка…</string>
-    <string name="vk_stop">Стоп</string>
     <string name="vk_cd_start">Начать диктовку</string>
     <string name="vk_cd_stop">Остановить диктовку</string>
     <string name="vk_cd_discard">Отбросить запись</string>
@@ -426,12 +411,6 @@
     <string name="rerun_choose_hint">Выберите загруженную модель или модель речевого API для этого запуска.</string>
     <string name="rerun_current_hint">Для этого запуска используются сохранённые настройки речи.</string>
     <string name="rerun_model_title">Речевая модель</string>
-    <string name="google_backup_owner_validation">Сборка для проверки владельцем. Проверьте скорость обработки пароля до включения резервного копирования, затем проверьте вход, копирование и восстановление на телефоне. В обычных выпусках функция отключена.</string>
-    <string name="google_backup_check_speed">Проверить скорость обработки пароля</string>
-    <string name="google_backup_check_running">Проверка скорости…</string>
-    <string name="google_backup_check_passed">Проверка пройдена: %1$d мс.</string>
-    <string name="google_backup_check_slow">Проверка заняла %1$d мс, больше 3 секунд. Оставьте резервное копирование выключенным.</string>
-    <string name="google_backup_check_failed">Не удалось проверить скорость. Закройте другие приложения и повторите попытку.</string>
 
     <!-- On phone polishing (design onphone-polishing, PR 6) -->
     <string name="phone_this_phone">Этот телефон</string>
@@ -623,7 +602,6 @@
     <string name="meeting_charging_text">Ваша встреча готова для меток говорящих.</string>
     <string name="meeting_view_status_recorded">Сохранена на этом телефоне · %1$d мин</string>
     <string name="meeting_view_status_failed">Говорящие не определены</string>
-    <string name="meeting_view_status_interrupted">Запись остановилась раньше времени</string>
     <string name="meeting_view_title">Встреча</string>
     <string name="meeting_view_provider_unknown">Служба распознавания речи</string>
     <string name="meeting_view_gone">Этой встречи больше нет на этом телефоне.</string>
@@ -643,7 +621,6 @@
     <string name="meeting_view_plain">Расшифровка без говорящих</string>
     <string name="meeting_view_charged">Возможно, %1$s уже взял плату за эту встречу.</string>
     <string name="meeting_view_charged_cost">Возможно, %1$s уже взял плату за эту встречу (около %2$s).</string>
-    <string name="meeting_view_working">Определяем, кто говорил</string>
     <string name="history_no_match">Нет заметок, подходящих под ваш поиск.</string>
     <string name="notes_search_clear">Очистить поиск</string>
 
@@ -687,7 +664,6 @@
     <string name="diagnostics_saving">Сохранение…</string>
     <string name="problem_network">Не удалось связаться с сервером. Проверьте подключение и повторите попытку.</string>
     <string name="problem_unlock">Не удалось разблокировать. Проверьте ключ восстановления.</string>
-    <string name="notes_this_week_title">Эта неделя</string>
     <string name="home_week_title">Эта неделя</string>
     <string name="home_week_goal">Цель %1$s</string>
     <string name="home_week_open">Открыть недельный прогресс в разделе «Аналитика»</string>
@@ -845,7 +821,6 @@
     <string name="secret_show">Показать</string>
     <string name="secret_hide">Скрыть</string>
     <string name="learn_more">Подробнее</string>
-    <string name="learn_show_less">Свернуть</string>
     <string name="state_expanded">Развёрнуто</string>
     <string name="state_collapsed">Свёрнуто</string>
     <string name="step_state_done">Готово</string>
@@ -1536,7 +1511,6 @@
     <string name="notes_filter_show_all">Показать все заметки</string>
     <string name="history_error_safe">%1$s Сохранённые файлы в безопасности. Проверьте память телефона и снова откройте BabbleScribe.</string>
     <string name="history_empty_body">Запишите мысль или используйте плавающий микрофон. Здесь появятся ваши заметки.</string>
-    <string name="history_empty_action">Записать что-нибудь</string>
     <string name="versions_done">Готово</string>
     <string name="versions_in_use">используется</string>
     <string name="versions_no_recognition">Текст распознавания не сохранён.</string>
@@ -1589,7 +1563,7 @@
     <string name="tdy_long_custom">Длинная заметка · ваш стиль применён к каждой части отдельно</string>
     <string name="tdy_partial_polished">Улучшено %1$d из %2$d · %3$d оставлено как сказано</string>
     <string name="tdy_partial_polished_split">Улучшено %1$d из %2$d · %3$d оставлено как сказано · ваш стиль применён к каждой части отдельно</string>
-    <string name="preset_note_openrouter">Используйте ключ OpenRouter. Каждый шаг выбирает свою модель; список моделей фильтруется по задаче. Цены сильно различаются; Whisper Large V3 Turbo самый дешёвый для речи.</string>
+    <string name="preset_note_openrouter">Используйте ключ OpenRouter. Каждый шаг выбирает свою модель; список моделей фильтруется по задаче. Цены сильно различаются.</string>
     <string name="preset_note_groq">Очень быстрые речь и текст. Используйте ключ API Groq.</string>
     <string name="preset_note_openai">Используйте ключ API OpenAI. whisper-1 и модели распознавания gpt-4o работают, пока OpenAI не отключит их 2027-02-26; чтобы продолжить их использовать, введите одну из них в поле «ID модели».</string>
     <string name="preset_note_elevenlabs">Используйте ключ API ElevenLabs с доступом к преобразованию речи в текст. Бесплатный тариф включает около 30 минут в месяц. Слова из словаря не отправляются, так как ElevenLabs берёт за них на 20%% больше.</string>
@@ -1674,7 +1648,6 @@
     <string name="l10n_bk_note_frozen">Настройки в последней копии от %1$s: %2$s. Заметки актуальны.</string>
     <string name="l10n_bk_recordings">Записи</string>
     <string name="l10n_bk_recordings_count">Записи (%1$d · %2$s)</string>
-    <string name="l10n_bk_debug_only">Только в отладочной сборке: резервное копирование не попадёт в релизы, пока не будет готово восстановление.</string>
     <string name="l10n_bk_what_to_back_up">Что копировать</string>
     <string name="l10n_bk_notes">Заметки</string>
     <string name="l10n_bk_settings">Настройки</string>
@@ -2016,14 +1989,67 @@
     <string name="l10n_st_sj_refresh">Обновить сгенерированную речь</string>
     <string name="l10n_st_sj_empty">Здесь появится речь, созданная из расшифровки.</string>
     <string name="l10n_st_sj_synthetic">Синтезированная · %1$s · %2$s</string>
+    <string name="l10n_st_sj_status_pending">ожидает</string>
+    <string name="l10n_st_sj_status_queued">в очереди</string>
+    <string name="l10n_st_sj_status_running">выполняется</string>
+    <string name="l10n_st_sj_status_complete">завершено</string>
+    <string name="l10n_st_sj_status_failed">не удалось</string>
+    <string name="l10n_st_sj_status_interrupted">прервано</string>
+    <string name="l10n_st_sj_status_cancelled">отменено</string>
+    <string name="l10n_st_sj_status_unknown">неизвестно</string>
     <string name="l10n_st_sj_save">Сохранить аудио</string>
     <string name="l10n_st_sj_share">Поделиться аудио</string>
     <string name="l10n_st_sj_cancel">Отмена</string>
     <string name="l10n_st_sj_delete">Удалить аудио</string>
+    <string name="l10n_st_sj_queuing">Постановка речи в очередь…</string>
+    <string name="l10n_st_sj_generate">Сгенерировать речь</string>
+    <string name="l10n_st_sj_share_chooser">Поделиться сгенерированной речью</string>
+    <string name="l10n_st_sj_check">Проверить или загрузить</string>
+    <string name="l10n_st_sj_again">Загрузить снова</string>
+    <string name="l10n_st_sj_pair_original">Подключите исходный сервер этого задания</string>
     <string name="l10n_st_bd_open_note">Открыть заметку</string>
     <string name="l10n_st_bd_close">Закрыть</string>
     <string name="l10n_st_bd_summary">Сводка</string>
     <string name="l10n_st_bd_row">%1$s: %2$s</string>
+    <string name="l10n_st_bd_calls_cost">Вызовы и стоимость</string>
+    <string name="l10n_st_bd_length">Длительность записи</string>
+    <string name="l10n_st_bd_total_time">Общее время</string>
+    <string name="l10n_st_bd_total_cost">Общая стоимость</string>
+    <string name="l10n_st_bd_stop_text">От «Стоп» до текста</string>
+    <string name="l10n_st_bd_stop_polished">От «Стоп» до улучшенного текста</string>
+    <string name="l10n_st_bd_not_known">Неизвестно</string>
+    <string name="l10n_st_bd_no_link">Эта диктовка была сохранена до того, как с ней связали вызовы, поэтому стоимость неизвестна. Шаги выше взяты из её сохранённого журнала обработки.</string>
+    <string name="l10n_st_bd_no_rows">Для этой диктовки нет сохранённой записи вызовов. Сведения о вызовах хранятся 90 дней, а Очистить историю их удаляет.</string>
+    <string name="l10n_st_bd_time_both">%1$s (речь %2$s, улучшение текста %3$s)</string>
+    <string name="l10n_st_bd_time_speech">%1$s (речь %2$s)</string>
+    <string name="l10n_st_bd_time_polishing">%1$s (улучшение текста %2$s)</string>
+    <string name="l10n_st_bd_cost_both">%1$s по данным сервиса плюс около %2$s по оценке</string>
+    <string name="l10n_st_bd_cost_reported">%1$s, сообщено сервисом</string>
+    <string name="l10n_st_bd_cost_estimated">Около %1$s, по оценке</string>
+    <string name="l10n_st_bd_cost_and_credits">%1$s, %2$s</string>
+    <string name="l10n_st_bd_pair">%1$s, %2$s</string>
+    <string name="l10n_st_bd_model">Модель: %1$s</string>
+    <string name="l10n_st_bd_audio">Длительность аудио: %1$s</string>
+    <string name="l10n_st_bd_time_taken">Затрачено времени: %1$s</string>
+    <string name="l10n_st_bd_time_not_recorded">Затрачено времени: не записано</string>
+    <string name="l10n_st_bd_result">Результат: %1$s</string>
+    <string name="l10n_st_bd_done">Готово</string>
+    <string name="l10n_st_bd_waited">Ожидание, сервер был занят</string>
+    <string name="l10n_st_bd_trouble_took_over">%1$s: %2$s, его заменил %3$s</string>
+    <string name="l10n_st_bd_trouble_alone">%1$s: %2$s, другого шага для замены не нашлось</string>
+    <string name="l10n_st_bd_skip_setup_phone">нет готовой модели, проверьте «Модели»</string>
+    <string name="l10n_st_bd_fail_no_language_model">Нет речевой модели для этого языка</string>
+    <string name="l10n_st_bd_polish_skip_run">исключён до конца этого запуска после проблемы</string>
+    <string name="l10n_st_bd_polish_skip_cooling">на паузе, недавно был занят</string>
+    <string name="l10n_st_bd_tokens">Токены: %1$d на входе, %2$d на выходе</string>
+    <string name="l10n_st_bd_status_rejected">Отклонено</string>
+    <string name="l10n_st_bd_cost_own">Стоимость: работает на вашем оборудовании</string>
+    <string name="l10n_st_bd_cost_maybe">Стоимость: возможно, списана плата</string>
+    <string name="l10n_st_bd_cost_maybe_about">Стоимость: возможно, списана плата, около %1$s</string>
+    <string name="l10n_st_bd_cost_line_reported">Стоимость: %1$s, сообщено сервисом</string>
+    <string name="l10n_st_bd_cost_line_estimated">Стоимость: около %1$s, по оценке</string>
+    <string name="l10n_st_bd_cost_line_unknown">Стоимость: неизвестно</string>
+    <string name="l10n_st_bd_credits">Кредиты: около %1$d</string>
     <string name="l10n_st_rec_meeting_stopped">Запись встречи остановилась. Записанный звук сохранён.</string>
     <string name="l10n_st_rec_transcription_stopped">Расшифровка остановилась. Нажмите «Расшифровать», чтобы продолжить.</string>
     <string name="l10n_st_lr_update">Для поиска тем нужно обновить ваш сервер</string>
@@ -2129,6 +2155,14 @@
     <string name="l10n_set_polish_details">Подробности</string>
     <string name="l10n_set_model_licences_empty">На этом телефоне нет модели доработки. Её лицензия появится здесь после загрузки.</string>
     <string name="l10n_set_licences_libraries">Библиотеки</string>
+    <string name="l10n_set_licences_doc_of">Лицензия %1$s</string>
+    <string name="l10n_set_licences_font_of">Лицензия шрифта %1$s</string>
+    <string name="l10n_set_licences_notices">Уведомления и указание авторства</string>
+    <string name="l10n_set_licences_notices_sub">Исходные проекты, шрифты и речевые модели</string>
+    <string name="l10n_set_licences_with_speakers">%1$s, метки говорящих</string>
+    <string name="l10n_set_licences_with_speech_model">%1$s, речевая модель</string>
+    <string name="l10n_set_licences_not_affiliated">BabbleScribe не связан с ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic и Google.</string>
+    <string name="l10n_set_licences_unavailable">Текст лицензии недоступен.</string>
     <string name="l10n_set_themes_cancel">Отмена</string>
     <string name="l10n_set_themes_continue">Продолжить</string>
     <string name="l10n_set_themes_retry_failed">Повторить неудавшиеся заметки</string>
@@ -2192,7 +2226,7 @@
     <string name="l10n_fin_a_filter_all">Все</string>
     <string name="l10n_fin_a_filter_downloaded">Загруженные</string>
     <string name="l10n_fin_a_filter_fits">Подходят для моих языков</string>
-    <string name="l10n_fin_b_intro">Обращения этого телефона к вашим подключениям. Пометка «около» означает оценку.</string>
+    <string name="l10n_fin_b_intro">Вызовы, которые этот телефон направлял вашим подключениям. Пометка «около» означает оценку.</string>
     <string name="l10n_fin_b_period_today">Сегодня</string>
     <string name="l10n_fin_b_period_7">7 дней</string>
     <string name="l10n_fin_b_period_30">30 дней</string>
@@ -2220,7 +2254,7 @@
     <string name="l10n_fin_b_cost_both">%1$s плюс около %2$s</string>
     <string name="l10n_fin_b_about">около %1$s</string>
     <string name="l10n_fin_b_not_reported">не сообщается</string>
-    <string name="l10n_fin_b_no_calls">Нет обращений</string>
+    <string name="l10n_fin_b_no_calls">Нет вызовов</string>
     <string name="l10n_fin_b_tokens">%1$s токенов</string>
     <string name="l10n_fin_b_about_credits">около %1$s кредитов</string>
     <string name="l10n_fin_b_failed">ошибок: %1$s</string>
@@ -2306,6 +2340,10 @@
     <string name="l10n_fin_c_bk_server_change">Google Drive не завершил изменение. Ничего не потеряно; попробуйте ещё раз.</string>
     <string name="l10n_fin_c_bk_memory">На этом телефоне не хватает памяти. Закройте другие приложения и попробуйте ещё раз.</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Ваша резервная копия Google была сброшена на другом телефоне.</string>
+    <string name="l10n_fin_c_bk_notice_title">Резервная копия BabbleScribe</string>
+    <string name="l10n_fin_c_bk_notice_channel">Резервная копия</string>
+    <string name="l10n_fin_c_bk_notice_quota">Хранилище Google заполнено, поэтому BabbleScribe не может делать резервные копии.</string>
+    <string name="l10n_fin_c_bk_notice_key_files">В Google Drive слишком много неожиданных файлов там, где BabbleScribe хранит ключ резервной копии, поэтому резервное копирование остановлено. Откройте настройки резервного копирования.</string>
     <string name="l10n_fin_c_bk_save_change">Не удалось сохранить изменение на этом телефоне. Попробуйте ещё раз.</string>
     <string name="l10n_fin_c_bk_restore_not_offered">Восстановление пока недоступно в этой версии.</string>
     <string name="l10n_fin_c_bk_drive_answer">Google Drive ответил не так, как ожидалось. Попробуйте позже.</string>

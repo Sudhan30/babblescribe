@@ -24,7 +24,7 @@ class ScreenSendersTest {
         Regex("""putExtra\("screen",\s*$literal"""), Regex("""openIntent\([^,()]+,\s*$literal"""),
         // pill and overlay fields that carry a screen name
         Regex("""\b(?:openApp|openScreen|settingsScreen)\s*=\s*(?:if\s*\([^)]*\)\s*)?$literal"""),
-        // the wrapper activities in MainActivity.kt, ProviderSettingsActivity and ServerSettingsActivity
+        // the wrapper activities in MainActivity.kt
         Regex("""BabbleFlowActivity\($literal"""),
     )
 
@@ -44,8 +44,6 @@ class ScreenSendersTest {
             "HomeScreen.kt" to setOf("models", "providers", "setup", "studio"),
             "VoiceKeyboardPolicy.kt" to setOf("studio"),
             "MainActivity.kt" to setOf("typing"),
-            "ProviderSettingsActivity.kt" to setOf("providers"),
-            "ServerSettingsActivity.kt" to setOf("server"),
         )
         for ((name, names) in expected) {
             val sent = byFile[name].orEmpty().toSet()

@@ -116,6 +116,10 @@
         <item quantity="one">Gravado %1$d segundo</item>
         <item quantity="other">Gravados %1$d segundos</item>
     </plurals>
+    <plurals name="l10n_st_bd_polished_sections">
+        <item quantity="one">%1$d seção refinada</item>
+        <item quantity="other">%1$d seções refinadas</item>
+    </plurals>
     <plurals name="l10n_fin_b_calls">
         <item quantity="one">%1$s chamada</item>
         <item quantity="other">%1$s chamadas</item>

@@ -11,6 +11,8 @@ import android.content.SharedPreferences
  */
 internal class RoutedMeetingSpeech(
     private val route: StudioRoute, sink: UsageSink = UsageSink.NONE, prices: () -> PriceTable? = { null },
+    /** Opens the loaded model of a This phone step for a model and a language; null loads nothing early (each part then loads its own, as before). A test passes a fake. */
+    private val openPhone: (model: String, language: String) -> PhoneEngine.Session? = { _, _ -> null },
 ) : MeetingSpeech {
     override var onBilledSend: () -> Unit = {}
     /** "Phone and my server only", read when each part is sent (the route holds the value from when it was captured). */
@@ -30,6 +32,11 @@ internal class RoutedMeetingSpeech(
     override val steps: List<SpeechStepInfo> = eligible.map { infos.getValue(it) }
     override val runId: String get() = run.id
 
+    /** The one loaded phone model of this pass, with the model and language it was opened for. Read and written by the pass's own coroutine and by [close]. */
+    private class Held(val model: String, val language: String, val session: PhoneEngine.Session)
+    private val held = Any()
+    private var phone: Held? = null
+
     override suspend fun part(pcm: ByteArray, chunk: Int, wantTimes: Boolean, subset: Subset): PartResult {
         val cloudOk = cloudAllowed()
         val list = eligible.filter { PassModeChoice.allows(subset, infos.getValue(it)) && (cloudOk || infos.getValue(it).network != EngineNetwork.CLOUD) && (allowed?.contains(PassModeChoice.keyName(infos.getValue(it))) ?: true) }
@@ -39,12 +46,40 @@ internal class RoutedMeetingSpeech(
             // Steps that sit out of this mode are named in the trace, once.
             eligible.filter { it !in list }.forEach { run.record(SpeechStepRow(1, 1, it.name, it.model, SpeechStepRow.SKIPPED, if (subset == Subset.TIMED) "no_times" else "billed_per_call", null, 0, 0, false)) }
         }
-        val request = SpeechRequest(pcm, route.languages, route.vocabulary, privateOnly = !cloudOk, wantTimes = wantTimes)
+        val seconds = ((pcm.size + 31_999) / 32_000)
+        val probe = SpeechRequest(pcm, route.languages, route.vocabulary, privateOnly = !cloudOk, wantTimes = wantTimes)
+        // The step this part starts at, as the executor will pick it (it starts at the step that last worked, and skips what the filters refuse).
+        val first = list.drop(run.sticky).firstOrNull { executor.skipReason(it, route, probe, seconds) == null }
+        val session = phoneSessionFor((first?.engine as? PhoneEngine)?.model)
+        val request = if (session == null) probe else SpeechRequest(pcm, route.languages, route.vocabulary, privateOnly = !cloudOk, wantTimes = wantTimes, recognizer = session.recognizer)
         return when (val outcome = executor.execute(route, list, run, request, chunk + 1)) {
             is SpeechOutcome.Text -> PartResult.Text(outcome.text, outcome.words, outcome.language, list.getOrNull(run.sticky)?.let { infos[it] })
             is SpeechOutcome.Failed -> PartResult.Failed(outcome.kind, outcome.delivery, outcome.note)
         }
     }
+
+    /**
+     * The loaded model for the phone step a part starts at, opened the first time a part reaches one. The key is the one [PhoneEngine.transcribe] builds
+     * for this request: the step's model and the pass's one language (a meeting's request is never flipped). A session is reused only for the same model
+     * and language; any other key, or a part that starts at a step that is not This phone, lets the held model go first, so two models are never in
+     * memory together. A held model that a mismatching request already closed (the personal dictionary changed) is opened again. Null when no model is held (no phone step, or the model could not be opened): the part then loads its own, as it always did.
+     */
+    private fun phoneSessionFor(model: String?): PhoneEngine.Session? = synchronized(held) {
+        val language = route.languages.singleOrNull().orEmpty()
+        val now = phone
+        if (model == null) { closeHeld(); return null }
+        if (now != null && now.model == model && now.language == language && now.session.recognizer.started) return now.session
+        closeHeld()
+        return openPhone(model, language)?.also { phone = Held(model, language, it) }
+    }
+
+    private fun closeHeld() { phone?.let { phone = null; it.session.close() } }
+
+    /** Gives the phone model back. Safe to call any number of times and from any exit path; a later part opens it again. */
+    override fun close() = synchronized(held) { closeHeld() }
+
+    /** Waits for the model of any ended pass that was still loading when it was closed, so the speaker model never loads next to it. */
+    override suspend fun awaitReleased() = PhoneEngine.Session.awaitClosedModels()
 
     /** The eligible steps a part of [subset] may use, in flow order, as the line under the chips names them. */
     fun eligibleFor(subset: Subset): List<First> = eligible.filter { PassModeChoice.allows(subset, infos.getValue(it)) }.map { First(it, it.engine.caps.network) }
@@ -62,7 +97,9 @@ internal class RoutedMeetingSpeech(
         fun capture(c: Context, language: String? = null): RoutedMeetingSpeech {
             val epoch = c.appPrefs().getLong("history_epoch", 0)
             val route = StudioRoute.capture(c, language, FlowRun(epoch))
-            return RoutedMeetingSpeech(route, UsageSinks.sink(c), UsageSinks.prices(c)).also { it.cloudAllowed = { SpeakerFlows.cloudAllowed(c) } }
+            return RoutedMeetingSpeech(route, UsageSinks.sink(c), UsageSinks.prices(c)) { model, lang ->
+                PhoneEngine.openSession(c.applicationContext, model, lang, PartialWakeLock(c.applicationContext, PartialWakeLock.MEETING_MODEL_TAG, PartialWakeLock.MEETING_TIMEOUT_MS))
+            }.also { it.cloudAllowed = { SpeakerFlows.cloudAllowed(c) } }
         }
     }
 }

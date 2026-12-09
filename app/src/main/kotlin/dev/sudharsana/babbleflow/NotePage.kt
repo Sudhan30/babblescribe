@@ -6,6 +6,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.FlowRow
 import dev.sudharsana.babbleflow.ui.components.ActionChip
+import dev.sudharsana.babbleflow.ui.components.fitLabelSize
 import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
 import android.content.Context
 import dev.sudharsana.babbleflow.ui.components.localizedContext
@@ -42,8 +43,6 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.platform.LocalDensity
@@ -53,6 +52,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -90,12 +90,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.rememberTextMeasurer
+import dev.sudharsana.babbleflow.ui.components.fitsWithoutCutting
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import dev.sudharsana.babbleflow.ui.components.CardSlice
 import dev.sudharsana.babbleflow.ui.components.dialogNavigationBarsInsets
@@ -106,7 +113,6 @@ import dev.sudharsana.babbleflow.ui.components.DocumentColumn
 import dev.sudharsana.babbleflow.ui.components.DocumentField
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.EmptyState
-import dev.sudharsana.babbleflow.ui.components.LearnMore
 import dev.sudharsana.babbleflow.ui.components.ListRow
 import dev.sudharsana.babbleflow.ui.components.NotesPage
 import dev.sudharsana.babbleflow.ui.components.PrimaryButton
@@ -185,11 +191,15 @@ import java.util.UUID
     var titleNote by remember(entry.id) { mutableStateOf("") }
     // The route reads the key store, so it is read off the main thread.
     var titleRoute by remember(entry.id) { mutableStateOf<TitleButtonRoute?>(null) }
+    // Decided once per open, from the last read (kept across starts of the app), so the reserved row cannot come and go while this read is still out.
+    val holdTitleRow = remember(entry.id) { TitleButtonRoute.lastPageReadWasReady(c) != true }
     val titleConfirm = rememberSendConfirm(entry.id)
     val privateNowForTitle = controller?.state?.value?.let { it.gatesPrivate } ?: false
     // Read again at the tap and just before the send, so a Private session started after the last composition still counts.
     fun privateLiveForTitle() = controller?.state?.value?.let { it.gatesPrivate } ?: privateNowForTitle
-    LaunchedEffect(entry.id, entry.title, privateNowForTitle) { titleRoute = withContext(Dispatchers.IO) { TitleButtonRoute.capture(c, privateNowForTitle) } }
+    LaunchedEffect(entry.id, entry.title, privateNowForTitle) {
+        titleRoute = withContext(Dispatchers.IO) { TitleButtonRoute.pageRead(c, privateNowForTitle) }.also { TitleButtonRoute.notePageRead(c, it) }
+    }
     var pinned by remember(entry.id) { mutableStateOf(entry.pinned) }
     var original by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -316,20 +326,14 @@ import java.util.UUID
                             // While the keyboard is up the dock keeps one slim row of icons (each still named for TalkBack), so the text keeps its room.
                             // Otherwise, at a large font the four labels cannot share one row without cutting a word, so they take two rows of two.
                             val compact = WindowInsets.isImeVisible
-                            val items = buildList<@Composable RowScope.() -> Unit> {
-                                add { DockAction(Icons.Rounded.ContentCopy, stringResource(R.string.note_copy), { TranscriptActions.copy(c, text) }, Modifier.weight(1f).testTag("dock-copy"), enabled = text.isNotBlank(), compact = compact) }
-                                add { DockAction(Icons.Rounded.Share, stringResource(R.string.note_share), { TranscriptActions.share(c, text, subject = title) }, Modifier.weight(1f).testTag("dock-share"), enabled = text.isNotBlank(), compact = compact) }
+                            val actions = buildList {
+                                add(DockItem(Icons.Rounded.ContentCopy, stringResource(R.string.note_copy), { TranscriptActions.copy(c, text) }, "dock-copy", enabled = text.isNotBlank()))
+                                add(DockItem(Icons.Rounded.Share, stringResource(R.string.note_share), { TranscriptActions.share(c, text, subject = title) }, "dock-share", enabled = text.isNotBlank()))
                                 if (rerunAvailable == RerunAvailability.AVAILABLE) {
-                                    add {
-                                        DockAction(
-                                            Icons.Rounded.GraphicEq, stringResource(R.string.note_transcribe_again), { rerunning = true },
-                                            Modifier.weight(1f).testTag("transcribe-again"), enabled = rerunReason == null, compact = compact,
-                                        )
-                                    }
+                                    add(DockItem(Icons.Rounded.GraphicEq, stringResource(R.string.note_transcribe_again), { rerunning = true }, "transcribe-again", enabled = rerunReason == null))
                                 }
-                                add { DockAction(Icons.Rounded.Tune, stringResource(R.string.note_tools), { toolsOpen = true }, Modifier.weight(1f).testTag("dock-tools"), compact = compact) }
+                                add(DockItem(Icons.Rounded.Tune, stringResource(R.string.note_tools), { toolsOpen = true }, "dock-tools"))
                             }
-                            val perRow = if (!compact && LocalDensity.current.fontScale > 1.3f) 2 else items.size
                             Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.s8, vertical = Spacing.s4)) {
                                 // Q9: the phone wrote this note and the paired server answers its health check. Never automatic: only this tap runs it.
                                 if (offersBetter && recording != null && rerunAvailable == RerunAvailability.AVAILABLE) {
@@ -349,12 +353,7 @@ import java.util.UUID
                                         Modifier.fillMaxWidth().padding(vertical = Spacing.s4).testTag("shared-better"), enabled = rerunReason == null,
                                     )
                                 }
-                                items.chunked(perRow).forEach { rowItems ->
-                                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                                        rowItems.forEach { it() }
-                                        repeat(perRow - rowItems.size) { Spacer(Modifier.weight(1f)) }
-                                    }
-                                }
+                                DockRows(actions, compact)
                             }
                         }
                     }
@@ -466,8 +465,20 @@ import java.util.UUID
                                             )
                                         }
                                     }
-                                    (titleNote.ifBlank { (titleRoute as? TitleButtonRoute.Unavailable)?.reason.orEmpty() }).takeIf { it.isNotBlank() }?.let {
-                                        Text(it, Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    val titleLine = titleNote.ifBlank { (titleRoute as? TitleButtonRoute.Unavailable)?.reason.orEmpty() }
+                                    if (titleLine.isNotBlank()) {
+                                        Text(titleLine, Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    } else if (titleRoute == null && holdTitleRow) {
+                                        // The route is still being read. Hold the line's room from the first frame (invisible, no tag, nothing for the screen reader)
+                                        // so the text and Save do not drop by the line when it lands. The page guesses from the last read (kept in the preferences, so it survives a start of the app): when that
+                                        // read found a route ready there is no line to hold room for, so nothing is reserved and nothing moves; when it found none, or
+                                        // nothing was ever kept, the room is held. Only the first open after an install or a change of setup can rise by the row once.
+                                        // The words are the ones the read gives most often: "paused" when On this phone only is on (a setting, known now), else the
+                                        // one an unset connection gives. A rarer reason of another length (cloud off) moves the page by the difference only.
+                                        Text(
+                                            if (PhoneOnly.isOn(c)) TitleButtonRoute.PHONE_ONLY else TitleButtonRoute.NOTHING_CHOSEN, Modifier.alpha(0f).clearAndSetSemantics {},
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                     SendConfirmLine(titleConfirm)
                                 }
@@ -677,8 +688,48 @@ import java.util.UUID
     }
 }
 
-/** One dock action: an icon over a label, at least 48dp tall, wrapping its label rather than cutting it. [compact] shows the icon alone, named for TalkBack. */
-@Composable private fun DockAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, compact: Boolean = false) {
+/** One action in the note dock. [tag] is its test tag. */
+internal class DockItem(val icon: ImageVector, val label: String, val onClick: () -> Unit, val tag: String, val enabled: Boolean = true)
+
+/**
+ * The dock's actions, every one the same height. They share one row while each label shows whole at the smallest size its row allows, and take two
+ * rows of two when one cannot (a large font, a narrow phone, a long word) rather than cut a word. [compact] shows icons alone (the keyboard is up).
+ */
+@Composable internal fun DockRows(actions: List<DockItem>, compact: Boolean) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelMedium
+    val largeText = LocalDensity.current.fontScale > 1.3f
+    // Every cell takes the height of the tallest one, in one row or two. The label sizes are worked out here (see fitLabelSize) so a cell's height is
+    // known before it is measured, and the cells are measured once, at that height.
+    SubcomposeLayout { constraints ->
+        val width = constraints.maxWidth
+        val padding = 2 * Spacing.s4.roundToPx()
+        fun sizes(perRow: Int) = actions.map { fitLabelSize(measurer, it.label, style, BAR_LABEL_MIN_SP.sp, width / perRow - padding) }
+        // All in one row when every label shows whole at its smallest size (or the keyboard is up and only icons show); otherwise two to a row.
+        val inOneRow = compact || (!largeText && actions.all {
+            measurer.measure(it.label, style.copy(fontSize = BAR_LABEL_MIN_SP.sp), maxLines = 2, constraints = Constraints(maxWidth = (width / actions.size - padding).coerceAtLeast(0))).fitsWithoutCutting()
+        })
+        val perRow = if (inOneRow) actions.size else 2
+        val labelSizes = if (compact) actions.map { style.fontSize } else sizes(perRow)
+        val cells = subcompose(Unit) {
+            actions.forEachIndexed { i, a -> DockAction(a.icon, a.label, a.onClick, Modifier.testTag(a.tag), a.enabled, compact, labelSizes[i]) }
+        }
+        val height = cells.maxOfOrNull { it.minIntrinsicHeight(width / perRow) } ?: 0
+        val rows = (cells.size + perRow - 1) / perRow
+        val placed = cells.mapIndexed { i, cell ->
+            val column = i % perRow
+            val left = width * column / perRow
+            Triple(cell.measure(Constraints.fixed(width * (column + 1) / perRow - left, height)), left, (i / perRow) * height)
+        }
+        layout(width, height * rows) { placed.forEach { (p, x, y) -> p.placeRelative(x, y) } }
+    }
+}
+
+/**
+ * One dock action: an icon over a label, at least 48dp tall. The label is shown at [labelSize] (see [fitLabelSize]): on one line where it fits, at its
+ * normal size on two lines where it does not, and never cut. [compact] shows the icon alone, named for TalkBack.
+ */
+@Composable private fun DockAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, compact: Boolean, labelSize: TextUnit) {
     val tint = MaterialTheme.colorScheme.onSurface.let { if (enabled) it else it.copy(alpha = 0.38f) }
     Column(
         modifier.fillMaxHeight().heightIn(min = if (compact) 48.dp else 56.dp).clip(MaterialTheme.shapes.medium)
@@ -687,6 +738,6 @@ import java.util.UUID
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, if (compact) label else null, Modifier.size(24.dp), tint = tint)
-        if (!compact) Text(label, style = MaterialTheme.typography.labelMedium, color = tint, textAlign = TextAlign.Center, maxLines = 2)
+        if (!compact) Text(label, style = MaterialTheme.typography.labelMedium.copy(fontSize = labelSize), color = tint, textAlign = TextAlign.Center, maxLines = 2)
     }
 }

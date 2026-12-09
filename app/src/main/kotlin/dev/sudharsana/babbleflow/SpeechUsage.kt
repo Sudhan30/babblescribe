@@ -2,7 +2,9 @@ package dev.sudharsana.babbleflow
 
 import android.content.Context
 import androidx.annotation.VisibleForTesting
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Where the executor reports a call (ADR-006 section 4). The caller picks [record] or [recordPrivate] from the route's `privateTake`
@@ -191,6 +193,16 @@ class UsageLogSink(
 
     companion object {
         private const val DAY_MS = 24L * 60 * 60 * 1000
+
+        /**
+         * Test seam: queues a marker on the shared usage-log thread and waits for it. Tasks run in order, so when it returns every write, prune and clear queued
+         * before the call (by any sink, including the one the application creates at start) has finished. True when the marker ran within [timeoutMillis].
+         */
+        @VisibleForTesting internal fun awaitQueuedWork(timeoutMillis: Long): Boolean {
+            val reached = CountDownLatch(1)
+            ASYNC(Runnable { reached.countDown() })
+            return reached.await(timeoutMillis, TimeUnit.MILLISECONDS)
+        }
         private val ASYNC: (Runnable) -> Unit by lazy {
             val pool = Executors.newSingleThreadExecutor { r -> Thread(r, "usage-log").apply { isDaemon = true } }
             ({ task -> runCatching { pool.execute(task) } }) // a refused task is dropped like a failed write
