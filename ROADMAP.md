@@ -11,7 +11,7 @@ Make the app easy for a new person without removing anything that people already
 * A guided way to add a cloud service or your own server.
 * A slimmer first run.
 
-The design is called Simple by default and is written down in `docs/designs/`. Work follows it in small pull requests.
+The design is called Simple by default. It is in review in an open pull request and will be added to `docs/designs/` when it is approved. Work follows it in small pull requests.
 
 ## Done
 
