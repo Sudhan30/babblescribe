@@ -1194,8 +1194,8 @@
     <string name="tt_fmt_actions_hint">Des tâches concrètes, avec responsables et dates uniquement s\'ils sont mentionnés.</string>
     <string name="tt_fmt_concise">Concis</string>
     <string name="tt_fmt_concise_hint">Les mêmes points en moins de mots.</string>
-    <string name="tt_fmt_polished_in">Retouchée dans une autre langue</string>
-    <string name="tt_fmt_polished_in_hint">La même note, rédigée dans la langue de votre choix.</string>
+    <string name="tt_fmt_polished_in">Retouchée, rédigée dans la langue de votre choix</string>
+    <string name="tt_fmt_polished_in_hint">Retouche, avec le résultat rédigé dans la langue de votre choix.</string>
     <string name="tt_section">Donnez forme à vos idées</string>
     <string name="tt_intro">Transformez une dictée brute en brouillon clair.</string>
     <string name="tt_format">Format</string>
@@ -1519,7 +1519,7 @@
     <string name="versions_no_recognition">Aucun texte de reconnaissance n\'a été conservé.</string>
     <string name="versions_hide_recognition">Masquer la reconnaissance</string>
     <string name="versions_show_recognition">Afficher la reconnaissance</string>
-    <string name="polish_add_language">Retoucher dans une autre langue</string>
+    <string name="polish_add_language">Retoucher, en rédigeant dans la langue de votre choix</string>
     <string name="polish_again">Retoucher à nouveau</string>
     <string name="polish_switch_title">Changer de version ?</string>
     <string name="polish_switch_body">Vous avez des modifications non enregistrées. Le changement remplace le texte de l\'éditeur par cette version.</string>
@@ -1528,7 +1528,7 @@
     <string name="polish_offer_checking">Vérification de la destination.</string>
     <string name="polish_offer_server">Utilise votre serveur associé.</string>
     <string name="polish_offer_connection">Utilise votre connexion d\'écriture : %1$s</string>
-    <string name="polish_offer_run">Retoucher en %1$s</string>
+    <string name="polish_offer_run">Retoucher, en rédigeant en %1$s</string>
     <string name="rerun_model_size">~%1$d Mo</string>
     <string name="rerun_intro">Traite à nouveau l\'enregistrement sauvegardé. Votre texte actuel reste dans Versions.</string>
     <string name="rerun_fillers_row">Supprimer seulement les mots de remplissage · sur ce téléphone</string>
@@ -1884,11 +1884,9 @@
     <string name="l10n_su_p_style">Style</string>
     <string name="l10n_su_p_recommended_paren">\u0020(recommandé)</string>
     <string name="l10n_su_p_style_off">Désactivé</string>
-    <string name="l10n_su_p_style_light">Léger</string>
     <string name="l10n_su_p_style_light_d">tics de langage, ponctuation, majuscules</string>
-    <string name="l10n_su_p_style_polished">Soigné</string>
     <string name="l10n_su_p_style_polished_d">corrige aussi la grammaire et adoucit les phrases</string>
-    <string name="l10n_su_p_phone_light">Sur ce téléphone, %1$s corrige en mode Léger.</string>
+    <string name="l10n_su_p_phone_light">Sur ce téléphone, %1$s utilise la retouche légère.</string>
     <string name="l10n_su_p_polish_phone">Améliorer sur ce téléphone</string>
     <string name="l10n_su_p_writing_tools">Outils d\'écriture</string>
     <string name="l10n_su_p_keep_going">Vous pouvez continuer. Le téléchargement se poursuit en arrière-plan.</string>
@@ -2022,7 +2020,7 @@
     <string name="l10n_st_bd_stop_polished">Arrêt jusqu\'au texte retouché</string>
     <string name="l10n_st_bd_not_known">Non connu</string>
     <string name="l10n_st_bd_no_link">Cette dictée a été enregistrée avant que ses appels lui soient associés, donc le coût n\'est pas connu. Les étapes ci-dessus viennent de sa trace enregistrée.</string>
-    <string name="l10n_st_bd_no_rows">Aucun relevé d\'appels n\'est conservé pour cette dictée. Les détails des appels sont gardés 90 jours, et Effacer l\'historique les supprime.</string>
+    <string name="l10n_st_bd_no_rows">Aucun relevé d\'appels n\'est conservé pour cette dictée. Les détails des appels sont gardés 90 jours, et « %1$s » ou « %2$s » les supprime.</string>
     <string name="l10n_st_bd_time_both">%1$s (voix %2$s, retouche %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (voix %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (retouche %2$s)</string>
@@ -2281,10 +2279,6 @@
     <string name="l10n_fin_c_speed_balanced">Équilibré</string>
     <string name="l10n_fin_c_speed_slow">Lent</string>
     <string name="l10n_fin_c_speed_slowest">Le plus lent</string>
-    <string name="l10n_fin_c_pstyle_fillers">Parasites seulement</string>
-    <string name="l10n_fin_c_pstyle_light">Léger</string>
-    <string name="l10n_fin_c_pstyle_polished">Soigné</string>
-    <string name="l10n_fin_c_pstyle_custom">Personnalisé</string>
     <string name="l10n_fin_c_style_fillers">Supprimer seulement les parasites</string>
     <string name="l10n_fin_c_style_light">Retouche légère</string>
     <string name="l10n_fin_c_style_custom">Personnalisé</string>
@@ -2560,10 +2554,10 @@
     <string name="pair_setup_no_language">Aucune langue ne correspond à votre recherche.</string>
     <string name="l10n_su_g_skip_for_now">Passer pour l\'instant</string>
     <string name="polish_tab_original">Original</string>
-    <string name="polish_tab_description">Retouché en %1$s</string>
+    <string name="polish_tab_description">Retouché, rédigé en %1$s</string>
     <string name="polish_tab_route_line">Onglets de langue : %1$s</string>
-    <string name="polish_result_line">Retouché en %1$s.</string>
-    <string name="polish_result_line_by">Retouché en %1$s par %2$s.</string>
+    <string name="polish_result_line">Retouché, rédigé en %1$s.</string>
+    <string name="polish_result_line_by">Retouché, rédigé en %1$s par %2$s.</string>
     <string name="tdy_cloud_off_notice">Non retouché · la retouche dans le cloud est désactivée ici · vos mots d\'origine sont conservés</string>
     <string name="tdy_polish_paused_notice">La retouche est en pause tant que Uniquement sur ce téléphone est activé</string>
     <string name="studio_orb_needs_mic">Nécessite le microphone</string>

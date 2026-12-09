@@ -181,17 +181,17 @@ class SharedNoteToolsTest {
     private val record = VoiceRecording("rec-1", 1_700_000_000_000, 16000, frames = 16000L * 270, status = "complete")
     private fun showSheet(source: String) { compose.setContent { BabbleFlowTheme(false) { TranscribeAgainSheetFor(app, record, source, {}, {}) } } }
 
-    @Test fun `Transcribe again on shared_local names the cloud connections of the setup it will use, and Send replaces the label`() {
+    @Test fun `Transcribe again on shared_local names the cloud connections of the setup it will use as the sheet opens, before Send can be tapped, and Send replaces the label`() {
         Connections.save(app, Connection("groq", "Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", allowNoKey = true, preset = "Groq"), "")
         SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w"), FlowStep("groq", addedAt = 2, model = "m")), cloudAllowed = true))
         showSheet(TranscriptSource.SHARED_LOCAL)
-        compose.onNodeWithText("Use current setup").performClick()
         compose.onNodeWithTag("shared-send-line").assertTextEquals("This note was kept off the cloud. Send it to Groq (api.groq.com)?")
+        // On screen as the sheet opens on the current setup, with no scroll first.
+        compose.onNodeWithTag("shared-send-line").assertIsDisplayed()
         compose.onAllNodesWithText("Send").filterToOne(hasClickAction()).assertExists()
     }
     @Test fun `Transcribe again on shared_local with no cloud connection shows no question`() {
         showSheet(TranscriptSource.SHARED_LOCAL)
-        compose.onNodeWithText("Use current setup").performClick()
         compose.onNodeWithTag("shared-send-line").assertDoesNotExist()
         compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction()).assertExists()
     }
@@ -199,13 +199,11 @@ class SharedNoteToolsTest {
         Connections.save(app, Connection("groq", "Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", allowNoKey = true, preset = "Groq"), "")
         SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w"), FlowStep("groq", addedAt = 2, model = "m")), cloudAllowed = true))
         showSheet("studio")
-        compose.onNodeWithText("Use current setup").performClick()
         compose.onNodeWithTag("shared-send-line").assertDoesNotExist()
     }
     @Test fun `a shared note starts Transcribe again with polishing off`() {
         var ran: RouteOverride? = null
         compose.setContent { BabbleFlowTheme(false) { TranscribeAgainSheetFor(app, record, TranscriptSource.SHARED, {}, { ran = it }) } }
-        compose.onNodeWithText("Use current setup").performClick()
         compose.mainClock.advanceTimeBy(400); compose.waitForIdle()
         compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction()).performClick()
         assertEquals(PolishChoice.Off, ran!!.polish)

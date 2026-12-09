@@ -142,6 +142,181 @@ class LanguageNeutralWordingTest {
         assertEquals(0, hits("<string name=\"a\">kural-voice-v1 <!-- brand-legacy --></string>").size)
     }
 
+    // ---- Polished in a chosen language: polishing, written in a language, never a conversion between languages ----
+
+    private val polishedInKeys = listOf(
+        "tt_fmt_polished_in", "tt_fmt_polished_in_hint", "polish_add_language", "polish_offer_run",
+        "polish_tab_description", "polish_result_line", "polish_result_line_by",
+    )
+
+    /** What the seven strings said before: "in another language" and the locale forms of "in <language>" with no word for writing. Spelled as escapes so this file stays clean. */
+    private val retiredPolishedInWording = Regex(
+        "in another language|Polish in %|Polished in %|Polish, written|The same note|" + // en
+            "en otro idioma|La misma nota|Pulir en %|Pulido en %|" + // es
+            "dans une autre langue|La m\u00eame note|Retoucher en %|Retouch\u00e9 en %|" + // fr
+            "in un.{1,2}altra lingua|La stessa nota|Rifinisci in %|Rifinito in %|" + // it
+            "\u5225\u306e\u8a00\u8a9e\u3067|\u540c\u3058\u30ce\u30fc\u30c8|%1\\$.{0,2}\u3067\u6574\u5f62|" + // ja
+            "em outro idioma|A mesma nota|Refinar em %|Refinado em %|" + // pt-BR
+            "\u043d\u0430 \u0434\u0440\u0443\u0433\u043e\u043c \u044f\u0437\u044b\u043a\u0435|\u0422\u0430 \u0436\u0435 \u0437\u0430\u043c\u0435\u0442\u043a\u0430|\u0423\u043b\u0443\u0447\u0448\u0435\u043d\u043e \u043d\u0430 \u044f\u0437\u044b\u043a\u0435|\u0423\u043b\u0443\u0447\u0448\u0438\u0442\u044c \u0442\u0435\u043a\u0441\u0442: %|" + // ru
+            "Ba\u015fka bir dilde|Ayn\u0131 not|dilinde d\u00fczenle|dilinde %2|" + // tr
+            "\u7528\u53e6\u4e00\u79cd\u8bed\u8a00|\u540c\u4e00\u6761\u7b14\u8bb0|\u7528\u5176\u4ed6\u8bed\u8a00|\u7528%1\\$.\u6da6\u8272|\u5df2\u7528%1",
+    )
+
+    /** The word for "write" or "written" each locale uses now, so a string that fell back to "in <language>" is caught. */
+    private val writtenStem = mapOf(
+        "values" to "writ", "values-es" to "escri", "values-fr" to "r\u00e9dig", "values-it" to "scri", "values-ja" to "\u8a18\u8ff0",
+        "values-pt-rBR" to "escr", "values-ru" to "\u043d\u0430\u043f\u0438\u0441", "values-tr" to "yaz", "values-zh-rCN" to "\u5199\u6210",
+    )
+
+    /** The seven strings as they stood before the rewording, copied from the raw XML (an Italian apostrophe is two characters there), in the order of [polishedInKeys]. Every one must still be caught. */
+    private val retiredPolishedInStrings = mapOf(
+        "values" to listOf(
+            "Polished in another language",
+            "The same note, written out in a language you choose.",
+            "Polish in another language",
+            "Polish in %1\$s",
+            "Polished in %1\$s",
+            "Polished in %1\$s.",
+            "Polished in %1\$s by %2\$s.",
+        ),
+        "values-es" to listOf(
+            "Pulida en otro idioma",
+            "La misma nota, escrita en un idioma que elijas.",
+            "Pulir en otro idioma",
+            "Pulir en %1\$s",
+            "Pulido en %1\$s",
+            "Pulido en %1\$s.",
+            "Pulido en %1\$s por %2\$s.",
+        ),
+        "values-fr" to listOf(
+            "Retouch\u00e9e dans une autre langue",
+            "La m\u00eame note, r\u00e9dig\u00e9e dans la langue de votre choix.",
+            "Retoucher dans une autre langue",
+            "Retoucher en %1\$s",
+            "Retouch\u00e9 en %1\$s",
+            "Retouch\u00e9 en %1\$s.",
+            "Retouch\u00e9 en %1\$s par %2\$s.",
+        ),
+        "values-it" to listOf(
+            "Rifinita in un\\'altra lingua",
+            "La stessa nota, scritta in una lingua a tua scelta.",
+            "Rifinisci in un\\'altra lingua",
+            "Rifinisci in %1\$s",
+            "Rifinito in %1\$s",
+            "Rifinito in %1\$s.",
+            "Rifinito in %1\$s da %2\$s.",
+        ),
+        "values-ja" to listOf(
+            "\u5225\u306e\u8a00\u8a9e\u3067\u6574\u3048\u308b",
+            "\u540c\u3058\u30ce\u30fc\u30c8\u3092\u3001\u9078\u3093\u3060\u8a00\u8a9e\u3067\u66f8\u304d\u76f4\u3057\u307e\u3059\u3002",
+            "\u5225\u306e\u8a00\u8a9e\u3067\u6574\u5f62",
+            "%1\$s \u3067\u6574\u5f62",
+            "%1\$s\u3067\u6574\u5f62\u6e08\u307f",
+            "%1\$s\u3067\u6574\u5f62\u6e08\u307f\u3002",
+            "%1\$s\u3067\u6574\u5f62\u6e08\u307f\u3001%2\$s\u306b\u3088\u308b\u3002",
+        ),
+        "values-pt-rBR" to listOf(
+            "Refinada em outro idioma",
+            "A mesma nota, escrita em um idioma de sua escolha.",
+            "Refinar em outro idioma",
+            "Refinar em %1\$s",
+            "Refinado em %1\$s",
+            "Refinado em %1\$s.",
+            "Refinado em %1\$s por %2\$s.",
+        ),
+        "values-ru" to listOf(
+            "\u0423\u043b\u0443\u0447\u0448\u0435\u043d\u043e \u043d\u0430 \u0434\u0440\u0443\u0433\u043e\u043c \u044f\u0437\u044b\u043a\u0435",
+            "\u0422\u0430 \u0436\u0435 \u0437\u0430\u043c\u0435\u0442\u043a\u0430, \u043d\u0430\u043f\u0438\u0441\u0430\u043d\u043d\u0430\u044f \u043d\u0430 \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u043e\u043c \u0432\u0430\u043c\u0438 \u044f\u0437\u044b\u043a\u0435.",
+            "\u0423\u043b\u0443\u0447\u0448\u0438\u0442\u044c \u0442\u0435\u043a\u0441\u0442 \u043d\u0430 \u0434\u0440\u0443\u0433\u043e\u043c \u044f\u0437\u044b\u043a\u0435",
+            "\u0423\u043b\u0443\u0447\u0448\u0438\u0442\u044c \u0442\u0435\u043a\u0441\u0442: %1\$s",
+            "\u0423\u043b\u0443\u0447\u0448\u0435\u043d\u043e \u043d\u0430 \u044f\u0437\u044b\u043a\u0435: %1\$s",
+            "\u0423\u043b\u0443\u0447\u0448\u0435\u043d\u043e \u043d\u0430 \u044f\u0437\u044b\u043a\u0435: %1\$s.",
+            "\u0423\u043b\u0443\u0447\u0448\u0435\u043d\u043e \u043d\u0430 \u044f\u0437\u044b\u043a\u0435: %1\$s. \u0412\u044b\u043f\u043e\u043b\u043d\u0438\u043b: %2\$s.",
+        ),
+        "values-tr" to listOf(
+            "Ba\u015fka bir dilde d\u00fczenlenmi\u015f",
+            "Ayn\u0131 not, se\u00e7ti\u011finiz bir dilde yaz\u0131lm\u0131\u015f.",
+            "Ba\u015fka bir dilde d\u00fczenle",
+            "%1\$s dilinde d\u00fczenle",
+            "%1\$s dilinde d\u00fczenlendi",
+            "%1\$s dilinde d\u00fczenlendi.",
+            "%1\$s dilinde %2\$s ile d\u00fczenlendi.",
+        ),
+        "values-zh-rCN" to listOf(
+            "\u7528\u53e6\u4e00\u79cd\u8bed\u8a00\u6da6\u8272",
+            "\u540c\u4e00\u6761\u7b14\u8bb0,\u7528\u4f60\u9009\u62e9\u7684\u8bed\u8a00\u5199\u51fa\u3002",
+            "\u7528\u5176\u4ed6\u8bed\u8a00\u6da6\u8272",
+            "\u7528%1\$s\u6da6\u8272",
+            "\u5df2\u7528%1\$s\u6da6\u8272",
+            "\u5df2\u7528%1\$s\u6da6\u8272\u3002",
+            "\u5df2\u7528%1\$s\u6da6\u8272\uff0c\u7531%2\$s\u5b8c\u6210\u3002",
+        ),
+)
+
+    private fun stringValue(text: String, key: String): String? =
+        Regex("<string name=\"$key\">(.*?)</string>").find(text)?.groupValues?.get(1)
+
+    internal fun polishedInProblems(locale: String, xml: String): List<String> = polishedInKeys.mapNotNull { key ->
+        val value = stringValue(xml, key) ?: return@mapNotNull "$locale/$key is missing"
+        when {
+            retiredPolishedInWording.containsMatchIn(value) -> "$locale/$key reads as converting between languages: $value"
+            !value.contains(writtenStem.getValue(locale), ignoreCase = true) -> "$locale/$key does not say the result is written in the language: $value"
+            else -> null
+        }
+    }
+
+    @Test fun polishedInStringsSayWrittenInALanguageInEveryLocale() {
+        val bad = writtenStem.keys.flatMap { locale -> polishedInProblems(locale, File("src/main/res/$locale/strings.xml").readText()) }
+        assertTrue("Polished in wording broken:\n" + bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    @Test fun everyRetiredPolishedInStringIsStillCaughtInItsLocale() {
+        assertEquals(writtenStem.keys, retiredPolishedInStrings.keys)
+        retiredPolishedInStrings.forEach { (locale, values) ->
+            assertEquals(polishedInKeys.size, values.size)
+            // The pattern itself must match, not only the check for the word for writing.
+            values.forEachIndexed { i, value ->
+                assertTrue("$locale/${polishedInKeys[i]} escapes the retired pattern: $value", retiredPolishedInWording.containsMatchIn(value))
+            }
+            val xml = polishedInKeys.mapIndexed { i, key -> "<string name=\"$key\">${values[i]}</string>" }.joinToString("\n")
+            assertEquals("$locale: every old string is a problem", polishedInKeys.size, polishedInProblems(locale, xml).size)
+        }
+    }
+
+    @Test fun theItalianPatternReadsTheEscapedApostropheOfTheRawXml() {
+        val ok = polishedInKeys.joinToString("\n") { "<string name=\"$it\">Rifinito, scritto in %1\$s</string>" }
+        assertEquals(emptyList<String>(), polishedInProblems("values-it", ok))
+        // The resource file holds un\'altra with a backslash, so the gap is two characters. "scri" is present, so only the pattern can catch it.
+        val retired = "Rifinisci in un\\'altra lingua, scrivendo"
+        val oneKey = ok.lines().mapIndexed { i, l -> if (i == 2) "<string name=\"polish_add_language\">$retired</string>" else l }.joinToString("\n")
+        assertEquals(1, polishedInProblems("values-it", oneKey).size)
+        // An unescaped apostrophe is caught too.
+        assertEquals(1, polishedInProblems("values-it", oneKey.replace("un\\'altra", "un'altra")).size)
+    }
+
+    @Test fun thePolishedInScannerFailsOnTheOldWordingAndPassesTheNewWording() {
+        val oldEn = polishedInKeys.joinToString("\n") { "<string name=\"$it\">Polished in another language</string>" }
+        assertEquals(polishedInKeys.size, polishedInProblems("values", oldEn).size)
+        val oldInline = polishedInKeys.joinToString("\n") { "<string name=\"$it\">Polished in %1\$s, written</string>" }
+        assertEquals(polishedInKeys.size, polishedInProblems("values", oldInline).size)
+        val oldEs = polishedInKeys.joinToString("\n") { "<string name=\"$it\">Pulido en %1\$s</string>" }
+        assertEquals(polishedInKeys.size, polishedInProblems("values-es", oldEs).size)
+        val newText = mapOf("polish_add_language" to "Polish and write in a language you choose", "polish_offer_run" to "Polish and write in %1\$s")
+        val newEn = polishedInKeys.joinToString("\n") { "<string name=\"$it\">${newText[it] ?: "Polished, written in %1\$s"}</string>" }
+        assertEquals(emptyList<String>(), polishedInProblems("values", newEn))
+        assertEquals(1, polishedInProblems("values", newEn.replace(">Polish and write in %1\$s<", ">Polish %1\$s<")).size)
+        assertEquals(1, polishedInProblems("values", newEn.lines().drop(1).joinToString("\n")).size)
+        // The first rewrite of the two verb forms read as the Polish language written in another language.
+        assertEquals(1, polishedInProblems("values", newEn.replace(">Polish and write in %1\$s<", ">Polish, written in %1\$s<")).size)
+        assertEquals(1, polishedInProblems("values", newEn.replace(">Polish and write in a language you choose<", ">Polish, written in a language you choose<")).size)
+        // The old hint said "written" but opened with "The same note", which reads as turning one note into another language.
+        val hintTag = "<string name=\"tt_fmt_polished_in_hint\">"
+        assertEquals(1, polishedInProblems("values", newEn.replace("${hintTag}Polished, written in %1\$s<", "${hintTag}The same note, written out in a language you choose.<")).size)
+        val esAll = polishedInKeys.joinToString("\n") { "<string name=\"$it\">Pulido, escrito en %1\$s</string>" }
+        assertEquals(emptyList<String>(), polishedInProblems("values-es", esAll))
+        assertEquals(1, polishedInProblems("values-es", esAll.replace("${hintTag}Pulido, escrito en %1\$s<", "${hintTag}La misma nota, escrita en un idioma que elijas.<")).size)
+    }
+
     /**
      * Hardcoded English literals in the Kotlin sources, per file: text passed to `Text(`, `title =`, `contentDescription =`, as the first argument to the
      * app's own components (`Section`, `NavRow`, `ListRow`, `SwitchRow`, `AppTopBar`, the dialogs, the buttons, `FormField`, `EmptyState` and the like), and
