@@ -3,6 +3,7 @@ package dev.sudharsana.babbleflow
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.view.View
 import android.view.WindowManager
 import org.junit.After
@@ -15,6 +16,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 import java.util.UUID
 import javax.crypto.KeyGenerator
@@ -38,6 +41,8 @@ class RecordingServiceTest {
     }
     private val mic=Mic()
     @Before fun setup() {
+        // A take with saved audio schedules the voice sync worker. It is cancelled again in cleanup (see there).
+        runCatching {androidx.work.WorkManager.initialize(app,androidx.work.Configuration.Builder().build())}
         app.appPrefs().edit().clear().putBoolean("use_local",false).commit()
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO,Manifest.permission.POST_NOTIFICATIONS)
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
@@ -47,6 +52,10 @@ class RecordingServiceTest {
         runtimeField.set(null,controller)
     }
     @After fun cleanup() {
+        // The voice sync worker has a network constraint, so WorkManager starts a constraint tracker on a background thread. Cancel the work and wait for it, so no
+        // tracker is left running when the Robolectric sandbox is torn down (it would fail whichever class runs next in the fork).
+        // androidx.work:work-testing (WorkManagerTestInitHelper) is not a dependency, and adding one needs its own PR.
+        runCatching {androidx.work.WorkManager.getInstance(app).cancelAllWork().result.get(10,java.util.concurrent.TimeUnit.SECONDS)}
         activity?.let {AppVisibility.visible(it,false)}
         overlay?.onDestroy();service?.onDestroy();controller.close();runtimeField.set(null,null)
     }
@@ -160,12 +169,7 @@ class RecordingServiceTest {
         runtimeField.set(null,controller)
         controller.start(copyOnReady=true,source=source)
         done!!(CapturedAudio(TestPcm.speech1s()))
-        for(attempt in 0 until 200) {
-            idle()
-            if(controller.state.value.phase==StudioPhase.READY)break
-            Thread.sleep(25)
-        }
-        assertEquals(StudioPhase.READY,controller.state.value.phase)
+        waitFor(StudioPhase.READY)
         return controller.state.value.sessionId
     }
     private fun notified()=app.getSystemService(android.app.NotificationManager::class.java).activeNotifications.any {it.id==43}
@@ -185,6 +189,238 @@ class RecordingServiceTest {
             assertTrue(source,notified())
             running.onDestroy()
         }
+    }
+
+    // ---- a processing take keeps the foreground service and a time capped wake lock (reliability-03) ----
+    private class Capture:StudioAudioSource {
+        var done:((CapturedAudio)->Unit)?=null;var fail:((String)->Unit)?=null
+        /** Runs when the controller stops the audio: a test reads what the service had already done by then. */
+        var onStop:()->Unit={}
+        override fun start(onLevel:(Float,Long)->Unit,onComplete:(CapturedAudio)->Unit,onError:(String)->Unit) {done=onComplete;fail=onError}
+        override fun stop() {onStop()}
+        override fun cancel() {}
+    }
+    private val types=mutableListOf<Int>()
+    /** Every notice the service tried to promote with, newest last. */
+    private val notices=mutableListOf<android.app.Notification>()
+    /** The processing wake lock only: a meeting lock never counts. */
+    private fun lockHeld():Boolean {
+        val lock=ShadowPowerManager.getLatestWakeLock() ?: return false
+        return shadowOf(lock).tag=="babblescribe:processing" && lock.isHeld
+    }
+    /** The speech step for a test that must hold a take in PROCESSING with its audio in hand. Released by [releaseSpeech], and always at the end of the test. */
+    private val speechGate=java.util.concurrent.CountDownLatch(1)
+    private fun releaseSpeech() {speechGate.countDown()}
+    /** A take that has been stopped and is PROCESSING, with no service yet. [speech] decides how it ends. */
+    private fun processingTake(capture:Capture,speech:StudioSpeechProcessor=StudioSpeechProcessor {_,_->StudioText("Hello there")},ephemeral:Boolean=false,privateSession:Boolean=false) {
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
+        val repo=TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app,"processing-${UUID.randomUUID()}.db"),AesHistoryCipher {key}))
+        controller.close()
+        controller=StudioController(app,repo,{capture},speech,{StudioRoute(false,"whisper-large-v3","Fixture",ServerConfig("https://speech.example",allowNoKey=true))},{true})
+        runtimeField.set(null,controller)
+        if(privateSession)controller.setPrivateSessionForTest(true)
+        controller.start(copyOnReady=true,source="keyboard",ephemeral=ephemeral);idle()
+        controller.stop();idle()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        RecordingService.foregroundStarter={_,_,notice,type->types+=type;notices+=notice}
+    }
+    private fun processingService():RecordingService {
+        val running=Robolectric.buildService(RecordingService::class.java).create().get();service=running;idle();return running
+    }
+    /**
+     * The speech work runs on the real IO dispatcher inside the controller and has no test seam, so a take can only be seen to finish by letting the main
+     * looper run until the result is posted back to it. This spins on the looper with no sleep and ends at once when the phase is reached; the deadline
+     * is only a guard against a hang.
+     */
+    private fun waitFor(phase:StudioPhase) {
+        val deadline=System.nanoTime()+30_000_000_000L
+        while(controller.state.value.phase!=phase && System.nanoTime()<deadline) {idle();Thread.yield()}
+        assertEquals(phase,controller.state.value.phase)
+    }
+    @After fun clearStarter() {RecordingService.foregroundStarter=null;releaseSpeech()}
+    @Test fun `a service created while a take is processing promotes as data sync and holds a wake lock`() {
+        processingTake(Capture());processingService()
+        assertTrue("types $types",types.isNotEmpty() && types.all {it==ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC})
+        assertTrue(lockHeld())
+    }
+    @Test fun `the wake lock is released when the take becomes READY`() {
+        val capture=Capture();processingTake(capture);processingService();assertTrue(lockHeld())
+        capture.done!!(CapturedAudio(TestPcm.speech1s()));waitFor(StudioPhase.READY)
+        assertFalse(lockHeld())
+    }
+    @Test fun `the wake lock is released when the take becomes ERROR`() {
+        val capture=Capture();processingTake(capture);processingService();assertTrue(lockHeld())
+        capture.fail!!("The microphone stopped.");idle()
+        assertEquals(StudioPhase.ERROR,controller.state.value.phase)
+        assertFalse(lockHeld())
+    }
+    @Test fun `the wake lock is released when Android times the service out`() {
+        val running=run {processingTake(Capture());processingService()};assertTrue(lockHeld())
+        running.onTimeout(1,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        assertFalse(lockHeld())
+    }
+    @Test fun `the wake lock is released when the service is destroyed`() {
+        val running=run {processingTake(Capture());processingService()};assertTrue(lockHeld())
+        running.onDestroy();service=null
+        assertFalse(lockHeld())
+    }
+    @Test fun `the wake lock lets go on its own after its cap and a repeat start never extends it`() {
+        processingTake(Capture());val running=processingService();assertTrue(lockHeld())
+        // Most of the cap passes, a repeat start arrives (a Retry, say), then the cap passes: the lock must be gone, not renewed by the repeat start.
+        ShadowSystemClock.advanceBy(Duration.ofMillis(ProcessingWakeLock.TIMEOUT_MS-60_000))
+        assertTrue("still inside the cap",lockHeld())
+        running.onStartCommand(Intent(),0,2);assertTrue(lockHeld())
+        ShadowSystemClock.advanceBy(Duration.ofMillis(120_000))
+        assertFalse("the cap ran from the first acquire",lockHeld())
+    }
+    @Test fun `a second start on a running service promotes it again while processing and never when finished`() {
+        val capture=Capture();processingTake(capture);val running=processingService()
+        val created=types.size;assertTrue(created>=1)
+        running.onStartCommand(Intent(),0,2);assertEquals("promoted again",created+1,types.size)
+        assertTrue(types.all {it==ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC})
+        capture.done!!(CapturedAudio(TestPcm.speech1s()));waitFor(StudioPhase.READY)
+        val before=types.size
+        running.onStartCommand(Intent(),0,3);assertEquals("a finished take is not promoted",before,types.size)
+    }
+    @Test fun `a processing start that Android refuses does not crash and holds no lock`() {
+        processingTake(Capture())
+        RecordingService.foregroundStarter={_,_,_,_->throw IllegalStateException("not allowed from the background")}
+        val running=processingService()
+        assertFalse(lockHeld());assertTrue(shadowOf(running).isStoppedBySelf)
+        assertEquals("the take itself carries on",StudioPhase.PROCESSING,controller.state.value.phase)
+    }
+    @Test fun `a repeat start that Android refuses never ends a service that already promoted or releases its lock`() {
+        for(refusal in listOf<RuntimeException>(IllegalStateException("not allowed from the background"),SecurityException("no permission from the background"))) {
+            types.clear();processingTake(Capture());val running=processingService();assertTrue(lockHeld())
+            RecordingService.foregroundStarter={_,_,_,_->throw refusal}
+            running.onStartCommand(Intent(),0,2)
+            assertTrue("the lock stays: ${refusal.javaClass.simpleName}",lockHeld());assertFalse(shadowOf(running).isStoppedBySelf)
+            assertEquals("the take carries on protected",StudioPhase.PROCESSING,controller.state.value.phase)
+            // The service still works: a later start that Android accepts promotes it again.
+            val before=types.size
+            RecordingService.foregroundStarter={_,_,_,type->types+=type}
+            running.onStartCommand(Intent(),0,3);assertEquals(before+1,types.size);assertTrue(lockHeld())
+            running.onDestroy();service=null;releaseSpeech()
+            assertFalse(lockHeld())
+        }
+    }
+    @Test fun `a repeat promotion that is refused after a microphone promotion still holds the processing lock`() {
+        val capture=Capture();val running=recordingService(capture)
+        assertFalse(lockHeld())
+        // The take moves on to processing and the data sync promotion is refused: the service keeps the microphone notice it has, and the take keeps its lock.
+        RecordingService.foregroundStarter={_,_,_,type->if(type==ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)throw SecurityException("no data sync")}
+        controller.stop();idle()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        assertTrue(lockHeld());assertFalse(shadowOf(running).isStoppedBySelf)
+        // The notice the microphone promotion left must not go on saying Recording, with buttons that now do nothing.
+        val notice=shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).getNotification(42)
+        assertEquals(app.getString(R.string.recording_notify_title_transcribing),notice.extras.getString(android.app.Notification.EXTRA_TITLE))
+        assertTrue(notice.actions==null || notice.actions.isEmpty())
+        assertFalse(notice.extras.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER))
+    }
+    /** A take that is RECORDING from the microphone service (not a keyboard take), with the service created for it. */
+    private fun recordingService(capture:Capture):RecordingService {
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
+        val repo=TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app,"recording-${UUID.randomUUID()}.db"),AesHistoryCipher {key}))
+        controller.close()
+        controller=StudioController(app,repo,{capture},StudioSpeechProcessor {_,_->StudioText("Hello")},{StudioRoute(false,"whisper-large-v3","Fixture",ServerConfig("https://speech.example",allowNoKey=true))},{true})
+        runtimeField.set(null,controller)
+        controller.start(copyOnReady=true);idle()
+        assertEquals(StudioPhase.RECORDING,controller.state.value.phase)
+        return Robolectric.buildService(RecordingService::class.java).create().get().also {service=it;idle()}
+    }
+    @Test fun `a repromotion that is refused in the middle of a take ends the service before the take is stopped`() {
+        val capture=Capture();val running=recordingService(capture)
+        var endedAtStop:Boolean?=null
+        capture.onStop={endedAtStop=shadowOf(running).isStoppedBySelf}
+        // The microphone type is refused from now on (the app lost the right to the microphone); the data sync fallback is still allowed.
+        RecordingService.foregroundStarter={_,_,_,type->if(type==ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)throw SecurityException("no microphone from the background")}
+        running.onStartCommand(Intent().setAction("pause"),0,2);idle()
+        assertEquals("the take was stopped",StudioPhase.PROCESSING,controller.state.value.phase)
+        assertEquals("the service had already ended when the take was stopped",true,endedAtStop)
+    }
+    @Test fun `a timeout in the middle of a take ends the service before the take is stopped`() {
+        val capture=Capture();val running=recordingService(capture)
+        var endedAtStop:Boolean?=null
+        capture.onStop={endedAtStop=shadowOf(running).isStoppedBySelf}
+        running.onTimeout(1,ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);idle()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        assertEquals(true,endedAtStop)
+    }
+    @Test fun `a wake lock that cannot be taken never ends the service`() {
+        val blocked=object:android.content.ContextWrapper(app) {
+            override fun getSystemService(name:String):Any? =
+                if(name==android.content.Context.POWER_SERVICE)throw SecurityException("no WAKE_LOCK") else super.getSystemService(name)
+        }
+        // Taking the lock fails quietly: inside the service this call sits in the promotion's try block, where a throw would read as a refused start.
+        ProcessingWakeLock(blocked).acquire()
+    }
+    @Test fun `a processing keyboard take whose audio is not saved survives the service timing out`() {
+        val capture=Capture()
+        processingTake(capture,StudioSpeechProcessor {_,_->speechGate.await(30,java.util.concurrent.TimeUnit.SECONDS);StudioText("Hello there")})
+        val running=processingService();assertTrue(lockHeld())
+        capture.done!!(CapturedAudio(TestPcm.speech1s()));idle()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        running.onTimeout(1,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        assertFalse(lockHeld());assertTrue(shadowOf(running).isStoppedBySelf)
+        assertEquals("the words are not discarded",StudioPhase.PROCESSING,controller.state.value.phase)
+        releaseSpeech();waitFor(StudioPhase.READY)
+        assertEquals("Hello there",controller.state.value.text?.text)
+    }
+
+    /** A keyboard take whose audio is a saved recording (history on): speech is held at [speechGate], so the take stays PROCESSING. */
+    private fun savedAudioTake():Capture {
+        val capture=Capture()
+        processingTake(capture,StudioSpeechProcessor {_,_->speechGate.await(30,java.util.concurrent.TimeUnit.SECONDS);StudioText("Hello there")})
+        return capture
+    }
+    private fun savedAudio():CapturedAudio {
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
+        val store=VoiceRecordingStore(java.io.File(app.cacheDir,"timeout-${UUID.randomUUID()}"),AesHistoryCipher {key})
+        val id=UUID.randomUUID().toString();store.create(id,16000);store.append(id,TestPcm.speechMs(30_000))
+        return CapturedAudio(recording=store.get(id).copy(status="saved"),store=store)
+    }
+    @Test fun `a processing keyboard take whose audio is saved survives the service timing out and still delivers`() {
+        val capture=savedAudioTake();val running=processingService();assertTrue(lockHeld())
+        capture.done!!(savedAudio());idle()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        running.onTimeout(1,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        assertFalse(lockHeld());assertTrue("Android only requires the service to stop",shadowOf(running).isStoppedBySelf)
+        assertEquals("the insertion is not cancelled",StudioPhase.PROCESSING,controller.state.value.phase)
+        releaseSpeech();waitFor(StudioPhase.READY)
+        assertEquals("Hello there",controller.state.value.text?.text)
+    }
+    @Test fun `a timeout still cancels a take of this session that is not recording or processing`() {
+        val capture=Capture();processingTake(capture);val running=processingService()
+        capture.fail!!("The microphone stopped.");idle()
+        assertEquals(StudioPhase.ERROR,controller.state.value.phase)
+        running.onTimeout(1,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        assertEquals("the other side of the guard: a take that is not processing is cancelled",StudioPhase.IDLE,controller.state.value.phase)
+    }
+
+    // ---- a private or ephemeral take shows no words and nothing on the lock screen while it processes ----
+    private fun noticeText(n:android.app.Notification,key:String)=n.extras.getCharSequence(key)?.toString()
+    @Test fun `an incognito keyboard take shows a secret notice with a fixed title and no words while it processes`() {
+        processingTake(Capture(),ephemeral=true);processingService()
+        val notice=notices.last()
+        assertEquals(android.app.Notification.VISIBILITY_SECRET,notice.visibility)
+        assertEquals(app.getString(R.string.recording_notify_title_transcribing),noticeText(notice,android.app.Notification.EXTRA_TITLE))
+        assertEquals("a fixed body, never the progress message",app.getString(R.string.recording_notify_tap_open),noticeText(notice,android.app.Notification.EXTRA_TEXT))
+        assertNotEquals(controller.state.value.message,noticeText(notice,android.app.Notification.EXTRA_TEXT))
+        assertNull(notice.extras.getCharSequence(android.app.Notification.EXTRA_SUB_TEXT))
+        assertTrue(lockHeld())
+    }
+    @Test fun `a private session take is hidden from the lock screen the same way`() {
+        processingTake(Capture(),privateSession=true);processingService()
+        assertTrue(controller.state.value.privateResult)
+        assertEquals(android.app.Notification.VISIBILITY_SECRET,notices.last().visibility)
+        assertEquals(app.getString(R.string.recording_notify_tap_open),noticeText(notices.last(),android.app.Notification.EXTRA_TEXT))
+    }
+    @Test fun `an ordinary processing take keeps its private visibility and its progress message`() {
+        processingTake(Capture());processingService()
+        val notice=notices.last()
+        assertEquals(android.app.Notification.VISIBILITY_PRIVATE,notice.visibility)
+        assertEquals(controller.state.value.message,noticeText(notice,android.app.Notification.EXTRA_TEXT))
     }
 
     private fun resultScreen(state:StudioState):String? {
