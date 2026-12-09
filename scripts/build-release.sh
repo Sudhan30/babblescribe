@@ -9,8 +9,11 @@ set -euo pipefail
 #           checks that the APK, the universal APK and the .aab agree with each other and the configured key, not the pin.
 #           Before building, scripts/check_release_version.py checks that CHANGELOG.md has a heading for the versionName
 #           and that the tag is v<versionName>. The GitHub APK needs RELEASE_TAG=vX.Y.Z scripts/build-release.sh and stops
-#           when it is empty; with a tag, a line left under "## Unreleased" also stops it. --bundle runs the same checks plus
-#           the Last Play upload table, and its RELEASE_TAG is optional.
+#           when it is empty; with a tag, a line left under "## Unreleased", a changed section of an already released
+#           version, or an existing tag that does not point at HEAD also stops it. Both release paths stop when git status
+#           shows an uncommitted or untracked change (it would be compiled into the signed APK). --bundle runs the same
+#           checks plus the Last Play upload table, and its RELEASE_TAG is optional. The script ends by printing the
+#           commit it built: pass that full SHA to gh release create --target.
 # --play:   the Google Play flavor (HTTPS only, no personal voice), artifacts/BabbleScribe-<version>-play.apk.
 #           Same applicationId and key as oss. Not for GitHub.
 # --bundle: the Play bundle, artifacts/BabbleScribe-<version>-play.aab, signed with the release key. Also builds the play APK,
@@ -34,7 +37,7 @@ if [ "$flavor" = oss ] || [ "$bundle" = 1 ]; then
   check_args=(--release)
   if [ -n "${RELEASE_TAG:-}" ]; then check_args+=(--tag "$RELEASE_TAG"); fi
   if [ "$bundle" = 0 ]; then check_args+=(--no-play-table); fi
-  python3 -I scripts/check_release_version.py "${check_args[@]}" ${RELEASING_DOC:+--doc "$RELEASING_DOC"} ${RELEASE_CHANGELOG:+--changelog "$RELEASE_CHANGELOG"}
+  python3 -I scripts/check_release_version.py "${check_args[@]}" --clean-tree
 fi
 # Older setups exported BABBLEFLOW_KEYSTORE* or MURMUR_KEYSTORE*; keep honouring them. # brand-legacy
 : "${BABBLESCRIBE_KEYSTORE:=${BABBLEFLOW_KEYSTORE:-}}" # brand-legacy
@@ -68,3 +71,5 @@ if [ "$bundle" = 1 ]; then
   scripts/verify-bundle.sh "artifacts/BabbleScribe-$app_version-play.aab" "artifacts/BabbleScribe-$app_version-play.apk"
   (cd artifacts && sha256sum "BabbleScribe-$app_version-play.aab") >> "artifacts/BabbleScribe-$app_version-play-SHA256SUMS"
 fi
+# The release checks refused any change, so the build is this commit: show its full SHA for gh release create --target.
+if [ "$flavor" = oss ] || [ "$bundle" = 1 ]; then echo "Built commit: $(git rev-parse HEAD)"; fi

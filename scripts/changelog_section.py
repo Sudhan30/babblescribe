@@ -28,28 +28,35 @@ def headings(text):
     return found
 
 
-def section_lines(text, name):
-    """Return the body lines under the heading `name`, or None when it is absent. Raise ValueError when it repeats."""
+def sections(text):
+    """Return (name, heading line, body lines) for every '## ' heading, in file order. Blank lines are trimmed at both ends."""
     lines = text.splitlines()
     marks = headings(text)
-    hits = [i for i, (n, _) in enumerate(marks) if n == name]
+    found = []
+    for k, (name, start) in enumerate(marks):
+        stop = marks[k + 1][1] if k + 1 < len(marks) else len(lines)
+        # A "## " line that is not a version heading shape (for example "## Notes for later") still ends the section.
+        for i in range(start + 1, stop):
+            if lines[i].startswith("## "):
+                stop = i
+                break
+        body = lines[start + 1:stop]
+        while body and not body[0].strip():
+            body.pop(0)
+        while body and not body[-1].strip():
+            body.pop()
+        found.append((name, lines[start], body))
+    return found
+
+
+def section_lines(text, name):
+    """Return the body lines under the heading `name`, or None when it is absent. Raise ValueError when it repeats."""
+    hits = [body for found, _, body in sections(text) if found == name]
     if not hits:
         return None
     if len(hits) > 1:
         raise ValueError(f"CHANGELOG.md has more than one '## {name}' heading")
-    start = marks[hits[0]][1] + 1
-    stop = marks[hits[0] + 1][1] if hits[0] + 1 < len(marks) else len(lines)
-    # A "## " line that is not a version heading shape (for example "## Notes for later") still ends the section.
-    for i in range(start, stop):
-        if lines[i].startswith("## "):
-            stop = i
-            break
-    body = lines[start:stop]
-    while body and not body[0].strip():
-        body.pop(0)
-    while body and not body[-1].strip():
-        body.pop()
-    return body
+    return hits[0]
 
 
 def find_section(text, version):

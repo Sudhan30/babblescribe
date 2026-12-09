@@ -21,12 +21,14 @@ def lines(name):
 
 class ReleaseDocs(unittest.TestCase):
     def test_every_gh_release_command_names_the_public_repo(self):
+        """Check each command, not each line: one line can hold two commands, and one --repo must not cover the other."""
         for name in DOCS:
-            for verb in ("gh release create", "gh release download", "gh release edit"):
+            for verb in ("gh release create", "gh release download", "gh release edit", "gh release delete"):
                 hits = [line for line in lines(name) if verb in line]
                 self.assertTrue(hits, f"{name} has no '{verb}' line")
                 for line in hits:
-                    self.assertIn(REPO_FLAG, line, f"{name}: '{verb}' must name the repository: {line.strip()}")
+                    for command in re.findall(re.escape(verb) + r"[^`]*", line):
+                        self.assertIn(REPO_FLAG, command, f"{name}: '{verb}' must name the repository: {command.strip()}")
 
     def test_releases_are_full_releases(self):
         for name in DOCS:
@@ -58,6 +60,17 @@ class ReleaseDocs(unittest.TestCase):
             self.assertIsNone(re.search(r"(?i)\b(start|starts|starting|begin|begins|beginning)\b[^.\n]{0,40}69:F9", text),
                               f"{name} accepts a fingerprint prefix")
 
+    def test_no_sentence_about_the_certificate_digest_talks_of_a_prefix(self):
+        """Any sentence that names the SHA-256, certificate or fingerprint must not use a word that means "only part of it",
+        whether or not it spells out the bytes. Say "the full value" and name no part."""
+        partial = re.compile(r"(?i)\b(first|prefix|prefixes|start|starts|starting|begin|begins|beginning|leading|initial)\b")
+        subject = re.compile(r"(?i)sha-?256|certificate|fingerprint")
+        for name in DOCS:
+            for line in lines(name):
+                for sentence in re.split(r"(?<=[.!?])\s+", line):
+                    if subject.search(sentence):
+                        self.assertIsNone(partial.search(sentence), f"{name} talks of part of the digest: {sentence.strip()}")
+
     def test_the_four_byte_prefix_only_appears_inside_the_full_value(self):
         full = build_site.APP_CERT_SHA256
         for name in DOCS:
@@ -79,6 +92,13 @@ class ReleaseDocs(unittest.TestCase):
             self.assertIn("RELEASE_TAG=vX.Y.Z", text)
             self.assertIn("scripts/changelog_section.py", text)
         self.assertIn("scripts/check_apk_signer.py", releasing)
+
+    def test_docs_name_every_check_the_release_script_makes(self):
+        for name in DOCS:
+            text = (ROOT / name).read_text()
+            for phrase in ("git fetch --tags", "uncommitted or untracked", "does not point at `HEAD`", "Built commit: <full sha>",
+                           "released section", "previous release tag"):
+                self.assertIn(phrase, text, f"{name} does not mention: {phrase}")
 
     def test_release_build_needs_a_tag(self):
         for name in DOCS:

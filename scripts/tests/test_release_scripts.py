@@ -1,5 +1,7 @@
 """Tests for scripts/check_release_version.py and the argument handling of scripts/build-release.sh.
 No keystore is needed. Run: python3 -m unittest discover -s scripts/tests"""
+import contextlib
+import io
 import os
 import shutil
 import subprocess
@@ -40,6 +42,40 @@ CHANGELOG = """# Changelog
 * Fixed: old thing.
 """
 GRADLE = "defaultConfig {\n    versionCode = %d\n    versionName = \"1.0\"\n}\n"
+# What CHANGELOG.md read at the previous release tag (0.9.0) in the throwaway clones below.
+OLD_CHANGELOG = "# Changelog\n\n## Unreleased\n\n## 0.9.0: Before\n\n* Fixed: old thing.\n"
+GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t"}
+
+
+def git(root, *args):
+    done = subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "tag.gpgSign=false", "-C", str(root), *args],
+                          env={**os.environ, **GIT_ENV}, capture_output=True, text=True)
+    assert done.returncode == 0, (args, done.stderr)
+    return done.stdout.strip()
+
+
+def make_clone(tmp, doc_rows="", changelog=CHANGELOG, old_changelog=OLD_CHANGELOG, tags=("v0.9.0",), version="1.0.0"):
+    """A throwaway git clone that holds the release scripts, with the tags in `tags` on a first commit whose
+    CHANGELOG.md is old_changelog. The second commit holds `changelog`, the gradle file and the doc. The tree is clean."""
+    root = Path(tmp) / "clone"
+    (root / "scripts").mkdir(parents=True)
+    (root / "app").mkdir()
+    (root / "docs").mkdir()
+    for name in ("build-release.sh", "check_release_version.py", "changelog_section.py"):
+        shutil.copy(SCRIPTS / name, root / "scripts" / name)
+    git(root, "init", "-q")
+    (root / "CHANGELOG.md").write_text(old_changelog)
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "first")
+    for tag in tags:
+        git(root, "tag", tag)
+    (root / "CHANGELOG.md").write_text(changelog)
+    (root / "app/build.gradle.kts").write_text(GRADLE.replace('"1.0"', f'"{version}"') % 28)
+    (root / "docs/RELEASING.md").write_text(DOC.format(rows=doc_rows))
+    (root / ".gitignore").write_text("artifacts/\n__pycache__/\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "second")
+    return root
 
 
 class VersionRule(unittest.TestCase):
@@ -93,9 +129,9 @@ class ReleaseChecks(unittest.TestCase):
         self.assertEqual(crv.release_problems("1.0.0", CHANGELOG)[0], [])
 
     def test_tag_that_is_not_v_versionname_fails(self):
-        for tag in ("v1.0.1", "1.0.0", "v1.0.0-rc1", ""):
+        for tag in ("v1.0.1", "1.0.0", "v1.0.0-rc1", "", "v1.0.0 ", "v1.0.0\n", " v1.0.0", "V1.0.0"):
             errors, _ = crv.release_problems("1.0.0", CHANGELOG, tag)
-            self.assertTrue(any("must be v1.0.0" in e for e in errors), tag)
+            self.assertTrue(any("must be v1.0.0" in e for e in errors), repr(tag))
 
     def test_missing_heading_fails(self):
         errors, _ = crv.release_problems("1.1.0", CHANGELOG, "v1.1.0")
@@ -152,10 +188,11 @@ class ReleaseChecks(unittest.TestCase):
 
     def test_main_release_exit_codes(self):
         with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
             gradle, changelog = Path(tmp) / "build.gradle.kts", Path(tmp) / "CHANGELOG.md"
             gradle.write_text(GRADLE.replace('"1.0"', '"1.0.0"') % 28)
             changelog.write_text(CHANGELOG)
-            base = ["--gradle", str(gradle), "--changelog", str(changelog), "--release", "--no-play-table"]
+            base = ["--gradle", str(gradle), "--changelog", str(changelog), "--release", "--no-play-table", "--git-root", str(root)]
             self.assertEqual(crv.main(base + ["--tag", "v1.0.0"]), 0)
             self.assertEqual(crv.main(base + ["--tag", "v1.0.1"]), 1)
             changelog.write_text(CHANGELOG.replace("## 1.0.0: First", "## 1.0.1: First"))
@@ -170,12 +207,161 @@ class ReleaseChecks(unittest.TestCase):
 
     def test_main_fails_a_tagged_release_with_lines_under_unreleased(self):
         with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
             gradle, changelog = Path(tmp) / "build.gradle.kts", Path(tmp) / "CHANGELOG.md"
             gradle.write_text(GRADLE.replace('"1.0"', '"1.0.0"') % 28)
             changelog.write_text(CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n* Fixed: next.\n"))
-            base = ["--gradle", str(gradle), "--changelog", str(changelog), "--release", "--no-play-table"]
+            base = ["--gradle", str(gradle), "--changelog", str(changelog), "--release", "--no-play-table", "--git-root", str(root)]
             self.assertEqual(crv.main(base), 0)
             self.assertEqual(crv.main(base + ["--tag", "v1.0.0"]), 1)
+
+    def test_success_line_names_the_changelog_it_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            gradle, changelog = Path(tmp) / "build.gradle.kts", Path(tmp) / "OTHER-CHANGES.md"
+            gradle.write_text(GRADLE.replace('"1.0"', '"1.0.0"') % 28)
+            changelog.write_text(CHANGELOG)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = crv.main(["--gradle", str(gradle), "--changelog", str(changelog), "--release", "--no-play-table",
+                                 "--tag", "v1.0.0", "--clean-tree", "--git-root", str(root)])
+            self.assertEqual(code, 0)
+            self.assertIn(str(changelog.resolve()), out.getvalue())
+            self.assertNotIn("checked CHANGELOG.md,", out.getvalue())
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                crv.main(["--release", "--no-play-table"])
+            self.assertIn("checked CHANGELOG.md,", out.getvalue())
+
+    def test_clean_tree_and_tag_need_release(self):
+        with self.assertRaises(SystemExit):
+            crv.main(["--clean-tree"])
+
+
+SPELLINGS = ("## unreleased", "## Unreleased changes", "## [Unreleased]", "##  Unreleased", "## UNRELEASED", "## [unreleased]: next", "##\tUnreleased")
+
+
+class UnreleasedSpellings(unittest.TestCase):
+    def changelog(self, heading, below):
+        released = "## 1.0.0: First\n\n* Fixed: one thing.\n\n"
+        late = f"{heading}\n\n* Fixed: late.\n\n"
+        old = "## 0.9.0: Before\n\n* Fixed: old thing.\n"
+        return "# Changelog\n\n" + (released + late if below else late + released) + old
+
+    def test_lines_under_any_spelling_above_the_release_fail_a_tagged_release(self):
+        for heading in SPELLINGS:
+            errors, notes = crv.release_problems("1.0.0", self.changelog(heading, below=False), "v1.0.0")
+            self.assertTrue(any("still has 1 line(s) under '## Unreleased'" in e for e in errors), (heading, errors))
+            errors, notes = crv.release_problems("1.0.0", self.changelog(heading, below=False))
+            self.assertEqual((errors, len(notes)), ([], 1), heading)
+
+    def test_any_spelling_below_the_released_heading_fails(self):
+        for heading in SPELLINGS:
+            for tag in (None, "v1.0.0"):
+                errors, _ = crv.release_problems("1.0.0", self.changelog(heading, below=True), tag)
+                self.assertTrue(any("below a released heading" in e for e in errors), (heading, tag, errors))
+
+    def test_two_headings_in_different_spellings_count_as_two(self):
+        text = "## Unreleased\n\n## [unreleased]\n\n## 1.0.0\n\n* Fixed: one.\n"
+        errors, _ = crv.release_problems("1.0.0", text)
+        self.assertTrue(any("more than one" in e for e in errors), errors)
+
+    def test_an_empty_odd_spelling_passes_and_a_longer_word_is_not_unreleased(self):
+        for heading in ("## [Unreleased]", "## Unreleasedness"):
+            text = f"{heading}\n\n## 1.0.0: First\n\n* Fixed: one.\n"
+            self.assertEqual(crv.release_problems("1.0.0", text, "v1.0.0"), ([], []), heading)
+        text = "## Unreleasedness\n\n* Fixed: other.\n\n## 1.0.0: First\n\n* Fixed: one.\n"
+        self.assertEqual(crv.release_problems("1.0.0", text, "v1.0.0"), ([], []))
+
+    def test_the_lines_of_a_spelling_end_at_the_next_heading_of_any_kind(self):
+        text = "## [Unreleased]\n\n## Notes for later\n\n* a note.\n\n## 1.0.0\n\n* Fixed: one.\n"
+        self.assertEqual(crv.release_problems("1.0.0", text, "v1.0.0"), ([], []))
+
+
+class GitChecks(unittest.TestCase):
+    def problems(self, root, changelog=CHANGELOG, tag="v1.0.0", version="1.0.0"):
+        return crv.git_problems(version, tag, changelog, root)
+
+    def test_clean_clone_with_an_unchanged_past_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.problems(make_clone(tmp)), [])
+
+    def test_a_line_added_under_a_released_heading_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            late = CHANGELOG.replace("* Fixed: old thing.", "* Fixed: old thing.\n* Fixed: merged late.")
+            errors = self.problems(root, late)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("0.9.0", errors[0])
+            self.assertIn("v0.9.0", errors[0])
+
+    def test_a_retitled_or_removed_released_section_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            self.assertTrue(self.problems(root, CHANGELOG.replace("## 0.9.0: Before", "## 0.9.0: Earlier")))
+            self.assertTrue(self.problems(root, "## 1.0.0: First\n\n* Fixed: one thing.\n"))
+
+    def test_the_new_version_and_unreleased_may_differ_from_the_old_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp, old_changelog=OLD_CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n* Fixed: was next.\n"))
+            self.assertEqual(self.problems(root), [])
+
+    def test_the_previous_tag_is_the_highest_one_below_the_new_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            branch = git(root, "rev-parse", "--abbrev-ref", "HEAD")
+            git(root, "checkout", "-q", "--detach", "HEAD~1")
+            for tag, text in (("v0.8.0", "## 0.9.0: Before\n\n* Fixed: different.\n"), ("v2.0.0", "## 0.9.0: Before\n\n* Fixed: other.\n")):
+                (root / "CHANGELOG.md").write_text(text)
+                git(root, "commit", "-q", "-am", tag)
+                git(root, "tag", tag)
+            git(root, "checkout", "-q", branch)
+            self.assertEqual(self.problems(root), [])
+            git(root, "tag", "-d", "v0.9.0")
+            self.assertTrue(self.problems(root), "with v0.9.0 gone the previous tag is v0.8.0, whose 0.9.0 section differs")
+
+    def test_no_release_tag_fails_and_says_to_fetch_tags(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            errors = self.problems(make_clone(tmp, tags=()))
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("git fetch --tags", errors[0])
+
+    def test_tags_that_are_not_release_tags_do_not_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            errors = self.problems(make_clone(tmp, tags=("pre-simple-by-default", "v0.9", "v0.9.0-rc1")))
+            self.assertIn("git fetch --tags", " ".join(errors))
+
+    def test_no_git_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            errors = self.problems(tmp)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("cannot read git", errors[0])
+
+    def test_a_tag_that_points_elsewhere_fails_and_one_at_head_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp, tags=("v0.9.0", "v1.0.0"))
+            errors = self.problems(root)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("not at HEAD", errors[0])
+            git(root, "tag", "-f", "v1.0.0", "HEAD")
+            self.assertEqual(self.problems(root), [])
+
+    def test_a_clean_tree_passes_and_any_change_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            self.assertEqual(crv.tree_problems(root), [])
+            (root / "artifacts").mkdir()
+            (root / "artifacts/x.apk").write_text("ignored")
+            self.assertEqual(crv.tree_problems(root), [])
+            (root / "app/Debug.kt").write_text("leftover")
+            self.assertIn("untracked", crv.tree_problems(root)[0])
+            (root / "app/Debug.kt").unlink()
+            (root / "CHANGELOG.md").write_text(CHANGELOG + "\nedit\n")
+            self.assertIn("1 uncommitted", crv.tree_problems(root)[0])
+
+    def test_tree_problems_outside_a_repository(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIn("cannot read git status", crv.tree_problems(tmp)[0])
 
 
 class ChangelogSection(unittest.TestCase):
@@ -242,45 +428,33 @@ class AabSignatureCheck(unittest.TestCase):
 
 
 class BuildReleaseArguments(unittest.TestCase):
-    def run_script(self, *args, doc=None):
-        env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/")}
-        if doc:
-            env["RELEASING_DOC"] = str(doc)
-        return subprocess.run([str(SCRIPTS / "build-release.sh"), *args], env=env, capture_output=True, text=True)
+    def run_in(self, root, *args, **extra):
+        env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/"), **extra}
+        return subprocess.run([str(Path(root) / "scripts/build-release.sh"), *args], env=env, capture_output=True, text=True)
+
+    def run_with_env(self, *args, **extra):
+        return self.run_in(SCRIPTS.parent, *args, **extra)
 
     def test_unknown_option_is_a_usage_error(self):
-        result = self.run_script("--nope")
+        result = self.run_with_env("--nope")
         self.assertEqual(result.returncode, 2)
         self.assertIn("usage:", result.stderr)
 
     def test_bundle_cannot_combine_with_play(self):
-        self.assertEqual(self.run_script("--bundle", "--play").returncode, 2)
+        self.assertEqual(self.run_with_env("--bundle", "--play").returncode, 2)
 
     def test_bundle_is_refused_before_the_keystore_when_versioncode_is_not_above_last_upload(self):
         with tempfile.TemporaryDirectory() as tmp:
-            doc = Path(tmp) / "RELEASING.md"
-            doc.write_text(DOC.format(rows="| 99999 | 9.9.9 | 2099-01-01 | production |"))
-            result = self.run_script("--bundle", doc=doc)
+            root = make_clone(tmp, doc_rows="| 99999 | 9.9.9 | 2099-01-01 | production |")
+            result = self.run_in(root, "--bundle")
         self.assertEqual(result.returncode, 1)
         self.assertIn("not above the last Play upload", result.stderr)
-
-    def run_with_env(self, *args, **extra):
-        env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/"), **extra}
-        return subprocess.run([str(SCRIPTS / "build-release.sh"), *args], env=env, capture_output=True, text=True)
 
     def test_github_build_refuses_a_wrong_tag_before_the_keystore(self):
         result = self.run_with_env(RELEASE_TAG="v0.0.1")
         self.assertEqual(result.returncode, 1)
         self.assertIn("must be v", result.stderr)
         self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
-
-    def release_fixtures(self, tmp, unreleased=""):
-        """A doc whose table would refuse any versionCode, and a CHANGELOG for the real versionName."""
-        name = crv.gradle_version_name((SCRIPTS.parent / "app/build.gradle.kts").read_text())
-        doc, changelog = Path(tmp) / "RELEASING.md", Path(tmp) / "CHANGELOG.md"
-        doc.write_text(DOC.format(rows="| 99999 | 9.9.9 | 2099-01-01 | production |"))
-        changelog.write_text(f"## Unreleased\n{unreleased}\n## {name}: Fixture\n\n* Fixed: a thing.\n")
-        return name, doc, changelog
 
     def test_github_build_without_a_tag_stops_before_the_keystore(self):
         result = self.run_with_env()
@@ -293,28 +467,73 @@ class BuildReleaseArguments(unittest.TestCase):
 
     def test_github_build_with_a_right_tag_skips_the_play_table_then_needs_the_keystore(self):
         with tempfile.TemporaryDirectory() as tmp:
-            name, doc, changelog = self.release_fixtures(tmp)
-            result = self.run_with_env(RELEASE_TAG=f"v{name}", RELEASING_DOC=str(doc), RELEASE_CHANGELOG=str(changelog))
+            root = make_clone(tmp, doc_rows="| 99999 | 9.9.9 | 2099-01-01 | production |")
+            result = self.run_in(root, RELEASE_TAG="v1.0.0")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("BABBLESCRIBE_KEYSTORE", result.stderr)
         self.assertNotIn("last Play upload", result.stderr)
         self.assertNotIn("last Play upload", result.stdout)
         self.assertNotIn("versionCode", result.stdout)
+        self.assertIn("checked CHANGELOG.md,", result.stdout)
+        self.assertIn("tree clean", result.stdout)
 
-    def test_bundle_with_the_same_fixtures_is_refused_by_the_play_table(self):
+    def test_bundle_with_the_same_clone_is_refused_by_the_play_table(self):
         with tempfile.TemporaryDirectory() as tmp:
-            name, doc, changelog = self.release_fixtures(tmp)
-            result = self.run_with_env("--bundle", RELEASE_TAG=f"v{name}", RELEASING_DOC=str(doc), RELEASE_CHANGELOG=str(changelog))
+            root = make_clone(tmp, doc_rows="| 99999 | 9.9.9 | 2099-01-01 | production |")
+            result = self.run_in(root, "--bundle", RELEASE_TAG="v1.0.0")
         self.assertEqual(result.returncode, 1)
         self.assertIn("not above the last Play upload", result.stderr)
 
     def test_github_build_with_a_line_under_unreleased_stops_before_the_keystore(self):
         with tempfile.TemporaryDirectory() as tmp:
-            name, doc, changelog = self.release_fixtures(tmp, unreleased="\n* Fixed: late.\n")
-            result = self.run_with_env(RELEASE_TAG=f"v{name}", RELEASING_DOC=str(doc), RELEASE_CHANGELOG=str(changelog))
+            root = make_clone(tmp, changelog=CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n* Fixed: late.\n"))
+            result = self.run_in(root, RELEASE_TAG="v1.0.0")
         self.assertEqual(result.returncode, 1)
         self.assertIn("under '## Unreleased'", result.stderr)
         self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+
+    def test_github_build_with_a_line_under_a_released_heading_stops_before_the_keystore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp, changelog=CHANGELOG.replace("* Fixed: old thing.", "* Fixed: old thing.\n* Fixed: merged late."))
+            result = self.run_in(root, RELEASE_TAG="v1.0.0")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("already released", result.stderr)
+        self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+
+    def test_github_build_without_release_tags_in_the_clone_stops_before_the_keystore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp, tags=())
+            result = self.run_in(root, RELEASE_TAG="v1.0.0")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("git fetch --tags", result.stderr)
+        self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+
+    def test_both_release_paths_refuse_a_tree_with_a_change(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            (root / "app/Leftover.kt").write_text("debug edit")
+            github = self.run_in(root, RELEASE_TAG="v1.0.0")
+            bundle = self.run_in(root, "--bundle")
+            play = self.run_in(root, "--play")
+        for result in (github, bundle):
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("untracked change", result.stderr)
+            self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+        self.assertNotIn("untracked change", play.stderr)
+
+    def test_github_build_refuses_a_tag_that_points_elsewhere(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp, tags=("v0.9.0", "v1.0.0"))
+            result = self.run_in(root, RELEASE_TAG="v1.0.0")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not at HEAD", result.stderr)
+
+    def test_the_script_has_no_variable_that_redirects_the_checks(self):
+        text = (SCRIPTS / "build-release.sh").read_text()
+        for name in ("RELEASE_CHANGELOG", "RELEASING_DOC"):
+            self.assertNotIn(name, text)
+        self.assertIn("--clean-tree", text)
+        self.assertIn("git rev-parse HEAD", text)
 
     def test_bundle_also_refuses_a_wrong_tag(self):
         result = self.run_with_env("--bundle", RELEASE_TAG="v0.0.1")
@@ -328,9 +547,8 @@ class BuildReleaseArguments(unittest.TestCase):
 
     def test_bundle_with_a_clear_version_then_needs_the_keystore(self):
         with tempfile.TemporaryDirectory() as tmp:
-            doc = Path(tmp) / "RELEASING.md"
-            doc.write_text(DOC.format(rows=""))
-            result = self.run_script("--bundle", doc=doc)
+            root = make_clone(tmp)
+            result = self.run_in(root, "--bundle")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("BABBLESCRIBE_KEYSTORE", result.stderr)
 

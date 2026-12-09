@@ -1,22 +1,33 @@
 #!/usr/bin/env python3
 """Checks to run before a release is built.
 
-Usage: check_release_version.py [--gradle PATH] [--doc PATH] [--release [--tag TAG] [--changelog PATH]] [--no-play-table]
+Usage: check_release_version.py [--gradle PATH] [--doc PATH] [--release [--tag TAG] [--clean-tree] [--git-root PATH]
+       [--changelog PATH]] [--no-play-table]
 
 Play table check (always, unless --no-play-table): the doc holds a table under the heading "Last Play upload". Each
 data row starts with a versionCode. An empty table passes. Play rejects a versionCode it has already seen, and the code
 is one sequence for GitHub and Play, so a build at or below the last upload is a mistake.
 
 Release check (--release): CHANGELOG.md has exactly one heading "## <versionName>" (or "## <versionName>: title") with
-text under it, and no "## Unreleased" heading sits below a released heading (a second "## Unreleased" heading is an
-error too). With --tag, the tag must equal v<versionName>, and "## Unreleased" must have no lines: a line left there
-would ship in the signed APK under no heading and stay out of the release notes. Without --tag, such lines are only a
-note, because the tree after a release keeps them for the next one.
+text under it, and no Unreleased heading sits below a released heading (a second Unreleased heading is an error too).
+An Unreleased heading is any "##" line whose first word is "unreleased", whatever its case, spacing, square brackets or
+words after it. With --tag, the tag must equal v<versionName> exactly, and the Unreleased headings must have no lines: a
+line left there would ship in the signed APK under no heading and stay out of the release notes. Without --tag, such
+lines are only a note, because the tree after a release keeps them for the next one.
+
+Git checks (--tag, read from --git-root, the repository root by default): the previous release tag is the highest
+vX.Y.Z tag below the new version. Every released section of CHANGELOG.md at that tag must read the same now, so a line
+merged under a version that is already out is an error. If the tag v<versionName> already exists it must point at
+HEAD. If git, the clone's tags or the previous tag are missing, the check fails and says so: a release is always built
+from a clone with its tags (git fetch --tags).
+--clean-tree (also needs --release): fail when git status shows an uncommitted or untracked change, because the build
+would compile it into the signed APK while the tag shows a clean commit.
 scripts/build-release.sh requires RELEASE_TAG for the GitHub APK and passes it here. Nothing here publishes or tags.
 """
 import argparse
 import importlib.util
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -25,6 +36,10 @@ DEFAULT_GRADLE = ROOT / "app/build.gradle.kts"
 DEFAULT_DOC = ROOT / "docs/RELEASING.md"
 DEFAULT_CHANGELOG = ROOT / "CHANGELOG.md"
 HEADING = "last play upload"
+LEVEL2 = re.compile(r"^##(?!#)")
+UNRELEASED = re.compile(r"^##(?!#)[\s\[(]*unreleased\b", re.IGNORECASE)
+RELEASE_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 
 
 def gradle_version_code(text):
@@ -49,6 +64,26 @@ def _changelog_module():
     return module
 
 
+def unreleased_sections(text):
+    """Return (line index, count of non blank lines under it) for every Unreleased heading, in any spelling.
+
+    The count runs to the next level 2 heading. cs.HEADING only knows exact version shaped names, so a spelling such as
+    '## [Unreleased]', '##  Unreleased' or '## Unreleased changes' is matched here instead of being skipped."""
+    lines = text.splitlines()
+    found = []
+    for index, line in enumerate(lines):
+        if not UNRELEASED.match(line):
+            continue
+        count = 0
+        for after in lines[index + 1:]:
+            if LEVEL2.match(after):
+                break
+            if after.strip():
+                count += 1
+        found.append((index, count))
+    return found
+
+
 def release_problems(version_name, changelog_text, tag=None):
     """Return (errors, notes) for a release of version_name. Both are lists of plain messages."""
     cs = _changelog_module()
@@ -65,21 +100,88 @@ def release_problems(version_name, changelog_text, tag=None):
             errors.append(f"CHANGELOG.md has no '## {version_name}' heading. Rename '## Unreleased' to it in the version bump PR.")
         elif not body:
             errors.append(f"CHANGELOG.md has nothing under '## {version_name}'")
-    names = [name for name, _ in cs.headings(changelog_text)]
-    unreleased_at = [i for i, name in enumerate(names) if name == "Unreleased"]
-    if len(unreleased_at) > 1:
+    unreleased = unreleased_sections(changelog_text)
+    version_at = [index for name, index in cs.headings(changelog_text) if name == version_name]
+    if len(unreleased) > 1:
         errors.append("CHANGELOG.md has more than one '## Unreleased' heading")
-    if version_name in names and any(i > names.index(version_name) for i in unreleased_at):
+    if version_at and any(index > version_at[0] for index, _ in unreleased):
         errors.append("CHANGELOG.md has '## Unreleased' below a released heading: lines added there would read as part of that release")
-    if len(unreleased_at) == 1:
-        unreleased = cs.find_section(changelog_text, "Unreleased")
-        count = sum(1 for line in unreleased if line.strip())
-        if count and tag is not None:
-            errors.append(f"CHANGELOG.md still has {count} line(s) under '## Unreleased'. Move them under '## {version_name}' in the version bump PR: "
-                          "they would ship in this build and be missing from the release notes.")
-        elif count:
-            notes.append(f"note: {count} line(s) are still under '## Unreleased'. If this is a release build, move them under '## {version_name}' first.")
+    count = sum(lines for _, lines in unreleased)
+    if count and tag is not None:
+        errors.append(f"CHANGELOG.md still has {count} line(s) under '## Unreleased'. Move them under '## {version_name}' in the version bump PR: "
+                      "they would ship in this build and be missing from the release notes.")
+    elif count:
+        notes.append(f"note: {count} line(s) are still under '## Unreleased'. If this is a release build, move them under '## {version_name}' first.")
     return errors, notes
+
+
+def _git(root, *args):
+    """Run git in root. Return (exit code, stdout), or (None, message) when git cannot be run."""
+    try:
+        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    except OSError as error:
+        return None, str(error)
+    return done.returncode, done.stdout if done.returncode == 0 else done.stderr.strip()
+
+
+def _version_tuple(text):
+    match = VERSION.match(text)
+    return tuple(int(part) for part in match.groups()) if match else None
+
+
+def git_problems(version_name, tag, changelog_text, root=ROOT):
+    """Return error messages from the git checks for a release tagged `tag`: see the module docstring."""
+    cs = _changelog_module()
+    head_code, head = _git(root, "rev-parse", "HEAD")
+    if head_code != 0:
+        return [f"cannot read git ({head}). A release is built from a clone of the repository with its tags (git fetch --tags)."]
+    head = head.strip()
+    errors = []
+    expected = f"v{version_name}"
+    if tag == expected:
+        code, pointed = _git(root, "rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}")
+        if code == 0 and pointed.strip() != head:
+            errors.append(f"tag {tag} already exists and points at {pointed.strip()[:12]}, not at HEAD ({head[:12]}). "
+                          "Build from the commit the tag names, or delete the tag if it was a mistake.")
+    this = _version_tuple(version_name)
+    if this is None:
+        return errors + [f"versionName {version_name} is not X.Y.Z, so the previous release tag cannot be found"]
+    code, listing = _git(root, "tag", "--list")
+    if code != 0:
+        return errors + [f"cannot list the git tags ({listing}). Run git fetch --tags."]
+    earlier = [(_version_tuple(name[1:]), name) for name in listing.split() if RELEASE_TAG.match(name)]
+    earlier = [item for item in earlier if item[0] < this]
+    if not earlier:
+        return errors + [f"no release tag vX.Y.Z below {version_name} exists in this clone, so the released CHANGELOG.md sections "
+                         "cannot be compared. Run git fetch --tags."]
+    previous = max(earlier)[1]
+    code, old_text = _git(root, "show", f"{previous}:CHANGELOG.md")
+    if code != 0:
+        return errors + [f"cannot read CHANGELOG.md at {previous} ({old_text})"]
+    now = {}
+    for name, heading, body in cs.sections(changelog_text):
+        now.setdefault(name, []).append((heading, body))
+    was = {}
+    for name, heading, body in cs.sections(old_text):
+        was.setdefault(name, []).append((heading, body))
+    changed = sorted(name for name in was if name != "Unreleased" and was[name] != now.get(name))
+    if changed:
+        errors.append(f"CHANGELOG.md changed the section of a version that is already released (compared with {previous}): "
+                      + ", ".join(changed[:10]) + (" and more" if len(changed) > 10 else "")
+                      + ". A line merged under a released heading belongs under '## Unreleased' or the new version.")
+    return errors
+
+
+def tree_problems(root=ROOT):
+    """Return an error message when git status shows any change, or cannot be read."""
+    code, out = _git(root, "status", "--porcelain")
+    if code != 0:
+        return [f"cannot read git status ({out}). A release is built from a clone of the repository."]
+    changes = [line for line in out.splitlines() if line.strip()]
+    if changes:
+        return [f"the tree has {len(changes)} uncommitted or untracked change(s), for example: {changes[0].strip()}. "
+                "They would be compiled into the signed APK while the tag shows a clean commit. Commit, stash or remove them."]
+    return []
 
 
 def last_upload(text):
@@ -116,16 +218,23 @@ def main(argv=None):
     parser.add_argument("--doc", type=Path, default=DEFAULT_DOC)
     parser.add_argument("--release", action="store_true", help="also check the CHANGELOG heading (and the tag, with --tag)")
     parser.add_argument("--tag", help="the tag the release will use; must equal v<versionName> (needs --release)")
+    parser.add_argument("--clean-tree", action="store_true", help="fail when git status shows a change (needs --release)")
+    parser.add_argument("--git-root", type=Path, default=ROOT, help="the repository the git checks read (default: this one)")
     parser.add_argument("--changelog", type=Path, default=DEFAULT_CHANGELOG)
     parser.add_argument("--no-play-table", action="store_true", help="skip the Last Play upload table check")
     args = parser.parse_args(argv)
-    if args.tag is not None and not args.release:
-        parser.error("--tag needs --release")
+    if (args.tag is not None or args.clean_tree) and not args.release:
+        parser.error("--tag and --clean-tree need --release")
     failed = False
     if args.release:
         gradle_text = args.gradle.read_text()
         name = gradle_version_name(gradle_text)
-        errors, notes = release_problems(name, args.changelog.read_text(), args.tag)
+        changelog_text = args.changelog.read_text()
+        errors, notes = release_problems(name, changelog_text, args.tag)
+        if args.tag is not None:
+            errors += git_problems(name, args.tag, changelog_text, args.git_root)
+        if args.clean_tree:
+            errors += tree_problems(args.git_root)
         for message in errors:
             print(message, file=sys.stderr)
         for message in notes:
@@ -133,7 +242,11 @@ def main(argv=None):
         if errors:
             failed = True
         else:
-            print(f"release {name}: CHANGELOG.md heading found" + (f", tag {args.tag} matches" if args.tag else ", no tag given"))
+            shown = args.changelog.resolve()
+            shown = shown.relative_to(ROOT) if shown.is_relative_to(ROOT) else shown
+            print(f"release {name}: checked {shown}, heading found" + (f", tag {args.tag} matches" if args.tag is not None else ", no tag given")
+                  + (", released sections unchanged since the previous tag" if args.tag is not None else "")
+                  + (", tree clean" if args.clean_tree else ""))
     if not args.no_play_table:
         code = gradle_version_code(args.gradle.read_text())
         last = last_upload(args.doc.read_text())
