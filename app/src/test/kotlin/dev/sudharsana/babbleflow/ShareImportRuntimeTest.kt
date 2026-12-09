@@ -430,10 +430,13 @@ class ShareImportRuntimeTest {
     @Test fun `the phone model opens once for the whole job and closes when it ends`() {
         val job = add(ShareDestination.NO_CLOUD)
         var opens = 0
-        val wake = FakeWake()
-        val phone = PhoneSide(routeStep("This phone", FakeEngine(EngineNetwork.NONE), phone = true)) { opens++; fakeSession(wake) }
+        val wake = FakeWake(); val sessions = java.util.concurrent.CopyOnWriteArrayList<PhoneEngine.Session>()
+        val phone = PhoneSide(routeStep("This phone", FakeEngine(EngineNetwork.NONE), phone = true)) { opens++; fakeSession(wake).also { sessions += it } }
         val route = NoCloudRoute(null, phone, setOf("en"), emptyList(), gate)
         run(job.id, deps(route = route))
+        // Each session's own signal says its model is gone, however long its load took on the shared thread. The lock goes back in a handler of that signal that
+        // can run on another thread a moment later, so wait for the count as well; only then is the exact count meaningful.
+        runBlocking { withTimeout(WAIT_MILLIS) { sessions.forEach { it.recognizer.awaitReleased() } } }
         awaitReleases(wake, 1)
         assertEquals(1, opens); assertEquals(1, wake.acquires); assertEquals("released with the model, once", 1, wake.releases)
     }

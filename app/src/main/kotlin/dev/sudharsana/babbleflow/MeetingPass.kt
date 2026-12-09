@@ -233,6 +233,9 @@ internal class MeetingPassRunner(private val d: PassDeps) {
             start(meeting, epoch, MeetingPending("plain", maybeBilled = meeting.pending?.maybeBilled == true, flow = key), meeting.speakerCount)
             speech.onBilledSend = { markBilled(noteId, epoch) }
             speech.restart()
+            // A plain pass has no speaker step, so this is the one place it waits for the model of a pass that was cancelled while it loaded: its first part
+            // (or the fall back to This phone after a server fails) must not load a second model next to the late one. Bounded, and a Cancel ends it at once.
+            speech.awaitReleased()
             cleanParts(record)
             val texts = ArrayList<String>(); var language: String? = null; var producer: SpeechStepInfo? = null
             val parts = d.recordings.speechChunks(record)

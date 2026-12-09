@@ -586,7 +586,7 @@ private val InsightFilterSaver = listSaver<InsightFilter, Any>(
             )
         }
     }
-    Section(stringResource(R.string.insx_activity), tone = SectionTone.INSIGHTS, card = false, action = {
+    Section(stringResource(R.string.insx_activity), tone = SectionTone.INSIGHTS, card = false, stackActionAtLargeText = true, action = {
         ListToggle(asList, stringResource(if (showCalendar) R.string.insy_chart_calendar else R.string.insy_chart_chart), "insight-activity-list") { asList = !asList }
     }, style = GroupStyle.Primary) {
         Column(Modifier.padding(top = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
@@ -644,7 +644,7 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
 
 @Composable internal fun GoalSection(s: InsightStats, goal: Int, onEdit: () -> Unit) {
     val ctx = localizedContext()
-    Section(stringResource(R.string.insx_weekly_goal), tone = SectionTone.INSIGHTS, action = {
+    Section(stringResource(R.string.insx_weekly_goal), tone = SectionTone.INSIGHTS, stackActionAtLargeText = true, action = {
         TextButton(onEdit, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.insx_edit_goal), style = MaterialTheme.typography.labelLarge) }
     }) {
         Column(Modifier.padding(vertical = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
@@ -705,13 +705,16 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
 
 @Composable private fun SetupsSection(s: InsightStats) {
     val ctx = localizedContext()
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
     Section(stringResource(R.string.insx_setups), style = GroupStyle.Primary) {
         s.setups.take(8).forEach { setup ->
             val measured = if (setup.timedTakes > 0) " " + stringResource(R.string.insx_measured, setup.timedTakes) else ""
             ListRow(
                 setup.provider,
                 supporting = stringResource(R.string.insx_setup_supporting, setup.model, takesLabel(ctx, setup.takes), insightWait(ctx, setup.speechWaitMs), measured),
-                supportingMaxLines = 3,
+                // At large text the words total drops under the names and the details may use every line they need.
+                supportingMaxLines = if (largeText) Int.MAX_VALUE else 3,
+                trailingBelow = largeText,
                 trailing = { TabularValue(wordsLabel(ctx, setup.words, count(setup.words))) },
             )
         }
@@ -758,7 +761,13 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
             stringResource(R.string.insx_edited_after), stringResource(R.string.insx_x_of_y, s.changedTakes, s.takes),
             supporting = stringResource(R.string.insx_edited_note),
         )
-        Row(Modifier.fillMaxWidth().padding(top = Spacing.s16), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+        // Side by side the two labels need a word each per line; at large text they stack so each keeps its whole width.
+        if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) {
+            Column(Modifier.fillMaxWidth().padding(top = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                SecondaryButton(stringResource(R.string.insx_copy_summary), { TranscriptActions.copy(c, s.summary(c)) }, Modifier.fillMaxWidth())
+                SecondaryButton(stringResource(R.string.insx_share_summary), { TranscriptActions.share(c, s.summary(c), c.getString(R.string.insx_share_subject)) }, Modifier.fillMaxWidth())
+            }
+        } else Row(Modifier.fillMaxWidth().padding(top = Spacing.s16), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
             SecondaryButton(stringResource(R.string.insx_copy_summary), { TranscriptActions.copy(c, s.summary(c)) }, Modifier.weight(1f))
             SecondaryButton(stringResource(R.string.insx_share_summary), { TranscriptActions.share(c, s.summary(c), c.getString(R.string.insx_share_subject)) }, Modifier.weight(1f))
         }
