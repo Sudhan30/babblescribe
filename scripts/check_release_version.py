@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks to run before a release is built.
 
-Usage: check_release_version.py [--gradle PATH] [--doc PATH] [--release [--tag TAG] [--clean-tree] [--git-root PATH]
+Usage: check_release_version.py [--gradle PATH] [--doc PATH] [--release [--tag TAG [--require-tag]] [--clean-tree] [--git-root PATH]
        [--changelog PATH]] [--no-play-table]
 
 Play table check (always, unless --no-play-table): the doc holds a table under the heading "Last Play upload". Each
@@ -26,14 +26,18 @@ the release notes. If the tag v<versionName> already exists it must point at HEA
 tag or its CHANGELOG.md are missing, the check fails and says so: a release is always built from a clone with its tags
 (git fetch --tags).
 Correcting released text on purpose: set ALLOW_RELEASED_CHANGELOG_EDIT to the exact name of the previous release tag
-(the one named in the error, for example v0.33.3). Only the frozen compare is skipped. Every changed line is printed as a
-warning, and the section of the new version must tell readers what was corrected. A value that is not exactly the previous
+(the one named in the error, for example v0.33.3). Only the frozen compare is skipped. Every changed line is reported as a
+warning by its place (section, line numbers) and never by the text that was removed, because that text is what the edit
+is meant to take out of the repository: the new text of an added line is shown. The section of the new version must tell readers what was corrected. A value that is not exactly the previous
 release tag fails the check. The heading checks, the tag check and the tree check still run. When to use it: docs/RELEASING.md.
---clean-tree (also needs --release): fail when git status shows an uncommitted or untracked change, or an ignored file
-under app/src (for example app/src/main/jniLibs/, which the build packs into the APK), or a file marked assume-unchanged
-or skip-worktree: the build would compile it into the signed APK while the tag shows a clean commit. Every git call
-ignores the user's git configuration and the GIT_DIR style variables for the settings that could hide a file (a
-status.showUntrackedFiles=no setting included).
+--require-tag (needs --tag): the tag v<versionName> must already exist and point at HEAD. The Play bundle uses it, so a bundle
+is never built from another commit than the tagged release.
+--clean-tree (also needs --release): fail when git status shows an uncommitted or untracked change, or an untracked file that
+the repository's own .gitignore files do not ignore (whatever .git/info/exclude says), or an ignored file in a place the build packs
+(app/src, for example app/src/main/jniLibs/, and licenses/, LICENSE and NOTICE, which become APK assets), or a file marked
+assume-unchanged or skip-worktree: the build would compile it into the signed APK while the tag shows a clean commit. Every
+git call ignores the user's git configuration (status.showUntrackedFiles=no and a global excludes file included) and the
+GIT_DIR style variables.
 scripts/build-release.sh requires RELEASE_TAG for the GitHub APK and the Play bundle and passes it here. Nothing here publishes or tags.
 """
 import argparse
@@ -135,10 +139,12 @@ def release_problems(version_name, changelog_text, tag=None):
 # The git checks must not depend on the user's own git setup. A variable that points git at another repository or index,
 # or that injects configuration, is dropped for every call, and -c settings (which outrank every config file) pin the few
 # settings that could hide a file: status.showUntrackedFiles=no (common on large repositories), a submodule or diff setting
-# that ignores submodule changes, and a file system monitor that reports a stale state.
+# that ignores submodule changes, a file system monitor that reports a stale state, and the user's global excludes file.
 _GIT_REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
                   "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS")
-_GIT_PINNED = ("status.showUntrackedFiles=all", "diff.ignoreSubmodules=none", "core.fsmonitor=false")
+# core.excludesFile=/dev/null switches off the user's own excludes file (and the default one under the XDG folder), which would hide files.
+# The clone's .git/info/exclude cannot be switched off by a setting: tree_problems lists untracked files by the .gitignore files only.
+_GIT_PINNED = ("status.showUntrackedFiles=all", "diff.ignoreSubmodules=none", "core.fsmonitor=false", "core.excludesFile=/dev/null")
 
 
 def _git_env():
@@ -165,27 +171,56 @@ def _short(text, limit=70):
     return text if len(text) <= limit else text[:limit - 3] + "..."
 
 
+_LABEL = re.compile(r"^ {0,3}##\s+v?\d+\.\d+\.\d+|^ {0,3}##\s+\S+")
+
+
+def _section_label(heading):
+    """Name a section by the start of its heading ('## 0.9.0' for '## 0.9.0: Before'), never by the whole line."""
+    found = _LABEL.match(heading)
+    return found.group(0).strip() if found else "the lines above the first heading"
+
+
 def _first_difference(tail, new, previous):
-    """Say where `new` stops matching the released part `tail` (a list of lines) that starts at the same heading."""
+    """Say where `new` stops matching the released part `tail` (a list of lines) that starts at the same heading.
+
+    It names the section and the line number and does not print the text that is released: a released line may hold the
+    private detail somebody is trying to remove, and the message would copy it into transcripts and notes."""
     try:
         at = new.index(tail[0])
     except ValueError:
-        return f"the heading {_short(tail[0])!r} is gone or changed"
+        return f"a released heading ({_section_label(tail[0])}) is gone or changed"
     section = tail[0]
     for i, line in enumerate(tail):
         if LEVEL2.match(line):
             section = line
         j = at + i
         if j >= len(new) or new[j] != line:
-            found = new[j] if j < len(new) else "the end of the file"
-            return f"under {_short(section.strip())!r}, line {j + 1} reads {_short(found)!r} where {previous} has {_short(line)!r}"
+            return f"under '{_section_label(section)}', line {j + 1} of CHANGELOG.md no longer matches {previous} (the text is not shown here)"
     return f"{len(new) - at - len(tail)} extra line(s) follow the last released section"
 
 
 def _changed_lines(old, new):
-    """Return '- text' for every line only the old file has and '+ text' for every line only the new file has."""
-    return [f"{line[0]} {line[1:]}" for line in difflib.unified_diff(old, new, lineterm="", n=0)
-            if line[:1] in "+-" and not line.startswith(("---", "+++"))]
+    """Return one place description per changed line: where it was in `old` ('-') or where it is in `new` ('+').
+
+    old and new are lists of (line number, text). The text of a removed line is never part of the result; the text of an
+    added line is, because it is what the file says now."""
+    changes = difflib.SequenceMatcher(None, [text for _, text in old], [text for _, text in new], autojunk=False)
+    found = []
+
+    def section_of(items, index):
+        for _, text in reversed(items[:index + 1]):
+            if LEVEL2.match(text):
+                return _section_label(text)
+        return "the lines above the first heading"
+
+    for tag, i1, i2, j1, j2 in changes.get_opcodes():
+        if tag == "equal":
+            continue
+        for i in range(i1, i2):
+            found.append(f"- removed: old line {old[i][0]}, under '{section_of(old, i)}'")
+        for j in range(j1, j2):
+            found.append(f"+ added: new line {new[j][0]}, under '{section_of(new, j)}': {new[j][1]}")
+    return found
 
 
 def released_part_problems(version_name, new_text, old_text, previous, allow_edit=None, warnings=None):
@@ -196,8 +231,8 @@ def released_part_problems(version_name, new_text, old_text, previous, allow_edi
     blank lines and the final newline.
 
     allow_edit is the value of ALLOW_RELEASED_CHANGELOG_EDIT. A value that is not exactly `previous` is an error. The right
-    value skips only the frozen compare: every changed line goes to `warnings` (a list) instead, and the check for a heading
-    in front of the released part still runs."""
+    value skips only the frozen compare: the place of every changed line goes to `warnings` (a list) instead, without the text
+    of a removed line, and the check for a heading in front of the released part still runs."""
     cs = _changelog_module()
     old, new = old_text.split("\n"), new_text.split("\n")
     old_heads = [i for i, line in enumerate(old) if LEVEL2.match(line)]
@@ -219,11 +254,14 @@ def released_part_problems(version_name, new_text, old_text, previous, allow_edi
         if begin is None:
             return [f"{OVERRIDE_VARIABLE} is set, but CHANGELOG.md has no released section left to compare with {previous}."]
         first = new_heads[0] if new_heads else len(new)
-        changed = _changed_lines(old[:old_heads[0]] + tail, new[:first] + new[begin:])
+        old_part = [(n + 1, old[n]) for n in range(old_heads[0])] + [(n + 1, old[n]) for n in range(start, len(old))]
+        new_part = [(n + 1, new[n]) for n in range(first)] + [(n + 1, new[n]) for n in range(begin, len(new))]
+        changed = _changed_lines(old_part, new_part)
         if warnings is not None:
             if changed:
                 warnings.append(f"warning: {OVERRIDE_VARIABLE}={previous} skips the frozen compare. The released part of CHANGELOG.md "
-                                f"differs from {previous} in {len(changed)} line(s):")
+                                f"differs from {previous} in {len(changed)} line(s). Places only: the removed text is not printed "
+                                f"(git diff {previous} -- CHANGELOG.md shows it):")
                 warnings.extend(f"warning:   {line}" for line in changed)
                 warnings.append(f"warning: The section for {version_name} must tell readers what was corrected.")
             else:
@@ -254,10 +292,10 @@ def released_part_problems(version_name, new_text, old_text, previous, allow_edi
     return errors
 
 
-def git_problems(version_name, tag, changelog_text, root=ROOT, allow_edit=None, warnings=None):
+def git_problems(version_name, tag, changelog_text, root=ROOT, allow_edit=None, warnings=None, require_tag=False):
     """Return error messages from the git checks for a release tagged `tag`: see the module docstring.
 
-    allow_edit and warnings are passed on to released_part_problems."""
+    allow_edit and warnings are passed on to released_part_problems. require_tag makes a missing tag an error."""
     cs = _changelog_module()
     head_code, head = _git(root, "rev-parse", "HEAD")
     if head_code != 0:
@@ -267,6 +305,9 @@ def git_problems(version_name, tag, changelog_text, root=ROOT, allow_edit=None, 
     expected = f"v{version_name}"
     if tag == expected:
         code, pointed = _git(root, "rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}")
+        if code != 0 and require_tag:
+            errors.append(f"tag {tag} does not exist in this clone. The Play bundle is built from the tagged commit: publish the GitHub "
+                          f"release first (or create the tag on HEAD, {head[:12]}), then run git fetch --tags and build again.")
         if code == 0 and pointed.strip() != head:
             errors.append(f"tag {tag} already exists and points at {pointed.strip()[:12]}, not at HEAD ({head[:12]}). "
                           "Build from the commit the tag names, or delete the tag if it was a mistake.")
@@ -288,13 +329,22 @@ def git_problems(version_name, tag, changelog_text, root=ROOT, allow_edit=None, 
     return errors + released_part_problems(version_name, changelog_text, old_text, previous, allow_edit, warnings)
 
 
-def tree_problems(root=ROOT):
-    """Return error messages when git status shows any change, an ignored file under app/src, or a file git has been told
-    to stop watching, or when git status cannot be read.
+# Every place the build packs into the APK besides compiled code: app/src, and the files copyLegalAssets copies into the assets
+# (app/build.gradle.kts). An ignored file in any of them reaches the signed APK.
+PACKED_PATHS = ("app/src", "licenses", "LICENSE", "NOTICE")
 
-    Ignored files elsewhere (artifacts/, build/) never reach the APK, but app/src is packed into it, and .gitignore
-    skips app/src/main/jniLibs/, which the Android Gradle plugin packages by default. Both status calls name
-    --untracked-files=all, so a status.showUntrackedFiles=no setting cannot hide a file (see _git). A file marked
+
+def tree_problems(root=ROOT):
+    """Return error messages when git status shows any change, an untracked file, an ignored file in a place the build packs,
+    or a file git has been told to stop watching, or when git status cannot be read.
+
+    Both status calls name --untracked-files=all, so a status.showUntrackedFiles=no setting cannot hide a file, and
+    core.excludesFile is pinned to nothing (see _git). The clone's .git/info/exclude cannot be switched off, so the untracked
+    files are listed a second time with git ls-files, which reads only the repository's own .gitignore files: a file that
+    only a local exclude hides (a buildSrc folder, say) is found there. An ignored file is found in PACKED_PATHS whichever
+    exclude source matched it: app/src/main/jniLibs/ is ignored by the repository itself, and the Android Gradle plugin
+    packages it by default. Ignored files elsewhere (artifacts/, build/) are not packed. app/build/generated/legalAssets is
+    one of those, which the Copy task never cleans: scripts/build-release.sh deletes it before it builds. A file marked
     assume-unchanged or skip-worktree never shows in git status at all, so git ls-files -v is read for those marks."""
     unreadable = "cannot read git status ({}). A release is built from a clone of the repository."
     code, out = _git(root, "status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none")
@@ -304,6 +354,14 @@ def tree_problems(root=ROOT):
     if changes:
         return [f"the tree has {len(changes)} uncommitted or untracked change(s), for example: {changes[0].strip()}. "
                 "They would be compiled into the signed APK while the tag shows a clean commit. Commit, stash or remove them."]
+    code, out = _git(root, "ls-files", "--others", "--exclude-per-directory=.gitignore")
+    if code != 0:
+        return [unreadable.format(out)]
+    hidden_untracked = [line for line in out.splitlines() if line.strip()]
+    if hidden_untracked:
+        return [f"the tree has {len(hidden_untracked)} untracked file(s) that only a local excludes file hides (.git/info/exclude), "
+                f"for example: {hidden_untracked[0].strip()}. The build would use them while the tag shows a clean commit. "
+                "Remove them, or take the line out of .git/info/exclude."]
     code, out = _git(root, "ls-files", "-v")
     if code != 0:
         return [unreadable.format(out)]
@@ -313,13 +371,13 @@ def tree_problems(root=ROOT):
                 f"for example: {hidden[0][2:].strip()}. Local edits would be compiled into the signed APK while the tag shows "
                 "a clean commit. Undo it with git update-index --no-assume-unchanged or --no-skip-worktree."]
     code, out = _git(root, "status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none", "--ignored=matching",
-                     "--", "app/src")
+                     "--", *PACKED_PATHS)
     if code != 0:
         return [unreadable.format(out)]
     ignored = [line for line in out.splitlines() if line.startswith("!!")]
     if ignored:
-        return [f"the tree has {len(ignored)} ignored file(s) under app/src, for example: {ignored[0][2:].strip()}. "
-                "The build packs them into the signed APK while the tag shows a commit without them. Remove them."]
+        return [f"the tree has {len(ignored)} ignored file(s) in a place the build packs ({', '.join(PACKED_PATHS)}), for example: "
+                f"{ignored[0][2:].strip()}. The build packs them into the signed APK while the tag shows a commit without them. Remove them."]
     return []
 
 
@@ -357,6 +415,7 @@ def main(argv=None):
     parser.add_argument("--doc", type=Path, default=DEFAULT_DOC)
     parser.add_argument("--release", action="store_true", help="also check the CHANGELOG heading (and the tag, with --tag)")
     parser.add_argument("--tag", help="the tag the release will use; must equal v<versionName> (needs --release)")
+    parser.add_argument("--require-tag", action="store_true", help="the tag must already exist and point at HEAD (needs --tag)")
     parser.add_argument("--clean-tree", action="store_true", help="fail when git status shows a change (needs --release)")
     parser.add_argument("--git-root", type=Path, default=ROOT, help="the repository the git checks read (default: this one)")
     parser.add_argument("--changelog", type=Path, default=DEFAULT_CHANGELOG)
@@ -364,6 +423,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if (args.tag is not None or args.clean_tree) and not args.release:
         parser.error("--tag and --clean-tree need --release")
+    if args.require_tag and args.tag is None:
+        parser.error("--require-tag needs --tag")
     failed = False
     if args.release:
         gradle_text = args.gradle.read_text()
@@ -371,7 +432,8 @@ def main(argv=None):
         changelog_text = args.changelog.read_text()
         errors, notes = release_problems(name, changelog_text, args.tag)
         if args.tag is not None:
-            errors += git_problems(name, args.tag, changelog_text, args.git_root, os.environ.get(OVERRIDE_VARIABLE), notes)
+            errors += git_problems(name, args.tag, changelog_text, args.git_root, os.environ.get(OVERRIDE_VARIABLE), notes,
+                                   args.require_tag)
         if args.clean_tree:
             errors += tree_problems(args.git_root)
         for message in errors:

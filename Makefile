@@ -8,6 +8,6 @@ test:
 # The GitHub APK (oss). Needs RELEASE_TAG=vX.Y.Z (make passes it on to the script), BABBLESCRIBE_KEYSTORE and BABBLESCRIBE_KEYSTORE_PASSWORD.
 release:
 	./scripts/build-release.sh
-# The signed Play bundle, verified. Same signing inputs as release, and the same RELEASE_TAG=vX.Y.Z (the tag of the GitHub release).
+# The signed Play bundle, verified. Same signing inputs as release, and the same RELEASE_TAG=vX.Y.Z (the tag of the GitHub release, which must exist and point at HEAD).
 bundle:
 	./scripts/build-release.sh --bundle

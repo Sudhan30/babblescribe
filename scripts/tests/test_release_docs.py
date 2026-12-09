@@ -141,6 +141,16 @@ class ReleaseDocs(unittest.TestCase):
         for phrase in ("Do not use it", "private detail", "what was corrected", "reviewed pull request"):
             self.assertIn(phrase, section)
 
+    def test_docs_say_the_bundle_needs_its_tag_to_exist_and_the_override_never_prints_removed_text(self):
+        releasing = (ROOT / "docs/RELEASING.md").read_text()
+        agents = (ROOT / "AGENTS.md").read_text()
+        self.assertIn("exist and point at `HEAD`", releasing)
+        self.assertIn("exists and points at `HEAD`", agents)
+        self.assertIn("It never prints the text that was removed", releasing)
+        self.assertIn("never the removed text", agents)
+        for phrase in ("`licenses/`", "`.git/info/exclude`", "global excludes file"):
+            self.assertIn(phrase, releasing)
+
     def test_releasing_says_the_owner_checks_developer_verification(self):
         text = (ROOT / "docs/RELEASING.md").read_text()
         self.assertRegex(text, r"(?s)owner must check before 2027.{0,120}Android developer verification")

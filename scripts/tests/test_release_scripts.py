@@ -434,6 +434,21 @@ class GitChecks(unittest.TestCase):
             git(root, "tag", "-f", "v1.0.0", "HEAD")
             self.assertEqual(self.problems(root), [])
 
+    def test_require_tag_fails_a_missing_tag_and_passes_one_at_head(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            self.assertEqual(crv.git_problems("1.0.0", "v1.0.0", CHANGELOG, root), [])
+            errors = crv.git_problems("1.0.0", "v1.0.0", CHANGELOG, root, require_tag=True)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("tag v1.0.0 does not exist", errors[0])
+            git(root, "tag", "v1.0.0")
+            self.assertEqual(crv.git_problems("1.0.0", "v1.0.0", CHANGELOG, root, require_tag=True), [])
+
+    def test_main_needs_a_tag_for_require_tag(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stopped:
+            crv.main(["--release", "--require-tag"])
+        self.assertEqual(stopped.exception.code, 2)
+
     def test_a_clean_tree_passes_and_any_change_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = make_clone(tmp)
@@ -462,7 +477,7 @@ class GitChecks(unittest.TestCase):
             (root / "app/src/main/jniLibs/arm64-v8a/libleft.so").write_text("a local experiment")
             errors = crv.tree_problems(root)
             self.assertEqual(len(errors), 1, errors)
-            self.assertIn("ignored file(s) under app/src", errors[0])
+            self.assertIn("ignored file(s) in a place the build packs", errors[0])
             self.assertIn("jniLibs", errors[0])
 
     def clone_with_ignored_jnilibs(self, tmp):
@@ -502,7 +517,7 @@ class GitChecks(unittest.TestCase):
                     (root / "app/src/main/jniLibs/x/l.so").write_text("a local experiment")
                     errors = crv.tree_problems(root)
                     self.assertEqual(len(errors), 1, (where, errors))
-                    self.assertIn("ignored file(s) under app/src", errors[0], where)
+                    self.assertIn("ignored file(s) in a place the build packs", errors[0], where)
                     self.assertIn("jniLibs", errors[0], where)
                 # The setting really hides both files from a plain git status, so the test above is not vacuous.
                 with mock.patch.dict(os.environ, env):
@@ -554,6 +569,86 @@ class GitChecks(unittest.TestCase):
                 git(root, "update-index", undo, "app/build.gradle.kts")
                 self.assertIn("1 uncommitted", crv.tree_problems(root)[0])
 
+    def global_excludes(self, tmp, *patterns):
+        """Point git at a global config whose core.excludesFile lists `patterns`. Return the environment settings that do it."""
+        excludes = Path(tmp) / "global-ignore"
+        excludes.write_text("\n".join(patterns) + "\n")
+        config = Path(tmp) / "global-gitconfig"
+        config.write_text(f"[core]\n\texcludesFile = {excludes}\n")
+        return {"GIT_CONFIG_GLOBAL": str(config)}
+
+    def plain_status(self, root, env):
+        done = subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True, text=True,
+                              env={**os.environ, **env})
+        return done.stdout
+
+    def test_a_file_the_users_global_excludes_hide_still_fails_in_licenses_and_elsewhere(self):
+        """licenses/ is copied into the APK assets, and a buildSrc folder would be run by Gradle: neither may be hidden by a global excludes file."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            env = self.global_excludes(tmp, "Extra.txt", "buildSrc/")
+            with mock.patch.dict(os.environ, env):
+                self.assertEqual(crv.tree_problems(root), [])
+                (root / "licenses").mkdir()
+                (root / "licenses/Extra.txt").write_text("not a licence")
+                self.assertEqual(self.plain_status(root, env).strip(), "", "the global excludes hide the file from a plain git status")
+                errors = crv.tree_problems(root)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("licenses/Extra.txt", errors[0])
+                (root / "licenses/Extra.txt").unlink()
+                (root / "buildSrc").mkdir()
+                (root / "buildSrc/build.gradle.kts").write_text("// runs in the build")
+                errors = crv.tree_problems(root)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("untracked change", errors[0])
+                self.assertIn("buildSrc/build.gradle.kts", errors[0])
+
+    def test_a_file_that_the_clones_info_exclude_hides_still_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            (root / ".git/info").mkdir(exist_ok=True)
+            (root / ".git/info/exclude").write_text("# local notes\nlicenses/Extra.txt\nbuildSrc/\nNOTES.txt\n")
+            self.assertEqual(crv.tree_problems(root), [])
+            (root / "licenses").mkdir()
+            (root / "licenses/Extra.txt").write_text("not a licence")
+            self.assertEqual(self.plain_status(root, {}).strip(), "", "info/exclude hides the file from a plain git status")
+            errors = crv.tree_problems(root)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("licenses/Extra.txt", errors[0])
+            (root / "licenses/Extra.txt").unlink()
+            (root / "buildSrc").mkdir()
+            (root / "buildSrc/build.gradle.kts").write_text("// runs in the build")
+            errors = crv.tree_problems(root)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("untracked file(s) that only a local excludes file hides", errors[0])
+            self.assertIn("buildSrc/build.gradle.kts", errors[0])
+            (root / "buildSrc/build.gradle.kts").unlink()
+            (root / "buildSrc").rmdir()
+            (root / "NOTES.txt").write_text("my notes")
+            self.assertIn("NOTES.txt", crv.tree_problems(root)[0])
+            (root / "NOTES.txt").unlink()
+            self.assertEqual(crv.tree_problems(root), [])
+
+    def test_a_file_the_repository_itself_ignores_fails_in_licenses(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            (root / ".gitignore").write_text("artifacts/\n__pycache__/\n*.key\n")
+            (root / "licenses").mkdir()
+            (root / "licenses/Real.txt").write_text("a licence")
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "ignore keys")
+            self.assertEqual(crv.tree_problems(root), [])
+            (root / "licenses/EXTRA.key").write_text("planted")
+            errors = crv.tree_problems(root)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("ignored file(s) in a place the build packs", errors[0])
+            self.assertIn("licenses/EXTRA.key", errors[0])
+            (root / "licenses/EXTRA.key").unlink()
+            # An ignored file outside every packed place is still fine.
+            (root / "tools").mkdir()
+            (root / "tools/x.key").write_text("not packed")
+            self.assertEqual(crv.tree_problems(root), [])
+
     def test_tree_problems_outside_a_repository(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIn("cannot read git status", crv.tree_problems(tmp)[0])
@@ -578,24 +673,52 @@ class ReleasedEdit(unittest.TestCase):
             errors, _ = self.problems(make_clone(tmp), self.EDITED, allow="")
             self.assertIn("already released", errors[0], "an empty value is the same as unset")
 
-    def test_the_right_tag_passes_and_prints_every_changed_line(self):
+    def test_the_right_tag_passes_and_prints_where_every_line_changed(self):
         with tempfile.TemporaryDirectory() as tmp:
             errors, warnings = self.problems(make_clone(tmp), self.EDITED, allow="v0.9.0")
         self.assertEqual(errors, [])
         text = "\n".join(warnings)
-        self.assertIn("- * Fixed: old thing.", text)
-        self.assertIn("+ * Fixed: old thing, corrected.", text)
+        self.assertIn("- removed: old line 7, under '## 0.9.0'", text)
+        self.assertIn("+ added: new line 12, under '## 0.9.0': * Fixed: old thing, corrected.", text)
         self.assertIn("2 line(s)", text)
         self.assertIn("must tell readers what was corrected", text)
 
-    def test_a_removed_line_and_a_changed_heading_are_listed_too(self):
+    def test_a_removed_line_and_a_changed_heading_are_listed_by_place_not_by_text(self):
         text = CHANGELOG.replace("## 0.9.0: Before\n\n* Fixed: old thing.\n", "## 0.9.0: Earlier\n")
         with tempfile.TemporaryDirectory() as tmp:
             errors, warnings = self.problems(make_clone(tmp), text, allow="v0.9.0")
         self.assertEqual(errors, [])
         joined = "\n".join(warnings)
-        for expected in ("- ## 0.9.0: Before", "+ ## 0.9.0: Earlier", "- * Fixed: old thing."):
-            self.assertIn(expected, joined)
+        self.assertEqual(joined.count("- removed:"), 3, joined)  # the old heading, the blank line and the bullet
+        self.assertIn("+ added: new line 10, under '## 0.9.0': ## 0.9.0: Earlier", joined)
+        self.assertNotIn("old thing", joined)
+        self.assertNotIn("Before", joined)
+
+    def test_a_removed_private_detail_is_never_printed_again(self):
+        """The override exists to take a private detail out of a released section: neither the warning nor the failing compare may copy it."""
+        secret = "Logs now live in SECRET-PRIVATE-PATH on host secret-host."
+        old_with_secret = OLD_CHANGELOG.replace("* Fixed: old thing.", f"* {secret}")
+        new_without = CHANGELOG
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp, old_changelog=old_with_secret)
+            errors, warnings = self.problems(root, new_without, allow="v0.9.0")
+            self.assertEqual(errors, [])
+            shown = "\n".join(warnings)
+            self.assertIn("- removed: old line 7, under '## 0.9.0'", shown)
+            self.assertIn("+ added: new line 12, under '## 0.9.0': * Fixed: old thing.", shown)
+            self.assertNotIn("SECRET", shown)
+            self.assertNotIn("secret-host", shown)
+            errors, _ = self.problems(root, new_without)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("under '## 0.9.0', line 12", errors[0])
+            self.assertNotIn("SECRET", errors[0])
+            self.assertNotIn("secret-host", errors[0])
+        gone = CHANGELOG.replace("## 0.9.0: Before", "## 0.8.9: Before")
+        with tempfile.TemporaryDirectory() as tmp:
+            errors, _ = self.problems(make_clone(tmp, old_changelog=old_with_secret), gone)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("a released heading (## 0.9.0) is gone or changed", errors[0])
+        self.assertNotIn("SECRET", errors[0])
 
     def test_a_wrong_tag_fails_even_when_nothing_changed(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -650,7 +773,8 @@ class ReleasedEdit(unittest.TestCase):
                     self.assertEqual(crv.main(args), code, (value, err.getvalue()))
                 if value == "v0.9.0":
                     self.assertIn("warning: ", err.getvalue())
-                    self.assertIn("+ * Fixed: old thing, corrected.", err.getvalue())
+                    self.assertIn("+ added: new line 12, under '## 0.9.0': * Fixed: old thing, corrected.", err.getvalue())
+                    self.assertNotIn("- * Fixed: old thing.", err.getvalue())
                     self.assertIn("edited on purpose", out.getvalue())
                     self.assertNotIn("unchanged", out.getvalue())
 
@@ -826,7 +950,7 @@ class BuildReleaseArguments(unittest.TestCase):
             bundle = self.run_in(root, "--bundle", RELEASE_TAG="v1.0.0")
         for result in (github, bundle):
             self.assertEqual(result.returncode, 1)
-            self.assertIn("ignored file(s) under app/src", result.stderr)
+            self.assertIn("ignored file(s) in a place the build packs", result.stderr)
             self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
 
     def test_github_build_refuses_a_tag_that_points_elsewhere(self):
@@ -856,6 +980,7 @@ class BuildReleaseArguments(unittest.TestCase):
     def test_bundle_with_a_clear_version_then_needs_the_keystore(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = make_clone(tmp)
+            git(root, "tag", "v1.0.0")
             result = self.run_in(root, "--bundle", RELEASE_TAG="v1.0.0")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("BABBLESCRIBE_KEYSTORE", result.stderr)
@@ -870,6 +995,56 @@ class BuildReleaseArguments(unittest.TestCase):
                 self.assertIn("RELEASE_TAG", result.stderr)
                 self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
                 self.assertNotIn("tree clean", result.stdout)
+
+    def test_bundle_needs_the_tag_to_exist_and_stops_before_the_keystore(self):
+        """A bundle built before the tag exists could come from another commit than the one the tag later names."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            bundle = self.run_in(root, "--bundle", RELEASE_TAG="v1.0.0")
+            github = self.run_in(root, RELEASE_TAG="v1.0.0")
+            git(root, "tag", "v1.0.0")
+            tagged = self.run_in(root, "--bundle", RELEASE_TAG="v1.0.0")
+        self.assertEqual(bundle.returncode, 1)
+        self.assertIn("tag v1.0.0 does not exist", bundle.stderr)
+        self.assertNotIn("BABBLESCRIBE_KEYSTORE", bundle.stderr)
+        self.assertNotIn("tree clean", bundle.stdout)
+        # The GitHub APK is built before its tag exists (gh release create makes the tag): it must not need it.
+        self.assertIn("BABBLESCRIBE_KEYSTORE", github.stderr)
+        self.assertNotIn("does not exist", github.stderr)
+        self.assertIn("BABBLESCRIBE_KEYSTORE", tagged.stderr)
+
+    def test_a_file_planted_in_the_generated_legal_assets_is_deleted_before_gradle_runs(self):
+        """app/build/generated/legalAssets is an assets folder the Copy task never cleans and git ignores: the script must empty it."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            (root / ".gitignore").write_text("artifacts/\n__pycache__/\nbuild/\n")
+            (root / "gradlew").write_text('#!/bin/sh\nif [ -e app/build/generated/legalAssets/legal/licenses/planted.txt ]; then echo PLANTED_SURVIVED >&2; '
+                                          'else echo PLANTED_GONE >&2; fi\nexit 1\n')
+            (root / "gradlew").chmod(0o755)
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "fake gradle wrapper")
+            git(root, "tag", "v1.0.0")
+            planted = root / "app/build/generated/legalAssets/legal/licenses/planted.txt"
+            planted.parent.mkdir(parents=True)
+            planted.write_text("planted")
+            keys = {"BABBLESCRIBE_KEYSTORE": "unused.p12", "BABBLESCRIBE_KEYSTORE_PASSWORD": "unused"}
+            result = self.run_in(root, RELEASE_TAG="v1.0.0", **keys)
+            self.assertIn("tree clean", result.stdout)
+            self.assertIn("PLANTED_GONE", result.stderr)
+            self.assertNotIn("PLANTED_SURVIVED", result.stderr)
+            self.assertFalse(planted.exists())
+
+    def test_the_script_reminds_after_the_built_commit_when_a_released_section_was_edited(self):
+        text = (SCRIPTS / "build-release.sh").read_text()
+        built = text.index('echo "Built commit:')
+        reminder = text.index('  echo "released changelog edited under ALLOW_RELEASED_CHANGELOG_EDIT=')
+        self.assertLess(built, reminder)
+        self.assertIn("must say what was corrected", text[reminder:])
+        self.assertIn('if [ -n "${ALLOW_RELEASED_CHANGELOG_EDIT:-}" ]', text[built:reminder])
+
+    def test_only_the_bundle_asks_for_the_tag_to_exist(self):
+        text = (SCRIPTS / "build-release.sh").read_text()
+        self.assertIn("else check_args+=(--require-tag); fi", text)
 
     def test_bundle_refuses_a_tag_that_points_elsewhere(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -892,6 +1067,7 @@ class BuildReleaseArguments(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = make_clone(tmp, changelog=edited)
             plain = self.run_in(root, RELEASE_TAG="v1.0.0")
+            git(root, "tag", "v1.0.0")
             wrong = self.run_in(root, RELEASE_TAG="v1.0.0", ALLOW_RELEASED_CHANGELOG_EDIT="v0.8.0")
             right = self.run_in(root, RELEASE_TAG="v1.0.0", ALLOW_RELEASED_CHANGELOG_EDIT="v0.9.0")
             bundle = self.run_in(root, "--bundle", RELEASE_TAG="v1.0.0", ALLOW_RELEASED_CHANGELOG_EDIT="v0.9.0")
@@ -902,7 +1078,7 @@ class BuildReleaseArguments(unittest.TestCase):
             self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
         for result in (right, bundle):
             self.assertIn("BABBLESCRIBE_KEYSTORE", result.stderr)
-            self.assertIn("+ * Fixed: old thing, corrected.", result.stderr)
+            self.assertIn("+ added: new line 12, under '## 0.9.0'", result.stderr)
 
 
 if __name__ == "__main__":
