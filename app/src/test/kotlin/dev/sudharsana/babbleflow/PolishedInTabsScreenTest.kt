@@ -77,7 +77,7 @@ class PolishedInTabsScreenTest {
         // The writing route is read off the main thread, and when it lands the page changes above the tab row: the Suggest title button turns on, or a
         // line saying why it is off is inserted and moves the tabs down. A tap pressed before that move and released after it ends outside the tab and is
         // dropped. Wait for the route so the layout is settled before any tap.
-        compose.waitUntilIdling { exists("title-note") || enabled("suggest-title") }
+        compose.awaitNotePageSettled()
     }
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun text(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()

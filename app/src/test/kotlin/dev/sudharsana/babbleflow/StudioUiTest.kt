@@ -89,7 +89,7 @@ class StudioUiTest {
         assertEquals(4,note.words);assertEquals(setOf("en","ta"),note.languages)
         compose.onNodeWithTag("transcript-${note.id}").performScrollTo().performClick()
         compose.onNodeWithTag("transcript-text").performTextReplacement("A corrected and longer note with more words")
-        compose.onNodeWithText("Save changes").performScrollTo().performClick()
+        compose.tapSaveOnNotePage()
         compose.waitUntilIdling {runBlocking {history.entries().single().text}.startsWith("A corrected")}
         compose.runOnIdle {assertEquals(4,runBlocking {history.entries().single().words})}
         deleteOpenNote()
