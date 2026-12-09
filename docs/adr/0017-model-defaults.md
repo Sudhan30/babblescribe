@@ -32,7 +32,7 @@ Accepted (2026-12-09). The owner chose the concept "two choices, one door" on 20
 ### 1. A bundled preference list for the four presets with a second choice
 
 * **New asset** `model-defaults.json` (working name) beside `usage-prices.json`, read the same way. It holds a version and, for each of OpenRouter speech, OpenRouter text, Groq speech and Groq text, an ordered list of exact model ids. Every other preset keeps its single fixed id and gets no list.
-* **Proposed entries.** A maintainer confirms each second choice on the service's pricing page as the same or a lower price class, and says so in the pull request:
+* **Proposed entries.** The second choices are checked in slice S8 against the two public model lists, which cover the OpenRouter entries. Groq has no public list, so a maintainer confirms its two entries with a key and says so in the pull request. This ADR makes no claim about a price.
 
 | Preset and task | First (today's default) | Second |
 |---|---|---|
@@ -52,7 +52,7 @@ Accepted (2026-12-09). The owner chose the concept "two choices, one door" on 20
 ### 3. No list request on the simple path
 
 * The simple path always uses the first entry. It never asks a service for its list and never shows a model id. Save stays free of network requests.
-* The full list stays where it is today: behind Advanced, in the step sheet's "Choose from latest models", requested only on that tap.
+* The full list stays where it is today: behind Advanced, in the step sheet's "Choose from latest models", requested only on that tap. Hiding OpenRouter rows whose retirement date has passed, in that Advanced model picker, is decided and ships with the model list fixes.
 
 ### 4. The strict rule for calling a failure a refused model
 
@@ -60,29 +60,43 @@ A failed call counts as a refused model only when one of these holds:
 
 | # | Signal |
 |---|---|
-| 1 | HTTP 404, and the JSON error mentions the model (`error.message`, `error.code`, `error.param` or `detail` contains "model") |
+| 1 | HTTP 404, and the JSON error names the model the step asked for: `error.message`, `error.code`, `error.param` or `detail` contains that step's exact model id |
 | 2 | the JSON `error.code` is exactly `model_not_found` |
 | 3 | the JSON `error.param` is exactly `model` |
 | 4 | a Gemini call answers 404 and its error message mentions the model |
 | 5 | a Deepgram call answers 400 or 404 and its `err_msg` mentions the model |
 
-* **Never a refusal:** a plain text or HTML body; any body that says "maximum context length", whatever its other fields say; a language error; any 422 that meets neither signal 2 nor 3; every other failure. These keep today's generic text, and the step's health does not change.
+* **Never a refusal:** a plain text or HTML body; any body that says "maximum context length", whatever its other fields say; a language error; a 404 that says "model" and does not name the step's model, such as an answer about the account's data policy; any 422 that meets neither signal 2 nor 3; every other failure. These keep today's generic text, and the step's health does not change.
+* **Only a yes or no leaves the check.** The body of the error is read for the signals above and is never kept, shown or used to pick a model.
 * **One shared function holds the rule** (working name `ModelRefusal`). `OpenAiTranscriptionEngine.classify`, `GeminiSpeechEngine`, `DeepgramSpeechEngine` and the polishing path's `httpFailure` all call it. It replaces `mentionsModel`.
 * **No new failure kind.** The flag stays `modelHint` on `SpeechOutcome.Failed`, now strict, and the kind stays `BAD_REQUEST`. No new trace code, so History and Export diagnostics need no change. The sample test (`SpeechSample`) gets the same strict answer.
+* **The flag and the step travel in memory.** `SpeechOutcome.Failed` also carries the id of the step that failed, and `SpeechFailed` and `StudioFailure` carry both on to the surface that shows the failure. Nothing about a refusal is stored.
 * **Polishing.** A strict refusal marks the step as never working again for the run (`PolishExecutor.neverWorksAgain`), and nothing else does. A 422 from a cloud polishing step that is not a refusal reads as a setup problem, no longer "Polishing changed too much". A 422 from the paired server keeps its meaning: the server's own guard refused the words.
 
 ### 5. One tap replaces a refused model, and nothing switches silently
 
-* **The notice names the service:** "(service) did not accept the model this step uses.", with exactly one action:
-  * a preset with a second choice: "Use (name)", where the name is `friendlyModelName` of the first entry in the list that is not the refused model;
-  * any other preset, or no other entry: "Choose a model" (`rerun_choose_model`), which opens that step's model sheet behind Advanced. The route table gains an argument that names the step.
+* **The notice names the service:** "(service) did not accept the model BabbleScribe asked for.", with exactly one action:
+  * when the app knows another model for that service: "Use (name)", where the name is `friendlyModelName` of the first model the app lists for the service that is not the refused one. For the four presets of section 1 the list is the bundled one. For every other preset the list is its one fixed default, so a step that kept an older model is offered today's default;
+  * when it knows none, because the refused model is the only one it lists: "Choose a model" (`rerun_choose_model`), which opens that step's sheet with its list of models already asked for, as a tap on the sheet's own button does. Nobody has to type an id.
+* **The refused model is the step's stored model id.** Nothing from the error body names it.
+* **Where the notice shows.** A refused model that no other step could cover is a failed take, so the notice shows where a failed take shows its message today: on the Recorder, on the floating mic's error and on the voice keyboard panel. The Recorder shows the action as a button beside Retry. The floating mic and the keyboard change no setting themselves: their one button opens the app, which then shows the sentence and the action in one dialog. For a polishing step the action is a row on the Recorder.
+* **A step is never named from outside the app.** The route table gains an argument that names the step, for the app's own navigation only: `Routes.isKnown` refuses it. The floating mic and the keyboard hand the step's id over in memory, the way a note's id is handed over (`OpenNote`), never in an intent.
+* **The Speech page offers no such action.** A stored trace cannot tell a refused model from any other setup problem. `stepStatus` reads a last dictation that met `BAD_REQUEST` at a step as "Needs setup" (`flowscr_status_needs_setup`), where it reads "Ready" today.
+* **A limit.** When a later step took over, the take worked and there is no failed take to carry the action. The switch notice says "(service) needs setup" once, the Speech page then says "Needs setup", and the model is changed in Advanced, Speech flow.
 * **The tap changes only that step's model**, through `SpeechFlows.updateStep` or `PolishFlows.updateStep`. Changing a step's model needs no new consent (docs/PROVIDERS.md). The Recorder keeps the audio and its Retry, so the path is "Use (name)", then Retry.
 * **Nothing switches silently.** No step changes model without that tap. The flow keeps moving to the next step the user agreed to (ADR-0002 section 3, "Bad request"). There is no persisted skip.
 * **Words reused:** the switch notice uses `flow_reason_setup` ("%1$s needs setup") through `FlowNotice.Reason.SETUP`; the trace keeps `trace_fail_bad_request` ("setup problem"). Cloud errors avoid the words "speech model", which already mean a phone model and would send people to Models. New strings ship in all nine languages.
 
 ### 6. A weekly check in the repository, honest about what it covers
 
-* **New workflow** (working name `model-freshness.yml`): a weekly schedule plus `workflow_dispatch`, a GitHub hosted runner, actions pinned by SHA, `contents: read`, no secrets. It never writes files, pins, defaults or pull requests.
+* **New workflow** (working name `model-freshness.yml`): a GitHub hosted runner, actions pinned by SHA, no secrets. It never writes files, pins, defaults or pull requests.
+  * Triggers: the weekly schedule and `workflow_dispatch` only. Never `pull_request_target`.
+  * Permissions, set for the whole workflow: `contents: read`.
+  * The checkout sets `persist-credentials: false`.
+* **The downloaded lists are input the project does not control.** The script runs as `python3 -I` and:
+  * asks over HTTPS only, refuses a redirect to another host, and sets a time limit and a size limit on every answer;
+  * reads an answer as JSON and as nothing else;
+  * prints only model ids that come from the bundled asset, never a string from a downloaded list. GitHub reads a log line that starts with `::` as a command, and a model's name comes from the service.
 * **New stdlib script** (working name `scripts/check_model_defaults.py`) reads the asset and:
   * fetches OpenRouter's public speech and text lists with no key, and fails when an entry of an OpenRouter list is missing, or the first entry has an `expiration_date` within 30 days;
   * fetches Deepgram's public list with no key, and fails when no Nova 3 name is listed for the Deepgram default;
@@ -114,6 +128,8 @@ A failed call counts as a refused model only when one of these holds:
 | Keep the loose "mentions model" rule | catches more refusals | the context length 400 would drop working polishing steps and tell the user to change model | none |
 | Turn `speechModel` and `textModel` into lists in code | one source | breaks `textOnly`, the editor's reads and six test files; gives the weekly check and iOS no JSON to read | none |
 | A new `FailureKind` for a refused model | explicit | History shows an unknown code and Export diagnostics drops it; more files change | none |
+| The one tap on the Speech page's status row as well | the page a notice opens also fixes it | a refusal is known only in memory; the stored trace keeps `BAD_REQUEST`, so the page could not tell it from any other setup problem without a new trace code | none |
+| The floating mic and the keyboard change the model themselves | one tap where the failure shows | a setting changed from an overlay or from a keyboard that can show over a locked phone; the app is one tap away | none |
 | Repository secrets for keyed services in the weekly job | covers more services | not approved by the owner; secrets in a public repository's schedule; billing exposure | none |
 
 ---
@@ -121,21 +137,22 @@ A failed call counts as a refused model only when one of these holds:
 ## Consequences
 
 * **New files:** the asset with its test, the workflow, the script and its offline fixture tests under `scripts/tests` (run by the existing brand job, as `test_check_key_pages.py` is). No new dependency. Nothing new is stored on the phone, and the app sends no new request, so PRIVACY.md does not change for this ADR.
-* **Tests that change:** `OpenAiTranscriptionClassifyTest` and `GeminiSpeechEngineTest` (oss) where they assert the loose `modelHint`; the `SpeechSample` cases; `PolishExecutorTest` and the polishing notice tests for the cloud 422 text.
+* **Tests that change:** `OpenAiTranscriptionClassifyTest` and `GeminiSpeechEngineTest` (oss) where they assert the loose `modelHint`; the `SpeechSample` cases; `PolishExecutorTest` and the polishing notice tests for the cloud 422 text; `OverlayErrorsTest`, `FlowNoticeTest` and the `stepStatus` cases.
 * **Docs:** docs/PROVIDERS.md (what happens when a model is refused); docs/RELEASING.md (the weekly check, its coverage and the 60 day rule).
 * **Upgrade:** saved steps keep their model. Nothing changes until a refusal, and then only by the user's tap. **Downgrade:** nothing is stored; an older build ignores the asset.
 * **iOS:** the asset and the refusal cases, written as a table, are the spec.
-* **Risks that remain:** maintainers must keep the lists current; the weekly check is blind to six of eight services except through the hand kept table; GitHub can turn the schedule off; a service that changes its error shape falls back to the generic text, which is the safe direction.
+* **Risks that remain:** maintainers must keep the lists current; the weekly check is blind to six of eight services except through the hand kept table; GitHub can turn the schedule off; a service that changes its error shape falls back to the generic text, which is the safe direction; when a later step takes over, a refused model fails no take, so the one tap is not offered and the Speech page only says "Needs setup".
 
 ---
 
 ## Testing
 
-* **Classifier cases from real bodies:** the context length 400 is not a refusal; a `model_not_found` 404 is; a 400 with `param` `model` is; a Gemini 404 that names the model is; a Deepgram 400 whose `err_msg` names the model is; a language 400 is not; an HTML 404 is not; a cloud polishing 422 that is not a refusal never reads "Polishing changed too much". Mutation check: put the loose rule back and the context length case must fail.
+* **Classifier cases from real bodies:** the context length 400 is not a refusal; a `model_not_found` 404 is; a 400 with `param` `model` is; a 404 whose body names the step's model is; a 404 that says "model" and does not name the step's model, such as a data policy answer, is not; a Gemini 404 that names the model is; a Deepgram 400 whose `err_msg` names the model is; a language 400 is not; an HTML 404 is not; a cloud polishing 422 that is not a refusal never reads "Polishing changed too much". Mutation check: put the loose rule back and the context length case and the data policy case must fail.
 * **Asset:** exactly four lists; exact ids; no `:free`; no duplicates; each first entry equals its preset field.
-* **The one tap:** it offers the first entry that is not the refused model; a preset without a list offers "Choose a model"; the tap saves only that step's model and never another step; dismissing saves nothing.
-* **The simple cloud path** makes no list request (a local server stub sees zero list calls).
-* **Weekly script fixtures, offline:** an OpenRouter list with each entry, without one, with an expiry in 10 days; a Deepgram list with and without a Nova 3 name; a retirement table hit; an old price table.
+* **The one tap:** it offers the first entry that is not the refused model; a preset with one default offers that default to a step on another model; a step on the only model the app lists gets "Choose a model"; the tap saves only that step's model and never another step; dismissing saves nothing; the floating mic and the keyboard change no setting; `Routes.isKnown` refuses the step argument.
+* **The simple cloud path** makes no list request, counted at the model list seam. A local server would see none with or without the guard, because a preset's requests go to the preset's own host.
+* **The status row:** `stepStatus` reads "Needs setup" after a stored `BAD_REQUEST` at that step.
+* **Weekly script fixtures, offline:** an OpenRouter list with each entry, without one, with an expiry in 10 days; a Deepgram list with and without a Nova 3 name; a retirement table hit; an old price table; an answer over the size limit; a redirect to another host; a list whose model name starts with `::`, which must not reach the log.
 
 ---
 

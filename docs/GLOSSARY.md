@@ -46,6 +46,8 @@ The English column is the source. The other columns are proposed words, not yet 
 | voice note | Voice note | Nota de voz | Note vocale | Nota vocale | 音声メモ | Nota de voz | Голосовая заметка | Sesli not | 语音笔记 |
 | writing connection | Writing connection | Conexión de redacción | Connexion de rédaction | Connessione di scrittura | 文章作成の接続 | Conexão de escrita | Подключение для написания | Yazma bağlantısı | 写作连接 |
 | advanced | Advanced | Avanzado | Avancé | Avanzate | 詳細設定 | Avançado | Дополнительно | Gelişmiş | 高级 |
+| service | Service | Servicio | Service | Servizio | サービス | Serviço | Сервис | Hizmet | 服务 |
+| backup (of speech) | Backup | Respaldo | Secours | Riserva | 予備 | Reserva | Запасной вариант | Yedek seçenek | 备用 |
 
 `delete` matches the existing `delete` resource in each locale. `voice note` matches `quick_tile_label`. `advanced` matches `settings_more_advanced_title`. The other rows are new.
 
@@ -72,6 +74,8 @@ The English column is the source. The other columns are proposed words, not yet 
 | private session | A take that is not saved or uploaded, set on the Recorder. | Never "private take" in a label or a trace line. |
 | shared audio | The notes made from a voice note shared in from another app, and the filter chip that lists them. | The chip is hidden when Share audio in is off. Other chips on Notes: All, Pinned, Meetings. |
 | advanced | The one Settings page that lists every expert screen: the flows, models on this phone, connections, My GPU server, usage and writing ([simple-by-default](designs/simple-by-default.md)). | One word for the row, the page title and every pointer to it, such as "Change it in Advanced". Not "Expert", "Developer" or "More options". |
+| service | A company's speech or text service that the user reaches with their own key, as the simple pages name it ("Private sessions are not sent to this service"). | The simple word for what Advanced calls a connection. Not "provider" on a simple page. "Connection" stays the word for the saved entry in Advanced. |
+| backup (of speech) | This phone taking over when the chosen service or server cannot answer ("Add this phone as a backup"). | Not the word of "Backup & restore", which is a copy of your data. Pick the word for a stand in, and keep the two apart in every locale. |
 
 ---
 
