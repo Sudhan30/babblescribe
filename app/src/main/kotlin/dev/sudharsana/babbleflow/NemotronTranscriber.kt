@@ -137,8 +137,11 @@ class NemotronTranscriber private constructor(
             )
         }
 
-        /** Loads the model in [dir] (no language: that is set per take); null when it is incomplete or the native library refuses it. */
-        fun create(dir: File, threads: Int): NemotronTranscriber? {
+        /**
+         * Loads the model in [dir] (no language: that is set per take); null when it is incomplete or the native library refuses it. Throws
+         * [ModelLoadException] for memory or the runtime, as [LocalTranscriber.create] does. [shortOfMemory] is read only after an engine exception.
+         */
+        fun create(dir: File, threads: Int, shortOfMemory: () -> Boolean): NemotronTranscriber? {
             val config = config(dir, threads) ?: run {
                 Log.e(TAG, "Nemotron files are incomplete: ${dir.name}")
                 return null
@@ -148,15 +151,12 @@ class NemotronTranscriber private constructor(
                 val recognizer = OnlineRecognizer(assetManager = null, config = config)
                 Log.i(TAG, "Loaded model: ${dir.name}")
                 NemotronTranscriber(recognizer, model)
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to load model: ${dir.name}, cause=${e.javaClass.simpleName}")
+            } catch (t: Throwable) {
+                // [security] Throwable: a missing native library throws Errors, which must not escape and crash the service.
+                val why = loadFailureOf(t, filesComplete(dir), shortOfMemory)
+                Log.e(TAG, "Failed to load model: ${dir.name}, reason=${why ?: ModelLoadFailure.FILES}, cause=${t.javaClass.simpleName}")
+                if (why != null) throw ModelLoadException(why)
                 null
-            } catch (e: OutOfMemoryError) {
-                Log.e(TAG, "Out of memory loading model: ${dir.name}")
-                throw ModelLoadException(ModelLoadFailure.MEMORY)
-            } catch (e: Throwable) {
-                Log.e(TAG, "Native runtime unavailable for model: ${dir.name}, cause=${e.javaClass.simpleName}")
-                throw ModelLoadException(ModelLoadFailure.RUNTIME)
             }
         }
     }

@@ -195,4 +195,76 @@ class PhoneEngineTest {
         val out = failure { _, _, _ -> throw OutOfMemoryError("/data/user/0/secret/path") }
         assertFalse(out.note.contains("secret")); assertFalse(out.note.contains("/"))
     }
+
+    // ---- where a failed load is classified (one function for both transcribers) ----
+    @Test fun `a java heap out of memory is memory whatever the files and the phone say`() {
+        assertEquals(ModelLoadFailure.MEMORY, loadFailureOf(OutOfMemoryError(), filesComplete = false) { false })
+        assertEquals(ModelLoadFailure.MEMORY, loadFailureOf(OutOfMemoryError(), filesComplete = true) { false })
+    }
+
+    @Test fun `a native library that did not start is the runtime, never memory and never a bad download`() {
+        assertEquals(ModelLoadFailure.RUNTIME, loadFailureOf(UnsatisfiedLinkError(), filesComplete = true) { true })
+        assertEquals(ModelLoadFailure.RUNTIME, loadFailureOf(NoClassDefFoundError(), filesComplete = false) { true })
+    }
+
+    @Test fun `an engine exception with whole files on a phone short of memory is memory`() {
+        // The engine fails a native allocation with an exception, never with OutOfMemoryError.
+        assertEquals(ModelLoadFailure.MEMORY, loadFailureOf(IllegalArgumentException("native"), filesComplete = true) { true })
+    }
+
+    @Test fun `an engine exception with whole files and enough memory is a bad download`() {
+        assertNull(loadFailureOf(IllegalArgumentException("native"), filesComplete = true) { false })
+    }
+
+    @Test fun `an engine exception with incomplete files is a bad download and never reads the memory`() {
+        var read = false
+        assertNull(loadFailureOf(RuntimeException(), filesComplete = false) { read = true; true })
+        assertFalse(read)
+    }
+
+    @Test fun `a phone is short of memory when Android says low or less is free than the model needs`() {
+        val mb = 1024L * 1024L
+        assertTrue(isShortOfMemory(lowMemory = true, availBytes = 9000 * mb, modelSizeMb = 100))
+        assertTrue(isShortOfMemory(lowMemory = false, availBytes = 399 * mb, modelSizeMb = 400))
+        assertFalse(isShortOfMemory(lowMemory = false, availBytes = 400 * mb, modelSizeMb = 400))
+        assertFalse(isShortOfMemory(lowMemory = false, availBytes = 0, modelSizeMb = 0))
+    }
+
+    @Test fun `the memory sentence fits the voice keyboard and the floating mic in every language`() {
+        val locales = listOf("", "-es", "-fr", "-it", "-ja", "-pt-rBR", "-ru", "-tr", "-zh-rCN")
+        val keys = listOf("speech_model_out_of_memory", "speech_model_files_unusable")
+        locales.forEach { suffix ->
+            val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(java.io.File("src/main/res/values$suffix/strings.xml"))
+            val all = doc.getElementsByTagName("string")
+            keys.forEach { key ->
+                val text = (0 until all.length).map { all.item(it) as org.w3c.dom.Element }.first { it.getAttribute("name") == key }.textContent.replace("\\'", "'")
+                // Those two surfaces cut a take's message at 90 characters (take(90)).
+                assertTrue("values$suffix/$key is ${text.length} characters", text.length <= 90)
+            }
+        }
+    }
+
+    // ---- the two transcribers use that classification (the native library is absent in a unit test, which is an Error: the runtime) ----
+    private fun whole(name: String) = java.io.File(c.filesDir, "models/$name").apply {
+        mkdirs(); listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt").forEach { java.io.File(this, it).writeBytes(byteArrayOf(1)) }
+    }
+
+    @Test fun `an offline model whose native library cannot start says runtime, not bad files`() {
+        whole("some-parakeet-style-model")
+        val thrown = runCatching { LocalTranscriber.create(c, "some-parakeet-style-model") }.exceptionOrNull()
+        assertEquals(ModelLoadFailure.RUNTIME, (thrown as ModelLoadException).reason)
+    }
+
+    @Test fun `a Nemotron model whose native library cannot start says runtime, not bad files`() {
+        val archive = MODEL_CATALOG.single { it.architecture == ModelArchitecture.NEMOTRON_STREAMING }.archive
+        whole(archive)
+        val thrown = runCatching { LocalTranscriber.create(c, archive) }.exceptionOrNull()
+        assertEquals(ModelLoadFailure.RUNTIME, (thrown as ModelLoadException).reason)
+    }
+
+    @Test fun `a model folder with missing files is still a null, the one bad download case`() {
+        java.io.File(c.filesDir, "models/empty-model").mkdirs()
+        assertNull(LocalTranscriber.create(c, "empty-model"))
+        assertNull(NemotronTranscriber.create(java.io.File(c.filesDir, "models/empty-model"), 1) { true })
+    }
 }

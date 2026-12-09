@@ -23,6 +23,36 @@ enum class ModelLoadFailure {
 /** [LocalTranscriber.create] threw this for a load that failed for a reason other than missing files. It carries the [reason] only, never a message from the engine. */
 class ModelLoadException(val reason: ModelLoadFailure) : RuntimeException(reason.name)
 
+/**
+ * Which [ModelLoadFailure] a failed load is, from what was thrown. Null stands for [ModelLoadFailure.FILES] (the caller returns null for it). One place for
+ * both transcribers, so the two cannot drift apart.
+ *
+ * * A Java heap [OutOfMemoryError] is memory.
+ * * Any other [Error] (a missing or broken native library: UnsatisfiedLinkError, NoClassDefFoundError) is the runtime.
+ * * An [Exception] is what the engine throws when its native allocation fails too (it never throws OutOfMemoryError from native code), so it is memory
+ *   only when the files are complete and the phone is short of memory. [shortOfMemory] is read only then.
+ */
+internal fun loadFailureOf(t: Throwable, filesComplete: Boolean, shortOfMemory: () -> Boolean): ModelLoadFailure? = when {
+    t is OutOfMemoryError -> ModelLoadFailure.MEMORY
+    t is Error -> ModelLoadFailure.RUNTIME
+    filesComplete && shortOfMemory() -> ModelLoadFailure.MEMORY
+    else -> null
+}
+
+/**
+ * Whether the phone is short of memory for a model: Android calls its memory low, or less is free than the model's listed size (the model needs at least
+ * that much). A size of zero (a model outside the catalog) leaves only the first test. Pure, so a test passes the numbers.
+ */
+internal fun isShortOfMemory(lowMemory: Boolean, availBytes: Long, modelSizeMb: Int): Boolean =
+    lowMemory || (modelSizeMb > 0 && availBytes < modelSizeMb * 1024L * 1024L)
+
+/** [isShortOfMemory] with the phone's numbers. A phone that cannot report them is not called short, so the cure stays "download again". */
+private fun shortOfMemory(ctx: Context, modelName: String): Boolean = runCatching {
+    val info = android.app.ActivityManager.MemoryInfo()
+    (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(info)
+    isShortOfMemory(info.lowMemory, info.availMem, MODEL_CATALOG.firstOrNull { it.archive == modelName }?.sizeMb ?: 0)
+}.getOrDefault(false)
+
 /** Local on-device transcription via sherpa-onnx. */
 /** What a speech step needs from a loaded recognizer. [LocalTranscriber] is the real one; a test passes a fake, so no native library is needed. */
 interface SpeechTranscriber : AutoCloseable {
@@ -133,7 +163,7 @@ class LocalTranscriber private constructor(
             if (MODEL_CATALOG.firstOrNull { it.archive == modelName }?.architecture == ModelArchitecture.NEMOTRON_STREAMING) {
                 // A hotword file left by an earlier model must not outlive the switch (this model takes no hotwords).
                 File(ctx.filesDir, "dictionary/hotwords.txt").delete()
-                return NemotronTranscriber.create(modelDir, threads)
+                return NemotronTranscriber.create(modelDir, threads) { shortOfMemory(ctx, modelName) }
             }
 
             val vocabulary = Dictionary.load(ctx.getSharedPreferences(Prefs.FILE, Context.MODE_PRIVATE))
@@ -163,29 +193,31 @@ class LocalTranscriber private constructor(
                 val recognizer = OfflineRecognizer(assetManager = null, config = config)
                 Log.i(TAG, "Loaded model: $modelName")
                 LocalTranscriber(recognizer, whisperUse(modelDir, threads))
-            } catch (e: Exception) {
+            } catch (t: Throwable) {
+                // [security] Throwable, not Exception: a missing/broken native library throws UnsatisfiedLinkError / NoClassDefFoundError (Errors),
+                // which previously escaped and crashed the service.
                 hotwordsFile.delete()
-                if (config.hotwordsFile.isNotEmpty()) {
-                    val failure = HotwordConfigurationException(
-                        "Recognizer rejected hotword configuration (${e.javaClass.simpleName})",
-                    )
-                    Log.e(TAG, "Hotword recognizer initialization failed: model=$modelName, cause=${e.javaClass.simpleName}")
-                    throw failure
+                when (loadFailureOf(t, modelFilesComplete(modelDir)) { shortOfMemory(ctx, modelName) }) {
+                    ModelLoadFailure.MEMORY -> {
+                        Log.e(TAG, "Out of memory loading model=$modelName, cause=${t.javaClass.simpleName}")
+                        throw ModelLoadException(ModelLoadFailure.MEMORY)
+                    }
+                    ModelLoadFailure.RUNTIME -> {
+                        Log.e(TAG, "Native runtime unavailable for model=$modelName, cause=${t.javaClass.simpleName}")
+                        throw ModelLoadException(ModelLoadFailure.RUNTIME)
+                    }
+                    ModelLoadFailure.FILES, null -> {
+                        if (config.hotwordsFile.isNotEmpty()) {
+                            val failure = HotwordConfigurationException(
+                                "Recognizer rejected hotword configuration (${t.javaClass.simpleName})",
+                            )
+                            Log.e(TAG, "Hotword recognizer initialization failed: model=$modelName, cause=${t.javaClass.simpleName}")
+                            throw failure
+                        }
+                        Log.e(TAG, "Failed to load model: $modelName, cause=${t.javaClass.simpleName}")
+                        null
+                    }
                 }
-                Log.e(TAG, "Failed to load model: $modelName, cause=${e.javaClass.simpleName}")
-                null
-            } catch (e: OutOfMemoryError) {
-                // Not "null": null means the files are bad, and downloading again would not help a phone that is out of memory.
-                hotwordsFile.delete()
-                Log.e(TAG, "Out of memory loading model=$modelName")
-                throw ModelLoadException(ModelLoadFailure.MEMORY)
-            } catch (e: Throwable) {
-                // [security] Throwable, not Exception: a missing/broken native
-                // library throws UnsatisfiedLinkError / NoClassDefFoundError
-                // (Errors), which previously escaped and crashed the service.
-                hotwordsFile.delete()
-                Log.e(TAG, "Native runtime unavailable for model=$modelName, cause=${e.javaClass.simpleName}")
-                throw ModelLoadException(ModelLoadFailure.RUNTIME)
             }
         }
 

@@ -465,7 +465,7 @@
     <!-- Language toggle: no phone model for the recording's language -->
     <string name="speech_no_language_model">No hay ningún modelo de voz descargado para %1$s</string>
     <string name="speech_step_model_language">El modelo del paso de este teléfono no cubre %1$s. Cámbialo en el flujo de voz.</string>
-    <string name="speech_model_out_of_memory">No hay memoria libre suficiente para este modelo. Cierra otras apps o elige un modelo más pequeño.</string>
+    <string name="speech_model_out_of_memory">No hay memoria suficiente para este modelo. Cierra otras apps o elige uno más pequeño.</string>
     <string name="speech_model_files_unusable">No se pudo cargar este modelo. Prueba a descargarlo de nuevo.</string>
     <string name="speech_loading_language_model">Cargando el modelo de %1$s</string>
     <string name="studio_private_temporary">Las sesiones privadas son temporales y nunca se guardan ni se suben.</string>
