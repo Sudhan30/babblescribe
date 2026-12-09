@@ -372,9 +372,9 @@ class MeetingPassServiceTest {
     /**
      * Cancels a pass that is parked at its speech gate and, in the gap between the cancelled pass settling (running turns false) and the job's loop taking the
      * service monitor, accepts a request for another pass: the moment a screen tap meets. With [deliver] the intent for that request reaches the service in the
-     * gap too (it finds the job still running and is ignored). Returns the job that was cancelled, already ended.
+     * gap too (it finds the job still running and is ignored). [end] ends the pass: the user's Cancel, or Android's time limit. Returns the job that was cancelled, already ended.
      */
-    private fun cancelWithAStartInTheGap(held: HeldDispatcher, service: MeetingPassService, deliver: Boolean): Job {
+    private fun cancelWithAStartInTheGap(held: HeldDispatcher, service: MeetingPassService, deliver: Boolean, end: () -> Unit = { MeetingPassRuntime.cancel() }): Job {
         val speech = GateSpeech(listOf(SpeechStepInfo("This phone", "p", EngineNetwork.NONE, true)), CompletableDeferred<Unit>())
         MeetingPassRuntime.depsFactory = { countingDeps(speech, CountingTurns()) }
         assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {}))
@@ -392,7 +392,7 @@ class MeetingPassServiceTest {
                 }
             }
         }
-        try { MeetingPassRuntime.cancel(); held.runUntilEnded(job) } finally { watcher.cancel() }
+        try { end(); held.runUntilEnded(job) } finally { watcher.cancel() }
         assertEquals("the request was accepted in the gap", 1, gap); assertNull(accepted)
         return job
     }
@@ -526,6 +526,135 @@ class MeetingPassServiceTest {
         assertTrue(MeetingPassRuntime.abandonedForTest())
         held.runUntilEnded(MeetingPassRuntime.jobForTest()!!)
         assertEquals("nothing was written: the meeting stays `finding`", MeetingStatus.FINDING, meetings.getMeeting("m1", 0)!!.status)
+    }
+
+    @Test fun `a request accepted while a pass ends on Android's time limit is released and the stop is for the newest start`() {
+        val held = HeldDispatcher(runFirstStepInline = true)
+        MeetingPassService.dispatcherForTest = held
+        val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
+        cancelWithAStartInTheGap(held, service, deliver = true, end = { service.onTimeout(1, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) })
+        // The accepted request cleared the abandoned mark when it began (it belongs to the pass before), so the request is not abandoned either.
+        assertFalse(MeetingPassRuntime.abandonedForTest())
+        assertFalse("the screen is not left on a pass that never runs", MeetingPassRuntime.state.value.running)
+        assertEquals(MeetingPassRuntime.NO_SERVICE, notRunMessage(MeetingPassRuntime.state.value.result))
+        assertNull("nothing is left pending", MeetingPassRuntime.take())
+        assertEquals("the job's end stopped the service for the newest start", 2, shadowOf(service).stopSelfId)
+        MeetingPassRuntime.depsFactory = { countingDeps(openGate(), CountingTurns()) }
+        assertNull("another tap is accepted, not BUSY", MeetingPassRuntime.start(app, PassRequest("m1", 3), visible = { true }, starter = {}))
+        MeetingPassRuntime.cancel()
+    }
+
+    /**
+     * Pass one ran to its end on this instance. With [queued] the instance then saw one more start (a Cancel tap, id 2) and a request is accepted after that, its start
+     * still queued in Android; without it, nothing runs and pass one's result is still in the state, as the last pass left it.
+     */
+    private fun instanceAfterAPass(queued: Boolean): MeetingPassService {
+        val held = HeldDispatcher()
+        MeetingPassService.dispatcherForTest = held
+        MeetingPassRuntime.depsFactory = { deps(CompletableDeferred<Unit>().apply { complete(Unit) }) }
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {}))
+        val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
+        service.send(Intent(app, MeetingPassService::class.java), 1)
+        held.runUntilEnded(MeetingPassRuntime.jobForTest()!!)
+        if (!queued) return service
+        MeetingPassRuntime.acknowledge()
+        service.send(Intent(app, MeetingPassService::class.java).setAction(MeetingPassService.ACTION_CANCEL), 2)
+        MeetingPassRuntime.depsFactory = { deps(CompletableDeferred<Unit>().apply { complete(Unit) }) }
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 3), visible = { true }, starter = {}))
+        return service
+    }
+
+    @Test fun `Android's time limit on an instance whose job has ended stops it for its newest start, so a queued start still arrives`() {
+        val service = instanceAfterAPass(queued = true)
+        service.onTimeout(1, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        // A stop without an id would ignore the start Android has queued (id 3) and drop it: the id keeps Android from stopping for a start it has not yet delivered.
+        assertEquals("stopped for the newest start seen, with an id", 2, shadowOf(service).stopSelfId)
+        assertFalse("this instance owns no running pass, so it marks nothing", MeetingPassRuntime.abandonedForTest())
+        assertTrue("the queued request is still waiting for its own start", MeetingPassRuntime.state.value.running)
+        // Its start arrives after the time limit is used up, so Android refuses the promotion: the request is let go, not left running.
+        MeetingPassService.foregroundStarter = { _, _, _, _ -> throw SecurityException("time limit used up") }
+        service.send(Intent(app, MeetingPassService::class.java), 3)
+        assertFalse("the screen is not left on a pass that never runs", MeetingPassRuntime.state.value.running)
+        assertNull("nothing is left pending", MeetingPassRuntime.take())
+        assertEquals("the refused start stops the service for its own id", 3, shadowOf(service).stopSelfId)
+        assertNull("the person can tap again, not BUSY", MeetingPassRuntime.start(app, PassRequest("m1", 3), visible = { true }, starter = {}))
+    }
+
+    @Test fun `Android's time limit on an instance that owns no running pass marks nothing and posts nothing, and still stops it`() {
+        val service = instanceAfterAPass(queued = false)
+        // Nothing runs, and the state still names pass one's meeting from its result: no pass was cut short.
+        assertFalse(MeetingPassRuntime.state.value.running); assertEquals("m1", MeetingPassRuntime.state.value.noteId)
+        val notes = shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        val before = notes.allNotifications.size
+        service.onTimeout(1, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        assertFalse("no abandoned mark is left to hit the next pass", MeetingPassRuntime.abandonedForTest())
+        assertEquals("no pause notice for a pass nobody cut short", before, notes.allNotifications.size)
+        assertTrue("it still stops itself, as Android requires", shadowOf(service).isStoppedBySelf)
+    }
+
+    @Test fun `Android's time limit on the instance that owns the running pass abandons it and says it paused`() {
+        val held = HeldDispatcher(runFirstStepInline = true)
+        MeetingPassService.dispatcherForTest = held
+        val speech = GateSpeech(listOf(SpeechStepInfo("This phone", "p", EngineNetwork.NONE, true)), CompletableDeferred<Unit>())
+        MeetingPassRuntime.depsFactory = { countingDeps(speech, CountingTurns()) }
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {}))
+        val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
+        service.send(Intent(app, MeetingPassService::class.java), 1)
+        assertEquals(1, speech.calls)
+        service.onTimeout(1, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        assertTrue(MeetingPassRuntime.abandonedForTest())
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        // The notice carries no meeting text, is private, and a tap opens the meeting.
+        val n = shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).getNotification("m1", MeetingPassService.RESULT_ID)!!
+        assertEquals(app.getString(R.string.meeting_pass_timeout_text), n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+        assertEquals(Routes.MEETING, shadowOf(n.contentIntent).savedIntent.getStringExtra("screen"))
+        assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
+        held.runUntilEnded(MeetingPassRuntime.jobForTest()!!)
+        assertEquals("nothing was written: the meeting stays `finding`", MeetingStatus.FINDING, meetings.getMeeting("m1", 0)!!.status)
+    }
+
+    @Test fun `a start swallowed for a request the loop then took is not remembered for a later request in a cancel gap`() {
+        val held = HeldDispatcher(runFirstStepInline = true)
+        MeetingPassService.dispatcherForTest = held
+        val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
+        val speech = GateSpeech(listOf(SpeechStepInfo("This phone", "p", EngineNetwork.NONE, true)), CompletableDeferred<Unit>())
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        // Pass A runs to its end at once; pass B parks at its gate; pass C (later) runs to its end.
+        MeetingPassRuntime.depsFactory = { if (calls.incrementAndGet() == 2) countingDeps(speech, CountingTurns()) else deps(CompletableDeferred<Unit>().apply { complete(Unit) }) }
+        assertNull(MeetingPassRuntime.start(app, PassRequest("m1", 2), visible = { true }, starter = {}))
+        var acceptedB: String? = "not asked"; var gapA = 0
+        val watcherA = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).launch {
+            MeetingPassRuntime.state.collect { ui ->
+                // Pass A has settled and the loop has not taken the monitor yet: request B is accepted and its intent reaches the service here. The job still runs, so the
+                // intent is ignored and the service remembers it swallowed one; the loop then takes B itself, which spends that memory.
+                if (gapA == 0 && ui.noteId == "m1" && !ui.running && ui.result is PassResult.Saved) {
+                    gapA++; acceptedB = MeetingPassRuntime.start(app, PassRequest("m1", 3), visible = { true }, starter = {})
+                    service.onStartCommand(Intent(app, MeetingPassService::class.java), 0, 2)
+                }
+            }
+        }
+        service.send(Intent(app, MeetingPassService::class.java), 1)
+        val job = MeetingPassRuntime.jobForTest()!!
+        try { held.runUntil { speech.calls == 1 } } finally { watcherA.cancel() }
+        assertEquals(1, gapA); assertNull(acceptedB)
+        var acceptedC: String? = "not asked"; var gapB = 0
+        val watcherB = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).launch {
+            MeetingPassRuntime.state.collect { ui ->
+                // B is cancelled and settled: request C is accepted in B's gap and its own intent has not arrived.
+                if (gapB == 0 && ui.noteId == "m1" && !ui.running && ui.result == null) {
+                    gapB++; acceptedC = MeetingPassRuntime.start(app, PassRequest("m1", 4), visible = { true }, starter = {})
+                }
+            }
+        }
+        try { MeetingPassRuntime.cancel(); held.runUntilEnded(job) } finally { watcherB.cancel() }
+        assertEquals("request C was accepted in the gap of B's cancel", 1, gapB); assertNull(acceptedC)
+        assertTrue("C is still waiting for its own intent: B's swallowed start was spent when the loop took B", MeetingPassRuntime.state.value.running)
+        assertNull("C was not shown as refused", MeetingPassRuntime.state.value.result)
+        service.send(Intent(app, MeetingPassService::class.java), 3)
+        held.runUntilEnded(MeetingPassRuntime.jobForTest()!!)
+        assertTrue("C's own intent ran it", MeetingPassRuntime.state.value.result is PassResult.Saved)
+        assertEquals(4, meetings.getMeeting("m1", 0)!!.speakerCount)
     }
 
     @Test fun `a second request that arrives after a pass ended is run by the service`() {

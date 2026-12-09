@@ -288,17 +288,22 @@ class MeetingPassService : Service() {
         }
     }
 
-    /** Android's time limit for the data sync type: nothing is written, the meeting stays `finding`. */
+    /** Whether this instance runs the pass that is marked running now. Only that instance may abandon it or tell the person it paused. */
+    private fun ownsRunningPass() = started && MeetingPassRuntime.state.value.running
+
+    /**
+     * Android's time limit for the data sync type: nothing is written, the meeting stays `finding`. An instance that owns no running pass marks nothing and posts
+     * nothing, but still stops itself, as Android requires. It stops for the newest start it has seen (not unconditionally): a request accepted after this
+     * instance's loop ended has its start queued in Android, and a stop without an id would drop it and leave the screen on a pass that never runs. Android keeps the
+     * service alive for that start; it finds the promotion refused (the limit is used up) or the cancelled loop, and releases the request.
+     */
     override fun onTimeout(startId: Int, fgsType: Int) {
-        // Only the instance that owns the pass may abandon it: an old instance that already ended its job must not mark a newer pass, which runs on another
-        // instance, as abandoned, nor tell the person that pass paused.
-        val otherInstancesPass = !started && MeetingPassRuntime.state.value.running
-        if (!otherInstancesPass) { MeetingPassRuntime.abandon(); postTimeoutNotice() }
-        wake.release(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
+        if (ownsRunningPass()) { MeetingPassRuntime.abandon(); postTimeoutNotice() }
+        wake.release(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(lastStartId)
     }
 
     /** Only the instance that owns the running pass abandons it: Android destroys an old instance after the next pass has started on a new one. */
-    override fun onDestroy() { if (started && MeetingPassRuntime.state.value.running) MeetingPassRuntime.abandon(); scope.cancel(); wake.release(); super.onDestroy() }
+    override fun onDestroy() { if (ownsRunningPass()) MeetingPassRuntime.abandon(); scope.cancel(); wake.release(); super.onDestroy() }
 }
 
 /** The words of the progress line, from resources. */
