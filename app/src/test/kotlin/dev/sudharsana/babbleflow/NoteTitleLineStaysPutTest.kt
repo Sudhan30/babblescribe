@@ -223,6 +223,23 @@ class NoteTitleLineStaysPutTest {
         assertEquals(text, bounds("transcript-text")); assertEquals("the page moved when the Private session ended", below, bounds("note-meta"))
     }
 
+    /**
+     * The room for a Private session is held only for a page opened in one. Where the last read found none and the page opened outside a session, a session
+     * that starts with the page open holds nothing (a route that was ready had already drawn the row), so nothing under the title moves, now or when it ends.
+     */
+    @Test fun `a Private session that starts while the page is open with no route moves nothing`() {
+        TitleButtonRoute.notePageRead(app, none)
+        val v = studio(); vm = v
+        TitleButtonRoute.pageRead = { _, _ -> none }
+        open(); compose.waitForIdle()
+        val text = bounds("transcript-text"); val below = bounds("note-meta")
+        compose.runOnIdle { v.privateSession(true) }; compose.waitForIdle()
+        assertFalse(buttonShown()); assertNothingSaysWhy()
+        assertEquals(text, bounds("transcript-text")); assertEquals("the page moved when a Private session started", below, bounds("note-meta"))
+        compose.runOnIdle { v.privateSession(false) }; compose.waitForIdle()
+        assertEquals("the page moved when the Private session ended", below, bounds("note-meta"))
+    }
+
     /** What is kept is only a yes or no, never the route it came from (a route carries the connection to a provider), and it is the one key this answer owns. */
     @Test fun `what is kept is a yes or no and not the route`() {
         assertNull(TitleButtonRoute.lastPageReadWasReady(app)); assertNull(stored())

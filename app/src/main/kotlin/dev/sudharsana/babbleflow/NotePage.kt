@@ -432,12 +432,13 @@ import java.util.UUID
                                     // Suggest title is drawn only when a title can be written (ADR-006 section 3, amended 2026-12-09), or while a suggestion runs, a chip is shown or a
                                     // note from a tap is up. With no route nothing is drawn: no greyed button and no reason line under every note.
                                     // The row keeps its room, drawn invisible (no semantics, no tag), so nothing under the title moves when the route turns ready or stops being ready
-                                    // while the page is open. Room is held while the read is out and the last read was ready or never kept, while a Private session is on (it
-                                    // ends and the route may be ready again), and for the rest of the open once the row has been drawn or held.
+                                    // while the page is open. Room is held while the read is out and the last read was ready or never kept, while the page was opened in a Private session (it
+                                    // ends and the route may be ready again; a session that starts later holds nothing, a route that was ready had already drawn the row), and for the rest of the open once the row has been drawn or held.
                                     val titleLive = suggesting || suggestion != null || titleNote.isNotBlank()
                                     val titleReady = titleRoute is TitleButtonRoute.Ready || (titleRoute == null && lastReadReady == true)
                                     val buttonDrawn = titleReady || titleLive
-                                    val roomWanted = buttonDrawn || privateNowForTitle || (titleRoute == null && lastReadReady == null)
+                                    val privateAtOpen = remember(entry.id) { privateNowForTitle }
+                                    val roomWanted = buttonDrawn || privateAtOpen || (titleRoute == null && lastReadReady == null)
                                     val roomSeen = remember(entry.id) { booleanArrayOf(false) }
                                     SideEffect { if (roomWanted) roomSeen[0] = true }
                                     if (roomWanted || roomSeen[0]) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
