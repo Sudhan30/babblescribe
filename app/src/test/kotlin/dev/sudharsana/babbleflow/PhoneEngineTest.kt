@@ -187,7 +187,7 @@ class PhoneEngineTest {
     @Test fun `a native library that did not start does not tell the person to download again`() {
         val out = failure { _, _, _ -> throw ModelLoadException(ModelLoadFailure.RUNTIME) }
         assertEquals(ModelLoadFailure.RUNTIME, out.loadFailure); assertNotEquals(PhoneEngine.COULD_NOT_LOAD, out.note)
-        // The note is a stored key of a meeting pass: UserText maps it, so it is never an English sentence in another language.
+        // The note is a stored key of a meeting pass. UserText maps it (groundwork for ADR 0018: the meeting view does not read through UserText yet).
         assertEquals(RecordingMessages.TRANSCRIPTION_FAILED_KEPT, out.note)
     }
 
@@ -198,61 +198,31 @@ class PhoneEngineTest {
     }
 
     // ---- where a failed load is classified (one function for both transcribers) ----
-    @Test fun `a java heap out of memory is memory whatever the files and the phone say`() {
-        assertEquals(ModelLoadFailure.MEMORY, loadFailureOf(OutOfMemoryError(), filesComplete = false) { false })
-        assertEquals(ModelLoadFailure.MEMORY, loadFailureOf(OutOfMemoryError(), filesComplete = true) { false })
+    @Test fun `a java heap out of memory is memory whatever the files say`() {
+        assertEquals(ModelLoadFailure.MEMORY, loadFailureOf(OutOfMemoryError(), filesComplete = false))
+        assertEquals(ModelLoadFailure.MEMORY, loadFailureOf(OutOfMemoryError(), filesComplete = true))
     }
 
     @Test fun `a native library that did not start is the runtime, never memory and never a bad download`() {
-        assertEquals(ModelLoadFailure.RUNTIME, loadFailureOf(UnsatisfiedLinkError(), filesComplete = true) { true })
-        assertEquals(ModelLoadFailure.RUNTIME, loadFailureOf(NoClassDefFoundError(), filesComplete = false) { true })
+        assertEquals(ModelLoadFailure.RUNTIME, loadFailureOf(UnsatisfiedLinkError(), filesComplete = true))
+        assertEquals(ModelLoadFailure.RUNTIME, loadFailureOf(NoClassDefFoundError(), filesComplete = false))
     }
 
-    @Test fun `an engine exception with whole files on a phone short of memory is memory`() {
-        // The engine fails a native allocation with an exception, never with OutOfMemoryError.
-        assertEquals(ModelLoadFailure.MEMORY, loadFailureOf(IllegalArgumentException("native"), filesComplete = true) { true })
+    @Test fun `an engine exception with complete files is memory, with no read of the phone's free memory`() {
+        // The engine fails a native allocation with an exception, never with OutOfMemoryError; a model needs far more than its file size, so free memory is not asked.
+        assertEquals(ModelLoadFailure.MEMORY, loadFailureOf(IllegalArgumentException("native"), filesComplete = true))
+        assertEquals(ModelLoadFailure.MEMORY, loadFailureOf(RuntimeException(), filesComplete = true))
     }
 
-    @Test fun `an engine exception with whole files and enough memory is a bad download`() {
-        assertNull(loadFailureOf(IllegalArgumentException("native"), filesComplete = true) { false })
+    @Test fun `an engine exception with files that are not complete is the bad download case`() {
+        assertNull(loadFailureOf(IllegalArgumentException("native"), filesComplete = false))
+        assertNull(loadFailureOf(RuntimeException(), filesComplete = false))
     }
 
-    @Test fun `an engine exception with incomplete files is a bad download and never reads the memory`() {
-        var read = false
-        assertNull(loadFailureOf(RuntimeException(), filesComplete = false) { read = true; true })
-        assertFalse(read)
-    }
-
-    @Test fun `a phone is short of memory when Android says low or less is free than the model needs`() {
-        val mb = 1024L * 1024L
-        assertTrue(isShortOfMemory(lowMemory = true, availBytes = 9000 * mb, modelSizeMb = 100))
-        assertTrue(isShortOfMemory(lowMemory = false, availBytes = 399 * mb, modelSizeMb = 400))
-        assertFalse(isShortOfMemory(lowMemory = false, availBytes = 400 * mb, modelSizeMb = 400))
-        assertFalse(isShortOfMemory(lowMemory = false, availBytes = 0, modelSizeMb = 0))
-    }
-
-    @Test fun `a hotword rejection on a phone short of memory is reported as memory, on purpose`() {
+    @Test fun `a hotword rejection with complete files is reported as memory, on purpose`() {
         // The engine throws one exception for a failed native allocation and for a rejected hotword setup; the classifier never sees which, so memory wins.
-        assertEquals(ModelLoadFailure.MEMORY, loadFailureOf(HotwordConfigurationException("rejected"), filesComplete = true) { true })
-        assertNull(loadFailureOf(HotwordConfigurationException("rejected"), filesComplete = true) { false })
-    }
-
-    // ---- the phone's own memory read (shortOfMemory), through Robolectric's ActivityManager ----
-    private fun memory(lowMemory: Boolean, availMb: Long) {
-        val info = android.app.ActivityManager.MemoryInfo().apply { this.lowMemory = lowMemory; availMem = availMb * 1024L * 1024L }
-        org.robolectric.Shadows.shadowOf(c.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).setMemoryInfo(info)
-    }
-
-    @Test fun `the phone's memory read is short when Android says low, or when less is free than the catalog size of the model`() {
-        val model = MODEL_CATALOG.first { it.sizeMb > 0 }
-        memory(lowMemory = true, availMb = 100_000); assertTrue(shortOfMemory(c, model.archive))
-        memory(lowMemory = false, availMb = model.sizeMb - 1L); assertTrue(shortOfMemory(c, model.archive))
-        memory(lowMemory = false, availMb = model.sizeMb.toLong()); assertFalse(shortOfMemory(c, model.archive))
-    }
-
-    @Test fun `a model outside the catalog is short only when Android says low`() {
-        memory(lowMemory = false, availMb = 1); assertFalse(shortOfMemory(c, "not-in-the-catalog"))
-        memory(lowMemory = true, availMb = 1); assertTrue(shortOfMemory(c, "not-in-the-catalog"))
+        assertEquals(ModelLoadFailure.MEMORY, loadFailureOf(HotwordConfigurationException("rejected"), filesComplete = true))
+        assertNull(loadFailureOf(HotwordConfigurationException("rejected"), filesComplete = false))
     }
 
     @Test fun `the memory sentence fits the voice keyboard and the floating mic in every language`() {
@@ -287,9 +257,32 @@ class PhoneEngineTest {
         assertEquals(ModelLoadFailure.RUNTIME, (thrown as ModelLoadException).reason)
     }
 
+    // The app's own file check (modelFilesComplete) is the only thing that sends a person to download again: a missing, empty (short) or unreadable file.
+    private fun lacking(name: String, drop: String, how: (java.io.File) -> Unit): java.io.File = whole(name).also { dir ->
+        how(dir.listFiles()!!.first { it.name.startsWith(drop) })
+    }
+
     @Test fun `a model folder with missing files is still a null, the one bad download case`() {
         java.io.File(c.filesDir, "models/empty-model").mkdirs()
         assertNull(LocalTranscriber.create(c, "empty-model"))
-        assertNull(NemotronTranscriber.create(java.io.File(c.filesDir, "models/empty-model"), 1) { true })
+        assertNull(NemotronTranscriber.create(java.io.File(c.filesDir, "models/empty-model"), 1))
+    }
+
+    @Test fun `a missing file, a short file and a corrupt file each read as the download sentence`() {
+        val archive = MODEL_CATALOG.single { it.architecture == ModelArchitecture.NEMOTRON_STREAMING }.archive
+        val cases = listOf<(java.io.File) -> Unit>(
+            { it.delete() },                                     // missing
+            { it.writeBytes(ByteArray(0)) },                     // short: nothing left of it
+            { it.delete(); it.mkdirs() },                        // corrupt: a folder where the file belongs, unreadable as a model file
+        )
+        cases.forEachIndexed { i, damage ->
+            val offline = lacking("some-parakeet-style-model-$i", "tokens", damage)
+            assertFalse(LocalTranscriber.modelFilesComplete(offline))
+            assertNull("offline case $i", LocalTranscriber.create(c, offline.name))
+            java.io.File(c.filesDir, "models/$archive").deleteRecursively()
+            val nemotron = lacking(archive, "joiner", damage)
+            assertFalse(NemotronTranscriber.filesComplete(nemotron))
+            assertNull("nemotron case $i", LocalTranscriber.create(c, archive))
+        }
     }
 }

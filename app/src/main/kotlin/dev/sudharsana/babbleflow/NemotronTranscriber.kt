@@ -139,9 +139,9 @@ class NemotronTranscriber private constructor(
 
         /**
          * Loads the model in [dir] (no language: that is set per take); null when it is incomplete or the native library refuses it. Throws
-         * [ModelLoadException] for memory or the runtime, as [LocalTranscriber.create] does. [shortOfMemory] is read only after an engine exception.
+         * [ModelLoadException] for memory or the runtime, as [LocalTranscriber.create] does.
          */
-        fun create(dir: File, threads: Int, shortOfMemory: () -> Boolean): NemotronTranscriber? {
+        fun create(dir: File, threads: Int): NemotronTranscriber? {
             val config = config(dir, threads) ?: run {
                 Log.e(TAG, "Nemotron files are incomplete: ${dir.name}")
                 return null
@@ -153,7 +153,7 @@ class NemotronTranscriber private constructor(
                 NemotronTranscriber(recognizer, model)
             } catch (t: Throwable) {
                 // [security] Throwable: a missing native library throws Errors, which must not escape and crash the service.
-                val why = loadFailureOf(t, filesComplete(dir), shortOfMemory)
+                val why = loadFailureOf(t, filesComplete(dir))
                 Log.e(TAG, "Failed to load model: ${dir.name}, reason=${why ?: ModelLoadFailure.FILES}, cause=${t.javaClass.simpleName}")
                 if (why != null) throw ModelLoadException(why)
                 null

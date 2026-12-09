@@ -25,37 +25,26 @@ class ModelLoadException(val reason: ModelLoadFailure) : RuntimeException(reason
 
 /**
  * Which [ModelLoadFailure] a failed load is, from what was thrown. Null stands for [ModelLoadFailure.FILES] (the caller returns null for it). One place for
- * both transcribers, so the two cannot drift apart.
+ * both transcribers, so the two cannot drift apart. [filesComplete] is the app's own check of the model's files ([LocalTranscriber.modelFilesComplete]).
  *
  * * A Java heap [OutOfMemoryError] is memory.
  * * Any other [Error] (a missing or broken native library: UnsatisfiedLinkError, NoClassDefFoundError) is the runtime.
- * * An [Exception] is what the engine throws when its native allocation fails too (it never throws OutOfMemoryError from native code), so it is memory
- *   only when the files are complete and the phone is short of memory. [shortOfMemory] is read only then.
+ * * An [Exception] with files that are missing, empty or unreadable is [ModelLoadFailure.FILES]: the one case where "download it again" can help.
+ * * An [Exception] with complete files is memory. The engine reports a failed native allocation as an exception, and a model needs far more memory than
+ *   its file size, so nothing about free memory is measured: that read would run after the failed load gave its memory back and send people to download
+ *   a complete model again. "Close other apps or pick a smaller model" costs nothing. The one other cause the engine reports through the same exception,
+ *   a rejected hotword setup, therefore also reads as memory (it is decided before the hotword branch of [LocalTranscriber.create], on purpose).
  *
- * Memory is decided before the hotword branch of [LocalTranscriber.create], on purpose: the engine throws the same exception for a failed native
- *   allocation and for a rejected hotword setup, and a phone short of memory at that moment is the likelier cause. A hotword rejection on such a
- *   phone is therefore reported as memory; once the person has freed memory the next try reports the hotword problem.
+ * Not checked on a device: no phone has shown that sherpa-onnx 1.13.8 turns a failed native allocation into a Java exception. If the engine ends the
+ * process instead, the memory sentence appears only for a Java heap OutOfMemoryError. A file that is non-empty but corrupt passes [filesComplete] (the
+ * download is checked against SHA-256 when it is made), so it also reads as memory.
  */
-internal fun loadFailureOf(t: Throwable, filesComplete: Boolean, shortOfMemory: () -> Boolean): ModelLoadFailure? = when {
+internal fun loadFailureOf(t: Throwable, filesComplete: Boolean): ModelLoadFailure? = when {
     t is OutOfMemoryError -> ModelLoadFailure.MEMORY
     t is Error -> ModelLoadFailure.RUNTIME
-    filesComplete && shortOfMemory() -> ModelLoadFailure.MEMORY
+    filesComplete -> ModelLoadFailure.MEMORY
     else -> null
 }
-
-/**
- * Whether the phone is short of memory for a model: Android calls its memory low, or less is free than the model's listed size (the model needs at least
- * that much). A size of zero (a model outside the catalog) leaves only the first test. Pure, so a test passes the numbers.
- */
-internal fun isShortOfMemory(lowMemory: Boolean, availBytes: Long, modelSizeMb: Int): Boolean =
-    lowMemory || (modelSizeMb > 0 && availBytes < modelSizeMb * 1024L * 1024L)
-
-/** [isShortOfMemory] with the phone's numbers. A phone that cannot report them is not called short, so the cure stays "download again". */
-internal fun shortOfMemory(ctx: Context, modelName: String): Boolean = runCatching {
-    val info = android.app.ActivityManager.MemoryInfo()
-    (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(info)
-    isShortOfMemory(info.lowMemory, info.availMem, MODEL_CATALOG.firstOrNull { it.archive == modelName }?.sizeMb ?: 0)
-}.getOrDefault(false)
 
 /** Local on-device transcription via sherpa-onnx. */
 /** What a speech step needs from a loaded recognizer. [LocalTranscriber] is the real one; a test passes a fake, so no native library is needed. */
@@ -167,7 +156,7 @@ class LocalTranscriber private constructor(
             if (MODEL_CATALOG.firstOrNull { it.archive == modelName }?.architecture == ModelArchitecture.NEMOTRON_STREAMING) {
                 // A hotword file left by an earlier model must not outlive the switch (this model takes no hotwords).
                 File(ctx.filesDir, "dictionary/hotwords.txt").delete()
-                return NemotronTranscriber.create(modelDir, threads) { shortOfMemory(ctx, modelName) }
+                return NemotronTranscriber.create(modelDir, threads)
             }
 
             val vocabulary = Dictionary.load(ctx.getSharedPreferences(Prefs.FILE, Context.MODE_PRIVATE))
@@ -201,7 +190,7 @@ class LocalTranscriber private constructor(
                 // [security] Throwable, not Exception: a missing/broken native library throws UnsatisfiedLinkError / NoClassDefFoundError (Errors),
                 // which previously escaped and crashed the service.
                 hotwordsFile.delete()
-                when (loadFailureOf(t, modelFilesComplete(modelDir)) { shortOfMemory(ctx, modelName) }) {
+                when (loadFailureOf(t, modelFilesComplete(modelDir))) {
                     ModelLoadFailure.MEMORY -> {
                         Log.e(TAG, "Out of memory loading model=$modelName, cause=${t.javaClass.simpleName}")
                         throw ModelLoadException(ModelLoadFailure.MEMORY)
