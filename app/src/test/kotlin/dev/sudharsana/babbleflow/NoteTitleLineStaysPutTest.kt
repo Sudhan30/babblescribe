@@ -44,6 +44,7 @@ class NoteTitleLineStaysPutTest {
     private val ready = TitleButtonRoute.Ready(DictationCleanupRoute(profile = ProviderProfile("t", "T", "text", "chat", "https://t.example/v1", "m", allowNoKey = true)))
 
     @Before fun setup() {
+        TitleButtonRoute.resetPageReadMemory()
         app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); val cipher = AesHistoryCipher { key }
         repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "ntl-${UUID.randomUUID()}.db"), cipher), null, NoteVersions(NoteVersionDatabase(app, "ntlv-${UUID.randomUUID()}.db"), cipher))
@@ -51,7 +52,7 @@ class NoteTitleLineStaysPutTest {
         runBlocking { assertTrue(repo.save(note, repo.policy())) }
     }
 
-    @After fun restore() { TitleButtonRoute.pageRead = savedRead; gate.countDown(); RuntimeEnvironment.setFontScale(1f) }
+    @After fun restore() { TitleButtonRoute.pageRead = savedRead; TitleButtonRoute.resetPageReadMemory(); gate.countDown(); RuntimeEnvironment.setFontScale(1f) }
 
     /** Holds the page's read until [release]. The read runs on the IO thread, so the gate blocks that thread and never the screen. */
     private fun hold(result: TitleButtonRoute) {
@@ -115,13 +116,56 @@ class NoteTitleLineStaysPutTest {
         assertTrue("a rarer reason must move the page by less than a whole line (moved $shift px)", shift < 73f)
     }
 
-    /** Where the read says a route is ready there is no line: the page the person sees once loaded has none, and the reserved row is given back. */
-    @Test fun `with a route ready no line is shown and the reserved row is given back`() {
+    /**
+     * A person whose route is ready sees no line. The very first read of the process cannot know that, so it holds the row and gives it back once. This
+     * test names that one rise, so nobody mistakes it for a leftover; the next test shows it never happens again.
+     */
+    @Test fun `with a route ready no line is shown and the very first open gives the reserved row back once`() {
         hold(ready); open()
         val waiting = bounds("note-save")
         landed(); compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         assertFalse(lineShown())
         assertTrue("the loaded page must not keep the reserved row", bounds("note-save").top < waiting.top)
+    }
+
+    /** After one read found a route ready, every later open of the page reserves nothing and moves nothing when its read lands. */
+    @Test fun `once a route was read ready the next opens move nothing`() {
+        hold(ready); open(); landed()
+        compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle()
+        val loaded = bounds("note-save")
+        repeat(2) {
+            hold(ready); open()
+            assertEquals("a later open must not reserve the row", loaded, bounds("note-save"))
+            assertEquals(loaded.top, bounds("note-save").top, 0f)
+            landed(); compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle()
+            assertEquals("Save moved when the read landed on a later open", loaded, bounds("note-save"))
+            assertFalse(lineShown())
+        }
+    }
+
+    /** Where the last read found nothing to ask, the next open still holds the row, so the line arrives without moving anything. */
+    @Test fun `once a route was read unavailable the next open still holds the row`() {
+        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open(); landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
+        assertNothingMovesWhenTheLineLoads()
+    }
+
+    /** The memory is one yes or no kept in the process: a setup that changed from ready to unavailable moves the page once, by the line, and the next open holds it. */
+    @Test fun `a setup that stops being ready shows its line once and the next open holds the room`() {
+        hold(ready); open(); landed(); compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle()
+        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open()
+        val before = bounds("note-save").top
+        landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
+        assertTrue("the line is inserted once, pushing the page down", bounds("note-save").top > before)
+        assertNothingMovesWhenTheLineLoads()
+    }
+
+    /** What the memory holds is only a yes or no, never the route it came from (a route carries the connection to a provider). */
+    @Test fun `the memory keeps a yes or no and not the route`() {
+        assertNull(TitleButtonRoute.lastPageReadWasReady)
+        hold(ready); open(); landed()
+        assertEquals(true, TitleButtonRoute.lastPageReadWasReady)
+        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open(); landed()
+        assertEquals(false, TitleButtonRoute.lastPageReadWasReady)
     }
 
     /** The page is the same once loaded whether or not the read was slow: the first open and an open after the answer is known meet at the same place. */

@@ -259,6 +259,20 @@ sealed interface TitleButtonRoute {
         @androidx.annotation.VisibleForTesting internal var pageRead: (Context, Boolean) -> TitleButtonRoute = { c, privateTake -> capture(c, privateTake) }
 
         /**
+         * Whether the last route the note page read in this process was [Ready] (no line under the title), or null while nothing has been read yet. Only a yes or
+         * no, never the route: the page uses it to guess before the next read lands whether the line will be there, so it holds the line's room only when the
+         * answer was "unavailable" or is not known. Held in memory for the life of the process, never written to storage.
+         */
+        @Volatile internal var lastPageReadWasReady: Boolean? = null
+            private set
+
+        /** Called where the page's read lands, with what it read. */
+        internal fun notePageRead(route: TitleButtonRoute) { lastPageReadWasReady = route is Ready }
+
+        /** Forgets the last answer, as a fresh process has it. For tests that open the page more than once. */
+        @androidx.annotation.VisibleForTesting internal fun resetPageReadMemory() { lastPageReadWasReady = null }
+
+        /**
          * Polishing step 1 captured now, else the writing choice, else the paired server. The cloud gate (a Private session or Phone and my server
          * only) skips a hosted route, and the next candidate is tried; when every candidate is blocked or missing the answer says which.
          * A phone polishing step is skipped: [TitleSuggester] has no title model on this phone, so it could only answer nothing.
