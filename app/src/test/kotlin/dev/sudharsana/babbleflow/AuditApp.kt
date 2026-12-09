@@ -172,6 +172,10 @@ internal class AuditApp(
             "flow-step-dialog" to { compose.onAllNodes(SemanticsMatcher("opens a step") { it.config.getOrNull(SemanticsActions.OnClick)?.label?.startsWith("Change the model of") == true })[0].performScrollTo().performClick() },
             "flow-add-picker" to { compose.onNodeWithText("Add a connection").performScrollTo().performClick() },
         ) else emptyList()
+        Routes.LICENCES -> listOf("licences-third-party-notice" to {
+            compose.onNodeWithTag("legal-row-litertlm-THIRD_PARTY_NOTICE.txt").performScrollTo().performClick()
+            compose.awaitTag("legal-text-list")
+        })
         Routes.TYPING -> listOf("typing-size-dialog" to { compose.onNodeWithText("Size and position").performScrollTo().performClick() })
         Routes.MORE -> listOf("more-privacy-dialog" to { compose.onNodeWithText("Privacy").performScrollTo().performClick() })
         Routes.PROVIDERS -> listOf("connection-editor-guided" to {

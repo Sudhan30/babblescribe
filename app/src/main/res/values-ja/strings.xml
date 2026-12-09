@@ -2163,6 +2163,8 @@
     <string name="l10n_set_licences_with_speech_model">%1$s、音声モデル</string>
     <string name="l10n_set_licences_not_affiliated">BabbleScribe は ElevenLabs、OpenAI、OpenRouter、Groq、Anthropic、Google とは提携していません。</string>
     <string name="l10n_set_licences_unavailable">ライセンス全文を表示できません。</string>
+    <string name="l10n_set_licences_third_party_of">%1$s のサードパーティ通知</string>
+    <string name="l10n_set_licences_third_party_sub">ライブラリに含まれるオープンソースコード</string>
     <string name="l10n_set_themes_cancel">キャンセル</string>
     <string name="l10n_set_themes_continue">続ける</string>
     <string name="l10n_set_themes_retry_failed">失敗したノートを再試行</string>

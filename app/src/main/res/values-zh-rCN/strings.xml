@@ -2163,6 +2163,8 @@
     <string name="l10n_set_licences_with_speech_model">%1$s，语音模型</string>
     <string name="l10n_set_licences_not_affiliated">BabbleScribe 与 ElevenLabs、OpenAI、OpenRouter、Groq、Anthropic 或 Google 没有任何关联。</string>
     <string name="l10n_set_licences_unavailable">许可证文本不可用。</string>
+    <string name="l10n_set_licences_third_party_of">%1$s 第三方声明</string>
+    <string name="l10n_set_licences_third_party_sub">库中包含的开源代码</string>
     <string name="l10n_set_themes_cancel">取消</string>
     <string name="l10n_set_themes_continue">继续</string>
     <string name="l10n_set_themes_retry_failed">重试失败的笔记</string>

@@ -85,7 +85,7 @@ class WholeAppLayoutAuditTest {
 
     private companion object {
         /** Today's number of allow list entries. Lower it with every entry you delete; never raise it. */
-        const val ALLOWLIST_CEILING = 49
+        const val ALLOWLIST_CEILING = 44
 
         /** Set BABBLE_UI_CAPTURE to draw a PNG per screen into artifacts/ui-audit (scripts/render_review.sh does). Off in the gate: drawing is slow. */
         val CAPTURE = System.getenv("BABBLE_UI_CAPTURE") != null
