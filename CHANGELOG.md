@@ -18,9 +18,9 @@ the app, it does not belong here.
 * Fixed: tapping a model download notification now opens Models instead of the Speech settings step.
 * Fixed: speaker labels no longer offer Deepgram, which cannot find speakers yet.
 * Fixed: note screens and the recorder banner no longer show raw error text.
-* Improved: finding who spoke on This phone loads the speech model once instead of for every part and keeps the phone awake while it works, so long meetings finish faster.
-* Improved: polishing a long note is faster, because its requests now reuse one connection.
-* Improved: a large recording library no longer makes a new recording wait.
+* Improved: finding who spoke on This phone loads the speech model once instead of for every part, and keeps the phone awake while it works.
+* Improved: polishing a long note no longer opens a new connection for every section.
+* Improved: recording no longer waits while the app scans a large recording library.
 * Improved: you can get the transcript of a recorded meeting without speaker labels from the Meeting screen, which now shows a loading bar instead of a blank page.
 * Improved: the voice keyboard keeps a failed dictation message on screen until you do something next, and says when your audio is kept in Notes.
 * Improved: the discard button on the voice keyboard is a full size touch target, easier to hit while recording.
