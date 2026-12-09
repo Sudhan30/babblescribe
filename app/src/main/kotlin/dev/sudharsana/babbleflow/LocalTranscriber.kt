@@ -7,6 +7,45 @@ import java.io.File
 
 class HotwordConfigurationException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
+/**
+ * Why the phone's speech model did not load. A reason value, never words: one place ([PhoneEngine] and the screen that shows it) turns it into text,
+ * so no exception text, file path or engine note reaches a person or a stored field.
+ */
+enum class ModelLoadFailure {
+    /** The model files are missing, incomplete or unreadable: downloading the model again is the cure. */
+    FILES,
+    /** The phone ran out of memory while loading. Closing other apps or a smaller model is the cure. */
+    MEMORY,
+    /** The native speech library could not start. Downloading the model again would not help. */
+    RUNTIME,
+}
+
+/** [LocalTranscriber.create] threw this for a load that failed for a reason other than missing files. It carries the [reason] only, never a message from the engine. */
+class ModelLoadException(val reason: ModelLoadFailure) : RuntimeException(reason.name)
+
+/**
+ * Which [ModelLoadFailure] a failed load is, from what was thrown. Null stands for [ModelLoadFailure.FILES] (the caller returns null for it). One place for
+ * both transcribers, so the two cannot drift apart. [filesComplete] is the app's own check of the model's files ([LocalTranscriber.modelFilesComplete]).
+ *
+ * * A Java heap [OutOfMemoryError] is memory.
+ * * Any other [Error] (a missing or broken native library: UnsatisfiedLinkError, NoClassDefFoundError) is the runtime.
+ * * An [Exception] with files that are missing, empty or unreadable is [ModelLoadFailure.FILES]: the one case where "download it again" can help.
+ * * An [Exception] with complete files is memory. The engine reports a failed native allocation as an exception, and a model needs far more memory than
+ *   its file size, so nothing about free memory is measured: that read would run after the failed load gave its memory back and send people to download
+ *   a complete model again. "Close other apps or pick a smaller model" costs nothing. The one other cause the engine reports through the same exception,
+ *   a rejected hotword setup, therefore also reads as memory (it is decided before the hotword branch of [LocalTranscriber.create], on purpose).
+ *
+ * Not checked on a device: no phone has shown that sherpa-onnx 1.13.8 turns a failed native allocation into a Java exception. If the engine ends the
+ * process instead, the memory sentence appears only for a Java heap OutOfMemoryError. A file that is non-empty but corrupt passes [filesComplete] (the
+ * download is checked against SHA-256 when it is made), so it also reads as memory.
+ */
+internal fun loadFailureOf(t: Throwable, filesComplete: Boolean): ModelLoadFailure? = when {
+    t is OutOfMemoryError -> ModelLoadFailure.MEMORY
+    t is Error -> ModelLoadFailure.RUNTIME
+    filesComplete -> ModelLoadFailure.MEMORY
+    else -> null
+}
+
 /** Local on-device transcription via sherpa-onnx. */
 /** What a speech step needs from a loaded recognizer. [LocalTranscriber] is the real one; a test passes a fake, so no native library is needed. */
 interface SpeechTranscriber : AutoCloseable {
@@ -102,7 +141,18 @@ class LocalTranscriber private constructor(
         /** The core count every caller used before onphone-speed S2b, and what a caller gets when it does not pick one. */
         const val DEFAULT_THREADS = 2
 
-        fun create(ctx: Context, modelName: String, language: String = "", threads: Int = DEFAULT_THREADS): SpeechTranscriber? {
+        /**
+         * Loads [modelName]. Returns null when its files are missing or cannot be read ([ModelLoadFailure.FILES]); throws [ModelLoadException] when the
+         * phone ran out of memory or the native library did not start. A caller that wants the reason reads it from there. [newRecognizer] builds the
+         * engine; only a test passes another, so the file check after a failed load can run without the native library.
+         */
+        fun create(
+            ctx: Context,
+            modelName: String,
+            language: String = "",
+            threads: Int = DEFAULT_THREADS,
+            newRecognizer: (OfflineRecognizerConfig) -> OfflineRecognizer = { OfflineRecognizer(assetManager = null, config = it) },
+        ): SpeechTranscriber? {
             val modelDir = File(ctx.filesDir, "models/$modelName")
             if (!modelDir.exists()) {
                 Log.e(TAG, "Model directory is missing: $modelName")
@@ -140,27 +190,34 @@ class LocalTranscriber private constructor(
             }
 
             return try {
-                val recognizer = OfflineRecognizer(assetManager = null, config = config)
+                val recognizer = newRecognizer(config)
                 Log.i(TAG, "Loaded model: $modelName")
                 LocalTranscriber(recognizer, whisperUse(modelDir, threads))
-            } catch (e: Exception) {
+            } catch (t: Throwable) {
+                // [security] Throwable, not Exception: a missing/broken native library throws UnsatisfiedLinkError / NoClassDefFoundError (Errors),
+                // which previously escaped and crashed the service.
                 hotwordsFile.delete()
-                if (config.hotwordsFile.isNotEmpty()) {
-                    val failure = HotwordConfigurationException(
-                        "Recognizer rejected hotword configuration (${e.javaClass.simpleName})",
-                    )
-                    Log.e(TAG, "Hotword recognizer initialization failed: model=$modelName, cause=${e.javaClass.simpleName}")
-                    throw failure
+                when (loadFailureOf(t, modelFilesComplete(modelDir))) {
+                    ModelLoadFailure.MEMORY -> {
+                        Log.e(TAG, "Out of memory loading model=$modelName, cause=${t.javaClass.simpleName}")
+                        throw ModelLoadException(ModelLoadFailure.MEMORY)
+                    }
+                    ModelLoadFailure.RUNTIME -> {
+                        Log.e(TAG, "Native runtime unavailable for model=$modelName, cause=${t.javaClass.simpleName}")
+                        throw ModelLoadException(ModelLoadFailure.RUNTIME)
+                    }
+                    ModelLoadFailure.FILES, null -> {
+                        if (config.hotwordsFile.isNotEmpty()) {
+                            val failure = HotwordConfigurationException(
+                                "Recognizer rejected hotword configuration (${t.javaClass.simpleName})",
+                            )
+                            Log.e(TAG, "Hotword recognizer initialization failed: model=$modelName, cause=${t.javaClass.simpleName}")
+                            throw failure
+                        }
+                        Log.e(TAG, "Failed to load model: $modelName, cause=${t.javaClass.simpleName}")
+                        null
+                    }
                 }
-                Log.e(TAG, "Failed to load model: $modelName, cause=${e.javaClass.simpleName}")
-                null
-            } catch (e: Throwable) {
-                // [security] Throwable, not Exception: a missing/broken native
-                // library throws UnsatisfiedLinkError / NoClassDefFoundError
-                // (Errors), which previously escaped and crashed the service.
-                hotwordsFile.delete()
-                Log.e(TAG, "Native runtime unavailable for model=$modelName, cause=${e.javaClass.simpleName}")
-                null
             }
         }
 
