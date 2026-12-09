@@ -89,7 +89,7 @@ internal object UserText {
         val custom = R.string.tdy_polish_custom_trouble
         val tooMuch = R.string.tdy_polish_changed_too_much
         return mapOf(
-            PolishNotices.SETUP_NEEDED to setup, PolishNotices.SETTINGS_CHANGED to setup, PolishNotices.UNCONFIGURED to setup,
+            PolishNotices.SETUP_NEEDED to setup, PolishNotices.SETTINGS_CHANGED to setup, PolishNotices.UNCONFIGURED to R.string.tdy_polish_unconfigured,
             PolishNotices.TIMEOUT to server, PolishNotices.BUSY to server, PolishNotices.UNAVAILABLE to server,
             PolishNotices.PHONE_NEEDS_MODEL to R.string.tdy_polish_phone_needs_model,
             PolishNotices.PHONE_TIMEOUT to phone, PolishNotices.PHONE_BUSY to phone, PolishNotices.PHONE_UNAVAILABLE to phone,
@@ -115,7 +115,10 @@ internal object UserText {
         Shape(Regex("""^Where this goes changed\. (.*) Tap again to continue\.$""")) { c, m -> c.getString(R.string.tdy_destination_changed, show(c, m.groupValues[1])) },
         Shape(Regex("""^Accepted · this phone ran (.*) instead$""")) { c, m -> c.getString(R.string.tdy_accepted_phone, m.groupValues[1]) },
         Shape(Regex("""^Accepted · your paired server ran (.*) instead$""")) { c, m -> c.getString(R.string.tdy_accepted_server, m.groupValues[1]) },
-        Shape(Regex("""^Nothing changed · (.*)$""")) { c, m -> c.getString(R.string.tdy_nothing_changed) + " · " + show(c, m.groupValues[1]) },
+        Shape(Regex("""^Nothing changed · (.*)$""")) { c, m -> c.getString(R.string.tdy_nothing_changed_because, c.getString(R.string.tdy_nothing_changed), show(c, m.groupValues[1])) },
+        // A custom style failure adds the stored hint to the key (StudioText.noticeLine). The notice reads in the phone's language and the
+        // "Edit your polishing style" row beside it already points to that place, so the English hint is not shown.
+        Shape(Regex("""^(.*) · """ + Regex.escape(StudioText.EDIT_STYLE_HINT) + "$")) { c, m -> show(c, m.groupValues[1]) },
         Shape(Regex("""^Stopped early · (.*)$""")) { c, m -> c.getString(R.string.tdy_stopped_early, show(c, m.groupValues[1])) },
         Shape(Regex("""^(\d+) of (\d+) polished · (\d+) kept as spoken$""")) { c, m -> c.getString(R.string.tdy_partial_polished, m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()) },
         Shape(Regex("""^(\d+) of (\d+) polished · (\d+) kept as spoken · your style ran on each part separately$""")) { c, m -> c.getString(R.string.tdy_partial_polished_split, m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()) },
@@ -124,7 +127,8 @@ internal object UserText {
 
     /**
      * "Name: notice", which a run writes when several steps failed and the notice is about the first. The name is a connection's own name, or the
-     * stored trace name of the phone or the paired server, which read in the phone's language. Null when the text is not that shape.
+     * stored trace name of the phone or the paired server. Those two are left out, because each message already names its subject. Null when the
+     * text is not that shape.
      */
     private fun named(c: Context, text: String): String? {
         var at = text.indexOf(": ")
@@ -132,12 +136,8 @@ internal object UserText {
             val notice = text.substring(at + 2)
             if (notice in polishKeys) {
                 val name = text.substring(0, at)
-                val shown = when (name) {
-                    "This phone" -> c.getString(R.string.phone_this_phone)
-                    "GPU server" -> c.getString(R.string.routes_title_server)
-                    else -> name
-                }
-                return PolishNotices.named(shown, c.getString(exact.getValue(notice)))
+                val message = c.getString(exact.getValue(notice))
+                return if (name == "This phone" || name == "GPU server") message else c.getString(R.string.tdy_step_notice, name, message)
             }
             at = text.indexOf(": ", at + 1)
         }

@@ -1567,6 +1567,9 @@
     <string name="tdy_polish_phone_trouble">Этот телефон сейчас не смог улучшить текст. Возможно, он занят, перегрет, у него мало заряда или памяти, либо включена экономия заряда. Ваши слова сохранены так, как вы их сказали.</string>
     <string name="tdy_polish_phone_needs_model">Скачайте модель улучшения текста, чтобы улучшать текст на этом телефоне. Ваши слова сохранены так, как вы их сказали.</string>
     <string name="tdy_polish_server_trouble">Мой сервер GPU занят или не ответил. Повторите попытку чуть позже. Ваши слова сохранены так, как вы их сказали.</string>
+    <string name="tdy_polish_unconfigured">На моём сервере GPU не настроено улучшение текста. Настройте его на сервере или выберите другой шаг в настройках. Ваши слова сохранены так, как вы их сказали.</string>
+    <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
+    <string name="tdy_step_notice">%1$s: %2$s</string>
     <string name="tdy_long_custom">Длинная заметка · ваш стиль применён к каждой части отдельно</string>
     <string name="tdy_partial_polished">Улучшено %1$d из %2$d · %3$d оставлено как сказано</string>
     <string name="tdy_partial_polished_split">Улучшено %1$d из %2$d · %3$d оставлено как сказано · ваш стиль применён к каждой части отдельно</string>

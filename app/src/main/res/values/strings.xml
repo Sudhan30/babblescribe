@@ -1572,6 +1572,9 @@
     <string name="tdy_polish_phone_trouble">This phone could not polish just now. It may be busy, hot, low on battery or memory, or in battery saver. Your words are kept as you said them.</string>
     <string name="tdy_polish_phone_needs_model">Download the polishing model to polish on this phone. Your words are kept as you said them.</string>
     <string name="tdy_polish_server_trouble">My GPU server is busy or did not answer. Try again in a moment. Your words are kept as you said them.</string>
+    <string name="tdy_polish_unconfigured">My GPU server has no polishing set up. Set it up on the server or choose another step in Settings. Your words are kept as you said them.</string>
+    <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
+    <string name="tdy_step_notice">%1$s: %2$s</string>
     <string name="tdy_long_custom">Long note · your style ran on each part separately</string>
     <string name="tdy_partial_polished">%1$d of %2$d polished · %3$d kept as spoken</string>
     <string name="tdy_partial_polished_split">%1$d of %2$d polished · %3$d kept as spoken · your style ran on each part separately</string>

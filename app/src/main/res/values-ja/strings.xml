@@ -1567,6 +1567,9 @@
     <string name="tdy_polish_phone_trouble">このスマートフォンでは今は整形できませんでした。処理中、高温、バッテリーやメモリーの不足、または省電力モードかもしれません。話した言葉はそのまま残ります。</string>
     <string name="tdy_polish_phone_needs_model">このスマートフォンで整形するには、整形モデルをダウンロードしてください。話した言葉はそのまま残ります。</string>
     <string name="tdy_polish_server_trouble">自分のGPUサーバーが混み合っているか、応答しませんでした。しばらくしてからもう一度お試しください。話した言葉はそのまま残ります。</string>
+    <string name="tdy_polish_unconfigured">自分のGPUサーバーには整形が設定されていません。サーバーで設定するか、設定で別のステップを選んでください。話した言葉はそのまま残ります。</string>
+    <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
+    <string name="tdy_step_notice">%1$s：%2$s</string>
     <string name="tdy_long_custom">長いメモ · スタイルは各パートに個別に適用されました</string>
     <string name="tdy_partial_polished">%2$d 件中 %1$d 件を整形 · %3$d 件は発話のまま</string>
     <string name="tdy_partial_polished_split">%2$d 件中 %1$d 件を整形 · %3$d 件は発話のまま · スタイルは各パートに個別に適用されました</string>

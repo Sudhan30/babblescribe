@@ -1567,6 +1567,9 @@
     <string name="tdy_polish_phone_trouble">Este celular não conseguiu refinar agora. Ele pode estar ocupado, quente, com pouca bateria ou memória, ou no modo de economia. Suas palavras foram mantidas como você as disse.</string>
     <string name="tdy_polish_phone_needs_model">Baixe o modelo de refinamento para refinar neste celular. Suas palavras foram mantidas como você as disse.</string>
     <string name="tdy_polish_server_trouble">Meu servidor GPU está ocupado ou não respondeu. Tente de novo em instantes. Suas palavras foram mantidas como você as disse.</string>
+    <string name="tdy_polish_unconfigured">Meu servidor GPU não tem o refinamento configurado. Configure-o no servidor ou escolha outra etapa em Configurações. Suas palavras foram mantidas como você as disse.</string>
+    <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
+    <string name="tdy_step_notice">%1$s: %2$s</string>
     <string name="tdy_long_custom">Nota longa · seu estilo foi aplicado a cada parte separadamente</string>
     <string name="tdy_partial_polished">%1$d de %2$d refinadas · %3$d mantidas como faladas</string>
     <string name="tdy_partial_polished_split">%1$d de %2$d refinadas · %3$d mantidas como faladas · seu estilo foi aplicado a cada parte separadamente</string>

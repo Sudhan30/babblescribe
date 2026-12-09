@@ -67,8 +67,14 @@ class PolishNoticesTest {
             assertFalse(shown, shown.contains("BabbleScribe server"))
             assertFalse(shown, shown.contains("original words"))
         }
-        // The keys collapse to six messages for a failed run, plus the one for a failed sample.
-        assertEquals(7, notices.map { userText(c, it) }.toSet().size)
+        // The keys collapse to seven messages for a failed run, plus the one for a failed sample.
+        assertEquals(8, notices.map { userText(c, it) }.toSet().size)
+    }
+
+    @Test fun `the server that has no polishing set up is named My GPU server and does not send the user to Settings alone`() {
+        val shown = userText(c, PolishNotices.UNCONFIGURED)
+        assertTrue(shown, shown.startsWith("My GPU server")); assertNotEquals(userText(c, PolishNotices.SETUP_NEEDED), shown)
+        assertEquals(userText(c, PolishNotices.SETUP_NEEDED), userText(c, PolishNotices.SETTINGS_CHANGED))
     }
 
     @Test @Config(qualifiers = "ja") fun `in Japanese every key is in the phone's language`() {
@@ -79,21 +85,39 @@ class PolishNoticesTest {
         keys.forEach { key -> assertNotEquals(key, userText(c, key)); assertFalse(userText(c, key), userText(c, key).contains("kept")) }
     }
 
-    @Test @Config(qualifiers = "ja") fun `a notice that names its step keeps the name and reads in Japanese`() {
+    @Test @Config(qualifiers = "ja") fun `a notice that names its step uses the phone's own colon and the two built in steps are not named twice`() {
         val shown = userText(c, PolishNotices.named("Groq", PolishNotices.BUSY))
-        assertTrue(shown, shown.startsWith("Groq: ") && shown.any { it.code > 0x2FF })
+        assertTrue(shown, shown.startsWith("Groq：") && shown.any { it.code > 0x2FF })
         // A name with a colon in it still finds its notice.
-        assertTrue(userText(c, PolishNotices.named("Home: NAS", PolishNotices.TIMEOUT)).startsWith("Home: NAS: "))
-        // The two names the run writes for its own steps read in the phone's language.
+        assertTrue(userText(c, PolishNotices.named("Home: NAS", PolishNotices.TIMEOUT)).startsWith("Home: NAS："))
+        // The two names the run writes for its own steps are dropped: the message already says which one it is about.
         listOf("GPU server", "This phone").forEach { name ->
             val line = userText(c, PolishNotices.named(name, PolishNotices.BUSY))
-            assertFalse(line, line.startsWith("$name:")); assertTrue(line, line.any { it.code > 0x2FF })
+            assertEquals(line, userText(c, PolishNotices.BUSY)); assertTrue(line, line.any { it.code > 0x2FF })
         }
+    }
+
+    @Test fun `in English a named step joins its name and notice and a built in step shows the message alone`() {
+        assertEquals("Groq: " + userText(c, PolishNotices.BUSY), userText(c, PolishNotices.named("Groq", PolishNotices.BUSY)))
+        assertEquals(userText(c, PolishNotices.PHONE_BUSY), userText(c, PolishNotices.named("This phone", PolishNotices.PHONE_BUSY)))
     }
 
     @Test @Config(qualifiers = "ja") fun `the tidy line that carries a notice reads in Japanese`() {
         val line = userText(c, "${TidyRun.NOTHING_CHANGED} · ${PolishNotices.CHANGED_TOO_MUCH}")
         assertFalse(line, line.contains("Nothing changed")); assertFalse(line, line.contains("Polishing changed"))
+        assertTrue(line, line.startsWith(c.getString(R.string.tdy_nothing_changed) + " · "))
+    }
+
+    @Test @Config(qualifiers = "ja") fun `the hint a custom style failure adds reads in Japanese and is not shown in English`() {
+        PolishNotices::class.java.declaredFields.map { it.name }.filter { it.startsWith("CUSTOM_") }.forEach { name ->
+            val key = PolishNotices::class.java.getDeclaredField(name).also { it.isAccessible = true }.get(null) as String
+            val line = userText(c, StudioText("a", warning = key, editStyleHint = true).noticeLine())
+            assertEquals(name, userText(c, key), line)
+            assertFalse(line, line.contains("Edit your style")); assertTrue(line, line.any { it.code > 0x2FF })
+        }
+        // A named failure with the hint keeps its name.
+        val named = userText(c, StudioText("a", warning = PolishNotices.named("Groq", PolishNotices.CUSTOM_EMPTY), editStyleHint = true).noticeLine())
+        assertTrue(named, named.startsWith("Groq：") && !named.contains("Edit your style"))
     }
 
     @Test @Config(qualifiers = "ja") fun `the missing step message reads in Japanese`() {

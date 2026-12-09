@@ -1567,6 +1567,9 @@
     <string name="tdy_polish_phone_trouble">Este teléfono no pudo pulir ahora. Puede estar ocupado, caliente, con poca batería o memoria, o con el ahorro de batería activado. Se conservan tus palabras tal como las dijiste.</string>
     <string name="tdy_polish_phone_needs_model">Descarga el modelo de pulido para pulir en este teléfono. Se conservan tus palabras tal como las dijiste.</string>
     <string name="tdy_polish_server_trouble">Mi servidor GPU está ocupado o no respondió. Inténtalo de nuevo en un momento. Se conservan tus palabras tal como las dijiste.</string>
+    <string name="tdy_polish_unconfigured">Mi servidor GPU no tiene el pulido configurado. Configúralo en el servidor o elige otro paso en Ajustes. Se conservan tus palabras tal como las dijiste.</string>
+    <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
+    <string name="tdy_step_notice">%1$s: %2$s</string>
     <string name="tdy_long_custom">Nota larga · tu estilo se aplicó a cada parte por separado</string>
     <string name="tdy_partial_polished">%1$d de %2$d pulidas · %3$d se conservan como se dijeron</string>
     <string name="tdy_partial_polished_split">%1$d de %2$d pulidas · %3$d se conservan como se dijeron · tu estilo se aplicó a cada parte por separado</string>
