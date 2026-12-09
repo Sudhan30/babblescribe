@@ -47,15 +47,15 @@ class NotePolishWarningLocaleTest {
 
     @Test fun `in English the stored key reads as the plain message`() {
         show(PolishNotices.BUSY)
-        val plain = "My GPU server is busy or did not answer. Try again in a moment. Your words are kept as you said them."
-        assertEquals(plain, app.getString(R.string.tdy_polish_server_trouble))
+        val plain = "Polishing did not get an answer in time. Try again in a moment. Your words are kept as you said them."
+        assertEquals(plain, app.getString(R.string.tdy_polish_no_answer))
         compose.waitUntilIdling { onPage(plain) }
         assertTrue(!onPage(PolishNotices.BUSY))
     }
 
     @Test @Config(qualifiers = "ja-w412dp-h892dp-xhdpi") fun `in Japanese the same stored English key reads in Japanese`() {
         show(PolishNotices.BUSY)
-        val ja = app.getString(R.string.tdy_polish_server_trouble)
+        val ja = app.getString(R.string.tdy_polish_no_answer)
         assertTrue(ja, ja.any { it.code > 0x2FF })
         compose.waitUntilIdling { onPage(ja) }
         assertTrue(!onPage(PolishNotices.BUSY))

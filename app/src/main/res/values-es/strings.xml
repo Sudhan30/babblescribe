@@ -1567,6 +1567,8 @@
     <string name="tdy_polish_phone_trouble">Este teléfono no pudo pulir ahora. Puede estar ocupado, caliente, con poca batería o memoria, o con el ahorro de batería activado. Se conservan tus palabras tal como las dijiste.</string>
     <string name="tdy_polish_phone_needs_model">Descarga el modelo de pulido para pulir en este teléfono. Se conservan tus palabras tal como las dijiste.</string>
     <string name="tdy_polish_server_trouble">Mi servidor GPU está ocupado o no respondió. Inténtalo de nuevo en un momento. Se conservan tus palabras tal como las dijiste.</string>
+    <string name="tdy_polish_no_answer">El pulido no obtuvo respuesta a tiempo. Inténtalo de nuevo en un momento. Se conservan tus palabras tal como las dijiste.</string>
+    <string name="tdy_polish_settings_changed">El pulido se detuvo porque cambió su configuración o un paso no estaba disponible. Inténtalo de nuevo. Se conservan tus palabras tal como las dijiste.</string>
     <string name="tdy_polish_unconfigured">Mi servidor GPU no tiene el pulido configurado. Configúralo en el servidor o elige otro paso en Ajustes. Se conservan tus palabras tal como las dijiste.</string>
     <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
     <string name="tdy_step_notice">%1$s: %2$s</string>

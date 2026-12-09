@@ -85,12 +85,13 @@ internal object UserText {
     private fun polishNotices(): Map<String, Int> {
         val setup = R.string.tdy_polish_setup_needed
         val server = R.string.tdy_polish_server_trouble
+        val noAnswer = R.string.tdy_polish_no_answer
         val phone = R.string.tdy_polish_phone_trouble
         val custom = R.string.tdy_polish_custom_trouble
         val tooMuch = R.string.tdy_polish_changed_too_much
         return mapOf(
-            PolishNotices.SETUP_NEEDED to setup, PolishNotices.SETTINGS_CHANGED to setup, PolishNotices.UNCONFIGURED to R.string.tdy_polish_unconfigured,
-            PolishNotices.TIMEOUT to server, PolishNotices.BUSY to server, PolishNotices.UNAVAILABLE to server,
+            PolishNotices.SETUP_NEEDED to setup, PolishNotices.SETTINGS_CHANGED to R.string.tdy_polish_settings_changed, PolishNotices.UNCONFIGURED to R.string.tdy_polish_unconfigured,
+            PolishNotices.TIMEOUT to noAnswer, PolishNotices.BUSY to noAnswer, PolishNotices.UNAVAILABLE to server,
             PolishNotices.PHONE_NEEDS_MODEL to R.string.tdy_polish_phone_needs_model,
             PolishNotices.PHONE_TIMEOUT to phone, PolishNotices.PHONE_BUSY to phone, PolishNotices.PHONE_UNAVAILABLE to phone,
             PolishNotices.PHONE_CUSTOM_UNSUPPORTED to custom, PolishNotices.CUSTOM_UNSUPPORTED to custom,

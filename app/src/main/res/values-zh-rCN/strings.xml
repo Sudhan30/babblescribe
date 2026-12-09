@@ -1567,6 +1567,8 @@
     <string name="tdy_polish_phone_trouble">这部手机刚才无法润色。它可能正忙、过热、电量或内存不足，或已开启省电模式。已按您说的原样保留您的文字。</string>
     <string name="tdy_polish_phone_needs_model">请下载润色模型，以便在这部手机上润色。已按您说的原样保留您的文字。</string>
     <string name="tdy_polish_server_trouble">我的 GPU 服务器正忙或没有响应。请稍后再试。已按您说的原样保留您的文字。</string>
+    <string name="tdy_polish_no_answer">润色未能及时得到响应。请稍后再试。已按您说的原样保留您的文字。</string>
+    <string name="tdy_polish_settings_changed">润色已停止，因为其设置已更改或某个步骤不可用。请重试。已按您说的原样保留您的文字。</string>
     <string name="tdy_polish_unconfigured">我的 GPU 服务器尚未设置润色。请在服务器上设置，或在设置中选择其他步骤。已按您说的原样保留您的文字。</string>
     <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
     <string name="tdy_step_notice">%1$s：%2$s</string>

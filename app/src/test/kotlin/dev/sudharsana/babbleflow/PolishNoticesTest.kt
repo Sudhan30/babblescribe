@@ -67,14 +67,21 @@ class PolishNoticesTest {
             assertFalse(shown, shown.contains("BabbleScribe server"))
             assertFalse(shown, shown.contains("original words"))
         }
-        // The keys collapse to seven messages for a failed run, plus the one for a failed sample.
-        assertEquals(8, notices.map { userText(c, it) }.toSet().size)
+        // The keys collapse to nine messages for a failed run, plus the one for a failed sample.
+        assertEquals(10, notices.map { userText(c, it) }.toSet().size)
     }
 
     @Test fun `the server that has no polishing set up is named My GPU server and does not send the user to Settings alone`() {
         val shown = userText(c, PolishNotices.UNCONFIGURED)
         assertTrue(shown, shown.startsWith("My GPU server")); assertNotEquals(userText(c, PolishNotices.SETUP_NEEDED), shown)
-        assertEquals(userText(c, PolishNotices.SETUP_NEEDED), userText(c, PolishNotices.SETTINGS_CHANGED))
+    }
+
+    @Test fun `a cloud failure and a changed setting never blame the GPU server or send a set up user to Settings`() {
+        listOf(PolishNotices.TIMEOUT, PolishNotices.BUSY).forEach { assertFalse(userText(c, it), userText(c, it).contains("GPU server")) }
+        assertEquals(userText(c, PolishNotices.TIMEOUT), userText(c, PolishNotices.BUSY))
+        assertTrue(userText(c, PolishNotices.UNAVAILABLE).startsWith("My GPU server"))
+        assertNotEquals(userText(c, PolishNotices.SETUP_NEEDED), userText(c, PolishNotices.SETTINGS_CHANGED))
+        assertFalse(userText(c, PolishNotices.SETTINGS_CHANGED).contains("not set up"))
     }
 
     @Test @Config(qualifiers = "ja") fun `in Japanese every key is in the phone's language`() {

@@ -1567,6 +1567,8 @@
     <string name="tdy_polish_phone_trouble">Bu telefon şu anda metni düzenleyemedi. Meşgul, sıcak, pili veya belleği az olabilir ya da pil tasarrufu açık olabilir. Sözleriniz söylediğiniz gibi korundu.</string>
     <string name="tdy_polish_phone_needs_model">Bu telefonda düzenlemek için düzenleme modelini indirin. Sözleriniz söylediğiniz gibi korundu.</string>
     <string name="tdy_polish_server_trouble">GPU sunucum meşgul veya yanıt vermedi. Biraz sonra tekrar deneyin. Sözleriniz söylediğiniz gibi korundu.</string>
+    <string name="tdy_polish_no_answer">Metin düzenleme zamanında yanıt alamadı. Biraz sonra tekrar deneyin. Sözleriniz söylediğiniz gibi korundu.</string>
+    <string name="tdy_polish_settings_changed">Metin düzenleme durdu, çünkü ayarları değişti veya bir adım kullanılamıyordu. Tekrar deneyin. Sözleriniz söylediğiniz gibi korundu.</string>
     <string name="tdy_polish_unconfigured">GPU sunucumda metin düzenleme kurulu değil. Sunucuda kurun veya Ayarlar\'dan başka bir adım seçin. Sözleriniz söylediğiniz gibi korundu.</string>
     <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
     <string name="tdy_step_notice">%1$s: %2$s</string>

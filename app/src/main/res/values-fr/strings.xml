@@ -1570,6 +1570,8 @@
     <string name="tdy_polish_phone_trouble">Ce téléphone n\'a pas pu retoucher à l\'instant. Il est peut-être occupé, chaud, à court de batterie ou de mémoire, ou en économie d\'énergie. Vos mots sont conservés tels que vous les avez dits.</string>
     <string name="tdy_polish_phone_needs_model">Téléchargez le modèle de retouche pour retoucher sur ce téléphone. Vos mots sont conservés tels que vous les avez dits.</string>
     <string name="tdy_polish_server_trouble">Mon serveur GPU est occupé ou n\'a pas répondu. Réessayez dans un instant. Vos mots sont conservés tels que vous les avez dits.</string>
+    <string name="tdy_polish_no_answer">La retouche n\'a pas obtenu de réponse à temps. Réessayez dans un instant. Vos mots sont conservés tels que vous les avez dits.</string>
+    <string name="tdy_polish_settings_changed">La retouche s\'est arrêtée parce que ses réglages ont changé ou qu\'une étape n\'était pas disponible. Réessayez. Vos mots sont conservés tels que vous les avez dits.</string>
     <string name="tdy_polish_unconfigured">Mon serveur GPU n\'a pas la retouche configurée. Configurez-la sur le serveur ou choisissez une autre étape dans Réglages. Vos mots sont conservés tels que vous les avez dits.</string>
     <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
     <string name="tdy_step_notice">%1$s : %2$s</string>
