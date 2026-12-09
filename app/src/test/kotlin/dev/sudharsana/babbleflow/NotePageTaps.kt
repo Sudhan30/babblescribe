@@ -12,12 +12,14 @@ import androidx.compose.ui.test.performScrollTo
  * True once the note page has read where a title suggestion would go: either the line saying why the Suggest title button is off (`title-note`) is on
  * screen, or the button is on (`suggest-title` enabled). Those are the only two answers the read has.
  *
- * Why a tap on Save waits for this. The route is read on an IO thread when the page opens. When the answer is "nothing to ask", a line is inserted
- * between the title and the text, and everything under it (the polish tabs, the text, the Save button) moves down by that line: 73 px at the test's
+ * Why a tap on Save waits for this. The route is read on an IO thread when the page opens. Until it lands the page holds an invisible stand in for the
+ * line (so the usual answer, "nothing to ask", moves nothing), but a stand in is still a guess: when the read finds a route ready the line is not shown
+ * and the page rises by the stand in, and a rarer reason of another length moves it by the difference. Before the stand in existed the line was inserted
+ * between the title and the text and everything under it (the polish tabs, the text, the Save button) moved down by that line: 73 px at the test's
  * 412 dp xhdpi screen (the line is 65 px high, plus 8 px of spacing; Save top 666 px before, 739 px after). A tap works out where Save is, and the touch
- * reaches the screen a moment later with the main looper idled in between. When the line lands in that moment, the touch comes down where Save was and
+ * reaches the screen a moment later with the main looper idled in between. When the page moves in that moment, the touch comes down where Save was and
  * is released where it is not, so Save never sees a click and nothing is saved. The editor and Save are both on and enabled from the first frame, so
- * waiting for them does not wait for this.
+ * waiting for them does not wait for this. See `NoteTitleLineStaysPutTest` for what moves and what does not.
  *
  * Measured with the route read held back (a temporary delay in the read, not committed), on a JVM pinned to two cores under two busy loops: the old
  * Save tap lost 3 of 60 taps, every one of them with Save at 666 px before the tap and 739 px after; with this wait first, 0 of 60.

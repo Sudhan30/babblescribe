@@ -255,6 +255,9 @@ sealed interface TitleButtonRoute {
         const val CLOUD_OFF = "Cloud connections are off while Phone and my server only is on"
         const val PHONE_ONLY = PhoneOnly.TITLE_PAUSED
 
+        /** The read the note page runs off the main thread when it opens. A test swaps it to hold the read; production never does. */
+        @androidx.annotation.VisibleForTesting internal var pageRead: (Context, Boolean) -> TitleButtonRoute = { c, privateTake -> capture(c, privateTake) }
+
         /**
          * Polishing step 1 captured now, else the writing choice, else the paired server. The cloud gate (a Private session or Phone and my server
          * only) skips a hosted route, and the next candidate is tried; when every candidate is blocked or missing the answer says which.

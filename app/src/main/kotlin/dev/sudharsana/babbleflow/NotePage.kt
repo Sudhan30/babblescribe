@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -89,6 +90,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
@@ -194,7 +196,7 @@ import java.util.UUID
     val privateNowForTitle = controller?.state?.value?.let { it.gatesPrivate } ?: false
     // Read again at the tap and just before the send, so a Private session started after the last composition still counts.
     fun privateLiveForTitle() = controller?.state?.value?.let { it.gatesPrivate } ?: privateNowForTitle
-    LaunchedEffect(entry.id, entry.title, privateNowForTitle) { titleRoute = withContext(Dispatchers.IO) { TitleButtonRoute.capture(c, privateNowForTitle) } }
+    LaunchedEffect(entry.id, entry.title, privateNowForTitle) { titleRoute = withContext(Dispatchers.IO) { TitleButtonRoute.pageRead(c, privateNowForTitle) } }
     var pinned by remember(entry.id) { mutableStateOf(entry.pinned) }
     var original by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -460,8 +462,18 @@ import java.util.UUID
                                             )
                                         }
                                     }
-                                    (titleNote.ifBlank { (titleRoute as? TitleButtonRoute.Unavailable)?.reason.orEmpty() }).takeIf { it.isNotBlank() }?.let {
-                                        Text(it, Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    val titleLine = titleNote.ifBlank { (titleRoute as? TitleButtonRoute.Unavailable)?.reason.orEmpty() }
+                                    if (titleLine.isNotBlank()) {
+                                        Text(titleLine, Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    } else if (titleRoute == null) {
+                                        // The route is still being read. Hold the line's room from the first frame (invisible, no tag, nothing for the screen reader)
+                                        // so the text and Save do not drop by the line when it lands. The words are the ones the read gives most often: "paused" when
+                                        // On this phone only is on (a setting, known now), else the one an unset connection gives. A route that turns out ready has no
+                                        // line, so the page rises by this row once; a rarer reason of another length (cloud off) moves it by the difference.
+                                        Text(
+                                            if (PhoneOnly.isOn(c)) TitleButtonRoute.PHONE_ONLY else TitleButtonRoute.NOTHING_CHOSEN, Modifier.alpha(0f).clearAndSetSemantics {},
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                     SendConfirmLine(titleConfirm)
                                 }

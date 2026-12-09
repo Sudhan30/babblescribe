@@ -51,6 +51,7 @@ class NotePagePrivateTakeUiTest {
             { StudioRoute(false, "whisper-large-v3", "Fixture", ServerConfig("https://speech.example", "whisper-large-v3", "auto", true, allowNoKey = true)) }, { true })
         studio = StudioViewModel(controller, true)
         compose.setContent { BabbleFlowTheme(false) { NotePage(app, repo, listOf(note), note.id, {}, {}, controller = studio) } }
+        compose.awaitNotePageSettled()
     }
     @After fun teardown() { pending.complete(StudioText("x")); studio.cancel() }
 
