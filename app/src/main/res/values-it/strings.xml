@@ -821,7 +821,6 @@
     <string name="secret_show">Mostra</string>
     <string name="secret_hide">Nascondi</string>
     <string name="learn_more">Scopri di più</string>
-    <string name="learn_show_less">Mostra meno</string>
     <string name="state_expanded">Espanso</string>
     <string name="state_collapsed">Compresso</string>
     <string name="step_state_done">Fatto</string>
