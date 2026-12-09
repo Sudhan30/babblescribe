@@ -122,6 +122,25 @@ class ReleaseDocs(unittest.TestCase):
         for name in DOCS:
             self.assertIn("`RELEASE_TAG` is required", (ROOT / name).read_text(), name)
 
+    def test_the_play_bundle_command_carries_the_tag(self):
+        """--bundle stops without RELEASE_TAG (build-release.sh), so no doc may show the bare command."""
+        for name in DOCS + ("docs/HANDOFF.md",):
+            for number, line in enumerate((ROOT / name).read_text().splitlines(), start=1):
+                for found in re.finditer(r"(?:make bundle|scripts/build-release\.sh --bundle)", line):
+                    self.assertTrue(line[:found.start()].endswith("RELEASE_TAG=vX.Y.Z "),
+                                    f"{name}:{number} shows the bundle command without RELEASE_TAG: {line.strip()[:120]}")
+
+    def test_docs_name_the_one_override_for_a_released_section_and_say_when_not_to_use_it(self):
+        for name in DOCS:
+            text = (ROOT / name).read_text()
+            self.assertIn("ALLOW_RELEASED_CHANGELOG_EDIT", text, name)
+            self.assertIn("exact name of the previous release tag", text, name)
+        releasing = (ROOT / "docs/RELEASING.md").read_text()
+        self.assertIn("### Correcting a released changelog section", releasing)
+        section = releasing.split("### Correcting a released changelog section", 1)[1].split("\n## ", 1)[0]
+        for phrase in ("Do not use it", "private detail", "what was corrected", "reviewed pull request"):
+            self.assertIn(phrase, section)
+
     def test_releasing_says_the_owner_checks_developer_verification(self):
         text = (ROOT / "docs/RELEASING.md").read_text()
         self.assertRegex(text, r"(?s)owner must check before 2027.{0,120}Android developer verification")

@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent
@@ -464,9 +465,194 @@ class GitChecks(unittest.TestCase):
             self.assertIn("ignored file(s) under app/src", errors[0])
             self.assertIn("jniLibs", errors[0])
 
+    def clone_with_ignored_jnilibs(self, tmp):
+        root = make_clone(tmp)
+        (root / "app/src/main").mkdir(parents=True)
+        (root / "app/src/main/Main.kt").write_text("fun main() {}")
+        (root / ".gitignore").write_text("artifacts/\n__pycache__/\napp/src/main/jniLibs/\n")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "ignore jniLibs")
+        return root
+
+    def leave_both_files(self, root):
+        (root / "app/Leftover.kt").write_text("debug edit")
+        (root / "app/src/main/jniLibs/x").mkdir(parents=True, exist_ok=True)
+        (root / "app/src/main/jniLibs/x/l.so").write_text("a local experiment")
+
+    def test_a_hidden_untracked_files_setting_does_not_hide_a_leftover_or_an_ignored_file(self):
+        """status.showUntrackedFiles=no makes a plain git status list no untracked and no ignored file: the checks must not follow it."""
+        settings = {
+            "the repo config": lambda root: git(root, "config", "status.showUntrackedFiles", "no"),
+            "the environment": lambda root: None,
+        }
+        for where, apply in settings.items():
+            with tempfile.TemporaryDirectory() as tmp:
+                root = self.clone_with_ignored_jnilibs(tmp)
+                apply(root)
+                env = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "status.showUntrackedFiles", "GIT_CONFIG_VALUE_0": "no"} \
+                    if where == "the environment" else {}
+                with mock.patch.dict(os.environ, env):
+                    self.assertEqual(crv.tree_problems(root), [], where)
+                    (root / "app/Leftover.kt").write_text("debug edit")
+                    errors = crv.tree_problems(root)
+                    self.assertEqual(len(errors), 1, (where, errors))
+                    self.assertIn("app/Leftover.kt", errors[0], where)
+                    (root / "app/Leftover.kt").unlink()
+                    (root / "app/src/main/jniLibs/x").mkdir(parents=True, exist_ok=True)
+                    (root / "app/src/main/jniLibs/x/l.so").write_text("a local experiment")
+                    errors = crv.tree_problems(root)
+                    self.assertEqual(len(errors), 1, (where, errors))
+                    self.assertIn("ignored file(s) under app/src", errors[0], where)
+                    self.assertIn("jniLibs", errors[0], where)
+                # The setting really hides both files from a plain git status, so the test above is not vacuous.
+                with mock.patch.dict(os.environ, env):
+                    self.leave_both_files(root)
+                    plain = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--ignored", "--", "app/src"],
+                                           capture_output=True, text=True, env={**os.environ}).stdout
+                self.assertEqual(plain.strip(), "", (where, plain))
+
+    def test_the_release_scripts_refuse_a_hidden_leftover_through_the_environment(self):
+        hide = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "status.showUntrackedFiles", "GIT_CONFIG_VALUE_0": "no"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            (root / "app/Leftover.kt").write_text("debug edit")
+            run = BuildReleaseArguments().run_in
+            github = run(root, RELEASE_TAG="v1.0.0", **hide)
+            bundle = run(root, "--bundle", RELEASE_TAG="v1.0.0", **hide)
+        for result in (github, bundle):
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("untracked change", result.stderr)
+            self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+
+    def test_git_redirect_variables_cannot_point_the_checks_at_another_repository_or_index(self):
+        """With the clone's files unchanged, a GIT_DIR or GIT_INDEX_FILE that names another repository or index would make every file look untracked."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            other = Path(tmp) / "other"
+            other.mkdir()
+            git(other, "init", "-q")
+            for variable, value in (("GIT_DIR", str(other / ".git")), ("GIT_INDEX_FILE", str(Path(tmp) / "empty-index"))):
+                with self.subTest(variable=variable), mock.patch.dict(os.environ, {variable: value}):
+                    self.assertEqual(crv.tree_problems(root), [])
+                    self.assertEqual(crv.git_problems("1.0.0", "v1.0.0", CHANGELOG, root), [])
+            (root / "app/Leftover.kt").write_text("debug edit")
+            with mock.patch.dict(os.environ, {"GIT_DIR": str(other / ".git")}):
+                self.assertIn("app/Leftover.kt", crv.tree_problems(root)[0])
+
+    def test_a_file_marked_assume_unchanged_or_skip_worktree_fails(self):
+        for flag, undo in (("--assume-unchanged", "--no-assume-unchanged"), ("--skip-worktree", "--no-skip-worktree")):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = make_clone(tmp)
+                self.assertEqual(crv.tree_problems(root), [])
+                git(root, "update-index", flag, "app/build.gradle.kts")
+                (root / "app/build.gradle.kts").write_text("// a local edit that git status will not show\n")
+                self.assertEqual(git(root, "status", "--porcelain"), "", flag)
+                errors = crv.tree_problems(root)
+                self.assertEqual(len(errors), 1, (flag, errors))
+                self.assertIn("assume-unchanged or skip-worktree", errors[0])
+                self.assertIn("app/build.gradle.kts", errors[0])
+                git(root, "update-index", undo, "app/build.gradle.kts")
+                self.assertIn("1 uncommitted", crv.tree_problems(root)[0])
+
     def test_tree_problems_outside_a_repository(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIn("cannot read git status", crv.tree_problems(tmp)[0])
+
+
+class ReleasedEdit(unittest.TestCase):
+    """ALLOW_RELEASED_CHANGELOG_EDIT: the one way through the frozen compare."""
+    EDITED = CHANGELOG.replace("* Fixed: old thing.", "* Fixed: old thing, corrected.")
+
+    def problems(self, root, changelog, allow=None, version="1.0.0"):
+        warnings = []
+        return crv.git_problems(version, "v" + version, changelog, root, allow, warnings), warnings
+
+    def test_without_the_override_the_compare_still_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            errors, warnings = self.problems(make_clone(tmp), self.EDITED)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("already released", errors[0])
+            self.assertIn("ALLOW_RELEASED_CHANGELOG_EDIT", errors[0])
+            self.assertEqual(warnings, [])
+        with tempfile.TemporaryDirectory() as tmp:
+            errors, _ = self.problems(make_clone(tmp), self.EDITED, allow="")
+            self.assertIn("already released", errors[0], "an empty value is the same as unset")
+
+    def test_the_right_tag_passes_and_prints_every_changed_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            errors, warnings = self.problems(make_clone(tmp), self.EDITED, allow="v0.9.0")
+        self.assertEqual(errors, [])
+        text = "\n".join(warnings)
+        self.assertIn("- * Fixed: old thing.", text)
+        self.assertIn("+ * Fixed: old thing, corrected.", text)
+        self.assertIn("2 line(s)", text)
+        self.assertIn("must tell readers what was corrected", text)
+
+    def test_a_removed_line_and_a_changed_heading_are_listed_too(self):
+        text = CHANGELOG.replace("## 0.9.0: Before\n\n* Fixed: old thing.\n", "## 0.9.0: Earlier\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            errors, warnings = self.problems(make_clone(tmp), text, allow="v0.9.0")
+        self.assertEqual(errors, [])
+        joined = "\n".join(warnings)
+        for expected in ("- ## 0.9.0: Before", "+ ## 0.9.0: Earlier", "- * Fixed: old thing."):
+            self.assertIn(expected, joined)
+
+    def test_a_wrong_tag_fails_even_when_nothing_changed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp, tags=("v0.9.0", "v0.8.0"))
+            for wrong in ("v0.8.0", "0.9.0", "v0.9.0 ", "v1.0.0", "yes", "1"):
+                for text in (self.EDITED, CHANGELOG):
+                    errors, warnings = self.problems(root, text, allow=wrong)
+                    self.assertEqual(len(errors), 1, (wrong, errors))
+                    self.assertIn("previous release tag is v0.9.0", errors[0])
+                    self.assertEqual(warnings, [])
+
+    def test_the_override_skips_only_the_frozen_compare(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            stray = self.EDITED.replace("## 1.0.0: First", "## Upcoming\n\n* Fixed: next.\n\n## 1.0.0: First")
+            errors, _ = self.problems(root, stray, allow="v0.9.0")
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("'## Upcoming'", errors[0])
+            # A tag that already points elsewhere is still an error.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp, tags=("v0.9.0", "v1.0.0"))
+            errors, _ = self.problems(root, self.EDITED, allow="v0.9.0")
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("not at HEAD", errors[0])
+
+    def test_an_unchanged_released_part_with_the_override_set_only_warns(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            errors, warnings = self.problems(make_clone(tmp), CHANGELOG, allow="v0.9.0")
+        self.assertEqual(errors, [])
+        self.assertIn("no released line changed", "\n".join(warnings))
+
+    def test_a_correction_without_the_override_but_with_a_new_line_still_works(self):
+        """The normal route: a correction is a new line under the new version."""
+        with tempfile.TemporaryDirectory() as tmp:
+            text = CHANGELOG.replace("* Improved: another.", "* Improved: another.\n* Fixed: the 0.9.0 note was wrong.")
+            self.assertEqual(self.problems(make_clone(tmp), text)[0], [])
+
+    def test_main_reads_the_variable_prints_the_warnings_and_exits_by_the_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            gradle, changelog = Path(tmp) / "build.gradle.kts", Path(tmp) / "CHANGELOG.md"
+            gradle.write_text(GRADLE.replace('"1.0"', '"1.0.0"') % 28)
+            changelog.write_text(self.EDITED)
+            args = ["--gradle", str(gradle), "--changelog", str(changelog), "--release", "--no-play-table", "--git-root", str(root),
+                    "--tag", "v1.0.0"]
+            for value, code in ((None, 1), ("v0.8.0", 1), ("v0.9.0", 0)):
+                env = {} if value is None else {"ALLOW_RELEASED_CHANGELOG_EDIT": value}
+                err, out = io.StringIO(), io.StringIO()
+                with mock.patch.dict(os.environ, env), contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+                    if value is None:
+                        os.environ.pop("ALLOW_RELEASED_CHANGELOG_EDIT", None)
+                    self.assertEqual(crv.main(args), code, (value, err.getvalue()))
+                if value == "v0.9.0":
+                    self.assertIn("warning: ", err.getvalue())
+                    self.assertIn("+ * Fixed: old thing, corrected.", err.getvalue())
+                    self.assertIn("edited on purpose", out.getvalue())
+                    self.assertNotIn("unchanged", out.getvalue())
 
 
 class ChangelogSection(unittest.TestCase):
@@ -551,7 +737,7 @@ class BuildReleaseArguments(unittest.TestCase):
     def test_bundle_is_refused_before_the_keystore_when_versioncode_is_not_above_last_upload(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = make_clone(tmp, doc_rows="| 99999 | 9.9.9 | 2099-01-01 | production |")
-            result = self.run_in(root, "--bundle")
+            result = self.run_in(root, "--bundle", RELEASE_TAG="v1.0.0")
         self.assertEqual(result.returncode, 1)
         self.assertIn("not above the last Play upload", result.stderr)
 
@@ -618,7 +804,7 @@ class BuildReleaseArguments(unittest.TestCase):
             root = make_clone(tmp)
             (root / "app/Leftover.kt").write_text("debug edit")
             github = self.run_in(root, RELEASE_TAG="v1.0.0")
-            bundle = self.run_in(root, "--bundle")
+            bundle = self.run_in(root, "--bundle", RELEASE_TAG="v1.0.0")
             play = self.run_in(root, "--play")
         for result in (github, bundle):
             self.assertEqual(result.returncode, 1)
@@ -637,7 +823,7 @@ class BuildReleaseArguments(unittest.TestCase):
             (root / "app/src/main/jniLibs").mkdir(parents=True)
             (root / "app/src/main/jniLibs/libleft.so").write_text("a local experiment")
             github = self.run_in(root, RELEASE_TAG="v1.0.0")
-            bundle = self.run_in(root, "--bundle")
+            bundle = self.run_in(root, "--bundle", RELEASE_TAG="v1.0.0")
         for result in (github, bundle):
             self.assertEqual(result.returncode, 1)
             self.assertIn("ignored file(s) under app/src", result.stderr)
@@ -670,9 +856,53 @@ class BuildReleaseArguments(unittest.TestCase):
     def test_bundle_with_a_clear_version_then_needs_the_keystore(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = make_clone(tmp)
-            result = self.run_in(root, "--bundle")
+            result = self.run_in(root, "--bundle", RELEASE_TAG="v1.0.0")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+        self.assertIn("tree clean", result.stdout)
+
+    def test_bundle_without_a_tag_stops_before_the_keystore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            for extra in ({}, {"RELEASE_TAG": ""}):
+                result = self.run_in(root, "--bundle", **extra)
+                self.assertEqual(result.returncode, 1, extra)
+                self.assertIn("RELEASE_TAG", result.stderr)
+                self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+                self.assertNotIn("tree clean", result.stdout)
+
+    def test_bundle_refuses_a_tag_that_points_elsewhere(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp, tags=("v0.9.0", "v1.0.0"))
+            result = self.run_in(root, "--bundle", RELEASE_TAG="v1.0.0")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not at HEAD", result.stderr)
+        self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+
+    def test_bundle_refuses_a_line_under_a_released_heading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp, changelog=CHANGELOG.replace("* Fixed: old thing.", "* Fixed: old thing.\n* Fixed: merged late."))
+            result = self.run_in(root, "--bundle", RELEASE_TAG="v1.0.0")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("already released", result.stderr)
+        self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+
+    def test_the_override_reaches_the_script_and_a_wrong_value_stops_it_before_the_keystore(self):
+        edited = CHANGELOG.replace("* Fixed: old thing.", "* Fixed: old thing, corrected.")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp, changelog=edited)
+            plain = self.run_in(root, RELEASE_TAG="v1.0.0")
+            wrong = self.run_in(root, RELEASE_TAG="v1.0.0", ALLOW_RELEASED_CHANGELOG_EDIT="v0.8.0")
+            right = self.run_in(root, RELEASE_TAG="v1.0.0", ALLOW_RELEASED_CHANGELOG_EDIT="v0.9.0")
+            bundle = self.run_in(root, "--bundle", RELEASE_TAG="v1.0.0", ALLOW_RELEASED_CHANGELOG_EDIT="v0.9.0")
+        self.assertEqual(plain.returncode, 1)
+        self.assertEqual(wrong.returncode, 1)
+        self.assertIn("previous release tag is v0.9.0", wrong.stderr)
+        for result in (plain, wrong):
+            self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+        for result in (right, bundle):
+            self.assertIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+            self.assertIn("+ * Fixed: old thing, corrected.", result.stderr)
 
 
 if __name__ == "__main__":

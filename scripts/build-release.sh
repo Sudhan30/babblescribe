@@ -8,13 +8,15 @@ set -euo pipefail
 #           Only this path checks the pinned key. --play has no signer check at all. --bundle runs verify-bundle.sh, which
 #           checks that the APK, the universal APK and the .aab agree with each other and the configured key, not the pin.
 #           Before building, scripts/check_release_version.py checks that CHANGELOG.md has a heading for the versionName
-#           and that the tag is v<versionName>. The GitHub APK needs RELEASE_TAG=vX.Y.Z scripts/build-release.sh and stops
-#           when it is empty; with a tag, a line left under "## Unreleased", a changed section of an already released
+#           and that the tag is v<versionName>. The GitHub APK and the Play bundle both need RELEASE_TAG=vX.Y.Z scripts/build-release.sh
+#           and stop when it is empty; with a tag, a line left under "## Unreleased", a changed section of an already released
 #           version, a heading in front of them that is not Unreleased or the new version, or an existing tag that does not
 #           point at HEAD also stops it. Both release paths stop when git status shows an uncommitted or untracked change,
 #           or an ignored file under app/src such as jniLibs (it would be compiled into the signed APK). --bundle runs the same
-#           checks plus the Last Play upload table, and its RELEASE_TAG is optional. The script ends by printing the
-#           commit it built: pass that full SHA to gh release create --target.
+#           checks plus the Last Play upload table, with the same RELEASE_TAG (an existing tag must point at HEAD, so a bundle
+#           is never built from a later commit than the tagged release). The script ends by printing the commit it built:
+#           pass that full SHA to gh release create --target. A legitimate edit of an already released changelog section
+#           needs ALLOW_RELEASED_CHANGELOG_EDIT=<previous release tag>: see docs/RELEASING.md.
 # --play:   the Google Play flavor (HTTPS only, no personal voice), artifacts/BabbleScribe-<version>-play.apk.
 #           Same applicationId and key as oss. Not for GitHub.
 # --bundle: the Play bundle, artifacts/BabbleScribe-<version>-play.aab, signed with the release key. Also builds the play APK,
@@ -31,12 +33,12 @@ esac
 if [ "$#" -gt 1 ]; then echo "usage: $0 [--play | --bundle]" >&2; exit 2; fi
 cd "$(dirname "$0")/.."
 # Before any build: the CHANGELOG heading for this versionName, and the tag (it must be v<versionName>). The GitHub APK
-# requires RELEASE_TAG, so a forgotten version bump cannot build under the old version. The Last Play upload table is
-# checked only for --bundle. --play is a test build and skips all of it.
+# requires RELEASE_TAG, and so does the Play bundle, so a forgotten version bump cannot build under the old version and
+# a bundle cannot come from another commit than the tagged release. The Last Play upload table is checked only for
+# --bundle. --play is a test build and skips all of it.
 if [ "$flavor" = oss ] || [ "$bundle" = 1 ]; then
-  if [ "$bundle" = 0 ]; then : "${RELEASE_TAG:?Set RELEASE_TAG=vX.Y.Z for a release build}"; fi
-  check_args=(--release)
-  if [ -n "${RELEASE_TAG:-}" ]; then check_args+=(--tag "$RELEASE_TAG"); fi
+  : "${RELEASE_TAG:?Set RELEASE_TAG=vX.Y.Z for a release build}"
+  check_args=(--release --tag "$RELEASE_TAG")
   if [ "$bundle" = 0 ]; then check_args+=(--no-play-table); fi
   python3 -I scripts/check_release_version.py "${check_args[@]}" --clean-tree
 fi
