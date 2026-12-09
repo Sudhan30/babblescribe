@@ -106,8 +106,8 @@ class PolishedInTabsScreenTest {
         val title = compose.onNodeWithTag("transcript-title").fetchSemanticsNode().boundsInRoot
         val tabs = compose.onNodeWithTag("polish-tabs").fetchSemanticsNode().boundsInRoot
         val text = compose.onNodeWithTag("transcript-text").fetchSemanticsNode().boundsInRoot
-        val save = compose.onNodeWithText("Save changes").fetchSemanticsNode().boundsInRoot
-        assertTrue("below the title", title.bottom <= tabs.top); assertTrue("above the text", tabs.bottom <= text.top + 1); assertTrue(text.bottom <= save.top)
+        val below = compose.onNodeWithTag("note-meta").fetchSemanticsNode().boundsInRoot
+        assertTrue("below the title", title.bottom <= tabs.top); assertTrue("above the text", tabs.bottom <= text.top + 1); assertTrue(text.bottom <= below.top)
         assertTrue("one compact line", tabs.height <= 56f * 3f)
         val tops = listOf("tab-original", "tab-lang-en", "tab-add").map { compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.top }
         assertEquals("all tabs share one line", 1, tops.toSet().size)
