@@ -8,8 +8,12 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -60,10 +64,18 @@ internal fun parseModels(json:String,role:String,openRouter:Boolean,deepgram:Boo
 /** The id as shown when a row has no name: cleaned like every name, and the raw id only when nothing is left. The id that goes back to the service stays raw. */
 private fun displayId(id:String):String=PolishStepRow.clean(id).ifBlank {id}
 
-/** True when an OpenRouter `expiration_date` names a day strictly before [today]. A missing, null or unreadable date keeps the row. */
+/**
+ * True when an OpenRouter `expiration_date` names a day strictly before [today] (UTC). A plain date is that day. A date with a time and a zone is
+ * converted to UTC first, so "2026-12-08T23:00:00-05:00" is 2026-12-09. A missing, null or unreadable date keeps the row.
+ */
 private fun retired(date:Any?,today:LocalDate):Boolean {
-    val text=(date as? String)?.trim()?.substringBefore('T') ?: return false
-    val day=try {LocalDate.parse(text)} catch(_:Exception) {return false}
+    val text=(date as? String)?.trim() ?: return false
+    val day=try {
+        if('T' in text) {
+            try {OffsetDateTime.parse(text,DateTimeFormatter.ISO_OFFSET_DATE_TIME).withOffsetSameInstant(ZoneOffset.UTC).toLocalDate()}
+            catch(_:DateTimeParseException) {Instant.parse(text).atOffset(ZoneOffset.UTC).toLocalDate()}
+        } else LocalDate.parse(text)
+    } catch(_:Exception) {return false}
     return day.isBefore(today)
 }
 
@@ -125,6 +137,12 @@ internal fun modelListRequest(profile:ProviderProfile,key:String):Request {
     return request.build()
 }
 
+/** Reads the model list answer [text] for [profile]: every per host and per protocol switch is set here from the profile, so one test reaches them all. */
+internal fun parseModelList(profile:ProviderProfile,text:String):ModelList {
+    val deepgram=profile.protocol=="deepgram"
+    return if(isModelListFormat(text,deepgram)) ModelList(parseModels(text,profile.role,profile.isOpenRouter(),deepgram,gemini=profile.protocol==GeminiSpeechEngine.PROTOCOL,geminiText=profile.protocol=="gemini",speechByName=profile.listsSpeechByName())) else ModelList(emptyList(),recognized=false)
+}
+
 internal suspend fun discoverModelList(profile:ProviderProfile,key:String):ModelList = suspendCancellableCoroutine { continuation ->
     val client=OkHttpClient.Builder().privateHttpOnly().followRedirects(false).followSslRedirects(false).callTimeout(20,TimeUnit.SECONDS).build()
     val call=client.newCall(modelListRequest(profile,key))
@@ -140,8 +158,7 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
                 source.request(2_000_001)
                 require(source.buffer.size<=2_000_000) {"Model list is too large"}
                 val text=source.buffer.readUtf8()
-                val deepgram=profile.protocol=="deepgram"
-                if(isModelListFormat(text,deepgram)) ModelList(parseModels(text,profile.role,profile.isOpenRouter(),deepgram,gemini=profile.protocol==GeminiSpeechEngine.PROTOCOL,geminiText=profile.protocol=="gemini",speechByName=profile.listsSpeechByName())) else ModelList(emptyList(),recognized=false)
+                parseModelList(profile,text)
             }}
             if(continuation.isActive)result.fold({continuation.resume(it)},{continuation.resumeWithException(it)})
         }

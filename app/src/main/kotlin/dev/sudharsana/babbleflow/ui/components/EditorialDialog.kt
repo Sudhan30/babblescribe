@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import dev.sudharsana.babbleflow.DiscoveredModel
+import dev.sudharsana.babbleflow.PolishStepRow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -85,6 +86,9 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
     }
 }
 
+/** The second line of a picker row: the id as shown (provider text, so control and text direction characters go), or null when the first line already says it. */
+internal fun modelIdLine(m: DiscoveredModel): String? = PolishStepRow.clean(m.id).takeIf { m.name != it }
+
 /**
  * The body of the searchable model list for providers with hundreds of models. The list is lazy and takes the height the sheet leaves, so it
  * never sits in a fixed height box inside a scrolling column. Put it in a sheet with `scrollBody = false`. Choosing calls [onSelect]; the host closes the list.
@@ -120,8 +124,8 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
                 RadioButton(selected == m.id, null)
                 Column(Modifier.weight(1f).padding(start = Spacing.s12, top = Spacing.s8, bottom = Spacing.s8)) {
                     Text(m.name, style = MaterialTheme.typography.bodyLarge)
-                    val shownId = dev.sudharsana.babbleflow.PolishStepRow.clean(m.id)
-                    if (m.name != shownId) Text(shownId, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val shownId = modelIdLine(m)
+                    if (shownId != null) Text(shownId, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

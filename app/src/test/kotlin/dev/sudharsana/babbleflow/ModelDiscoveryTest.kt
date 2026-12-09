@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import dev.sudharsana.babbleflow.ui.components.modelIdLine
 
 class ModelDiscoveryTest {
     private fun profile(url:String,role:String="speech",protocol:String=if(role=="speech") "transcription" else "chat") =
@@ -120,6 +121,28 @@ class ModelDiscoveryTest {
         assertEquals(setOf("same","future","null","soon","none"),ids)
     }
 
+    private fun hiddenOn(day:LocalDate,expiration:String) =
+        parseModels("""{"data":[{"id":"m","name":"M","expiration_date":"$expiration"}]}""","text",true,today=day).isEmpty()
+
+    @Test fun aDateWithATimeAndAZoneIsComparedOnItsUtcDay() {
+        // 23:00 at -05:00 is 04:00 UTC on the 9th: not before the 9th.
+        assertFalse(hiddenOn(LocalDate.of(2026,12,9),"2026-12-08T23:00:00-05:00"))
+        // 10:00 UTC on the 7th is before the 8th.
+        assertTrue(hiddenOn(LocalDate.of(2026,12,8),"2026-12-07T10:00:00Z"))
+        // 01:00 at +05:00 on the 9th is 20:00 UTC on the 8th: before the 9th, though its written day is not.
+        assertTrue(hiddenOn(LocalDate.of(2026,12,9),"2026-12-09T01:00:00+05:00"))
+    }
+
+    @Test fun aDateWithATimeButNoZoneIsUnreadableAndKeepsTheRow() {
+        assertFalse(hiddenOn(LocalDate.of(2026,12,9),"2026-12-08 10:00"))
+        assertFalse(hiddenOn(LocalDate.of(2026,12,9),"2026-12-01T10:00:00"))
+    }
+
+    @Test fun aPlainDateStaysADayComparison() {
+        assertTrue(hiddenOn(LocalDate.of(2026,12,9),"2026-12-08"))
+        assertFalse(hiddenOn(LocalDate.of(2026,12,8),"2026-12-08"))
+    }
+
     @Test fun otherHostsKeepRowsWhateverTheirExpirationDate() =
         assertEquals(6,parseModels(expiryJson,"text",false,today=today).size)
 
@@ -133,6 +156,15 @@ class ModelDiscoveryTest {
     @Test fun anOpenAiSpeechListKeepsWhisperAndTranscribe() =
         assertEquals(listOf("gpt-4o-transcribe","whisper-1"),parseModels(openAiJson,"speech",false,speechByName=true).map { it.id })
 
+    // The profile decides the switch: this is the call discovery makes with the answer it got.
+    @Test fun theModelListOfANamedSpeechHostKeepsOnlyWhisper() {
+        val groq = profile("https://api.groq.com/openai/v1")
+        assertEquals(listOf("distil-whisper-large-v3-en","whisper-large-v3","whisper-large-v3-turbo"),parseModelList(groq,groqJson).models.map { it.id })
+        assertEquals(listOf("gpt-4o-transcribe","whisper-1"),parseModelList(profile("https://api.openai.com/v1"),openAiJson).models.map { it.id })
+        assertEquals(5,parseModelList(profile("https://llm.example.com/v1"),groqJson).models.size)
+        assertEquals(5,parseModelList(profile("https://api.groq.com/openai/v1",role="text"),groqJson).models.size)
+    }
+
     @Test fun aTextListAndACustomHostKeepEverything() {
         assertEquals(5,parseModels(groqJson,"text",false,speechByName=true).size)
         assertEquals(5,parseModels(groqJson,"speech",false,speechByName=false).size)
@@ -144,6 +176,13 @@ class ModelDiscoveryTest {
     @Test fun theSpeechByNameRuleIsAnExactHostRule() {
         for (host in listOf("api.openai.com","api.groq.com","api.together.ai","api.together.xyz","API.Groq.com.")) assertTrue(host,profile("https://$host/v1").listsSpeechByName())
         for (host in listOf("llm.example.com","api.groq.com.evil.com","groq.com","notapi.openai.com")) assertFalse(host,profile("https://$host/v1").listsSpeechByName())
+    }
+
+    // The picker's second line is the id with the same cleaning as every name; it is left out when the name already says it.
+    @Test fun thePickerSecondLineHasTextDirectionCharactersRemoved() {
+        assertEquals("mx",modelIdLine(DiscoveredModel("m\u202ex","Name")))
+        assertEquals("mx",modelIdLine(DiscoveredModel("m\u0007x","Name")))
+        assertNull(modelIdLine(DiscoveredModel("mx","mx")))
     }
 
     @Test fun geminiStripsPrefixAndUsesDisplayName() {
