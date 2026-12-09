@@ -1,12 +1,16 @@
 package dev.sudharsana.babbleflow
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -72,9 +76,12 @@ internal class AuditApp(
         compose.setContent {
             // The share sheet lives in its own activity, over another app. Here it stands alone, so no screen of this app sits behind it and gets judged as part of it.
             // The Meeting screen after a save needs a finished recording in the studio's state, which a walk cannot make; it stands alone, like the share sheet.
+            // It sits on the page background the app's own Scaffold gives every route, so dark colours are judged on a dark page.
             if (meetingSaved) BabbleFlowTheme(dark) {
-                val done = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.RECORDED, "Meeting saved on this phone · 60 min")
-                MeetingContent(MeetingUi(spaceLine = "About 3 h 40 min of space", finished = done, note = done.message))
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    val done = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.RECORDED, "Meeting saved on this phone · 60 min")
+                    MeetingContent(MeetingUi(spaceLine = "About 3 h 40 min of space", finished = done, note = done.message))
+                }
             }
             else if (!shareSheet) key(route, generation) { BabbleFlowApp(c, route, history) }
             else BabbleFlowTheme(dark) {
@@ -190,7 +197,7 @@ internal class AuditApp(
         else -> emptyList()
     }
 
-    /** Steps of the First Run flow after the chooser, reached by tapping. Each runs on a fresh copy of the screen. */
+    /** Follow-on surfaces reached from a visit: the First Run model step (by tapping) and the saved Meeting screen (stood alone). Each runs on a fresh copy of the screen. */
     private fun steps(visit: Visit): List<Pair<String, () -> Unit>> = when (visit.name) {
         FIRST_RUN -> listOf("first-run-model" to { compose.onNodeWithTag("first-run-card-phone").performScrollTo().performClick(); compose.waitForIdle() })
         Routes.HOME -> listOf(MEETING_SAVED to { compose.runOnIdle { meetingSaved = true }; compose.awaitTag("meeting-open") })
