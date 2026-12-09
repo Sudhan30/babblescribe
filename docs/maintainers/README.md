@@ -2,7 +2,7 @@
 
 Process notes for anyone who works on the code, a maintainer or a coding agent. The rules are in [AGENTS.md](../../AGENTS.md) and the direction of the work is in [ROADMAP.md](../../ROADMAP.md).
 
-The folder `docs/maintainers/local/` is ignored by git. It is where a maintainer keeps notes about their own devices and setup, and nothing in it is published.
+The folder `docs/maintainers/local/` is ignored by git. It is where a maintainer keeps notes about their own devices and setup, and nothing in it is published. Never copy anything from it into a tracked file, a commit message, a pull request or a comment.
 
 ## How the work is tracked
 
@@ -41,6 +41,7 @@ The steps are in [docs/RELEASING.md](../RELEASING.md), with a short list in `AGE
 * Release manifest pin: `scripts/check_play_manifest.py` with `play/manifest-allowlist.json`.
 * Dated reports kept as history: `docs/archive/`.
 * Older design documents and decision records may name files that no longer exist, such as the removed `HANDOFF.md` and phone lab pages. They record the plan as it was when written.
+* Accepted limits that are not bugs to chase are recorded in `docs/adr/0008-google-account-backup.md` (backup flooding by planted key files) and `docs/adr/0010-handoff-phase2.md` (dictionary negation lists, floating mic Undo).
 * The paired GPU server lives in its own repository, with its own `AGENTS.md`.
 
 ## Lessons that cost time
@@ -52,3 +53,5 @@ The steps are in [docs/RELEASING.md](../RELEASING.md), with a short list in `AGE
 * Squash merges break stacked pull requests. Rebase the stacked one onto `origin/main` and drop the base's commits.
 * A phone measurement on a warm phone in use is not a measurement. Plug it in, let it cool, close other apps and record the battery temperature with each run.
 * Kill a process only by its exact process id, never by a name pattern: the pattern can match your own command and other sessions.
+* No globe icon and no competitor names in app text, the listing or the site.
+* Use one worktree per pull request off `origin/main`. Never run a bare `git stash`, which every worktree shares.
