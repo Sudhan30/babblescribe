@@ -61,10 +61,26 @@ class ModelDiscoveryTest {
     @Test fun aCustomServerAnsweringTheGeminiShapeLosesNothing() =
         assertEquals(5,parseModels(geminiTextJson,"text",false).size)
 
-    @Test fun theGeminiTextListIsOnlyFilteredForTheGeminiProtocol() {
+    @Test fun aGeminiConnectionAsksForAFullPage() {
         val gemini = Connection("g","Gemini",ConnectionKind.GEMINI,"https://generativelanguage.googleapis.com/v1beta")
-        assertTrue(gemini.asProfile(Task.POLISH,"discovery").protocol=="gemini")
+        assertEquals("gemini",gemini.asProfile(Task.POLISH,"discovery").protocol)
         assertEquals("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",gemini.asProfile(Task.POLISH,"discovery").modelsUrl())
+    }
+
+    @Test fun aGeminiTextListOfOnlyExcludedNamesKeepsEveryRow() {
+        val json = """{"models":[{"name":"models/my-live-model"},{"name":"models/tts-local"}]}"""
+        assertEquals(listOf("my-live-model","tts-local"),parseModels(json,"text",false,geminiText=true).map { it.id })
+    }
+
+    @Test fun aModelsRowNameIsCleanedLikeEveryOtherName() {
+        val r = parseModels("""{"models":[{"name":"models/a","displayName":"Evil\u202e Name\u0007"},{"name":"models/b\u202e","displayName":""},{"name":"models/c","displayName":"\u202e"}]}""","text",false)
+        assertEquals(listOf("b","c","Evil Name"),r.map { it.name })
+        assertEquals(setOf("a","b\u202e","c"),r.map { it.id }.toSet())
+    }
+
+    @Test fun aDataRowWithNoNameShowsACleanedIdAndKeepsTheRawId() {
+        val r = parseModels("""{"data":[{"id":"m\u202ex"}]}""","text",false).single()
+        assertEquals("mx",r.name); assertEquals("m\u202ex",r.id)
     }
 
     // Anthropic: the limit only on its own host, and its own model names.

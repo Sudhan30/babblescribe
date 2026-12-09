@@ -120,7 +120,8 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
                 RadioButton(selected == m.id, null)
                 Column(Modifier.weight(1f).padding(start = Spacing.s12, top = Spacing.s8, bottom = Spacing.s8)) {
                     Text(m.name, style = MaterialTheme.typography.bodyLarge)
-                    if (m.name != m.id) Text(m.id, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val shownId = dev.sudharsana.babbleflow.PolishStepRow.clean(m.id)
+                    if (m.name != shownId) Text(shownId, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

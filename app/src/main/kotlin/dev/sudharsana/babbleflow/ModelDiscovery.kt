@@ -18,8 +18,8 @@ internal data class DiscoveredModel(val id:String,val name:String)
 
 /**
  * Parses an OpenAI style `data[]` or Gemini `models[]` list; sorted by name, one entry per id.
- * [gemini] is the Gemini speech list (models that can transcribe); [geminiText] is the Gemini polishing list (models that write text). Both are set from the
- * connection's protocol only, so a custom server that answers the same shape loses nothing.
+ * [gemini] is the Gemini speech list (models that can transcribe); [geminiText] is the Gemini polishing list (models that write text, or the whole list when
+ * none does). Both are set from the connection's protocol only, so a custom server that answers the same shape loses nothing.
  * [speechByName] keeps a speech list to ids that say whisper or transcribe, and falls back to the whole list when none does.
  * [today] is the day an OpenRouter row's `expiration_date` is compared with: a row dated strictly before it is hidden. Tests fix it.
  */
@@ -29,9 +29,12 @@ internal fun parseModels(json:String,role:String,openRouter:Boolean,deepgram:Boo
         deepgram && root.has("stt") -> return DeepgramSpeechEngine.parseModels(json)
         root.has("models") -> {
             val array=root.getJSONArray("models")
-            (0 until array.length()).map {array.getJSONObject(it)}.filter {item->(!gemini || GeminiSpeechEngine.speechModel(item)) && (!geminiText || GeminiSpeechEngine.textModel(item))}.map {item->
+            val items=(0 until array.length()).map {array.getJSONObject(it)}.filter {item->!gemini || GeminiSpeechEngine.speechModel(item)}
+            // A text filter that leaves nothing is wrong for a self hosted server whose ids merely contain an excluded word: show its whole list.
+            val kept=items.filter {GeminiSpeechEngine.textModel(it)}
+            (if(geminiText && kept.isNotEmpty()) kept else items).map {item->
                 val id=item.getString("name").removePrefix("models/")
-                DiscoveredModel(id,item.optString("displayName").ifBlank {id})
+                DiscoveredModel(id,PolishStepRow.clean(item.optString("displayName")).ifBlank {displayId(id)})
             }
         }
         root.has("data") -> {
@@ -43,7 +46,7 @@ internal fun parseModels(json:String,role:String,openRouter:Boolean,deepgram:Boo
             }.map {item->
                 val id=item.getString("id")
                 // The name is provider text shown on screen: Anthropic sends display_name, others name. Control and text direction characters go.
-                val name=PolishStepRow.clean(item.optString("name").ifBlank {item.optString("display_name")}).ifBlank {id}
+                val name=PolishStepRow.clean(item.optString("name").ifBlank {item.optString("display_name")}).ifBlank {displayId(id)}
                 DiscoveredModel(id,name)
             }
             val byName=rows.filter {val id=it.id.lowercase(); "whisper" in id || "transcribe" in id}
@@ -53,6 +56,9 @@ internal fun parseModels(json:String,role:String,openRouter:Boolean,deepgram:Boo
     }
     return found.distinctBy {it.id}.sortedBy {it.name.lowercase()}
 }
+
+/** The id as shown when a row has no name: cleaned like every name, and the raw id only when nothing is left. The id that goes back to the service stays raw. */
+private fun displayId(id:String):String=PolishStepRow.clean(id).ifBlank {id}
 
 /** True when an OpenRouter `expiration_date` names a day strictly before [today]. A missing, null or unreadable date keeps the row. */
 private fun retired(date:Any?,today:LocalDate):Boolean {
