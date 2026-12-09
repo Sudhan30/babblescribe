@@ -82,7 +82,7 @@ internal object UserText {
 
     /**
      * The polishing failure keys (see [PolishNotices]) and the message each one reads as. Several keys share one message: the key says what the
-     * code found, the message says what to do. Every message ends "Your words are kept as you said them."
+     * code found, the message says what to do. Every message ends "Your words are kept as they were."
      */
     private fun polishNotices(): Map<String, Int> {
         val setup = R.string.tdy_polish_setup_needed

@@ -47,7 +47,7 @@ class NotePolishWarningLocaleTest {
 
     @Test fun `in English the stored key reads as the plain message`() {
         show(PolishNotices.BUSY)
-        val plain = "Polishing did not get an answer in time. Try again in a moment. Your words are kept as you said them."
+        val plain = "Polishing did not get an answer in time. Try again in a moment. Your words are kept as they were."
         assertEquals(plain, app.getString(R.string.tdy_polish_no_answer))
         compose.waitUntilIdling { onPage(plain) }
         assertTrue(!onPage(PolishNotices.BUSY))

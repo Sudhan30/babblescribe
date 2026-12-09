@@ -19,7 +19,7 @@ import java.lang.reflect.Modifier
 @Config(sdk = [35])
 class PolishNoticesTest {
     private val c get() = RuntimeEnvironment.getApplication()
-    private val ending = "Your words are kept as you said them."
+    private val ending = "Your words are kept as they were."
 
     /** Every stored key: each String constant of [PolishNotices] except the shared ending. */
     private val keys: List<String> = PolishNotices::class.java.declaredFields
