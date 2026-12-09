@@ -1850,12 +1850,12 @@
     <string name="l10n_su_g_back_cancel">Geri dön ve indirmeyi iptal et</string>
     <string name="l10n_su_g_download_recommended">Önerilen modeli indir</string>
     <string name="l10n_su_g_download_named">%1$s indir</string>
-    <string name="l10n_su_g_fail_network">İndirme bitmeden durdu. Bağlantınızı kontrol edip yeniden deneyin. Yarım kalan hiçbir şey saklanmadı.</string>
+    <string name="l10n_su_g_fail_network">İndirme bitmeden durdu. Bağlantınızı kontrol edip İndirmeyi yeniden dene\'ye dokunun, kaldığı yerden sürsün.</string>
     <string name="l10n_su_g_fail_checksum">Dosya bütünlük denetimini geçemedi ve silindi. Güvendiğiniz bir ağda yeniden deneyin.</string>
     <string name="l10n_su_g_fail_storage">Yeterli boş alan yok. Yer açıp yeniden deneyin.</string>
     <string name="l10n_su_g_fail_other">%1$s. Yarım kalan hiçbir şey saklanmadı.</string>
     <string name="l10n_su_g_mic_head">Mikrofona izin verin</string>
-    <string name="l10n_su_g_mic_body">BabbleScribe yalnızca kayıt yaparken dinler. Ses, bu telefonda metne dönüştürülür.</string>
+    <string name="l10n_su_g_mic_body">BabbleScribe yalnızca kayıt yaparken dinler.</string>
     <string name="l10n_su_g_mic_retry">Mikrofon olmadan BabbleScribe sizi duyamaz. Yeniden deneyebilir veya kurulumu bitirip daha sonra izin verebilirsiniz.</string>
     <string name="l10n_su_g_try_again">Tekrar dene</string>
     <string name="l10n_su_g_mic_settings">Android izin kutusunu göstermezse Ayarlar\'ı açın, İzinler\'i, ardından Mikrofon\'u seçip izin verin. İşiniz bitince buraya dönün.</string>

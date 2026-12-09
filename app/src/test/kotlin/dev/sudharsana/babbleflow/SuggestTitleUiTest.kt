@@ -64,6 +64,8 @@ class SuggestTitleUiTest {
         assertEquals("Rent and repairs",stored().title);assertEquals(TranscriptEntry.TITLE_SUGGESTED,stored().titleSource)
         // The title state is set on the main thread after the save returns, so idle the looper until the field shows it.
         compose.waitUntilIdling {runCatching {titleField().assertTextContains("Rent and repairs")}.isSuccess};titleField().assertTextContains("Rent and repairs")
+        // The page counts a title it just wrote as saved, so Save does not flash on for a moment (the list passed in here is fixed, so the page cannot lean on a refreshed note).
+        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
         assertEquals("the saved text and its language went",Triple("cleanup","We need to pay the rent and fix the tap.","en"),sent.single().let {Triple(it.first.profile?.id,it.second,it.third)})
         assertEquals("a button call is its own run",false,sent.single().first.report?.privateTake)
     }
@@ -83,8 +85,10 @@ class SuggestTitleUiTest {
         compose.waitUntilIdling {stored().title=="Rent and repairs"}
         assertNull("the chip makes it typed",stored().titleSource)
         // The store is updated before the screen drops the chip (the page clears it on the main looper afterwards), so wait for the chip to be gone, then assert.
+        // The chip goes in the same step that sets the page's own title, so Save is checked only after that step has run.
         compose.waitUntilIdling {compose.onAllNodesWithTag("title-chip").fetchSemanticsNodes().isEmpty()}
         compose.onAllNodesWithTag("title-chip").assertCountEquals(0)
+        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
     }
     @Test fun `a title typed in the field but not saved also gets only the chip`() {
         connect();show();ready()
@@ -153,7 +157,9 @@ class SuggestTitleUiTest {
         compose.waitForIdle()
         titleField().performTextReplacement("Half typed")
         shown.value=note.copy(title="Suggested title",titleSource=TranscriptEntry.TITLE_SUGGESTED);compose.waitForIdle()
-        titleField().assertTextContains("Half typed")
+        // Typing on shows whether the field was replaced: it joins after what was typed, not after the suggestion.
+        titleField().performTextInput(" more")
+        titleField().assertTextContains("Half typed more")
     }
     @Test fun `an untouched title field shows a suggestion that lands from outside`() {
         connect()
@@ -163,6 +169,7 @@ class SuggestTitleUiTest {
         compose.setContent {NotePage(app, repo, listOf(shown.value), "n", {}, {})}
         compose.waitForIdle()
         shown.value=note.copy(title="Suggested title",titleSource=TranscriptEntry.TITLE_SUGGESTED);compose.waitForIdle()
+        compose.waitUntilIdling {compose.onAllNodes(hasTestTag("transcript-title") and hasText("Suggested title")).fetchSemanticsNodes().isNotEmpty()}
         titleField().assertTextContains("Suggested title")
     }
     @Test fun `the chip keeps text saved after the screen opened`() {
