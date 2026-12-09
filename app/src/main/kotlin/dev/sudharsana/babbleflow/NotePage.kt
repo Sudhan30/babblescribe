@@ -298,7 +298,8 @@ import java.util.UUID
             ownBusy = false
         }
     }
-    // Unsaved edits: the text or the title differs from what is saved (the title is saved trimmed). Save is enabled only then, and Back asks first.
+    // Unsaved edits: the text or the title differs from what is saved (the title is saved trimmed). Save is drawn only then, and Back asks first. The saved text moves to the new text only when a save lands,
+    // so a running save still counts as an unsaved edit: Save stays drawn (reading Saving) until it lands.
     // Read at call time, never captured: a Back right after a keystroke must see that keystroke, before the page recomposes.
     val isDirty = { text != savedText || title.trim() != savedTitle.value.trim() }
     val dirty = isDirty()
@@ -443,7 +444,7 @@ import java.util.UUID
                                                     when {
                                                         result == null -> titleNote = c.getString(R.string.note_title_none)
                                                         typedNow() -> suggestion = result
-                                                        history.applySuggestedTitle(saved.id, result, NoteLabels.hash(saved.text), epoch, overwriteSuggested = true) -> title = result
+                                                        history.applySuggestedTitle(saved.id, result, NoteLabels.hash(saved.text), epoch, overwriteSuggested = true) -> { title = result; savedTitle.value = result }
                                                         typedNow() -> suggestion = result
                                                         else -> titleNote = c.getString(R.string.note_title_changed)
                                                     }
@@ -458,7 +459,7 @@ import java.util.UUID
                                                 {
                                                     scope.launch {
                                                         // Only the title is written, so no stale text from this screen can reach the note.
-                                                        if (history.setTypedTitle(entry.id, s)) { title = s; suggestion = null } else titleNote = c.getString(R.string.note_title_save_failed)
+                                                        if (history.setTypedTitle(entry.id, s)) { title = s; savedTitle.value = s; suggestion = null } else titleNote = c.getString(R.string.note_title_save_failed)
                                                     }
                                                 },
                                                 { Text(stringResource(R.string.note_use_title, s)) }, Modifier.testTag("title-chip"),
@@ -497,19 +498,28 @@ import java.util.UUID
                                         enabled = !busy, placeholder = stringResource(R.string.note_text_hint),
                                     )
                                 }
-                                // Save sits directly under the text and is enabled only while there are unsaved edits.
-                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-                                    PrimaryButton(
-                                        stringResource(if (busy) R.string.note_saving else R.string.note_save),
-                                        { save(false) },
-                                        Modifier.fillMaxWidth().testTag("note-save"), enabled = dirty && text.isNotBlank() && !busy,
-                                    )
+                                // Save sits directly under the text and is drawn only while there are unsaved edits (a running save counts as one). A note nobody has touched
+                                // shows no button. With nothing to show the group is left out whole, so it adds no gap of its own.
+                                if (dirty || message.isNotBlank() || offers.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                                    if (dirty) {
+                                        PrimaryButton(
+                                            stringResource(if (busy) R.string.note_saving else R.string.note_save),
+                                            { save(false) },
+                                            Modifier.fillMaxWidth().testTag("note-save"), enabled = dirty && text.isNotBlank() && !busy,
+                                        )
+                                    } else if (offers.isNotEmpty()) {
+                                        // The save just landed and offers dictionary words, which are tappable. Save keeps its room (drawn invisible, no semantics, no tag,
+                                        // not enabled) so the offer does not rise under a finger that is still on Save. The message line above it is text and may move.
+                                        PrimaryButton(
+                                            stringResource(R.string.note_save), {}, Modifier.fillMaxWidth().alpha(0f).clearAndSetSemantics {}, enabled = false,
+                                        )
+                                    }
                                     if (message.isNotBlank()) {
                                         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     if (offers.isNotEmpty()) CorrectionCard(offers, c.appPrefs(), { offers = emptyList() })
                                 }
-                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                                Column(Modifier.testTag("note-meta"), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                                     Text(
                                         transcriptMeta(localizedContext(), entry, savedWords), style = MaterialTheme.typography.bodySmall.tabular(),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,

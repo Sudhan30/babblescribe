@@ -64,6 +64,8 @@ class SuggestTitleUiTest {
         assertEquals("Rent and repairs",stored().title);assertEquals(TranscriptEntry.TITLE_SUGGESTED,stored().titleSource)
         // The title state is set on the main thread after the save returns, so idle the looper until the field shows it.
         compose.waitUntilIdling {runCatching {titleField().assertTextContains("Rent and repairs")}.isSuccess};titleField().assertTextContains("Rent and repairs")
+        // The page counts a title it just wrote as saved, so Save does not flash on for a moment (the list passed in here is fixed, so the page cannot lean on a refreshed note).
+        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
         assertEquals("the saved text and its language went",Triple("cleanup","We need to pay the rent and fix the tap.","en"),sent.single().let {Triple(it.first.profile?.id,it.second,it.third)})
         assertEquals("a button call is its own run",false,sent.single().first.report?.privateTake)
     }
@@ -82,6 +84,7 @@ class SuggestTitleUiTest {
         compose.onNodeWithTag("title-chip").performClick()
         compose.waitUntilIdling {stored().title=="Rent and repairs"}
         assertNull("the chip makes it typed",stored().titleSource)
+        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
         // The store is updated before the screen drops the chip (the page clears it on the main looper afterwards), so wait for the chip to be gone, then assert.
         compose.waitUntilIdling {compose.onAllNodesWithTag("title-chip").fetchSemanticsNodes().isEmpty()}
         compose.onAllNodesWithTag("title-chip").assertCountEquals(0)
