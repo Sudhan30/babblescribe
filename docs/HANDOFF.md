@@ -42,7 +42,7 @@ All releases are GitHub **pre-releases** (oss flavor), signed with the release k
 * **App signing key is our release key** (`69:F9:A8:5E`), set through PEPK, so GitHub APKs and Play installs update each other.
 * An upload key was generated (`babblescribe-upload.p12`) but is **not registered** with Play: a bundle signed with it was rejected. Until the owner registers it, sign Play bundles with the release key. Code 47 was burned by that rejection.
 * The owner uploads by hand in Play Console. There is no service account, so no agent can upload.
-* `scripts/build-release.sh --bundle` needs `$JAVA_HOME/bin` on `PATH`, otherwise `verify-bundle.sh` exits 127 after the `.aab` is written.
+* `RELEASE_TAG=vX.Y.Z scripts/build-release.sh --bundle` needs `$JAVA_HOME/bin` on `PATH`, otherwise `verify-bundle.sh` exits 127 after the `.aab` is written.
 * "What's new" text: keep it under 500 characters, user facing only.
 
 ---

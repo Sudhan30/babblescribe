@@ -1,8 +1,8 @@
 # Releasing BabbleScribe
 
-This page is for the owner. It covers the two release paths: a GitHub pre-release (oss APK) and a Google Play upload (play bundle). Both are signed with the same release key, so a GitHub APK and a Play install can update each other.
+This page is for the owner. It covers the two release paths: a GitHub release (oss APK) and a Google Play upload (play bundle). Both are signed with the same release key, so a GitHub APK and a Play install can update each other.
 
-Never paste a password into a shell history, a commit, a PR, or a chat. Keep the keystore and its password in Bitwarden and on your own machine only.
+Never paste a password into a shell history, a commit, a PR, or a chat. Keep the keystore and its password in your private secret storage and on your own machine only.
 
 ## The versionCode rule
 
@@ -10,7 +10,7 @@ Never paste a password into a shell history, a commit, a PR, or a chat. Keep the
 
 * Raise it for every release, whether it goes to GitHub, Play, or both.
 * After every Play upload, add a row to the table below in the same PR that bumps the next version.
-* `scripts/build-release.sh --bundle` reads the table and refuses to build when the current `versionCode` is not above the highest row.
+* `RELEASE_TAG=vX.Y.Z scripts/build-release.sh --bundle` reads the table and refuses to build when the current `versionCode` is not above the highest row.
 * An empty table means nothing has been uploaded yet.
 
 ### Last Play upload
@@ -21,7 +21,7 @@ Never paste a password into a shell history, a commit, a PR, or a chat. Keep the
 
 ## Signing inputs
 
-Set these in your shell for the build. Read the password from Bitwarden at a hidden prompt, so it never appears in your history or on screen.
+Set these in your shell for the build. Read the password from your private secret storage at a hidden prompt, so it never appears in your history or on screen.
 
 ```
 export BABBLESCRIBE_KEYSTORE=/path/to/release-keystore.p12
@@ -40,16 +40,30 @@ python3 -I scripts/check_model_pins.py
 
 It prints one line per file and ends with `N files checked, 0 failed`. A failure means a pin and its commit disagree; fix the pin before you release. Run it again whenever a model pin changes.
 
-## GitHub pre-release (oss APK)
+## GitHub release (oss APK)
 
-1. Raise `versionCode` and `versionName`, merge the PR, and update your local `main`.
-2. Run `make release` (or `scripts/build-release.sh`).
-3. This writes `artifacts/BabbleScribe-<version>.apk` and `artifacts/BabbleScribe-<version>-SHA256SUMS`.
-4. Create the pre-release on GitHub and attach the APK and the checksum file. Keep it a pre-release until the device checks pass.
-5. Download both files back from GitHub into an empty folder.
-6. Run `sha256sum -c BabbleScribe-<version>-SHA256SUMS` there. It must print `OK`.
-7. Run `apksigner verify --print-certs` on the downloaded APK. The certificate SHA-256 must start with `69:F9:A8:5E` and match the one in Bitwarden.
-8. Do not commit anything from `artifacts/`.
+A GitHub release is a full release, not a pre-release: do not pass `--prerelease`. The README and the website link to the Latest release, so the new APK reaches users the moment you publish. That is why you create the release as a draft first, check the files you uploaded, and publish only when every check passes. A maintainer of the repository can download the assets of a draft.
+
+1. Raise `versionCode` and `versionName`. In `CHANGELOG.md`, rename `## Unreleased` to `## <version>: <short title>`, so no line stays under Unreleased. Merge the PR and update your local `main`.
+2. Run `RELEASE_TAG=vX.Y.Z make release` (or `RELEASE_TAG=vX.Y.Z scripts/build-release.sh`). `RELEASE_TAG` is required: without it the script stops before it builds. Before it builds, `scripts/check_release_version.py` checks that the tag equals `v<versionName>`, that `CHANGELOG.md` has a heading for that version with text under it, and that no line is left under `## Unreleased` (in any spelling of that heading). It also compares the released part of `CHANGELOG.md`, every line from the first released heading to the end, with the file at the previous release tag, which `git fetch --tags` must have brought into your clone. Released sections are frozen: a line merged under a version that is already out, a heading placed between released sections, or any other change there stops the build, and so does a `##` heading in front of them that is not `## Unreleased` or the new version. Put a correction as a line under the new version. If the check fires because a line was merged under a released heading by mistake, move the line out of the released section and release again. If a released section must change on purpose, see "Correcting a released changelog section" below. The script also stops when the tag already exists and does not point at `HEAD`, when `git status` shows an uncommitted or untracked change, when an untracked file exists that the repository's own `.gitignore` files do not ignore (so a line in your `.git/info/exclude` or in your global excludes file hides nothing: remove the file, or the line), when an ignored file sits in a place the build packs (`app/src`, for example `app/src/main/jniLibs/`, and `licenses/`, `LICENSE` and `NOTICE`, which are copied into the APK assets), and when a file is marked `assume-unchanged` or `skip-worktree` (git status cannot show edits to it), because any of these would be compiled into the signed APK while the tag shows a commit without it. These git checks read the tree with their own settings: your git configuration (for example `status.showUntrackedFiles=no` or a global excludes file) and variables such as `GIT_DIR` do not change what they see. The script also deletes `app/build/generated/legalAssets` before it builds, because Gradle never cleans that assets folder and git ignores it. A wrong tag, a missing heading, a leftover line, a changed released section or a dirty tree stops the build.
+3. This writes `artifacts/BabbleScribe-<version>.apk` and `artifacts/BabbleScribe-<version>-SHA256SUMS`. Before it writes the checksum file, `scripts/check_apk_signer.py` refuses an APK whose certificate SHA-256 is not the full value under Fingerprints below, and deletes that APK. The script ends with `Built commit: <full sha>` (`git rev-parse HEAD` in the same tree shows the same). Copy that full SHA for step 5.
+4. Write the release notes into a file outside `artifacts/`. `python3 -I scripts/changelog_section.py X.Y.Z > <notes-file>` prints the changelog section for the version. Add a numbered on-phone checklist to it.
+5. Create a draft release on the public repository, naming it each time, and attach the APK and the checksum file. `--target` pins the tag to the commit you built, so a PR that merges meanwhile cannot move it: `gh release create vX.Y.Z --repo Sudhan30/babblescribe --draft --target <full commit sha> --notes-file <notes-file> artifacts/BabbleScribe-X.Y.Z.apk artifacts/BabbleScribe-X.Y.Z-SHA256SUMS`.
+6. Download both files back from the draft into a new empty folder: `gh release download vX.Y.Z --repo Sudhan30/babblescribe --dir <new empty folder>`.
+7. Run `sha256sum -c BabbleScribe-<version>-SHA256SUMS` there. It must print `OK`.
+8. Run `apksigner verify --print-certs` on the downloaded APK. The certificate SHA-256 must equal the full value under Fingerprints below and match the one in your private secret storage. Do not compare only the first few bytes.
+9. Install the downloaded APK on a phone and walk through the on-phone checklist from the notes.
+10. Only when steps 7 to 9 pass, publish the draft: `gh release edit vX.Y.Z --repo Sudhan30/babblescribe --draft=false`. If a check fails, delete the draft with `gh release delete vX.Y.Z --repo Sudhan30/babblescribe` so no user ever sees the bad build.
+11. Do not commit anything from `artifacts/`.
+
+### Correcting a released changelog section
+
+Use this only to remove or fix text that is already in a released section and must not stay there: a private detail (a path, a host name or an address, which this repository forbids in any file) or a claim that is false. Do not use it to add a line, to move a line that landed under a released heading by mistake (move it instead), to reword for style, or to make a failing release go through. A new correction line under the new version never needs it.
+
+1. Make the edit in a reviewed pull request, and add a line under the new version that tells readers what was corrected (the script cannot check that, so the reviewer does).
+2. Build with `ALLOW_RELEASED_CHANGELOG_EDIT=<previous release tag>` set, for example `ALLOW_RELEASED_CHANGELOG_EDIT=v0.33.3 RELEASE_TAG=v0.34.0 make release`. The value must be the exact name of the previous release tag, the highest `vX.Y.Z` tag below the new version, which the failing check prints. A different value fails the check.
+3. With the right value, only the frozen compare is skipped. The script prints where every changed line is as a warning: `-` with the old line number and the section for a removed line, `+` with the new line number, the section and the new text for an added one. It never prints the text that was removed, because that text is what you are taking out (the same holds for the error of the plain compare, which names the section and the line number only). Read the removed text with `git diff <previous release tag> -- CHANGELOG.md` in your own terminal when you need it. The warning repeats that the new version's section must tell readers what was corrected, and after `Built commit:` the script prints `released changelog edited under ALLOW_RELEASED_CHANGELOG_EDIT=<tag>` as a last reminder. The tag, heading, leftover line, stray heading and tree checks still run.
+4. The variable matters for one release only. It names the previous tag, and from the next release on the previous tag holds the corrected file, so the compare passes with no variable set. Set it again for the Play bundle of the same version, which runs the same checks.
 
 ## Google Play (play bundle)
 
@@ -67,22 +81,22 @@ This choice is final once a bundle reaches any track (ADR 0007, section 7).
      -alias upload -keyalg RSA -keysize 3072 -validity 10000
    ```
 
-   Pick a long random password from Bitwarden. Then export the certificate and register it in Play Console:
+   Pick a long random password and keep it in your private secret storage. Then export the certificate and register it in Play Console:
 
    ```
    keytool -export -rfc -keystore babblescribe-upload.p12 -alias upload -file upload_certificate.pem
    ```
 
 3. **Back it up.** The PEPK output is encrypted to Google, so it is not a backup. Back up the original `.p12` files instead:
-   * Release key: attach the original release `.p12` to its Bitwarden item and keep its password in the same item.
-   * Upload key: attach `babblescribe-upload.p12` to an item named "BabbleScribe Play upload key" and keep its password in that item.
+   * Release key: attach the original release `.p12` to an item in your private secret storage and keep its password in the same item.
+   * Upload key: attach `babblescribe-upload.p12` to an item named "BabbleScribe Play upload key" in your private secret storage and keep its password in that item.
    * Test each backup: download the attachment to an empty folder and run `keytool -list -keystore <file>.p12`. It asks for the password at a prompt. Never put the password on the command line. Then delete the downloaded copy.
    * Do this before you upload anything.
 
 ### Each Play release
 
 1. Raise `versionCode` above the last row in the table above.
-2. Run `make bundle` (or `scripts/build-release.sh --bundle`). It builds the play APK and bundle, then verifies the bundle:
+2. Run `RELEASE_TAG=vX.Y.Z make bundle` (or `RELEASE_TAG=vX.Y.Z scripts/build-release.sh --bundle`), with the same tag as the GitHub release of that version, after that release is published, so the tag exists in your clone (`git fetch --tags`). `RELEASE_TAG` is required here too: without it the script stops before it builds. The bundle runs the same checks as the GitHub APK before it builds (the tag, the changelog heading, no line under `## Unreleased`, the frozen released part, a clean tree), plus the Last Play upload table, and it also needs the tag to exist and point at `HEAD`, so a bundle is never built from another commit than the tagged release. For a release that goes to Play only, create the tag on the commit you will build first (`git tag vX.Y.Z HEAD`). It builds the play APK and bundle, then verifies the bundle:
    * the `.aab` itself carries a valid signature (`jarsigner -verify`) from the same certificate as the play APK
    * the bundle manifest, and the resources of a universal APK built from it, pass `scripts/check_play_manifest.py --flavor play`
    * a universal APK built from the bundle has the same signing certificate digest as the play APK (bundletool signs that APK with your key, so it only proves the bundle contents build to the right app)
@@ -156,8 +170,12 @@ All code for G0 to G10 is merged. GoogleBackupAvailability keeps ordinary releas
 * **Release key** (app signing key for GitHub and Play installs; upload key not needed, Play re-signs with this one):
   * SHA-1 `38:4C:B7:96:F9:10:62:30:9A:F8:76:4C:6D:2A:CF:4B:45:1A:C5:FF`
   * SHA-256 `69:F9:A8:5E:00:77:E0:08:B0:C8:FE:42:0F:BB:F6:50:CB:7C:3F:28:9F:C1:D3:58:4B:A0:D6:A9:EE:EB:AF:05`
-  * Read from the signed 0.20.0 release APK with `apksigner verify --print-certs`, because the keystore itself is only on the owner's machine. To read it from the keystore: `keytool -list -v -keystore "$BABBLESCRIBE_KEYSTORE" -storepass:env BABBLESCRIBE_KEYSTORE_PASSWORD` (the password stays in the environment, never on the command line). The SHA-256 matches the `69:F9:A8:5E` prefix recorded above.
+  * Read from the signed 0.20.0 release APK with `apksigner verify --print-certs`, because the keystore itself is only on the owner's machine. To read it from the keystore: `keytool -list -v -keystore "$BABBLESCRIBE_KEYSTORE" -storepass:env BABBLESCRIBE_KEYSTORE_PASSWORD` (the password stays in the environment, never on the command line). The SHA-256 is the value pinned in `scripts/build_site.py` as `APP_CERT_SHA256`, which `scripts/check_apk_signer.py` compares in full.
 * **Debug keystore** (`~/.android/debug.keystore`, alias `androiddebugkey`; the same file on any machine that has not replaced it):
   * SHA-1 `B4:95:F9:FF:64:26:50:45:DF:03:E8:47:62:8C:45:97:7D:F9:D5:44`
   * SHA-256 `14:FD:85:CC:36:37:70:5E:A1:D1:C4:63:B1:3B:29:E7:06:A4:4D:E9:A7:F4:48:E0:2C:0C:52:CB:70:22:94:A8`
   * Another computer has its own debug keystore. Run `keytool -list -v -keystore ~/.android/debug.keystore -storepass:env KSP` with `KSP` set in the environment, and register that SHA-1 as well.
+
+### Android developer verification
+
+The owner must check before 2027 whether the package `dev.sudharsana.babblescribe` is registered for Android developer verification with the release key above. This page records no status because none has been confirmed.
