@@ -263,11 +263,13 @@ tasks.register("printFlavorClasspaths") {
     }
 }
 
-// The LiteRT LM AAR's native libraries, read from the resolved AAR itself. Release builds ship them (on phone polishing is wired); the abiFilters
-// above keep only arm64-v8a. scripts/check_litertlm_packaging.py checks the APKs against this list: present for arm64-v8a, no other ABI.
+// The resolved LiteRT LM AAR file (null when it is not on the classpath); ThirdPartyNoticeTest reads its notice file.
 fun litertlmAarFile(): File? =
     configurations.getByName("ossReleaseRuntimeClasspath").resolvedConfiguration.resolvedArtifacts
         .firstOrNull { it.moduleVersion.id.group == "com.google.ai.edge.litertlm" && it.extension == "aar" }?.file
+
+// The LiteRT LM AAR's native libraries, read from the resolved AAR itself. Release builds ship them (on phone polishing is wired); the abiFilters
+// above keep only arm64-v8a. scripts/check_litertlm_packaging.py checks the APKs against this list: present for arm64-v8a, no other ABI.
 fun litertlmNativeLibNames(): List<String> =
     configurations.getByName("ossReleaseRuntimeClasspath").resolvedConfiguration.resolvedArtifacts
         .filter { it.moduleVersion.id.group == "com.google.ai.edge.litertlm" && it.extension == "aar" }
