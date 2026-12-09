@@ -8,37 +8,57 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 internal data class DiscoveredModel(val id:String,val name:String)
 
-/** Parses an OpenAI style `data[]` or Gemini `models[]` list; sorted by name, one entry per id. */
-internal fun parseModels(json:String,role:String,openRouter:Boolean,deepgram:Boolean=false,gemini:Boolean=false):List<DiscoveredModel> {
+/**
+ * Parses an OpenAI style `data[]` or Gemini `models[]` list; sorted by name, one entry per id.
+ * [gemini] is the Gemini speech list (models that can transcribe); [geminiText] is the Gemini polishing list (models that write text). Both are set from the
+ * connection's protocol only, so a custom server that answers the same shape loses nothing.
+ * [speechByName] keeps a speech list to ids that say whisper or transcribe, and falls back to the whole list when none does.
+ * [today] is the day an OpenRouter row's `expiration_date` is compared with: a row dated strictly before it is hidden. Tests fix it.
+ */
+internal fun parseModels(json:String,role:String,openRouter:Boolean,deepgram:Boolean=false,gemini:Boolean=false,geminiText:Boolean=false,speechByName:Boolean=false,today:LocalDate=LocalDate.now(ZoneOffset.UTC)):List<DiscoveredModel> {
     val root=JsonGuard.objectValue(json)
     val found=when {
         deepgram && root.has("stt") -> return DeepgramSpeechEngine.parseModels(json)
         root.has("models") -> {
             val array=root.getJSONArray("models")
-            (0 until array.length()).map {array.getJSONObject(it)}.filter {item->!gemini || GeminiSpeechEngine.speechModel(item)}.map {item->
+            (0 until array.length()).map {array.getJSONObject(it)}.filter {item->(!gemini || GeminiSpeechEngine.speechModel(item)) && (!geminiText || GeminiSpeechEngine.textModel(item))}.map {item->
                 val id=item.getString("name").removePrefix("models/")
                 DiscoveredModel(id,item.optString("displayName").ifBlank {id})
             }
         }
         root.has("data") -> {
             val data=root.getJSONArray("data")
-            (0 until data.length()).map {data.getJSONObject(it)}.filter {item->
+            val rows=(0 until data.length()).map {data.getJSONObject(it)}.filter {item->
                 val modalities=item.optJSONObject("architecture")?.optJSONArray("output_modalities")
-                !(openRouter && role=="speech" && modalities!=null && (0 until modalities.length()).none {modalities.optString(it)=="transcription"})
+                !(openRouter && role=="speech" && modalities!=null && (0 until modalities.length()).none {modalities.optString(it)=="transcription"}) &&
+                    !(openRouter && retired(item.opt("expiration_date"),today))
             }.map {item->
                 val id=item.getString("id")
-                DiscoveredModel(id,item.optString("name").ifBlank {id})
+                // The name is provider text shown on screen: Anthropic sends display_name, others name. Control and text direction characters go.
+                val name=PolishStepRow.clean(item.optString("name").ifBlank {item.optString("display_name")}).ifBlank {id}
+                DiscoveredModel(id,name)
             }
+            val byName=rows.filter {val id=it.id.lowercase(); "whisper" in id || "transcribe" in id}
+            if(role=="speech" && speechByName && byName.isNotEmpty()) byName else rows
         }
         else -> emptyList()
     }
     return found.distinctBy {it.id}.sortedBy {it.name.lowercase()}
+}
+
+/** True when an OpenRouter `expiration_date` names a day strictly before [today]. A missing, null or unreadable date keeps the row. */
+private fun retired(date:Any?,today:LocalDate):Boolean {
+    val text=(date as? String)?.trim()?.substringBefore('T') ?: return false
+    val day=try {LocalDate.parse(text)} catch(_:Exception) {return false}
+    return day.isBefore(today)
 }
 
 /** True when [json] is an object with a `data[]` or `models[]` list: the two shapes [parseModels] understands. */
@@ -56,6 +76,11 @@ internal data class ModelList(val models:List<DiscoveredModel>,val recognized:Bo
  * host: only one final dot goes, nothing else is trimmed. Null stays null.
  */
 internal fun normalizedHost(host:String?):String? = host?.lowercase()?.removeSuffix(".")
+
+/** The hosts whose speech list mixes chat, voice and image models with the ones that transcribe, so only ids that say whisper or transcribe are offered. */
+private val SPEECH_BY_NAME_HOSTS=setOf("api.openai.com","api.groq.com","api.together.ai","api.together.xyz")
+
+internal fun ProviderProfile.listsSpeechByName()=normalizedHost(baseUrl.trim().toHttpUrlOrNull()?.host) in SPEECH_BY_NAME_HOSTS
 
 internal fun ProviderProfile.isOpenRouter()=normalizedHost(baseUrl.trim().toHttpUrlOrNull()?.host)=="openrouter.ai"
 
@@ -110,7 +135,7 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
                 require(source.buffer.size<=2_000_000) {"Model list is too large"}
                 val text=source.buffer.readUtf8()
                 val deepgram=profile.protocol=="deepgram"
-                if(isModelListFormat(text,deepgram)) ModelList(parseModels(text,profile.role,profile.isOpenRouter(),deepgram,gemini=profile.protocol==GeminiSpeechEngine.PROTOCOL)) else ModelList(emptyList(),recognized=false)
+                if(isModelListFormat(text,deepgram)) ModelList(parseModels(text,profile.role,profile.isOpenRouter(),deepgram,gemini=profile.protocol==GeminiSpeechEngine.PROTOCOL,geminiText=profile.protocol=="gemini",speechByName=profile.listsSpeechByName())) else ModelList(emptyList(),recognized=false)
             }}
             if(continuation.isActive)result.fold({continuation.resume(it)},{continuation.resumeWithException(it)})
         }
