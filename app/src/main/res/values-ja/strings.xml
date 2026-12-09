@@ -1512,7 +1512,6 @@
     <string name="notes_filter_show_all">すべてのノートを表示</string>
     <string name="history_error_safe">%1$s 保存したファイルは無事です。スマートフォンのストレージを確認して、BabbleScribe を開き直してください。</string>
     <string name="history_empty_body">考えを録音するか、フローティングマイクを使ってください。メモはここに表示されます。</string>
-    <string name="history_empty_action">録音する</string>
     <string name="versions_done">完了</string>
     <string name="versions_in_use">使用中</string>
     <string name="versions_no_recognition">認識テキストは保存されていません。</string>

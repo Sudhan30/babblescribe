@@ -1512,7 +1512,6 @@
     <string name="notes_filter_show_all">显示所有笔记</string>
     <string name="history_error_safe">%1$s 已保存的文件是安全的。请检查手机存储空间，然后重新打开 BabbleScribe。</string>
     <string name="history_empty_body">录一段想法，或使用悬浮麦克风。您的笔记会显示在这里。</string>
-    <string name="history_empty_action">开始录音</string>
     <string name="versions_done">完成</string>
     <string name="versions_in_use">使用中</string>
     <string name="versions_no_recognition">未保留识别文本。</string>
