@@ -1881,11 +1881,9 @@
     <string name="l10n_su_p_style">风格</string>
     <string name="l10n_su_p_recommended_paren">（推荐）</string>
     <string name="l10n_su_p_style_off">关闭</string>
-    <string name="l10n_su_p_style_light">轻度</string>
     <string name="l10n_su_p_style_light_d">口头语、标点、大小写</string>
-    <string name="l10n_su_p_style_polished">精修</string>
     <string name="l10n_su_p_style_polished_d">还会修正语法并使句子更流畅</string>
-    <string name="l10n_su_p_phone_light">在本机上，%1$s 按“轻度”进行润色。</string>
+    <string name="l10n_su_p_phone_light">在本机上，%1$s 使用“轻度润色”。</string>
     <string name="l10n_su_p_polish_phone">在本机上润色</string>
     <string name="l10n_su_p_writing_tools">写作工具</string>
     <string name="l10n_su_p_keep_going">你可以继续操作，下载会在后台进行。</string>
@@ -2278,10 +2276,6 @@
     <string name="l10n_fin_c_speed_balanced">均衡</string>
     <string name="l10n_fin_c_speed_slow">较慢</string>
     <string name="l10n_fin_c_speed_slowest">最慢</string>
-    <string name="l10n_fin_c_pstyle_fillers">仅口头禅</string>
-    <string name="l10n_fin_c_pstyle_light">轻度</string>
-    <string name="l10n_fin_c_pstyle_polished">精修</string>
-    <string name="l10n_fin_c_pstyle_custom">自定义</string>
     <string name="l10n_fin_c_style_fillers">仅删除口头禅</string>
     <string name="l10n_fin_c_style_light">轻度润色</string>
     <string name="l10n_fin_c_style_custom">自定义</string>

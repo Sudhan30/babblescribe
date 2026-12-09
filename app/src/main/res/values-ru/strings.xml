@@ -1881,11 +1881,9 @@
     <string name="l10n_su_p_style">Стиль</string>
     <string name="l10n_su_p_recommended_paren">\u0020(рекомендуется)</string>
     <string name="l10n_su_p_style_off">Выкл.</string>
-    <string name="l10n_su_p_style_light">Лёгкий</string>
     <string name="l10n_su_p_style_light_d">слова-паразиты, пунктуация, заглавные буквы</string>
-    <string name="l10n_su_p_style_polished">Отточенный</string>
     <string name="l10n_su_p_style_polished_d">также исправляет грамматику и сглаживает предложения</string>
-    <string name="l10n_su_p_phone_light">На этом телефоне %1$s правит в режиме «Лёгкий».</string>
+    <string name="l10n_su_p_phone_light">На этом телефоне %1$s использует стиль «Лёгкая обработка».</string>
     <string name="l10n_su_p_polish_phone">Правка на этом телефоне</string>
     <string name="l10n_su_p_writing_tools">Инструменты письма</string>
     <string name="l10n_su_p_keep_going">Можно продолжать. Загрузка идёт в фоне.</string>
@@ -2278,10 +2276,6 @@
     <string name="l10n_fin_c_speed_balanced">Сбалансированная</string>
     <string name="l10n_fin_c_speed_slow">Медленная</string>
     <string name="l10n_fin_c_speed_slowest">Самая медленная</string>
-    <string name="l10n_fin_c_pstyle_fillers">Только слова-паразиты</string>
-    <string name="l10n_fin_c_pstyle_light">Лёгкая</string>
-    <string name="l10n_fin_c_pstyle_polished">Отшлифованная</string>
-    <string name="l10n_fin_c_pstyle_custom">Своя</string>
     <string name="l10n_fin_c_style_fillers">Убрать только слова-паразиты</string>
     <string name="l10n_fin_c_style_light">Лёгкая обработка</string>
     <string name="l10n_fin_c_style_custom">Своя</string>
