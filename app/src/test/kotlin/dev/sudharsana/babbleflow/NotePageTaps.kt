@@ -18,8 +18,8 @@ import androidx.compose.ui.test.performScrollTo
  * between the title and the text and everything under it (the polish tabs, the text, the Save button) moved down by that line: 73 px at the test's
  * 412 dp xhdpi screen (the line is 65 px high, plus 8 px of spacing; Save top 666 px before, 739 px after). A tap works out where Save is, and the touch
  * reaches the screen a moment later with the main looper idled in between. When the page moves in that moment, the touch comes down where Save was and
- * is released where it is not, so Save never sees a click and nothing is saved. The editor and Save are both on and enabled from the first frame, so
- * waiting for them does not wait for this. See `NoteTitleLineStaysPutTest` for what moves and what does not.
+ * is released where it is not, so Save never sees a click and nothing is saved. The editor is on from the first frame and Save appears with the first edit, so
+ * waiting for them does not wait for this (a test types first, then taps). See `NoteTitleLineStaysPutTest` for what moves and what does not.
  *
  * Measured with the route read held back (a temporary delay in the read, not committed), on a JVM pinned to two cores under two busy loops: the old
  * Save tap lost 3 of 60 taps, every one of them with Save at 666 px before the tap and 739 px after; with this wait first, 0 of 60.
