@@ -141,7 +141,7 @@ class DictationBreakdownLocaleTest {
         for (want in listOf(
             "Modelo: m1", "Resultado: OpenRouter: ocupado, ElevenLabs tomó el relevo", "Resultado: Listo",
             "Resultado: Deepgram: clave rechazada, ningún otro paso pudo tomar el relevo, puede que se haya cobrado",
-            "Resultado: Omitido, no hay un modelo listo, revisa Modelos", "Resultado: Omitido, El modelo no cubre este idioma",
+            "Resultado: Omitido, no hay un modelo listo, revisa Modelos", "Resultado: Omitido, el modelo no cubre este idioma",
             "Resultado: Sarvam: No hay modelo de voz para este idioma, ningún otro paso pudo tomar el relevo", "Resultado: Esperó, tu servidor estaba ocupado",
             "Resultado: Se pulieron 2 secciones", "Resultado: Omitido, en pausa tras haber estado ocupado", "Resultado: Omitido, excluido durante el resto de esta ejecución tras un problema",
             "Tiempo empleado: sin registrar", "2 llamadas", "1 llamada", "Tokens: 20 de entrada, 40 de salida", "Créditos: aprox. 240", "Falló, clave rechazada", "Cancelado", "Rechazado",

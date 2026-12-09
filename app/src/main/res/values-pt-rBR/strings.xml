@@ -2040,7 +2040,6 @@
     <string name="l10n_st_bd_trouble_took_over">%1$s: %2$s, %3$s assumiu</string>
     <string name="l10n_st_bd_trouble_alone">%1$s: %2$s, nenhuma outra etapa pôde assumir</string>
     <string name="l10n_st_bd_skip_setup_phone">nenhum modelo pronto, confira Modelos</string>
-    <string name="l10n_st_bd_skip_model_language">O modelo não cobre este idioma</string>
     <string name="l10n_st_bd_fail_no_language_model">Sem modelo de fala para este idioma</string>
     <string name="l10n_st_bd_polish_skip_run">fora do resto desta execução após um problema</string>
     <string name="l10n_st_bd_polish_skip_cooling">em pausa após ficar ocupado</string>

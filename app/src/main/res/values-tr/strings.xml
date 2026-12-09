@@ -2020,12 +2020,12 @@
     <string name="l10n_st_bd_stop_text">Durdur\'dan metne</string>
     <string name="l10n_st_bd_stop_polished">Durdur\'dan düzenlenmiş metne</string>
     <string name="l10n_st_bd_not_known">Bilinmiyor</string>
-    <string name="l10n_st_bd_no_link">Bu dikte, çağrıları kendisine bağlanmadan önce kaydedildi; bu yüzden maliyet bilinmiyor. Yukarıdaki adımlar kayıtlı izinden geliyor.</string>
+    <string name="l10n_st_bd_no_link">Bu dikte, çağrıları kendisine bağlanmadan önce kaydedildi; bu yüzden maliyet bilinmiyor. Yukarıdaki adımlar, dikteyle birlikte saklanan izden geliyor.</string>
     <string name="l10n_st_bd_no_rows">Bu dikte için saklanan bir çağrı kaydı yok. Çağrı ayrıntıları 90 gün saklanır ve Geçmişi temizle bunları siler.</string>
     <string name="l10n_st_bd_time_both">%1$s (konuşma %2$s, metni düzenleme %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (konuşma %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (metni düzenleme %2$s)</string>
-    <string name="l10n_st_bd_cost_both">%1$s bildirilen artı yaklaşık %2$s tahmini</string>
+    <string name="l10n_st_bd_cost_both">Bildirilen %1$s artı tahmini yaklaşık %2$s</string>
     <string name="l10n_st_bd_cost_reported">%1$s, hizmet tarafından bildirildi</string>
     <string name="l10n_st_bd_cost_estimated">Yaklaşık %1$s, tahmini</string>
     <string name="l10n_st_bd_cost_and_credits">%1$s, %2$s</string>
@@ -2040,7 +2040,6 @@
     <string name="l10n_st_bd_trouble_took_over">%1$s: %2$s, %3$s devraldı</string>
     <string name="l10n_st_bd_trouble_alone">%1$s: %2$s, devralabilecek başka adım yoktu</string>
     <string name="l10n_st_bd_skip_setup_phone">hazır model yok, Modeller bölümünü kontrol edin</string>
-    <string name="l10n_st_bd_skip_model_language">Model bu dili kapsamıyor</string>
     <string name="l10n_st_bd_fail_no_language_model">Bu dil için konuşma modeli yok</string>
     <string name="l10n_st_bd_polish_skip_run">sorundan sonra bu çalıştırmanın geri kalanında dışarıda bırakıldı</string>
     <string name="l10n_st_bd_polish_skip_cooling">meşgul olduktan sonra bekletiliyor</string>

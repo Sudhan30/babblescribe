@@ -2043,7 +2043,6 @@
     <string name="l10n_st_bd_trouble_took_over">%1$s : %2$s, %3$s a pris le relais</string>
     <string name="l10n_st_bd_trouble_alone">%1$s : %2$s, aucune autre étape n\'a pu prendre le relais</string>
     <string name="l10n_st_bd_skip_setup_phone">aucun modèle prêt, vérifiez Modèles</string>
-    <string name="l10n_st_bd_skip_model_language">Le modèle ne couvre pas cette langue</string>
     <string name="l10n_st_bd_fail_no_language_model">Aucun modèle vocal pour cette langue</string>
     <string name="l10n_st_bd_polish_skip_run">écarté pour le reste de cette exécution après un problème</string>
     <string name="l10n_st_bd_polish_skip_cooling">en pause après avoir été occupé</string>
