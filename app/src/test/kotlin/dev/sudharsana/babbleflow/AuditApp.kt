@@ -50,7 +50,7 @@ internal class AuditApp(
     private var route by mutableStateOf(Routes.HOME)
     private var generation by mutableIntStateOf(0)
     private var shareSheet by mutableStateOf(false)
-    private var meetingSaved by mutableStateOf(false)
+    private var meetingShown by mutableStateOf<MeetingResult?>(null)
 
     /** The name of this configuration, for the output folder. */
     val name: String get() = "${if (dark) "dark" else "light"}-${c.resources.configuration.screenWidthDp}x${c.resources.configuration.screenHeightDp}-$scale-${if (populated) "populated" else "empty"}"
@@ -77,9 +77,9 @@ internal class AuditApp(
             // The share sheet lives in its own activity, over another app. Here it stands alone, so no screen of this app sits behind it and gets judged as part of it.
             // The Meeting screen after a save needs a finished recording in the studio's state, which a walk cannot make; it stands alone, like the share sheet.
             // It sits on the page background the app's own Scaffold gives every route, so dark colours are judged on a dark page.
-            if (meetingSaved) BabbleFlowTheme(dark) {
+            val done = meetingShown
+            if (done != null) BabbleFlowTheme(dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    val done = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.RECORDED, "Meeting saved on this phone · 60 min", true)
                     MeetingContent(MeetingUi(spaceLine = "About 3 h 40 min of space", finished = done, note = done.message))
                 }
             }
@@ -147,7 +147,7 @@ internal class AuditApp(
 
     private fun open(visit: Visit) {
         visit.prepare()
-        compose.runOnIdle { route = visit.start; generation++; shareSheet = false; meetingSaved = false }
+        compose.runOnIdle { route = visit.start; generation++; shareSheet = false; meetingShown = null }
         compose.waitForIdle()
         visit.taps.forEach { compose.onNodeWithText(it).performScrollTo().performClick(); compose.waitForIdle() }
         visit.then()
@@ -197,10 +197,13 @@ internal class AuditApp(
         else -> emptyList()
     }
 
-    /** Follow-on surfaces reached from a visit: the First Run model step (by tapping) and the saved Meeting screen (stood alone). Each runs on a fresh copy of the screen. */
+    /** Follow-on surfaces reached from a visit: the First Run model step (by tapping) and the saved and the interrupted Meeting screen (each stood alone). Each runs on a fresh copy of the screen. */
     private fun steps(visit: Visit): List<Pair<String, () -> Unit>> = when (visit.name) {
         FIRST_RUN -> listOf("first-run-model" to { compose.onNodeWithTag("first-run-card-phone").performScrollTo().performClick(); compose.waitForIdle() })
-        Routes.HOME -> listOf(MEETING_SAVED to { compose.runOnIdle { meetingSaved = true }; compose.awaitTag("meeting-open") })
+        Routes.HOME -> listOf(
+            MEETING_SAVED to { compose.runOnIdle { meetingShown = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.RECORDED, "Meeting saved on this phone · 60 min", true) }; compose.awaitTag("meeting-open") },
+            MEETING_INTERRUPTED to { compose.runOnIdle { meetingShown = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.INTERRUPTED, "Microphone interrupted; the captured audio has been kept.", true) }; compose.awaitTag("meeting-notes") },
+        )
         else -> emptyList()
     }
 
@@ -283,9 +286,10 @@ internal class AuditApp(
         private const val AUDIO_ONLY = "audio-only-note"
         private const val FIRST_RUN = "first-run"
         private const val MEETING_SAVED = "meeting-saved"
+        private const val MEETING_INTERRUPTED = "meeting-interrupted"
 
         /** The newest screens. A walk that never reached one of them has silently stopped auditing it, so both tests assert these were visited. */
         fun newScreens(populated: Boolean): Set<String> =
-            setOf(FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED) + (if (populated) setOf(AUDIO_ONLY) else emptySet())
+            setOf(FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED) + (if (populated) setOf(AUDIO_ONLY) else emptySet())
     }
 }

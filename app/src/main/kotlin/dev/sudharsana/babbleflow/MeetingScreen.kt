@@ -159,6 +159,7 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
     )
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable internal fun MeetingContent(
     ui: MeetingUi,
     onStart: () -> Unit = {}, onContinue: () -> Unit = {}, onFinishInterrupted: () -> Unit = {},
@@ -229,8 +230,8 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
                 if (saved) {
                     PrimaryButton(stringResource(R.string.meeting_find_open), onOpenMeeting, Modifier.fillMaxWidth().testTag("meeting-open"))
                     SecondaryButton(stringResource(R.string.versions_done), onDone, Modifier.testTag("meeting-done"))
-                } else Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-                    // No note was stored (nothing was captured): the screen stays as it was, with a way to the notes list.
+                } else androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                    // The buttons that stay for every other finished result. They wrap onto a second line at large text, so "Done" never breaks mid word.
                     SecondaryButton(stringResource(R.string.meeting_open_notes), onOpenNotes, Modifier.testTag("meeting-notes"))
                     SecondaryButton(stringResource(R.string.versions_done), onDone, Modifier.testTag("meeting-done"))
                 }
