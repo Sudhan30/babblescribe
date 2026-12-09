@@ -152,6 +152,28 @@ class TranscriptHistoryTest {
         assertTrue(repo.entries().isEmpty())
         assertTrue(repo.save(late,repo.policy()))
     }
+    /**
+     * Documents the one window the lock used to close: a meeting row stamped with the new epoch while [TranscriptRepository.clear] is still inside its
+     * listeners is erased by the meeting wipe that runs after it. The row is not saved by the lock any more; the next persist of the meeting writes it again.
+     */
+    @Test fun `a meeting row stamped with the new epoch inside the clear window is erased by the meeting wipe`() {
+        val repo=repo();val meetings=MeetingStore(MeetingDatabase(app,"hist-m-${UUID.randomUUID()}.db"),AesHistoryCipher {key})
+        val inside=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)
+        repo.addClearListener {inside.countDown();check(release.await(30,java.util.concurrent.TimeUnit.SECONDS)) {"the test never released the clear"}}
+        repo.addClearListener {meetings.wipe()}
+        val before=repo.policy().epoch
+        val clearing=Thread {runBlocking {repo.clear()}}.apply {isDaemon=true;start()}
+        try {
+            assertTrue("clear never reached its listeners",inside.await(30,java.util.concurrent.TimeUnit.SECONDS))
+            val read=java.util.concurrent.CompletableFuture.supplyAsync {repo.policy()}
+            val policy=try {read.get(5,java.util.concurrent.TimeUnit.SECONDS)} catch(e:java.util.concurrent.TimeoutException) {null}
+            assertNotNull("policy() waited for clear() to finish",policy)
+            assertEquals(before+1,policy!!.epoch)
+            assertEquals(MeetingWrite.Saved,meetings.putMeeting(MeetingRecord("m1",MeetingStatus.RECORDING,1L,emptyList()),policy.epoch))
+            assertNotNull(meetings.getMeeting("m1",policy.epoch))
+        } finally {release.countDown();clearing.join(30_000)}
+        assertNull(meetings.getMeeting("m1",repo.policy().epoch))
+    }
     @Test fun `a policy read while history was on is refused after history is turned off`()=runBlocking {
         val repo=repo();val entry=TranscriptEntry(text="Some words")
         val on=repo.policy();assertTrue(on.enabled)
