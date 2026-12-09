@@ -465,6 +465,8 @@
     <!-- Language toggle: no phone model for the recording's language -->
     <string name="speech_no_language_model">%1$s の音声モデルがダウンロードされていません</string>
     <string name="speech_step_model_language">この端末のステップのモデルは %1$s に対応していません。音声フローで変更してください。</string>
+    <string name="speech_model_out_of_memory">このモデルに必要な空きメモリが足りません。ほかのアプリを閉じるか、より小さいモデルを選んでください。</string>
+    <string name="speech_model_files_unusable">このモデルを読み込めませんでした。もう一度ダウンロードしてください。</string>
     <string name="speech_loading_language_model">%1$s のモデルを読み込み中</string>
     <string name="studio_private_temporary">プライベートセッションは一時的なもので、保存もアップロードもされません。</string>
     <string name="studio_retry_reuses">再試行では同じ録音を使います。保存した音声はノートに残ります。</string>
