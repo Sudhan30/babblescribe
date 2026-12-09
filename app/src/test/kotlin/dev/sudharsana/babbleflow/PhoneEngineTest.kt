@@ -162,4 +162,37 @@ class PhoneEngineTest {
         val out = engine.transcribe(request(take), StepDeadline.SINGLE_STEP) as SpeechOutcome.Text
         assertEquals(3, out.engine!!.threads); assertEquals(0, reads); take.close(); await { shared.closed }
     }
+    // ---- why the model did not load (reliability-12) ----
+    private fun failure(create: (String, String, Int) -> SpeechTranscriber?): SpeechOutcome.Failed =
+        runBlocking { PhoneEngine(c, "phone-model", { 2 }, create).transcribe(request(null), StepDeadline.SINGLE_STEP) } as SpeechOutcome.Failed
+
+    @Test fun `a load that runs out of memory says so and keeps the failure kind`() {
+        val out = failure { _, _, _ -> throw OutOfMemoryError("java heap") }
+        assertEquals(ModelLoadFailure.MEMORY, out.loadFailure); assertEquals(PhoneEngine.NOT_ENOUGH_MEMORY, out.note)
+        assertEquals(FailureKind.SERVER_ERROR, out.kind); assertEquals(Delivery.NOT_SENT, out.delivery)
+        assertEquals(0, TakeRecognizer.alive.get())
+    }
+
+    @Test fun `a load that reports memory through the engine reason says so`() {
+        val out = failure { _, _, _ -> throw ModelLoadException(ModelLoadFailure.MEMORY) }
+        assertEquals(ModelLoadFailure.MEMORY, out.loadFailure); assertEquals(PhoneEngine.NOT_ENOUGH_MEMORY, out.note)
+    }
+
+    @Test fun `missing or unreadable files say to download again`() {
+        val out = failure { _, _, _ -> null }
+        assertEquals(ModelLoadFailure.FILES, out.loadFailure); assertEquals(PhoneEngine.COULD_NOT_LOAD, out.note)
+        assertEquals(FailureKind.SERVER_ERROR, out.kind)
+    }
+
+    @Test fun `a native library that did not start does not tell the person to download again`() {
+        val out = failure { _, _, _ -> throw ModelLoadException(ModelLoadFailure.RUNTIME) }
+        assertEquals(ModelLoadFailure.RUNTIME, out.loadFailure); assertNotEquals(PhoneEngine.COULD_NOT_LOAD, out.note)
+        assertEquals(Problems.speech(FailureKind.SERVER_ERROR), out.note)
+    }
+
+    @Test fun `a load reason never carries the engine's text`() {
+        assertEquals("MEMORY", ModelLoadException(ModelLoadFailure.MEMORY).message)
+        val out = failure { _, _, _ -> throw OutOfMemoryError("/data/user/0/secret/path") }
+        assertFalse(out.note.contains("secret")); assertFalse(out.note.contains("/"))
+    }
 }

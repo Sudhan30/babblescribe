@@ -525,7 +525,7 @@ class StudioController(
                     runCatching {pcm.store.modify(pcm.recording.id) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_FAILED_KEPT)};VoiceSyncWorker.schedule(context)}
                 }
                 val spoke=failure as? SpeechFailed
-                val shown=if(spoke?.kind==FailureKind.NO_LANGUAGE_MODEL)noLanguageModelMessage(selected) else Problems.speech(spoke?.kind,(failure as? UserFacing)?.message)
+                val shown=if(spoke?.kind==FailureKind.NO_LANGUAGE_MODEL)noLanguageModelMessage(selected) else modelLoadMessage(spoke?.loadFailure) ?: Problems.speech(spoke?.kind,(failure as? UserFacing)?.message)
                 mutable.update {it.copy(phase=StudioPhase.ERROR,message=shown,retry=audio!=null,loadingLanguage=null,
                     failure=StudioFailure(spoke?.kind,spoke?.delivery))}
             }}
@@ -555,6 +555,16 @@ class StudioController(
                 if(runCatching {store.discardAudio(record.id)}.isFailure)runCatching {store.discardAudio(record.id)}
             }
         }
+    }
+    /**
+     * What a take says when This phone's model did not load, from the reason alone (never the engine's note). Null for a reason that has no sentence of its
+     * own (the speech library did not start): the take then shows the generic speech failure. No `else`, so a new reason must be placed here.
+     */
+    private fun modelLoadMessage(why:ModelLoadFailure?):String? = when(why) {
+        null->null
+        ModelLoadFailure.MEMORY->context.getString(R.string.speech_model_out_of_memory)
+        ModelLoadFailure.FILES->context.getString(R.string.speech_model_files_unusable)
+        ModelLoadFailure.RUNTIME->null
     }
     /**
      * What a take with no phone model for its language says: no installed model lists the language, or the phone step's own model does not. Without a

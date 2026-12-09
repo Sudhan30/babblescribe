@@ -7,6 +7,22 @@ import java.io.File
 
 class HotwordConfigurationException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
+/**
+ * Why the phone's speech model did not load. A reason value, never words: one place ([PhoneEngine] and the screen that shows it) turns it into text,
+ * so no exception text, file path or engine note reaches a person or a stored field.
+ */
+enum class ModelLoadFailure {
+    /** The model files are missing, incomplete or unreadable: downloading the model again is the cure. */
+    FILES,
+    /** The phone ran out of memory while loading. Closing other apps or a smaller model is the cure. */
+    MEMORY,
+    /** The native speech library could not start. Downloading the model again would not help. */
+    RUNTIME,
+}
+
+/** [LocalTranscriber.create] threw this for a load that failed for a reason other than missing files. It carries the [reason] only, never a message from the engine. */
+class ModelLoadException(val reason: ModelLoadFailure) : RuntimeException(reason.name)
+
 /** Local on-device transcription via sherpa-onnx. */
 /** What a speech step needs from a loaded recognizer. [LocalTranscriber] is the real one; a test passes a fake, so no native library is needed. */
 interface SpeechTranscriber : AutoCloseable {
@@ -102,6 +118,10 @@ class LocalTranscriber private constructor(
         /** The core count every caller used before onphone-speed S2b, and what a caller gets when it does not pick one. */
         const val DEFAULT_THREADS = 2
 
+        /**
+         * Loads [modelName]. Returns null when its files are missing or cannot be read ([ModelLoadFailure.FILES]); throws [ModelLoadException] when the
+         * phone ran out of memory or the native library did not start. A caller that wants the reason reads it from there.
+         */
         fun create(ctx: Context, modelName: String, language: String = "", threads: Int = DEFAULT_THREADS): SpeechTranscriber? {
             val modelDir = File(ctx.filesDir, "models/$modelName")
             if (!modelDir.exists()) {
@@ -154,13 +174,18 @@ class LocalTranscriber private constructor(
                 }
                 Log.e(TAG, "Failed to load model: $modelName, cause=${e.javaClass.simpleName}")
                 null
+            } catch (e: OutOfMemoryError) {
+                // Not "null": null means the files are bad, and downloading again would not help a phone that is out of memory.
+                hotwordsFile.delete()
+                Log.e(TAG, "Out of memory loading model=$modelName")
+                throw ModelLoadException(ModelLoadFailure.MEMORY)
             } catch (e: Throwable) {
                 // [security] Throwable, not Exception: a missing/broken native
                 // library throws UnsatisfiedLinkError / NoClassDefFoundError
                 // (Errors), which previously escaped and crashed the service.
                 hotwordsFile.delete()
                 Log.e(TAG, "Native runtime unavailable for model=$modelName, cause=${e.javaClass.simpleName}")
-                null
+                throw ModelLoadException(ModelLoadFailure.RUNTIME)
             }
         }
 

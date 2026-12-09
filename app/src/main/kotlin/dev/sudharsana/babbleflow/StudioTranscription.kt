@@ -133,7 +133,9 @@ data class StudioText(val original:String,val text:String=original,val language:
     companion object {const val EDIT_STYLE_HINT="Edit your style in Settings › Polishing › Polishing style"}
 }
 /** A provider answered with a failure. Keeps the engine's own [FailureKind] and [Delivery] for the surface that offers recovery. */
-class SpeechFailed(val kind:FailureKind,val delivery:Delivery,note:String):IllegalStateException(note)
+class SpeechFailed(val kind:FailureKind,val delivery:Delivery,note:String,
+    /** Why This phone's model did not load, when that is why the step failed. The screen renders it; [note] is never shown. */
+    val loadFailure:ModelLoadFailure?=null):IllegalStateException(note)
 class NoSpeechRecognized:IllegalStateException("No speech was recognized. Try speaking a little closer to the microphone.")
 fun interface StudioSpeechProcessor {suspend fun transcribe(audio:CapturedAudio,route:StudioRoute):StudioText}
 
@@ -147,7 +149,7 @@ class RoutedSpeech(private val c:Context,private val executor:FlowExecutor=FlowE
         val request=SpeechRequest(audio.pcm,route.languages,route.vocabulary,recognizer=audio.recognizer,flipped=route.flipped)
         return when(val outcome=executor.execute(route,steps,route.run ?: FlowRun(),request,audio.chunkIndex+1)) {
             is SpeechOutcome.Text->Triple(outcome.text,outcome.language,outcome.engine)
-            is SpeechOutcome.Failed->if(outcome.kind==FailureKind.EMPTY)throw NoSpeechRecognized() else throw SpeechFailed(outcome.kind,outcome.delivery,outcome.note)
+            is SpeechOutcome.Failed->if(outcome.kind==FailureKind.EMPTY)throw NoSpeechRecognized() else throw SpeechFailed(outcome.kind,outcome.delivery,outcome.note,outcome.loadFailure)
         }
     }
     override suspend fun transcribe(audio:CapturedAudio,route:StudioRoute):StudioText {

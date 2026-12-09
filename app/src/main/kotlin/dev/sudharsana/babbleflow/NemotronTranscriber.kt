@@ -148,9 +148,15 @@ class NemotronTranscriber private constructor(
                 val recognizer = OnlineRecognizer(assetManager = null, config = config)
                 Log.i(TAG, "Loaded model: ${dir.name}")
                 NemotronTranscriber(recognizer, model)
-            } catch (e: Throwable) {
+            } catch (e: Exception) {
                 Log.e(TAG, "Failed to load model: ${dir.name}, cause=${e.javaClass.simpleName}")
                 null
+            } catch (e: OutOfMemoryError) {
+                Log.e(TAG, "Out of memory loading model: ${dir.name}")
+                throw ModelLoadException(ModelLoadFailure.MEMORY)
+            } catch (e: Throwable) {
+                Log.e(TAG, "Native runtime unavailable for model: ${dir.name}, cause=${e.javaClass.simpleName}")
+                throw ModelLoadException(ModelLoadFailure.RUNTIME)
             }
         }
     }

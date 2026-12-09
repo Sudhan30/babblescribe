@@ -152,6 +152,27 @@ class StudioFlowControllerTest {
         assertEquals(StudioPhase.READY,controller.state.value.phase);assertEquals(4,engine.calls)
         controller.close()
     }
+    // ---- a phone step whose model does not load says why (reliability-12) ----
+    private suspend fun TestScope.phoneLoadMessage(create:(String,String,Int)->SpeechTranscriber?):String {
+        val mic=Mic();val r=route(PhoneEngine(c,"model-0",{2},create))
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true}))
+        controller.start();mic.done(take(1));runCurrent();settle(controller)
+        assertEquals(StudioPhase.ERROR,controller.state.value.phase);assertTrue(controller.state.value.retry)
+        assertEquals(FailureKind.SERVER_ERROR,controller.state.value.failure?.kind)
+        return controller.state.value.message.also {controller.close()}
+    }
+    @Test fun aPhoneModelThatRunsOutOfMemorySaysSoNotTheSpeechServiceSentence()=runTest(dispatcher) {
+        val shown=phoneLoadMessage {_,_,_->throw OutOfMemoryError("heap")}
+        assertEquals(c.getString(R.string.speech_model_out_of_memory),shown)
+        assertNotEquals(Problems.speech(FailureKind.SERVER_ERROR),shown)
+    }
+    @Test fun aPhoneModelWithMissingFilesSaysToDownloadAgain()=runTest(dispatcher) {
+        val shown=phoneLoadMessage {_,_,_->null}
+        assertEquals(c.getString(R.string.speech_model_files_unusable),shown)
+    }
+    @Test fun aPhoneModelWhoseNativeLibraryDidNotStartKeepsTheGenericSentence()=runTest(dispatcher) {
+        assertEquals(Problems.speech(FailureKind.SERVER_ERROR),phoneLoadMessage {_,_,_->throw ModelLoadException(ModelLoadFailure.RUNTIME)})
+    }
     // ---- every take that enters PROCESSING asks for the foreground service once (reliability-03) ----
     @Test fun aKeyboardTakeAsksForTheProcessingServiceOnceAfterStop()=runTest(dispatcher) {
         val mic=Mic();var asked=0;val r=route(FakeEngine {SpeechOutcome.Text("part",null)})

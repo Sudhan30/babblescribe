@@ -470,6 +470,8 @@
     <!-- Language toggle: no phone model for the recording's language -->
     <string name="speech_no_language_model">No speech model for %1$s is downloaded</string>
     <string name="speech_step_model_language">Your phone step\'s model does not cover %1$s. Change it in the speech flow.</string>
+    <string name="speech_model_out_of_memory">Not enough free memory for this model. Close other apps or pick a smaller model.</string>
+    <string name="speech_model_files_unusable">Could not load this model. Try downloading it again.</string>
     <string name="speech_loading_language_model">Loading the %1$s model</string>
     <string name="studio_private_temporary">Private sessions are temporary and never saved or uploaded.</string>
     <string name="studio_retry_reuses">Retry reuses the same recording. Saved audio stays in Notes.</string>
