@@ -2023,7 +2023,7 @@
     <string name="l10n_st_bd_stop_polished">Stop to polished</string>
     <string name="l10n_st_bd_not_known">Not known</string>
     <string name="l10n_st_bd_no_link">This dictation was saved before its calls were linked to it, so the cost is not known. The steps above come from its saved trace.</string>
-    <string name="l10n_st_bd_no_rows">No call record is stored for this dictation. Call details are kept for 90 days, and Clear history removes them.</string>
+    <string name="l10n_st_bd_no_rows">No call record is stored for this dictation. Call details are kept for 90 days, and %1$s or %2$s removes them.</string>
     <string name="l10n_st_bd_time_both">%1$s (speech %2$s, polishing %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (speech %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (polishing %2$s)</string>

@@ -82,7 +82,7 @@ internal object DictationBreakdown {
         val note = when {
             calls == null -> null
             entry.usageRunId == null -> c.getString(R.string.l10n_st_bd_no_link)
-            rows.isEmpty() -> c.getString(R.string.l10n_st_bd_no_rows)
+            rows.isEmpty() -> c.getString(R.string.l10n_st_bd_no_rows, c.getString(R.string.notes_delete_all), c.getString(R.string.l10n_set_usage_clear_button))
             else -> null
         }
         return BreakdownContent(

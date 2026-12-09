@@ -2017,7 +2017,7 @@
     <string name="l10n_st_bd_stop_polished">De Parar até o texto refinado</string>
     <string name="l10n_st_bd_not_known">Não conhecido</string>
     <string name="l10n_st_bd_no_link">Este ditado foi salvo antes de suas chamadas serem vinculadas a ele, então o custo não é conhecido. As etapas acima vêm do rastro salvo.</string>
-    <string name="l10n_st_bd_no_rows">Não há registro de chamadas salvo para este ditado. Os detalhes das chamadas ficam por 90 dias, e Limpar histórico os remove.</string>
+    <string name="l10n_st_bd_no_rows">Não há registro de chamadas salvo para este ditado. Os detalhes das chamadas ficam por 90 dias, e «%1$s» ou «%2$s» os remove.</string>
     <string name="l10n_st_bd_time_both">%1$s (fala %2$s, refinamento %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (fala %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (refinamento %2$s)</string>
