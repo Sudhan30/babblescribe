@@ -821,7 +821,6 @@
     <string name="secret_show">显示</string>
     <string name="secret_hide">隐藏</string>
     <string name="learn_more">了解更多</string>
-    <string name="learn_show_less">收起</string>
     <string name="state_expanded">已展开</string>
     <string name="state_collapsed">已折叠</string>
     <string name="step_state_done">完成</string>

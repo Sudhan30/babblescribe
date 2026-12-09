@@ -58,6 +58,7 @@ class PolishedInScreenshotTest {
                 BabbleFlowTheme(dark) { NotePage(app, repo, listOf(entry), entry.id, {}, {}) }
             }
         }
+        compose.awaitNotePageSettled()
         compose.waitForIdle()
     }
     private fun shot(name: String) {

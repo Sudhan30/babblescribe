@@ -139,7 +139,7 @@ class BackupArchiveTest {
     }
     @Test fun `the connection and flow keys are never backed up or applied from a backup that carries one`() {
         val prefs=app.appPrefs()
-        val newKeys=listOf("connections","speech_flow_v2","polish_flow","writing_choice","connection_aliases","routing_version")
+        val newKeys=listOf("connections","speech_flow_v2","polish_flow","writing_choice","connection_aliases","routing_version",TitleButtonRoute.LAST_READ_READY_PREF)
         prefs.edit().apply {newKeys.forEach {putString(it,"private-$it")}}.putInt("weekly_word_goal",500).commit()
         val json=BackupArchive.settings(prefs).toString()
         newKeys.forEach {assertFalse("$it leaked into the backup",json.contains(it) || json.contains("private-$it"))}

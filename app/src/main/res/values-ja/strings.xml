@@ -821,7 +821,6 @@
     <string name="secret_show">表示</string>
     <string name="secret_hide">非表示</string>
     <string name="learn_more">詳しく見る</string>
-    <string name="learn_show_less">折りたたむ</string>
     <string name="state_expanded">展開済み</string>
     <string name="state_collapsed">折りたたみ済み</string>
     <string name="step_state_done">完了</string>
