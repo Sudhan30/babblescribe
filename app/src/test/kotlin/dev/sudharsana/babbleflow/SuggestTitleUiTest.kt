@@ -82,6 +82,8 @@ class SuggestTitleUiTest {
         compose.onNodeWithTag("title-chip").performClick()
         compose.waitUntilIdling {stored().title=="Rent and repairs"}
         assertNull("the chip makes it typed",stored().titleSource)
+        // The store is updated before the screen drops the chip (the page clears it on the main looper afterwards), so wait for the chip to be gone, then assert.
+        compose.waitUntilIdling {compose.onAllNodesWithTag("title-chip").fetchSemanticsNodes().isEmpty()}
         compose.onAllNodesWithTag("title-chip").assertCountEquals(0)
     }
     @Test fun `a title typed in the field but not saved also gets only the chip`() {
@@ -125,7 +127,7 @@ class SuggestTitleUiTest {
     @Test fun `saving a changed title in the note makes it typed`() {
         show("Rent and repairs",TranscriptEntry.TITLE_SUGGESTED)
         titleField().performTextReplacement("Rent, repairs and tax")
-        compose.onNodeWithText("Save changes").performScrollTo().performClick()
+        compose.tapSaveOnNotePage()
         compose.waitUntilIdling {stored().title=="Rent, repairs and tax"}
         assertNull(stored().titleSource)
     }

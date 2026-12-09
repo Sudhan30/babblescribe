@@ -28,6 +28,7 @@ class GeminiSpeechEngine(
     private val server: ServerConfig,
     private val apiKey: String,
     private val client: OkHttpClient = SpeechHttp.SHARED_CLIENT,
+    private val elapsedMs: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : SpeechEngine {
     override val caps = EngineCaps(
         maxSeconds = null, maxBytes = MAX_WAV_BYTES, vocabulary = false, forcedLanguage = true,
@@ -44,17 +45,23 @@ class GeminiSpeechEngine(
             return Failed(if (badKey) FailureKind.KEY_REJECTED else FailureKind.BAD_REQUEST, Delivery.NOT_SENT, note = e.message ?: BAD_KEY)
         }
         var thinkingRefused = false
+        val started = elapsedMs()
         val first = SpeechHttp.execute(client, http, deadline, read = { read(it) { thinkingRefused = true } })
         if (!thinkingRefused || first !is Failed || first.status != 400) return first
         // Google refused the thinking setting with a 400, which is never billed: remember it for this model and ask once more without it.
         // Only that one kind of answer does this; no other status or 400 is ever sent twice.
         rejectedThinking += modelKey(server.model)
+        // The step's limit covers both calls: the second one gets only what is left of it, never a fresh budget of its own. With less left than the
+        // time a call is given just to connect, it could not finish, so the first answer stands.
+        val left = deadline.callMs - (elapsedMs() - started)
+        if (left < deadline.connectMs) return first
+        val remaining = StepDeadline(connectMs = minOf(deadline.connectMs, left), callMs = left)
         val again = try {
             request(wav, apiKey, server.model, server.language, req.languages, server.baseUrl, server.allowHttp)
         } catch (e: IllegalArgumentException) {
             return first
         }
-        return SpeechHttp.execute(client, again, deadline, read = { read(it) })
+        return SpeechHttp.execute(client, again, remaining, read = { read(it) })
     }
 
     private fun read(response: Response, onThinkingRefused: () -> Unit = {}): SpeechOutcome {

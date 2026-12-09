@@ -34,6 +34,8 @@ class NoteUnsavedGuardTest {
         OpenNote.request(note.id)
         compose.setContent { BabbleFlowApp(app, Routes.HISTORY, repo) }
         compose.waitUntilIdling { compose.onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty() }
+        // The title line lands from an IO thread and moves everything under it; a tap on Save must not be aimed before it (see notePageSettled).
+        compose.awaitNotePageSettled()
     }
 
     private fun open() = compose.onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty()
@@ -94,7 +96,7 @@ class NoteUnsavedGuardTest {
 
     @Test fun `after Save changes the note closes without asking`() {
         editText()
-        compose.onNodeWithText("Save changes").performScrollTo().performClick()
+        compose.tapSaveOnNotePage()
         compose.waitUntilIdling { stored().text == "Edited words." }
         compose.waitUntilIdling { compose.onAllNodesWithText("Saved on this phone").fetchSemanticsNodes().isNotEmpty() }
         back(); compose.waitUntilIdling { !open() }

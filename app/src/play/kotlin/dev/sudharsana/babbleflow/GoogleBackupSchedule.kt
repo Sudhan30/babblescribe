@@ -112,12 +112,15 @@ internal object BackupAlert {
         return if (failedInARow >= FAILED_IN_A_ROW || sevenDays) latest else null
     }
 
-    fun message(code: String): String = when (code) {
-        "AUTH" -> "Connect your Google account again to keep backing up."
-        "QUOTA" -> "Your Google storage is full, so BabbleScribe cannot back up."
-        "KEY_FILES" -> "Far too many unexpected files sit where BabbleScribe keeps its backup key in Google Drive, so backing up stopped. Open Backup settings."
-        else -> "Your Google backup was reset on another phone."
-    }
+    /** The notice text for [code], in the phone's language. */
+    fun message(context: Context, code: String): String = context.getString(
+        when (code) {
+            "AUTH" -> R.string.l10n_bk_result_auth
+            "QUOTA" -> R.string.l10n_fin_c_bk_notice_quota
+            "KEY_FILES" -> R.string.l10n_fin_c_bk_notice_key_files
+            else -> R.string.l10n_fin_c_bk_reset_elsewhere
+        },
+    )
 }
 
 /** The "Backup" notification channel (low importance, no sound) and the one notice. Uses the permission the app already has. */
@@ -128,12 +131,12 @@ internal object BackupNotifier {
     fun post(context: Context, code: String): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
         if (!manager.areNotificationsEnabled()) return false
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Backup", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.l10n_fin_c_bk_notice_channel), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
             PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
         manager.notify(ID, NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle("BabbleScribe backup").setContentText(BackupAlert.message(code)).setContentIntent(open).setAutoCancel(true).build())
+            .setContentTitle(context.getString(R.string.l10n_fin_c_bk_notice_title)).setContentText(BackupAlert.message(context, code)).setContentIntent(open).setAutoCancel(true).build())
         return true
     }
 

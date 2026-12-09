@@ -130,7 +130,7 @@ data class ConnectionPreset(
 /** One preset per provider (ADR-004 section 4). OpenAI speech and OpenAI Responses stay apart: different protocol and address rules. */
 val CONNECTION_PRESETS = listOf(
     ConnectionPreset("OpenRouter", ConnectionKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", "openai/whisper-large-v3", "meta-llama/llama-3.3-70b-instruct",
-        "Use an OpenRouter key. Each step picks its own model; the model list is filtered to the task. Prices differ a lot; Whisper Large V3 Turbo is the cheapest for speech.",
+        "Use an OpenRouter key. Each step picks its own model; the model list is filtered to the task. Prices differ a lot.",
         keyShape = Regex("^sk-or-v1-.+"), keyCheck = KeyCheckSpec.OPENROUTER,
         keyPage = "https://openrouter.ai/settings/keys", // Verified 2026-11-25
     ),

@@ -280,7 +280,7 @@ import kotlinx.coroutines.launch
         WritingConnectionChooser(
             c, choice?.target.orEmpty(), choice?.model.orEmpty(),
             onSave = { picked ->
-                runCatching { WritingChoices.save(c, picked) }.onFailure { onMessage(it.message ?: "Check your settings") }
+                runCatching { WritingChoices.save(c, picked) }.onFailure { onMessage(writingSaveProblem(c, it)) }
                 routeVersion++
             },
             onDismiss = { changing = false },
@@ -325,6 +325,14 @@ import kotlinx.coroutines.launch
         )
     }
 }
+
+/**
+ * What a failed save of the writing choice says. [WritingChoices.save] throws the app's own English sentences, and only "Choose a model" has a
+ * resource in the phone's language, so that one goes through [userText] and every other failure shows the fixed "Check your settings", never an exception's own text.
+ */
+internal fun writingSaveProblem(c: Context, failure: Throwable): String =
+    if (failure is IllegalArgumentException && failure.message == WritingChoice.CHOOSE_MODEL) userText(c, WritingChoice.CHOOSE_MODEL)
+    else c.getString(R.string.settings_writing_check)
 
 /**
  * The label of the tab that shows the note without a language version. It says "Original" only while the note still holds the words as first saved;

@@ -49,7 +49,7 @@ class StudioCorrectionCardTest {
 
     private fun recordAndFix() {
         compose.setContent { dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme(false) { BabbleFlowApp(compose.activity, "studio", history, studio) } }
-        compose.onNodeWithContentDescription("Start recording").performScrollTo().performClick()
+        compose.startRecordingOnScreen(compose.activity, studio)
         compose.onNodeWithContentDescription("Stop and transcribe").performScrollTo().performClick()
         compose.waitUntilIdling { studio.state.value.phase == StudioPhase.READY }
         compose.waitForIdle()

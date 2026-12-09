@@ -48,6 +48,20 @@ internal fun axisCount(value: Double): String =
     if (!value.isFinite()) value.toString() else if (value >= 1_000_000_000_000_000.0)
         String.format(java.util.Locale.getDefault(), "%.1e", value) else axisCount(Math.round(value))
 
+/** The smallest height of [InsightsChart] and the line chart, at normal text size. The plot itself then keeps `168dp - label space`. */
+internal val INSIGHTS_CANVAS_MIN_HEIGHT = 168.dp
+
+/** Room for the labels at normal text size on the bar chart: the value label and its gap above (14dp + 6dp), the axis labels (14dp) and the 8dp gap. */
+private val CHART_LABEL_SPACE = 42.dp
+
+/**
+ * The height of a chart canvas: [INSIGHTS_CANVAS_MIN_HEIGHT] plus whatever the measured labels need beyond [baseline], the label space at normal text
+ * size. Larger text makes the labels taller, so the canvas grows with them and the plot keeps its height. The extra is whole dp, so the rounding of
+ * a measured 14sp label at normal size never moves the canvas by a pixel.
+ */
+internal fun insightsCanvasHeight(labelSpacePx: Float, baseline: androidx.compose.ui.unit.Dp, density: androidx.compose.ui.unit.Density): androidx.compose.ui.unit.Dp =
+    with(density) { INSIGHTS_CANVAS_MIN_HEIGHT + (labelSpacePx.toDp() - baseline).value.toInt().coerceAtLeast(0).dp }
+
 /** A label wider than its plot still gets a valid drawing origin. */
 internal fun chartLabelX(centre: Float, labelWidth: Float, plotStart: Float, canvasWidth: Float): Float {
     val right = (canvasWidth - labelWidth).coerceAtLeast(0f)
@@ -92,9 +106,10 @@ internal fun chartLabelX(centre: Float, labelWidth: Float, plotStart: Float, can
     val gutter = with(density) { (max(topLabel.size.width, zeroLabel.size.width) + 10.dp.toPx()) }
     val topPad = with(density) { valueLabel.size.height + 6.dp.toPx() }
     val axisGap = with(density) { 8.dp.toPx() }
+    val canvasHeight = insightsCanvasHeight(topPad + xLabels.maxOf { it.size.height } + axisGap, CHART_LABEL_SPACE, density)
 
     Canvas(
-        modifier.fillMaxWidth().height(168.dp)
+        modifier.fillMaxWidth().height(canvasHeight)
             .semantics { contentDescription = description }
             .pointerInput(bars.size, gutter) {
                 detectTapGestures { tap ->

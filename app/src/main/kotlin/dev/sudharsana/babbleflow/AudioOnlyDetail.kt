@@ -82,7 +82,7 @@ import kotlinx.coroutines.withContext
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
-                message = e.message ?: c.getString(R.string.recordings_action_failed)
+                message = c.getString(R.string.recordings_action_failed)
             } finally {
                 busy = false
             }

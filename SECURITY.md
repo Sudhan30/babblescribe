@@ -25,6 +25,16 @@ BabbleScribe is a **single owner client**. One person uses one install. The app 
 
 See [PRIVACY.md](PRIVACY.md) for the full description of data handling.
 
+## Release signing key
+
+Every APK from this project is signed with one release key. Its certificate SHA-256 fingerprint is:
+
+```text
+69:F9:A8:5E:00:77:E0:08:B0:C8:FE:42:0F:BB:F6:50:CB:7C:3F:28:9F:C1:D3:58:4B:A0:D6:A9:EE:EB:AF:05
+```
+
+`apksigner verify --print-certs` prints the same value in lower case without colons. If it prints `DOES NOT VERIFY` or any error, shows no certificate SHA-256 line, or shows a different value, do not install the APK. An APK signed with any other key is not from this project. The steps to check a download are in the [README](README.md#check-the-download).
+
 ## Supported versions
 
 Only the latest release receives security fixes.

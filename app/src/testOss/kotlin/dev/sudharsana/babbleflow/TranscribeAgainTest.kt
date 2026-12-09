@@ -35,7 +35,6 @@ class TranscribeAgainTest {
     private lateinit var versions:NoteVersions
     private lateinit var labels:NoteLabels
     private lateinit var store:VoiceRecordingStore
-    private val storeField get()=VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}
     private val controllers=mutableListOf<StudioController>()
     private val fixedRoute=StudioRoute(false,"whisper-large-v3","Fixture GPU",ServerConfig("https://speech.example","whisper-large-v3","auto",true,allowNoKey=true))
     private val audio=TestPcm.speech1s()
@@ -46,15 +45,16 @@ class TranscribeAgainTest {
         versions=NoteVersions(NoteVersionDatabase(app,"ta-v-${UUID.randomUUID()}.db"),versionCipher)
         labels=NoteLabels(NoteLabelDatabase(app,"ta-l-${UUID.randomUUID()}.db"),cipher)
         repo=TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app,"ta-h-${UUID.randomUUID()}.db"),cipher),labels,versions)
-        store=VoiceRecordingStore(File(app.cacheDir,"ta-${UUID.randomUUID()}"),cipher);storeField.set(null,store)
+        store=VoiceRecordingStore.createForTest(File(app.cacheDir,"ta-${UUID.randomUUID()}"),cipher)
     }
-    @After fun cleanup() {controllers.forEach {it.close()};storeField.set(null,null);store.root.deleteRecursively()}
+    @After fun cleanup() {controllers.forEach {it.close()};VoiceRecordingStore.resetForTest();store.root.deleteRecursively()}
 
-    private fun waitUntil(what:String,test:()->Boolean) {
+    /** [seen] is read only when the wait fails, so the message shows the state at the failure and not the state when the wait began. */
+    private fun waitUntil(what:String,seen:()->String={"nothing recorded"},test:()->Boolean) {
         // The controller works on real IO threads, so the wait is wall clock time. The budget is generous because CI shares one host with other jobs; a pass still ends the wait at once.
         val deadline=System.nanoTime()+60_000_000_000L
         while(System.nanoTime()<deadline) {if(test())return;Thread.sleep(5)}
-        fail(what)
+        fail("gave up waiting for $what; last seen: ${seen()}")
     }
     /** A complete recording with [parts] 30 second chunks of audio and the given transcript pages (original to shown text). */
     private fun recording(pages:List<Pair<String,String>>,parts:Int=pages.size.coerceAtLeast(1),status:String="complete"):VoiceRecording {
@@ -71,7 +71,15 @@ class TranscribeAgainTest {
     private fun controller(speech:StudioSpeechProcessor,route:StudioRoute=fixedRoute,overrideRoute:(RouteOverride)->StudioRoute={route},
                            cleaner:DictationCleaner=DictationCleaner {doc,_,_,_,_->DictationCleanupResult(doc.preview(true),"cleaned")}) =
         main.own(StudioController(app,repo,{error("no mic")},speech,{route},{true},cleaner,{},overrideRoute)).also {controllers+=it}
-    private fun StudioController.await(phase:StudioPhase) {waitUntil("phase $phase, now ${state.value.phase} ${state.value.message}") {dispatcher.scheduler.runCurrent();state.value.phase==phase}}
+    /** A take that fails while this waits for another phase fails the test at once with the real message, not after the full wait. */
+    private fun StudioController.await(phase:StudioPhase) {
+        waitUntil("phase $phase",seen={"now ${state.value.phase} ${state.value.message}"}) {
+            dispatcher.scheduler.runCurrent()
+            val now=state.value
+            if(now.phase==StudioPhase.ERROR && phase!=StudioPhase.ERROR) fail("the take failed while waiting for phase $phase: ${now.message}")
+            now.phase==phase
+        }
+    }
 
     // Capture rules
 

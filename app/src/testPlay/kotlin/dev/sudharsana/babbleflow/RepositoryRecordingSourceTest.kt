@@ -8,7 +8,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
-import java.util.UUID
 import javax.crypto.KeyGenerator
 
 /** Which recordings of the voice library a Google backup may take, and the frames it makes of them. */
@@ -36,8 +35,9 @@ class RepositoryRecordingSourceTest {
         val kit = LibraryKit(app)
         kit.add("kept", FakeBackupRecording.pcm(1, 2))
         // What Studio does for a private take: a throwaway store in the cache directory with its own key, and its audio dropped afterwards.
+        // The folder comes from privateTakeRoot, which claims its name: the application's startup sweep deletes every private folder it does not know.
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        val privateStore = VoiceRecordingStore(File(app.cacheDir, "private-voice-${UUID.randomUUID()}"), AesHistoryCipher { key })
+        val privateStore = VoiceRecordingStore(privateTakeRoot(app), AesHistoryCipher { key })
         privateStore.create("private-take", 48000)
         privateStore.append("private-take", ByteArray(1000))
         privateStore.update(privateStore.get("private-take").copy(status = "saved"))
