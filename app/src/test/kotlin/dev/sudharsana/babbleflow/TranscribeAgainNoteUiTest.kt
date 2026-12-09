@@ -36,16 +36,15 @@ class TranscribeAgainNoteUiTest {
     private lateinit var repo:TranscriptRepository
     private lateinit var store:VoiceRecordingStore
     private lateinit var controller:StudioController
-    private val storeField get()=VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}
 
     @Before fun setup() {
         app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated",true).commit()
         repo=TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app,"tan-h-${UUID.randomUUID()}.db"),cipher),null,
             NoteVersions(NoteVersionDatabase(app,"tan-v-${UUID.randomUUID()}.db"),cipher))
-        store=VoiceRecordingStore(File(app.cacheDir,"tan-${UUID.randomUUID()}"),cipher);storeField.set(null,store)
+        store=VoiceRecordingStore.createForTest(File(app.cacheDir,"tan-${UUID.randomUUID()}"),cipher)
         controller=StudioController(app,repo,{error("no mic")},StudioSpeechProcessor {_,_->StudioText("x")},{error("unused")},{true})
     }
-    @After fun cleanup() {controller.close();storeField.set(null,null);store.root.deleteRecursively()}
+    @After fun cleanup() {controller.close();VoiceRecordingStore.resetForTest();store.root.deleteRecursively()}
 
     private fun recording():String {
         val id=UUID.randomUUID().toString();store.create(id,16000);store.append(id,TestPcm.speech1s())

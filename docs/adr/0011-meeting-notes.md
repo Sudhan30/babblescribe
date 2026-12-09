@@ -485,7 +485,7 @@ Version bumps and release builds follow M2 (reliable long recordings, transcriba
 | ElevenLabs only | one request, best known labels | cloud only; no answer for Phone and my server only; free plan is about 30 min a month | minutes after End |
 | Diarize each 30 s Studio part | reuses the pipeline | speaker numbers restart every part | as today |
 | Phone path in one window for the whole meeting | simplest | about 230 MB of float samples an hour in memory | none |
-| Server diarization job | phone stays cool | no speaker model on the server; gated weights need a token the MSI lacks; new job type and deploy | queue |
+| Server diarization job | phone stays cool | no speaker model on the server; gated weights need a token the GPU server lacks; new job type and deploy | queue |
 | Gemini as a speaker step | connection exists | text only kind; no dependable times; can skip or invent lines | one call |
 | Reverb diarization models | good accuracy reported | licence believed non commercial; v2 is 254 MB | similar |
 | Upload 16 kHz WAV only | no encoder | 115 MB an hour in one request | about 6 min an hour at 5 Mbps |

@@ -5,7 +5,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.semantics.getOrNull
-import org.robolectric.Shadows.shadowOf
 import androidx.compose.ui.unit.dp
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
 import org.junit.After
@@ -44,7 +43,7 @@ class SnippetsScreenTest {
 
     private fun show() {
         compose.setContent { BabbleFlowTheme(false) { SnippetsScreen(app, store) } }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("snippets-add").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("snippets-add").fetchSemanticsNodes().isNotEmpty() }
     }
     private fun commandsOn(phrase: String = "BabbleScribe Command") { app.appPrefs().edit().putBoolean("voice_commands_enabled", true).putString("command_trigger_phrase", phrase).commit() }
     private fun fill(trigger: String, expansion: String) {
@@ -65,7 +64,7 @@ class SnippetsScreenTest {
         compose.onNodeWithTag("snippet-say-inside").assertTextEquals(str(R.string.snippets_say_inside, "snippet", "my meeting link"))
         compose.onNodeWithTag("snippet-say-alone").assertTextEquals(str(R.string.snippets_say_alone, "my meeting link"))
         saveButton().performClick()
-        compose.waitUntil(5_000) { store.load().set.items.isNotEmpty() }
+        compose.waitUntilIdling { store.load().set.items.isNotEmpty() }
         val saved = store.load().set.items.single()
         assertEquals("my meeting link", saved.trigger); assertEquals("https://meet.example/abc", saved.expansion)
         compose.onNodeWithTag("snippet-${saved.id}").assertExists()
@@ -104,7 +103,7 @@ class SnippetsScreenTest {
         compose.onNodeWithTag("snippet-a").performClick()
         compose.onNodeWithTag("snippet-expansion").performTextClearance(); compose.onNodeWithTag("snippet-expansion").performTextInput("new text")
         saveButton().performClick()
-        compose.waitUntil(5_000) { store.load().set.items.single().expansion == "new text" }
+        compose.waitUntilIdling { store.load().set.items.single().expansion == "new text" }
         val item = store.load().set.items.single(); assertEquals("a", item.id); assertEquals(5L, item.createdAt)
     }
     @Test fun `Cancel and system Back close the form without saving`() {
@@ -124,7 +123,7 @@ class SnippetsScreenTest {
         assertEquals(2, store.load().set.items.size)
         compose.onNodeWithTag("snippet-delete-a").performClick()
         compose.onNode(hasText(str(R.string.snippets_delete)) and hasClickAction()).performClick()
-        compose.waitUntil(5_000) { store.load().set.items.size == 1 }
+        compose.waitUntilIdling { store.load().set.items.size == 1 }
         assertEquals("b", store.load().set.items.single().id)
         compose.onNodeWithTag("snippet-a").assertDoesNotExist()
     }
@@ -136,7 +135,7 @@ class SnippetsScreenTest {
         compose.onNodeWithText(str(R.string.snippets_problem_cue_collides)).assertExists(); saveButton().assertIsNotEnabled()
         compose.onNodeWithTag("snippets-cue-input").performTextClearance(); compose.onNodeWithTag("snippets-cue-input").performTextInput("expand")
         saveButton().assertIsEnabled().performClick()
-        compose.waitUntil(5_000) { store.load().set.cue == "expand" }
+        compose.waitUntilIdling { store.load().set.cue == "expand" }
         assertEquals("my meeting link", store.load().set.items.single().trigger)
     }
     @Test fun `a cue that equals the voice command phrase is refused`() {
@@ -166,7 +165,7 @@ class SnippetsScreenTest {
         compose.onNodeWithTag("snippets-unreadable").assertExists()
         assertEquals(damaged, file.readBytes().toList())
         fill("my link", "x1"); saveButton().performClick()
-        compose.waitUntil(5_000) { store.load().set.items.isNotEmpty() }
+        compose.waitUntilIdling { store.load().set.items.isNotEmpty() }
         assertFalse(store.load().unreadable)
     }
     @Test fun `delete and add are labelled for TalkBack and are at least 48 dp`() {
@@ -212,16 +211,16 @@ class SnippetsScreenTest {
         store.save(SnippetSet("snippet", listOf(s("seed", "seed word", "seed expansion")))) // the Try box needs a snippet to try
         val tester = StateRestorationTester(compose)
         tester.setContent { BabbleFlowTheme(false) { SnippetsScreen(app, store) } }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("snippets-add").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("snippets-add").fetchSemanticsNodes().isNotEmpty() }
         // The Try box first (it is on the list screen), then the form.
         compose.onNodeWithTag("snippets-try-input").performScrollTo().performTextInput("typed try words")
         assertEquals("typed try words", textOf("snippets-try-input"))
         tester.emulateSavedInstanceStateRestore()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("snippets-try-input").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("snippets-try-input").fetchSemanticsNodes().isNotEmpty() }
         assertEquals("", textOf("snippets-try-input"))
         fill("my link", "secret address 12 Rosewood Lane")
         tester.emulateSavedInstanceStateRestore()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("snippet-trigger").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("snippet-trigger").fetchSemanticsNodes().isNotEmpty() }
         assertEquals("", textOf("snippet-trigger")); assertEquals("", textOf("snippet-expansion"))
     }
     @Test fun `the expansion and the Try box are capped as they are typed`() {
@@ -242,7 +241,7 @@ class SnippetsScreenTest {
         }
         store = SnippetStore(file, watching)
         show(); fill("my link", "x1"); saveButton().performClick()
-        compose.waitUntil(5_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); compose.onAllNodesWithTag("snippets-add").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("snippets-add").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, store.load().set.items.size); assertFalse("the encryption ran on the main thread", onMain.get())
     }
 
@@ -254,18 +253,17 @@ class SnippetsScreenTest {
         override fun encrypt(bytes: ByteArray, aad: ByteArray): ByteArray { if (block) { calls.incrementAndGet(); gate.await(20, java.util.concurrent.TimeUnit.SECONDS) }; return inner.encrypt(bytes, aad) }
         override fun decrypt(bytes: ByteArray, aad: ByteArray) = inner.decrypt(bytes, aad)
     }
-    private fun idle() = shadowOf(android.os.Looper.getMainLooper()).idle()
 
     @Test fun `tapping Save twice while the write runs makes one save`() {
         val cipher = Blocking(AesHistoryCipher { key }); store = SnippetStore(file, cipher)
         show(); fill("my link", "x1")
         cipher.block = true
         saveButton().performClick()
-        compose.waitUntil(5_000) { idle(); cipher.calls.get() == 1 }
+        compose.waitUntilIdling { cipher.calls.get() == 1 }
         saveButton().assertIsNotEnabled()
         saveButton().performClick()
         cipher.gate.countDown()
-        compose.waitUntil(10_000) { idle(); compose.onAllNodesWithTag("snippets-add").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("snippets-add").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, cipher.calls.get()); assertEquals(1, store.load().set.items.size)
     }
     @Test fun `a delete confirmed while a save runs waits its turn and is not lost`() {
@@ -276,12 +274,12 @@ class SnippetsScreenTest {
         compose.onNodeWithTag("snippet-expansion").performTextClearance(); compose.onNodeWithTag("snippet-expansion").performTextInput("new")
         cipher.block = true
         saveButton().performClick()
-        compose.waitUntil(5_000) { idle(); cipher.calls.get() == 1 }
+        compose.waitUntilIdling { cipher.calls.get() == 1 }
         compose.onNodeWithTag("snippets-form-cancel").performClick()
         compose.onNodeWithTag("snippet-delete-b").performClick()
         compose.onNode(hasText(str(R.string.snippets_delete)) and hasClickAction()).performClick()
         cipher.gate.countDown()
-        compose.waitUntil(10_000) { idle(); store.load().set.items.size == 1 }
+        compose.waitUntilIdling { store.load().set.items.size == 1 }
         val left = store.load().set.items.single()
         assertEquals("a", left.id); assertEquals("the edit that was running is kept too", "new", left.expansion)
     }
@@ -313,13 +311,13 @@ class SnippetsScreenTest {
         // A file where a folder is needed makes the write fail for real.
         dir.deleteRecursively(); File(dir.path).writeText("not a folder")
         show(); fill("my link", "x1"); saveButton().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("snippet-editor-failed").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("snippet-editor-failed").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(str(R.string.snippets_save_failed)).assertExists()
         compose.onNodeWithTag("snippets-form-cancel").performScrollTo().performClick()
         compose.onNodeWithTag("snippets-cue").performScrollTo().performClick()
         compose.onNodeWithTag("snippets-cue-input").performTextInput("note")
         saveButton().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("snippets-cue-failed").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("snippets-cue-failed").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun `while the list is being read the screen shows progress, not a blank page`() {
@@ -333,7 +331,7 @@ class SnippetsScreenTest {
         compose.setContent { BabbleFlowTheme(false) { SnippetsScreen(app, store) } }
         compose.onNodeWithTag("snippets-loading").assertExists()
         release.countDown()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("snippets-add").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("snippets-add").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithTag("snippets-loading").assertCountEquals(0)
     }
 }

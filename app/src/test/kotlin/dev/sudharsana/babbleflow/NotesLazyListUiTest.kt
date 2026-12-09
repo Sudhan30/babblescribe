@@ -76,14 +76,15 @@ class NotesLazyListUiTest {
 
     @Test fun `2000 rows compose only the rows near the screen and the first frame is quick`() {
         entries = notes(2_000)
-        val start = System.nanoTime()
+        // CPU time of the test thread, which composes and measures the screen: a wall clock also counts GC pauses and waits for a core.
+        val start = threadCpuNanos()
         show()
         compose.onNodeWithTag("transcript-n0").assertExists()
-        val ms = (System.nanoTime() - start) / 1_000_000
+        val ms = (threadCpuNanos() - start) / 1_000_000
         val composed = composedRows()
         println("NotesLazyListUiTest: 2000 rows first composition ms=$ms composed rows=$composed")
         assertTrue("composed $composed of 2000 rows", composed in 1..60)
-        // A generous wall clock gate: the same screen with a plain Column composed every row and took many seconds on this runner.
+        // A generous CPU time gate: the same screen with a plain Column composed every row and took many seconds on this runner.
         assertTrue("first composition took $ms ms", ms < 8_000)
     }
 

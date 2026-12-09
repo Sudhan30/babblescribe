@@ -114,8 +114,7 @@ class VoiceKeyboardSessionTest {
 
     private fun TestScope.settle() {
         runCurrent()
-        var spins = 0
-        while (controller.state.value.phase == StudioPhase.PROCESSING && spins++ < 2_000) { runCurrent(); Thread.sleep(5) }
+        awaitTrue("the take to leave PROCESSING", seen = { "${controller.state.value.phase} ${controller.state.value.message}" }) { runCurrent(); controller.state.value.phase != StudioPhase.PROCESSING }
         runCurrent()
     }
 
@@ -1077,8 +1076,7 @@ class VoiceKeyboardSessionTest {
 
     private fun TestScope.fullTakeStart(gate: CompletableDeferred<StudioText>) {
         holdTake(); mic.finish(audio); runCurrent()
-        var spins = 0
-        while (controller.state.value.phase != StudioPhase.PROCESSING && spins++ < 500) { runCurrent(); Thread.sleep(5) }
+        awaitTrue("the take to reach PROCESSING", seen = { "${controller.state.value.phase} ${controller.state.value.message}" }) { runCurrent(); controller.state.value.phase == StudioPhase.PROCESSING }
     }
 
     @Test fun `a flip is ignored while locked, in a password field and in a no microphone field`() = runTest(dispatcher) {

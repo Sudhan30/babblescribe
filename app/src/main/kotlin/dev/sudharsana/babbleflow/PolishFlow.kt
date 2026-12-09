@@ -81,11 +81,14 @@ data class WritingChoice(val version: Int = 1, val target: String, val model: St
     fun problem(kindOf: (String) -> ConnectionKind?): String? {
         val kind = kindOf(target) ?: return "This connection no longer exists"
         if (!kind.text) return "This connection cannot write text"
-        if (model.isBlank() && target != PAIRED_SERVER_ID) return "Choose a model"
+        if (model.isBlank() && target != PAIRED_SERVER_ID) return CHOOSE_MODEL
         return null
     }
 
     companion object {
+        /** The one reason of [problem] that [userText] knows; the screens show it in the phone's language. */
+        internal const val CHOOSE_MODEL = "Choose a model"
+
         fun fromJson(j: JSONObject): WritingChoice {
             require(j.optInt("version", 1) == 1) { "Unknown writing choice version" }
             return WritingChoice(1, j.getString("target"), j.getString("model"))

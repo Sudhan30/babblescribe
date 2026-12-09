@@ -116,6 +116,10 @@
         <item quantity="one">Recorded %1$d second</item>
         <item quantity="other">Recorded %1$d seconds</item>
     </plurals>
+    <plurals name="l10n_st_bd_polished_sections">
+        <item quantity="one">Polished %1$d section</item>
+        <item quantity="other">Polished %1$d sections</item>
+    </plurals>
     <plurals name="l10n_fin_b_calls">
         <item quantity="one">%1$s call</item>
         <item quantity="other">%1$s calls</item>

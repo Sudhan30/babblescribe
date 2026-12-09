@@ -16,7 +16,6 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -43,7 +42,12 @@ class ImportDecodeServiceTest {
     }
     @After fun tearDown() { ImportDecodeHooks.reset(); root.deleteRecursively() }
 
-    private fun settle() { repeat(30) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(20) } }
+    /**
+     * Waits for the service's answer, which its worker thread posts to the paused main looper. Wait for it BEFORE [drain]: Robolectric's pipe is a
+     * file, so a read returns at the end of what is written so far and never waits for the writer. The worker closes its end before it sends the
+     * answer, so once the answer is here every byte is in the file.
+     */
+    private fun awaitResult() = awaitIdling("the import service's MSG_RESULT", seen = { "replies ${replies.map { it.what }}" }) { replies.any { it.what == ImportDecodeProtocol.MSG_RESULT } }
     private fun pcm(n: Int) = ByteArray(n) { (it % 100).toByte() }
     private fun fakeDecoder(result: DecodeResult, write: ByteArray = ByteArray(0)) = object : AudioImportDecoder {
         override fun decode(staged: StagedSource, sink: PcmSink, limits: DecodeLimits): DecodeResult { if (write.isNotEmpty()) sink.write(write, write.size); return result }
@@ -65,7 +69,7 @@ class ImportDecodeServiceTest {
         decoderOf(fakeDecoder(DecodeResult.Ok(1234, true), pcm(5000)))
         val service = Robolectric.buildService(ImportDecodeService::class.java).create().get()
         val read = send(service, "job1", 77)
-        settle(); val audio = drain(read)
+        awaitResult(); val audio = drain(read)
         assertArrayEquals(pcm(5000), audio)
         assertEquals(ImportDecodeProtocol.MSG_STARTED, replies.first().what)
         assertTrue("every reply has the token", replies.all { ImportDecodeProtocol.tokenOf(it.data) == 77 })
@@ -78,7 +82,7 @@ class ImportDecodeServiceTest {
         for (result in listOf(DecodeResult.NoAudio, DecodeResult.HasVideo, DecodeResult.Failed, DecodeResult.Stalled)) {
             replies.clear(); decoderOf(fakeDecoder(result))
             val service = Robolectric.buildService(ImportDecodeService::class.java).create().get()
-            val r2 = send(service, "job2", 5); settle(); drain(r2)
+            val r2 = send(service, "job2", 5); awaitResult(); drain(r2)
             assertSame(result, ImportDecodeProtocol.readResult(replies.last().data))
         }
     }
@@ -91,7 +95,7 @@ class ImportDecodeServiceTest {
             Case("job3", 5, boom), Case("job3", 0, fakeDecoder(DecodeResult.Ok(1, false), pcm(10)))).withIndex()) {
             replies.clear(); decoderOf(c.decoder)
             val service = Robolectric.buildService(ImportDecodeService::class.java).create().get()
-            val r3 = send(service, c.id, c.token); settle(); drain(r3)
+            val r3 = send(service, c.id, c.token); awaitResult(); drain(r3)
             val last = replies.lastOrNull { it.what == ImportDecodeProtocol.MSG_RESULT }
             assertNotNull("case $i answered", last)
             assertSame("case $i", DecodeResult.Failed, ImportDecodeProtocol.readResult(last!!.data))
@@ -104,7 +108,7 @@ class ImportDecodeServiceTest {
         decoderOf(object : AudioImportDecoder { override fun decode(staged: StagedSource, sink: PcmSink, limits: DecodeLimits): DecodeResult { decoded = true; return DecodeResult.Failed } })
         val service = Robolectric.buildService(ImportDecodeService::class.java).create().get()
         val binder = service.onBind(Intent())!!; service.onUnbind(Intent())
-        val r4 = send(service, "job4", 9, binder); settle(); drain(r4)
+        val r4 = send(service, "job4", 9, binder); awaitResult(); drain(r4)
         assertFalse(decoded); assertSame(DecodeResult.Failed, ImportDecodeProtocol.readResult(replies.last().data))
     }
 

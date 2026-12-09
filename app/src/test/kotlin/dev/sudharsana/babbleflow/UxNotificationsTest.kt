@@ -67,13 +67,12 @@ class UxNotificationsTest {
         assertEquals(Routes.MODELS, routeOf(n))
     }
 
-    @Test fun `a meeting pass timeout says it paused with no meeting text and a tap opens the meeting`() {
+    @Test fun `a meeting pass timeout with no pass running says nothing and still stops the service`() {
         val service = Robolectric.buildService(MeetingPassService::class.java).create().get()
         service.onTimeout(1, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         assertTrue(shadowOf(service).isStoppedBySelf)
-        val n = notes.allNotifications.single { it.extras.getString(Notification.EXTRA_TEXT) == app.getString(R.string.meeting_pass_timeout_text) }
-        assertEquals(Routes.MEETING, screenOf(n))
-        assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
+        // The notice that says a pass paused (no meeting text, private, a tap opens the meeting) is covered where a pass runs: MeetingPassServiceTest.
+        assertTrue(notes.allNotifications.none { it.extras.getString(Notification.EXTRA_TEXT) == app.getString(R.string.meeting_pass_timeout_text) })
     }
 
     private fun micResult(granted: Boolean, asked: Boolean, rationaleBefore: Boolean = false): Pair<Boolean, Intent?> {
@@ -126,8 +125,7 @@ class UxNotificationsTest {
         val server = java.net.ServerSocket(0)
         val files = listOf(ModelFile("model.bin", "http://127.0.0.1:${server.localPort}/m", "00", 10L))
         assertTrue(ModelDownloader.startDownload(app, MODEL_CATALOG.first(), "unused", files = files, networkAttempts = 1))
-        val end = System.nanoTime() + 5_000_000_000
-        while (ModelDownloader.activeModels().isEmpty() && System.nanoTime() < end) Thread.sleep(10)
+        awaitTrue("the blocked download to become active", seen = { ModelDownloader.activeModels() }) { ModelDownloader.activeModels().isNotEmpty() }
         return server
     }
 
@@ -143,9 +141,7 @@ class UxNotificationsTest {
             job.onStopJob(stoppedParams(reason))
         } finally {
             MODEL_CATALOG.first().let { ModelDownloader.cancel(it, app) }
-            val end = System.nanoTime() + 10_000_000_000
-            while (ModelDownloader.activeModels().isNotEmpty() && System.nanoTime() < end) Thread.sleep(5)
-            assertTrue("the download worker left", ModelDownloader.activeModels().isEmpty())
+            awaitTrue("the download worker to leave", seen = { ModelDownloader.activeModels() }) { ModelDownloader.activeModels().isEmpty() }
             server.close()
         }
     }
