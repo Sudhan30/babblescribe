@@ -40,6 +40,8 @@ class GuidedConnectEditorTest {
     private val clipboard get() = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     private val groq = CONNECTION_PRESETS.first { it.title == "Groq" }
     private val openRouter = CONNECTION_PRESETS.first { it.title == "OpenRouter" }
+    private val deepgram = CONNECTION_PRESETS.first { it.title == "Deepgram" }
+    private val deepgramKey = "dg0123456789abcdef0123456789abcdef01234567"
     private val custom = CONNECTION_PRESETS.first { it.title == "Custom OpenAI compatible" }
     private val groqKey = "gsk_abcdefghijklmnopqrstuvwxyz1234"
     private val orKey = "sk-or-v1-abcdefghijklmnopqrstuvwxyz1234"
@@ -365,6 +367,119 @@ class GuidedConnectEditorTest {
         return Connections.get(app, "conn-groq")!!
     }
     private fun fieldText(label: String) = compose.onNodeWithText(label).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
+
+    // The Deepgram model list is public and carries no key, so Test connection is where a Deepgram key is checked.
+    @Test fun `Test connection on a Deepgram connection checks the key through the guided key check`() {
+        show(deepgram)
+        compose.onNodeWithText("API key").performTextInput(deepgramKey)
+        compose.onNodeWithText("Test connection").performScrollTo().performClick()
+        compose.waitUntilIdling { asked.isNotEmpty() }
+        assertEquals(listOf(deepgramKey), asked)
+        compose.onNodeWithText(app.getString(R.string.key_check_works)).assertExists()
+    }
+
+    // A migrated or restored Deepgram connection has no preset title and may sit on a regional host. It must still get the key check.
+    @Test fun `Test connection on a saved Deepgram connection with no preset and a regional address checks the key`() {
+        val saved = Connection("conn-dg", "Deepgram", ConnectionKind.DEEPGRAM, "https://api.eu.deepgram.com/v1", false, false, null)
+        Connections.save(app, saved, deepgramKey)
+        show(null, Connections.get(app, "conn-dg"))
+        compose.onNodeWithText("Test connection").performScrollTo().performClick()
+        compose.waitUntilIdling { asked.isNotEmpty() }
+        assertEquals(listOf(deepgramKey), asked)
+    }
+
+    // Only the key check looks at the address of a Deepgram connection that has no preset. Everything else (usage rows, prices, the guided buttons, the delete note) keeps what main does.
+    @Test fun `a Deepgram connection with no preset finds the key check only on a Deepgram host`() {
+        fun dg(url: String) = Connection("c", "Deepgram", ConnectionKind.DEEPGRAM, url, false, false, null)
+        assertEquals("Deepgram", keyCheckPresetFor(dg("https://api.eu.deepgram.com/v1"))?.title)
+        assertEquals("Deepgram", keyCheckPresetFor(dg("https://api.deepgram.com"))?.title)
+        assertEquals(null, keyCheckPresetFor(dg("https://deepgram.com.evil.example/v1")))
+        assertEquals(null, keyCheckPresetFor(dg("http://192.168.1.20:8080/v1")))
+        assertEquals(KeyCheckSpec.DEEPGRAM, KeyCheck.specFor(dg("https://api.eu.deepgram.com/v1")))
+    }
+
+    @Test fun `a Deepgram connection with no preset keeps its old usage identity and preset`() {
+        val saved = Connection("c", "Deepgram", ConnectionKind.DEEPGRAM, "https://api.eu.deepgram.com/v1", false, false, null)
+        assertEquals(null, connectionPresetFor(saved))
+        assertEquals(null, saved.usageIdentity().preset)
+        assertEquals(UsageIdentity("c", ConnectionKind.DEEPGRAM.wire, saved.routeType(), null), saved.usageIdentity())
+        assertEquals("", defaultModel(saved, Task.SPEECH))
+    }
+
+    // The OpenRouter list is public and carries no key. A connection saved under a preset with no key check (Custom OpenAI compatible) but pointed at openrouter.ai must still get the key check.
+    @Test fun `Test connection on a Custom OpenAI compatible connection at openrouter ai runs the guided key check`() {
+        val saved = Connection("conn-or", "Mine", ConnectionKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", false, false, "Custom OpenAI compatible")
+        Connections.save(app, saved, orKey)
+        show(null, Connections.get(app, "conn-or"))
+        compose.onNodeWithText("Test connection").performScrollTo().performClick()
+        compose.waitUntilIdling { asked.isNotEmpty() }
+        assertEquals(listOf(orKey), asked)
+    }
+
+    // OpenRouter also answers the OpenAI Responses and Anthropic Messages shapes, so a connection of those kinds can point there and read the same public list.
+    private fun testConnectionAtOpenRouter(kind: ConnectionKind, preset: String) {
+        val saved = Connection("conn-or", "Mine", kind, "https://openrouter.ai/api/v1", false, false, preset)
+        Connections.save(app, saved, orKey)
+        show(null, Connections.get(app, "conn-or"))
+        compose.onNodeWithText("Test connection").performScrollTo().performClick()
+        compose.waitUntilIdling { asked.isNotEmpty() }
+        assertEquals(listOf(orKey), asked)
+    }
+
+    @Test fun `Test connection on a Custom Responses API connection at openrouter ai runs the guided key check`() =
+        testConnectionAtOpenRouter(ConnectionKind.OPENAI_RESPONSES, "Custom Responses API")
+
+    @Test fun `Test connection on a Custom Anthropic Messages API connection at openrouter ai runs the guided key check`() =
+        testConnectionAtOpenRouter(ConnectionKind.ANTHROPIC, "Custom Anthropic Messages API")
+
+    // The rule behind every case above: wherever the model list request carries no key, Test connection must not fall back to it.
+    @Test fun `no connection kind or preset reaches a public model list without a key check`() {
+        val addresses = listOf("https://openrouter.ai/api/v1", "https://openrouter.ai/api", "https://api.deepgram.com/v1", "https://api.eu.deepgram.com/v1", "https://api.au.deepgram.com", "https://api.in.deepgram.com/v1")
+        val presets = CONNECTION_PRESETS.map { it.title } + listOf(null, "Not a preset")
+        var publicLists = 0
+        for (kind in ConnectionKind.entries) for (preset in presets) for (address in addresses) for (task in Task.entries.filter { it != Task.WRITING }) {
+            val connection = Connection("c", "Mine", kind, address, false, false, preset)
+            val profile = runCatching { connection.asProfile(task, "model") }.getOrNull() ?: continue
+            // A list address that cannot be built sends nothing, so there is nothing to answer for.
+            if (runCatching { profile.modelsUrl() }.isFailure) continue
+            if (kind == ConnectionKind.PAIRED || !kind.hasModelList) continue
+            if (modelListRequest(profile, "secret").header("Authorization") == null && profile.hasPublicModelList()) {
+                publicLists++
+                assertTrue("$kind / $preset / $address / $task: a public list answers any key, so a key check must run", KeyCheck.specFor(connection) != null)
+            }
+        }
+        assertTrue("the table reaches public lists", publicLists > 20)
+    }
+
+    @Test fun `only the exact host openrouter ai gets the OpenRouter key check for a connection whose preset has none`() {
+        fun c(url: String, preset: String? = "Custom OpenAI compatible", kind: ConnectionKind = ConnectionKind.OPENAI_COMPATIBLE) = Connection("c", "Mine", kind, url, false, false, preset)
+        assertEquals("OpenRouter", keyCheckPresetFor(c("https://openrouter.ai/api/v1"))?.title)
+        assertEquals("OpenRouter", keyCheckPresetFor(c("https://OpenRouter.ai/api/v1", preset = null))?.title)
+        assertEquals(KeyCheckSpec.OPENROUTER, KeyCheck.specFor(c("https://openrouter.ai/api/v1")))
+        // Look alike hosts and other kinds get no fallback: the own preset (no key check) is what comes back.
+        assertEquals(null, keyCheckPresetFor(c("https://openrouter.ai.evil.example/api/v1"))?.keyCheck)
+        assertEquals(null, keyCheckPresetFor(c("https://evil.example/openrouter.ai/api/v1"))?.keyCheck)
+        assertEquals(null, keyCheckPresetFor(c("https://api.openrouter.ai/v1"))?.keyCheck)
+        // Every kind that lists models through the address as typed gets the check at the exact host. Deepgram's list cannot be built there, and ElevenLabs and Sarvam have no list.
+        for (kind in listOf(ConnectionKind.OPENAI_RESPONSES, ConnectionKind.ANTHROPIC, ConnectionKind.GEMINI, ConnectionKind.OPENAI_COMPATIBLE))
+            assertEquals(kind.name, "OpenRouter", keyCheckPresetFor(c("https://openrouter.ai/api/v1", kind = kind, preset = null))?.title)
+        for (kind in listOf(ConnectionKind.OPENAI_RESPONSES, ConnectionKind.ANTHROPIC, ConnectionKind.GEMINI))
+            assertEquals(kind.name, null, keyCheckPresetFor(c("https://openrouter.ai.evil.example/api/v1", kind = kind, preset = null))?.keyCheck)
+        for (kind in listOf(ConnectionKind.ELEVENLABS, ConnectionKind.SARVAM, ConnectionKind.DEEPGRAM))
+            assertEquals(kind.name, null, keyCheckPresetFor(c("https://openrouter.ai/api/v1", kind = kind, preset = null))?.keyCheck)
+        assertEquals(null, KeyCheck.specFor(c("https://openrouter.ai.evil.example/api/v1", preset = null)))
+        // A connection under a preset that has its own key check keeps it.
+        assertEquals("Groq", keyCheckPresetFor(c(groq.baseUrl, preset = "Groq"))?.title)
+    }
+
+    @Test fun `a Deepgram key the check rejects is reported as rejected`() {
+        answer = KeyCheckResult.Rejected("")
+        show(deepgram)
+        compose.onNodeWithText("API key").performTextInput(deepgramKey)
+        compose.onNodeWithText("Test connection").performScrollTo().performClick()
+        compose.waitUntilIdling { asked.isNotEmpty() }
+        compose.onNodeWithText(app.getString(R.string.key_check_rejected)).assertExists()
+    }
 
     @Test fun `a restore with an address of another origin starts with no key and sends nothing`() {
         panel(true)

@@ -125,7 +125,6 @@ class SarvamSpeechEngine(
     companion object {
         const val DEFAULT_URL = "https://api.sarvam.ai"
         const val HOST = "api.sarvam.ai"
-        const val USER_AGENT = "BabbleScribe/0.1.1 Android"
         const val NAME = "Sarvam"
         private const val CACHE_MS = 60_000L
         private const val BAD_KEY = "Invalid API key characters"
