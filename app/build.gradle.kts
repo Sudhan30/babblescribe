@@ -183,6 +183,8 @@ tasks.withType<Test> {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         showStackTraces = true
     }
+    // ThirdPartyNoticeTest compares the shipped notice with the file inside the resolved litertlm-android AAR, so a version bump without a refresh fails in CI.
+    doFirst { systemProperty("litertlm.aar", litertlmAarFile()?.absolutePath ?: "") }
     // Source scan tests read src/main/kotlin, so a change there must rerun them.
     inputs.dir("src/main/kotlin").withPathSensitivity(PathSensitivity.RELATIVE)
     // The suite runs 3 to 4+ minutes on CI runners; 4 minutes timed out on a healthy run.
@@ -260,6 +262,11 @@ tasks.register("printFlavorClasspaths") {
         }
     }
 }
+
+// The resolved LiteRT LM AAR file (null when it is not on the classpath); ThirdPartyNoticeTest reads its notice file.
+fun litertlmAarFile(): File? =
+    configurations.getByName("ossReleaseRuntimeClasspath").resolvedConfiguration.resolvedArtifacts
+        .firstOrNull { it.moduleVersion.id.group == "com.google.ai.edge.litertlm" && it.extension == "aar" }?.file
 
 // The LiteRT LM AAR's native libraries, read from the resolved AAR itself. Release builds ship them (on phone polishing is wired); the abiFilters
 // above keep only arm64-v8a. scripts/check_litertlm_packaging.py checks the APKs against this list: present for arm64-v8a, no other ABI.

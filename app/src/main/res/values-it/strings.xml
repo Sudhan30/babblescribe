@@ -2161,6 +2161,8 @@
     <string name="l10n_set_licences_with_speech_model">%1$s, modello vocale</string>
     <string name="l10n_set_licences_not_affiliated">BabbleScribe non è affiliata a ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic o Google.</string>
     <string name="l10n_set_licences_unavailable">Testo della licenza non disponibile.</string>
+    <string name="l10n_set_licences_third_party_of">Avvisi di terze parti di %1$s</string>
+    <string name="l10n_set_licences_third_party_sub">Codice open source incluso nella libreria</string>
     <string name="l10n_set_themes_cancel">Annulla</string>
     <string name="l10n_set_themes_continue">Continua</string>
     <string name="l10n_set_themes_retry_failed">Riprova le note non riuscite</string>

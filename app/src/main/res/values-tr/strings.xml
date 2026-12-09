@@ -2161,6 +2161,8 @@
     <string name="l10n_set_licences_with_speech_model">%1$s, konuşma modeli</string>
     <string name="l10n_set_licences_not_affiliated">BabbleScribe; ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic veya Google ile bağlantılı değildir.</string>
     <string name="l10n_set_licences_unavailable">Lisans metni kullanılamıyor.</string>
+    <string name="l10n_set_licences_third_party_of">%1$s üçüncü taraf bildirimleri</string>
+    <string name="l10n_set_licences_third_party_sub">Kitaplığın içindeki açık kaynak kod</string>
     <string name="l10n_set_themes_cancel">İptal</string>
     <string name="l10n_set_themes_continue">Devam et</string>
     <string name="l10n_set_themes_retry_failed">Başarısız notları yeniden dene</string>
