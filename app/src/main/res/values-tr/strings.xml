@@ -1282,6 +1282,9 @@
     <string name="tdy_could_not_finish">Tamamlanamadı · özgün metniniz korunur</string>
     <string name="tdy_cloud_off_private">Özel oturum açıkken bulutta yazma kapalıdır. Özel kaydı bitirin veya silin ya da kaydedicideki anahtarı kapatın, veya kendi ağınızdaki bir yazma bağlantısını seçin.</string>
     <string name="tdy_cloud_off_phone_only">Yalnızca telefon ve sunucum açıkken bulutta yazma kapalıdır. Kendi ağınızdaki bir yazma bağlantısını seçin.</string>
+    <string name="tdy_title_nothing_chosen">Başlık önermek için Bağlantılar bölümünden bir metni düzenleme bağlantısı veya yazma bağlantısı seçin</string>
+    <string name="tdy_title_cloud_off">Yalnızca telefon ve sunucum açıkken bulut bağlantıları kapalıdır</string>
+    <string name="tdy_title_paused">Yalnızca bu telefonda açıkken başlıklar duraklatılır</string>
     <string name="tdy_goes_to_server">Sunucunuza (%1$s) gider.</string>
     <string name="tdy_sends_own_network">Bu notu %1$s hizmetine gönderir. Kendi ağınızda kalır.</string>
     <string name="tdy_sends_terms">Bu notu %1$s hizmetine gönderir. Onların koşulları geçerlidir. Ücretlendirilebilir.</string>
