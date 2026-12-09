@@ -81,6 +81,16 @@ class NoteSaveStateTest {
     private fun stored() = runBlocking { repo.entry("n") }
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun saveDrawn() = exists("note-save")
+    /** Waits for Save to be drawn: only the title effect (or an edit) moves it, so this cannot pass before the effect has run. */
+    private fun waitSaveDrawn() = compose.waitUntilIdling { saveDrawn() }
+    private fun waitSaveGone() = compose.waitUntilIdling { !saveDrawn() }
+    private fun waitTitleShows(title: String) = compose.waitUntilIdling { runCatching { compose.onNodeWithTag("transcript-title").assertTextEquals(title) }.isSuccess }
+    /** Saves a title typed now and waits until the store holds it and Save is gone. */
+    private fun saveTitle(title: String) {
+        typeTitle(title)
+        compose.tapSaveOnNotePage()
+        compose.waitUntilIdling { stored()?.title == title.trim() && !saveDrawn() }
+    }
     private fun back() = compose.onNodeWithContentDescription(app.getString(R.string.notes_back_to_list)).performClick()
     private fun typeText(text: String) = compose.onNodeWithTag("transcript-text").performTextReplacement(text)
     private fun typeTitle(title: String) = compose.onNodeWithTag("transcript-title").performTextReplacement(title)
@@ -111,8 +121,8 @@ class NoteSaveStateTest {
     // The saved title
 
     /**
-     * The store writes the title trimmed. The page must remember exactly that: remembering the field as typed made the next read of the history see "the field
-     * equals what was saved" and overwrite the field with the trimmed title while the cursor was in it, so a space typed at the end vanished and the next word ran into the last.
+     * The store writes the title trimmed. The list keeps showing the title from before the save until the app reads again, and the field must not be replaced by the
+     * trimmed title when it does: the cursor may be in it, and a space typed at the end would vanish. Typing on shows it: the joined text keeps the space.
      */
     @Test fun `a title typed with a space at its end keeps it when the history is read again, and Save is gone`() {
         show()
@@ -120,9 +130,13 @@ class NoteSaveStateTest {
         compose.onNodeWithTag("note-save").assertIsEnabled()
         compose.tapSaveOnNotePage()
         compose.waitUntilIdling { stored()?.title == "New title" }
-        compose.waitUntilIdling { !saveDrawn() }
+        waitSaveGone()
         readHistoryAgain()
-        compose.onNodeWithTag("transcript-title").assertTextEquals("New title ")
+        compose.onNodeWithTag("transcript-title").performTextInput("x")
+        compose.onNodeWithTag("transcript-title").assertTextEquals("New title x")
+        // The same title again, as it was saved: nothing is unsaved, after the read has surely been taken in.
+        typeTitle("New title ")
+        waitSaveGone()
         compose.onAllNodesWithTag("note-save").assertCountEquals(0)
         assertBackCloses()
     }
@@ -304,28 +318,70 @@ class NoteSaveStateTest {
     // The history read again, and a rotation
 
     /**
-     * A list read before the page's newest write arrives after it (a read of the whole history holds the store while a second save waits). The page set its saved
-     * title when its own write landed, so the stale list must not overwrite the field: the stored title is checked first and the older list is ignored.
+     * A list read before the page's newest title save arrives after it. The page cannot tell it from a title written elsewhere, so it does what it does for any
+     * title that arrives over a typed field: it leaves the field alone, and because the list does not show the title the field holds, it asks (Save is drawn, Back
+     * asks) until the next read brings the stored title. Deliberate: it asks rather than guesses, and nothing is lost either way.
      */
     @Test fun `a list read before the newest title save arrives later and does not replace the field`() {
         show()
-        typeTitle("Title A")
-        compose.tapSaveOnNotePage()
-        compose.waitUntilIdling { stored()?.title == "Title A" && !saveDrawn() }
+        saveTitle("Title A")
         val stale = listOf(stored()!!)
-        typeTitle("Title B")
-        compose.tapSaveOnNotePage()
-        compose.waitUntilIdling { stored()?.title == "Title B" && !saveDrawn() }
-        entries = stale; compose.waitForIdle()
+        saveTitle("Title B")
+        entries = stale
+        waitSaveDrawn()
         compose.onNodeWithTag("transcript-title").assertTextEquals("Title B")
-        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
+        assertBackAsks()
         // Typing on lands after what was typed, not after the older title.
         compose.onNodeWithTag("transcript-title").performTextInput(" more")
         compose.onNodeWithTag("transcript-title").assertTextEquals("Title B more")
-        // The later read brings the stored title: nothing moves, and the unsaved typing stays.
+    }
+
+    /** The other half: the next read brings the stored title, and Save goes again with the field as it was. */
+    @Test fun `after a list read before the newest title save the next read brings the stored title and Save goes`() {
+        show()
+        saveTitle("Title A")
+        val stale = listOf(stored()!!)
+        saveTitle("Title B")
+        entries = stale
+        waitSaveDrawn()
         readHistoryAgain()
-        compose.onNodeWithTag("transcript-title").assertTextEquals("Title B more")
+        waitSaveGone()
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Title B")
+        assertBackCloses()
+    }
+
+    /** A title written elsewhere after this page's save, shown before the list ever showed the page's own title: the field holds a title the store does not, so Save is drawn and Back asks. */
+    @Test fun `a title written elsewhere after a title save is shown by the next read, and the typed title stays unsaved`() {
+        show()
+        saveTitle("Typed")
+        runBlocking { assertTrue(repo.setTypedTitle("n", "Written elsewhere")) }
+        readHistoryAgain()
+        waitSaveDrawn()
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Typed")
+        assertBackAsks()
+    }
+
+    /** The list has not shown the saved title yet: typing the previous title back is an edit, not a return to the saved state. */
+    @Test fun `after a title save the list has not shown yet, typing the previous title back is unsaved`() {
+        show()
+        saveTitle("Typed")
+        typeTitle("Plan")
+        waitSaveDrawn()
         compose.onNodeWithTag("note-save").assertIsEnabled()
+        assertBackAsks()
+    }
+
+    /** A save of the text alone sets the unchanged title as its own; a title from outside afterwards still fills the field the user never typed in. */
+    @Test fun `after a save of the text alone a title from outside still fills the untouched field`() {
+        show()
+        typeText("Hello there.")
+        compose.tapSaveOnNotePage()
+        compose.waitUntilIdling { stored()?.text == "Hello there." && !saveDrawn() }
+        runBlocking { assertTrue(repo.setTypedTitle("n", "Written elsewhere")) }
+        readHistoryAgain()
+        waitTitleShows("Written elsewhere")
+        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
+        assertBackCloses()
     }
 
     @Test fun `a read of the history that brings the note's own title changes nothing, and an unsaved edit stays unsaved`() {
@@ -334,7 +390,8 @@ class NoteSaveStateTest {
         typeText("um hello there!")
         // The app read the history again (another note changed): this note arrives as it was stored.
         readHistoryAgain()
-        compose.onNodeWithTag("transcript-title").assertTextEquals("Typed, not saved")
+        compose.onNodeWithTag("transcript-title").performTextInput(" more")
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Typed, not saved more")
         compose.onNodeWithTag("transcript-text").assertTextEquals("um hello there!")
         compose.onNodeWithTag("note-save").assertIsEnabled()
         assertBackAsks()
@@ -345,7 +402,7 @@ class NoteSaveStateTest {
         show()
         runBlocking { repo.setTypedTitle("n", "Written elsewhere") }
         readHistoryAgain()
-        compose.onNodeWithTag("transcript-title").assertTextEquals("Written elsewhere")
+        waitTitleShows("Written elsewhere")
         compose.onAllNodesWithTag("note-save").assertCountEquals(0)
         assertBackCloses()
     }
@@ -356,7 +413,9 @@ class NoteSaveStateTest {
         typeTitle("Typed, not saved")
         runBlocking { repo.setTypedTitle("n", "Written elsewhere") }
         readHistoryAgain()
-        compose.onNodeWithTag("transcript-title").assertTextEquals("Typed, not saved")
+        // Typing on shows whether the field was replaced: the joined text keeps what was typed.
+        compose.onNodeWithTag("transcript-title").performTextInput(" more")
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Typed, not saved more")
         compose.onNodeWithTag("note-save").assertIsEnabled()
         assertBackAsks()
     }

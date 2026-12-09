@@ -155,9 +155,10 @@ class SuggestTitleUiTest {
         compose.setContent {NotePage(app, repo, listOf(shown.value), "n", {}, {})}
         compose.waitForIdle()
         titleField().performTextReplacement("Half typed")
-        runBlocking {assertTrue(repo.applySuggestedTitle("n","Suggested title",NoteLabels.hash(note.text),repo.policy().epoch,overwriteSuggested=true))}
-        shown.value=runBlocking {repo.entry("n")}!!;compose.waitForIdle()
-        titleField().assertTextContains("Half typed")
+        shown.value=note.copy(title="Suggested title",titleSource=TranscriptEntry.TITLE_SUGGESTED);compose.waitForIdle()
+        // Typing on shows whether the field was replaced: it joins after what was typed, not after the suggestion.
+        titleField().performTextInput(" more")
+        titleField().assertTextContains("Half typed more")
     }
     @Test fun `an untouched title field shows a suggestion that lands from outside`() {
         connect()
@@ -166,9 +167,7 @@ class SuggestTitleUiTest {
         val shown=androidx.compose.runtime.mutableStateOf(note)
         compose.setContent {NotePage(app, repo, listOf(shown.value), "n", {}, {})}
         compose.waitForIdle()
-        // The app hands the page the stored note, so the title is written to the store first (the page ignores a list title the store does not hold).
-        runBlocking {assertTrue(repo.applySuggestedTitle("n","Suggested title",NoteLabels.hash(note.text),repo.policy().epoch,overwriteSuggested=true))}
-        shown.value=runBlocking {repo.entry("n")}!!;compose.waitForIdle()
+        shown.value=note.copy(title="Suggested title",titleSource=TranscriptEntry.TITLE_SUGGESTED);compose.waitForIdle()
         compose.waitUntilIdling {compose.onAllNodes(hasTestTag("transcript-title") and hasText("Suggested title")).fetchSemanticsNodes().isNotEmpty()}
         titleField().assertTextContains("Suggested title")
     }

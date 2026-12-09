@@ -185,15 +185,12 @@ import java.util.UUID
     var text by rememberSaveable(entry.id) { mutableStateOf(entry.text) }
     var title by rememberSaveable(entry.id) { mutableStateOf(entry.title) }
     // A title that lands from outside (a suggestion) shows up unless the user has typed over the field.
+    // savedTitle is only the title the list last showed: no write of this page assigns it.
     val savedTitle = remember(entry.id) { mutableStateOf(entry.title) }
-    // The list can be older than this page's own newest write (a read of the whole history started before a save and arrived after it), so the stored title is checked first:
-    // a list title that is not the stored one is stale and changes nothing; the next read brings the stored title.
-    LaunchedEffect(entry.title) {
-        val stored = runCatching { history.entry(entry.id)?.title }.getOrNull()
-        if (stored != entry.title) return@LaunchedEffect
-        if (title == savedTitle.value) title = entry.title
-        savedTitle.value = entry.title
-    }
+    // The title this page itself wrote last, trimmed as the store keeps it. It holds until the list brings a changed title (the effect clears it)
+    // and is read only by the unsaved test, never by the rule that replaces the field.
+    var ownTitle by remember(entry.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(entry.title) { if (title == savedTitle.value) title = entry.title; savedTitle.value = entry.title; ownTitle = null }
     var suggesting by remember(entry.id) { mutableStateOf(false) }
     var suggestion by remember(entry.id) { mutableStateOf<String?>(null) }
     var titleNote by remember(entry.id) { mutableStateOf("") }
@@ -301,9 +298,8 @@ import java.util.UUID
                     offers = if (typedOnly) CorrectionOffers.forSave(savedText, savingText, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
                     savedText = savingText
                     // The title is written with the text, so it counts as saved now; waiting for the app to re-read the history would leave Save drawn over a saved note.
-                    // Exactly what the store wrote: it keeps the title trimmed. Remembering the untrimmed field would let the re-read see "the field equals what was saved" and
-                    // overwrite the field with the trimmed title while the cursor is in it, dropping a space typed at the end.
-                    savedTitle.value = savingTitle.trim()
+                    // Exactly what the store wrote (the snapshot, trimmed as the store keeps it). Only the unsaved test reads it; savedTitle stays the list's title, so a re-read never overwrites the field.
+                    ownTitle = savingTitle.trim()
                     typedOnly = true
                     if (thenClose) close()
                 }
@@ -317,7 +313,7 @@ import java.util.UUID
     // Unsaved edits: the text or the title differs from what is saved (the title is saved trimmed). Save is drawn only then, and Back asks first. The saved text moves to the new text only when a save lands,
     // so a running save still counts as an unsaved edit: Save stays drawn (reading Saving) until it lands.
     // Read at call time, never captured: a Back right after a keystroke must see that keystroke, before the page recomposes.
-    val isDirty = { text != savedText || title.trim() != savedTitle.value.trim() }
+    val isDirty = { text != savedText || title.trim() != (ownTitle ?: savedTitle.value.trim()) }
     val dirty = isDirty()
     var confirmClose by remember { mutableStateOf(false) }
     val requestClose = { if (isDirty()) confirmClose = true else close() }
@@ -460,7 +456,7 @@ import java.util.UUID
                                                     when {
                                                         result == null -> titleNote = c.getString(R.string.note_title_none)
                                                         typedNow() -> suggestion = result
-                                                        history.applySuggestedTitle(saved.id, result, NoteLabels.hash(saved.text), epoch, overwriteSuggested = true) -> { title = result; savedTitle.value = result }
+                                                        history.applySuggestedTitle(saved.id, result, NoteLabels.hash(saved.text), epoch, overwriteSuggested = true) -> { title = result; ownTitle = result.trim() }
                                                         typedNow() -> suggestion = result
                                                         else -> titleNote = c.getString(R.string.note_title_changed)
                                                     }
@@ -475,7 +471,7 @@ import java.util.UUID
                                                 {
                                                     scope.launch {
                                                         // Only the title is written, so no stale text from this screen can reach the note.
-                                                        if (history.setTypedTitle(entry.id, s)) { title = s.trim(); savedTitle.value = s.trim(); suggestion = null } else titleNote = c.getString(R.string.note_title_save_failed)
+                                                        if (history.setTypedTitle(entry.id, s)) { title = s.trim(); ownTitle = s.trim(); suggestion = null } else titleNote = c.getString(R.string.note_title_save_failed)
                                                     }
                                                 },
                                                 { Text(stringResource(R.string.note_use_title, s)) }, Modifier.testTag("title-chip"),
