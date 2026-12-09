@@ -369,12 +369,15 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
     private val version=MutableStateFlow(0L)
     private val clearListeners=java.util.concurrent.CopyOnWriteArraySet<()->Unit>()
     val changes:StateFlow<Long> get()=version
+    /** Held by [clear] from the epoch commit to the end of its listeners, and by [policy] alone. Always taken after [lock], never before it. */
+    private val clearing=Any()
     /**
-     * What a take or a job must check before it saves. Reads two preferences and takes no repository lock, so the start of a take never waits behind a slow write,
-     * reload or sweep. A policy is only a claim: [save], [saveProgress] and [keepBeforeRerun] check the setting and the epoch again under the lock, and [clear] commits
-     * the new epoch before it deletes anything, so a policy read before a clear or before history was turned off is refused.
+     * What a take or a job must check before it saves. Reads two preferences and never takes the repository lock, so the start of a take does not wait behind a slow
+     * write, reload or sweep. It does wait for [clear] (only the clear itself, never a clear that is still queued for the lock): a stamp read during Clear history is the
+     * new epoch only after every clear listener has wiped its store, as before. The repository's own write paths ([save], [saveProgress], [keepBeforeRerun]) also check
+     * the setting and the epoch again under the lock, so a policy read before a clear or before history was turned off is refused there.
      */
-    fun policy(privateSession:Boolean=false)=HistoryPolicy(!privateSession && prefs.getBoolean("save_history",true),prefs.getLong("history_epoch",0))
+    fun policy(privateSession:Boolean=false)=synchronized(clearing) {HistoryPolicy(!privateSession && prefs.getBoolean("save_history",true),prefs.getLong("history_epoch",0))}
     /**
      * Saves [entry]. A note that is already saved keeps its title, title source and pin, and when its text changes the previous text
      * is kept as a version first ([kind] says how the new text came to be). Throws [VersionKeepException] when that could not be done;
@@ -712,10 +715,10 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
     suspend fun delete(id:String)=withContext(Dispatchers.IO) {synchronized(lock) {
         store.delete(id).also {labels?.delete(id);versions?.let {v->runCatching {v.delete(id)}};version.value++}   // a failed version delete is swept later
     }.also {runCatching {ShareImportService.cancelReady(context,id)}}}   // a ready notification of a shared note shows its words: it goes with the note
-    suspend fun clear()=withContext(Dispatchers.IO) {synchronized(lock) {
+    suspend fun clear()=withContext(Dispatchers.IO) {synchronized(lock) {synchronized(clearing) {
         check(prefs.edit().putLong("history_epoch",prefs.getLong("history_epoch",0)+1).commit())
         store.clear();labels?.wipe();versions?.wipe();clearListeners.forEach {runCatching(it)};version.value++
-    }.also {runCatching {ShareImportService.cancelReady(context,null)}}}
+    }}.also {runCatching {ShareImportService.cancelReady(context,null)}}}
     /**
      * Saves one note's labels only while the note still exists with the text that was read and the history epoch is unchanged.
      * Checked under the lock before and after the write, like [save], so a delete or clear during a run leaves nothing behind.

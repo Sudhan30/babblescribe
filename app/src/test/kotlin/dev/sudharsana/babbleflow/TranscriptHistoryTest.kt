@@ -139,12 +139,10 @@ class TranscriptHistoryTest {
             assertTrue("the slow operation must still be running",holder.isAlive)
         } finally {cipher.release.countDown();holder.join(30_000)}
     }
-    @Test fun `a policy read while the lock is held is still refused after Clear history`()=runBlocking {
-        val (repo,cipher)=parkingRepo();val first=TranscriptEntry(text="already saved");val late=TranscriptEntry(text="a late save")
+    @Test fun `a policy read before Clear history is still refused after it`()=runBlocking {
+        val repo=repo();val first=TranscriptEntry(text="already saved");val late=TranscriptEntry(text="a late save")
         assertTrue(repo.save(first,repo.policy()))
-        val holder=holdLock(repo,cipher,first.id)
-        val before=try {repo.policy()} finally {cipher.release.countDown();holder.join(30_000)}
-        cipher.armed=false
+        val before=repo.policy()
         repo.clear()
         assertTrue(repo.policy().epoch>before.epoch)
         assertFalse(repo.save(late,before));assertTrue(repo.entries().isEmpty())
@@ -153,10 +151,10 @@ class TranscriptHistoryTest {
         assertTrue(repo.save(late,repo.policy()))
     }
     /**
-     * Documents the one window the lock used to close: a meeting row stamped with the new epoch while [TranscriptRepository.clear] is still inside its
-     * listeners is erased by the meeting wipe that runs after it. The row is not saved by the lock any more; the next persist of the meeting writes it again.
+     * policy() skips the repository lock but still waits for Clear history itself, so a meeting that starts during a clear gets the new epoch only after
+     * every clear listener (the meeting wipe among them) has run, and its row then survives.
      */
-    @Test fun `a meeting row stamped with the new epoch inside the clear window is erased by the meeting wipe`() {
+    @Test fun `a policy read during Clear history waits for the clear and then a meeting row survives`() {
         val repo=repo();val meetings=MeetingStore(MeetingDatabase(app,"hist-m-${UUID.randomUUID()}.db"),AesHistoryCipher {key})
         val inside=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)
         repo.addClearListener {inside.countDown();check(release.await(30,java.util.concurrent.TimeUnit.SECONDS)) {"the test never released the clear"}}
@@ -166,13 +164,23 @@ class TranscriptHistoryTest {
         try {
             assertTrue("clear never reached its listeners",inside.await(30,java.util.concurrent.TimeUnit.SECONDS))
             val read=java.util.concurrent.CompletableFuture.supplyAsync {repo.policy()}
-            val policy=try {read.get(5,java.util.concurrent.TimeUnit.SECONDS)} catch(e:java.util.concurrent.TimeoutException) {null}
-            assertNotNull("policy() waited for clear() to finish",policy)
-            assertEquals(before+1,policy!!.epoch)
+            try {read.get(1,java.util.concurrent.TimeUnit.SECONDS);fail("policy() returned while Clear history was still running")} catch(e:java.util.concurrent.TimeoutException) {}
+            assertFalse(read.isDone)
+            release.countDown();clearing.join(30_000)
+            val policy=read.get(30,java.util.concurrent.TimeUnit.SECONDS)
+            assertEquals(before+1,policy.epoch)
             assertEquals(MeetingWrite.Saved,meetings.putMeeting(MeetingRecord("m1",MeetingStatus.RECORDING,1L,emptyList()),policy.epoch))
-            assertNotNull(meetings.getMeeting("m1",policy.epoch))
         } finally {release.countDown();clearing.join(30_000)}
-        assertNull(meetings.getMeeting("m1",repo.policy().epoch))
+        assertNotNull(meetings.getMeeting("m1",repo.policy().epoch))
+    }
+    /** A listener that reads the policy on the clearing thread must not deadlock on the clear's own monitor. */
+    @Test fun `a clear listener can read the history policy`() {
+        val repo=repo();val seen=java.util.concurrent.atomic.AtomicLong(-1)
+        repo.addClearListener {seen.set(repo.policy().epoch)}
+        val before=repo.policy().epoch
+        val clearing=Thread {runBlocking {repo.clear()}}.apply {isDaemon=true;start()}
+        clearing.join(30_000);assertFalse("clear deadlocked on its own listener",clearing.isAlive)
+        assertEquals(before+1,seen.get())
     }
     @Test fun `a policy read while history was on is refused after history is turned off`()=runBlocking {
         val repo=repo();val entry=TranscriptEntry(text="Some words")
