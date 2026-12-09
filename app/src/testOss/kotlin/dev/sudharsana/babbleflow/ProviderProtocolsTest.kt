@@ -55,7 +55,7 @@ class ProviderProtocolsTest {
     @Test fun `discovery follows each protocol without duplicating endpoints`() {
         val base=ProviderProfile(name="Speech",role="speech",protocol="transcription",baseUrl="https://server.example.com",model="whisper")
         assertEquals("https://server.example.com/v1/models",base.modelsUrl())
-        assertEquals("https://api.anthropic.com/v1/models",base.copy(role="text",protocol="anthropic",baseUrl="https://api.anthropic.com/v1/messages").modelsUrl())
+        assertEquals("https://api.anthropic.com/v1/models?limit=1000",base.copy(role="text",protocol="anthropic",baseUrl="https://api.anthropic.com/v1/messages").modelsUrl())
         assertEquals("https://api.openai.com/v1/models",base.copy(role="text",protocol="responses",baseUrl="https://api.openai.com/v1/responses").modelsUrl())
     }
     @Test fun `wrong task protocol is rejected before any network call`() {

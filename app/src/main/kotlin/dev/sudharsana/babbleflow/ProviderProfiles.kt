@@ -39,7 +39,9 @@ data class ProviderProfile(
         if(protocol==GeminiSpeechEngine.PROTOCOL) return GeminiSpeechEngine.modelsUrl(baseUrl,allowHttp)
         if(protocol=="gemini") {
             cleanupConfig().endpoint() // same scheme, credential and private-network checks as every other request
-            return baseUrl.trim().trimEnd('/') + "/models"
+            val list = baseUrl.trim().trimEnd('/') + "/models"
+            // Ask for the longest page: Google returns a short first page otherwise.
+            return list.toHttpUrlOrNull()?.newBuilder()?.addQueryParameter("pageSize","1000")?.build()?.toString() ?: list
         }
         val endpoint = if(role=="speech") speechConfig().endpoint() else cleanupConfig().endpoint().toString()
         val suffix = if(role=="speech") "/audio/transcriptions" else when(protocol) {"anthropic"->"/messages";"responses"->"/responses";else->"/chat/completions"}
@@ -47,6 +49,8 @@ data class ProviderProfile(
         // OpenRouter lists only text models by default; speech models need an explicit output modality.
         val parsed = url.toHttpUrlOrNull()
         if(parsed!=null && normalizedHost(parsed.host)=="openrouter.ai") return parsed.newBuilder().addQueryParameter("output_modalities",if(role=="speech") "transcription" else "text").build().toString()
+        // Anthropic pages 20 models by default. Ask for more on its own host only: another server that speaks the same API may not accept the parameter.
+        if(parsed!=null && protocol=="anthropic" && normalizedHost(parsed.host)=="api.anthropic.com") return parsed.newBuilder().addQueryParameter("limit","1000").build().toString()
         return url
     }
     fun validate(key:String) {

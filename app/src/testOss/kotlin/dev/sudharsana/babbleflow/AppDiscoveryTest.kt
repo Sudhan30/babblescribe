@@ -42,4 +42,32 @@ class AppDiscoveryTest {
             assertTrue(result.isFailure);assertEquals("Model list is too large",result.exceptionOrNull()!!.message)
         }
     }
+    private val geminiShape="""{"models":[
+        {"name":"models/text-embedding-004","supportedGenerationMethods":["embedContent"]},
+        {"name":"models/imagen-4","supportedGenerationMethods":["predict"]},
+        {"name":"models/gemini-2.5-flash-preview-tts","supportedGenerationMethods":["generateContent"]},
+        {"name":"models/gemini-3.5-flash-lite","supportedGenerationMethods":["generateContent"]},
+        {"name":"models/gemma-3-27b-it","supportedGenerationMethods":["generateContent"]}]}"""
+    private val mixedSpeech="""{"data":[{"id":"whisper-large-v3"},{"id":"llama-3.3-70b-versatile"},{"id":"voice-a"},{"id":"voice-b"},{"id":"openai/gpt-oss-120b"}]}"""
+
+    @Test fun `the Gemini list is filtered for the gemini protocol only`()=runBlocking {
+        fun ids(protocol:String,role:String,body:String):List<String> = runBlocking {
+            MockWebServer().use {server->
+                server.enqueue(MockResponse().setBody(body));server.start()
+                val p=ProviderProfile(name="p",role=role,protocol=protocol,baseUrl=server.url("/v1beta").toString(),model="m",allowHttp=true,allowNoKey=true)
+                discoverModels(p,"").map {it.id}
+            }
+        }
+        assertEquals(listOf("gemini-3.5-flash-lite","gemma-3-27b-it"),ids("gemini","text",geminiShape))
+        assertEquals(5,ids("chat","text",geminiShape).size)
+        assertEquals(5,ids("transcription","speech",geminiShape).size)
+    }
+
+    @Test fun `a speech list on a custom host keeps every model`()=runBlocking {
+        MockWebServer().use {server->
+            server.enqueue(MockResponse().setBody(mixedSpeech));server.start()
+            val p=ProviderProfile(name="Local speech",role="speech",protocol="transcription",baseUrl=server.url("/v1").toString(),model="m",allowHttp=true,allowNoKey=true)
+            assertEquals(5,discoverModels(p,"").size)
+        }
+    }
 }

@@ -204,6 +204,23 @@ internal class AuditApp(
     /** Follow-on surfaces reached from a visit: the First Run model step (by tapping) and the saved and the interrupted Meeting screen (each stood alone). Each runs on a fresh copy of the screen. */
     private fun steps(visit: Visit): List<Pair<String, () -> Unit>> = when (visit.name) {
         FIRST_RUN -> listOf("first-run-model" to { compose.onNodeWithTag("first-run-card-phone").performScrollTo().performClick(); compose.waitForIdle() })
+        // The nine detail sections of Insights sit behind one closed row. Open it, once at its own edge and once at the bottom of the page, so they stay audited.
+        Routes.INSIGHTS -> {
+            fun openDetails() { compose.awaitTag("insight-more-details"); compose.onNodeWithTag("insight-more-details").performScrollTo().performClick(); compose.waitForIdle() }
+            listOf(
+                "insights-details" to { openDetails() },
+                "insights-details-bottom" to {
+                    openDetails()
+                    compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true).fetchSemanticsNodes()
+                        .firstOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0 }?.let { node ->
+                            compose.runOnIdle {
+                                val range = node.config[SemanticsProperties.VerticalScrollAxisRange]
+                                node.config[SemanticsActions.ScrollBy].action?.invoke(0f, range.maxValue() - range.value())
+                            }
+                        }
+                },
+            )
+        }
         Routes.HOME -> listOf(
             MEETING_SAVED to { compose.runOnIdle { meetingShown = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.RECORDED, "Meeting saved on this phone · 60 min", true) }; compose.awaitTag("meeting-open") },
             MEETING_INTERRUPTED to { compose.runOnIdle { meetingShown = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.INTERRUPTED, "Microphone interrupted; the captured audio has been kept.", true); meetingInterrupted = "42 min kept" }; compose.awaitTag("meeting-finish") },

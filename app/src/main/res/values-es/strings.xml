@@ -1075,7 +1075,6 @@
     <string name="polishscr_add_connection_title">Añadir conexión de pulido</string>
     <string name="polishscr_join_title">%1$s se une a tu flujo de pulido como paso %2$d</string>
     <!-- Insights page (finished look PR 11) -->
-    <string name="insx_headline">Mira cómo\ntu voz suma.</string>
     <string name="insx_share_recap">Compartir resumen semanal</string>
     <string name="insx_error_history">Tu historial no se ha borrado. Vuelve a abrir BabbleScribe para intentar leerlo de nuevo.</string>
     <string name="insx_number_range">Elige un número del 1 al %1$s.</string>
@@ -1101,6 +1100,7 @@
     <string name="insx_collapsed">Contraído</string>
     <string name="insx_filters_count">Filtros (%1$d)</string>
     <string name="insx_filters">Filtros</string>
+    <string name="insx_more_details">Más detalles</string>
     <string name="insx_filter_source">Origen</string>
     <string name="insx_filter_language">Pista de idioma</string>
     <string name="insx_filter_setup">Configuración de voz</string>

@@ -1075,7 +1075,6 @@
     <string name="polishscr_add_connection_title">Aggiungi connessione di rifinitura</string>
     <string name="polishscr_join_title">%1$s entra nel tuo flusso di rifinitura come passaggio %2$d</string>
     <!-- Insights page (finished look PR 11) -->
-    <string name="insx_headline">Guarda la tua voce\ncrescere.</string>
     <string name="insx_share_recap">Condividi il riepilogo settimanale</string>
     <string name="insx_error_history">La tua cronologia non è stata eliminata. Riapri BabbleScribe per provare a leggerla di nuovo.</string>
     <string name="insx_number_range">Scegli un numero da 1 a %1$s.</string>
@@ -1101,6 +1100,7 @@
     <string name="insx_collapsed">Compresso</string>
     <string name="insx_filters_count">Filtri (%1$d)</string>
     <string name="insx_filters">Filtri</string>
+    <string name="insx_more_details">Più dettagli</string>
     <string name="insx_filter_source">Origine</string>
     <string name="insx_filter_language">Indicazione della lingua</string>
     <string name="insx_filter_setup">Configurazione vocale</string>

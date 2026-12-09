@@ -1075,7 +1075,6 @@
     <string name="polishscr_add_connection_title">整形の接続を追加</string>
     <string name="polishscr_join_title">%1$s がステップ %2$d として整形フローに加わります</string>
     <!-- Insights page (finished look PR 11) -->
-    <string name="insx_headline">あなたの声が\n積み重なる。</string>
     <string name="insx_share_recap">週間まとめを共有</string>
     <string name="insx_error_history">履歴は削除されていません。BabbleScribeを開き直して、もう一度読み込んでください。</string>
     <string name="insx_number_range">1 から %1$s までの数字を入力してください。</string>
@@ -1101,6 +1100,7 @@
     <string name="insx_collapsed">折りたたみ済み</string>
     <string name="insx_filters_count">フィルター (%1$d)</string>
     <string name="insx_filters">フィルター</string>
+    <string name="insx_more_details">詳細</string>
     <string name="insx_filter_source">入力元</string>
     <string name="insx_filter_language">言語のヒント</string>
     <string name="insx_filter_setup">音声の設定</string>

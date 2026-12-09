@@ -1075,7 +1075,6 @@
     <string name="polishscr_add_connection_title">Düzenleme bağlantısı ekle</string>
     <string name="polishscr_join_title">%1$s düzenleme akışınıza %2$d. adım olarak katılıyor</string>
     <!-- Insights page (finished look PR 11) -->
-    <string name="insx_headline">Sesinizin\nbirikişini görün.</string>
     <string name="insx_share_recap">Haftalık özeti paylaş</string>
     <string name="insx_error_history">Geçmişiniz silinmedi. Yeniden okumayı denemek için BabbleScribe\'ı tekrar açın.</string>
     <string name="insx_number_range">1 ile %1$s arasında bir sayı seçin.</string>
@@ -1101,6 +1100,7 @@
     <string name="insx_collapsed">Daraltıldı</string>
     <string name="insx_filters_count">Filtreler (%1$d)</string>
     <string name="insx_filters">Filtreler</string>
+    <string name="insx_more_details">Daha fazla ayrıntı</string>
     <string name="insx_filter_source">Kaynak</string>
     <string name="insx_filter_language">Dil ipucu</string>
     <string name="insx_filter_setup">Konuşma kurulumu</string>
