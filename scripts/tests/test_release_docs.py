@@ -124,7 +124,7 @@ class ReleaseDocs(unittest.TestCase):
 
     def test_the_play_bundle_command_carries_the_tag(self):
         """--bundle stops without RELEASE_TAG (build-release.sh), so no doc may show the bare command."""
-        for name in DOCS + ("docs/HANDOFF.md",):
+        for name in DOCS:
             for number, line in enumerate((ROOT / name).read_text().splitlines(), start=1):
                 for found in re.finditer(r"(?:make bundle|scripts/build-release\.sh --bundle)", line):
                     self.assertTrue(line[:found.start()].endswith("RELEASE_TAG=vX.Y.Z "),

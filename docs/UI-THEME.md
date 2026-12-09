@@ -60,7 +60,7 @@ Dark mode uses the same roles with deep green surfaces and lighter accents. It n
 4. Check text and icon contrast, including secondary and tertiary pairs and status text on the Home panel. Run the repository's full local gate for both flavors before pushing.
 5. Review narrow layouts, large fonts and recording states. A phone check remains necessary for real keyboard and floating mic appearance and interaction.
 
-This change concerns presentation. Backup activation, provider routing, permissions, accessibility behaviour, privacy disclosures and the paired server are outside its implementation scope. Existing owner device gates in `docs/HANDOFF.md` still apply.
+This change concerns presentation. Backup activation, provider routing, permissions, accessibility behaviour, privacy disclosures and the paired server are outside its implementation scope. Existing owner device checks still apply.
 
 ## App renders
 

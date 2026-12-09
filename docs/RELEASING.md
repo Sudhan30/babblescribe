@@ -108,7 +108,7 @@ This choice is final once a bundle reaches any track (ADR 0007, section 7).
 
 ### Play steps for the release that switches on Share audio in and guided setup
 
-Do these in Play Console, after the device gate in `docs/phone-lab.md` has passed and before you upload. The exact texts are in `docs/play-meeting-declarations.md`, last section.
+Do these in Play Console, after the maintainer's device check for Share audio in has passed and before you upload. The exact texts are in `docs/play-meeting-declarations.md`, last section.
 
 1. **Data sync declaration.** Add the shared file sentence from ADR 0007's 2026-11-25 amendment to the existing Data sync text. The types do not change, so no new permission is needed.
 2. **Review video.** Add a share, Start, progress notification and saved note to the Data sync clip.
