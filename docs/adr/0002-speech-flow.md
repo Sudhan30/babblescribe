@@ -3,6 +3,8 @@
 > **Amendment 2026-11-19 (Proposed, takes effect when ADR-0012 is accepted).** Section 3: a route can be captured again for the recording's language when the recording ends. A phone step with no model of its own uses the pick rule. There is a new failure kind, `NO_LANGUAGE_MODEL`, and a new skip reason, `model_language`. See [ADR-0012](../adr/0012-language-at-the-end-of-the-recording.md) and the [design](../designs/language-toggle.md).
 
 ## Status
+Amended 2026-12-09 by [ADR-0016](0016-simple-by-default.md) (simple by default): a service chosen on the simple path goes first, the other services stay in the flow switched off, and its consent sheet has its own words (section 8 and the Order default). The step number on the consent sheet is the position the step really gets. "Phone and my server only" moves to the Advanced page, and the Flow screen shows its state (sections 8 and 10).
+
 Accepted (2026-10-28), revision 1 (owner requirement: customizable order, seamless, very simple). Scope: speech recognition only. Cleanup and writing routing are unchanged apart from the Phase 0 fix.
 
 Naming: code uses `SpeechFlow` / `FlowStep` and the pref key `speech_flow`; the UI says "Flow". `Routes.kt` already means navigation, so "route" would be ambiguous in code.
@@ -171,9 +173,10 @@ Shown in History detail ("How this was transcribed") and on the Flow screen (las
 ### 8. Privacy and consent
 
 * **Adding a provider to the flow is the opt-in, shown once.** Saving a speech provider ends with an "Add to your flow" sheet: title "{Name} joins your flow as step {n}"; one line "When the steps above can't take a dictation, your audio goes to {Name} ({host}). Their terms apply."; a data-use chip ("May use audio to improve their models" for `TRAINS`, "Terms unknown" for custom); the prefilled free allowance; primary "Add to flow", secondary "Save without adding". The tap stores `addedAt`.
+* **A service placed first (amended 2026-12-09, [ADR-0016](0016-simple-by-default.md)).** {n} is the position the step really gets. On the simple path the sheet has no step number: title "Use {Name} for dictation?"; one line "When you dictate, your audio goes to {Name} ({host}). Their terms apply." (own server: "When you dictate, your audio goes to {Name} ({host}), your own server."; Gemini: "When you dictate, your audio goes to {Name} ({host}) with your own Google key. Their terms apply."); the data-use chip; primary "Use for dictation", secondary "Not now". A step that really lands first from the Flow screen gets the same line under its "joins your flow as step 1" title. Nothing is saved before the primary tap.
 * Nothing joins the flow without that tap. Existing profiles appear as "Not in your flow · Add", which opens the same sheet. Changing a step's host shows the sheet again.
 * **Private takes follow the flow by default**, matching today (a private session still sends audio to the selection). "Skip in private and incognito fields" is under Fine-tune.
-* **"Phone and my server only"** stays a visible switch on the Flow screen, enforced in `RoutedSpeech`, not only in the UI.
+* **"Phone and my server only"** is a visible switch on the Advanced page, with its own setter that changes only that value (amended 2026-12-09, [ADR-0016](0016-simple-by-default.md)); the Flow screen shows its state. It is enforced in `RoutedSpeech`, not only in the UI.
 * **Password fields:** unchanged; refused before routing (`DictationOverlayService.kt:1248`, `FieldPolicy`).
 * **Tamil:** hints mapped per adapter; the Fine-tune language filter lets Sarvam or ElevenLabs go first only for Tamil takes.
 * **New PRIVACY.md wording:** "Audio goes only to the providers in your flow, in the order you set. When one is unavailable or its free allowance is used up, BabbleFlow moves to the next and tells you. There is no fallback to a provider you did not add." The four UI strings change in the same PR.
@@ -191,7 +194,7 @@ Stays separate, no chain now. A failed cleanup already keeps the original words 
 **Settings and Providers:** the speech row reads "Flow · ElevenLabs, then Groq, then this phone" and opens the Flow screen. Home shows one line: "ElevenLabs · 62% of free minutes left".
 
 **Flow screen, default view (no knobs):**
-* "Phone and my server only" switch.
+* "Phone and my server only" state, read only; the switch is on the Advanced page (amended 2026-12-09, [ADR-0016](0016-simple-by-default.md)).
 * Ordered step rows: number, name, model; one status word ("Ready", "Paused until Nov 1", "Key rejected", "Unreachable"); a usage bar only when there is an allowance; a switch; Remove in the row menu.
 * Reorder by drag handle (Compose pointer gestures, no dependency), with Move up and Move down in the menu for TalkBack. If drag slips, ship the buttons first.
 * "Add a provider": the normal add flow ending in the "Add to your flow" sheet.
@@ -205,7 +208,7 @@ Stays separate, no chain now. A failed cleanup already keeps the original words 
 
 | Setting | Default | Where set |
 |---|---|---|
-| Order | order added; phone last resort appended for 2+ steps | user |
+| Order | order added, except a service chosen on the simple path, which goes first while the other services stay switched off (amended 2026-12-09, [ADR-0016](0016-simple-by-default.md)); phone last resort appended for 2+ steps | user |
 | Switch point | 95% of free allowance | Fine-tune |
 | Free allowance | provider, else preset, else none | auto |
 | Reset | provider date, else preset rule, else day added | auto |

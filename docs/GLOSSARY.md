@@ -45,8 +45,9 @@ The English column is the source. The other columns are proposed words, not yet 
 | shared audio | Shared audio | Audio compartido | Audio partagé | Audio condiviso | 共有された音声 | Áudio compartilhado | Полученное аудио | Paylaşılan ses | 共享音频 |
 | voice note | Voice note | Nota de voz | Note vocale | Nota vocale | 音声メモ | Nota de voz | Голосовая заметка | Sesli not | 语音笔记 |
 | writing connection | Writing connection | Conexión de redacción | Connexion de rédaction | Connessione di scrittura | 文章作成の接続 | Conexão de escrita | Подключение для написания | Yazma bağlantısı | 写作连接 |
+| advanced | Advanced | Avanzado | Avancé | Avanzate | 詳細設定 | Avançado | Дополнительно | Gelişmiş | 高级 |
 
-`delete` matches the existing `delete` resource in each locale. `voice note` matches `quick_tile_label`. The other rows are new.
+`delete` matches the existing `delete` resource in each locale. `voice note` matches `quick_tile_label`. `advanced` matches `settings_more_advanced_title`. The other rows are new.
 
 ---
 
@@ -69,6 +70,7 @@ The English column is the source. The other columns are proposed words, not yet 
 | detect automatically | The language choice that lets the model decide. | One phrase on Home, Settings and the share sheet. The keyboard key may say "Auto" because it is a few characters wide. |
 | private session | A take that is not saved or uploaded, set on the Recorder. | Never "private take" in a label or a trace line. |
 | shared audio | The notes made from a voice note shared in from another app, and the filter chip that lists them. | The chip is hidden when Share audio in is off. Other chips on Notes: All, Pinned, Meetings. |
+| advanced | The one Settings page that lists every expert screen: the flows, models on this phone, connections, My GPU server, usage and writing ([simple-by-default](designs/simple-by-default.md)). | One word for the row, the page title and every pointer to it, such as "Change it in Advanced". Not "Expert", "Developer" or "More options". |
 
 ---
 
