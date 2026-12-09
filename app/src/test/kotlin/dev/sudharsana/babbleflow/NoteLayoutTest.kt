@@ -59,6 +59,8 @@ class NoteLayoutTest {
     private fun show() {
         compose.setContent { BabbleFlowTheme(false) { NotePage(app, repo, listOf(note), note.id, {}, { closed++ }) } }
         compose.waitUntilIdling { compose.onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty() }
+        // Where a title suggestion would go is read off the main thread, and when it lands the page changes above Save (see notePageSettled): measure and tap after that.
+        compose.awaitNotePageSettled()
     }
     private fun stored() = runBlocking { repo.entry("n") }
     private fun openTools() {
@@ -100,7 +102,8 @@ class NoteLayoutTest {
         show()
         compose.onNodeWithTag("note-save").assertIsNotEnabled()
         compose.onNodeWithTag("transcript-text").performTextReplacement("Hello there.")
-        compose.onNodeWithTag("note-save").assertIsEnabled().performClick()
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+        compose.tapSaveOnNotePage()
         compose.waitUntilIdling { stored()?.text == "Hello there." }
         compose.waitUntilIdling { compose.onAllNodes(hasTestTag("note-save") and isNotEnabled()).fetchSemanticsNodes().isNotEmpty() }
     }
@@ -166,7 +169,7 @@ class NoteLayoutTest {
         compose.onNodeWithTag("menu-delete").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText(app.getString(R.string.delete_note_keep)).performClick()
         compose.onNodeWithTag("transcript-text").performTextReplacement("Hello there.")
-        compose.onNodeWithTag("note-save").performClick()
+        compose.tapSaveOnNotePage()
         compose.waitUntilIdling { stored()?.text == "Hello there." }
         compose.waitUntilIdling { runBlocking { repo.versionsOf("n") }.isNotEmpty() }
         compose.onNodeWithTag("note-more").performClick()
@@ -292,7 +295,7 @@ class NoteLayoutTest {
     @Test fun `the Switch version confirm waits out a double tap`() {
         show()
         compose.onNodeWithTag("transcript-text").performTextReplacement("Hello there.")
-        compose.onNodeWithTag("note-save").performClick()
+        compose.tapSaveOnNotePage()
         compose.waitUntilIdling { stored()?.text == "Hello there." && runBlocking { repo.versionsOf("n") }.isNotEmpty() }
         compose.waitUntilIdling { compose.onAllNodes(hasTestTag("note-save") and isNotEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("transcript-text").performTextReplacement("An unsaved edit.")

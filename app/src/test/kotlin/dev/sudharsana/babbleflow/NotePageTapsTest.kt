@@ -1,0 +1,104 @@
+package dev.sudharsana.babbleflow
+
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * A line that lands above the Save button after the page opened (the note page's title line, see [notePageSettled]) moves the button; a tap that worked
+ * out its place before the line landed is released after it and does nothing. These tests use a small page of their own whose late line lands at a moment
+ * the test chooses (the next idle of the main looper, where an IO result reaches the screen under Robolectric, or the press itself), so the timing is the
+ * test's and not a machine's: no sleep, no repeat, no starved JVM.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class NotePageTapsTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private var late by mutableStateOf(false)
+    private var suggestEnabled by mutableStateOf(false)
+    private var saved = 0
+    private var landsOnPress = false
+
+    private fun showPage(lateLine: String = "title-note") {
+        compose.setContent {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("A title")
+                Button({}, Modifier.testTag("suggest-title"), enabled = suggestEnabled) { Text("Suggest title") }
+                if (late) Text("Why Suggest title is off", Modifier.testTag(lateLine).height(200.dp))
+                Button({ saved++ }, Modifier.testTag("note-save").pointerInput(Unit) {
+                    // The late line lands the moment the finger is down: the tap has worked out where Save is, and the layout moves before the finger is up.
+                    awaitPointerEventScope { while (true) { if (awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed } && landsOnPress) late = true } }
+                }) { Text("Save changes") }
+            }
+        }
+        compose.waitForIdle()
+    }
+    /** The late answer: queued on the paused main looper, it is applied when the looper is next idled, in the middle of a tap or of a wait. */
+    private fun landsAtNextIdle(block: () -> Unit = { late = true }) { Handler(Looper.getMainLooper()).post(block) }
+
+    @Test fun `a tap that works out Save's place before the line lands is lost`() {
+        showPage()
+        landsOnPress = true
+        compose.onNodeWithTag("note-save").performClick()
+        assertTrue("the line landed during the tap", late)
+        assertEquals("the touch came down where Save was and went up where it is not", 0, saved)
+    }
+
+    @Test fun `tapping Save through the helper waits for the line first, so the tap lands`() {
+        showPage()
+        landsOnPress = true // were the helper to tap before the line is there, the press would land it, as in the test above
+        landsAtNextIdle()
+        compose.tapSaveOnNotePage()
+        assertTrue(late)
+        assertEquals(1, saved)
+    }
+
+    @Test fun `the page is settled by the line that says why Suggest title is off, or by Suggest title being on, and not before`() {
+        showPage()
+        assertFalse("nothing has landed", compose.notePageSettled())
+        landsAtNextIdle(); compose.waitUntilIdling { late }
+        assertTrue("the line is there", compose.notePageSettled())
+    }
+
+    @Test fun `Suggest title turned on settles the page too`() {
+        showPage()
+        assertFalse(compose.notePageSettled())
+        landsAtNextIdle { suggestEnabled = true }
+        compose.awaitNotePageSettled()
+        assertTrue(suggestEnabled)
+        assertFalse("Suggest title is on, so no line was added", late)
+    }
+
+    @Test fun `a line with another tag does not settle the page`() {
+        showPage(lateLine = "something-else")
+        landsAtNextIdle(); compose.waitUntilIdling { late }
+        assertFalse(compose.notePageSettled())
+    }
+}

@@ -26,6 +26,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  *   waiting at that moment waits for ever, and the next [awaitStartupWork] in the same JVM failed after 20 seconds, for every test that called it. A test
  *   that starts more threads in its body (an application it builds by hand) is covered here.
  *
+ * [afterTest] also ends what the test left in the real WorkManager and the activity's meeting sweep thread ([WorkManagerEnd], [ActivityThreadsEnd]): a
+ * constraint tracker that starts after Robolectric dropped the application throws on a coroutine nobody handles, and the next `runTest` of the JVM reports it.
+ *
  * An interrupt does not always end a thread, and a thread that did not end can still reach a later test. `commit()` returns false on an interrupt, and a
  * thread with several steps then goes on to its remaining steps; through the process wide singletons (the usage sink, the share jobs, the native engine
  * state) it can write where a later test reads. And when a usage log worker is marked stuck (see [StartupThreads.usageLogStuck]), every usage log task
@@ -40,7 +43,15 @@ class TestBabbleFlowApplication : BabbleFlowApplication(), TestLifecycleApplicat
 
     override fun beforeTest(method: Method) { StartupThreads.awaitThreadsBeforeTest() }
     override fun prepareTest(test: Any) {}
-    override fun afterTest(method: Method) { StartupThreads.endThreadsOfThisTest() }
+    override fun afterTest(method: Method) {
+        // Each end runs whatever an earlier one found, and a later failure is attached to the first, so a test that leaves several behind hears about all of them.
+        var first: Throwable? = null
+        val ends = listOf<() -> Unit>({ StartupThreads.endThreadsOfThisTest() }, { ActivityThreadsEnd.endThreadsOfThisTest() }, { WorkManagerEnd.endWorkOfThisTest() })
+        for (end in ends) {
+            try { end() } catch (e: Throwable) { first?.addSuppressed(e) ?: run { first = e } }
+        }
+        first?.let { throw it }
+    }
 }
 
 /**

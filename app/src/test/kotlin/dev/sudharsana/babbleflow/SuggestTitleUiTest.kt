@@ -125,7 +125,7 @@ class SuggestTitleUiTest {
     @Test fun `saving a changed title in the note makes it typed`() {
         show("Rent and repairs",TranscriptEntry.TITLE_SUGGESTED)
         titleField().performTextReplacement("Rent, repairs and tax")
-        compose.onNodeWithText("Save changes").performScrollTo().performClick()
+        compose.tapSaveOnNotePage()
         compose.waitUntilIdling {stored().title=="Rent, repairs and tax"}
         assertNull(stored().titleSource)
     }
