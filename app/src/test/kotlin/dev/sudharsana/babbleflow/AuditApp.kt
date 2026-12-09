@@ -294,6 +294,8 @@ internal class AuditApp(
                 ScreenCapture.settle(compose)
                 assertEveryWindowHasTheScale(surface)
                 assertTrue("$surface did not open a window over $target", ScreenCapture.windows(c.window.decorView).size > 1)
+                // A scoped audit that finds no root would check nothing and pass, so a missing or renamed tag fails the walk here.
+                POPUP_ROOTS[surface]?.let { compose.onNodeWithTag(it, useUnmergedTree = true).assertExists() }
                 onSurface(surface, surface, POPUP_ROOTS[surface])
             }
             steps(visit).forEach { (surface, openIt) ->
