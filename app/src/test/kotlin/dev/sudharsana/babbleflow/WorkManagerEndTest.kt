@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 import android.content.Context
+import android.os.Handler
 import android.os.Looper
 import androidx.work.CoroutineWorker
 import androidx.work.OneTimeWorkRequestBuilder
@@ -21,8 +22,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.Collections
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * A test's WorkManager work can run after the test ended, when Robolectric has dropped its application: a constraint tracker that starts then throws on a
@@ -67,12 +71,30 @@ class WorkManagerEndTest {
     }
 
     @After fun tearDown() {
+        held.forEach { it() }
         WorkManagerEnd.beforeDraining = null; ActivityThreadsEnd.beforeJoining = null; ActivityThreadsEnd.names = listOf(ActivityThreadsEnd.SWEEP)
         // A test that made the hook give up left work queued on this WorkManager (its hold is released by now). Settle it before the application goes, as the
         // hook does for every other test: a tracker that starts after the reset would throw on a coroutine nobody handles, and the next runTest would hear of it.
         WorkManagerEnd.setGivenUp(false)
         try { WorkManagerEnd.endWorkOfThisTest() } finally { WorkManagerEnd.setGivenUp(givenUpBefore); WorkManagerImpl.setDelegate(null); manager.closeDatabase() }
     }
+
+    /**
+     * Makes the processor report a worker ([androidx.work.impl.Processor.hasWork]) with an entry in its map of enqueued workers under [id], which no job of the
+     * database owns, so the hook's cancel does not remove it. Returns what takes the entry out again (the hook's looper idle must be what calls it); [tearDown]
+     * removes it too, should a test fail before that.
+     */
+    private fun holdProcessor(id: String): () -> Unit {
+        val processor = manager.processor
+        val field = processor.javaClass.getDeclaredField("mEnqueuedWorkMap").apply { isAccessible = true }
+        val lock = processor.javaClass.getDeclaredField("mLock").apply { isAccessible = true }.get(processor)!!
+        @Suppress("UNCHECKED_CAST") val map = field.get(processor) as MutableMap<String, Any?>
+        synchronized(lock) { map[id] = null }
+        val letGo = { synchronized(lock) { map.remove(id); Unit } }
+        held += letGo
+        return letGo
+    }
+    private val held = mutableListOf<() -> Unit>()
 
     /** The serial work executor is busy until [release]: everything the work does from now on queues behind it. */
     private inner class Hold {
@@ -126,7 +148,7 @@ class WorkManagerEndTest {
     @Test fun `the hook stops a worker that is running and leaves no work behind`() {
         manager.enqueue(OneTimeWorkRequestBuilder<BlockingWorker>().build())
         // WorkManager starts a worker on the main looper, which Robolectric pauses: it starts when the test idles the looper, as a Compose wait does.
-        awaitTrue("the worker started") { shadowOf(Looper.getMainLooper()).idle(); BlockingWorker.started.count == 0L }
+        awaitIdling("the worker started") { BlockingWorker.started.count == 0L }
         assertTrue(manager.processor.hasWork())
         WorkManagerEnd.endWorkOfThisTest()
         assertFalse("no worker is left", manager.processor.hasWork())
@@ -135,6 +157,39 @@ class WorkManagerEndTest {
         assertFalse(manager.workTaskExecutor.serialTaskExecutor.hasPendingTasks())
         assertEquals(0, trackedJobs())
         assertTrue(manager.getWorkInfos(androidx.work.WorkQuery.fromStates(androidx.work.WorkInfo.State.values().toList())).get().isEmpty())
+    }
+
+    /**
+     * The order of the three ends of [TestBabbleFlowApplication.afterTest]. The WorkManager end idles the main looper, which runs every message the test left,
+     * and such a message can queue a usage log write. The start up threads and the usage log drain therefore have to come after it. The test leaves one
+     * message that queues a usage log task and holds that task until the start up end is reached, so the task is only finished when the hook returns if
+     * the drain came after both: with the old order (start up end first) the message runs after the start up end, and the events come in another order.
+     */
+    @Test fun `a main looper message the test left is run before the start up threads end, and its usage log task is drained before the hook returns`() {
+        val events = Collections.synchronizedList(mutableListOf<String>())
+        val taskGate = CountDownLatch(1)
+        val taskDone = AtomicBoolean(false)
+        // The hook idles the main looper only while the processor still holds a worker. A cancel takes a worker out of the processor at once, so a worker is
+        // still there at that point only in a race (a start that lands after the cancel) that a test cannot time. This holds one the way the processor does, by a
+        // map entry its own cancel does not know of, and the message below lets it go: the hook can only finish once the message has run.
+        val letGo = holdProcessor("held-by-the-test")
+        assertTrue(manager.processor.hasWork())
+        // Left on the paused looper after the worker started: only the hook's idle runs it.
+        Handler(Looper.getMainLooper()).post {
+            events += "main looper message"; letGo()
+            UsageLogSink(UsageLog(UsageDatabase(app, "w-${UUID.randomUUID()}.db")), setLastPruned = {
+                taskGate.await(WAIT_MILLIS, TimeUnit.MILLISECONDS); events += "usage log task"; taskDone.set(true)
+            }).pruneNow()
+        }
+        val goOn = CountDownLatch(1)
+        val probe = Thread({ goOn.await(WAIT_MILLIS, TimeUnit.MILLISECONDS) }, "start-up-probe").apply { isDaemon = true; start() }
+        BabbleFlowApplication.startupThreads.add(probe)
+        StartupThreads.beforeEnding = { if (it === probe) { events += "start up threads end"; taskGate.countDown(); goOn.countDown() } }
+        try {
+            (app as TestBabbleFlowApplication).afterTest(Any::class.java.getMethod("hashCode"))
+        } finally { StartupThreads.beforeEnding = null; taskGate.countDown(); goOn.countDown(); probe.join(WAIT_MILLIS); BabbleFlowApplication.startupThreads.remove(probe) }
+        assertEquals("the message ran before the start up end, and the task finished before the hook returned", listOf("main looper message", "start up threads end", "usage log task"), events.toList())
+        assertTrue("the usage log task had finished when the hook returned", taskDone.get())
     }
 
     @Test fun `a wait that runs out fails the test with what was left, once, and the next hook does not wait again`() {

@@ -45,7 +45,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * What it does not cover, said plainly: the hook waits for the PROCESSOR to let a worker go, not for the worker's own code to return. On a cancel the
  * processor lets a `CoroutineWorker` go at once (WorkManager does not wait for its body), so a worker that is in blocking IO (`VoiceSyncWorker` inside
  * `VoiceDeletionQueue.drain`, for one) can keep running after the hook returned; the failure names a worker only while the processor still holds it. Nor
- * does it cover main looper messages other than the worker's (Robolectric drops them when it resets the looper).
+ * does it end what the main looper idle starts: the idle (step 3) runs every message the test left on the looper, not only the worker's, so it can start
+ * threads and usage log writes of its own. That is why [TestBabbleFlowApplication.afterTest] runs this end FIRST and joins and drains afterwards. When the
+ * processor holds no worker the looper is not idled, and Robolectric drops the messages when it resets the looper.
  */
 internal object WorkManagerEnd {
     /** Test seam for [WorkManagerEndTest]: called once, right before the hook first waits for the work executor. Taken once. */

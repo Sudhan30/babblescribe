@@ -186,10 +186,12 @@ class CorrectionCardTest {
      * Types [fixed] into the open note and taps Save; with [waitForSavedLine] it also waits for the saved line. Every Save flow in this class goes through
      * here, so a timeout always names the step and prints the field text and the Save state.
      *
-     * The cause of the Save taps that produced no save in CI: the title line. The page reads, on an IO thread, where a title suggestion would go, and when
-     * the answer is "nothing to ask" it inserts a line above the text that moves Save down by 73 px. The editor and an enabled Save are there from the first
-     * frame, so waiting for them did not wait for it, and a tap that worked out Save's place before the line landed was released after: no click, no save
-     * (see [notePageSettled], with the measurements). The tap therefore waits for the page to settle first. The other waits stay because a tap on a disabled
+     * Likely cause of the Save taps that produced no save in CI, not established: the title line. The page reads, on an IO thread, where a title suggestion
+     * would go, and when the answer is "nothing to ask" it inserts a line above the text that moves Save down by 73 px. The editor and an enabled Save are
+     * there from the first frame, so waiting for them did not wait for it, and a tap that worked out Save's place before the line landed would be released
+     * after: no click, no save. That was reproduced only with an injected delay (see [notePageSettled], with the measurements), never seen in a CI log. The
+     * failure message now records the title state and Save's position before and after the tap ([lastSaveTap]), which will confirm this or rule it out.
+     * The tap waits for the page to settle first. The other waits stay because a tap on a disabled
      * control is dropped without a sound, and the step names say which wait gave up and what the screen held.
      */
     private fun typeFixAndTapSave(fixed: String, waitForSavedLine: Boolean = false) {

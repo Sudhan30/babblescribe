@@ -29,6 +29,20 @@ import java.util.concurrent.CopyOnWriteArrayList
  * [afterTest] also ends what the test left in the real WorkManager and the activity's meeting sweep thread ([WorkManagerEnd], [ActivityThreadsEnd]): a
  * constraint tracker that starts after Robolectric dropped the application throws on a coroutine nobody handles, and the next `runTest` of the JVM reports it.
  *
+ * The three ends of [afterTest] run in this order, and the order is the point:
+ * 1. [WorkManagerEnd] first. Its last step idles the main looper while the processor still holds a worker, and that runs EVERY main looper message the test
+ *    left, the app's own included. Such a message can start a thread, queue a usage log write, or call `commit()` (which goes through `QueuedWork`): it is
+ *    the one end that creates work for the other two. Run after them, what it starts is never joined or drained before Robolectric resets `QueuedWork`,
+ *    which is the hang the start up thread hook exists to prevent, and the failure lands on a later test.
+ * 2. [ActivityThreadsEnd] second. A main looper message can create an activity, which starts the meeting sweep thread, so it is looked for after step 1; and
+ *    that thread writes stores and can queue usage log tasks, so it is joined before the drain of step 3.
+ * 3. [StartupThreads.endThreadsOfThisTest] last. It joins the start up threads and then drains the usage log, and the usage log thread is where every other
+ *    end (and every main looper message) can queue a write, so the drain has to be the last thing that runs. What stays outside: a thread joined in step 2 or 3
+ *    that itself enqueued WorkManager work after step 1. None of the app's start up or sweep threads enqueues (they cancel at most), and a test that builds
+ *    such a thread by hand has to end its work itself.
+ *
+ * A failure of one end never skips the next.
+ *
  * An interrupt does not always end a thread, and a thread that did not end can still reach a later test. `commit()` returns false on an interrupt, and a
  * thread with several steps then goes on to its remaining steps; through the process wide singletons (the usage sink, the share jobs, the native engine
  * state) it can write where a later test reads. And when a usage log worker is marked stuck (see [StartupThreads.usageLogStuck]), every usage log task
@@ -46,7 +60,8 @@ class TestBabbleFlowApplication : BabbleFlowApplication(), TestLifecycleApplicat
     override fun afterTest(method: Method) {
         // Each end runs whatever an earlier one found, and a later failure is attached to the first, so a test that leaves several behind hears about all of them.
         var first: Throwable? = null
-        val ends = listOf<() -> Unit>({ StartupThreads.endThreadsOfThisTest() }, { ActivityThreadsEnd.endThreadsOfThisTest() }, { WorkManagerEnd.endWorkOfThisTest() })
+        // The order is explained in the class comment: WorkManager (it idles the main looper, which can start anything), then activity threads, then start up threads and the usage log drain.
+        val ends = listOf<() -> Unit>({ WorkManagerEnd.endWorkOfThisTest() }, { ActivityThreadsEnd.endThreadsOfThisTest() }, { StartupThreads.endThreadsOfThisTest() })
         for (end in ends) {
             try { end() } catch (e: Throwable) { first?.addSuppressed(e) ?: run { first = e } }
         }

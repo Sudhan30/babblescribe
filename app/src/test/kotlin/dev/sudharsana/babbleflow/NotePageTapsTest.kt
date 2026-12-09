@@ -71,7 +71,12 @@ class NotePageTapsTest {
         assertEquals("the touch came down where Save was and went up where it is not", 0, saved)
     }
 
-    @Test fun `tapping Save through the helper waits for the line first, so the tap lands`() {
+    /**
+     * What this proves: a Save tap through the helper saves once, and its message records the title state and Save's top on both sides of the tap. It does NOT
+     * cover the wait itself: the paused looper delivers the late line at the first idle, which the tap's own steps (the scroll, the idle before the press)
+     * also run, so this passes with the wait removed. The wait is only exercised by a line that lands on an IO thread's schedule, measured in [notePageSettled].
+     */
+    @Test fun `tapping Save through the helper saves once and the tap message records the page on both sides`() {
         showPage()
         landsOnPress = true // were the helper to tap before the line is there, the press would land it, as in the test above
         landsAtNextIdle()
