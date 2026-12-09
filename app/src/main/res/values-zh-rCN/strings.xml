@@ -1076,7 +1076,6 @@
     <string name="polishscr_add_connection_title">添加润色连接</string>
     <string name="polishscr_join_title">%1$s 将作为第 %2$d 步加入你的润色流程</string>
     <!-- Insights page (finished look PR 11) -->
-    <string name="insx_headline">看着你的声音\n一点点累积。</string>
     <string name="insx_share_recap">分享每周回顾</string>
     <string name="insx_error_history">你的历史记录没有被删除。请重新打开 BabbleScribe 再次尝试读取。</string>
     <string name="insx_number_range">请选择 1 到 %1$s 之间的数字。</string>
@@ -1102,6 +1101,7 @@
     <string name="insx_collapsed">已收起</string>
     <string name="insx_filters_count">筛选 (%1$d)</string>
     <string name="insx_filters">筛选</string>
+    <string name="insx_more_details">更多详情</string>
     <string name="insx_filter_source">来源</string>
     <string name="insx_filter_language">语言提示</string>
     <string name="insx_filter_setup">语音设置</string>

@@ -122,14 +122,17 @@ class InsightsScreenshotTest {
                 }
             }
         }
-        waitFor("See your voice\nadd up.")
-        // The headline is there at once, but the page is still loading: the figures and the week recap card are worked out on another thread, and the card
+        compose.waitUntilIdling { compose.onAllNodesWithTag("insight-summary").fetchSemanticsNodes().isNotEmpty() }
+        // The figures are there at once, but the page is still loading: the figures and the week recap card are worked out on another thread, and the card
         // lands above the range chips and moves them down. A click that is pressed before that move and released after it ends outside the chip and is
         // dropped, so the range never changes (seen only when earlier classes in the same JVM slowed the first frames). Settle first.
         waitFor("Your daily rhythm")
         compose.waitUntilIdling { compose.onAllNodesWithTag("insight-recap").fetchSemanticsNodes().isNotEmpty() }
         if (range != "WEEK") compose.onNodeWithTag("insight-range-$range").performClick()
         waitFor(if (range == "ALL") "Your yearly rhythm" else "Your daily rhythm")
+        // The detail sections sit behind one closed row until it is opened.
+        compose.onNodeWithText("Pace & processing".uppercase()).assertDoesNotExist()
+        compose.onNodeWithTag("insight-more-details").performScrollTo().performClick()
         compose.onNodeWithText("Pace & processing".uppercase()).assertExists()
         // The four figure summary leads the page, and the rows that restated one of its figures are gone.
         compose.onNodeWithTag("insight-summary").assertExists()
@@ -153,6 +156,8 @@ class InsightsScreenshotTest {
                 InsightsScreen(compose.activity, compose.activity.appPrefs(), entries, 0, false, "", {}, now = now, zone = zone)
             }
         }
+        compose.awaitTag("insight-more-details")
+        compose.onNodeWithTag("insight-more-details").performScrollTo().performClick()
         waitFor("Change typing pace")
         compose.onNodeWithText("Change typing pace").performScrollTo().performClick()
         compose.onNodeWithText("Your usual typing pace").assertIsDisplayed()

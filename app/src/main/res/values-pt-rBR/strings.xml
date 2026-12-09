@@ -1076,7 +1076,6 @@
     <string name="polishscr_add_connection_title">Adicionar conexão de refinamento</string>
     <string name="polishscr_join_title">%1$s entra no seu fluxo de refinamento como etapa %2$d</string>
     <!-- Insights page (finished look PR 11) -->
-    <string name="insx_headline">Veja sua voz\nsomar.</string>
     <string name="insx_share_recap">Compartilhar resumo semanal</string>
     <string name="insx_error_history">Seu histórico não foi apagado. Reabra o BabbleScribe para tentar lê-lo de novo.</string>
     <string name="insx_number_range">Escolha um número de 1 a %1$s.</string>
@@ -1102,6 +1101,7 @@
     <string name="insx_collapsed">Recolhido</string>
     <string name="insx_filters_count">Filtros (%1$d)</string>
     <string name="insx_filters">Filtros</string>
+    <string name="insx_more_details">Mais detalhes</string>
     <string name="insx_filter_source">Origem</string>
     <string name="insx_filter_language">Dica de idioma</string>
     <string name="insx_filter_setup">Configuração de voz</string>
