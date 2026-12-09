@@ -91,15 +91,10 @@ class InsightWordsTest {
             TranscriptEntry(id="n$i",createdAt=now.toEpochMilli()-i*600_000L,text=text,original=text,languages=setOf("en"),cleanupOutcome="cleaned")
         }
         Insights.calculate(notes.take(200),InsightGrain.YEAR,now,utc)
-        // Best of three, and a bound that only catches quadratic blowups (those take far longer) so slow shared runners stay green.
-        var best=Long.MAX_VALUE;var stats=Insights.calculate(notes,InsightGrain.ALL,now,utc)
-        repeat(3) {
-            val start=System.nanoTime()
-            stats=Insights.calculate(notes,InsightGrain.ALL,now,utc)
-            best=minOf(best,(System.nanoTime()-start)/1_000_000)
-        }
+        // Median CPU time of this thread over three runs after a warm up, and a bound that only catches quadratic blowups (those take far longer).
+        val (stats,median)=cpuMillisOf(warmUps=1,runs=3) {Insights.calculate(notes,InsightGrain.ALL,now,utc)}
         assertEquals(5000,stats.takes);assertEquals(15,stats.wordLists.english.words.size)
-        assertTrue("took $best ms",best<5000)
+        assertTrue("took $median ms of CPU",median<5000)
     }
     @Test fun `tamil stopword list is a small curated set`() {
         assertTrue(InsightStopwords.tamil.size in 120..200)

@@ -7,7 +7,7 @@ Thanks for helping. Keep changes small and focused, and open an issue first for 
 You need:
 
 * JDK 17 or newer (CI uses 21).
-* The Android SDK with platform 36 and build tools 36.0.0.
+* The Android SDK with platform 37 (the build compiles against API level 37 with minor level 2) and build tools 36.0.0. The build pins no build tools version, so 36.0.0 is the default of the Android Gradle Plugin it uses.
 * The checked-in Gradle wrapper (`./gradlew`).
 
 Point the build at your SDK with a `local.properties` file in the repository root (it is ignored by version control), or set `ANDROID_HOME`:
@@ -51,10 +51,17 @@ Four tests keep screens from looking unfinished. They run in the normal test tas
 
 * **Layout audit** (`WholeAppLayoutAuditTest`): opens every screen and pop-up on a populated test phone at font scale 1.0, 1.15 and 2.0, in portrait and in a landscape window, and fails on text that is cut off, a word broken in the middle, or a control pushed off the side. Known problems that exist today are in `layout-audit-allowlist.json`, each with a reason.
 * **Touch target sweep** (`TouchTargetSweepTest`): every control a finger can tap must be at least 48dp wide and tall. Known exceptions are in `touch-target-allowlist.json`.
-* **Common task taps** (`CommonTaskTapsTest`): eight everyday tasks (change the speech model, turn polishing on, change the polishing style, transcribe a note again, pin, delete, copy, add a speech step) are counted in taps. A change must not add a tap; a PR that does needs the owner's approval, written beside the new number.
+* **Common task taps** (`CommonTaskTapsTest`): eight everyday tasks (change the speech model, turn polishing on, change the polishing style, transcribe a note again, pin, delete, copy, add a speech step) are counted in taps. A change must not add a tap; a PR that does needs the owner's approval, written beside the new number. To ask, comment on the pull request and mention the maintainer.
 * **Wording** (`LanguageNeutralWordingTest`): counts English text written straight into Kotlin (`Text("...")`, `Section("...")`, dialog titles and so on) per file. A count may fall and never grow, and a screen a PR restyles must reach 0 in that PR, with the strings in `values/` and all eight locales.
 
 **Both allow lists may only shrink.** Fix the layout or the control, delete its entry, and lower `ALLOWLIST_CEILING` in the test. Never add an entry to make a test pass. A new check must be proven able to fail: break the thing it guards, see the test fail, put it back, and say so in the PR.
+
+**Keep the audit walk in step with the screens.** `AuditApp` (in the test sources) drives both audits, and the two allow lists name screens and rows. A PR that removes, merges or renames a screen or a settings row must do all of this in the same PR, or the audits quietly stop covering the changed screens:
+
+* Update `AuditApp.visits()` and `AuditApp.popups()`, including the English text of each tap that opens a row or a pop-up, and `AuditApp.newScreens()`.
+* Delete the entries that no longer match from `layout-audit-allowlist.json` and `touch-target-allowlist.json`.
+* Lower `ALLOWLIST_CEILING` in both `WholeAppLayoutAuditTest` and `TouchTargetSweepTest` to the new entry counts.
+* Run both classes in both flavors. The layout audit has seven variants and the touch target sweep walks the app twice (normal text and the owner's font scale): `./gradlew :app:testOssDebugUnitTest --tests '*WholeAppLayoutAuditTest' --tests '*TouchTargetSweepTest' :app:testPlayDebugUnitTest --tests '*WholeAppLayoutAuditTest' --tests '*TouchTargetSweepTest'`. Repeat the filters after each task: Gradle applies `--tests` only to the task just before it.
 
 **Font scale in tests.** A pop-up (a dialog or a bottom sheet) is its own window and does not see a font scale faked with `LocalDensity`. Set a real one with `@Config(fontScale = 1.15f)`.
 
@@ -68,7 +75,7 @@ scripts/render_review.sh --family settings     # only the Settings screens
 scripts/render_review.sh --configs "normalLight ownerFontScale" --no-before
 ```
 
-The output is under `artifacts/review/` (`before/`, `after/` and `index.md`) and is never committed. A pop-up is drawn over its screen, and the clock is fixed, so two runs of the same code give the same pictures. These are Robolectric renders, not phone evidence.
+The output is under `artifacts/review/` (`before/`, `after/` and `index.md`) and is never committed. A pop-up is drawn over its screen, and the clock is fixed, so two runs of the same code give the same pictures. Every run draws again, even a second run in the same checkout, and the script stops with a message when a config gives no picture. These are Robolectric renders, not phone evidence.
 
 **Only the owner review set is committed.** When a screen family is ready for the owner to sign off, copy the pictures you want them to see from `artifacts/review/after/` into `docs/screenshots/finished-look/<family>/` (`settings`, `note`, `home`, `flows-firstrun-insights`), and nothing else from the render.
 
@@ -88,6 +95,7 @@ If a legacy name is genuinely needed (for example a frozen backup format), mark 
 * Branch from `main` as `feature/<description>` or `fix/<description>`. Do not push to `main`; open a pull request.
 * Describe what changed and why, and how you tested it. Include screenshots for UI changes.
 * Never commit keys, tokens, pairing files, signing material or private server addresses.
+* The history before 0.33.3 is not published in this repository, so pull request numbers from before that release do not resolve here.
 
 ## Code of conduct and licence
 

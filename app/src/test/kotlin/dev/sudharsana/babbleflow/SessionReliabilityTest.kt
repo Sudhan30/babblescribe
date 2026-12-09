@@ -33,7 +33,6 @@ class SessionReliabilityTest {
     private val audio get()=CapturedAudio(TestPcm.speech1s())
     private val route=StudioRoute(false,"whisper-large-v3","Fixture GPU",ServerConfig("https://speech.example","whisper-large-v3","auto",true,allowNoKey=true))
     private val runtimeField get()=RecordingRuntime::class.java.getDeclaredField("controller").apply {isAccessible=true}
-    private val storeField get()=VoiceRecordingStore::class.java.getDeclaredField("instance").apply {isAccessible=true}
 
     /** Counts every capture the controller asks for, so a second session shows up as a second factory call. */
     private class Mics {
@@ -53,7 +52,7 @@ class SessionReliabilityTest {
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
         repo=TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app,"reliability-${UUID.randomUUID()}.db"),AesHistoryCipher {key}))
     }
-    @After fun cleanup() {controllers.forEach {it.close()};runtimeField.set(null,null);storeField.set(null,null)}
+    @After fun cleanup() {controllers.forEach {it.close()};runtimeField.set(null,null);VoiceRecordingStore.resetForTest()}
     private fun controller(mics:Mics,speech:StudioSpeechProcessor=StudioSpeechProcessor {_,_->StudioText("Hello there")}):StudioController =
         main.own(StudioController(app,repo,{mics.factory()},speech,{route},{true})).also {controllers+=it}
     private suspend fun settle(c:StudioController) {while(c.state.value.phase==StudioPhase.PROCESSING) {delay(10);yield()}}
@@ -171,12 +170,11 @@ class SessionReliabilityTest {
 
     private fun savedRecording(chunksCached:Int,status:String):Pair<VoiceRecordingStore,VoiceRecording> {
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
-        val store=VoiceRecordingStore(File(app.cacheDir,"reliability-voices-${UUID.randomUUID()}"),AesHistoryCipher {key})
+        val store=VoiceRecordingStore.createForTest(File(app.cacheDir,"reliability-voices-${UUID.randomUUID()}"),AesHistoryCipher {key})
         val id=UUID.randomUUID().toString();store.create(id,16000)
         store.append(id,TestPcm.speech1s())
         repeat(chunksCached) {store.text(id,it,StudioText("cached words"))}
         store.update(store.get(id).copy(status=status))
-        storeField.set(null,store)
         return store to store.get(id)
     }
 
@@ -193,11 +191,11 @@ class SessionReliabilityTest {
 
     private fun twoPartRecording(cached:Int,status:String):Pair<VoiceRecordingStore,VoiceRecording> {
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
-        val store=VoiceRecordingStore(File(app.cacheDir,"reliability-voices-${UUID.randomUUID()}"),AesHistoryCipher {key})
+        val store=VoiceRecordingStore.createForTest(File(app.cacheDir,"reliability-voices-${UUID.randomUUID()}"),AesHistoryCipher {key})
         val id=UUID.randomUUID().toString();store.create(id,16000)
         repeat(7) {store.append(id,TestPcm.speechMs(5_000))} // 35 s: two speech chunks
         repeat(cached) {store.text(id,it,StudioText("cached part $it"))}
-        store.update(store.get(id).copy(status=status));storeField.set(null,store)
+        store.update(store.get(id).copy(status=status))
         return store to store.get(id)
     }
 

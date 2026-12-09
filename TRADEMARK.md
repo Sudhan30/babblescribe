@@ -21,7 +21,7 @@ Before you publish a fork or modified build:
 
 1. Choose a new app name and replace it in the app, the launcher label and any store listing.
 2. Replace the logo and launcher icon (`branding/` and the launcher resources) with your own.
-3. Change the application ID (`dev.sudharsana.babbleflow`) and sign with your own key.
+3. Change the application ID (`dev.sudharsana.babblescribe`, set as `applicationId` in `app/build.gradle.kts`) and sign with your own key.
 4. Keep the Apache 2.0 licence, and keep [NOTICE](NOTICE) with its upstream credits.
 
 ## Questions

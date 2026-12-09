@@ -116,6 +116,10 @@
         <item quantity="one">%1$d 秒を録音しました</item>
         <item quantity="other">%1$d 秒を録音しました</item>
     </plurals>
+    <plurals name="l10n_st_bd_polished_sections">
+        <item quantity="one">%1$d 個のセクションを整形</item>
+        <item quantity="other">%1$d 個のセクションを整形</item>
+    </plurals>
     <plurals name="l10n_fin_b_calls">
         <item quantity="one">%1$s 回の呼び出し</item>
         <item quantity="other">%1$s 回の呼び出し</item>

@@ -7,6 +7,35 @@ Entries are user-facing only: fixes, bugs, improvements and features. No interna
 (CI changes, release cleanup, repo housekeeping). If it would mean nothing to someone who just installed
 the app, it does not belong here.
 
+## Unreleased
+
+* Fixed: a dictation that finished could be shown as a failure when a write after the text was ready failed.
+* Fixed: a backup no longer saves a weekly word goal, languages or appearance you never set, so restoring it no longer overwrites your choices on another phone.
+* Fixed: Cancel now always stops a speaker pass, even when tapped right after starting a second one.
+* Fixed: starting a speaker pass right after cancelling one no longer leaves the Meeting screen stuck on running.
+* Fixed: the record button on the Recorder no longer shifts down when the route badge appears.
+* Fixed: tapping a note in Notes could do nothing when its audio was matched at the same moment.
+* Fixed: tapping a model download notification now opens Models instead of the Speech settings step.
+* Fixed: speaker labels no longer offer Deepgram, which cannot find speakers yet.
+* Fixed: note screens and the recorder banner no longer show raw error text.
+* Fixed: the note page no longer jumps down a moment after it opens, when the line under Suggest title loads.
+* Fixed: on the note page the bottom buttons keep their names on one line where they fit, and a long name is never broken in the middle of a word.
+* Fixed: the OpenRouter connection note no longer claims one model is the cheapest for speech.
+* Fixed: a saved Gemini speech step that uses gemini-2.5-flash now shows its cost as not known, because Google retired that model and its old price no longer applies.
+* Fixed: wording errors in Spanish, Italian, Japanese, Russian, Turkish and Chinese on the backup notification and the dictation breakdown.
+* Improved: finding who spoke on This phone loads the speech model once instead of for every part, and keeps the phone awake while it works.
+* Improved: polishing a long note no longer opens a new connection for every section.
+* Improved: recording no longer waits while the app scans a large recording library.
+* Improved: you can get the transcript of a recorded meeting without speaker labels from the Meeting screen, which now shows a loading bar instead of a blank page.
+* Improved: the voice keyboard keeps a failed dictation message on screen until you do something next, and says when your audio is kept in Notes.
+* Improved: the discard button on the voice keyboard is a full size touch target, easier to hit while recording.
+* Improved: Insights fits large text on a narrow phone, and tapping a word in Your words no longer does nothing (press and hold still hides it).
+* Improved: screen readers announce page titles as headings, tappable list rows as buttons, and whether an expandable row is open or closed.
+* Improved: more of the app appears in your language: the Licences screen, the Google backup notification, generated speech and the dictation breakdown.
+* Improved: Notes shows a filter chip only when it has notes, and the Try again and Continue words on a row no longer look like buttons.
+* Improved: the empty Notes and Insights screens start recording right where you are, like Home, and both say "Record a thought".
+* Improved: the language at the top of the voice keyboard is plain text, so it no longer looks like a button you can tap.
+
 ## 0.33.3: Open source, with a GitHub download
 
 * Fixed: polishing now accepts a cloud model's corrected wording (for example "no, no, no, at 10 a.m."), and when a polish fails the note names the step that failed.

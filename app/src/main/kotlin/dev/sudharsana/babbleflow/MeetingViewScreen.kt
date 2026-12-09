@@ -48,6 +48,7 @@ import dev.sudharsana.babbleflow.ui.components.AppSheet
 import dev.sudharsana.babbleflow.ui.components.PrimaryButton
 import dev.sudharsana.babbleflow.ui.components.SecondaryButton
 import dev.sudharsana.babbleflow.ui.components.TextAction
+import dev.sudharsana.babbleflow.ui.theme.BabbleScribe
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -236,7 +237,7 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
  * pass here comes from a tap on a visible screen, after the line that names where the audio goes.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
-@Composable internal fun MeetingViewScreen(c: Context, noteId: String, navigate: (String) -> Unit) {
+@Composable internal fun MeetingViewScreen(c: Context, noteId: String, load: suspend (Context, String) -> MeetingViewData = ::loadMeetingView, navigate: (String) -> Unit) {
     val run by MeetingPassRuntime.state.collectAsState()
     var data by remember(noteId) { mutableStateOf<MeetingViewData?>(null) }
     var sheet by remember(noteId) { mutableStateOf(false) }
@@ -253,12 +254,16 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
     var left by remember(noteId) { mutableStateOf(false) }
     val leave = { if (!left) { left = true; navigate(Routes.HISTORY) } }
     LaunchedEffect(noteId, run.running, run.result, revision, reloads) {
-        val loaded = loadMeetingView(c, noteId)
+        val loaded = load(c, noteId)
         // A note that was there and is not any more was deleted: leave instead of showing live buttons for nothing.
         if (loaded.entry != null) hadNote = true else if (hadNote) { leave(); return@LaunchedEffect }
         data = loaded
     }
-    val view = data ?: run { Column(Modifier.fillMaxSize()) {}; return }
+    val view = data ?: run {
+        // Until the first read lands there is nothing to show: a bar says the screen is working, where an empty page looks broken.
+        LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.s16).testTag("meeting-view-loading"), color = MaterialTheme.colorScheme.primary, trackColor = BabbleScribe.colors.hairline)
+        return
+    }
     val mode = viewMode(view.record, view.recording, running)
     val minutes = ((view.recording?.durationMs ?: 0) / 60_000).toInt().coerceAtLeast(1)
     // The step that may already have charged: named with its estimate, so a retry is the user's informed tap. Read off the main thread.
@@ -298,7 +303,7 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
                     ViewMode.READY -> SecondaryButton(stringResource(R.string.meeting_find_again), { sheet = true }, Modifier.fillMaxWidth().testTag("meeting-view-again"))
                     ViewMode.GONE -> {}
                 }
-                if (mode == ViewMode.FAILED || mode == ViewMode.CONFIRM) SecondaryButton(stringResource(R.string.meeting_find_plain), { confirm = ConfirmKind.PLAIN }, Modifier.fillMaxWidth().testTag("meeting-view-plain"))
+                if (mode == ViewMode.FIND || mode == ViewMode.FAILED || mode == ViewMode.CONFIRM) SecondaryButton(stringResource(R.string.meeting_find_plain), { confirm = ConfirmKind.PLAIN }, Modifier.fillMaxWidth().testTag("meeting-view-plain"))
             }
         }
         if (mode == ViewMode.READY && view.entry != null) item {

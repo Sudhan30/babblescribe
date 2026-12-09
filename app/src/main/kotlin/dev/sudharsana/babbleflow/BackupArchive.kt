@@ -66,9 +66,11 @@ object BackupArchive {
     private val settingNames=setOf(Dictionary.PREF_KEY,"weekly_word_goal",TranscriptionLanguages.PREF_KEY,"appearance",PhoneOnly.KEY)
     fun settings(prefs:SharedPreferences)=JSONObject().apply {
         put(Dictionary.PREF_KEY,prefs.getString(Dictionary.PREF_KEY,"").orEmpty())
-        put("weekly_word_goal",prefs.getInt("weekly_word_goal",1000))
-        put(TranscriptionLanguages.PREF_KEY,JSONArray(TranscriptionLanguages.saved(prefs).sorted()))
-        put("appearance",prefs.getString("appearance","System"))
+        // Each of these is written only when the person set it. A default put into the file would be applied on restore and
+        // overwrite a choice already on the other phone (or make the app believe a goal was set).
+        if(prefs.contains("weekly_word_goal"))put("weekly_word_goal",prefs.getInt("weekly_word_goal",1000))
+        if(prefs.contains(TranscriptionLanguages.PREF_KEY))put(TranscriptionLanguages.PREF_KEY,JSONArray(TranscriptionLanguages.saved(prefs).sorted()))
+        if(prefs.contains("appearance"))put("appearance",prefs.getString("appearance","System"))
         // Only when on, so the file of everyone else is unchanged. A restore can turn it on, never off.
         if(prefs.getBoolean(PhoneOnly.KEY,false))put(PhoneOnly.KEY,true)
     }

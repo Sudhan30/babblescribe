@@ -17,7 +17,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -162,7 +161,7 @@ class DictationBreakdownTest {
     }
 
     @Test fun `money rounds by size like the Usage screen`() {
-        val m = DictationBreakdown.Money(Locale.US)
+        val m = DictationBreakdown.Money(RuntimeEnvironment.getApplication(), Locale.US)
         assertEquals("$0.00", m.usd(0))
         assertEquals("$0.0010", m.usd(999))
         assertEquals("$0.001", m.usd(1_234))
@@ -197,9 +196,11 @@ class DictationBreakdownTest {
     @Test fun `missing data is said plainly`() {
         val old = entry(runId = null, recognitionMs = null, processingMs = null, duration = 0)
         val x = build(old, emptyList())
+        val c = RuntimeEnvironment.getApplication()
         assertEquals(listOf("Not recorded", "Not recorded", "Not known"), x.summary.map { it.value })
-        assertEquals(DictationBreakdown.NO_LINK, x.costNote)
-        assertEquals(DictationBreakdown.NO_ROWS, build(entry(), emptyList()).costNote)
+        assertEquals(listOf(c.getString(R.string.insx_fig_not_recorded), c.getString(R.string.insx_fig_not_recorded), c.getString(R.string.l10n_st_bd_not_known)), x.summary.map { it.value })
+        assertEquals(c.getString(R.string.l10n_st_bd_no_link), x.costNote)
+        assertEquals(c.getString(R.string.l10n_st_bd_no_rows), build(entry(), emptyList()).costNote)
         assertNull(build(entry(), listOf(call())).costNote)
     }
 
@@ -258,7 +259,7 @@ class DictationBreakdownTest {
         SpeechFlows.save(c, SpeechFlow(steps = listOf(FlowStep("el1", addedAt = 1, model = "scribe_v1"))))
     }
 
-    @Before fun reset() = UsageSinks.resetForTest()
+    @get:Rule val cleanUsage = CleanUsageSinkRule()
 
     @Test fun `tapping a recent dictation opens its breakdown and Open note goes to the note`() {
         speechSeed()

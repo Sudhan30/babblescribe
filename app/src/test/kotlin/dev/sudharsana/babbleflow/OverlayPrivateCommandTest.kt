@@ -10,10 +10,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
-import java.time.Duration
 import java.util.UUID
 import javax.crypto.KeyGenerator
 
@@ -49,7 +47,6 @@ class OverlayPrivateCommandTest {
     @After fun cleanup() { service.onDestroy(); controller.close(); runtimeField.set(null, null) }
 
     private fun field(name: String) = DictationOverlayService::class.java.getDeclaredField(name).apply { isAccessible = true }
-    private fun idleFor(ms: Long) = shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
 
     @Test fun `a command after a private take is refused for a cloud connection although the switch is spent`() {
         // A cloud writing connection, as the floating mic would have captured it at the start of the take.
@@ -64,8 +61,10 @@ class OverlayPrivateCommandTest {
         assertTrue(controller.state.value.privateSession && controller.state.value.takePrivate)
         mic.finish(CapturedAudio(TestPcm.speech1s()))
         ShadowToast.reset()
-        var waited = 0
-        while (ShadowToast.getTextOfLatestToast() != WritingChoices.CLOUD_COMMAND_REFUSED_PRIVATE && waited < 200) { idleFor(50); Thread.sleep(20); waited++ }
+        // The take is processed on an IO thread and the refusal is posted to the paused main looper afterwards: idle it until the toast shows.
+        awaitIdling("the refusal toast", seen = { "toast=${ShadowToast.getTextOfLatestToast()} phase=${controller.state.value.phase} message=${controller.state.value.message}" }) {
+            ShadowToast.getTextOfLatestToast() == WritingChoices.CLOUD_COMMAND_REFUSED_PRIVATE
+        }
         val state = controller.state.value
         assertFalse("the switch was spent by the take", state.privateSession); assertTrue("the take is still private", state.takePrivate)
         assertEquals(WritingChoices.CLOUD_COMMAND_REFUSED_PRIVATE, ShadowToast.getTextOfLatestToast())

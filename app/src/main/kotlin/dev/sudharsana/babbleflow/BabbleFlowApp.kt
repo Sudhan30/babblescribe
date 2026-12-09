@@ -166,6 +166,8 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
     // On the Recorder, text that is not saved is asked about first, like its own New recording; the bar's gesture then sees "nothing started".
     // Text that is not saved is asked about first, like the Recorder's New recording; the bar's gesture then sees "nothing started".
     fun startQuickTake():Boolean=quickGate.guard(studio.state.value,::beginQuickTake)
+    /** Home's Record a thought and the empty Notes and Insights buttons: one callback, so the gate, the lock and the permission path are the same. */
+    fun recordInPlace() {if(startQuickTake())studio.lock()}
     LaunchedEffect(studioState.copyPending,foreground) {
         if(foreground && !VoiceKeyboardPresence.owns(studio.state.value.sessionId))studio.consumeClipboardText()?.let {text->
             val copied=runCatching {TranscriptActions.copy(activity,sanitizeInsertedText(text))}.isSuccess
@@ -241,13 +243,13 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                     }
                     composable(Routes.MEETING) {MeetingScreen(activity,studio,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
                     composable(Routes.MEETING_VIEW,arguments=listOf(navArgument(Routes.NOTE_ARG) {type=NavType.StringType})) {entry->
-                        MeetingViewScreen(activity,entry.arguments?.getString(Routes.NOTE_ARG).orEmpty(),::navigate)
+                        MeetingViewScreen(activity,entry.arguments?.getString(Routes.NOTE_ARG).orEmpty(),navigate=::navigate)
                     }
                     composable(Routes.STUDIO) {StudioScreen(activity,prefs,history,studio,micGranted(activity),{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
                     composable(Routes.PERSONAL_VOICE) {PersonalVoiceScreen(activity)}
                     composable(Routes.HISTORY) {
                         val index=rememberNotesIndex(activity,history,studio)
-                        HistoryScreen(activity,prefs,history,entries,score,historyLoading,historyError,::navigate,index=index)
+                        HistoryScreen(activity,prefs,history,entries,score,historyLoading,historyError,::navigate,index=index,onRecord=::recordInPlace)
                     }
                     for(noteRoute in listOf(Routes.NOTE,Routes.MEETING_NOTE)) composable(noteRoute,arguments=listOf(navArgument(Routes.NOTE_ARG) {type=NavType.StringType})) {entry->
                         val id=entry.arguments?.getString(Routes.NOTE_ARG).orEmpty()
@@ -274,13 +276,13 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                         }
                         NotePage(activity,history,entries,id,::navigate,{closed=true;nav.popBackStack()},controller=studio,index=index,openAsNote=noteRoute==Routes.MEETING_NOTE)
                     }
-                    composable(Routes.INSIGHTS) {InsightsScreen(activity,prefs,entries,revision,historyLoading,historyError,::navigate)}
+                    composable(Routes.INSIGHTS) {InsightsScreen(activity,prefs,entries,revision,historyLoading,historyError,::navigate,onRecord=::recordInPlace)}
                     composable(Routes.HOME) {
                         if(firstRunShown)FirstRunFlow(activity,prefs,studio,studioState,{choice->
                             val route=FirstRun.choose(prefs,choice)
                             if(choice==FirstRunChoice.PHONE)firstRun=false else leftForRoute=true
                             navigate(route)
-                        },{firstRun=false},viaProvider=viaProvider,onRestart={prefs.edit().remove(FirstRun.KEY).apply();leftForRoute=false}) else HomeScreen(activity,prefs,revision,score,studioState,historyError,entries,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate,::openNote,{if(startQuickTake())studio.lock()})}
+                        },{firstRun=false},viaProvider=viaProvider,onRestart={prefs.edit().remove(FirstRun.KEY).apply();leftForRoute=false}) else HomeScreen(activity,prefs,revision,score,studioState,historyError,entries,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate,::openNote,::recordInPlace)}
                 }
             }
         }

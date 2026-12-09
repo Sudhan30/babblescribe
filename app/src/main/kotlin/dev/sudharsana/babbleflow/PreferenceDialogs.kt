@@ -1,5 +1,7 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.RadioRow
+import dev.sudharsana.babbleflow.ui.components.CheckboxRow
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Arrangement
@@ -7,15 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.Text
@@ -41,7 +39,6 @@ import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.FormField
 import dev.sudharsana.babbleflow.ui.components.LearnMoreSettings
 import dev.sudharsana.babbleflow.ui.components.SwitchRow
-import dev.sudharsana.babbleflow.ui.theme.Spacing
 
 /** Dialog kinds opened from Settings (and from Home's language segment). Info kinds only have a Close button. */
 private val INFO_DIALOGS = setOf("privacy", "licences")
@@ -262,14 +259,10 @@ internal object PairDialogRules {
         val first = PairDialogRules.first(languages, stored)
         Text(stringResource(R.string.pair_dialog_first), style = MaterialTheme.typography.labelLarge)
         for (code in TranscriptionLanguages.ordered(languages).filter { it in languages }) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("pair-first-$code")
-                    .selectable(selected = code == first, role = Role.RadioButton) { onFirst(code) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(code == first, null)
-                Text(TranscriptionLanguages.displayName(code), Modifier.padding(start = Spacing.s12), style = MaterialTheme.typography.bodyLarge)
-            }
+            RadioRow(
+                TranscriptionLanguages.displayName(code), code == first, { onFirst(code) },
+                Modifier.testTag("pair-first-$code"), textStyle = MaterialTheme.typography.bodyLarge,
+            )
         }
         val ordered = listOfNotNull(first).let { it + languages.filter { l -> l !in it } }
         for (code in PairDialogRules.missing(c, ordered[0], ordered[1])) {
@@ -296,14 +289,10 @@ internal object PairDialogRules {
             .filter { query.isBlank() || TranscriptionLanguages.displayName(it).contains(query, true) || it.contains(query, true) }
             .forEach { code ->
                 val checked = code in languages
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("lang-row-$code")
-                        .toggleable(checked, role = Role.Checkbox) { on -> onTick(code, on) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(checked, null)
-                    Text(TranscriptionLanguages.displayName(code), Modifier.padding(start = Spacing.s12), style = MaterialTheme.typography.bodyLarge)
-                }
+                CheckboxRow(
+                    TranscriptionLanguages.displayName(code), checked, { on -> onTick(code, on) },
+                    Modifier.testTag("lang-row-$code"), textStyle = MaterialTheme.typography.bodyLarge,
+                )
             }
     }
 }

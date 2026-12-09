@@ -42,9 +42,10 @@ class NoteActionsScreenTest {
 
     private class Fake(val answer: DictationCleanupResult) : DictationCleaner {
         @Volatile var calls = 0
-        var delayMs = 0L
+        /** When set, a run stays "still running" until the test completes it: no delay, so no clock decides whether the next tap sees a run in flight. */
+        var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
         override suspend fun clean(document: CleanupDocument, route: DictationCleanupRoute, language: String, dictionary: List<String>, progress: (Int) -> Unit): DictationCleanupResult {
-            calls++; if (delayMs > 0) kotlinx.coroutines.delay(delayMs); return answer
+            calls++; gate?.await(); return answer
         }
     }
 
@@ -146,9 +147,10 @@ class NoteActionsScreenTest {
         assertEquals(versionsBefore, runBlocking { repo.versionsOf(note.id) }.size)
     }
     @Test fun `a double tap sends once`() {
-        val fake = Fake(DictationCleanupResult("Hello there.", "cleaned", style = PolishStyles.LIGHT, cleanedSections = 1, totalSections = 1)).also { it.delayMs = 400 }
+        val fake = Fake(DictationCleanupResult("Hello there.", "cleaned", style = PolishStyles.LIGHT, cleanedSections = 1, totalSections = 1)).also { it.gate = kotlinx.coroutines.CompletableDeferred() }
         show(fake); lineReady()
         compose.onNodeWithTag("tidy-light").performClick(); compose.onNodeWithTag("tidy-polished").performClick(); compose.onNodeWithTag("tidy-light").performClick()
+        fake.gate!!.complete(Unit)   // the first run ends only now, after all three taps, however long they took
         compose.waitUntilIdling { compose.onAllNodesWithTag("tidy-keep").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, fake.calls)
     }
