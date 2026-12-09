@@ -71,7 +71,7 @@
 
 You do not need a server. BabbleScribe is not on Google Play yet: install the APK from GitHub.
 
-1. Download the APK from [Releases](https://github.com/Sudhan30/babblescribe/releases/latest) and install it. Android 11 or newer on an ARM64 phone is required. Then [check the download](#check-the-download) before you install it.
+1. Download the APK from [Releases](https://github.com/Sudhan30/babblescribe/releases/latest), [check the download](#check-the-download), then install it. Android 11 or newer on an ARM64 phone is required.
    <details>
    <summary>Coming from BabbleFlow?</summary> <!-- brand-legacy -->
 
@@ -92,7 +92,7 @@ BabbleScribe does not check for updates by itself. GitHub Releases is the only p
 * Open the [repository](https://github.com/Sudhan30/babblescribe), choose **Watch**, then **Custom**, and tick **Releases**. GitHub then tells you when a release is published.
 * Or add the repository address, `https://github.com/Sudhan30/babblescribe`, to any app that watches GitHub releases.
 
-Each new APK installs over the last one and keeps your notes and settings. Download it, [check it](#check-the-download), then open it to update. You do not uninstall first.
+Each new APK installs over the last one and keeps your notes and settings. Download it, [check it](#check-the-download), then open it to update. You do not uninstall first. If Android says the app cannot be installed or conflicts with the existing one, do not uninstall BabbleScribe to get past it. Treat it as a download signed with another key and check it below.
 
 ### Check the download
 
@@ -112,19 +112,19 @@ Run two checks on every APK before you install it. Each one proves something dif
    apksigner verify --print-certs BabbleScribe-<version>.apk
    ```
 
-   The line `certificate SHA-256 digest` must show this value:
-
-   ```text
-   69:F9:A8:5E:00:77:E0:08:B0:C8:FE:42:0F:BB:F6:50:CB:7C:3F:28:9F:C1:D3:58:4B:A0:D6:A9:EE:EB:AF:05
-   ```
-
-   `apksigner` prints the same value in lower case and without colons:
+   The line `certificate SHA-256 digest` must show this value, in lower case with no colons, the way `apksigner` prints it:
 
    ```text
    69f9a85e0077e008b0c8fe420fbbf650cb7c3f289fc1d3584ba0d6a9eeebaf05
    ```
 
-   If the value differs by even one character, do not install the APK. An APK signed with any other key is not from this project. See [SECURITY.md](SECURITY.md).
+   Other tools show the same fingerprint in upper case with colons:
+
+   ```text
+   69:F9:A8:5E:00:77:E0:08:B0:C8:FE:42:0F:BB:F6:50:CB:7C:3F:28:9F:C1:D3:58:4B:A0:D6:A9:EE:EB:AF:05
+   ```
+
+   If the command prints `DOES NOT VERIFY` or any error, shows no `certificate SHA-256 digest` line, or the value differs by even one character, do not install the APK. An APK signed with any other key is not from this project. See [SECURITY.md](SECURITY.md).
 
 The first check alone does not prove who made the file, because anyone can publish a matching checksum with their own file. The second check does.
 
