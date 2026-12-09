@@ -143,9 +143,16 @@ class LocalTranscriber private constructor(
 
         /**
          * Loads [modelName]. Returns null when its files are missing or cannot be read ([ModelLoadFailure.FILES]); throws [ModelLoadException] when the
-         * phone ran out of memory or the native library did not start. A caller that wants the reason reads it from there.
+         * phone ran out of memory or the native library did not start. A caller that wants the reason reads it from there. [newRecognizer] builds the
+         * engine; only a test passes another, so the file check after a failed load can run without the native library.
          */
-        fun create(ctx: Context, modelName: String, language: String = "", threads: Int = DEFAULT_THREADS): SpeechTranscriber? {
+        fun create(
+            ctx: Context,
+            modelName: String,
+            language: String = "",
+            threads: Int = DEFAULT_THREADS,
+            newRecognizer: (OfflineRecognizerConfig) -> OfflineRecognizer = { OfflineRecognizer(assetManager = null, config = it) },
+        ): SpeechTranscriber? {
             val modelDir = File(ctx.filesDir, "models/$modelName")
             if (!modelDir.exists()) {
                 Log.e(TAG, "Model directory is missing: $modelName")
@@ -183,7 +190,7 @@ class LocalTranscriber private constructor(
             }
 
             return try {
-                val recognizer = OfflineRecognizer(assetManager = null, config = config)
+                val recognizer = newRecognizer(config)
                 Log.i(TAG, "Loaded model: $modelName")
                 LocalTranscriber(recognizer, whisperUse(modelDir, threads))
             } catch (t: Throwable) {

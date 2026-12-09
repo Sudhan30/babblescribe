@@ -268,12 +268,14 @@ class PhoneEngineTest {
         assertNull(NemotronTranscriber.create(java.io.File(c.filesDir, "models/empty-model"), 1))
     }
 
-    @Test fun `a missing file, a short file and a corrupt file each read as the download sentence`() {
+    // These three cases stop at the config step, before the engine loads and before the classifier runs. A non-empty file with bad bytes passes the file
+    // check and reads as memory (see loadFailureOf); the SHA-256 check at download time is what keeps such a file out.
+    @Test fun `a missing, empty or unreadable file reads as the download sentence`() {
         val archive = MODEL_CATALOG.single { it.architecture == ModelArchitecture.NEMOTRON_STREAMING }.archive
         val cases = listOf<(java.io.File) -> Unit>(
             { it.delete() },                                     // missing
-            { it.writeBytes(ByteArray(0)) },                     // short: nothing left of it
-            { it.delete(); it.mkdirs() },                        // corrupt: a folder where the file belongs, unreadable as a model file
+            { it.writeBytes(ByteArray(0)) },                     // empty: nothing left of it
+            { it.delete(); it.mkdirs() },                        // unreadable: a folder where the file belongs, which is not a file
         )
         cases.forEachIndexed { i, damage ->
             val offline = lacking("some-parakeet-style-model-$i", "tokens", damage)
@@ -284,5 +286,31 @@ class PhoneEngineTest {
             assertFalse(NemotronTranscriber.filesComplete(nemotron))
             assertNull("nemotron case $i", LocalTranscriber.create(c, archive))
         }
+    }
+
+    // ---- the call sites run the file check on the engine's own folder after the engine refuses (a fake recognizer builder stands in for the engine) ----
+    private fun refusing(onThrow: () -> Unit = {}): Nothing { onThrow(); throw IllegalStateException("engine refused") }
+
+    @Test fun `an offline engine that refuses complete files reads as memory`() {
+        whole("seam-offline-complete")
+        val thrown = runCatching { LocalTranscriber.create(c, "seam-offline-complete") { refusing() } }.exceptionOrNull()
+        assertEquals(ModelLoadFailure.MEMORY, (thrown as ModelLoadException).reason)
+    }
+
+    @Test fun `an offline engine that refuses after a file went missing reads as the download sentence`() {
+        val dir = whole("seam-offline-damaged")
+        val out = LocalTranscriber.create(c, "seam-offline-damaged") { refusing { java.io.File(dir, "tokens.txt").delete() } }
+        assertNull(out)
+    }
+
+    @Test fun `a Nemotron engine that refuses complete files reads as memory`() {
+        val dir = whole(MODEL_CATALOG.single { it.architecture == ModelArchitecture.NEMOTRON_STREAMING }.archive)
+        val thrown = runCatching { NemotronTranscriber.create(dir, 1) { refusing() } }.exceptionOrNull()
+        assertEquals(ModelLoadFailure.MEMORY, (thrown as ModelLoadException).reason)
+    }
+
+    @Test fun `a Nemotron engine that refuses after a file went missing reads as the download sentence`() {
+        val dir = whole(MODEL_CATALOG.single { it.architecture == ModelArchitecture.NEMOTRON_STREAMING }.archive)
+        assertNull(NemotronTranscriber.create(dir, 1) { refusing { java.io.File(dir, "joiner.int8.onnx").delete() } })
     }
 }

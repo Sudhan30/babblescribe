@@ -138,17 +138,22 @@ class NemotronTranscriber private constructor(
         }
 
         /**
-         * Loads the model in [dir] (no language: that is set per take); null when it is incomplete or the native library refuses it. Throws
-         * [ModelLoadException] for memory or the runtime, as [LocalTranscriber.create] does.
+         * Loads the model in [dir] (no language: that is set per take). Returns null when a model file is missing or empty. Throws [ModelLoadException]
+         * for any engine refusal with complete files (memory) or a native library that did not start (runtime), as [LocalTranscriber.create] does.
+         * [newRecognizer] builds the engine; only a test passes another, so the file check after a failed load can run without the native library.
          */
-        fun create(dir: File, threads: Int): NemotronTranscriber? {
+        fun create(
+            dir: File,
+            threads: Int,
+            newRecognizer: (OnlineRecognizerConfig) -> OnlineRecognizer = { OnlineRecognizer(assetManager = null, config = it) },
+        ): NemotronTranscriber? {
             val config = config(dir, threads) ?: run {
                 Log.e(TAG, "Nemotron files are incomplete: ${dir.name}")
                 return null
             }
             return try {
                 val model = MODEL_CATALOG.firstOrNull { it.archive == dir.name }
-                val recognizer = OnlineRecognizer(assetManager = null, config = config)
+                val recognizer = newRecognizer(config)
                 Log.i(TAG, "Loaded model: ${dir.name}")
                 NemotronTranscriber(recognizer, model)
             } catch (t: Throwable) {
