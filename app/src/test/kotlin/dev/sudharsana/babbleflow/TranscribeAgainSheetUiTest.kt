@@ -34,7 +34,10 @@ class TranscribeAgainSheetUiTest {
     private fun show() = compose.setContent {TranscribeAgainSheet(app,record,{dismissed++},{ran=it})}
     /** Send and the model confirm are armed after the double tap timeout (a double tap must not carry on to the next page's button). */
     private fun settle() { compose.mainClock.advanceTimeBy(400); compose.waitForIdle() }
+    /** The sheet opens on Use current setup; picking a model starts on the other tab. */
+    private fun chooseModel() { compose.onNodeWithText("Choose a model").performClick(); compose.waitForIdle() }
     private fun pickGroq() {
+        chooseModel()
         compose.onNodeWithTag("rerun-speech").performScrollTo().performClick()
         compose.onAllNodesWithText("Groq",substring=true).onFirst().performScrollTo().performClick()
         settle()
@@ -45,6 +48,7 @@ class TranscribeAgainSheetUiTest {
     @Test fun `the add speech connection step comes back after Android closes the app`() {
         val restoration=androidx.compose.ui.test.junit4.StateRestorationTester(compose)
         restoration.setContent {TranscribeAgainSheet(app,record,{dismissed++},{ran=it})}
+        chooseModel()
         compose.onNodeWithTag("rerun-speech").performScrollTo().performClick()
         compose.onNodeWithText("Add speech API").performScrollTo().performClick()
         compose.onNodeWithText("Add speech connection").assertExists()
@@ -52,19 +56,33 @@ class TranscribeAgainSheetUiTest {
         compose.waitForIdle()
         compose.onNodeWithText("Add speech connection").assertExists()
     }
-    @Test fun `a new sheet asks for a model and cannot accidentally run the saved setup`() {
+    @Test fun `a new sheet opens on the current setup, says what will run, and runs it after the arm delay`() {
         show()
+        compose.onNodeWithTag("rerun-mode").assertExists()
+        compose.onNodeWithText("Uses your saved speech settings for this run.").assertExists()
+        compose.onNodeWithTag("rerun-speech").assertDoesNotExist()
+        compose.onNodeWithTag("rerun-line").assertTextEquals(TranscribeAgainPlan.goesToServer(app))
+        settle()
+        compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction()).assertIsEnabled().performClick()
+        assertNull(ran!!.speech); assertEquals(PolishChoice.AsNow, ran!!.polish); assertNull(ran!!.consentAt)
+        assertEquals("the saved flow is not changed",listOf("nas"),SpeechFlows.load(app).steps.map {it.target})
+    }
+    @Test fun `Choose a model asks for a model and cannot accidentally run the saved setup`() {
+        show()
+        chooseModel()
         compose.onNodeWithTag("rerun-speech").assertExists()
+        compose.onNodeWithTag("rerun-line").assertDoesNotExist()
+        settle()
         compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction()).assertIsNotEnabled()
         assertNull(ran)
     }
-    @Test fun `the current setup is an explicit choice and preserves the saved flow`() {
+    @Test fun `going back to the current setup after the model tab runs the saved flow again`() {
         show()
+        chooseModel()
         compose.onNodeWithText("Use current setup").performClick()
-        compose.onNodeWithTag("rerun-line").assertTextEquals(TranscribeAgainPlan.goesToServer(app))
         settle()
-        compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction()).performClick()
-        assertNull(ran!!.speech); assertEquals(PolishChoice.AsNow, ran!!.polish); assertNull(ran!!.consentAt)
+        compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction()).assertIsEnabled().performClick()
+        assertNull(ran!!.speech)
     }
     @Test fun `a connection outside the flow shows the cloud line and the Send to button, and only that tap carries consent`() {
         show();pickGroq()
@@ -106,7 +124,7 @@ class TranscribeAgainSheetUiTest {
     @Test fun `every downloaded local model can be selected without changing the default`() {
         install("sherpa-onnx-whisper-base"); install("sherpa-onnx-whisper-small")
         app.appPrefs().edit().putString("model_name", "sherpa-onnx-whisper-base").commit()
-        show(); compose.onNodeWithTag("rerun-speech").performClick()
+        show(); chooseModel(); compose.onNodeWithTag("rerun-speech").performClick()
         compose.onNodeWithText("On this phone").performClick()
         compose.onNodeWithText(MODEL_CATALOG.first { it.archive == "sherpa-onnx-whisper-small" }.name).performClick()
         settle()
@@ -119,7 +137,7 @@ class TranscribeAgainSheetUiTest {
 
     @Test fun `a paired server also lets the user type a different model`() {
         Connections.pairServer(app, "GPU", "https://speech.example", "", false, "whisper", "auto", allowNoKey = true)
-        show(); compose.onNodeWithTag("rerun-speech").performClick()
+        show(); chooseModel(); compose.onNodeWithTag("rerun-speech").performClick()
         compose.onNodeWithText("GPU").performClick()
         compose.onNodeWithText("Model ID").performTextClearance()
         compose.onNodeWithText("Model ID").performTextInput("my-other-server-model")
@@ -132,7 +150,7 @@ class TranscribeAgainSheetUiTest {
     }
 
     @Test fun `a speech API can be added here without being added to the flow`() {
-        show(); compose.onNodeWithTag("rerun-speech").performClick()
+        show(); chooseModel(); compose.onNodeWithTag("rerun-speech").performClick()
         compose.onNodeWithText("Add speech API").performClick()
         compose.onNodeWithText("New connection…").performClick()
         compose.onNodeWithText("Custom OpenAI compatible").performClick()
@@ -217,6 +235,7 @@ class TranscribeAgainSheetUiTest {
 
     @Test fun `Back on a page goes up one page without closing or sending`() {
         show()
+        chooseModel()
         compose.onNodeWithTag("rerun-speech").performClick()
         compose.onAllNodesWithText("Groq",substring=true).onFirst().performClick()
         compose.onNodeWithText("Use this model").assertExists()
@@ -251,6 +270,7 @@ class TranscribeAgainSheetUiTest {
 
     @Test fun `a double tap on Use this model cannot also tap Send to`() {
         show()
+        chooseModel()
         compose.onNodeWithTag("rerun-speech").performClick()
         compose.onAllNodesWithText("Groq",substring=true).onFirst().performClick()
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(400)   // the model page has been up longer than the double tap timeout
@@ -276,7 +296,7 @@ class TranscribeAgainSheetUiTest {
     }
 
     @Test fun `coming back from adding a speech API shows its Send label and sends nothing`() {
-        show(); compose.onNodeWithTag("rerun-speech").performClick()
+        show(); chooseModel(); compose.onNodeWithTag("rerun-speech").performClick()
         compose.onNodeWithText("Add speech API").performClick()
         compose.onNodeWithText("New connection…").performClick()
         compose.onNodeWithText("Custom OpenAI compatible").performClick()
@@ -295,6 +315,7 @@ class TranscribeAgainSheetUiTest {
     @Test fun `with Phone and my server only on every page shows the refusal and Send stays disabled`() {
         SpeechFlows.save(app,SpeechFlow(2,listOf(FlowStep("nas",addedAt=10,id="s-nas",model="whisper-large-v3")),cloudAllowed=false))
         show()
+        chooseModel()
         compose.onNodeWithTag("rerun-speech").performClick()
         compose.onAllNodesWithText("Groq · off while Phone and my server only is on").assertCountEquals(1)
         compose.onNodeWithText("Groq · off while Phone and my server only is on").performClick()

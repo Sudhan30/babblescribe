@@ -255,7 +255,6 @@ class TranscribeAgainNoteUiTest {
         compose.awaitTag("transcribe-again")
         compose.onNodeWithTag("transcribe-again").performTouchInput {click()}
         compose.onNodeWithTag("transcribe-again-sheet").assertExists()
-        compose.onNodeWithText("Use current setup").performClick()
         compose.mainClock.advanceTimeBy(400);compose.waitForIdle()
         compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction() and hasAnyAncestor(hasTestTag("transcribe-again-sheet"))).performClick()
         assertEquals("the note closed before the recorder opened",1,closed)

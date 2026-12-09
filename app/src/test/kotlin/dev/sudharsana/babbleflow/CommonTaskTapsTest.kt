@@ -11,6 +11,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -56,7 +58,8 @@ import javax.crypto.KeyGenerator
  * | 1 Change the speech model | Settings | 4 |
  * | 2 Turn polishing on | Settings | 2 |
  * | 3 Change the polishing style | Settings | 3 |
- * | 4 Transcribe a note again with another model | Notes | 6 |
+ * | 4 Transcribe a note again | Notes | 3 (the sheet opens on Use current setup; was 6 when it opened on Choose a model and the task picked another model) |
+ * | 4b Transcribe a note again with another model | Notes | 7 (one more than the old 6: the Choose a model tab; owner decision recorded in the PR that made the sheet open on Use current setup) |
  * | 5 Pin a note | the open note | 1 |
  * | 6 Delete a note | the open note | 3 (2 to reach the confirmation; was 2 and 1, approved in the finished look design, PR 8) |
  * | 7 Copy a note | the open note | 1 |
@@ -83,7 +86,8 @@ class CommonTaskTapsTest {
         const val CHANGE_SPEECH_MODEL = 4
         const val POLISHING_ON = 2
         const val POLISHING_STYLE = 3
-        const val TRANSCRIBE_AGAIN = 6
+        const val TRANSCRIBE_AGAIN = 3
+        const val TRANSCRIBE_AGAIN_ANOTHER_MODEL = 7
         const val PIN = 1
         // Approved by the owner in docs/designs/finished-look.md (PR 8): Delete moved into the More options menu, so one tap more (More options, Delete, then the confirmation).
         const val DELETE = 3
@@ -217,7 +221,8 @@ class CommonTaskTapsTest {
 
     // ---- 4: Notes ------------------------------------------------------------------------------------------------------------------
 
-    @Test fun `4 transcribing a note again with another model takes the recorded number of taps`() {
+    /** The Notes list to the Transcribe again sheet, with a saved speech flow and Groq outside it. Returns once the sheet is open. */
+    private fun openTranscribeAgainSheet(): String {
         val nas = ProviderProfile("nas", "NAS", "speech", "transcription", "https://nas.local/v1", "whisper-large-v3", allowNoKey = true)
         c.saveConnection(nas)
         Connections.save(c, Connection("groq", "Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", allowNoKey = true, preset = "Groq"), "")
@@ -237,13 +242,30 @@ class CommonTaskTapsTest {
         compose.onNodeWithTag("transcript-$id").tap()
         compose.awaitTag("transcribe-again")
         compose.onNodeWithTag("transcribe-again").tap()
+        return id
+    }
+
+    @Test fun `4 transcribing a note again with the current setup takes the recorded number of taps`() {
+        openTranscribeAgainSheet()
+        // The sheet opens on Use current setup: the Transcribe again button is the next tap, once its arm delay has passed.
+        compose.onNodeWithTag("rerun-line").assertExists()
+        assertTrue("nothing is sent before the last tap", Routes.STUDIO !in navigated)
+        compose.mainClock.advanceTimeBy(400); compose.waitForIdle()
+        compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction() and hasAnyAncestor(hasTestTag("transcribe-again-sheet"))).tap()
+        compose.waitUntilIdling { Routes.STUDIO in navigated }
+        assertTaps("Transcribing a note again", Ceiling.TRANSCRIBE_AGAIN)
+    }
+
+    @Test fun `4b transcribing a note again with another model takes the recorded number of taps`() {
+        openTranscribeAgainSheet()
+        compose.onNodeWithText("Choose a model").tap()
         compose.onNodeWithTag("rerun-speech").tap()
         compose.onAllNodesWithText("Groq", substring = true)[0].tap()
         compose.onNodeWithText("Use this model").tap()
         assertTrue("nothing is sent before the last tap", Routes.STUDIO !in navigated)
         compose.onNodeWithText("Send to Groq").tap()
         compose.waitUntilIdling { Routes.STUDIO in navigated }
-        assertTaps("Transcribing a note again", Ceiling.TRANSCRIBE_AGAIN)
+        assertTaps("Transcribing a note again with another model", Ceiling.TRANSCRIBE_AGAIN_ANOTHER_MODEL)
     }
 
     // ---- 5 to 7: the open note -----------------------------------------------------------------------------------------------------
