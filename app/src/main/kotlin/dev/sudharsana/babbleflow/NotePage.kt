@@ -281,16 +281,18 @@ import java.util.UUID
     fun save(thenClose: Boolean) {
         scope.launch {
             ownBusy = true
+            // What this save writes, taken now: the title field stays editable while the save runs, so a later read of [title] could count a keystroke as saved that was never written.
+            val savingText = text; val savingTitle = title
             // Read before the save: a note that holds an expansion is never mined for corrections.
             val usedSnippets = runCatching { history.entry(entry.id)?.snippetsUsed }.getOrNull() ?: entry.snippetsUsed
-            runCatching { history.update(entry.id, text, title, pinned, visit) }
+            runCatching { history.update(entry.id, savingText, savingTitle, pinned, visit) }
                 .onSuccess {
                     message = c.getString(R.string.note_saved)
                     val privateNow = controller?.state?.value?.let { it.gatesPrivate } ?: false
-                    offers = if (typedOnly) CorrectionOffers.forSave(savedText, text, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
-                    savedText = text
+                    offers = if (typedOnly) CorrectionOffers.forSave(savedText, savingText, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
+                    savedText = savingText
                     // The title is written with the text, so it counts as saved now; waiting for the app to re-read the history would leave Save drawn over a saved note.
-                    savedTitle.value = title
+                    savedTitle.value = savingTitle
                     typedOnly = true
                     if (thenClose) close()
                 }

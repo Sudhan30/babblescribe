@@ -34,6 +34,7 @@ class NoteLayoutTest {
     private val app get() = compose.activity
     private lateinit var repo: TranscriptRepository
     private lateinit var store: TranscriptStore
+    private lateinit var versions: NoteVersions
     private lateinit var note: TranscriptEntry
     private var closed = 0
     private var oldCleaner: ((android.content.Context) -> DictationCleaner)? = null
@@ -53,7 +54,8 @@ class NoteLayoutTest {
         PolishFlows.choose(app, true, "or", "m")
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); val cipher = AesHistoryCipher { key }
         store = TranscriptStore(TranscriptDatabase(app, "nl-${UUID.randomUUID()}.db"), cipher)
-        repo = TranscriptRepository(app, store, null, NoteVersions(NoteVersionDatabase(app, "nlv-${UUID.randomUUID()}.db"), cipher))
+        versions = NoteVersions(NoteVersionDatabase(app, "nlv-${UUID.randomUUID()}.db"), cipher)
+        repo = TranscriptRepository(app, store, null, versions)
         note = TranscriptEntry(id = "n", text = "um hello there", original = "um hello there", title = "Plan")
         runBlocking { assertTrue(repo.save(note, repo.policy())) }
     }
@@ -131,15 +133,23 @@ class NoteLayoutTest {
         assertEquals("the meta line moves by Save and one gap", metaBefore + room, y("note-meta"), 1f)
     }
 
+    /**
+     * Holds the save after it has taken its arguments: the page's snapshot read passes (it only takes the history lock), then the write blocks on the version store,
+     * which keeps the note's old text as a version first. The block is released by [release].
+     */
+    private fun holdVersionStore(): Pair<java.util.concurrent.CountDownLatch, Thread> {
+        val held = java.util.concurrent.CountDownLatch(1); val release = java.util.concurrent.CountDownLatch(1)
+        val holder = Thread { synchronized(versions) { held.countDown(); release.await(30, java.util.concurrent.TimeUnit.SECONDS) } }.apply { start() }
+        assertTrue("the test could not hold the version store", held.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        return release to holder
+    }
+
     @Test fun `Save stays drawn, reading Saving, for as long as a save runs`() {
         show()
         compose.onNodeWithTag("transcript-text").performTextReplacement("Hello there.")
         compose.awaitNotePageSettled()
-        // The store's methods synchronize on the store, so holding it from another thread holds the save inside its write until it is released.
-        val held = java.util.concurrent.CountDownLatch(1); val release = java.util.concurrent.CountDownLatch(1)
-        val holder = Thread { synchronized(store) { held.countDown(); release.await(30, java.util.concurrent.TimeUnit.SECONDS) } }.apply { start() }
+        val (release, holder) = holdVersionStore()
         try {
-            assertTrue("the test could not hold the store", held.await(10, java.util.concurrent.TimeUnit.SECONDS))
             compose.tapSaveOnNotePage()
             compose.waitUntilIdling { compose.onAllNodes(hasTestTag("note-save") and hasText("Saving…")).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("note-save").assertIsNotEnabled()
@@ -147,6 +157,31 @@ class NoteLayoutTest {
         } finally { release.countDown(); holder.join(10_000) }
         compose.waitUntilIdling { stored()?.text == "Hello there." }
         compose.waitUntilIdling { compose.onAllNodesWithTag("note-save").fetchSemanticsNodes().isEmpty() }
+    }
+
+    /**
+     * The title field stays editable while a save runs. What the save wrote is what counts as saved: a title typed after the save took its arguments is an
+     * unsaved edit, so Save stays drawn, Back asks, and the field keeps what was typed when the history is read again.
+     */
+    @Test fun `a title typed while a save runs is still unsaved when the save lands`() {
+        show()
+        compose.onNodeWithTag("transcript-text").performTextReplacement("Hello there.")
+        compose.onNodeWithTag("transcript-title").performTextReplacement("Saved title")
+        compose.awaitNotePageSettled()
+        val (release, holder) = holdVersionStore()
+        try {
+            compose.tapSaveOnNotePage()
+            compose.waitUntilIdling { compose.onAllNodes(hasTestTag("note-save") and hasText("Saving…")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("transcript-title").performTextReplacement("Saved title and more")
+        } finally { release.countDown(); holder.join(10_000) }
+        compose.waitUntilIdling { stored()?.title == "Saved title" }
+        compose.waitUntilIdling { compose.onAllNodes(hasTestTag("note-save") and hasText("Save changes")).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("the stored title is the one the save took", "Saved title", stored()?.title)
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+        compose.onNodeWithTag("transcript-title").assertTextContains("Saved title and more")
+        compose.onNodeWithContentDescription(app.getString(R.string.notes_back_to_list)).performClick()
+        compose.waitUntilIdling { exists("unsaved-save") }
+        assertEquals("Back closed the note over an unsaved title", 0, closed)
     }
 
     /** A title edit is saved with the text, so Save goes the moment the save lands, not when the app has re-read the history (the test's list of notes never changes). */
