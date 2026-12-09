@@ -1282,6 +1282,9 @@
     <string name="tdy_could_not_finish">No se pudo terminar · se conserva tu original</string>
     <string name="tdy_cloud_off_private">La escritura en la nube está desactivada mientras haya una sesión privada. Termina o descarta la toma privada o desactiva el interruptor en la grabadora, o elige una conexión de escritura en tu propia red.</string>
     <string name="tdy_cloud_off_phone_only">La escritura en la nube está desactivada mientras Solo el teléfono y mi servidor esté activado. Elige una conexión de escritura en tu propia red.</string>
+    <string name="tdy_title_nothing_chosen">Elige una conexión de pulido o de redacción en Conexiones para sugerir títulos</string>
+    <string name="tdy_title_cloud_off">Las conexiones en la nube están desactivadas mientras Solo el teléfono y mi servidor esté activado</string>
+    <string name="tdy_title_paused">Los títulos están en pausa mientras Solo en este teléfono está activado</string>
     <string name="tdy_goes_to_server">Va a tu servidor (%1$s).</string>
     <string name="tdy_sends_own_network">Envía esta nota a %1$s. Se queda en tu propia red.</string>
     <string name="tdy_sends_terms">Envía esta nota a %1$s. Se aplican sus condiciones. Puede tener coste.</string>

@@ -1285,6 +1285,9 @@
     <string name="tdy_could_not_finish">Impossible de terminer · votre original est conservé</string>
     <string name="tdy_cloud_off_private">La rédaction dans le cloud est désactivée tant qu’une session privée est active. Terminez ou abandonnez la prise privée, ou désactivez le réglage dans l’enregistreur, ou choisissez une connexion de rédaction sur votre propre réseau.</string>
     <string name="tdy_cloud_off_phone_only">La rédaction dans le cloud est désactivée tant que Téléphone et mon serveur uniquement est activé. Choisissez une connexion de rédaction sur votre propre réseau.</string>
+    <string name="tdy_title_nothing_chosen">Choisissez une connexion de retouche ou de rédaction dans Connexions pour suggérer des titres</string>
+    <string name="tdy_title_cloud_off">Les connexions cloud sont désactivées tant que Téléphone et mon serveur uniquement est activé</string>
+    <string name="tdy_title_paused">Les titres sont en pause tant que Uniquement sur ce téléphone est activé</string>
     <string name="tdy_goes_to_server">Envoyé à votre serveur (%1$s).</string>
     <string name="tdy_sends_own_network">Envoie cette note à %1$s. Elle reste sur votre propre réseau.</string>
     <string name="tdy_sends_terms">Envoie cette note à %1$s. Leurs conditions s\'appliquent. Peut être facturé.</string>

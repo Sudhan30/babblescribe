@@ -1282,6 +1282,9 @@
     <string name="tdy_could_not_finish">无法完成 · 你的原文已保留</string>
     <string name="tdy_cloud_off_private">私密会话开启期间，云端写作处于关闭状态。请结束或放弃这次私密录音，或在录音器中关闭开关，或选择你自己网络中的写作连接。</string>
     <string name="tdy_cloud_off_phone_only">“仅限手机和我的服务器”开启期间,云端写作已关闭。请选择你自己网络中的写作连接。</string>
+    <string name="tdy_title_nothing_chosen">要建议标题，请在“连接”中选择润色或写作连接</string>
+    <string name="tdy_title_cloud_off">“仅限手机和我的服务器”开启期间，云端连接已关闭</string>
+    <string name="tdy_title_paused">“仅在此手机上”开启期间，标题已暂停</string>
     <string name="tdy_goes_to_server">会发送到你的服务器(%1$s)。</string>
     <string name="tdy_sends_own_network">会把这条笔记发送到 %1$s。内容留在你自己的网络中。</string>
     <string name="tdy_sends_terms">会把这条笔记发送到 %1$s。适用其条款。可能产生费用。</string>

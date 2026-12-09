@@ -1282,6 +1282,9 @@
     <string name="tdy_could_not_finish">Impossibile completare · l\'originale è conservato</string>
     <string name="tdy_cloud_off_private">La scrittura nel cloud è disattivata finché una sessione privata è attiva. Termina o scarta la registrazione privata, oppure disattiva l’interruttore nel registratore, oppure scegli una connessione di scrittura sulla tua rete.</string>
     <string name="tdy_cloud_off_phone_only">La scrittura nel cloud è disattivata mentre Solo telefono e il mio server è attivo. Scegli una connessione di scrittura sulla tua rete.</string>
+    <string name="tdy_title_nothing_chosen">Scegli una connessione di rifinitura o di scrittura in Connessioni per suggerire titoli</string>
+    <string name="tdy_title_cloud_off">Le connessioni cloud sono disattivate mentre Solo telefono e il mio server è attivo</string>
+    <string name="tdy_title_paused">I titoli sono in pausa mentre Solo su questo telefono è attivo</string>
     <string name="tdy_goes_to_server">Va al tuo server (%1$s).</string>
     <string name="tdy_sends_own_network">Invia questa nota a %1$s. Resta sulla tua rete.</string>
     <string name="tdy_sends_terms">Invia questa nota a %1$s. Si applicano le loro condizioni. Potrebbe essere a pagamento.</string>

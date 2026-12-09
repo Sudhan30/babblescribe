@@ -1287,6 +1287,9 @@
     <string name="tdy_could_not_finish">Could not finish · your original is kept</string>
     <string name="tdy_cloud_off_private">Cloud writing is off while a Private session is on. Finish or discard the private take or turn the switch off on the Recorder, or choose a writing connection on your own network.</string>
     <string name="tdy_cloud_off_phone_only">Cloud writing is off while Phone and my server only is on. Choose a writing connection on your own network.</string>
+    <string name="tdy_title_nothing_chosen">Choose a polishing or writing connection in Connections to suggest titles</string>
+    <string name="tdy_title_cloud_off">Cloud connections are off while Phone and my server only is on</string>
+    <string name="tdy_title_paused">Titles are paused while On this phone only is on</string>
     <string name="tdy_goes_to_server">Goes to your server (%1$s).</string>
     <string name="tdy_sends_own_network">Sends this note to %1$s. It stays on your own network.</string>
     <string name="tdy_sends_terms">Sends this note to %1$s. Their terms apply. May be charged.</string>
