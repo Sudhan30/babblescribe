@@ -3,7 +3,7 @@
 # ADR-006: Note versions, Transcribe again, suggested titles and a usage log
 
 ## Status
-Amended 2026-12-09 by the owner: the Suggest title button is drawn only when a title can be written, or while a suggestion runs, a suggestion chip is shown or a note from a tap is up. With nothing to ask it is not drawn at all, and neither is its reason line, so no note shows a greyed out button. The page keeps the row's room, invisible, so nothing under the title moves when the route turns ready or stops being ready (section 3, Route).
+Amended 2026-12-09 by the owner: the Suggest title button is drawn only when a title can be written, or while a suggestion runs, a suggestion chip is shown or a note from a tap is up. With nothing to ask it is not drawn at all, and neither is its reason line, so no note shows a greyed out button. The page keeps the row's room, invisible, so nothing under the title moves when the route stops being ready, or turns ready after a read that was ready or never kept, or when the page was opened in a Private session; after a kept no the page holds no room, so a route that turns ready while the note is open inserts the row once and moves the text under it down once. Holding the room there would leave a blank row under every note for people with nothing set up (section 3, Route).
 
 Proposed (2026-10-30). Written before any code. Owner decisions are restated in Context and are not reopened here. This ADR extends ADR-002 section 5 (the usage ledger gains per-call rows) and narrows ADR-002 section 6 (balance checks run only when the user asks).
 

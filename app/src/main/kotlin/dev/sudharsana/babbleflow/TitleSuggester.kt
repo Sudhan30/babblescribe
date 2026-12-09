@@ -267,7 +267,7 @@ sealed interface TitleButtonRoute {
         /**
          * Whether the last route the note page read was [Ready], or null when no read was ever kept (the first open after an install or after this update).
          * Only a yes or no, never the route: the page uses it to guess before the next read lands whether the Suggest title row will be drawn. After a yes it
-         * draws the button (disabled until the read lands); after a no it draws nothing; with nothing kept it holds the row's room, invisible. It lives in the
+         * draws the button (disabled until the read lands); after a no it draws nothing (and holds no room, unless the page opened in a Private session); with nothing kept it holds the row's room, invisible. It lives in the
          * app's ordinary preferences, which are already loaded when a note page opens (the application binds them at start and the page reads Phone only from
          * them in the same composition), so reading it opens no file.
          */
