@@ -1,12 +1,12 @@
 package dev.sudharsana.babbleflow
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,6 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -41,8 +45,10 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.sudharsana.babbleflow.ui.components.CardBody
@@ -60,6 +66,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.ceil
 
 /** Words typed into prefs by the owner: the hidden set lives on the phone only. */
 internal const val HIDDEN_WORDS_KEY = "insights_hidden_words"
@@ -103,7 +110,7 @@ internal fun contrastRatio(a: Color, b: Color): Double {
     var tab by rememberSaveable { mutableStateOf("en") }
     val showTamil = hasTamil && (tab == "ta" || !hasEnglish)
     val list = if (showTamil) lists.tamil else lists.english
-    Section(stringResource(R.string.insy_your_words), action = {
+    Section(stringResource(R.string.insy_your_words), stackActionAtLargeText = true, action = {
         if (hiddenCount > 0) {
             TextButton(onManageHidden, Modifier.heightIn(min = 48.dp).testTag("insight-hidden-words"), contentPadding = PaddingValues(0.dp)) {
                 Text(stringResource(R.string.insy_hidden_count, hiddenCount), style = MaterialTheme.typography.labelLarge)
@@ -140,16 +147,20 @@ internal fun contrastRatio(a: Color, b: Color): Double {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable private fun WordRow(word: InsightWord, top: Int, onHide: (String) -> Unit) {
     val ctx = localizedContext()
     val spoken = ctx.resources.getQuantityString(if (word.fresh) R.plurals.insy_word_spoken_new else R.plurals.insy_word_spoken, word.count, word.text, word.count)
     val hideLabel = stringResource(R.string.insy_hide_word)
+    val haptics = LocalHapticFeedback.current
+    // A long press only: a tap does nothing, so the row has no click action and no ripple (a screen reader would announce "double tap to activate").
     Column(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("insight-word-${word.text}")
-            .combinedClickable(onClick = {}, onLongClickLabel = hideLabel, onLongClick = { onHide(word.text) })
+            .pointerInput(word.text) {
+                detectTapGestures(onLongPress = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onHide(word.text) })
+            }
             .semantics(mergeDescendants = true) {
                 contentDescription = spoken
+                onLongClick(label = hideLabel) { onHide(word.text); true }
                 customActions = listOf(CustomAccessibilityAction(hideLabel) { onHide(word.text); true })
             },
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
@@ -193,7 +204,7 @@ internal fun contrastRatio(a: Color, b: Color): Double {
     var asList by rememberSaveable { mutableStateOf(false) }
     var selected by remember(h) { mutableStateOf(h.busiest) }
     val nonZero = remember(h) { h.cells.flatten().filter { it > 0 }.sorted() }
-    Section(stringResource(R.string.insy_when_you_speak), card = false, action = { if (h.total > 0) ListToggle(asList, stringResource(R.string.insy_chart_grid), "insight-heatmap-list") { asList = !asList } }, style = GroupStyle.Primary) {
+    Section(stringResource(R.string.insy_when_you_speak), card = false, stackActionAtLargeText = true, action = { if (h.total > 0) ListToggle(asList, stringResource(R.string.insy_chart_grid), "insight-heatmap-list") { asList = !asList } }, style = GroupStyle.Primary) {
         Column(Modifier.padding(top = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
             Text(h.sentence(ctx), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("insight-heatmap-summary"))
             if (h.total == 0L) return@Column
@@ -205,9 +216,15 @@ internal fun contrastRatio(a: Color, b: Color): Double {
                 }
             } else {
                 val shape = MaterialTheme.shapes.small
+                // The day names column is 37dp at normal text size and widens to the widest name when large text needs it, so a name never breaks in the middle.
+                val dayStyle = MaterialTheme.typography.labelMedium
+                val measurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val dayNames = remember { (1..7).map { DayOfWeek.of(it).getDisplayName(TextStyle.SHORT, Locale.getDefault()) } }
+                val dayWidth = with(density) { maxOf(37.dp, ceil(dayNames.maxOf { measurer.measure(it, dayStyle).size.width.toFloat() }).toDp()) }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Spacer(Modifier.width(40.dp))
+                        Spacer(Modifier.width(dayWidth + 3.dp))
                         (0 until InsightHeatmap.BLOCKS).forEach {
                             Text((it * 4).toString(), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -215,26 +232,22 @@ internal fun contrastRatio(a: Color, b: Color): Double {
                     (0 until 7).forEach { d ->
                         Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                DayOfWeek.of(d + 1).getDisplayName(TextStyle.SHORT, Locale.getDefault()), Modifier.width(37.dp),
-                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                dayNames[d], Modifier.width(dayWidth),
+                                style = dayStyle, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             (0 until InsightHeatmap.BLOCKS).forEach { b ->
                                 val words = h.cells[d][b]
                                 val band = heatBand(words, nonZero)
                                 val on = selected == (d to b)
                                 Box(
-                                    Modifier.weight(1f).height(48.dp).clip(shape).background(heatColor(band))
+                                    Modifier.weight(1f).heightIn(min = 48.dp).clip(shape).background(heatColor(band))
                                         .then(if (on) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape) else Modifier)
                                         .semantics { contentDescription = ctx.getString(R.string.insy_day_block_words, InsightHeatmap.dayName(d), InsightHeatmap.blockRange(ctx, b), wordsLabel(ctx, words, count(words))) }
                                         .clickable(role = Role.Button) { selected = d to b }
                                         .testTag("insight-heat-$d-$b"),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    if (words > 0) Text(
-                                        axisCount(words), maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.labelSmall.tabular(), color = heatTextColor(band),
-                                        modifier = Modifier.testTag("insight-heat-count-$d-$b"),
-                                    )
+                                    if (words > 0) HeatCount(axisCount(words), heatTextColor(band), Modifier.testTag("insight-heat-count-$d-$b"))
                                 }
                             }
                         }
@@ -249,6 +262,20 @@ internal fun contrastRatio(a: Color, b: Color): Double {
             }
             MutedText(stringResource(R.string.insy_heat_note))
         }
+    }
+}
+
+/**
+ * The count inside a heat cell. It keeps one line at the normal size; when large text makes it wider than the cell it shrinks just enough to fit, because a
+ * number cannot wrap. The full count stays in the cell's description and in the line under the grid.
+ */
+@Composable private fun HeatCount(text: String, color: Color, modifier: Modifier) {
+    val style = MaterialTheme.typography.labelSmall.tabular()
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val natural = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
+        val fitted = if (natural > constraints.maxWidth && natural > 0) style.copy(fontSize = style.fontSize * (constraints.maxWidth * 0.97f / natural)) else style
+        Text(text, modifier, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, style = fitted, color = color)
     }
 }
 
@@ -291,7 +318,7 @@ private fun dayLabel(date: LocalDate): String = date.format(DateTimeFormatter.of
                         val band = heatBand(bucket.words, nonZero)
                         val streak = date in s.streakDays
                         Box(
-                            Modifier.weight(1f).height(44.dp).clip(shape).background(heatColor(band))
+                            Modifier.weight(1f).heightIn(min = 44.dp).clip(shape).background(heatColor(band))
                                 .then(if (streak) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape) else Modifier)
                                 .semantics {
                                     contentDescription = listOfNotNull(

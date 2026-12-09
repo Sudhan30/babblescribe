@@ -283,6 +283,31 @@ class InsightsUiTest {
         waitTag("insight-calendar", present = false)
     }
 
+    /** A word row hides its word on a long press only: a tap has no action, so a screen reader never announces "double tap to activate". */
+    @Test fun aWordRowHasALongPressAndNoClickAction() {
+        runBlocking {
+            history.save(TranscriptEntry(id = "w", createdAt = System.currentTimeMillis() - 1, text = "x", original = "banana banana banana", languages = setOf("en")), history.policy())
+        }
+        compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
+        waitTag("insight-word-banana")
+        val row = compose.onNodeWithTag("insight-word-banana").performScrollTo()
+        row.assertHasNoClickAction()
+        val hide = compose.activity.getString(R.string.insy_hide_word)
+        val config = row.fetchSemanticsNode().config
+        assertFalse("A word row must not offer a click", config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick))
+        assertEquals("The long press says what it does", hide, config[androidx.compose.ui.semantics.SemanticsActions.OnLongClick].label)
+        assertEquals("The custom action stays for screen readers", listOf(hide), config[androidx.compose.ui.semantics.SemanticsActions.CustomActions].map { it.label })
+
+        // A plain tap changes nothing.
+        row.performTouchInput { click() }
+        idleMainLooper()
+        compose.onNodeWithTag("insight-word-banana").assertExists()
+
+        // The semantic long click hides the word, the same as the touch long press.
+        row.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
+        waitTag("insight-word-banana", present = false)
+    }
+
     /** A note from last Friday, so the weekly recap has something to describe whatever day the test runs. */
     private fun saveLastWeekNote() = runBlocking {
         val zone = ZoneId.systemDefault()

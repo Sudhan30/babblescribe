@@ -308,6 +308,6 @@ class DesignReviewLayoutTest {
     }
 
     @Test fun `heatmap cells meet the 48dp touch target`() {
-        assertTrue(source("InsightsExtras.kt").contains("Modifier.weight(1f).height(48.dp).clip(shape)"))
+        assertTrue(source("InsightsExtras.kt").contains("Modifier.weight(1f).heightIn(min = 48.dp).clip(shape)"))
     }
 }
