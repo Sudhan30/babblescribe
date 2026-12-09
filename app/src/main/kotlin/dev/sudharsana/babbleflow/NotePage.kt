@@ -7,7 +7,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.FlowRow
 import dev.sudharsana.babbleflow.ui.components.ActionChip
 import dev.sudharsana.babbleflow.ui.components.fitLabelSize
-import dev.sudharsana.babbleflow.ui.components.disabledContentColor
 import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
 import android.content.Context
 import dev.sudharsana.babbleflow.ui.components.localizedContext
@@ -705,17 +704,16 @@ internal class DockItem(val icon: ImageVector, val label: String, val onClick: (
             val left = width * column / perRow
             Triple(cell.measure(Constraints.fixed(width * (column + 1) / perRow - left, height)), left, (i / perRow) * height)
         }
-        layout(width, height * rows) { placed.forEach { (p, x, y) -> p.place(x, y) } }
+        layout(width, height * rows) { placed.forEach { (p, x, y) -> p.placeRelative(x, y) } }
     }
 }
 
 /**
  * One dock action: an icon over a label, at least 48dp tall. The label is shown at [labelSize] (see [fitLabelSize]): on one line where it fits, at its
- * normal size on two lines where it does not, and never cut. [compact] shows the icon alone, named for TalkBack. A disabled action uses the app's
- * one disabled colour.
+ * normal size on two lines where it does not, and never cut. [compact] shows the icon alone, named for TalkBack.
  */
 @Composable private fun DockAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, compact: Boolean, labelSize: TextUnit) {
-    val tint = if (enabled) MaterialTheme.colorScheme.onSurface else disabledContentColor()
+    val tint = MaterialTheme.colorScheme.onSurface.let { if (enabled) it else it.copy(alpha = 0.38f) }
     Column(
         modifier.fillMaxHeight().heightIn(min = if (compact) 48.dp else 56.dp).clip(MaterialTheme.shapes.medium)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)

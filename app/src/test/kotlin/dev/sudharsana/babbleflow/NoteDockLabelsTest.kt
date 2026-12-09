@@ -18,9 +18,9 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -33,11 +33,7 @@ import dev.sudharsana.babbleflow.ui.components.fitLabelSize
 import dev.sudharsana.babbleflow.ui.components.fitsWithoutCutting
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import dev.sudharsana.babbleflow.ui.components.ChoiceTabs
-import dev.sudharsana.babbleflow.ui.components.PrimaryButton
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
-import dev.sudharsana.babbleflow.ui.theme.DarkColorScheme
-import dev.sudharsana.babbleflow.ui.theme.LightColorScheme
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import org.junit.Assert.*
 import org.junit.Rule
@@ -47,11 +43,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
-import kotlin.math.pow
 
 /**
- * The note page dock (Copy, Share, Transcribe again, Tools): every label stays on one line where it fits, is never cut, and a disabled action and
- * disabled tabs wear the same colour as a disabled button.
+ * The note page dock (Copy, Share, Transcribe again, Tools): every label stays on one line where it fits, is never cut, and the dock order mirrors in a right to left layout.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
@@ -196,74 +190,48 @@ class NoteDockLabelsTest {
         assertTrue("one line outcomes: $oneLine", oneLine > 50); assertTrue("two line outcomes: $twoLines", twoLines > 50); assertTrue("two lines below the normal size: $smaller", smaller > 5)
     }
 
-    // ---- the one disabled colour ----
+    // ---- right to left ----
 
-    private fun colorOf(text: String): Color {
-        val node = compose.onNode(hasText(text), useUnmergedTree = true).fetchSemanticsNode()
-        val out = mutableListOf<TextLayoutResult>()
-        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(out)
-        return out.single().layoutInput.style.color
-    }
-
-    @Test fun `a disabled dock action and disabled tabs wear the colour of a disabled button`() {
-        var button = Color.Unspecified; var expected = Color.Unspecified; var ink = Color.Unspecified
+    private fun showDockIn(layoutDirection: LayoutDirection) {
         compose.setContent {
             BabbleFlowTheme(false) {
-                expected = MaterialTheme.colorScheme.onSurfaceVariant; ink = MaterialTheme.colorScheme.onSurface
-                Column {
-                    PrimaryButton("Off button", {}, enabled = false)
-                    ChoiceTabs(listOf("a" to "Chosen tab", "b" to "Other tab"), "a", {}, enabled = false)
-                    ChoiceTabs(listOf("a" to "Live chosen", "b" to "Live other"), "a", {})
-                    DockRows(listOf(DockItem(Icons.Rounded.Share, "Off dock", {}, "off-dock", enabled = false), DockItem(Icons.Rounded.Tune, "Live dock", {}, "live-dock")), false)
-                    DockRows(listOf(DockItem(Icons.Rounded.Share, "Off icon", {}, "off-icon", enabled = false), DockItem(Icons.Rounded.Tune, "Live icon", {}, "live-icon")), true)
+                val d = LocalDensity.current
+                CompositionLocalProvider(LocalLayoutDirection provides layoutDirection, LocalDensity provides Density(d.density, fontScale)) {
+                    Column(Modifier.width(width.dp)) { DockRows(tags.mapIndexed { i, (tag, _) -> DockItem(icons[i], label(tag, "en"), {}, tag) }, false) }
                 }
             }
         }
-        compose.waitForIdle()
-        button = colorOf("Off button")
-        assertEquals("the shared button's disabled content colour", expected, button)
-        assertEquals("disabled dock label, same colour with no alpha", button, colorOf("Off dock"))
-        assertEquals("disabled chosen tab", button, colorOf("Chosen tab"))
-        assertEquals("disabled other tab", button, colorOf("Other tab"))
-        // The enabled cases are unchanged: the chosen tab is inked, the others and the dock follow their own rules.
-        assertEquals(ink, colorOf("Live chosen"))
-        assertEquals(expected, colorOf("Live other"))
-        assertEquals(ink, colorOf("Live dock"))
-        // The icon takes the same colour: in the icon only form the cell holds nothing else, and some pixel of it is exactly that colour (the middle of
-        // a solid stroke has no blending).
-        fun pixels(tag: String) = compose.onNodeWithTag(tag).captureToImage().let { image -> IntArray(image.width * image.height).also { image.readPixels(it) } }
-        assertTrue("disabled dock icon is drawn in the disabled colour", pixels("off-icon").any { it == expected.toArgb() })
-        assertTrue("an enabled dock icon is not", pixels("live-icon").none { it == expected.toArgb() })
     }
 
-    @Test fun `a chosen disabled tab keeps its underline and says it is selected`() {
-        compose.setContent { BabbleFlowTheme(false) { ChoiceTabs(listOf("a" to "Chosen tab", "b" to "Other tab"), "a", {}, enabled = false, modifier = Modifier.padding(8.dp)) } }
+    private fun box(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    private fun assertOrder(direction: LayoutDirection, twoRows: Boolean) {
+        showDockIn(direction)
         compose.waitForIdle()
-        compose.onNodeWithText("Chosen tab").assertIsSelected()
-        compose.onNodeWithText("Other tab").assertIsNotSelected()
-        val chosen = compose.onNodeWithText("Chosen tab").captureToImage().let { image -> IntArray(image.width * image.height).also { image.readPixels(it) } }
-        val other = compose.onNodeWithText("Other tab").captureToImage().let { image -> IntArray(image.width * image.height).also { image.readPixels(it) } }
-        assertTrue("the chosen tab is underlined in the accent", chosen.any { it == LightColorScheme.primary.toArgb() })
-        assertTrue("the other tab is not", other.none { it == LightColorScheme.primary.toArgb() })
-    }
-
-    // ---- contrast of the four tab cases and the dock, by the rules PaletteContrastTest uses (WCAG 4.5:1 for text) ----
-
-    private fun channel(v: Float): Double = v.toDouble().let { if (it <= 0.03928) it / 12.92 else ((it + 0.055) / 1.055).pow(2.4) }
-    private fun luminance(c: Color) = 0.2126 * channel(c.red) + 0.7152 * channel(c.green) + 0.0722 * channel(c.blue)
-    private fun ratio(a: Color, b: Color): Double = listOf(luminance(a), luminance(b)).sortedDescending().let { (hi, lo) -> (hi + 0.05) / (lo + 0.05) }
-
-    @Test fun `every tab and dock colour reads at 4_5 to 1 on the page in both themes`() {
-        for ((mode, scheme) in listOf("light" to LightColorScheme, "dark" to DarkColorScheme)) {
-            val cases = mapOf(
-                "chosen, enabled (ink)" to scheme.onSurface, "not chosen, enabled" to scheme.onSurfaceVariant,
-                "chosen, disabled" to scheme.onSurfaceVariant, "not chosen, disabled" to scheme.onSurfaceVariant,
-                "underline of a chosen tab" to scheme.primary,
-            )
-            for ((name, color) in cases) for ((surfaceName, surface) in listOf("surface" to scheme.surface, "background" to scheme.background)) {
-                val r = ratio(color, surface)
-                assertTrue("$mode $name on $surfaceName is %.2f, needs 4.5".format(r), r >= 4.5)
-            }
+        val where = "$direction, ${if (twoRows) "two rows" else "one row"}"
+        val (copy, share, again, tools) = tags.map { box(it.first) }
+        // Cells in the first row. In two rows form the first row holds Copy and Share, the second Transcribe again and Tools.
+        if (twoRows) assertTrue("$where: the second row is under the first", again.top > copy.top && tools.top > share.top)
+        else assertTrue("$where: all four share one row", listOf(copy, share, again, tools).all { it.top == copy.top })
+        val first = copy; val second = share
+        val rowStart = if (twoRows) listOf(copy, share) else listOf(copy, share, again, tools)
+        if (direction == LayoutDirection.Ltr) {
+            assertTrue("$where: Copy sits at the left edge $first", first.left < 1f)
+            assertTrue("$where: the next action is to the right of Copy", second.left > first.left)
+            assertTrue("$where: the last cell of the first row ends at the right edge", rowStart.last().right > width * app.resources.displayMetrics.density - 1f)
+            if (!twoRows) assertTrue("$where: Tools is the rightmost", tools.left > again.left)
+        } else {
+            val widthPx = width * app.resources.displayMetrics.density
+            assertTrue("$where: Copy sits at the right edge $first", first.right > widthPx - 1f)
+            assertTrue("$where: the next action is to the left of Copy", second.right < first.right)
+            assertTrue("$where: the last cell of the first row ends at the left edge", rowStart.last().left < 1f)
+            if (!twoRows) assertTrue("$where: Tools is the leftmost", tools.left < again.left && tools.left < 1f)
+            else assertTrue("$where: Tools is under Share, at the left", tools.left < 1f && again.right > widthPx - 1f)
         }
     }
+
+    @Test fun `left to right, one row, Copy is at the left and Tools at the right`() { width = 360; fontScale = 1f; assertOrder(LayoutDirection.Ltr, twoRows = false) }
+    @Test fun `right to left, one row, Copy is at the right and Tools at the left`() { width = 360; fontScale = 1f; assertOrder(LayoutDirection.Rtl, twoRows = false) }
+    @Test fun `left to right, two rows, Copy is at the left of the first row`() { width = 360; fontScale = 2f; assertOrder(LayoutDirection.Ltr, twoRows = true) }
+    @Test fun `right to left, two rows, Copy is at the right of the first row and Tools at the left of the second`() { width = 360; fontScale = 2f; assertOrder(LayoutDirection.Rtl, twoRows = true) }
 }

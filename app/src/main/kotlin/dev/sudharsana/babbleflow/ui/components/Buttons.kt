@@ -15,16 +15,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-
-/**
- * The one look of "not available now" for text and icons: the secondary ink, with no extra alpha, so it keeps the 4.5:1 contrast the palette is tested for.
- * The shared buttons (PrimaryButton, SecondaryButton, ActionChip), the note dock and ChoiceTabs use this; they are told apart when disabled by this colour and by their missing click, not by fading. Plain Material text buttons elsewhere keep their default look for now.
- */
-@Composable internal fun disabledContentColor(): Color = MaterialTheme.colorScheme.onSurfaceVariant
 
 @Composable private fun ButtonLabel(text: String, icon: ImageVector?) {
     if (icon != null) {
@@ -42,7 +35,7 @@ import androidx.compose.ui.unit.dp
         onClick, modifier.heightIn(min = 48.dp), enabled = enabled, shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, disabledContentColor = disabledContentColor(),
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         elevation = null,
     ) { ButtonLabel(text, icon) }
@@ -55,7 +48,7 @@ import androidx.compose.ui.unit.dp
     OutlinedButton(
         onClick, modifier.heightIn(min = 48.dp), enabled = enabled, shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface, disabledContentColor = disabledContentColor()),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant),
     ) { ButtonLabel(text, icon) }
 }
 
@@ -69,7 +62,7 @@ import androidx.compose.ui.unit.dp
     AssistChip(
         onClick, label, modifier, enabled = enabled,
         colors = AssistChipDefaults.assistChipColors(
-            labelColor = MaterialTheme.colorScheme.onSurface, disabledLabelColor = disabledContentColor(),
+            labelColor = MaterialTheme.colorScheme.onSurface, disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         border = AssistChipDefaults.assistChipBorder(
             enabled, borderColor = MaterialTheme.colorScheme.outline, disabledBorderColor = MaterialTheme.colorScheme.outlineVariant,
