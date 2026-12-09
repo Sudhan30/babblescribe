@@ -124,12 +124,15 @@ class ShareRoutesTest {
         val route = noCloud(null, phone)
         repeat(4) { piece(route, it) }
         assertEquals(1, opened); assertEquals(0, wake.releases)
-        route.releasePhone(); awaitModelsGone(sessions); assertEquals(1, wake.releases)
+        route.releasePhone(); awaitModelsGone(sessions); awaitReleases(wake, 1); assertEquals(1, wake.releases)
         piece(route, 4); assertEquals("a piece after a pause loads it again", 2, opened)
-        route.close(); route.close(); awaitModelsGone(sessions); assertEquals("closing twice releases once", 2, wake.releases)
+        route.close(); route.close(); awaitModelsGone(sessions); awaitReleases(wake, 2); assertEquals("closing twice releases once", 2, wake.releases)
     }
 
-    /** Every session's model is out of memory and its lock given back (the session's own signal), however long its load took on the shared thread. */
+    /**
+     * Every session's model is out of memory (the session's own signal), however long its load took on the shared thread. The lock goes back in a completion
+     * handler of that signal, which can run on another thread after the signal is already visible here, so callers also wait for the count with [awaitReleases].
+     */
     private fun awaitModelsGone(sessions: List<PhoneEngine.Session>) =
         runBlocking { withTimeout(WAIT_MILLIS) { sessions.forEach { it.recognizer.awaitReleased() } } }
 
