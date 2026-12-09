@@ -1517,7 +1517,6 @@
     <string name="notes_filter_show_all">Show all notes</string>
     <string name="history_error_safe">%1$s Your saved files are safe. Check the phone\'s storage and reopen BabbleScribe.</string>
     <string name="history_empty_body">Record a thought or use the floating mic. Your notes appear here.</string>
-    <string name="history_empty_action">Record something</string>
     <string name="versions_done">Done</string>
     <string name="versions_in_use">in use</string>
     <string name="versions_no_recognition">No recognition text was kept.</string>

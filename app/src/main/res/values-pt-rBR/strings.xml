@@ -1512,7 +1512,6 @@
     <string name="notes_filter_show_all">Mostrar todas as notas</string>
     <string name="history_error_safe">%1$s Seus arquivos salvos estão seguros. Verifique o armazenamento do celular e abra o BabbleScribe novamente.</string>
     <string name="history_empty_body">Grave um pensamento ou use o microfone flutuante. Suas notas aparecem aqui.</string>
-    <string name="history_empty_action">Gravar algo</string>
     <string name="versions_done">Concluído</string>
     <string name="versions_in_use">em uso</string>
     <string name="versions_no_recognition">Nenhum texto de reconhecimento foi mantido.</string>

@@ -117,6 +117,8 @@ private enum class InsightEdit { GOAL, TYPING }
 @Composable internal fun InsightsScreen(
     c: Context, prefs: SharedPreferences, entries: List<TranscriptEntry>, revision: Int,
     loading: Boolean, error: String, navigate: (String) -> Unit, now: Instant? = null, zone: ZoneId = ZoneId.systemDefault(),
+    /** The empty state's Record a thought: starts and locks a take in place through the app's quick take gate, as Home's button does. */
+    onRecord: () -> Unit = {},
 ) {
     var selection by rememberSaveable { mutableStateOf(InsightGrain.WEEK.name) }
     val grain = InsightGrain.parse(selection)
@@ -200,7 +202,7 @@ private enum class InsightEdit { GOAL, TYPING }
             // Dimmed, not removed, while the figures for a new grain are worked out, so the page does not flash.
             s != null -> Box(Modifier.alpha(if (calculating) 0.4f else 1f)) {
                 InsightsBody(
-                    c, s, typing, goal, navigate, onClearFilters = { filter = InsightFilter() },
+                    c, s, typing, goal, navigate, onRecord, onClearFilters = { filter = InsightFilter() },
                     hidden = hidden, onHide = { setHidden(hidden + it) }, onManageHidden = { showHidden = true },
                     onEditGoal = { edit(InsightEdit.GOAL, goal.toString()) },
                     onEditTyping = { edit(InsightEdit.TYPING, if (typing > 0) typing.toString() else DEFAULT_TYPING_WPM.toString()) },
@@ -258,7 +260,7 @@ private enum class InsightEdit { GOAL, TYPING }
 }
 
 @Composable private fun InsightsBody(
-    c: Context, s: InsightStats, typing: Int, goal: Int, navigate: (String) -> Unit, onClearFilters: () -> Unit,
+    c: Context, s: InsightStats, typing: Int, goal: Int, navigate: (String) -> Unit, onRecord: () -> Unit, onClearFilters: () -> Unit,
     hidden: Set<String>, onHide: (String) -> Unit, onManageHidden: () -> Unit, onEditGoal: () -> Unit, onEditTyping: () -> Unit,
     themesFixtures: Boolean = false, entries: List<TranscriptEntry> = emptyList(), zone: ZoneId = ZoneId.systemDefault(),
 ) {
@@ -277,7 +279,7 @@ private enum class InsightEdit { GOAL, TYPING }
                     stringResource(R.string.insx_empty_none_body),
                     title = stringResource(R.string.insx_empty_none_title), icon = Icons.Rounded.BarChart, tone = SectionTone.INSIGHTS,
                     modifier = Modifier.padding(vertical = 0.dp),
-                    action = { PrimaryButton(stringResource(R.string.insx_empty_none_action), { navigate("studio") }) },
+                    action = { PrimaryButton(stringResource(R.string.insx_empty_none_action), onRecord, Modifier.testTag("insights-empty-record")) },
                 )
                 s.filter.active -> EmptyState(
                     stringResource(R.string.insx_empty_filter_body, s.label),

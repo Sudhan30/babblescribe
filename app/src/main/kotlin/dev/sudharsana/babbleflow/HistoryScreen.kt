@@ -165,6 +165,8 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
     index: NotesIndexHolder? = null,
     /** Whether Share audio in is on in this build. The Shared audio chip shows only then. */
     shareAudioEnabled: Boolean = c.resources.getBoolean(R.bool.share_audio_enabled),
+    /** The empty state's Record a thought: starts and locks a take in place through the app's quick take gate, as Home's button does. */
+    onRecord: () -> Unit = {},
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     // Remembered for the session only: it survives rotation but is never written to storage.
@@ -235,7 +237,7 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
                         rows.isEmpty() -> EmptyState(
                             stringResource(R.string.history_empty_body),
                             title = stringResource(R.string.quick_widget_no_notes), icon = Icons.Rounded.Mic, tone = SectionTone.CAPTURE,
-                            action = { PrimaryButton(stringResource(R.string.history_empty_action), { navigate("studio") }) },
+                            action = { PrimaryButton(stringResource(R.string.insx_empty_none_action), onRecord, Modifier.testTag("notes-empty-record")) },
                         )
                         chip != NotesFilter.ALL && search.isBlank() -> EmptyState(
                             stringResource(R.string.notes_filter_empty), icon = Icons.Rounded.SearchOff,
