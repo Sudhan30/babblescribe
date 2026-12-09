@@ -65,7 +65,7 @@ class MeetingScreenTest {
         tag("meeting-continue").performClick(); tag("meeting-finish").performClick(); assertEquals(listOf("continue", "finish"), calls)
     }
     private val context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-    private val saved = MeetingResult("m1", 60_000, MeetingStatus.RECORDED, "Meeting saved on this phone · 1 min")
+    private val saved = MeetingResult("m1", 60_000, MeetingStatus.RECORDED, "Meeting saved on this phone · 1 min", true)
 
     /** True when the button with [tag] is drawn with the filled accent colour. A button is filled when a pixel just inside its left edge is the accent. */
     private fun isFilled(tag: String): Boolean {
@@ -110,13 +110,29 @@ class MeetingScreenTest {
     }
     @Test fun `a finished meeting with no stored note keeps today's screen`() {
         // This is what a take that captured no audio leaves: a result with no note id and a message.
-        val failed = MeetingResult(null, 0L, null, "Nothing was recorded.")
+        val failed = MeetingResult(null, 0L, null, "Nothing was recorded.", false)
         show(MeetingUi(finished = failed, note = failed.message))
         tag("meeting-headline").assertTextEquals("Ready to record a meeting.")
         compose.onNodeWithText(context.getString(R.string.meeting_intro)).assertExists()
         assertEquals(listOf("meeting-start"), filledButtons())
         tag("meeting-open").assertDoesNotExist()
         tag("meeting-notes").assertTextEquals("Open Notes").performClick(); tag("meeting-done").performClick(); assertEquals(listOf("notes", "done"), calls)
+    }
+    @Test fun `a note whose meeting details could not be saved keeps Open Notes and the intro, and offers no Open meeting`() {
+        val unsaved = MeetingResult("m1", 60_000, MeetingStatus.RECORDED, context.getString(R.string.studio_meeting_details_unsaved), false)
+        show(MeetingUi(finished = unsaved, note = unsaved.message))
+        tag("meeting-headline").assertTextEquals("Ready to record a meeting.")
+        compose.onNodeWithText(context.getString(R.string.meeting_intro)).assertExists()
+        tag("meeting-open").assertDoesNotExist()
+        assertEquals(listOf("meeting-start"), filledButtons())
+        tag("meeting-notes").assertTextEquals("Open Notes").performClick(); tag("meeting-done").performClick(); assertEquals(listOf("notes", "done"), calls)
+    }
+    @Test fun `an interrupted or refused meeting keeps today's screen and offers no Open meeting`() {
+        val stopped = MeetingResult("m1", 60_000, MeetingStatus.INTERRUPTED, "Microphone interrupted; the captured audio has been kept.", true)
+        show(MeetingUi(finished = stopped, note = stopped.message))
+        tag("meeting-open").assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.meeting_intro)).assertExists()
+        tag("meeting-notes").assertTextEquals("Open Notes")
     }
     @Test fun `Home has a quiet Record a meeting button that opens the Meeting screen, and none while setup is unfinished`() {
         compose.setContent { BabbleFlowTheme { HomeContent(HomeUiState(), onMeeting = { calls += "meeting" }) } }

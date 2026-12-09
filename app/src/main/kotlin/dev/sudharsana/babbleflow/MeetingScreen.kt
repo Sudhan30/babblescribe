@@ -166,8 +166,9 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
     onOpenMeeting: () -> Unit = {},
 ) {
     val recording = ui.phase == StudioPhase.RECORDING
-    // A finished meeting whose note is stored. The one main action is then Open meeting; a meeting that could not be saved (no note) keeps today's screen.
-    val saved = !recording && ui.finished?.noteId != null
+    // A finished meeting that is fully saved: its note is stored, its meeting details were written and it ended normally (RECORDED). The one main action is then Open meeting.
+    // Every other finished result keeps today's screen: no audio (no note), details not written (the message points to Open Notes), or a refused or interrupted meeting (Open meeting has nothing to open).
+    val saved = !recording && ui.finished?.let { it.noteId != null && it.detailsSaved && it.status == MeetingStatus.RECORDED } == true
     val c = androidx.compose.ui.platform.LocalContext.current
     NotesPage(lifts = true) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {

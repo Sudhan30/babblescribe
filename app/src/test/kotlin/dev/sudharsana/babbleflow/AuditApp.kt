@@ -79,7 +79,7 @@ internal class AuditApp(
             // It sits on the page background the app's own Scaffold gives every route, so dark colours are judged on a dark page.
             if (meetingSaved) BabbleFlowTheme(dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    val done = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.RECORDED, "Meeting saved on this phone · 60 min")
+                    val done = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.RECORDED, "Meeting saved on this phone · 60 min", true)
                     MeetingContent(MeetingUi(spaceLine = "About 3 h 40 min of space", finished = done, note = done.message))
                 }
             }
