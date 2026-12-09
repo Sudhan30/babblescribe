@@ -130,6 +130,20 @@ internal enum class NotesFilter {
         MEETINGS -> row.meeting != null || row.note?.source == "meeting"
         SHARED -> row.note?.source.let { it == TranscriptSource.SHARED || it == TranscriptSource.SHARED_LOCAL }
     }
+
+    companion object {
+        /**
+         * The chips to draw, in order. All always shows. Any other chip shows only when it would list at least one row, so a person cannot pick a
+         * filter that opens an empty list, and Shared also needs [shareAudioEnabled]. The [chosen] chip always shows, even when its rows are gone,
+         * so the selection stays visible and All stays one tap away. When All would be the only chip the list is empty: a single chip filters nothing.
+         */
+        fun shown(rows: List<NoteRow>, chosen: NotesFilter, shareAudioEnabled: Boolean): List<NotesFilter> {
+            val chips = entries.filter { f ->
+                f == ALL || f == chosen || ((f != SHARED || shareAudioEnabled) && NotesRows.filter(rows, "", f).isNotEmpty())
+            }
+            return if (chips.size > 1) chips else emptyList()
+        }
+    }
 }
 
 /** Whether the note route's id names something Notes can show. Kept pure so the decision is testable without a screen. */

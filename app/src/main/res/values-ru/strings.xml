@@ -1565,7 +1565,7 @@
     <string name="tdy_long_custom">Длинная заметка · ваш стиль применён к каждой части отдельно</string>
     <string name="tdy_partial_polished">Улучшено %1$d из %2$d · %3$d оставлено как сказано</string>
     <string name="tdy_partial_polished_split">Улучшено %1$d из %2$d · %3$d оставлено как сказано · ваш стиль применён к каждой части отдельно</string>
-    <string name="preset_note_openrouter">Используйте ключ OpenRouter. Каждый шаг выбирает свою модель; список моделей фильтруется по задаче. Цены сильно различаются; Whisper Large V3 Turbo самый дешёвый для речи.</string>
+    <string name="preset_note_openrouter">Используйте ключ OpenRouter. Каждый шаг выбирает свою модель; список моделей фильтруется по задаче. Цены сильно различаются.</string>
     <string name="preset_note_groq">Очень быстрые речь и текст. Используйте ключ API Groq.</string>
     <string name="preset_note_openai">Используйте ключ API OpenAI. whisper-1 и модели распознавания gpt-4o работают, пока OpenAI не отключит их 2027-02-26; чтобы продолжить их использовать, введите одну из них в поле «ID модели».</string>
     <string name="preset_note_elevenlabs">Используйте ключ API ElevenLabs с доступом к преобразованию речи в текст. Бесплатный тариф включает около 30 минут в месяц. Слова из словаря не отправляются, так как ElevenLabs берёт за них на 20%% больше.</string>

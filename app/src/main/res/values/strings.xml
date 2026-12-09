@@ -1570,7 +1570,7 @@
     <string name="tdy_long_custom">Long note · your style ran on each part separately</string>
     <string name="tdy_partial_polished">%1$d of %2$d polished · %3$d kept as spoken</string>
     <string name="tdy_partial_polished_split">%1$d of %2$d polished · %3$d kept as spoken · your style ran on each part separately</string>
-    <string name="preset_note_openrouter">Use an OpenRouter key. Each step picks its own model; the model list is filtered to the task. Prices differ a lot; Whisper Large V3 Turbo is the cheapest for speech.</string>
+    <string name="preset_note_openrouter">Use an OpenRouter key. Each step picks its own model; the model list is filtered to the task. Prices differ a lot.</string>
     <string name="preset_note_groq">Very fast speech and text. Use a Groq API key.</string>
     <string name="preset_note_openai">Use an OpenAI API key. whisper-1 and the gpt-4o transcribe models still work until OpenAI shuts them down on 2027-02-26; type one of them in the Model ID field to keep using it.</string>
     <string name="preset_note_elevenlabs">Use an ElevenLabs API key with speech to text access. The free plan includes about 30 minutes a month. Dictionary words are not sent, since ElevenLabs charges 20%% more for them.</string>

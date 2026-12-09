@@ -1565,7 +1565,7 @@
     <string name="tdy_long_custom">长笔记 · 您的风格已分别应用于每一部分</string>
     <string name="tdy_partial_polished">已润色 %1$d/%2$d 部分 · %3$d 部分保持原话</string>
     <string name="tdy_partial_polished_split">已润色 %1$d/%2$d 部分 · %3$d 部分保持原话 · 您的风格已分别应用于每一部分</string>
-    <string name="preset_note_openrouter">请使用 OpenRouter 密钥。每个步骤各自选择模型；模型列表会按任务筛选。价格差异很大；语音方面 Whisper Large V3 Turbo 最便宜。</string>
+    <string name="preset_note_openrouter">请使用 OpenRouter 密钥。每个步骤各自选择模型；模型列表会按任务筛选。价格差异很大。</string>
     <string name="preset_note_groq">语音和文本都非常快。请使用 Groq API 密钥。</string>
     <string name="preset_note_openai">请使用 OpenAI API 密钥。whisper-1 和 gpt-4o 转写模型在 OpenAI 于 2027-02-26 停用之前仍可使用；如需继续使用，请在“模型 ID”栏中输入其中一个。</string>
     <string name="preset_note_elevenlabs">请使用具有语音转文字权限的 ElevenLabs API 密钥。免费套餐每月约含 30 分钟。词典词汇不会发送，因为 ElevenLabs 对其加收 20%%。</string>

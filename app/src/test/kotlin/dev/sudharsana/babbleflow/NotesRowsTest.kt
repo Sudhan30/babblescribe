@@ -217,4 +217,16 @@ class NotesRowsTest {
         assertEquals(listOf(audio), NotesRows.filter(listOf(audio), "", NotesFilter.ALL))
         listOf(NotesFilter.PINNED, NotesFilter.MEETINGS, NotesFilter.SHARED).forEach { assertTrue(NotesRows.filter(listOf(audio), "", it).isEmpty()) }
     }
+
+    @Test fun `a chip is shown only when it lists a row, the chosen one always, and a lone All is no chip row`() {
+        val plain = listOf(rowOf(entry("a", "studio")), audioOnly("r1"))
+        assertEquals(emptyList<NotesFilter>(), NotesFilter.shown(plain, NotesFilter.ALL, true))
+        assertEquals(emptyList<NotesFilter>(), NotesFilter.shown(emptyList(), NotesFilter.ALL, true))
+        val mixed = plain + rowOf(entry("p", "studio", pinned = true)) + rowOf(entry("m", "meeting")) + rowOf(entry("s", TranscriptSource.SHARED))
+        assertEquals(listOf(NotesFilter.ALL, NotesFilter.PINNED, NotesFilter.MEETINGS, NotesFilter.SHARED), NotesFilter.shown(mixed, NotesFilter.ALL, true))
+        assertEquals(listOf(NotesFilter.ALL, NotesFilter.PINNED, NotesFilter.MEETINGS), NotesFilter.shown(mixed, NotesFilter.ALL, false))
+        assertEquals(listOf(NotesFilter.ALL, NotesFilter.MEETINGS), NotesFilter.shown(plain + rowOf(entry("x", "studio"), MeetingRecord("x", MeetingStatus.READY)), NotesFilter.ALL, true))
+        // Its rows are gone but it is chosen: it stays, and All stays beside it.
+        assertEquals(listOf(NotesFilter.ALL, NotesFilter.PINNED), NotesFilter.shown(plain, NotesFilter.PINNED, true))
+    }
 }

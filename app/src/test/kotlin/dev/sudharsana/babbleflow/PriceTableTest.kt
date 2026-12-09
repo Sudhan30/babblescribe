@@ -14,7 +14,7 @@ class PriceTableTest {
 
     @Test fun `the bundled asset parses and every entry cites a source and a check date`() {
         val t=table
-        assertEquals("2026-11-12",t.version);assertEquals(13,t.size)
+        assertEquals("2026-12-09",t.version);assertEquals(11,t.size)
         listOf("OpenAI" to "whisper-1","OpenAI" to "gpt-4o-transcribe","Groq" to "whisper-large-v3-turbo","Groq" to "whisper-large-v3","ElevenLabs" to "scribe_v2").forEach {(p,m)->
             val e=t.lookup(p,m,PriceTable.AUDIO_HOUR)!!
             assertTrue("$p $m source",e.source.startsWith("https://"));assertEquals("2026-10-30",e.checked)
@@ -46,11 +46,19 @@ class PriceTableTest {
         assertNull(t.estimateTokens("OpenAI","whisper-1",1000,500))      // no token price listed, so no guess
     }
 
+    @Test fun `Gemini 2_5 Flash is not priced because Google retired it, and Gemini 3_5 Flash-Lite is`() {
+        val t=table
+        assertNull(t.lookup("Google Gemini","gemini-2.5-flash",PriceTable.INPUT_MTOK))
+        assertNull(t.lookup("Google Gemini","gemini-2.5-flash",PriceTable.OUTPUT_MTOK))
+        assertNull(t.estimateTokens("Google Gemini","gemini-2.5-flash",120,15))
+        assertEquals(74L,t.estimateTokens("Google Gemini","gemini-3.5-flash-lite",120,15)!!.micros)
+    }
+
     @Test fun `audio estimates apply the rate and the minimum billed seconds`() {
         val t=table
         assertEquals(360_000L,t.estimateAudio("OpenAI","whisper-1",3_600_000)!!.micros)
         assertEquals(6_000L,t.estimateAudio("OpenAI","whisper-1",60_000)!!.micros)      // $0.006 a minute
-        assertEquals("2026-11-12",t.estimateAudio("OpenAI","whisper-1",60_000)!!.version)
+        assertEquals("2026-12-09",t.estimateAudio("OpenAI","whisper-1",60_000)!!.version)
         assertEquals(5_200L,t.estimateAudio("Sarvam","saaras:v4",60_000)!!.micros)      // about $0.0052 a minute
         assertEquals(4_300L,t.estimateAudio("Deepgram","nova-3",60_000)!!.micros);assertEquals(5_200L,t.estimateAudio("Deepgram multilingual","nova-3",60_000)!!.micros)      // $0.0043 a minute
         assertEquals(308L,t.estimateAudio("Groq","whisper-large-v3",3_000)!!.micros)       // 3 s billed as 10 s: 111000*10/3600
