@@ -290,7 +290,7 @@ import java.util.UUID
             ownBusy = true
             // What this save writes, taken now: the title field stays editable while the save runs, so a later read of [title] could count a keystroke as saved that was never written.
             val savingText = text; val savingTitle = title
-            // The title the list showed when the save started: if the list moves before the save lands, the page cannot tell what the store holds, so it asks (see ownTitle below).
+            // The title the list showed when the save started: if the list moves while the save runs, the page cannot tell which of the two titles the store holds, so the save does not count its own title as saved, and the list's title stays the saved one until the next read of the history.
             val listTitle = savedTitle.value
             // Read before the save: a note that holds an expansion is never mined for corrections.
             val usedSnippets = runCatching { history.entry(entry.id)?.snippetsUsed }.getOrNull() ?: entry.snippetsUsed

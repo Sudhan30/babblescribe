@@ -388,11 +388,13 @@ class NoteSaveStateTest {
     }
 
     /**
-     * The list moves to another title while a save runs: the page cannot tell what the store holds, so the save must not count its own title (the snapshot it took)
-     * as saved over what the list now shows. The field was never typed in, so it takes the list's title, and once the save lands nothing is unsaved. If the save
-     * counted its snapshot as the page's own title, the field would differ from it and Save would stay drawn over a note that holds what the field shows.
+     * The list moves to another title while a save runs: the page cannot tell which of the two titles the store holds, so the save does not count its own.
+     * The untouched field took the list's title while the save wrote the title from before. Until the next read the field shows the list's title and counts as
+     * saved while the store holds the other one; no typed title is involved. The read that follows every write brings the stored title back to the field.
+     * The guard matters because, if the save counted its own title, the field would differ from it, the next read would leave the field alone, and Save would
+     * stay drawn over a title nobody typed.
      */
-    @Test fun `a list that moves while a save runs is not overruled by the save's own title when it lands`() {
+    @Test fun `a list that moves while a save runs is put right by the next read, and the save does not count its own title`() {
         show()
         typeText("Hello there.")
         compose.awaitNotePageSettled()
@@ -406,7 +408,10 @@ class NoteSaveStateTest {
             waitTitleShows("Elsewhere")
         } finally { release.countDown(); holder.join(10_000) }
         compose.waitUntilIdling { stored()?.text == "Hello there." && !saving() }
-        compose.onNodeWithTag("transcript-title").assertTextEquals("Elsewhere")
+        // The store holds the title the save took, which is the one the user saw when they tapped Save.
+        assertEquals("Plan", stored()?.title)
+        readHistoryAgain()
+        waitTitleShows("Plan")
         compose.onAllNodesWithTag("note-save").assertCountEquals(0)
         assertBackCloses()
     }
