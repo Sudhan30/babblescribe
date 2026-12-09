@@ -1191,8 +1191,8 @@
     <string name="tt_fmt_actions_hint">Compiti concreti, con responsabili e date solo se indicati.</string>
     <string name="tt_fmt_concise">Conciso</string>
     <string name="tt_fmt_concise_hint">Gli stessi punti con meno parole.</string>
-    <string name="tt_fmt_polished_in">Rifinita in un\'altra lingua</string>
-    <string name="tt_fmt_polished_in_hint">La stessa nota, scritta in una lingua a tua scelta.</string>
+    <string name="tt_fmt_polished_in">Rifinita, scritta in una lingua a tua scelta</string>
+    <string name="tt_fmt_polished_in_hint">Rifinitura, con il risultato scritto in una lingua a tua scelta.</string>
     <string name="tt_section">Dai forma ai tuoi pensieri</string>
     <string name="tt_intro">Trasforma una dettatura grezza in una bozza chiara.</string>
     <string name="tt_format">Formato</string>
@@ -1516,7 +1516,7 @@
     <string name="versions_no_recognition">Non è stato conservato alcun testo di riconoscimento.</string>
     <string name="versions_hide_recognition">Nascondi riconoscimento</string>
     <string name="versions_show_recognition">Mostra riconoscimento</string>
-    <string name="polish_add_language">Rifinisci in un\'altra lingua</string>
+    <string name="polish_add_language">Rifinisci, scrivendo in una lingua a tua scelta</string>
     <string name="polish_again">Rifinisci di nuovo</string>
     <string name="polish_switch_title">Cambiare versione?</string>
     <string name="polish_switch_body">Hai modifiche non salvate. Cambiando, il testo nell\'editor viene sostituito da questa versione.</string>
@@ -1525,7 +1525,7 @@
     <string name="polish_offer_checking">Controllo dove andrà.</string>
     <string name="polish_offer_server">Usa il tuo server associato.</string>
     <string name="polish_offer_connection">Usa la tua connessione di scrittura: %1$s</string>
-    <string name="polish_offer_run">Rifinisci in %1$s</string>
+    <string name="polish_offer_run">Rifinisci, scrivendo in %1$s</string>
     <string name="rerun_model_size">~%1$d MB</string>
     <string name="rerun_intro">Rielabora la registrazione salvata. Il testo attuale resta in Versioni.</string>
     <string name="rerun_fillers_row">Solo rimozione intercalari · su questo telefono</string>
@@ -2017,7 +2017,7 @@
     <string name="l10n_st_bd_stop_polished">Da Interrompi al testo rifinito</string>
     <string name="l10n_st_bd_not_known">Non noto</string>
     <string name="l10n_st_bd_no_link">Questo dettato è stato salvato prima che le sue chiamate gli fossero collegate, quindi il costo non è noto. I passaggi qui sopra vengono dalla sua traccia salvata.</string>
-    <string name="l10n_st_bd_no_rows">Per questo dettato non è salvato alcun registro delle chiamate. I dettagli delle chiamate restano per 90 giorni e Cancella cronologia li rimuove.</string>
+    <string name="l10n_st_bd_no_rows">Per questo dettato non è salvato alcun registro delle chiamate. I dettagli delle chiamate restano per 90 giorni e «%1$s» o «%2$s» li rimuove.</string>
     <string name="l10n_st_bd_time_both">%1$s (voce %2$s, rifinitura %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (voce %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (rifinitura %2$s)</string>
@@ -2551,10 +2551,10 @@
     <string name="pair_setup_no_language">Nessuna lingua corrisponde alla ricerca.</string>
     <string name="l10n_su_g_skip_for_now">Salta per ora</string>
     <string name="polish_tab_original">Originale</string>
-    <string name="polish_tab_description">Rifinito in %1$s</string>
+    <string name="polish_tab_description">Rifinito, scritto in %1$s</string>
     <string name="polish_tab_route_line">Schede delle lingue: %1$s</string>
-    <string name="polish_result_line">Rifinito in %1$s.</string>
-    <string name="polish_result_line_by">Rifinito in %1$s da %2$s.</string>
+    <string name="polish_result_line">Rifinito, scritto in %1$s.</string>
+    <string name="polish_result_line_by">Rifinito, scritto in %1$s da %2$s.</string>
     <string name="tdy_cloud_off_notice">Non rifinito · la rifinitura nel cloud è disattivata qui · le parole originali sono conservate</string>
     <string name="tdy_polish_paused_notice">La rifinitura è in pausa mentre Solo su questo telefono è attivo</string>
     <string name="studio_orb_needs_mic">Richiede il microfono</string>

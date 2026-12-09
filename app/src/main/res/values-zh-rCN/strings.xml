@@ -1191,8 +1191,8 @@
     <string name="tt_fmt_actions_hint">具体的任务;只有提到时才会写明负责人和日期。</string>
     <string name="tt_fmt_concise">简洁</string>
     <string name="tt_fmt_concise_hint">用更少的字表达同样的要点。</string>
-    <string name="tt_fmt_polished_in">用另一种语言润色</string>
-    <string name="tt_fmt_polished_in_hint">同一条笔记,用你选择的语言写出。</string>
+    <string name="tt_fmt_polished_in">润色，以你选择的语言写成</string>
+    <string name="tt_fmt_polished_in_hint">润色后的结果，以你选择的语言写成。</string>
     <string name="tt_section">梳理你的想法</string>
     <string name="tt_intro">把粗略的听写变成清晰的草稿。</string>
     <string name="tt_format">格式</string>
@@ -1516,7 +1516,7 @@
     <string name="versions_no_recognition">未保留识别文本。</string>
     <string name="versions_hide_recognition">隐藏识别结果</string>
     <string name="versions_show_recognition">显示识别结果</string>
-    <string name="polish_add_language">用其他语言润色</string>
+    <string name="polish_add_language">润色，以你选择的语言写成</string>
     <string name="polish_again">重新润色</string>
     <string name="polish_switch_title">切换版本？</string>
     <string name="polish_switch_body">您有未保存的更改。切换后，编辑器中的文字将被替换为此版本。</string>
@@ -1525,7 +1525,7 @@
     <string name="polish_offer_checking">正在检查发送位置。</string>
     <string name="polish_offer_server">使用已配对的服务器。</string>
     <string name="polish_offer_connection">使用您的写作连接：%1$s</string>
-    <string name="polish_offer_run">用%1$s润色</string>
+    <string name="polish_offer_run">润色，以%1$s写成</string>
     <string name="rerun_model_size">约 %1$d MB</string>
     <string name="rerun_intro">对已保存的录音重新处理。当前文字会保留在“版本”中。</string>
     <string name="rerun_fillers_row">仅删除口头禅 · 在此手机上</string>
@@ -2017,7 +2017,7 @@
     <string name="l10n_st_bd_stop_polished">从“停止”到润色文本</string>
     <string name="l10n_st_bd_not_known">未知</string>
     <string name="l10n_st_bd_no_link">这条听写保存时还没有关联调用，所以费用未知。上方的步骤来自它保存的轨迹。</string>
-    <string name="l10n_st_bd_no_rows">这条听写没有保存调用记录。调用详情保留 90 天，清除历史记录会将其删除。</string>
+    <string name="l10n_st_bd_no_rows">这条听写没有保存调用记录。调用详情保留 90 天，“%1$s”或“%2$s”会将其删除。</string>
     <string name="l10n_st_bd_time_both">%1$s（语音 %2$s，润色 %3$s）</string>
     <string name="l10n_st_bd_time_speech">%1$s（语音 %2$s）</string>
     <string name="l10n_st_bd_time_polishing">%1$s（润色 %2$s）</string>
@@ -2551,10 +2551,10 @@
     <string name="pair_setup_no_language">没有与搜索匹配的语言。</string>
     <string name="l10n_su_g_skip_for_now">暂时跳过</string>
     <string name="polish_tab_original">原文</string>
-    <string name="polish_tab_description">已用%1$s润色</string>
+    <string name="polish_tab_description">已润色，以%1$s写成</string>
     <string name="polish_tab_route_line">语言标签页：%1$s</string>
-    <string name="polish_result_line">已用%1$s润色。</string>
-    <string name="polish_result_line_by">已用%1$s润色，由%2$s完成。</string>
+    <string name="polish_result_line">已润色，以%1$s写成。</string>
+    <string name="polish_result_line_by">已润色，以%1$s写成，由%2$s完成。</string>
     <string name="tdy_cloud_off_notice">未润色 · 此处已关闭云端润色 · 已保留原文</string>
     <string name="tdy_polish_paused_notice">“仅在此手机上”开启期间已暂停润色</string>
     <string name="studio_orb_needs_mic">需要麦克风</string>
