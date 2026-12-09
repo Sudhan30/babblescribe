@@ -19,7 +19,7 @@ class LocalizationResourceTest {
     }
 
     @Test fun `every locale has the same string keys and format arguments as English`() {
-        val english = readValues("values/strings.xml", "string")
+        val english = readValues("values/strings.xml", "string", translatableOnly = true)
         locales.forEach { locale ->
             val translated = readValues("values-$locale/strings.xml", "string")
             assertEquals("English and $locale string keys differ", english.keys, translated.keys)
@@ -46,11 +46,13 @@ class LocalizationResourceTest {
         }
     }
 
-    private fun readValues(relativePath: String, tagName: String): Map<String, String> {
+    private fun readValues(relativePath: String, tagName: String, translatableOnly: Boolean = false): Map<String, String> {
         val elements = parse(relativePath).getElementsByTagName(tagName)
         val values = linkedMapOf<String, String>()
         for (index in 0 until elements.length) {
             val element = elements.item(index) as Element
+            // A developer only key is marked translatable="false" and lives in values/ alone.
+            if (translatableOnly && element.getAttribute("translatable") == "false") continue
             val name = element.getAttribute("name")
             require(name !in values) { "Duplicate $tagName resource: $name ($relativePath)" }
             values[name] = element.textContent

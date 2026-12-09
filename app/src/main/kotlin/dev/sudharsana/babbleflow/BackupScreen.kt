@@ -2,6 +2,7 @@
 
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.CheckboxRow
 import androidx.compose.foundation.layout.FlowRow
 
 import android.content.ClipData
@@ -15,12 +16,8 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,12 +32,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import dev.sudharsana.babbleflow.ui.components.DialogText
 import dev.sudharsana.babbleflow.ui.components.CardBody
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
@@ -109,7 +105,7 @@ import java.time.format.DateTimeFormatter
     SettingsColumn {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
             Text(
-                stringResource(R.string.l10n_bk_headline),
+                stringResource(R.string.l10n_bk_headline), Modifier.semantics { heading() },
                 style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
@@ -135,17 +131,10 @@ import java.time.format.DateTimeFormatter
                     if (cloud != null) stringResource(R.string.l10n_bk_file_intro, BackupNames.BACKUP_EXTENSION) else stringResource(R.string.l10n_bk_file_intro_local),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .toggleable(state.includeVersions, enabled = !state.busy, role = Role.Checkbox) { controller.setIncludeVersions(it) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(state.includeVersions, null, enabled = !state.busy)
-                    Text(
-                        stringResource(R.string.l10n_bk_include_versions),
-                        Modifier.padding(start = Spacing.s12), style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+                CheckboxRow(
+                    stringResource(R.string.l10n_bk_include_versions), state.includeVersions,
+                    { controller.setIncludeVersions(it) }, enabled = !state.busy,
+                )
                 PrimaryButton(
                     stringResource(R.string.l10n_bk_create),
                     { if (state.hasKey) createFile() else controller.showKey("file") },
@@ -220,17 +209,7 @@ import java.time.format.DateTimeFormatter
                 else stringResource(R.string.l10n_bk_includes_polish))
             if (preview.snippets > 0) DialogText(
                 pluralStringResource(R.plurals.l10n_bk_includes_snippets, preview.snippets, preview.snippets))
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .toggleable(restoreSettings, enabled = !state.busy, role = Role.Checkbox) { restoreSettings = it },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(restoreSettings, null, enabled = !state.busy)
-                Text(
-                    restoreSettingsLabel(activity, preview),
-                    Modifier.padding(start = Spacing.s12), style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+            CheckboxRow(restoreSettingsLabel(activity, preview), restoreSettings, { restoreSettings = it }, enabled = !state.busy)
         }
     }
 }
@@ -272,13 +251,7 @@ internal fun restoreSettingsLabel(c: Context, preview: BackupPreview): String = 
         }
         DialogText(stringResource(R.string.l10n_bk_key_outside))
         if (state.newKey) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(saved, role = Role.Checkbox) { onSaved(it) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(saved, null)
-                Text(stringResource(R.string.l10n_bk_key_saved), Modifier.padding(start = Spacing.s12), style = MaterialTheme.typography.bodyMedium)
-            }
+            CheckboxRow(stringResource(R.string.l10n_bk_key_saved), saved, { onSaved(it) })
         }
         InlineStatus(state.message, kind = StatusKind.Problem)
     }

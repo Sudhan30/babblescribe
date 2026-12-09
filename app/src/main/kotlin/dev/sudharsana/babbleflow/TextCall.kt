@@ -52,7 +52,7 @@ sealed interface TextResult {
 }
 
 /**
- * The one place a text request is sent and its answer read (ADR-006 section 4). Every client is built by [client]: private HTTP only
+ * The one place a text request is sent and its answer read (ADR-006 section 4). Every client is derived by [client] from a shared base: private HTTP only
  * (plain HTTP reaches only a resolved private address), no redirects (a redirect would carry the key to another host), the caller's call
  * timeout and, when the cloud gate is on, [ownNetworkOnly]. The body is bounded while it is read. Cancelling the coroutine cancels the call.
  */
@@ -66,10 +66,65 @@ object TextCall {
     /** Test seam: the resolver the own network rule asks. A test that needs "this name is public" must not depend on live DNS. Never set in the app. */
     @VisibleForTesting internal var ownNetworkDns: okhttp3.Dns = okhttp3.Dns.SYSTEM
 
-    fun client(seconds: Long, ownNetworkOnly: Boolean = false): OkHttpClient = OkHttpClient.Builder().privateHttpOnly()
-        .apply { if (ownNetworkOnly) ownNetworkOnly(ownNetworkDns) }
-        .followRedirects(false).followSslRedirects(false).callTimeout(seconds, TimeUnit.SECONDS).build()
-        .also { built?.invoke(it) }
+    /**
+     * Two base clients, built on first use, one per rule set. Every [client] is derived from one with `newBuilder()`, which keeps every
+     * interceptor, the dispatcher, the proxy and the DNS, and shares the base's connection pool. So two polishing requests to one host reuse one
+     * connection instead of paying a new TLS handshake each. The two bases keep SEPARATE pools: a connection opened under one rule set can
+     * never serve a request under the other. Only the call timeout differs per call, and it is set on the derived copy, never on a base.
+     */
+    @Volatile private var privateBase = newPrivateBase()
+
+    /** The own network base. It asks [ownNetworkDns] at lookup time, not when it is built, so a test that swaps the resolver is still heard. */
+    @Volatile private var ownNetworkBase = newOwnNetworkBase()
+
+    private fun newPrivateBase() = lazy { OkHttpClient.Builder().privateHttpOnly().followRedirects(false).followSslRedirects(false).build() }
+
+    private fun newOwnNetworkBase() = lazy {
+        OkHttpClient.Builder().privateHttpOnly().ownNetworkOnly(object : okhttp3.Dns { override fun lookup(hostname: String) = ownNetworkDns.lookup(hostname) })
+            .followRedirects(false).followSslRedirects(false).build()
+    }
+
+    /**
+     * Test seam: gives the next [client] fresh bases with fresh, empty pools. An eviction pass captures the pools that exist when it is
+     * started, so a pass a test left behind (a delayed second pass fires 1.5 seconds later, on its own thread) can then only reach the old
+     * pools and never a connection the next test counts. A test that asserts on pooled connections calls this first. Never called in the app.
+     */
+    @VisibleForTesting internal fun resetForTest() { privateBase = newPrivateBase(); ownNetworkBase = newOwnNetworkBase() }
+
+    fun client(seconds: Long, ownNetworkOnly: Boolean = false): OkHttpClient =
+        (if (ownNetworkOnly) ownNetworkBase.value else privateBase.value).newBuilder().callTimeout(seconds, TimeUnit.SECONDS).build()
+            .also { built?.invoke(it) }
+
+    /** How long after the first pass the second one runs, so a connection freed by the cancelled calls (an HTTP/2 stream reset) is closed too. */
+    internal const val EVICT_RETRY_MS = 1_500L
+
+    /**
+     * Test seam: where an eviction pass runs. The app starts a short lived daemon thread that waits [delayMs] first (closing a TLS socket can
+     * touch the network, so never on the caller's thread). A test runs the pass at once, so it needs no wait and no sleep. Never set in the app.
+     */
+    internal val defaultEvictOn: (Long, Runnable) -> Unit = { delayMs, pass ->
+        Thread({
+            try { if (delayMs > 0) Thread.sleep(delayMs); pass.run() } catch (_: InterruptedException) { /* the JVM is going away */ }
+        }, "text-call-evict").apply { isDaemon = true }.start()
+    }
+
+    @VisibleForTesting internal var evictOn: (delayMs: Long, pass: Runnable) -> Unit = defaultEvictOn
+
+    /**
+     * Closes the idle connections both bases hold, now and once more after [EVICT_RETRY_MS]. Called when On this phone only goes on, so a
+     * socket to a cloud host does not linger for the pool's keep alive time. The app sends no request, key or text on an idle connection: the
+     * gate refuses first. Closing ends the socket (a TLS goodbye at most). Until it closes, an open HTTP/2 connection may still answer the
+     * server's protocol level control frames (PING or SETTINGS acknowledgements), which carry no request, key or text. The second pass catches
+     * a connection that was busy at the first one: cancelling a call frees its connection only a moment later. Does nothing when no client was
+     * ever built.
+     */
+    internal fun evictIdleConnections() {
+        val pools = listOf(privateBase, ownNetworkBase).filter { it.isInitialized() }.map { it.value.connectionPool }
+        if (pools.isEmpty()) return
+        val pass = Runnable { pools.forEach { it.evictAll() } }
+        evictOn(0, pass)
+        evictOn(EVICT_RETRY_MS, pass)
+    }
 
     /**
      * Sends [request] on [client] and reads the answer. With a [usage] spec exactly one row is written, whatever the outcome; without one

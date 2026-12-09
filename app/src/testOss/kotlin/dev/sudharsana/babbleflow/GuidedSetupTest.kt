@@ -39,6 +39,8 @@ class GuidedSetupTest {
 
     @get:Rule val main = MainDispatcherRule(dispatcher)
     @Before fun reset() {
+        // The application's startup threads write bookkeeping preferences and files at any moment; let them finish before clearing, so nothing lands after.
+        awaitStartupStamp(app)
         prefs.edit().clear().commit()
         File(app.filesDir, "models").deleteRecursively()
         MODEL_CATALOG.forEach { ModelDownloader.delete(app, it) } // the downloader keeps per model state for the whole process
@@ -81,9 +83,8 @@ class GuidedSetupTest {
         assertEquals(ModelPhase.Offer, setup.phase(model))
         assertTrue(starts.isEmpty())
         assertTrue(MODEL_CATALOG.none { ModelDownloader.isBusy(it) || ModelDownloader.isInstalled(app, it) })
-        // The application stamps two device only bookkeeping values from a background thread at start, at any moment (BabbleFlowApplication), so they are not
-        // something the model step stored: seen as `leftovers_newest` appearing after the test cleared the preferences, in about 10 percent of runs under load.
-        assertEquals(emptySet<String>(), prefs.all.keys - setOf(NoteDeletion.CUTOFF_PREF, NoteDeletion.NEWEST_PREF))
+        // Nothing at all: the application's startup threads were waited for before the preferences were cleared (see reset), so no bookkeeping key is excused here.
+        assertEquals(emptySet<String>(), prefs.all.keys)
         assertTrue(FirstRun.needed(app, prefs))
     }
 

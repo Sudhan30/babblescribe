@@ -2,17 +2,9 @@
 <resources>
     <string name="app_name">BabbleScribe</string>
     <string name="accessibility_description">BabbleScribe 的悬浮麦克风。键盘打开时在其他应用上方显示麦克风，并将听写的文字输入到您所在的输入框。这不是无障碍工具。会跳过应用标记为密码的输入框。</string>
-    <string name="language">语言</string>
-    <string name="english">英语</string>
-    <string name="french">法语</string>
     <string name="cancel">取消</string>
 
-    <string name="checking">正在检查…</string>
 
-    <string name="about">关于</string>
-    <string name="version">版本</string>
-    <string name="granted">已授权</string>
-    <string name="enabled">已启用</string>
     <string name="save">保存</string>
     <string name="connection_key_cleared_note">你更改了地址，因此已保存的密钥已被清除。请输入新地址的密钥。</string>
     <string name="server_save_and_use">保存并使用我的 GPU 服务器</string>
@@ -25,14 +17,8 @@
     <string name="insights_goal_that_week">那一周 %1$s</string>
     <string name="insights_goal_reached_that_week">那一周你达成了每周目标。</string>
     <string name="insights_goal_short_that_week">那一周距离目标还差 %1$s。</string>
-    <string name="transcription_languages">首选语言</string>
     <string name="delete">删除</string>
-    <string name="later">稍后</string>
 
-    <string name="setup">设置</string>
-    <string name="engine">引擎</string>
-    <string name="groq_api_key">Groq API 密钥</string>
-    <string name="github">GitHub</string>
     <string name="model_quality_best_value">★★★ 性价比最佳</string>
     <string name="model_quality_stars">★★★</string>
     <string name="model_quality_best">★★★★ 质量最佳</string>
@@ -269,10 +255,11 @@
     <string name="vk_mic_needed">BabbleScribe 需要使用麦克风</string>
     <string name="vk_allow_mic">允许使用麦克风</string>
     <string name="vk_open_app">打开 BabbleScribe</string>
+    <string name="vk_error_generic">出了点问题</string>
+    <string name="vk_nothing_to_insert">没有可插入的内容</string>
     <string name="vk_busy_overlay">悬浮麦克风正在录音</string>
     <string name="vk_busy_studio">正在 BabbleScribe 中录音</string>
     <string name="vk_busy_processing">正在完成另一次听写…</string>
-    <string name="vk_stop">停止</string>
     <string name="vk_cd_start">开始听写</string>
     <string name="vk_cd_stop">停止听写</string>
     <string name="vk_cd_discard">放弃录音</string>
@@ -424,12 +411,6 @@
     <string name="rerun_choose_hint">为本次运行选择已下载的模型或语音 API 提供的任意模型。</string>
     <string name="rerun_current_hint">本次运行使用已保存的语音设置。</string>
     <string name="rerun_model_title">语音模型</string>
-    <string name="google_backup_owner_validation">所有者验证版本。开启备份前请检查密码处理速度，然后在手机上测试登录、备份和恢复。普通版本尚未启用此功能。</string>
-    <string name="google_backup_check_speed">检查备份密码处理速度</string>
-    <string name="google_backup_check_running">正在检查密码处理速度…</string>
-    <string name="google_backup_check_passed">密码检查通过：%1$d 毫秒。</string>
-    <string name="google_backup_check_slow">密码检查耗时 %1$d 毫秒，超过 3 秒限制。请保持备份关闭。</string>
-    <string name="google_backup_check_failed">无法检查密码处理速度。请关闭其他应用后重试。</string>
 
     <!-- On phone polishing (design onphone-polishing, PR 6) -->
     <string name="phone_this_phone">这部手机</string>
@@ -621,7 +602,6 @@
     <string name="meeting_charging_text">你的会议已可添加发言人标签。</string>
     <string name="meeting_view_status_recorded">已保存在这部手机上 · %1$d 分钟</string>
     <string name="meeting_view_status_failed">未找出发言人</string>
-    <string name="meeting_view_status_interrupted">录音提前停止</string>
     <string name="meeting_view_title">会议</string>
     <string name="meeting_view_provider_unknown">语音服务</string>
     <string name="meeting_view_gone">这场会议已不在这部手机上。</string>
@@ -641,7 +621,6 @@
     <string name="meeting_view_plain">不含发言人的文字记录</string>
     <string name="meeting_view_charged">%1$s 可能已经为这场会议收费。</string>
     <string name="meeting_view_charged_cost">%1$s 可能已经为这场会议收费（约 %2$s）。</string>
-    <string name="meeting_view_working">正在找出谁发了言</string>
     <string name="history_no_match">没有与搜索匹配的笔记。</string>
     <string name="notes_search_clear">清除搜索</string>
 
@@ -685,7 +664,6 @@
     <string name="diagnostics_saving">正在保存…</string>
     <string name="problem_network">无法连接服务器。请检查网络后重试。</string>
     <string name="problem_unlock">无法解锁。请检查恢复密钥。</string>
-    <string name="notes_this_week_title">本周</string>
     <string name="home_week_title">本周</string>
     <string name="home_week_goal">目标 %1$s</string>
     <string name="home_week_open">在洞察中打开你的每周进度</string>
@@ -843,7 +821,6 @@
     <string name="secret_show">显示</string>
     <string name="secret_hide">隐藏</string>
     <string name="learn_more">了解更多</string>
-    <string name="learn_show_less">收起</string>
     <string name="state_expanded">已展开</string>
     <string name="state_collapsed">已折叠</string>
     <string name="step_state_done">完成</string>
@@ -1534,7 +1511,6 @@
     <string name="notes_filter_show_all">显示所有笔记</string>
     <string name="history_error_safe">%1$s 已保存的文件是安全的。请检查手机存储空间，然后重新打开 BabbleScribe。</string>
     <string name="history_empty_body">录一段想法，或使用悬浮麦克风。您的笔记会显示在这里。</string>
-    <string name="history_empty_action">开始录音</string>
     <string name="versions_done">完成</string>
     <string name="versions_in_use">使用中</string>
     <string name="versions_no_recognition">未保留识别文本。</string>
@@ -1587,7 +1563,7 @@
     <string name="tdy_long_custom">长笔记 · 您的风格已分别应用于每一部分</string>
     <string name="tdy_partial_polished">已润色 %1$d/%2$d 部分 · %3$d 部分保持原话</string>
     <string name="tdy_partial_polished_split">已润色 %1$d/%2$d 部分 · %3$d 部分保持原话 · 您的风格已分别应用于每一部分</string>
-    <string name="preset_note_openrouter">请使用 OpenRouter 密钥。每个步骤各自选择模型；模型列表会按任务筛选。价格差异很大；语音方面 Whisper Large V3 Turbo 最便宜。</string>
+    <string name="preset_note_openrouter">请使用 OpenRouter 密钥。每个步骤各自选择模型；模型列表会按任务筛选。价格差异很大。</string>
     <string name="preset_note_groq">语音和文本都非常快。请使用 Groq API 密钥。</string>
     <string name="preset_note_openai">请使用 OpenAI API 密钥。whisper-1 和 gpt-4o 转写模型在 OpenAI 于 2027-02-26 停用之前仍可使用；如需继续使用，请在“模型 ID”栏中输入其中一个。</string>
     <string name="preset_note_elevenlabs">请使用具有语音转文字权限的 ElevenLabs API 密钥。免费套餐每月约含 30 分钟。词典词汇不会发送，因为 ElevenLabs 对其加收 20%%。</string>
@@ -1672,7 +1648,6 @@
     <string name="l10n_bk_note_frozen">你最新备份中的设置来自 %1$s：%2$s。笔记是最新的。</string>
     <string name="l10n_bk_recordings">录音</string>
     <string name="l10n_bk_recordings_count">录音（%1$d 条 · %2$s）</string>
-    <string name="l10n_bk_debug_only">仅限调试版本：在恢复功能就绪之前，备份功能不会进入正式版本。</string>
     <string name="l10n_bk_what_to_back_up">备份内容</string>
     <string name="l10n_bk_notes">笔记</string>
     <string name="l10n_bk_settings">设置</string>
@@ -2014,14 +1989,67 @@
     <string name="l10n_st_sj_refresh">刷新已生成的语音</string>
     <string name="l10n_st_sj_empty">由转写文本生成的语音会显示在这里。</string>
     <string name="l10n_st_sj_synthetic">合成语音 · %1$s · %2$s</string>
+    <string name="l10n_st_sj_status_pending">待处理</string>
+    <string name="l10n_st_sj_status_queued">排队中</string>
+    <string name="l10n_st_sj_status_running">运行中</string>
+    <string name="l10n_st_sj_status_complete">已完成</string>
+    <string name="l10n_st_sj_status_failed">失败</string>
+    <string name="l10n_st_sj_status_interrupted">已中断</string>
+    <string name="l10n_st_sj_status_cancelled">已取消</string>
+    <string name="l10n_st_sj_status_unknown">未知</string>
     <string name="l10n_st_sj_save">保存音频</string>
     <string name="l10n_st_sj_share">分享音频</string>
     <string name="l10n_st_sj_cancel">取消</string>
     <string name="l10n_st_sj_delete">删除音频</string>
+    <string name="l10n_st_sj_queuing">正在将语音加入队列…</string>
+    <string name="l10n_st_sj_generate">生成语音</string>
+    <string name="l10n_st_sj_share_chooser">分享已生成的语音</string>
+    <string name="l10n_st_sj_check">检查或下载</string>
+    <string name="l10n_st_sj_again">再次下载</string>
+    <string name="l10n_st_sj_pair_original">请与此任务的原服务器配对</string>
     <string name="l10n_st_bd_open_note">打开笔记</string>
     <string name="l10n_st_bd_close">关闭</string>
     <string name="l10n_st_bd_summary">摘要</string>
     <string name="l10n_st_bd_row">%1$s:%2$s</string>
+    <string name="l10n_st_bd_calls_cost">调用和费用</string>
+    <string name="l10n_st_bd_length">录音时长</string>
+    <string name="l10n_st_bd_total_time">总用时</string>
+    <string name="l10n_st_bd_total_cost">总费用</string>
+    <string name="l10n_st_bd_stop_text">从“停止”到文本</string>
+    <string name="l10n_st_bd_stop_polished">从“停止”到润色文本</string>
+    <string name="l10n_st_bd_not_known">未知</string>
+    <string name="l10n_st_bd_no_link">这条听写保存时还没有关联调用，所以费用未知。上方的步骤来自它保存的轨迹。</string>
+    <string name="l10n_st_bd_no_rows">这条听写没有保存调用记录。调用详情保留 90 天，清除历史记录会将其删除。</string>
+    <string name="l10n_st_bd_time_both">%1$s（语音 %2$s，润色 %3$s）</string>
+    <string name="l10n_st_bd_time_speech">%1$s（语音 %2$s）</string>
+    <string name="l10n_st_bd_time_polishing">%1$s（润色 %2$s）</string>
+    <string name="l10n_st_bd_cost_both">已报告 %1$s 加估算约 %2$s</string>
+    <string name="l10n_st_bd_cost_reported">%1$s，服务已报告</string>
+    <string name="l10n_st_bd_cost_estimated">约 %1$s，估算</string>
+    <string name="l10n_st_bd_cost_and_credits">%1$s，%2$s</string>
+    <string name="l10n_st_bd_pair">%1$s，%2$s</string>
+    <string name="l10n_st_bd_model">模型：%1$s</string>
+    <string name="l10n_st_bd_audio">音频时长：%1$s</string>
+    <string name="l10n_st_bd_time_taken">耗时：%1$s</string>
+    <string name="l10n_st_bd_time_not_recorded">耗时：未记录</string>
+    <string name="l10n_st_bd_result">结果：%1$s</string>
+    <string name="l10n_st_bd_done">已完成</string>
+    <string name="l10n_st_bd_waited">已等待，你的服务器正忙</string>
+    <string name="l10n_st_bd_trouble_took_over">%1$s：%2$s，由 %3$s 接手</string>
+    <string name="l10n_st_bd_trouble_alone">%1$s：%2$s，没有其他步骤可以接手</string>
+    <string name="l10n_st_bd_skip_setup_phone">没有可用的模型，请检查“模型”</string>
+    <string name="l10n_st_bd_fail_no_language_model">没有适用于此语言的语音模型</string>
+    <string name="l10n_st_bd_polish_skip_run">出现问题后，本次运行余下部分不再使用</string>
+    <string name="l10n_st_bd_polish_skip_cooling">繁忙后暂停使用</string>
+    <string name="l10n_st_bd_tokens">token：输入 %1$d，输出 %2$d</string>
+    <string name="l10n_st_bd_status_rejected">已拒绝</string>
+    <string name="l10n_st_bd_cost_own">费用：在你自己的硬件上运行</string>
+    <string name="l10n_st_bd_cost_maybe">费用：可能已产生费用</string>
+    <string name="l10n_st_bd_cost_maybe_about">费用：可能已产生费用，约 %1$s</string>
+    <string name="l10n_st_bd_cost_line_reported">费用：%1$s，服务已报告</string>
+    <string name="l10n_st_bd_cost_line_estimated">费用：约 %1$s，估算</string>
+    <string name="l10n_st_bd_cost_line_unknown">费用：未知</string>
+    <string name="l10n_st_bd_credits">点数：约 %1$d</string>
     <string name="l10n_st_rec_meeting_stopped">会议录音已停止。目前已录的音频已保留。</string>
     <string name="l10n_st_rec_transcription_stopped">转写已停止。点按“转写”即可继续。</string>
     <string name="l10n_st_lr_update">你的服务器需要更新才能识别主题</string>
@@ -2127,6 +2155,14 @@
     <string name="l10n_set_polish_details">详情</string>
     <string name="l10n_set_model_licences_empty">此手机上没有润色模型。下载后，其许可证会显示在这里。</string>
     <string name="l10n_set_licences_libraries">库</string>
+    <string name="l10n_set_licences_doc_of">%1$s 许可证</string>
+    <string name="l10n_set_licences_font_of">%1$s 字体许可证</string>
+    <string name="l10n_set_licences_notices">声明和署名</string>
+    <string name="l10n_set_licences_notices_sub">上游项目、字体和语音模型</string>
+    <string name="l10n_set_licences_with_speakers">%1$s，说话人标签</string>
+    <string name="l10n_set_licences_with_speech_model">%1$s，语音模型</string>
+    <string name="l10n_set_licences_not_affiliated">BabbleScribe 与 ElevenLabs、OpenAI、OpenRouter、Groq、Anthropic 或 Google 没有任何关联。</string>
+    <string name="l10n_set_licences_unavailable">许可证文本不可用。</string>
     <string name="l10n_set_themes_cancel">取消</string>
     <string name="l10n_set_themes_continue">继续</string>
     <string name="l10n_set_themes_retry_failed">重试失败的笔记</string>
@@ -2304,6 +2340,10 @@
     <string name="l10n_fin_c_bk_server_change">Google 云端硬盘未完成此更改。没有丢失任何内容，请重试。</string>
     <string name="l10n_fin_c_bk_memory">此手机内存不足。请关闭其他应用后重试。</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">你的 Google 备份已在另一部手机上被重置。</string>
+    <string name="l10n_fin_c_bk_notice_title">BabbleScribe 备份</string>
+    <string name="l10n_fin_c_bk_notice_channel">备份</string>
+    <string name="l10n_fin_c_bk_notice_quota">你的 Google 存储空间已满，BabbleScribe 无法备份。</string>
+    <string name="l10n_fin_c_bk_notice_key_files">在 Google 云端硬盘中，BabbleScribe 保存备份密钥的位置有太多意外文件，因此备份已停止。请打开备份设置。</string>
     <string name="l10n_fin_c_bk_save_change">无法在此手机上保存更改。请重试。</string>
     <string name="l10n_fin_c_bk_restore_not_offered">此版本暂不支持恢复。</string>
     <string name="l10n_fin_c_bk_drive_answer">Google 云端硬盘的响应不符合预期。请稍后重试。</string>

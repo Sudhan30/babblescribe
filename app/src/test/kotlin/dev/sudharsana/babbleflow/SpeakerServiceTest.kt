@@ -41,11 +41,14 @@ class SpeakerServiceTest {
     private fun runMessage(token: Int) = Message.obtain(null, SpeakerProtocol.MSG_RUN).apply {
         data = SpeakerProtocol.runBundle(SpeakerProtocol.Request(File(app.filesDir, "models/${SpeakerPack.ARCHIVE}"), 60_000, null, token), pfd()); replyTo = sink
     }
-    private fun settle() { repeat(20) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(25) } }
+    /** Waits for the run's last word, a failure or an answer, which the service posts (from a worker thread for a real run) to the paused main looper. */
+    private fun awaitEnd() = awaitIdling("the speaker service's MSG_FAILED or MSG_RESULT", seen = { "replies ${replies.map { it.what }}" }) {
+        replies.any { it.what == SpeakerProtocol.MSG_FAILED || it.what == SpeakerProtocol.MSG_RESULT }
+    }
 
     @Test fun `a run is answered with its own token, started first and then a failure because the files are not the pinned bytes`() {
         val service = Robolectric.buildService(SpeakerService::class.java).create().get()
-        Messenger(service.onBind(Intent())).send(runMessage(41)); settle()
+        Messenger(service.onBind(Intent())).send(runMessage(41)); awaitEnd()
         assertEquals(SpeakerProtocol.MSG_STARTED, replies.first().what)
         assertTrue("every reply carries the token", replies.all { SpeakerProtocol.tokenOf(it.data) == 41 })
         assertEquals("the pack is hashed before anything loads, so this ends in a failure", SpeakerProtocol.MSG_FAILED, replies.last().what)
@@ -56,7 +59,7 @@ class SpeakerServiceTest {
         val service = Robolectric.buildService(SpeakerService::class.java).create().get()
         val binder = service.onBind(Intent())
         service.onUnbind(Intent())
-        Messenger(binder).send(runMessage(42)); settle()
+        Messenger(binder).send(runMessage(42)); awaitEnd()
         assertEquals(listOf(SpeakerProtocol.MSG_FAILED), replies.map { it.what })
         assertEquals(42, SpeakerProtocol.tokenOf(replies.single().data))
     }
@@ -65,14 +68,14 @@ class SpeakerServiceTest {
         val controller = Robolectric.buildService(SpeakerService::class.java).create()
         val binder = controller.get().onBind(Intent())
         controller.destroy()
-        Messenger(binder).send(runMessage(43)); settle()
+        Messenger(binder).send(runMessage(43)); awaitEnd()
         assertEquals(listOf(SpeakerProtocol.MSG_FAILED), replies.map { it.what })
     }
 
     @Test fun `a run with no token or a bad request is refused`() {
         val service = Robolectric.buildService(SpeakerService::class.java).create().get()
         val binder = service.onBind(Intent())
-        Messenger(binder).send(runMessage(0)); settle()
+        Messenger(binder).send(runMessage(0)); awaitEnd()
         assertEquals(listOf(SpeakerProtocol.MSG_FAILED), replies.map { it.what })
     }
 

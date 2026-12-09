@@ -30,7 +30,7 @@ class CorrectionCardTest {
     private var done = 0
 
     private val originalExpansions = CorrectionOffers.expansionSource
-    @Before fun setup() { prefs.edit().clear().putBoolean("provider_profiles_migrated", true).commit() }
+    @Before fun setup() { awaitStartupStamp(app); prefs.edit().clear().putBoolean("provider_profiles_migrated", true).commit() }
     @org.junit.After fun restoreSeams() { CorrectionOffers.expansionSource = originalExpansions }
 
     private fun show(vararg offers: CorrectionFinder.Correction) {
@@ -163,16 +163,57 @@ class CorrectionCardTest {
         runBlocking { repo.save(note, repo.policy()) }
         compose.setContent { BabbleFlowTheme(false) { NotePage(app, repo, listOf(note), note.id, {}, {}) } }
         compose.waitUntilIdling { compose.onAllNodes(hasTestTag("transcript-text") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.awaitNotePageSettled()
         return repo to note
     }
+    /** The state a stuck note page step needs to be read from: the editor's text, whether Save is on, and whether the saved line or the card is up. Read when a wait fails, not before. */
+    private fun noteState(): String {
+        val field = runCatching { "'" + input("transcript-text") + "'" }.getOrElse { "<no field: ${it.message?.lineSequence()?.firstOrNull()}>" }
+        val saves = compose.onAllNodes(hasText("Save changes")).fetchSemanticsNodes().size
+        val enabled = compose.onAllNodes(hasText("Save changes") and isEnabled()).fetchSemanticsNodes().size
+        val savedLine = compose.onAllNodesWithText("Saved on this phone").fetchSemanticsNodes().size
+        val cards = compose.onAllNodesWithTag("correction-card").fetchSemanticsNodes().size
+        return "field text=$field, Save nodes=$saves, Save enabled nodes=$enabled, saved line nodes=$savedLine, correction card nodes=$cards; now: ${compose.titleState()}, Save top=${compose.saveTop()}; the Save tap: ${lastSaveTap ?: "not made yet"}"
+    }
+    /** What the page held right before and after the last Save tap ([tapSaveOnNotePage]); in the message of a wait that gave up after it. */
+    private var lastSaveTap: String? = null
+    /** [waitUntilIdling] that names the step it was waiting for and the field and Save state when it gives up. */
+    private fun waitStep(step: String, condition: () -> Boolean) {
+        try { compose.waitUntilIdling(condition = condition) }
+        catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) { throw AssertionError("gave up waiting for $step; ${noteState()}\n${timeout.message}", timeout) }
+    }
+    /**
+     * Types [fixed] into the open note and taps Save; with [waitForSavedLine] it also waits for the saved line. Every Save flow in this class goes through
+     * here, so a timeout always names the step and prints the field text and the Save state.
+     *
+     * Likely cause of the Save taps that produced no save in CI, not established: the title line. The page reads, on an IO thread, where a title suggestion
+     * would go, and when the answer is "nothing to ask" it inserts a line above the text that moves Save down by 73 px. The editor and an enabled Save are
+     * there from the first frame, so waiting for them did not wait for it, and a tap that worked out Save's place before the line landed would be released
+     * after: no click, no save. That was reproduced only with an injected delay (see [notePageSettled], with the measurements), never seen in a CI log. The
+     * failure message now records the title state and Save's position before and after the tap ([lastSaveTap]), which will confirm this or rule it out.
+     * The tap waits for the page to settle first. The other waits stay because a tap on a disabled
+     * control is dropped without a sound, and the step names say which wait gave up and what the screen held.
+     */
+    private fun typeFixAndTapSave(fixed: String, waitForSavedLine: Boolean = false) {
+        waitStep("the editor to be enabled") { compose.onAllNodes(hasTestTag("transcript-text") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        waitStep("the note page to settle (the title line, or Suggest title turned on)") { compose.notePageSettled() }
+        compose.onNodeWithTag("transcript-text").performTextReplacement(fixed)
+        waitStep("the field to hold the new text") { input("transcript-text") == fixed }
+        waitStep("Save changes to be enabled") { compose.onAllNodes(hasText("Save changes") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        lastSaveTap = compose.tapSaveOnNotePage()
+        if (waitForSavedLine) waitStep("the saved line (Saved on this phone) after the Save tap") { compose.onAllNodesWithText("Saved on this phone").fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test fun `a saved note whose text was fixed shows the card, and a save with no change does not`() {
         openNote("Tell Sudarsana the build is blocked.")
         // Save is off while nothing is edited, so a save with no change cannot happen at all.
         compose.onNodeWithText("Save changes").performScrollTo().assertIsNotEnabled()
         compose.onAllNodesWithTag("correction-card").assertCountEquals(0)
-        compose.onNodeWithTag("transcript-text").performTextReplacement("Tell Sudharsana the build is blocked.")
-        compose.onNodeWithText("Save changes").performScrollTo().performClick()
-        compose.waitUntilIdling { compose.onAllNodesWithTag("correction-card").fetchSemanticsNodes().isNotEmpty() }
+        typeFixAndTapSave("Tell Sudharsana the build is blocked.")
+        waitStep("the save to finish (the saved line, or the card that follows it)") {
+            compose.onAllNodesWithText("Saved on this phone").fetchSemanticsNodes().isNotEmpty() || compose.onAllNodesWithTag("correction-card").fetchSemanticsNodes().isNotEmpty()
+        }
+        waitStep("the correction card to show") { compose.onAllNodesWithTag("correction-card").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("correction-term-0").assertTextEquals("Sudharsana")
         assertNull("nothing is saved by showing it", dictionary())
         compose.onNodeWithTag("correction-add-0").performScrollTo().performClick()
@@ -185,10 +226,10 @@ class CorrectionCardTest {
         runBlocking { repo.save(note, repo.policy()) }
         compose.setContent { BabbleFlowTheme(false) { NotePage(app, repo, listOf(note), note.id, {}, {}) } }
         compose.waitUntilIdling { compose.onAllNodes(hasTestTag("transcript-text") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("transcript-text").performTextReplacement("Tell Sudharsana the build is blocked.")
-        compose.onNodeWithText("Save changes").performScrollTo().performClick()
-        compose.waitUntilIdling { runBlocking { repo.entry("n")!!.text } == "Tell Sudharsana the build is blocked." }
-        compose.waitUntilIdling { compose.onAllNodesWithText("Saved on this phone").fetchSemanticsNodes().isNotEmpty() }
+        compose.awaitNotePageSettled()
+        typeFixAndTapSave("Tell Sudharsana the build is blocked.")
+        waitStep("the repository to hold the new text") { runBlocking { repo.entry("n")!!.text } == "Tell Sudharsana the build is blocked." }
+        waitStep("the saved line (Saved on this phone)") { compose.onAllNodesWithText("Saved on this phone").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithTag("correction-card").assertCountEquals(0)
     }
 
@@ -205,16 +246,9 @@ class CorrectionCardTest {
         val note = runBlocking { repo.entry("n")!! }
         compose.setContent { BabbleFlowTheme(false) { NotePage(app, repo, listOf(note), note.id, {}, {}, controller = controller) } }
         compose.waitUntilIdling { compose.onAllNodes(hasTestTag("transcript-text") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.awaitNotePageSettled()
     }
-    private fun typeFixAndSave(fixed: String) {
-        // The screen turns the editor and Save off while a change such as As recognised is still being applied, and a tap or an edit on a disabled control
-        // is silently dropped, so each is waited for.
-        compose.waitUntilIdling { compose.onAllNodes(hasTestTag("transcript-text") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("transcript-text").performTextReplacement(fixed)
-        compose.waitUntilIdling { compose.onAllNodes(hasText("Save changes") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Save changes").performScrollTo().performClick()
-        compose.waitUntilIdling { compose.onAllNodesWithText("Saved on this phone").fetchSemanticsNodes().isNotEmpty() }
-    }
+    private fun typeFixAndSave(fixed: String) = typeFixAndTapSave(fixed, waitForSavedLine = true)
 
     @Test fun `after a version switch a Save shows no card`() {
         val repo = repository()

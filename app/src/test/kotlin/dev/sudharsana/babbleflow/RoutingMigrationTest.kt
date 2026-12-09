@@ -239,7 +239,7 @@ class RoutingMigrationEnsureTest {
 
     private fun legacyProfiles() = JSONArray(p.getString("provider_profiles", null)!!).let { a -> (0 until a.length()).map { ProviderProfile.fromJson(a.getJSONObject(it)) } }.associateBy { it.id }
 
-    @Before fun fixture() { loadFixture(p) }
+    @Before fun fixture() { awaitStartupStamp(c); loadFixture(p) }
 
     @Test fun `the fixture is what a realistic 0_14 install looks like`() {
         assertEquals(7, legacyProfiles().size)

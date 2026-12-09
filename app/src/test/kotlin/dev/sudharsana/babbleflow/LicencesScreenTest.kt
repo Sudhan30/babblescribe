@@ -15,7 +15,7 @@ class LicencesScreenTest {
     @Test fun `every bundled legal document ships in the APK assets`() {
         for (doc in LEGAL_DOCUMENTS) {
             val text = readLegalAsset(context, doc.asset)
-            assertTrue("${doc.asset} is missing or empty", text.length > 200 && text != "Licence text unavailable.")
+            assertTrue("${doc.asset} is missing or empty", text.length > 200 && text != context.getString(R.string.l10n_set_licences_unavailable))
         }
     }
 
@@ -39,8 +39,24 @@ class LicencesScreenTest {
     }
 
     @Test fun `the not affiliated line names every third party service`() {
-        for (name in listOf("ElevenLabs", "OpenAI", "OpenRouter", "Groq", "Anthropic", "Google")) assertTrue(name, NOT_AFFILIATED.contains(name))
-        assertTrue(NOT_AFFILIATED.startsWith("BabbleScribe is not affiliated with"))
+        val line = context.getString(R.string.l10n_set_licences_not_affiliated)
+        for (name in listOf("ElevenLabs", "OpenAI", "OpenRouter", "Groq", "Anthropic", "Google")) assertTrue(name, line.contains(name))
+        assertEquals("BabbleScribe is not affiliated with ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic or Google.", line)
+    }
+
+    @Test fun `in English the rows read exactly as they did before they moved to resources`() {
+        val rows = LEGAL_DOCUMENTS.map { it.title(context) to it.supporting(context) }
+        assertEquals(listOf(
+            "BabbleScribe licence" to "Apache License 2.0",
+            "Notices and attributions" to "Upstream projects, fonts and speech models",
+            "Inter font licence" to "SIL Open Font License 1.1",
+            "sherpa-onnx licence" to "Apache License 2.0",
+            "ONNX Runtime licence" to "MIT License",
+            "pyannote segmentation licence" to "MIT License, speaker labels",
+            "Nemotron licence" to "OpenMDW License 1.1, speech model",
+            "3D-Speaker CAM++ licence" to "Apache License 2.0, speaker labels",
+        ), rows)
+        assertEquals("Licence text unavailable.", context.getString(R.string.l10n_set_licences_unavailable))
     }
 
     @Test fun `licences is a registered route under settings`() {

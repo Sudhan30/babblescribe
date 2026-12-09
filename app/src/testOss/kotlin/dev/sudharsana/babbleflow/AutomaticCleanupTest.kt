@@ -14,6 +14,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.crypto.KeyGenerator
 
 /** Deterministic protocol fixtures. Real English/Tamil model quality has a separate deployment gate. */
@@ -241,11 +242,16 @@ class AutomaticCleanupTest {
     @Test fun shortDeadlineFallsBackAndCancelsTheNetworkCall()=runBlocking<Unit> {
         MockWebServer().use {server->
             val route=route(server);server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+            // Which deadline the call got is read from the client it was built with, not guessed from how long the run took: a wall clock window
+            // above 10 s also fails on a runner that stalls, and proves nothing more than the client's own limit does.
+            val limits=CopyOnWriteArrayList<Int>();TextCall.built={limits+=it.callTimeoutMillis}
             val started=System.nanoTime()
-            val result=AndroidDictationCleaner(c).clean(CleanupDocument({sequenceOf("original thought")}),route,"en",emptyList()) {}
+            val result=try {AndroidDictationCleaner(c).clean(CleanupDocument({sequenceOf("original thought")}),route,"en",emptyList()) {}} finally {TextCall.built=null}
             val elapsed=(System.nanoTime()-started)/1_000_000
             assertEquals("raw_fallback",result.outcome);assertEquals("original thought",result.text)
-            assertTrue("Elapsed $elapsed ms",elapsed in 9_000..12_000)
+            assertEquals("the short section got the short deadline, not the long one",listOf(10_000),limits.toList())
+            // Both timers read a monotonic clock, so the call cannot give up early; a stalled runner can only make this later.
+            assertTrue("it waited out the deadline, elapsed $elapsed ms",elapsed>=9_000)
         }
     }
     @Test fun cleanedVoiceArchiveRestoresBothVersionsUnderADifferentDeviceKey() {

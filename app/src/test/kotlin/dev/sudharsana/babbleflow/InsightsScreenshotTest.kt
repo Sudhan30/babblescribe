@@ -115,7 +115,7 @@ class InsightsScreenshotTest {
     private fun insights(dark: Boolean, range: String) {
         compose.setContent {
             BabbleFlowTheme(dark) {
-                Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { AppTopBar("Insights", onBack = {}) }) { padding ->
+                Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { AppTopBar("Insights", onBack = {}, backDescription = compose.activity.getString(R.string.routes_back_to, compose.activity.getString(R.string.routes_back_home))) }) { padding ->
                     Box(Modifier.padding(padding)) {
                         InsightsScreen(compose.activity, compose.activity.appPrefs(), entries, 0, false, "", {}, now = now, zone = zone)
                     }

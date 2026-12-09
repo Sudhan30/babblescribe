@@ -35,13 +35,14 @@ python3 -I scripts/render_privacy.py --check
 
 * The unqualified `:app:testDebugUnitTest` is ambiguous because of the flavors. Always name the flavor.
 * Run Gradle in the foreground and wait for it. A full run takes about 10 minutes.
-* **Never run `./gradlew --stop`.** Other sessions on this machine share the Gradle daemons.
+* **Never run `./gradlew --stop`.** Other sessions on this machine share the Gradle daemons. The one exception is the CI workflow, which runs it on a single use GitHub hosted runner just before it saves a cache.
 * Tests are JVM tests under Robolectric. In Compose UI tests, wait with `waitUntilIdling` from `app/src/test/.../ComposeWaits.kt`, not plain `compose.waitUntil`. Robolectric's main looper is paused, so work that finishes on another thread never reaches the screen without it.
 
 ### CI
 
 * `.github/workflows/build-apk.yml` runs on GitHub hosted runners (`ubuntu-latest`) with JDK 21.
-* The Android gate is split into parallel jobs (`test-oss`, `test-play`, `lint-assemble`, `release-gates`) that fan in to a final `android` check; `brand` is separate. A newer push cancels the older run for the same branch (`concurrency`).
+* The Android gate is split into parallel jobs (`test-oss`, `test-play`, `lint-assemble`, `release-gates`) that fan in to a final `android` check; `brand` is separate. A newer push cancels the older run for the same pull request or branch, but never on `main` or a tag (`concurrency`).
+* The four Android jobs restore the Gradle and Robolectric caches; only a push to `main` saves them; a pull request (including a fork) can never write a cache that `main` or a tag restores, because caches are scoped to the ref that saved them. `release-gates` has no prefix fallback, so a change to the wrapper, the verification metadata or a `*.gradle.kts` file runs it from a cold home and checks every `.pom` checksum. A failed Android job uploads its test and lint reports as a 7 day artifact named `reports-<job>`.
 * GitHub does not run PR checks on a PR that conflicts with `main`. If checks never start, look for a conflict first.
 
 ---
