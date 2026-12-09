@@ -8,10 +8,11 @@ data row starts with a versionCode. An empty table passes. Play rejects a versio
 is one sequence for GitHub and Play, so a build at or below the last upload is a mistake.
 
 Release check (--release): CHANGELOG.md has exactly one heading "## <versionName>" (or "## <versionName>: title") with
-text under it, and no "## Unreleased" heading sits below a released heading. With --tag, the tag must equal
-v<versionName>. A "## Unreleased" section that still has lines is not an error, because the tree after a release keeps
-them for the next one; it is printed as a note, since in a release build those lines would ship without a heading.
-scripts/build-release.sh runs this with the tag from RELEASE_TAG when that is set. Nothing here publishes or tags.
+text under it, and no "## Unreleased" heading sits below a released heading (a second "## Unreleased" heading is an
+error too). With --tag, the tag must equal v<versionName>, and "## Unreleased" must have no lines: a line left there
+would ship in the signed APK under no heading and stay out of the release notes. Without --tag, such lines are only a
+note, because the tree after a release keeps them for the next one.
+scripts/build-release.sh requires RELEASE_TAG for the GitHub APK and passes it here. Nothing here publishes or tags.
 """
 import argparse
 import importlib.util
@@ -64,14 +65,20 @@ def release_problems(version_name, changelog_text, tag=None):
             errors.append(f"CHANGELOG.md has no '## {version_name}' heading. Rename '## Unreleased' to it in the version bump PR.")
         elif not body:
             errors.append(f"CHANGELOG.md has nothing under '## {version_name}'")
-    marks = cs.headings(changelog_text)
-    names = [name for name, _ in marks]
-    if "Unreleased" in names and version_name in names and names.index("Unreleased") > names.index(version_name):
+    names = [name for name, _ in cs.headings(changelog_text)]
+    unreleased_at = [i for i, name in enumerate(names) if name == "Unreleased"]
+    if len(unreleased_at) > 1:
+        errors.append("CHANGELOG.md has more than one '## Unreleased' heading")
+    if version_name in names and any(i > names.index(version_name) for i in unreleased_at):
         errors.append("CHANGELOG.md has '## Unreleased' below a released heading: lines added there would read as part of that release")
-    unreleased = cs.find_section(changelog_text, "Unreleased") if names.count("Unreleased") == 1 else None
-    if unreleased:
+    if len(unreleased_at) == 1:
+        unreleased = cs.find_section(changelog_text, "Unreleased")
         count = sum(1 for line in unreleased if line.strip())
-        notes.append(f"note: {count} line(s) are still under '## Unreleased'. If this is a release build, move them under '## {version_name}' first.")
+        if count and tag is not None:
+            errors.append(f"CHANGELOG.md still has {count} line(s) under '## Unreleased'. Move them under '## {version_name}' in the version bump PR: "
+                          "they would ship in this build and be missing from the release notes.")
+        elif count:
+            notes.append(f"note: {count} line(s) are still under '## Unreleased'. If this is a release build, move them under '## {version_name}' first.")
     return errors, notes
 
 

@@ -119,12 +119,31 @@ class ReleaseChecks(unittest.TestCase):
         errors, _ = crv.release_problems("1.0.0", text, "v1.0.0")
         self.assertTrue(any("'## Unreleased' below a released heading" in e for e in errors))
 
-    def test_lines_still_under_unreleased_are_a_note_not_an_error(self):
+    def test_lines_under_unreleased_are_only_a_note_without_a_tag(self):
         text = CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n* Fixed: next.\n")
-        errors, notes = crv.release_problems("1.0.0", text, "v1.0.0")
+        errors, notes = crv.release_problems("1.0.0", text)
         self.assertEqual(errors, [])
         self.assertEqual(len(notes), 1)
         self.assertIn("1 line(s)", notes[0])
+
+    def test_lines_under_unreleased_fail_a_release_with_a_tag(self):
+        text = CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n* Fixed: next.\n")
+        errors, _ = crv.release_problems("1.0.0", text, "v1.0.0")
+        self.assertTrue(any("still has 1 line(s) under '## Unreleased'" in e for e in errors), errors)
+
+    def test_an_empty_unreleased_heading_passes_a_release_with_a_tag(self):
+        self.assertEqual(crv.release_problems("1.0.0", CHANGELOG, "v1.0.0"), ([], []))
+
+    def test_a_second_unreleased_heading_fails(self):
+        text = "## Unreleased\n\n## 1.0.0: First\n\n* Fixed: one.\n\n## Unreleased\n\n* Fixed: late.\n\n## 0.9.0\n\n* Fixed: old.\n"
+        errors, _ = crv.release_problems("1.0.0", text, "v1.0.0")
+        self.assertTrue(any("more than one '## Unreleased'" in e for e in errors), errors)
+        self.assertTrue(any("below a released heading" in e for e in errors), errors)
+
+    def test_two_unreleased_headings_above_the_release_still_fail(self):
+        text = "## Unreleased\n\n## Unreleased\n\n## 1.0.0\n\n* Fixed: one.\n"
+        errors, _ = crv.release_problems("1.0.0", text)
+        self.assertTrue(any("more than one '## Unreleased'" in e for e in errors), errors)
 
     def test_version_name_is_read_from_gradle(self):
         self.assertEqual(crv.gradle_version_name(GRADLE % 28), "1.0")
@@ -146,10 +165,17 @@ class ReleaseChecks(unittest.TestCase):
         with self.assertRaises(SystemExit):
             crv.main(["--tag", "v1.0.0"])
 
-    def test_current_tree_with_its_own_tag_passes(self):
-        gradle = (SCRIPTS.parent / "app/build.gradle.kts").read_text()
-        name = crv.gradle_version_name(gradle)
-        self.assertEqual(crv.main(["--release", "--tag", f"v{name}"]), 0)
+    def test_current_tree_passes_without_a_tag(self):
+        self.assertEqual(crv.main(["--release", "--no-play-table"]), 0)
+
+    def test_main_fails_a_tagged_release_with_lines_under_unreleased(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gradle, changelog = Path(tmp) / "build.gradle.kts", Path(tmp) / "CHANGELOG.md"
+            gradle.write_text(GRADLE.replace('"1.0"', '"1.0.0"') % 28)
+            changelog.write_text(CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n* Fixed: next.\n"))
+            base = ["--gradle", str(gradle), "--changelog", str(changelog), "--release", "--no-play-table"]
+            self.assertEqual(crv.main(base), 0)
+            self.assertEqual(crv.main(base + ["--tag", "v1.0.0"]), 1)
 
 
 class ChangelogSection(unittest.TestCase):
@@ -248,11 +274,47 @@ class BuildReleaseArguments(unittest.TestCase):
         self.assertIn("must be v", result.stderr)
         self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
 
-    def test_github_build_without_a_tag_skips_the_tag_and_play_table_checks_then_needs_the_keystore(self):
+    def release_fixtures(self, tmp, unreleased=""):
+        """A doc whose table would refuse any versionCode, and a CHANGELOG for the real versionName."""
+        name = crv.gradle_version_name((SCRIPTS.parent / "app/build.gradle.kts").read_text())
+        doc, changelog = Path(tmp) / "RELEASING.md", Path(tmp) / "CHANGELOG.md"
+        doc.write_text(DOC.format(rows="| 99999 | 9.9.9 | 2099-01-01 | production |"))
+        changelog.write_text(f"## Unreleased\n{unreleased}\n## {name}: Fixture\n\n* Fixed: a thing.\n")
+        return name, doc, changelog
+
+    def test_github_build_without_a_tag_stops_before_the_keystore(self):
         result = self.run_with_env()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("RELEASE_TAG", result.stderr)
+        self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+        result = self.run_with_env(RELEASE_TAG="")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("RELEASE_TAG", result.stderr)
+
+    def test_github_build_with_a_right_tag_skips_the_play_table_then_needs_the_keystore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            name, doc, changelog = self.release_fixtures(tmp)
+            result = self.run_with_env(RELEASE_TAG=f"v{name}", RELEASING_DOC=str(doc), RELEASE_CHANGELOG=str(changelog))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("BABBLESCRIBE_KEYSTORE", result.stderr)
-        self.assertNotIn("Last Play upload", result.stderr)
+        self.assertNotIn("last Play upload", result.stderr)
+        self.assertNotIn("last Play upload", result.stdout)
+        self.assertNotIn("versionCode", result.stdout)
+
+    def test_bundle_with_the_same_fixtures_is_refused_by_the_play_table(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            name, doc, changelog = self.release_fixtures(tmp)
+            result = self.run_with_env("--bundle", RELEASE_TAG=f"v{name}", RELEASING_DOC=str(doc), RELEASE_CHANGELOG=str(changelog))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not above the last Play upload", result.stderr)
+
+    def test_github_build_with_a_line_under_unreleased_stops_before_the_keystore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            name, doc, changelog = self.release_fixtures(tmp, unreleased="\n* Fixed: late.\n")
+            result = self.run_with_env(RELEASE_TAG=f"v{name}", RELEASING_DOC=str(doc), RELEASE_CHANGELOG=str(changelog))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("under '## Unreleased'", result.stderr)
+        self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
 
     def test_bundle_also_refuses_a_wrong_tag(self):
         result = self.run_with_env("--bundle", RELEASE_TAG="v0.0.1")

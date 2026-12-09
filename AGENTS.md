@@ -92,12 +92,12 @@ python3 -I scripts/render_privacy.py --check
 
 Follow `docs/RELEASING.md`:
 1. Open a PR that bumps `versionCode` and `versionName` and renames `## Unreleased` to the version.
-2. Merge it, then run `RELEASE_TAG=vX.Y.Z scripts/build-release.sh` with `BABBLESCRIBE_KEYSTORE` and `BABBLESCRIBE_KEYSTORE_PASSWORD` set. It stops when the tag is not `v<versionName>`, when `CHANGELOG.md` has no heading for the version, or when the pinned release key did not sign the APK. The signing files live outside the repo and are named only through those two environment variables. Never print the password. <!-- brand-legacy -->
-3. Publish with `gh release create vX.Y.Z --repo Sudhan30/babblescribe --notes-file <notes-file> artifacts/BabbleScribe-X.Y.Z.apk artifacts/BabbleScribe-X.Y.Z-SHA256SUMS`, attaching the APK and its `SHA256SUMS`. Write the notes with `python3 -I scripts/changelog_section.py X.Y.Z` plus a numbered on-phone checklist.
-4. Download both files back from GitHub with `gh release download vX.Y.Z --repo Sudhan30/babblescribe --dir <new empty folder>`, then check:
+2. Merge it, then run `RELEASE_TAG=vX.Y.Z scripts/build-release.sh` with `BABBLESCRIBE_KEYSTORE` and `BABBLESCRIBE_KEYSTORE_PASSWORD` set. `RELEASE_TAG` is required. The script stops when the tag is not `v<versionName>`, when `CHANGELOG.md` has no heading for the version, when a line is left under `## Unreleased`, or when the pinned release key did not sign the APK. The signing files live outside the repo and are named only through those two environment variables. Never print the password. <!-- brand-legacy -->
+3. Note the full commit SHA you built (`git rev-parse HEAD`). Create a draft with `gh release create vX.Y.Z --repo Sudhan30/babblescribe --draft --target <full commit sha> --notes-file <notes-file> artifacts/BabbleScribe-X.Y.Z.apk artifacts/BabbleScribe-X.Y.Z-SHA256SUMS`, attaching the APK and its `SHA256SUMS`. `--target` pins the tag to the built commit. Write the notes with `python3 -I scripts/changelog_section.py X.Y.Z` plus a numbered on-phone checklist.
+4. Download both files back from the draft with `gh release download vX.Y.Z --repo Sudhan30/babblescribe --dir <new empty folder>`, then check:
    * `sha256sum -c` passes;
    * `apksigner verify --print-certs` shows a certificate SHA-256 equal to the full release SHA-256 in `docs/RELEASING.md`, Fingerprints.
-5. GitHub releases are full releases, not pre-releases: do not pass `--prerelease`. The newest one is Latest, so run the device checks before you publish.
+5. Install the downloaded APK on a phone and run the on-phone checklist. GitHub releases are full releases, not pre-releases: do not pass `--prerelease`. The README and the website link to Latest, so publish the draft only after the checks in step 4 and this step pass: `gh release edit vX.Y.Z --repo Sudhan30/babblescribe --draft=false`.
 6. For Google Play, run `scripts/build-release.sh --bundle` with `$JAVA_HOME/bin` on `PATH`. Sign with the release key until the owner registers the upload key (see "Play" in `docs/HANDOFF.md`). The owner uploads the `.aab` by hand.
 
 ---

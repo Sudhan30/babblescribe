@@ -42,17 +42,19 @@ It prints one line per file and ends with `N files checked, 0 failed`. A failure
 
 ## GitHub release (oss APK)
 
-A GitHub release is a full release, not a pre-release: do not pass `--prerelease`. The newest one becomes the Latest release on the page and on the download button, so run the device checks on the APK before you publish, not after.
+A GitHub release is a full release, not a pre-release: do not pass `--prerelease`. The README and the website link to the Latest release, so the new APK reaches users the moment you publish. That is why you create the release as a draft first, check the files you uploaded, and publish only when every check passes. A maintainer of the repository can download the assets of a draft.
 
 1. Raise `versionCode` and `versionName`. In `CHANGELOG.md`, rename `## Unreleased` to `## <version>: <short title>`, so no line stays under Unreleased. Merge the PR and update your local `main`.
-2. Run `RELEASE_TAG=vX.Y.Z make release` (or `RELEASE_TAG=vX.Y.Z scripts/build-release.sh`). Before it builds, `scripts/check_release_version.py` checks that the tag equals `v<versionName>` and that `CHANGELOG.md` has a heading for that version with text under it. A wrong tag or a missing heading stops the build. Without `RELEASE_TAG` the tag check is skipped, so always set it.
-3. This writes `artifacts/BabbleScribe-<version>.apk` and `artifacts/BabbleScribe-<version>-SHA256SUMS`. Before it writes the checksum file, `scripts/check_apk_signer.py` refuses an APK whose certificate SHA-256 is not the full value under Fingerprints below, and deletes that APK.
+2. Run `RELEASE_TAG=vX.Y.Z make release` (or `RELEASE_TAG=vX.Y.Z scripts/build-release.sh`). `RELEASE_TAG` is required: without it the script stops before it builds. Before it builds, `scripts/check_release_version.py` checks that the tag equals `v<versionName>`, that `CHANGELOG.md` has a heading for that version with text under it, and that no line is left under `## Unreleased`. A wrong tag, a missing heading or a leftover line stops the build.
+3. This writes `artifacts/BabbleScribe-<version>.apk` and `artifacts/BabbleScribe-<version>-SHA256SUMS`. Before it writes the checksum file, `scripts/check_apk_signer.py` refuses an APK whose certificate SHA-256 is not the full value under Fingerprints below, and deletes that APK. Note the full commit SHA you built: `git rev-parse HEAD` in the same tree.
 4. Write the release notes into a file outside `artifacts/`. `python3 -I scripts/changelog_section.py X.Y.Z > <notes-file>` prints the changelog section for the version. Add a numbered on-phone checklist to it.
-5. Create the release on the public repository, naming it each time, and attach the APK and the checksum file: `gh release create vX.Y.Z --repo Sudhan30/babblescribe --notes-file <notes-file> artifacts/BabbleScribe-X.Y.Z.apk artifacts/BabbleScribe-X.Y.Z-SHA256SUMS`.
-6. Download both files back from GitHub into a new empty folder: `gh release download vX.Y.Z --repo Sudhan30/babblescribe --dir <new empty folder>`.
+5. Create a draft release on the public repository, naming it each time, and attach the APK and the checksum file. `--target` pins the tag to the commit you built, so a PR that merges meanwhile cannot move it: `gh release create vX.Y.Z --repo Sudhan30/babblescribe --draft --target <full commit sha> --notes-file <notes-file> artifacts/BabbleScribe-X.Y.Z.apk artifacts/BabbleScribe-X.Y.Z-SHA256SUMS`.
+6. Download both files back from the draft into a new empty folder: `gh release download vX.Y.Z --repo Sudhan30/babblescribe --dir <new empty folder>`.
 7. Run `sha256sum -c BabbleScribe-<version>-SHA256SUMS` there. It must print `OK`.
 8. Run `apksigner verify --print-certs` on the downloaded APK. The certificate SHA-256 must equal the full value under Fingerprints below and match the one in Bitwarden. Do not compare only the first few bytes.
-9. Do not commit anything from `artifacts/`.
+9. Install the downloaded APK on a phone and walk through the on-phone checklist from the notes.
+10. Only when steps 7 to 9 pass, publish the draft: `gh release edit vX.Y.Z --repo Sudhan30/babblescribe --draft=false`. If a check fails, delete the draft with `gh release delete vX.Y.Z --repo Sudhan30/babblescribe` so no user ever sees the bad build.
+11. Do not commit anything from `artifacts/`.
 
 ## Google Play (play bundle)
 

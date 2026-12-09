@@ -8,8 +8,9 @@ set -euo pipefail
 #           Only this path checks the pinned key. --play has no signer check at all. --bundle runs verify-bundle.sh, which
 #           checks that the APK, the universal APK and the .aab agree with each other and the configured key, not the pin.
 #           Before building, scripts/check_release_version.py checks that CHANGELOG.md has a heading for the versionName
-#           and, when RELEASE_TAG is set (RELEASE_TAG=vX.Y.Z scripts/build-release.sh), that the tag is v<versionName>.
-#           --bundle runs the same checks plus the Last Play upload table.
+#           and that the tag is v<versionName>. The GitHub APK needs RELEASE_TAG=vX.Y.Z scripts/build-release.sh and stops
+#           when it is empty; with a tag, a line left under "## Unreleased" also stops it. --bundle runs the same checks plus
+#           the Last Play upload table, and its RELEASE_TAG is optional.
 # --play:   the Google Play flavor (HTTPS only, no personal voice), artifacts/BabbleScribe-<version>-play.apk.
 #           Same applicationId and key as oss. Not for GitHub.
 # --bundle: the Play bundle, artifacts/BabbleScribe-<version>-play.aab, signed with the release key. Also builds the play APK,
@@ -25,13 +26,15 @@ case "${1:-}" in
 esac
 if [ "$#" -gt 1 ]; then echo "usage: $0 [--play | --bundle]" >&2; exit 2; fi
 cd "$(dirname "$0")/.."
-# Before any build: the CHANGELOG heading for this versionName, and the tag when RELEASE_TAG is set (it must be
-# v<versionName>). The Last Play upload table is checked only for --bundle. --play is a test build and skips all of it.
+# Before any build: the CHANGELOG heading for this versionName, and the tag (it must be v<versionName>). The GitHub APK
+# requires RELEASE_TAG, so a forgotten version bump cannot build under the old version. The Last Play upload table is
+# checked only for --bundle. --play is a test build and skips all of it.
 if [ "$flavor" = oss ] || [ "$bundle" = 1 ]; then
+  if [ "$bundle" = 0 ]; then : "${RELEASE_TAG:?Set RELEASE_TAG=vX.Y.Z for a release build}"; fi
   check_args=(--release)
   if [ -n "${RELEASE_TAG:-}" ]; then check_args+=(--tag "$RELEASE_TAG"); fi
   if [ "$bundle" = 0 ]; then check_args+=(--no-play-table); fi
-  python3 -I scripts/check_release_version.py "${check_args[@]}" ${RELEASING_DOC:+--doc "$RELEASING_DOC"}
+  python3 -I scripts/check_release_version.py "${check_args[@]}" ${RELEASING_DOC:+--doc "$RELEASING_DOC"} ${RELEASE_CHANGELOG:+--changelog "$RELEASE_CHANGELOG"}
 fi
 # Older setups exported BABBLEFLOW_KEYSTORE* or MURMUR_KEYSTORE*; keep honouring them. # brand-legacy
 : "${BABBLESCRIBE_KEYSTORE:=${BABBLEFLOW_KEYSTORE:-}}" # brand-legacy

@@ -22,7 +22,7 @@ def lines(name):
 class ReleaseDocs(unittest.TestCase):
     def test_every_gh_release_command_names_the_public_repo(self):
         for name in DOCS:
-            for verb in ("gh release create", "gh release download"):
+            for verb in ("gh release create", "gh release download", "gh release edit"):
                 hits = [line for line in lines(name) if verb in line]
                 self.assertTrue(hits, f"{name} has no '{verb}' line")
                 for line in hits:
@@ -31,8 +31,26 @@ class ReleaseDocs(unittest.TestCase):
     def test_releases_are_full_releases(self):
         for name in DOCS:
             for line in lines(name):
+                if "gh release" in line:
+                    self.assertNotIn("--prerelease", line.replace("do not pass `--prerelease`", ""), f"{name}: {line.strip()}")
+
+    def test_the_release_is_created_as_a_draft_pinned_to_the_built_commit(self):
+        for name in DOCS:
+            for line in lines(name):
                 if "gh release create" in line:
-                    self.assertNotIn("--prerelease", line, f"{name}: {line.strip()}")
+                    self.assertIn("--draft", line, f"{name}: {line.strip()}")
+                    self.assertIn("--target <full commit sha>", line, f"{name}: {line.strip()}")
+            self.assertIn("git rev-parse HEAD", (ROOT / name).read_text(), name)
+
+    def test_the_draft_is_checked_before_it_is_published(self):
+        for name in DOCS:
+            text = (ROOT / name).read_text()
+            order = [text.index(marker) for marker in ("gh release create", "gh release download", "sha256sum -c", "apksigner verify")]
+            self.assertEqual(order, sorted(order), f"{name}: create, download, sha256sum, apksigner out of order")
+            check = text.index("on-phone checklist", order[-1])  # the phone check follows the signer check
+            publish = text.index("gh release edit")
+            self.assertLess(check, publish, f"{name}: the phone check must come before the publish step")
+            self.assertIn("--draft=false", text[publish:publish + 200], name)
 
     def test_signer_check_never_accepts_a_prefix(self):
         for name in DOCS:
@@ -61,6 +79,10 @@ class ReleaseDocs(unittest.TestCase):
             self.assertIn("RELEASE_TAG=vX.Y.Z", text)
             self.assertIn("scripts/changelog_section.py", text)
         self.assertIn("scripts/check_apk_signer.py", releasing)
+
+    def test_release_build_needs_a_tag(self):
+        for name in DOCS:
+            self.assertIn("`RELEASE_TAG` is required", (ROOT / name).read_text(), name)
 
     def test_releasing_says_the_owner_checks_developer_verification(self):
         text = (ROOT / "docs/RELEASING.md").read_text()
