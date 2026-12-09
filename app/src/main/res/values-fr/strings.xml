@@ -1886,11 +1886,9 @@
     <string name="l10n_su_p_style">Style</string>
     <string name="l10n_su_p_recommended_paren">\u0020(recommandé)</string>
     <string name="l10n_su_p_style_off">Désactivé</string>
-    <string name="l10n_su_p_style_light">Léger</string>
     <string name="l10n_su_p_style_light_d">tics de langage, ponctuation, majuscules</string>
-    <string name="l10n_su_p_style_polished">Soigné</string>
     <string name="l10n_su_p_style_polished_d">corrige aussi la grammaire et adoucit les phrases</string>
-    <string name="l10n_su_p_phone_light">Sur ce téléphone, %1$s corrige en mode Léger.</string>
+    <string name="l10n_su_p_phone_light">Sur ce téléphone, %1$s utilise la retouche légère.</string>
     <string name="l10n_su_p_polish_phone">Améliorer sur ce téléphone</string>
     <string name="l10n_su_p_writing_tools">Outils d\'écriture</string>
     <string name="l10n_su_p_keep_going">Vous pouvez continuer. Le téléchargement se poursuit en arrière-plan.</string>
@@ -2283,10 +2281,6 @@
     <string name="l10n_fin_c_speed_balanced">Équilibré</string>
     <string name="l10n_fin_c_speed_slow">Lent</string>
     <string name="l10n_fin_c_speed_slowest">Le plus lent</string>
-    <string name="l10n_fin_c_pstyle_fillers">Parasites seulement</string>
-    <string name="l10n_fin_c_pstyle_light">Léger</string>
-    <string name="l10n_fin_c_pstyle_polished">Soigné</string>
-    <string name="l10n_fin_c_pstyle_custom">Personnalisé</string>
     <string name="l10n_fin_c_style_fillers">Supprimer seulement les parasites</string>
     <string name="l10n_fin_c_style_light">Retouche légère</string>
     <string name="l10n_fin_c_style_custom">Personnalisé</string>

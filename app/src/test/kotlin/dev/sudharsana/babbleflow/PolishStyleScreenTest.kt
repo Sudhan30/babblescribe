@@ -224,7 +224,6 @@ class PolishStyleScreenTest {
         compose.onNodeWithTag("rerun-fillers").assertTextEquals("Remove fillers only runs on your phone; the chosen polishing is not used.")
         compose.onNodeWithText("Remove fillers only · on this phone").assertExists()
         compose.onNodeWithTag("rerun-polish").assertHasNoClickAction()
-        compose.onNodeWithText("Use current setup").performClick()
         compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction()).performClick()
         assertEquals(PolishChoice.AsNow, ran!!.polish)
     }

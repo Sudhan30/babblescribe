@@ -1883,11 +1883,9 @@
     <string name="l10n_su_p_style">Estilo</string>
     <string name="l10n_su_p_recommended_paren">\u0020(recomendado)</string>
     <string name="l10n_su_p_style_off">Desactivado</string>
-    <string name="l10n_su_p_style_light">Ligero</string>
     <string name="l10n_su_p_style_light_d">muletillas, puntuación, mayúsculas</string>
-    <string name="l10n_su_p_style_polished">Pulido</string>
     <string name="l10n_su_p_style_polished_d">también corrige la gramática y suaviza las frases</string>
-    <string name="l10n_su_p_phone_light">En este teléfono, %1$s pule como Ligero.</string>
+    <string name="l10n_su_p_phone_light">En este teléfono, %1$s usa Pulido ligero.</string>
     <string name="l10n_su_p_polish_phone">Pulir en este teléfono</string>
     <string name="l10n_su_p_writing_tools">Herramientas de escritura</string>
     <string name="l10n_su_p_keep_going">Puedes seguir. La descarga continúa en segundo plano.</string>
@@ -2280,10 +2278,6 @@
     <string name="l10n_fin_c_speed_balanced">Equilibrado</string>
     <string name="l10n_fin_c_speed_slow">Lento</string>
     <string name="l10n_fin_c_speed_slowest">Más lento</string>
-    <string name="l10n_fin_c_pstyle_fillers">Solo muletillas</string>
-    <string name="l10n_fin_c_pstyle_light">Ligero</string>
-    <string name="l10n_fin_c_pstyle_polished">Pulido</string>
-    <string name="l10n_fin_c_pstyle_custom">Personalizado</string>
     <string name="l10n_fin_c_style_fillers">Quitar solo las muletillas</string>
     <string name="l10n_fin_c_style_light">Pulido ligero</string>
     <string name="l10n_fin_c_style_custom">Personalizado</string>
