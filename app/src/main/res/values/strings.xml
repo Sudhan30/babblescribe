@@ -1565,9 +1565,13 @@
     <string name="studio_see_versions">See versions</string>
     <string name="studio_nothing_to_transcribe">Nothing to transcribe: no speech was heard, so nothing was sent.</string>
     <string name="tdy_choose_polish_model">Choose a polishing model or turn polishing off</string>
-    <string name="tdy_polish_setup_needed">Polishing setup needed · original words kept</string>
-    <string name="tdy_polish_settings_changed">Polishing settings changed or unavailable · original words kept</string>
-    <string name="tdy_sample_polish_failed">Could not polish the sample · original words kept</string>
+    <string name="tdy_polish_setup_needed">Polishing is not set up yet. Choose a polishing step in Settings. Your words are kept as you said them.</string>
+    <string name="tdy_sample_polish_failed">Could not polish the sample. Your words are kept as you said them.</string>
+    <string name="tdy_polish_changed_too_much">Polishing changed too much, so it was not used. Your words are kept as you said them.</string>
+    <string name="tdy_polish_custom_trouble">Your custom style could not be used. Try another style or step. Your words are kept as you said them.</string>
+    <string name="tdy_polish_phone_trouble">This phone could not polish just now. It may be busy, hot, low on battery or memory, or in battery saver. Your words are kept as you said them.</string>
+    <string name="tdy_polish_phone_needs_model">Download the polishing model to polish on this phone. Your words are kept as you said them.</string>
+    <string name="tdy_polish_server_trouble">My GPU server is busy or did not answer. Try again in a moment. Your words are kept as you said them.</string>
     <string name="tdy_long_custom">Long note · your style ran on each part separately</string>
     <string name="tdy_partial_polished">%1$d of %2$d polished · %3$d kept as spoken</string>
     <string name="tdy_partial_polished_split">%1$d of %2$d polished · %3$d kept as spoken · your style ran on each part separately</string>

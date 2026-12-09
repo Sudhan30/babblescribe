@@ -1560,9 +1560,13 @@
     <string name="studio_see_versions">Ver versões</string>
     <string name="studio_nothing_to_transcribe">Nada para transcrever: nenhuma fala foi ouvida, então nada foi enviado.</string>
     <string name="tdy_choose_polish_model">Escolha um modelo de refinamento ou desative o refinamento</string>
-    <string name="tdy_polish_setup_needed">Configuração do refinamento necessária · palavras originais mantidas</string>
-    <string name="tdy_polish_settings_changed">As configurações de refinamento mudaram ou estão indisponíveis · palavras originais mantidas</string>
-    <string name="tdy_sample_polish_failed">Não foi possível refinar a amostra · palavras originais mantidas</string>
+    <string name="tdy_polish_setup_needed">O refinamento ainda não está configurado. Escolha uma etapa de refinamento em Configurações. Suas palavras foram mantidas como você as disse.</string>
+    <string name="tdy_sample_polish_failed">Não foi possível refinar o exemplo. Suas palavras foram mantidas como você as disse.</string>
+    <string name="tdy_polish_changed_too_much">O refinamento mudou demais o texto, por isso não foi usado. Suas palavras foram mantidas como você as disse.</string>
+    <string name="tdy_polish_custom_trouble">Não foi possível usar seu estilo personalizado. Tente outro estilo ou outra etapa. Suas palavras foram mantidas como você as disse.</string>
+    <string name="tdy_polish_phone_trouble">Este celular não conseguiu refinar agora. Ele pode estar ocupado, quente, com pouca bateria ou memória, ou no modo de economia. Suas palavras foram mantidas como você as disse.</string>
+    <string name="tdy_polish_phone_needs_model">Baixe o modelo de refinamento para refinar neste celular. Suas palavras foram mantidas como você as disse.</string>
+    <string name="tdy_polish_server_trouble">Meu servidor GPU está ocupado ou não respondeu. Tente de novo em instantes. Suas palavras foram mantidas como você as disse.</string>
     <string name="tdy_long_custom">Nota longa · seu estilo foi aplicado a cada parte separadamente</string>
     <string name="tdy_partial_polished">%1$d de %2$d refinadas · %3$d mantidas como faladas</string>
     <string name="tdy_partial_polished_split">%1$d de %2$d refinadas · %3$d mantidas como faladas · seu estilo foi aplicado a cada parte separadamente</string>

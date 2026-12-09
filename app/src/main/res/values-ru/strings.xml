@@ -1560,9 +1560,13 @@
     <string name="studio_see_versions">Посмотреть версии</string>
     <string name="studio_nothing_to_transcribe">Расшифровывать нечего: речь не обнаружена, поэтому ничего не отправлено.</string>
     <string name="tdy_choose_polish_model">Выберите модель для улучшения текста или выключите улучшение</string>
-    <string name="tdy_polish_setup_needed">Нужно настроить улучшение текста · исходные слова сохранены</string>
-    <string name="tdy_polish_settings_changed">Настройки улучшения текста изменились или недоступны · исходные слова сохранены</string>
-    <string name="tdy_sample_polish_failed">Не удалось улучшить образец · исходные слова сохранены</string>
+    <string name="tdy_polish_setup_needed">Улучшение текста ещё не настроено. Выберите шаг улучшения текста в настройках. Ваши слова сохранены так, как вы их сказали.</string>
+    <string name="tdy_sample_polish_failed">Не удалось улучшить пример. Ваши слова сохранены так, как вы их сказали.</string>
+    <string name="tdy_polish_changed_too_much">Улучшение слишком сильно изменило текст, поэтому его не использовали. Ваши слова сохранены так, как вы их сказали.</string>
+    <string name="tdy_polish_custom_trouble">Не удалось использовать ваш собственный стиль. Попробуйте другой стиль или другой шаг. Ваши слова сохранены так, как вы их сказали.</string>
+    <string name="tdy_polish_phone_trouble">Этот телефон сейчас не смог улучшить текст. Возможно, он занят, перегрет, у него мало заряда или памяти, либо включена экономия заряда. Ваши слова сохранены так, как вы их сказали.</string>
+    <string name="tdy_polish_phone_needs_model">Скачайте модель улучшения текста, чтобы улучшать текст на этом телефоне. Ваши слова сохранены так, как вы их сказали.</string>
+    <string name="tdy_polish_server_trouble">Мой сервер GPU занят или не ответил. Повторите попытку чуть позже. Ваши слова сохранены так, как вы их сказали.</string>
     <string name="tdy_long_custom">Длинная заметка · ваш стиль применён к каждой части отдельно</string>
     <string name="tdy_partial_polished">Улучшено %1$d из %2$d · %3$d оставлено как сказано</string>
     <string name="tdy_partial_polished_split">Улучшено %1$d из %2$d · %3$d оставлено как сказано · ваш стиль применён к каждой части отдельно</string>

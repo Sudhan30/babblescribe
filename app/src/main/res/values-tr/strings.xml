@@ -1560,9 +1560,13 @@
     <string name="studio_see_versions">Sürümleri gör</string>
     <string name="studio_nothing_to_transcribe">Yazıya dökülecek bir şey yok: konuşma duyulmadı, bu yüzden hiçbir şey gönderilmedi.</string>
     <string name="tdy_choose_polish_model">Bir düzenleme modeli seçin veya düzenlemeyi kapatın</string>
-    <string name="tdy_polish_setup_needed">Düzenleme kurulumu gerekiyor · özgün sözcükler korundu</string>
-    <string name="tdy_polish_settings_changed">Düzenleme ayarları değişti veya kullanılamıyor · özgün sözcükler korundu</string>
-    <string name="tdy_sample_polish_failed">Örnek düzenlenemedi · özgün sözcükler korundu</string>
+    <string name="tdy_polish_setup_needed">Metni düzenleme henüz kurulmadı. Ayarlar\'dan bir düzenleme adımı seçin. Sözleriniz söylediğiniz gibi korundu.</string>
+    <string name="tdy_sample_polish_failed">Örnek düzenlenemedi. Sözleriniz söylediğiniz gibi korundu.</string>
+    <string name="tdy_polish_changed_too_much">Düzenleme metni çok fazla değiştirdi, bu yüzden kullanılmadı. Sözleriniz söylediğiniz gibi korundu.</string>
+    <string name="tdy_polish_custom_trouble">Özel stiliniz kullanılamadı. Başka bir stil veya adım deneyin. Sözleriniz söylediğiniz gibi korundu.</string>
+    <string name="tdy_polish_phone_trouble">Bu telefon şu anda metni düzenleyemedi. Meşgul, sıcak, pili veya belleği az olabilir ya da pil tasarrufu açık olabilir. Sözleriniz söylediğiniz gibi korundu.</string>
+    <string name="tdy_polish_phone_needs_model">Bu telefonda düzenlemek için düzenleme modelini indirin. Sözleriniz söylediğiniz gibi korundu.</string>
+    <string name="tdy_polish_server_trouble">GPU sunucum meşgul veya yanıt vermedi. Biraz sonra tekrar deneyin. Sözleriniz söylediğiniz gibi korundu.</string>
     <string name="tdy_long_custom">Uzun not · stiliniz her bölüme ayrı ayrı uygulandı</string>
     <string name="tdy_partial_polished">%2$d bölümden %1$d tanesi düzenlendi · %3$d tanesi söylendiği gibi bırakıldı</string>
     <string name="tdy_partial_polished_split">%2$d bölümden %1$d tanesi düzenlendi · %3$d tanesi söylendiği gibi bırakıldı · stiliniz her bölüme ayrı ayrı uygulandı</string>

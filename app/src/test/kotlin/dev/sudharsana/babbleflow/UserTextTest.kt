@@ -50,7 +50,7 @@ class UserTextTest {
             StudioController.PRIVATE_RECOVER_MESSAGE, StudioController.RERUN_KEEP_MESSAGE, StudioController.RERUN_SAVED_MESSAGE,
             StudioController.RERUN_SAME_MESSAGE, StudioController.RERUN_SWITCHED_MESSAGE, UserText.POLISH_CHOICE_NEEDED, MODEL_LIST_HINT,
             "Could not load models", "Choose a model", "Enter a language code", AndroidDictationCleaner.LONG_CUSTOM_NOTICE,
-            "Polishing setup needed · original words kept", "3 of 5 polished · 2 kept as spoken",
+            "3 of 5 polished · 2 kept as spoken",
             "3 of 5 polished · 2 kept as spoken · your style ran on each part separately",
             StudioController.NOTHING_TO_TRANSCRIBE, StudioController.NOTHING_TO_TRANSCRIBE + " " + c.getString(R.string.studio_nothing_kept),
         ).forEach { assertEquals(it, userText(c, it)) }
@@ -59,7 +59,7 @@ class UserTextTest {
     @Test @Config(qualifiers = "es") fun `in Spanish those messages change and the counts survive`() {
         listOf(
             StudioController.RERUN_SAVED_MESSAGE, UserText.POLISH_CHOICE_NEEDED, MODEL_LIST_HINT, "Choose a model", StudioController.PRIVATE_RECOVER_MESSAGE,
-            AndroidDictationCleaner.LONG_CUSTOM_NOTICE, "Polishing setup needed · original words kept",
+            AndroidDictationCleaner.LONG_CUSTOM_NOTICE, PolishNotices.SETUP_NEEDED,
         ).forEach { assertNotEquals(it, userText(c, it)) }
         val partial = userText(c, "3 of 5 polished · 2 kept as spoken")
         assertTrue(partial, partial.contains("3") && partial.contains("5") && partial.contains("2") && !partial.contains("polished"))

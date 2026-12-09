@@ -105,14 +105,14 @@ object CleanupRouting {
         // Remove fillers only needs no step: a missing, held or hosted step does not matter because nothing is sent.
         if(style.id==PolishStyles.FILLERS)return DictationCleanupRoute(style=style,onPhone=true)
         val enabled=flow.steps.filter {it.enabled}
-        val step=enabled.firstOrNull() ?: error("Choose a polishing model in Connections")
+        val step=enabled.firstOrNull() ?: error(PolishNotices.CHOOSE_MODEL)
         if(!chain) {
             check(!step.held) {PolishFlows.HELD}
             return captureStep(c,step.target,step.model).copy(style=style)
         }
         // The This phone step sends nothing anywhere, so it needs no consent time (the stamp the connections carry).
         val usable=enabled.filter {!it.held && (it.addedAt>0 || it.isPhone)}
-        check(usable.isNotEmpty()) {if(enabled.any {it.held})PolishFlows.HELD else "Choose a polishing model in Connections"}
+        check(usable.isNotEmpty()) {if(enabled.any {it.held})PolishFlows.HELD else PolishNotices.CHOOSE_MODEL}
         var first:Exception?=null
         val routes=usable.mapNotNull {u->try {captureStep(c,u.target,u.model).copy(style=style)} catch(e:Exception) {if(first==null)first=e;null}}
         if(routes.isEmpty())throw first!!
@@ -129,7 +129,7 @@ object CleanupRouting {
             // Cleanup only needs the address and token. The speech model belongs to a speech step, so editing it must not change this route.
             return DictationCleanupRoute(paired=server.copy(model=PAIRED_DEFAULT_MODEL,language="auto"),key=key)
         }
-        val connection=Connections.all(c).firstOrNull {it.id==target && it.supports(Task.POLISH)} ?: error("Choose a polishing model in Connections")
+        val connection=Connections.all(c).firstOrNull {it.id==target && it.supports(Task.POLISH)} ?: error(PolishNotices.CHOOSE_MODEL)
         val profile=connection.asProfile(Task.POLISH,model)
         val key=SecureKeyStorage.profileApiKey(c,connection.id);profile.validate(key)
         return DictationCleanupRoute(profile=profile,key=key)
@@ -470,7 +470,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
             if(ok==0) {
                 store?.let {it.modify(id) {it.copy(cleanupOutcome="raw_fallback")}}
                 // Several steps failed: name the one the message is about, as the speech flow does. A one step flow keeps today's words.
-                val said=(if(namedFailure!=null)notice(firstKinds,firstReasons,style) else notice(kinds,reasons,style)).let {n->namedFailure?.let {name->"$name: $n"} ?: n}
+                val said=(if(namedFailure!=null)notice(firstKinds,firstReasons,style) else notice(kinds,reasons,style)).let {n->namedFailure?.let {name->PolishNotices.named(name,n)} ?: n}
                 return DictationCleanupResult(document.preview(true),"raw_fallback",said,elapsedMs=elapsed(),totalSections=total,failures=failures,editStyleHint=hint,steps=trace)
             }
             store?.let {it.modify(id) {it.copy(cleanupRevision=filed,cleanupParts=total,cleanupOutcome="partial",cleanupModel=model)}}
@@ -479,7 +479,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         } catch(cancelled:CancellationException) {throw cancelled}
         catch(_:Exception) {
             store?.let {it.modify(id) {it.copy(cleanupOutcome="raw_fallback")}}
-            return DictationCleanupResult(document.preview(true),"raw_fallback","Polishing settings changed or unavailable · original words kept",elapsedMs=elapsed())
+            return DictationCleanupResult(document.preview(true),"raw_fallback",PolishNotices.SETTINGS_CHANGED,elapsedMs=elapsed())
         }
     }
     /** How a step is named in a note's trace and in a notice: its connection, "GPU server" or "This phone". */
@@ -535,35 +535,35 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
     private fun phoneNotice(reasons:Map<String,Int>):String? {
         val key=reasons.filterKeys {it.startsWith("phone:")}.maxByOrNull {it.value}?.key ?: return null
         return when(key.removePrefix("phone:")) {
-            "needs_model"->"Download the polishing model to polish on this phone · original words kept"
-            "timeout"->"Polishing on this phone took too long · original words kept"
-            "busy"->"The phone model is busy · original words kept"
-            "unavailable"->"Polishing on this phone is unavailable right now · original words kept"
-            "custom_unsupported"->"A custom style cannot run on this phone model · original words kept"
-            else->LocalPolishPlan.Skip.values().firstOrNull {it.name==key.removePrefix("phone:")}?.let {it.note+" · original words kept"}
+            "needs_model"->PolishNotices.PHONE_NEEDS_MODEL
+            "timeout"->PolishNotices.PHONE_TIMEOUT
+            "busy"->PolishNotices.PHONE_BUSY
+            "unavailable"->PolishNotices.PHONE_UNAVAILABLE
+            "custom_unsupported"->PolishNotices.PHONE_CUSTOM_UNSUPPORTED
+            else->LocalPolishPlan.Skip.values().firstOrNull {it.name==key.removePrefix("phone:")}?.let {PolishNotices.skipped(it)}
         }
     }
-    private fun notice(kinds:Map<String,Int>,reasons:Map<String,Int>,style:PolishStyle):String {
+    internal fun notice(kinds:Map<String,Int>,reasons:Map<String,Int>,style:PolishStyle):String {
         phoneNotice(reasons)?.let {return it}
         val kind=listOf("unconfigured",CUSTOM_UNSUPPORTED,"timeout","busy","unavailable","rejected").maxByOrNull {kinds[it] ?: 0}
         if(kind=="rejected" && style.id==PolishStyles.CUSTOM) {
             return when(reasons.maxByOrNull {it.value}?.key) {
-                "empty"->"Your custom style gave back nothing · original words kept"
-                "too_long"->"Your custom style made it much longer · original words kept"
-                "assistant"->"Your custom style answered like a chat reply · original words kept"
-                "script"->"Your custom style changed the script of your words · original words kept"
-                "overflow"->"Your custom style and note were too long for one request · original words kept"
-                "prompt"->"Your server did not accept your custom style · original words kept"
-                else->"Your custom style could not be applied · original words kept"
+                "empty"->PolishNotices.CUSTOM_EMPTY
+                "too_long"->PolishNotices.CUSTOM_TOO_LONG
+                "assistant"->PolishNotices.CUSTOM_ASSISTANT
+                "script"->PolishNotices.CUSTOM_SCRIPT
+                "overflow"->PolishNotices.CUSTOM_OVERFLOW
+                "prompt"->PolishNotices.CUSTOM_PROMPT
+                else->PolishNotices.CUSTOM_OTHER
             }
         }
         return when(kind) {
-            "unconfigured"->"Polishing isn't set up on your BabbleScribe server · original words kept"
-            CUSTOM_UNSUPPORTED->"Your server cannot follow a custom style yet · original words kept"
-            "timeout"->"Polishing timed out · original words kept"
-            "busy"->"Server busy · original words kept"
-            "rejected"->if(style.id==PolishStyles.FILLERS)"Remove fillers only could not run · original words kept" else "Polishing changed too much, so your original words were kept"
-            else->"BabbleScribe server unavailable · original words kept"
+            "unconfigured"->PolishNotices.UNCONFIGURED
+            CUSTOM_UNSUPPORTED->PolishNotices.CUSTOM_UNSUPPORTED
+            "timeout"->PolishNotices.TIMEOUT
+            "busy"->PolishNotices.BUSY
+            "rejected"->if(style.id==PolishStyles.FILLERS)PolishNotices.FILLERS_FAILED else PolishNotices.CHANGED_TOO_MUCH
+            else->PolishNotices.UNAVAILABLE
         }
     }
     private fun classify(e:Throwable):String = when(e) {
@@ -758,7 +758,7 @@ object PolishSample {
                 val verdict=if(ran!=null && ran!=style.id)"$ACCEPTED · ${ranBy(route)} ran ${PolishStyles.displayName(ran)} instead" else ACCEPTED
                 SampleResult(text,result.text,if(result.text.isBlank())NOTHING_LEFT else verdict,true)
             }
-            else->SampleResult(text,null,result.warning ?: "Could not polish the sample · original words kept",false)
+            else->SampleResult(text,null,result.warning ?: PolishNotices.SAMPLE_FAILED,false)
         }
     }
 }

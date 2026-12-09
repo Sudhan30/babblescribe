@@ -71,13 +71,35 @@ internal object UserText {
         StudioController.RERUN_SAVED_MESSAGE to R.string.studio_rerun_saved,
         StudioController.RERUN_SAME_MESSAGE to R.string.studio_rerun_same,
         StudioController.RERUN_SWITCHED_MESSAGE to R.string.studio_rerun_switched,
-        "Polishing setup needed · original words kept" to R.string.tdy_polish_setup_needed,
-        "Polishing settings changed or unavailable · original words kept" to R.string.tdy_polish_settings_changed,
-        "Could not polish the sample · original words kept" to R.string.tdy_sample_polish_failed,
+        PolishNotices.CHOOSE_MODEL to R.string.tdy_choose_polish_model,
+        PolishNotices.SAMPLE_FAILED to R.string.tdy_sample_polish_failed,
         AndroidDictationCleaner.LONG_CUSTOM_NOTICE to R.string.tdy_long_custom,
         CleanupRouting.CLOUD_OFF_NOTICE to R.string.tdy_cloud_off_notice,
         CleanupRouting.PHONE_ONLY_NOTICE to R.string.tdy_polish_paused_notice,
-    )
+    ) + polishNotices()
+
+    /**
+     * The polishing failure keys (see [PolishNotices]) and the message each one reads as. Several keys share one message: the key says what the
+     * code found, the message says what to do. Every message ends "Your words are kept as you said them."
+     */
+    private fun polishNotices(): Map<String, Int> {
+        val setup = R.string.tdy_polish_setup_needed
+        val server = R.string.tdy_polish_server_trouble
+        val phone = R.string.tdy_polish_phone_trouble
+        val custom = R.string.tdy_polish_custom_trouble
+        val tooMuch = R.string.tdy_polish_changed_too_much
+        return mapOf(
+            PolishNotices.SETUP_NEEDED to setup, PolishNotices.SETTINGS_CHANGED to setup, PolishNotices.UNCONFIGURED to setup,
+            PolishNotices.TIMEOUT to server, PolishNotices.BUSY to server, PolishNotices.UNAVAILABLE to server,
+            PolishNotices.PHONE_NEEDS_MODEL to R.string.tdy_polish_phone_needs_model,
+            PolishNotices.PHONE_TIMEOUT to phone, PolishNotices.PHONE_BUSY to phone, PolishNotices.PHONE_UNAVAILABLE to phone,
+            PolishNotices.PHONE_CUSTOM_UNSUPPORTED to custom, PolishNotices.CUSTOM_UNSUPPORTED to custom,
+            PolishNotices.CUSTOM_EMPTY to custom, PolishNotices.CUSTOM_TOO_LONG to custom, PolishNotices.CUSTOM_ASSISTANT to custom,
+            PolishNotices.CUSTOM_SCRIPT to custom, PolishNotices.CUSTOM_OVERFLOW to custom, PolishNotices.CUSTOM_PROMPT to custom,
+            PolishNotices.CUSTOM_OTHER to custom,
+            PolishNotices.CHANGED_TOO_MUCH to tooMuch, PolishNotices.FILLERS_FAILED to tooMuch,
+        ) + LocalPolishPlan.Skip.values().associate { PolishNotices.skipped(it) to phone }
+    }
     internal const val POLISH_CHOICE_NEEDED = "Choose a polishing model or turn polishing off"
     internal const val UNSAVED_DRAFT = "Save your changes first, then create the draft again."
     internal const val CLOUD_OFF_PRIVATE = "Cloud writing is off while a Private session is on. Finish or discard the private take or turn the switch off on the Recorder, or choose a writing connection on your own network."
@@ -93,16 +115,41 @@ internal object UserText {
         Shape(Regex("""^Where this goes changed\. (.*) Tap again to continue\.$""")) { c, m -> c.getString(R.string.tdy_destination_changed, show(c, m.groupValues[1])) },
         Shape(Regex("""^Accepted · this phone ran (.*) instead$""")) { c, m -> c.getString(R.string.tdy_accepted_phone, m.groupValues[1]) },
         Shape(Regex("""^Accepted · your paired server ran (.*) instead$""")) { c, m -> c.getString(R.string.tdy_accepted_server, m.groupValues[1]) },
+        Shape(Regex("""^Nothing changed · (.*)$""")) { c, m -> c.getString(R.string.tdy_nothing_changed) + " · " + show(c, m.groupValues[1]) },
         Shape(Regex("""^Stopped early · (.*)$""")) { c, m -> c.getString(R.string.tdy_stopped_early, show(c, m.groupValues[1])) },
         Shape(Regex("""^(\d+) of (\d+) polished · (\d+) kept as spoken$""")) { c, m -> c.getString(R.string.tdy_partial_polished, m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()) },
         Shape(Regex("""^(\d+) of (\d+) polished · (\d+) kept as spoken · your style ran on each part separately$""")) { c, m -> c.getString(R.string.tdy_partial_polished_split, m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()) },
         Shape(Regex("""^(\d+) of (\d+) parts tidied · the rest kept as it was$""")) { c, m -> c.getString(R.string.tdy_parts_tidied, m.groupValues[1].toInt(), m.groupValues[2].toInt()) },
     )
 
+    /**
+     * "Name: notice", which a run writes when several steps failed and the notice is about the first. The name is a connection's own name, or the
+     * stored trace name of the phone or the paired server, which read in the phone's language. Null when the text is not that shape.
+     */
+    private fun named(c: Context, text: String): String? {
+        var at = text.indexOf(": ")
+        while (at > 0) {
+            val notice = text.substring(at + 2)
+            if (notice in polishKeys) {
+                val name = text.substring(0, at)
+                val shown = when (name) {
+                    "This phone" -> c.getString(R.string.phone_this_phone)
+                    "GPU server" -> c.getString(R.string.routes_title_server)
+                    else -> name
+                }
+                return PolishNotices.named(shown, c.getString(exact.getValue(notice)))
+            }
+            at = text.indexOf(": ", at + 1)
+        }
+        return null
+    }
+    private val polishKeys: Set<String> by lazy { polishNotices().keys }
+
     fun show(c: Context, text: String): String {
         exact[text]?.let { return c.getString(it) }
         // The same sentence, followed by the localised note that the audio was kept.
         if (text.startsWith(StudioController.NOTHING_TO_TRANSCRIBE)) return c.getString(R.string.studio_nothing_to_transcribe) + text.removePrefix(StudioController.NOTHING_TO_TRANSCRIBE)
+        named(c, text)?.let { return it }
         for (shape in shapes) shape.regex.matchEntire(text)?.let { return shape.build(c, it) }
         return RecordingMessages.show(c, text)
     }
