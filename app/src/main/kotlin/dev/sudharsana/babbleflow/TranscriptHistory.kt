@@ -369,7 +369,12 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
     private val version=MutableStateFlow(0L)
     private val clearListeners=java.util.concurrent.CopyOnWriteArraySet<()->Unit>()
     val changes:StateFlow<Long> get()=version
-    fun policy(privateSession:Boolean=false)=synchronized(lock) {HistoryPolicy(!privateSession && prefs.getBoolean("save_history",true),prefs.getLong("history_epoch",0))}
+    /**
+     * What a take or a job must check before it saves. Reads two preferences and takes no repository lock, so the start of a take never waits behind a slow write,
+     * reload or sweep. A policy is only a claim: [save], [saveProgress] and [keepBeforeRerun] check the setting and the epoch again under the lock, and [clear] commits
+     * the new epoch before it deletes anything, so a policy read before a clear or before history was turned off is refused.
+     */
+    fun policy(privateSession:Boolean=false)=HistoryPolicy(!privateSession && prefs.getBoolean("save_history",true),prefs.getLong("history_epoch",0))
     /**
      * Saves [entry]. A note that is already saved keeps its title, title source and pin, and when its text changes the previous text
      * is kept as a version first ([kind] says how the new text came to be). Throws [VersionKeepException] when that could not be done;

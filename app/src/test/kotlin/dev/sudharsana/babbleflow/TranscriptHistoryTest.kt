@@ -19,6 +19,7 @@ import javax.crypto.KeyGenerator
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[35])
 class TranscriptHistoryTest {
+    private val ProgressSaveRefused=TranscriptRepository.ProgressSave.REFUSED
     private val app get()=RuntimeEnvironment.getApplication()
     private val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
     @Before fun reset() {app.appPrefs().edit().clear().commit()}
@@ -102,6 +103,65 @@ class TranscriptHistoryTest {
         val beforeClear=repo.policy();repo.clear()
         assertFalse(repo.save(entry,beforeClear));assertTrue(repo.entries().isEmpty())
         assertTrue(repo.save(entry,repo.policy()));assertEquals(1,repo.entries().size)
+    }
+    /** A cipher that, once armed, parks every decrypt on a latch. A repository read of one note then holds the repository lock for as long as the test wants. */
+    private class ParkingCipher(private val inner:HistoryCipher):HistoryCipher {
+        @Volatile var armed=false
+        val inside=java.util.concurrent.CountDownLatch(1)
+        val release=java.util.concurrent.CountDownLatch(1)
+        override fun encrypt(bytes:ByteArray,aad:ByteArray)=inner.encrypt(bytes,aad)
+        override fun decrypt(bytes:ByteArray,aad:ByteArray):ByteArray {
+            if(armed) {inside.countDown();check(release.await(30,java.util.concurrent.TimeUnit.SECONDS)) {"the test never released the lock holder"}}
+            return inner.decrypt(bytes,aad)
+        }
+    }
+    private fun parkingRepo():Pair<TranscriptRepository,ParkingCipher> {
+        val cipher=ParkingCipher(AesHistoryCipher {key})
+        return TranscriptRepository(app,TranscriptStore(db(),cipher)) to cipher
+    }
+    /** Starts a read of [id] that holds the repository lock until [ParkingCipher.release]. Returns once the lock is held. */
+    private fun holdLock(repo:TranscriptRepository,cipher:ParkingCipher,id:String):Thread {
+        cipher.armed=true
+        val holder=Thread {runBlocking {repo.entry(id)}}.apply {isDaemon=true;start()}
+        assertTrue("the slow read never started",cipher.inside.await(30,java.util.concurrent.TimeUnit.SECONDS))
+        return holder
+    }
+    @Test fun `reading the history policy returns while another thread holds the repository lock in a slow operation`() {
+        val (repo,cipher)=parkingRepo();val note=TranscriptEntry(text="slow to read")
+        assertTrue(runBlocking {repo.save(note,repo.policy())})
+        val holder=holdLock(repo,cipher,note.id)
+        try {
+            val read=java.util.concurrent.CompletableFuture.supplyAsync {repo.policy()}
+            val policy=try {read.get(5,java.util.concurrent.TimeUnit.SECONDS)} catch(e:java.util.concurrent.TimeoutException) {null}
+            assertNotNull("policy() waited behind the repository lock",policy)
+            assertTrue(policy!!.enabled);assertEquals(0L,policy.epoch)
+            assertFalse(repo.policy(privateSession=true).enabled)
+            assertTrue("the slow operation must still be running",holder.isAlive)
+        } finally {cipher.release.countDown();holder.join(30_000)}
+    }
+    @Test fun `a policy read while the lock is held is still refused after Clear history`()=runBlocking {
+        val (repo,cipher)=parkingRepo();val first=TranscriptEntry(text="already saved");val late=TranscriptEntry(text="a late save")
+        assertTrue(repo.save(first,repo.policy()))
+        val holder=holdLock(repo,cipher,first.id)
+        val before=try {repo.policy()} finally {cipher.release.countDown();holder.join(30_000)}
+        cipher.armed=false
+        repo.clear()
+        assertTrue(repo.policy().epoch>before.epoch)
+        assertFalse(repo.save(late,before));assertTrue(repo.entries().isEmpty())
+        assertEquals(ProgressSaveRefused,repo.saveProgress(late,before,null))
+        assertTrue(repo.entries().isEmpty())
+        assertTrue(repo.save(late,repo.policy()))
+    }
+    @Test fun `a policy read while history was on is refused after history is turned off`()=runBlocking {
+        val repo=repo();val entry=TranscriptEntry(text="Some words")
+        val on=repo.policy();assertTrue(on.enabled)
+        app.appPrefs().edit().putBoolean("save_history",false).commit()
+        assertFalse(repo.save(entry,on));assertEquals(ProgressSaveRefused,repo.saveProgress(entry,on,null))
+        assertTrue(repo.entries().isEmpty())
+        app.appPrefs().edit().putBoolean("save_history",true).commit()
+        assertTrue(repo.save(entry,repo.policy()))
+        app.appPrefs().edit().putBoolean("save_history",false).commit()
+        assertFalse(repo.save(entry.copy(text="Other words"),on));assertEquals("Some words",repo.entries().single().text)
     }
     @Test fun `cancelled saves cannot leave retained rows and repeated session IDs do not duplicate notes`()=runBlocking {
         val repo=repo();val entry=TranscriptEntry(text="Captured words")
