@@ -208,8 +208,8 @@ internal class AuditApp(
      * Opens every screen and pop-up in turn and calls [onSurface] with the surface name (stable, used in allow lists) and a file name (unique, used for
      * pictures). The surface is settled and, for a pop-up, known to be a window over its screen.
      */
-    fun walk(onSurface: (surface: String, file: String) -> Unit) {
-        fun here(surface: String, file: String) { ScreenCapture.settle(compose); assertEveryWindowHasTheScale(surface); onSurface(surface, file) }
+    fun walk(onSurface: (surface: String, file: String, rootTag: String?) -> Unit) {
+        fun here(surface: String, file: String) { ScreenCapture.settle(compose); assertEveryWindowHasTheScale(surface); onSurface(surface, file, null) }
         visits().forEach { visit ->
             val target = visit.name
             open(visit)
@@ -258,7 +258,7 @@ internal class AuditApp(
                 ScreenCapture.settle(compose)
                 assertEveryWindowHasTheScale(surface)
                 assertTrue("$surface did not open a window over $target", ScreenCapture.windows(c.window.decorView).size > 1)
-                onSurface(surface, surface)
+                onSurface(surface, surface, POPUP_ROOTS[surface])
             }
             steps(visit).forEach { (surface, openIt) ->
                 open(visit)
@@ -270,6 +270,8 @@ internal class AuditApp(
     }
 
     companion object {
+        /** Pop-ups that are audited alone: the test tag of the pop-up's own root. The screen behind is audited under its own surface name. */
+        private val POPUP_ROOTS = mapOf("licences-third-party-notice" to "legal-text-dialog")
         private const val AUDIO_ONLY = "audio-only-note"
         private const val FIRST_RUN = "first-run"
 

@@ -45,6 +45,7 @@ internal fun readLegalChunks(c: Context, path: String): List<String> =
     val chunks by produceState<List<String>?>(null, doc.asset) { value = withContext(Dispatchers.IO) { readLegalChunks(c, doc.asset) } }
     FullScreenDialog(onClose) {
         Scaffold(
+            modifier = Modifier.testTag("legal-text-dialog"),
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = { AppTopBar(doc.title(c), onBack = onClose, backDescription = c.getString(R.string.sheet_back), titleMaxLines = 4) },
