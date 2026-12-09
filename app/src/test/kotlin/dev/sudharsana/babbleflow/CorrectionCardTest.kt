@@ -173,8 +173,10 @@ class CorrectionCardTest {
         val enabled = compose.onAllNodes(hasText("Save changes") and isEnabled()).fetchSemanticsNodes().size
         val savedLine = compose.onAllNodesWithText("Saved on this phone").fetchSemanticsNodes().size
         val cards = compose.onAllNodesWithTag("correction-card").fetchSemanticsNodes().size
-        return "field text=$field, Save nodes=$saves, Save enabled nodes=$enabled, saved line nodes=$savedLine, correction card nodes=$cards"
+        return "field text=$field, Save nodes=$saves, Save enabled nodes=$enabled, saved line nodes=$savedLine, correction card nodes=$cards; now: ${compose.titleState()}, Save top=${compose.saveTop()}; the Save tap: ${lastSaveTap ?: "not made yet"}"
     }
+    /** What the page held right before and after the last Save tap ([tapSaveOnNotePage]); in the message of a wait that gave up after it. */
+    private var lastSaveTap: String? = null
     /** [waitUntilIdling] that names the step it was waiting for and the field and Save state when it gives up. */
     private fun waitStep(step: String, condition: () -> Boolean) {
         try { compose.waitUntilIdling(condition = condition) }
@@ -196,7 +198,7 @@ class CorrectionCardTest {
         compose.onNodeWithTag("transcript-text").performTextReplacement(fixed)
         waitStep("the field to hold the new text") { input("transcript-text") == fixed }
         waitStep("Save changes to be enabled") { compose.onAllNodes(hasText("Save changes") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.tapSaveOnNotePage()
+        lastSaveTap = compose.tapSaveOnNotePage()
         if (waitForSavedLine) waitStep("the saved line (Saved on this phone) after the Save tap") { compose.onAllNodesWithText("Saved on this phone").fetchSemanticsNodes().isNotEmpty() }
     }
 

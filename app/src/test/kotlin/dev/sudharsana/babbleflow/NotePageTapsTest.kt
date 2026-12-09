@@ -75,9 +75,14 @@ class NotePageTapsTest {
         showPage()
         landsOnPress = true // were the helper to tap before the line is there, the press would land it, as in the test above
         landsAtNextIdle()
-        compose.tapSaveOnNotePage()
+        val tap = compose.tapSaveOnNotePage()
         assertTrue(late)
         assertEquals(1, saved)
+        // What a failure message shows: the title line was there before the tap, and Save's top is read on both sides of it.
+        val top = Regex("Save top=([0-9.]+)")
+        assertTrue(tap, tap.contains("before the tap: title-note nodes=1"))
+        assertEquals(tap, 2, top.findAll(tap).count())
+        assertEquals("Save did not move during the tap: $tap", top.findAll(tap).map { it.groupValues[1] }.distinct().count(), 1)
     }
 
     @Test fun `the page is settled by the line that says why Suggest title is off, or by Suggest title being on, and not before`() {

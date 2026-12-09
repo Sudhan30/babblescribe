@@ -6,6 +6,7 @@ import androidx.work.impl.WorkManagerImpl
 import androidx.work.impl.model.WorkGenerationalId
 import org.robolectric.Shadows.shadowOf
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -32,15 +33,19 @@ import java.util.concurrent.atomic.AtomicBoolean
  *    it), so every enqueue, schedule and tracker start the test caused has happened while its application exists;
  * 2. cancels all work and prunes it, so the next test sees an empty WorkManager, as it would a fresh one; asks the running workers to stop; and tells the
  *    scheduler that each cancelled job "executed", which is what makes it stop tracking the job's constraints (see [end]);
- * 3. waits again, and then until the processor has no worker left, so nothing is queued, tracked or running when the hook returns.
+ * 3. waits again, and then until the processor has no worker left, so nothing is queued or tracked when the hook returns, and the processor holds no worker.
  *
  * That is enough because WorkManager's own threads are reached only through the serial work executor (enqueue, schedule, tracker start and stop, cancel) and
  * the processor's workers (which step 3 waits for). A bounded wait that runs out fails the test loudly with what was still there, and the stuck state is
  * remembered so the tests after it do not each spend the budget again.
  *
  * Under Robolectric a worker starts, and leaves the processor, only when the test thread idles the main looper (WorkManager does both there). So step 3
- * idles it, but only while the processor still has a worker, which needs a test that already idled the looper to start one. What it does not cover: a worker
- * that ignores cancellation (named in the failure), and main looper messages other than the worker's (Robolectric drops them when it resets the looper).
+ * idles it, but only while the processor still has a worker, which needs a test that already idled the looper to start one.
+ *
+ * What it does not cover, said plainly: the hook waits for the PROCESSOR to let a worker go, not for the worker's own code to return. On a cancel the
+ * processor lets a `CoroutineWorker` go at once (WorkManager does not wait for its body), so a worker that is in blocking IO (`VoiceSyncWorker` inside
+ * `VoiceDeletionQueue.drain`, for one) can keep running after the hook returned; the failure names a worker only while the processor still holds it. Nor
+ * does it cover main looper messages other than the worker's (Robolectric drops them when it resets the looper).
  */
 internal object WorkManagerEnd {
     /** Test seam for [WorkManagerEndTest]: called once, right before the hook first waits for the work executor. Taken once. */
@@ -51,8 +56,8 @@ internal object WorkManagerEnd {
 
     fun isGivenUp() = givenUp
 
-    /** For tests of the hook: forgets that a wait ran out. */
-    internal fun forgetGivenUp() { givenUp = false }
+    /** For tests of the hook: sets or clears "a wait ran out". A test that runs the hook on a WorkManager of its own clears it and puts back what it found. */
+    internal fun setGivenUp(value: Boolean) { givenUp = value }
 
     /** Ends the real WorkManager's work, as described above. Throws an [AssertionError] naming what was still there when [waitMillis] ran out. */
     fun endWorkOfThisTest(waitMillis: Long = WAIT_MILLIS) {
@@ -89,6 +94,10 @@ internal object WorkManagerEnd {
             for (scheduler in manager.schedulers.filterIsInstance<ExecutionListener>()) for (id in trackedJobs(scheduler)) scheduler.onExecuted(id, false)
         } catch (e: TimeoutException) {
             return "cancelling all work did not finish: ${describe(manager)}"
+        } catch (e: ExecutionException) {
+            // The shared WorkManager's database lives in the data directory of the first test that built it, which is deleted later: an operation on it can fail.
+            // Say so through the same loud, give up once path, and do not let a raw error out of every later hook of the JVM.
+            return "cancelling all work failed: ${e.cause}: ${describe(manager)}"
         }
         if (!settle(manager, deadline)) return "the work executor did not stop the trackers: ${describe(manager)}"
         // A worker that was running was asked to stop. WorkManager starts a worker, and takes it out of the processor when it ends, through the main looper,
@@ -144,7 +153,8 @@ internal object WorkManagerEnd {
  * Threads the app starts with no owner a test could join: `BabbleFlowActivity.onCreate` starts "babblescribe-meeting-sweep" (a plain, unnamed-owner
  * `Thread`) for every activity a test creates. It reads and may write the meeting and recording stores, which are process wide, so one that outlives its
  * test can write where a later test reads. The end of a test joins it, and a thread that is still there after [waitMillis] is interrupted, reported with
- * its stack, and fails the test that owns it, once.
+ * its stack, and fails the test that owns it. A thread that ignores the interrupt is left out of every later hook ([StartupThreads.isGivenUp]), so it
+ * fails one test and not the rest of the JVM.
  */
 internal object ActivityThreadsEnd {
     internal const val SWEEP = "babblescribe-meeting-sweep"
@@ -158,7 +168,8 @@ internal object ActivityThreadsEnd {
         try {
             val stuck = mutableListOf<String>()
             val seam = beforeJoining.also { beforeJoining = null }
-            for (thread in Thread.getAllStackTraces().keys.filter { it.name in names && it !== Thread.currentThread() }) {
+            // A thread that ignored an interrupt was reported by the test that owned it: later tests leave it out, or each would wait for it and fail.
+            for (thread in Thread.getAllStackTraces().keys.filter { it.name in names && it !== Thread.currentThread() && !StartupThreads.isGivenUp(it) }) {
                 seam?.invoke(thread)
                 thread.join(waitMillis)
                 if (!thread.isAlive) continue

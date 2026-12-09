@@ -28,8 +28,23 @@ internal fun ComposeTestRule.notePageSettled(): Boolean =
 /** Waits until nothing above the Save button can still move (see [notePageSettled]). The wait names what it is waiting for when it gives up. */
 internal fun ComposeTestRule.awaitNotePageSettled() = waitUntilIdling { notePageSettled() }
 
-/** Taps Save on the note page once the page stands still, so the position the tap works out is the position the touch lands on. */
-internal fun ComposeTestRule.tapSaveOnNotePage() {
+/** The top of the Save button in the window, in px, or why it could not be read. For the failure message of a tap that saved nothing. */
+internal fun ComposeTestRule.saveTop(): String =
+    runCatching { onNodeWithTag("note-save").fetchSemanticsNode().boundsInRoot.top.toString() }.getOrElse { "<unreadable: ${it.message?.lineSequence()?.firstOrNull()}>" }
+
+/** What the page held that decides where Save is: the title line (`title-note`) and whether Suggest title is on. For the failure message of a tap that saved nothing. */
+internal fun ComposeTestRule.titleState(): String =
+    "title-note nodes=${onAllNodesWithTag("title-note").fetchSemanticsNodes().size}, suggest-title enabled nodes=${onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().size}"
+
+/**
+ * Taps Save on the note page once the page stands still, so the position the tap works out is the position the touch lands on. Returns what the page held
+ * right before and right after the tap (the title state and Save's top), which a test prints when the tap saved nothing: if the settle wait is not the whole
+ * explanation, the next failure shows whether Save moved during the tap.
+ */
+internal fun ComposeTestRule.tapSaveOnNotePage(): String {
     awaitNotePageSettled()
-    onNodeWithTag("note-save").performScrollTo().performClick()
+    val save = onNodeWithTag("note-save").performScrollTo()
+    val before = "${titleState()}, Save top=${saveTop()}"
+    save.performClick()
+    return "before the tap: $before; after the tap: ${titleState()}, Save top=${saveTop()}"
 }
