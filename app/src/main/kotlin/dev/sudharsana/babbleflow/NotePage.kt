@@ -186,7 +186,14 @@ import java.util.UUID
     var title by rememberSaveable(entry.id) { mutableStateOf(entry.title) }
     // A title that lands from outside (a suggestion) shows up unless the user has typed over the field.
     val savedTitle = remember(entry.id) { mutableStateOf(entry.title) }
-    LaunchedEffect(entry.title) { if (title == savedTitle.value) title = entry.title; savedTitle.value = entry.title }
+    // The list can be older than this page's own newest write (a read of the whole history started before a save and arrived after it), so the stored title is checked first:
+    // a list title that is not the stored one is stale and changes nothing; the next read brings the stored title.
+    LaunchedEffect(entry.title) {
+        val stored = runCatching { history.entry(entry.id)?.title }.getOrNull()
+        if (stored != entry.title) return@LaunchedEffect
+        if (title == savedTitle.value) title = entry.title
+        savedTitle.value = entry.title
+    }
     var suggesting by remember(entry.id) { mutableStateOf(false) }
     var suggestion by remember(entry.id) { mutableStateOf<String?>(null) }
     var titleNote by remember(entry.id) { mutableStateOf("") }

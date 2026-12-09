@@ -127,7 +127,7 @@ class NoteSaveStateTest {
         assertBackCloses()
     }
 
-    /** The same read arriving before the save has told the page (the order is not fixed) ends in the same place. */
+    /** After the save and the read, typing on at the end of the title keeps the space the user typed (the field was not overwritten under the cursor). */
     @Test fun `typing on after the history is read again keeps the space between the words`() {
         show()
         typeTitle("New title ")
@@ -302,6 +302,31 @@ class NoteSaveStateTest {
     }
 
     // The history read again, and a rotation
+
+    /**
+     * A list read before the page's newest write arrives after it (a read of the whole history holds the store while a second save waits). The page set its saved
+     * title when its own write landed, so the stale list must not overwrite the field: the stored title is checked first and the older list is ignored.
+     */
+    @Test fun `a list read before the newest title save arrives later and does not replace the field`() {
+        show()
+        typeTitle("Title A")
+        compose.tapSaveOnNotePage()
+        compose.waitUntilIdling { stored()?.title == "Title A" && !saveDrawn() }
+        val stale = listOf(stored()!!)
+        typeTitle("Title B")
+        compose.tapSaveOnNotePage()
+        compose.waitUntilIdling { stored()?.title == "Title B" && !saveDrawn() }
+        entries = stale; compose.waitForIdle()
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Title B")
+        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
+        // Typing on lands after what was typed, not after the older title.
+        compose.onNodeWithTag("transcript-title").performTextInput(" more")
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Title B more")
+        // The later read brings the stored title: nothing moves, and the unsaved typing stays.
+        readHistoryAgain()
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Title B more")
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+    }
 
     @Test fun `a read of the history that brings the note's own title changes nothing, and an unsaved edit stays unsaved`() {
         show()
