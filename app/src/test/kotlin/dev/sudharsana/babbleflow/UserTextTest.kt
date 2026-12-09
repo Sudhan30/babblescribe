@@ -34,6 +34,17 @@ class UserTextTest {
         assertEquals("A provider said no", userText(c, "A provider said no"))
     }
 
+    /** Every reason a TitleButtonRoute.Unavailable carries: the three it owns, the paused one it borrows, and the private session one it borrows from UserText. */
+    private val titleReasons = listOf(TitleButtonRoute.NOTHING_CHOSEN, TitleButtonRoute.CLOUD_OFF, TitleButtonRoute.PHONE_ONLY, PhoneOnly.TITLE_PAUSED, UserText.CLOUD_OFF_PRIVATE)
+
+    @Test fun `in English every Suggest title reason reads as it always did`() {
+        titleReasons.forEach { assertEquals(it, userText(c, it)) }
+    }
+
+    @Test @Config(qualifiers = "ja") fun `in Japanese every Suggest title reason is in the phone's language`() {
+        titleReasons.forEach { reason -> assertTrue("still English: $reason", userText(c, reason).any { it.code > 0x2FF }) }
+    }
+
     @Test fun `in English the studio, step and polishing messages read as they always did`() {
         listOf(
             StudioController.PRIVATE_RECOVER_MESSAGE, StudioController.RERUN_KEEP_MESSAGE, StudioController.RERUN_SAVED_MESSAGE,
@@ -69,5 +80,19 @@ class UserTextTest {
         assertNotEquals(TidyRun.NOTHING_TO_TIDY, tidyBlock(c, " ", " ", ready))
         assertNotEquals(TidyRun.TOO_BIG, tidyBlock(c, "x".repeat(TidyRun.MAX_CHARS + 5), "x".repeat(TidyRun.MAX_CHARS + 5), ready))
         assertNotEquals(PolishSample.CLOUD_OFF_GATE, tidyBlock(c, "Saved", "Saved", SamplePlan.Refused(PolishSample.CLOUD_OFF_GATE)))
+    }
+
+    @Test fun `in English the phone model load notes read as they always did`() {
+        listOf(PhoneEngine.NOT_ENOUGH_MEMORY, PhoneEngine.COULD_NOT_LOAD).forEach { assertEquals(it, userText(c, it)) }
+        assertEquals(c.getString(R.string.speech_model_out_of_memory), PhoneEngine.NOT_ENOUGH_MEMORY)
+        assertEquals(c.getString(R.string.speech_model_files_unusable), PhoneEngine.COULD_NOT_LOAD)
+    }
+
+    @Test @Config(qualifiers = "es") fun `in Spanish the phone model load notes of a meeting pass are localised`() {
+        listOf(PhoneEngine.NOT_ENOUGH_MEMORY, PhoneEngine.COULD_NOT_LOAD).forEach { assertNotEquals(it, userText(c, it)) }
+    }
+
+    @Test @Config(qualifiers = "es") fun `in Spanish the note a meeting keeps for a speech library that did not start is localised`() {
+        assertNotEquals(RecordingMessages.TRANSCRIPTION_FAILED_KEPT, userText(c, RecordingMessages.TRANSCRIPTION_FAILED_KEPT))
     }
 }

@@ -20,6 +20,9 @@ internal object UserText {
         RewriteRun.SERVER_CANNOT_POLISH to R.string.tdy_server_cannot_polish,
         TranscriptRewrite.SERVER_CANNOT to R.string.tdy_server_cannot,
         PhoneOnly.REWRITE_PAUSED to R.string.tdy_rewrite_paused,
+        PhoneOnly.TITLE_PAUSED to R.string.tdy_title_paused,
+        TitleButtonRoute.NOTHING_CHOSEN to R.string.tdy_title_nothing_chosen,
+        TitleButtonRoute.CLOUD_OFF to R.string.tdy_title_cloud_off,
         PolishSample.PHONE_ONLY_SAMPLE to R.string.tdy_phone_only_sample,
         PolishSample.ON_PHONE to R.string.tdy_on_phone,
         PolishSample.NOTHING_LEFT to R.string.tdy_nothing_left,
@@ -74,6 +77,8 @@ internal object UserText {
         AndroidDictationCleaner.LONG_CUSTOM_NOTICE to R.string.tdy_long_custom,
         CleanupRouting.CLOUD_OFF_NOTICE to R.string.tdy_cloud_off_notice,
         CleanupRouting.PHONE_ONLY_NOTICE to R.string.tdy_polish_paused_notice,
+        PhoneEngine.NOT_ENOUGH_MEMORY to R.string.speech_model_out_of_memory,
+        PhoneEngine.COULD_NOT_LOAD to R.string.speech_model_files_unusable,
     )
     internal const val POLISH_CHOICE_NEEDED = "Choose a polishing model or turn polishing off"
     internal const val UNSAVED_DRAFT = "Save your changes first, then create the draft again."

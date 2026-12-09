@@ -465,6 +465,8 @@
     <!-- Language toggle: no phone model for the recording's language -->
     <string name="speech_no_language_model">No hay ningún modelo de voz descargado para %1$s</string>
     <string name="speech_step_model_language">El modelo del paso de este teléfono no cubre %1$s. Cámbialo en el flujo de voz.</string>
+    <string name="speech_model_out_of_memory">No hay memoria suficiente para este modelo. Cierra otras apps o elige uno más pequeño.</string>
+    <string name="speech_model_files_unusable">No se pudo cargar este modelo. Prueba a descargarlo de nuevo.</string>
     <string name="speech_loading_language_model">Cargando el modelo de %1$s</string>
     <string name="studio_private_temporary">Las sesiones privadas son temporales y nunca se guardan ni se suben.</string>
     <string name="studio_retry_reuses">Reintentar usa la misma grabación. El audio guardado permanece en Notas.</string>
@@ -1282,6 +1284,9 @@
     <string name="tdy_could_not_finish">No se pudo terminar · se conserva tu original</string>
     <string name="tdy_cloud_off_private">La escritura en la nube está desactivada mientras haya una sesión privada. Termina o descarta la toma privada o desactiva el interruptor en la grabadora, o elige una conexión de escritura en tu propia red.</string>
     <string name="tdy_cloud_off_phone_only">La escritura en la nube está desactivada mientras Solo el teléfono y mi servidor esté activado. Elige una conexión de escritura en tu propia red.</string>
+    <string name="tdy_title_nothing_chosen">Elige una conexión de pulido o de redacción en Conexiones para sugerir títulos</string>
+    <string name="tdy_title_cloud_off">Las conexiones en la nube están desactivadas mientras Solo el teléfono y mi servidor esté activado</string>
+    <string name="tdy_title_paused">Los títulos están en pausa mientras Solo en este teléfono está activado</string>
     <string name="tdy_goes_to_server">Va a tu servidor (%1$s).</string>
     <string name="tdy_sends_own_network">Envía esta nota a %1$s. Se queda en tu propia red.</string>
     <string name="tdy_sends_terms">Envía esta nota a %1$s. Se aplican sus condiciones. Puede tener coste.</string>
@@ -2161,6 +2166,8 @@
     <string name="l10n_set_licences_with_speech_model">%1$s, modelo de voz</string>
     <string name="l10n_set_licences_not_affiliated">BabbleScribe no está afiliada a ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic ni Google.</string>
     <string name="l10n_set_licences_unavailable">Texto de la licencia no disponible.</string>
+    <string name="l10n_set_licences_third_party_of">Avisos de terceros de %1$s</string>
+    <string name="l10n_set_licences_third_party_sub">Código abierto incluido en la biblioteca</string>
     <string name="l10n_set_themes_cancel">Cancelar</string>
     <string name="l10n_set_themes_continue">Continuar</string>
     <string name="l10n_set_themes_retry_failed">Reintentar las notas fallidas</string>

@@ -468,6 +468,8 @@
     <!-- Language toggle: no phone model for the recording's language -->
     <string name="speech_no_language_model">Aucun modèle vocal n\'est téléchargé pour %1$s</string>
     <string name="speech_step_model_language">Le modèle de l\'étape de ce téléphone ne couvre pas %1$s. Modifiez-le dans le flux vocal.</string>
+    <string name="speech_model_out_of_memory">Mémoire insuffisante pour ce modèle. Fermez d\'autres apps ou choisissez-en un plus petit.</string>
+    <string name="speech_model_files_unusable">Impossible de charger ce modèle. Essayez de le télécharger à nouveau.</string>
     <string name="speech_loading_language_model">Chargement du modèle %1$s</string>
     <string name="studio_private_temporary">Les sessions privées sont temporaires et ne sont jamais enregistrées ni envoyées.</string>
     <string name="studio_retry_reuses">Réessayer réutilise le même enregistrement. L’audio enregistré reste dans Notes.</string>
@@ -1285,6 +1287,9 @@
     <string name="tdy_could_not_finish">Impossible de terminer · votre original est conservé</string>
     <string name="tdy_cloud_off_private">La rédaction dans le cloud est désactivée tant qu’une session privée est active. Terminez ou abandonnez la prise privée, ou désactivez le réglage dans l’enregistreur, ou choisissez une connexion de rédaction sur votre propre réseau.</string>
     <string name="tdy_cloud_off_phone_only">La rédaction dans le cloud est désactivée tant que Téléphone et mon serveur uniquement est activé. Choisissez une connexion de rédaction sur votre propre réseau.</string>
+    <string name="tdy_title_nothing_chosen">Choisissez une connexion de retouche ou de rédaction dans Connexions pour suggérer des titres</string>
+    <string name="tdy_title_cloud_off">Les connexions cloud sont désactivées tant que Téléphone et mon serveur uniquement est activé</string>
+    <string name="tdy_title_paused">Les titres sont en pause tant que Uniquement sur ce téléphone est activé</string>
     <string name="tdy_goes_to_server">Envoyé à votre serveur (%1$s).</string>
     <string name="tdy_sends_own_network">Envoie cette note à %1$s. Elle reste sur votre propre réseau.</string>
     <string name="tdy_sends_terms">Envoie cette note à %1$s. Leurs conditions s\'appliquent. Peut être facturé.</string>
@@ -2164,6 +2169,8 @@
     <string name="l10n_set_licences_with_speech_model">%1$s, modèle vocal</string>
     <string name="l10n_set_licences_not_affiliated">BabbleScribe n’est affiliée ni à ElevenLabs, ni à OpenAI, ni à OpenRouter, ni à Groq, ni à Anthropic, ni à Google.</string>
     <string name="l10n_set_licences_unavailable">Texte de la licence indisponible.</string>
+    <string name="l10n_set_licences_third_party_of">Mentions légales tierces de %1$s</string>
+    <string name="l10n_set_licences_third_party_sub">Code open source inclus dans la bibliothèque</string>
     <string name="l10n_set_themes_cancel">Annuler</string>
     <string name="l10n_set_themes_continue">Continuer</string>
     <string name="l10n_set_themes_retry_failed">Réessayer les notes en échec</string>

@@ -134,7 +134,6 @@ class BackupViewModel(private val context:Context,private val history:Transcript
             // A separate line, so it never reads as part of the notes sentence.
             (if(includePreferences && snapshot.polishingDropped)"\n"+context.getString(R.string.l10n_bk_polish_not_restored) else "")+
             (if(includePreferences && snapshot.languagePairDropped)"\n"+context.getString(R.string.l10n_bk_pair_skipped) else "")+snippetsLine)}
-        if(includePreferences && settingsSaved)DictationOverlayService.instance?.reloadModel()
     }
     /** Merges the file's snippets into this phone's (the phone wins a clash) and says what happened. No snippet text is ever in the message. */
     private suspend fun restoreSnippets(snapshot:BackupSnapshot):String {

@@ -84,6 +84,8 @@ sealed interface SpeechOutcome {
         val formatRefused: Boolean = false,
         /** A 400, 404 or 422 whose error text names the model. A flag only: the body itself is never kept. */
         val modelHint: Boolean = false,
+        /** Set only by This phone, when its model did not load: why. A reason value, never words; the screen turns it into text. */
+        val loadFailure: ModelLoadFailure? = null,
     ) : SpeechOutcome
 }
 

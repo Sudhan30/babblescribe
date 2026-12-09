@@ -32,9 +32,9 @@ class WholeAppLayoutAuditTest {
             val directory = File("../artifacts/ui-audit/${app.name}").apply { mkdirs() }
             val found = linkedMapOf<String, LayoutFinding>()
             val visited = mutableSetOf<String>()
-            app.walk { surface, file ->
+            app.walk { surface, file, root ->
                 visited += surface
-                LayoutFindings.collect(compose).forEach { found.putIfAbsent(it.key(surface), it) }
+                LayoutFindings.collect(compose, root).forEach { found.putIfAbsent(it.key(surface), it) }
                 if (CAPTURE) ScreenCapture.capture(compose, compose.activity.window.decorView, File(directory, "$file.png"))
             }
             assertTrue("The walk never reached ${AuditApp.newScreens(populated) - visited}", visited.containsAll(AuditApp.newScreens(populated)))
@@ -85,7 +85,7 @@ class WholeAppLayoutAuditTest {
 
     private companion object {
         /** Today's number of allow list entries. Lower it with every entry you delete; never raise it. */
-        const val ALLOWLIST_CEILING = 49
+        const val ALLOWLIST_CEILING = 44
 
         /** Set BABBLE_UI_CAPTURE to draw a PNG per screen into artifacts/ui-audit (scripts/render_review.sh does). Off in the gate: drawing is slow. */
         val CAPTURE = System.getenv("BABBLE_UI_CAPTURE") != null

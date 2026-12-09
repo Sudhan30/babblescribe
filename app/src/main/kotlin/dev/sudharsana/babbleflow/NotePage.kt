@@ -485,7 +485,7 @@ import java.util.UUID
                                     }
                                     val titleLine = titleNote.ifBlank { (titleRoute as? TitleButtonRoute.Unavailable)?.reason.orEmpty() }
                                     if (titleLine.isNotBlank()) {
-                                        Text(titleLine, Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(userText(c, titleLine), Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     } else if (titleRoute == null && holdTitleRow) {
                                         // The route is still being read. Hold the line's room from the first frame (invisible, no tag, nothing for the screen reader)
                                         // so the text and Save do not drop by the line when it lands. The page guesses from the last read (kept in the preferences, so it survives a start of the app): when that
@@ -494,7 +494,7 @@ import java.util.UUID
                                         // The words are the ones the read gives most often: "paused" when On this phone only is on (a setting, known now), else the
                                         // one an unset connection gives. A rarer reason of another length (cloud off) moves the page by the difference only.
                                         Text(
-                                            if (PhoneOnly.isOn(c)) TitleButtonRoute.PHONE_ONLY else TitleButtonRoute.NOTHING_CHOSEN, Modifier.alpha(0f).clearAndSetSemantics {},
+                                            userText(c, if (PhoneOnly.isOn(c)) TitleButtonRoute.PHONE_ONLY else TitleButtonRoute.NOTHING_CHOSEN), Modifier.alpha(0f).clearAndSetSemantics {},
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }

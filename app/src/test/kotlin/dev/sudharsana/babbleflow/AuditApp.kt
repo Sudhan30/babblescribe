@@ -189,6 +189,10 @@ internal class AuditApp(
             "flow-step-dialog" to { compose.onAllNodes(SemanticsMatcher("opens a step") { it.config.getOrNull(SemanticsActions.OnClick)?.label?.startsWith("Change the model of") == true })[0].performScrollTo().performClick() },
             "flow-add-picker" to { compose.onNodeWithText("Add a connection").performScrollTo().performClick() },
         ) else emptyList()
+        Routes.LICENCES -> listOf("licences-third-party-notice" to {
+            compose.onNodeWithTag("legal-row-litertlm-THIRD_PARTY_NOTICE.txt").performScrollTo().performClick()
+            compose.awaitTag("legal-text-list")
+        })
         Routes.TYPING -> listOf("typing-size-dialog" to { compose.onNodeWithText("Size and position").performScrollTo().performClick() })
         Routes.MORE -> listOf("more-privacy-dialog" to { compose.onNodeWithText("Privacy").performScrollTo().performClick() })
         Routes.PROVIDERS -> listOf("connection-editor-guided" to {
@@ -206,10 +210,14 @@ internal class AuditApp(
         FIRST_RUN -> listOf("first-run-model" to { compose.onNodeWithTag("first-run-card-phone").performScrollTo().performClick(); compose.waitForIdle() })
         // The nine detail sections of Insights sit behind one closed row. Open it, once at its own edge and once at the bottom of the page, so they stay audited.
         Routes.INSIGHTS -> {
-            fun openDetails() { compose.awaitTag("insight-more-details"); compose.onNodeWithTag("insight-more-details").performScrollTo().performClick(); compose.waitForIdle() }
+            fun openDetails() {
+                compose.awaitTag("insight-more-details"); compose.onNodeWithTag("insight-more-details").performScrollTo().performClick(); compose.waitForIdle()
+                // The Rhythm section is the first detail section that is always there (also with no notes), so a row that did not open fails the walk here.
+                compose.awaitTag("insight-days")
+            }
             listOf(
-                "insights-details" to { openDetails() },
-                "insights-details-bottom" to {
+                INSIGHTS_DETAILS to { openDetails() },
+                INSIGHTS_DETAILS_BOTTOM to {
                     openDetails()
                     compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true).fetchSemanticsNodes()
                         .firstOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0 }?.let { node ->
@@ -242,8 +250,8 @@ internal class AuditApp(
      * Opens every screen and pop-up in turn and calls [onSurface] with the surface name (stable, used in allow lists) and a file name (unique, used for
      * pictures). The surface is settled and, for a pop-up, known to be a window over its screen.
      */
-    fun walk(onSurface: (surface: String, file: String) -> Unit) {
-        fun here(surface: String, file: String) { ScreenCapture.settle(compose); assertEveryWindowHasTheScale(surface); onSurface(surface, file) }
+    fun walk(onSurface: (surface: String, file: String, rootTag: String?) -> Unit) {
+        fun here(surface: String, file: String) { ScreenCapture.settle(compose); assertEveryWindowHasTheScale(surface); onSurface(surface, file, null) }
         visits().forEach { visit ->
             val target = visit.name
             open(visit)
@@ -307,7 +315,9 @@ internal class AuditApp(
                 ScreenCapture.settle(compose)
                 assertEveryWindowHasTheScale(surface)
                 assertTrue("$surface did not open a window over $target", ScreenCapture.windows(c.window.decorView).size > 1)
-                onSurface(surface, surface)
+                // A scoped audit that finds no root would check nothing and pass, so a missing or renamed tag fails the walk here.
+                POPUP_ROOTS[surface]?.let { compose.onNodeWithTag(it, useUnmergedTree = true).assertExists() }
+                onSurface(surface, surface, POPUP_ROOTS[surface])
             }
             steps(visit).forEach { (surface, openIt) ->
                 open(visit)
@@ -319,13 +329,17 @@ internal class AuditApp(
     }
 
     companion object {
+        /** Pop-ups that are audited alone: the test tag of the pop-up's own root. The screen behind is audited under its own surface name. */
+        private val POPUP_ROOTS = mapOf("licences-third-party-notice" to "legal-text-dialog")
         private const val AUDIO_ONLY = "audio-only-note"
         private const val FIRST_RUN = "first-run"
         private const val MEETING_SAVED = "meeting-saved"
         private const val MEETING_INTERRUPTED = "meeting-interrupted"
+        private const val INSIGHTS_DETAILS = "insights-details"
+        private const val INSIGHTS_DETAILS_BOTTOM = "insights-details-bottom"
 
         /** The newest screens. A walk that never reached one of them has silently stopped auditing it, so both tests assert these were visited. */
         fun newScreens(populated: Boolean): Set<String> =
-            setOf(FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED) + (if (populated) setOf(AUDIO_ONLY) else emptySet())
+            setOf(FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED, INSIGHTS_DETAILS, INSIGHTS_DETAILS_BOTTOM) + (if (populated) setOf(AUDIO_ONLY) else emptySet())
     }
 }
