@@ -46,11 +46,15 @@ class OverlayKeepScreenOnTest {
 
     private val mic = object : StudioAudioSource {
         var fail: ((String) -> Unit)? = null
+        var stops = 0
         private var complete: ((CapturedAudio) -> Unit)? = null
         override fun start(onLevel: (Float, Long) -> Unit, onComplete: (CapturedAudio) -> Unit, onError: (String) -> Unit) { complete = onComplete; fail = onError }
-        override fun stop() { complete?.invoke(CapturedAudio(TestPcm.speech1s())) }
+        override fun stop() { stops++; complete?.invoke(CapturedAudio(TestPcm.speech1s())) }
         override fun cancel() {}
     }
+
+    /** The service's monotonic clock for the hold, moved by [advance] only. */
+    private var clock = 1_000_000L
 
     @Before fun setup() {
         app.appPrefs().edit().clear().putBoolean("use_local", false).putInt(Prefs.A11Y_DISCLOSURE_VERSION, AccessibilityDisclosure.VERSION).commit()
@@ -60,12 +64,19 @@ class OverlayKeepScreenOnTest {
             { StudioRoute(false, "whisper-large-v3", "Fixture", ServerConfig("https://speech.example", allowNoKey = true)) }, { true })
         runtimeField.set(null, controller)
         service = Robolectric.buildService(DictationOverlayService::class.java).create().get().also {
+            it.elapsed = { clock }
             DictationOverlayService::class.java.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(it)
         }
         idleFor(50)
     }
     @After fun cleanup() { gate.countDown(); runCatching { service.onDestroy() }; controller.close(); runtimeField.set(null, null) }
 
+    /** Moves the test clock and the main looper by the same time, so the one delayed call of the hold fires exactly when the clock says its time is up. */
+    private fun advance(ms: Long) { clock += ms; idleFor(ms) }
+    private val handler get() = field("handler").get(service) as android.os.Handler
+    private val holdExpiry get() = field("holdExpiry").get(service) as Runnable
+    /** True while the one delayed call that clears the bit is queued on the main thread. */
+    private fun holdPending() = handler.hasCallbacks(holdExpiry)
     private fun idleFor(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
     private fun field(name: String) = DictationOverlayService::class.java.getDeclaredField(name).apply { isAccessible = true }
     private fun call(name: String, vararg args: Any) = DictationOverlayService::class.java.declaredMethods.first { it.name == name && it.parameterCount == args.size }
@@ -191,5 +202,125 @@ class OverlayKeepScreenOnTest {
         assertEquals("cleared: nothing else changed", notFocusable, managerFlags())
         emit(StudioPhase.RECORDING, "keyboard")
         assertEquals("another source: untouched", notFocusable, managerFlags())
+    }
+
+    // The hold is bounded: the bit is set for at most SilenceStop.IDLE_CAP_MS since the take began or the last touch of the floating mic.
+    private val cap = SilenceStop.IDLE_CAP_MS
+    /** A touch that reaches the floating mic's window, as the window manager would deliver it: down, then cancel, so no tap is made. */
+    private fun touchOverlay() {
+        val now = android.os.SystemClock.uptimeMillis()
+        listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_CANCEL).forEach {
+            val ev = android.view.MotionEvent.obtain(now, now, it, 1f, 1f, 0)
+            overlayView.dispatchTouchEvent(ev); ev.recycle()
+        }
+    }
+
+    @Test fun `the bit is set when the take starts and still set just before the time is up`() {
+        record("overlay")
+        assertTrue("start", hasKeep())
+        assertTrue("the clearing call is queued", holdPending())
+        advance(cap - 1)
+        assertEquals(StudioPhase.RECORDING, controller.state.value.phase)
+        assertTrue("one millisecond before the time is up", hasKeep())
+    }
+
+    @Test fun `with no touch the bit is cleared at the time and the take is not stopped by it`() {
+        record("overlay")
+        advance(cap)
+        assertEquals("the take goes on", StudioPhase.RECORDING, controller.state.value.phase)
+        assertFalse("the time is up", hasKeep())
+        assertEquals("nothing else in the flags changed", base, managerFlags())
+        assertEquals("nothing ended the take", 0, mic.stops)
+        advance(cap)
+        assertEquals("still recording long after", StudioPhase.RECORDING, controller.state.value.phase)
+        assertEquals(0, mic.stops)
+        assertFalse(holdPending())
+    }
+
+    @Test fun `a touch before the time is up moves the deadline`() {
+        record("overlay")
+        advance(cap - 60_000)
+        touchOverlay()
+        advance(cap - 1_000)
+        assertTrue("past the first deadline, but under 30 minutes after the touch", hasKeep())
+        advance(1_000)
+        assertFalse("30 minutes after the touch", hasKeep())
+        assertEquals(StudioPhase.RECORDING, controller.state.value.phase)
+    }
+
+    @Test fun `a tap on a HUD button that arrives as a click moves the deadline too`() {
+        listOf("onCancelTap", "flipLanguage").forEach { action ->
+            record("overlay")
+            advance(cap - 60_000)
+            call(action)
+            advance(cap - 1_000)
+            assertTrue("$action: past the first deadline", hasKeep())
+            advance(1_000)
+            assertFalse("$action: 30 minutes after the touch", hasKeep())
+            controller.cancel(); idleFor(50)
+        }
+    }
+
+    @Test fun `a touch after the time is up holds the screen again for another 30 minutes`() {
+        record("overlay")
+        advance(cap)
+        assertFalse(hasKeep())
+        touchOverlay(); idleFor(50)
+        assertTrue("held again", hasKeep())
+        advance(cap - 1_000)
+        assertTrue(hasKeep())
+        advance(1_000)
+        assertFalse(hasKeep())
+    }
+
+    @Test fun `a window rebuilt during a take does not give it a fresh 30 minutes`() {
+        record("overlay")
+        advance(cap - 60_000)
+        call("removeOverlay"); call("showOverlay"); idleFor(50)
+        assertTrue("rebuilt with the bit", hasKeep())
+        advance(60_000)
+        assertFalse("the count went on across the rebuild", hasKeep())
+    }
+
+    @Test fun `a take that ends before the deadline leaves no call pending`() {
+        listOf("Stop", "Cancel").forEach { how ->
+            record("overlay")
+            assertTrue("$how: queued", holdPending())
+            val view = overlayView
+            gate = CountDownLatch(1)
+            if (how == "Stop") controller.stop() else controller.cancel()
+            idleFor(50)
+            assertFalse("$how: the call was cancelled", holdPending())
+            advance(cap + 1_000)
+            assertEquals("$how: the window flags stay as the end left them", base, managerFlags(view))
+            assertTrue("$how: the same window is still there", view.isAttachedToWindow)
+            gate.countDown()
+            until("$how: finished") { controller.state.value.phase != StudioPhase.PROCESSING }
+            controller.cancel(); idleFor(50)
+        }
+    }
+
+    @Test fun `a window removed during a take takes the pending call with it`() {
+        record("overlay")
+        val view = overlayView
+        assertTrue(holdPending())
+        call("removeOverlay"); idleFor(50)
+        assertFalse("the call went with the window", holdPending())
+        advance(cap + 1_000)
+        assertFalse("the removed window is not touched", view.isAttachedToWindow)
+        assertNull(field("overlayView").get(service))
+        assertEquals("the take is not stopped by the window going", StudioPhase.RECORDING, controller.state.value.phase)
+    }
+
+    @Test fun `the screen off stop still ends the take after the bit was cleared`() {
+        record("overlay")
+        advance(cap)
+        assertFalse(hasKeep())
+        assertEquals(StudioPhase.RECORDING, controller.state.value.phase)
+        gate = CountDownLatch(1)
+        service.stopOwnTakeOnScreenOff(); idleFor(50)
+        assertEquals(StudioPhase.PROCESSING, controller.state.value.phase)
+        assertEquals(1, mic.stops)
+        assertEquals(base, managerFlags())
     }
 }
