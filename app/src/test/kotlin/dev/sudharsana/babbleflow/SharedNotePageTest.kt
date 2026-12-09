@@ -78,6 +78,7 @@ class SharedNotePageTest {
         navigated = null
         compose.setContent { BabbleFlowTheme(false) { NotePage(app, repo, listOf(entry), entry.id, { navigated = it }, {}, controller = StudioViewModel(controller, false)) } }
         compose.awaitTag("transcript-text")
+        compose.awaitNotePageSettled()
     }
     private fun note(source: String, extra: TranscriptEntry.() -> TranscriptEntry = { this }) = TranscriptEntry(id = "n", text = text, original = text, title = "Mine", reportedLanguage = "de", source = source).extra()
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
