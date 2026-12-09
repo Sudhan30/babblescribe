@@ -84,7 +84,11 @@ enum class StudioFault { MIC_PERMISSION, NOT_CONFIGURED, NO_SPEECH, MIC_UNAVAILA
 internal val NEVER_BEGAN=setOf(StudioFault.MIC_PERMISSION,StudioFault.NOT_CONFIGURED,StudioFault.MODEL_MISSING,StudioFault.MIC_UNAVAILABLE,StudioFault.START_REFUSED,StudioFault.LOW_STORAGE)
 
 /** The facts behind an ERROR. Null parts mean unknown, and unknown never unlocks a retry. */
-data class StudioFailure(val kind:FailureKind?=null,val delivery:Delivery?=null,val fault:StudioFault?=null)
+data class StudioFailure(
+    val kind:FailureKind?=null,val delivery:Delivery?=null,val fault:StudioFault?=null,
+    /** Why This phone's model did not load, when that ended the take. A reason value: a surface that shows its own sentence for it must not add the speech service one. */
+    val loadFailure:ModelLoadFailure?=null,
+)
 
 /**
  * The marks of one measured take (onphone-speed S1a), on the controller's own clock. [speechDoneAt] is the end of the piece loop and [readyAt] the
@@ -525,9 +529,9 @@ class StudioController(
                     runCatching {pcm.store.modify(pcm.recording.id) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_FAILED_KEPT)};VoiceSyncWorker.schedule(context)}
                 }
                 val spoke=failure as? SpeechFailed
-                val shown=if(spoke?.kind==FailureKind.NO_LANGUAGE_MODEL)noLanguageModelMessage(selected) else Problems.speech(spoke?.kind,(failure as? UserFacing)?.message)
+                val shown=if(spoke?.kind==FailureKind.NO_LANGUAGE_MODEL)noLanguageModelMessage(selected) else modelLoadMessage(spoke?.loadFailure) ?: Problems.speech(spoke?.kind,(failure as? UserFacing)?.message)
                 mutable.update {it.copy(phase=StudioPhase.ERROR,message=shown,retry=audio!=null,loadingLanguage=null,
-                    failure=StudioFailure(spoke?.kind,spoke?.delivery))}
+                    failure=StudioFailure(spoke?.kind,spoke?.delivery,loadFailure=spoke?.loadFailure))}
             }}
             finally {mine?.close();if(take===mine)take=null}
         }
@@ -555,6 +559,16 @@ class StudioController(
                 if(runCatching {store.discardAudio(record.id)}.isFailure)runCatching {store.discardAudio(record.id)}
             }
         }
+    }
+    /**
+     * What a take says when This phone's model did not load, from the reason alone (never the engine's note). Null for a reason that has no sentence of its
+     * own (the speech library did not start): the take then shows the generic speech failure. No `else`, so a new reason must be placed here.
+     */
+    private fun modelLoadMessage(why:ModelLoadFailure?):String? = when(why) {
+        null->null
+        ModelLoadFailure.MEMORY->context.getString(R.string.speech_model_out_of_memory)
+        ModelLoadFailure.FILES->context.getString(R.string.speech_model_files_unusable)
+        ModelLoadFailure.RUNTIME->null
     }
     /**
      * What a take with no phone model for its language says: no installed model lists the language, or the phone step's own model does not. Without a
