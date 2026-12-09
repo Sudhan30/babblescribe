@@ -59,7 +59,7 @@ import javax.crypto.KeyGenerator
  * | 2 Turn polishing on | Settings | 2 |
  * | 3 Change the polishing style | Settings | 3 |
  * | 4 Transcribe a note again | Notes | 3 (the sheet opens on Use current setup; was 6 when it opened on Choose a model and the task picked another model) |
- * | 4b Transcribe a note again with another model | Notes | 7 (one more than the old 6: the Choose a model tab; owner approval pending in PR 69, do not merge without it) |
+ * | 4b Transcribe a note again with another model | Notes | 7 (one more than the old 6: the Choose a model tab; the rise from 6 to 7 was decided in PR 69) |
  * | 5 Pin a note | the open note | 1 |
  * | 6 Delete a note | the open note | 3 (2 to reach the confirmation; was 2 and 1, approved in the finished look design, PR 8) |
  * | 7 Copy a note | the open note | 1 |

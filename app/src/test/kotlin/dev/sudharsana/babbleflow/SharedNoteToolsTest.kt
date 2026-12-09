@@ -186,6 +186,8 @@ class SharedNoteToolsTest {
         SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w"), FlowStep("groq", addedAt = 2, model = "m")), cloudAllowed = true))
         showSheet(TranscriptSource.SHARED_LOCAL)
         compose.onNodeWithTag("shared-send-line").assertTextEquals("This note was kept off the cloud. Send it to Groq (api.groq.com)?")
+        // On screen as the sheet opens on the current setup, with no scroll first.
+        compose.onNodeWithTag("shared-send-line").assertIsDisplayed()
         compose.onAllNodesWithText("Send").filterToOne(hasClickAction()).assertExists()
     }
     @Test fun `Transcribe again on shared_local with no cloud connection shows no question`() {
