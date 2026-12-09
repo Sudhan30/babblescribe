@@ -1512,7 +1512,6 @@
     <string name="notes_filter_show_all">Tüm notları göster</string>
     <string name="history_error_safe">%1$s Kayıtlı dosyalarınız güvende. Telefonun depolama alanını kontrol edin ve BabbleScribe\'ı yeniden açın.</string>
     <string name="history_empty_body">Bir düşünce kaydedin veya yüzen mikrofonu kullanın. Notlarınız burada görünür.</string>
-    <string name="history_empty_action">Bir şey kaydet</string>
     <string name="versions_done">Bitti</string>
     <string name="versions_in_use">kullanımda</string>
     <string name="versions_no_recognition">Tanınan metin saklanmadı.</string>
