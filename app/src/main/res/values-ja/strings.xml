@@ -160,7 +160,7 @@
     <string name="settings_typing_bubble_summary">サイズ%1$d%% · 透明度%2$d%% · %3$s</string>
     <string name="settings_typing_side_left">左側</string>
     <string name="settings_typing_side_right">右側</string>
-    <string name="settings_typing_floating_learn">フローティングマイクは、ほかのアプリでキーボードが開いている間だけ表示されます。キーボードを閉じたときと、BabbleScribeの中では非表示になります。録音の操作は通知に残ります。</string>
+    <string name="settings_typing_floating_learn">フローティングマイクは、ほかのアプリでキーボードが開いている間に表示されます。キーボードを閉じたとき、ロック画面、BabbleScribeの中では非表示になります。フローティングマイクで始めた音声入力の録音中や処理中は、キーボードを閉じても画面に残ります。録音の操作は通知に残ります。</string>
     <string name="settings_typing_dictionary_title">個人辞書</string>
     <string name="settings_typing_dictionary_summary">単語と名前：%1$d · この端末に保存</string>
     <string name="settings_typing_commands_title">音声コマンド</string>

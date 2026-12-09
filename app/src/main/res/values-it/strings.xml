@@ -160,7 +160,7 @@
     <string name="settings_typing_bubble_summary">Dimensione %1$d%% · %2$d%% trasparente · %3$s</string>
     <string name="settings_typing_side_left">lato sinistro</string>
     <string name="settings_typing_side_right">lato destro</string>
-    <string name="settings_typing_floating_learn">Il microfono mobile compare solo quando una tastiera è aperta in un’altra app. Si nasconde quando la tastiera si chiude e dentro BabbleScribe. I controlli di registrazione restano nella notifica.</string>
+    <string name="settings_typing_floating_learn">Il microfono mobile compare quando una tastiera è aperta in un’altra app. Si nasconde quando la tastiera si chiude, nella schermata di blocco e dentro BabbleScribe. Finché una dettatura avviata con lui è ancora in registrazione o in elaborazione, resta sullo schermo anche se la tastiera si chiude. I controlli di registrazione restano nella notifica.</string>
     <string name="settings_typing_dictionary_title">Dizionario personale</string>
     <string name="settings_typing_dictionary_summary">Parole e nomi: %1$d · salvati su questo telefono</string>
     <string name="settings_typing_commands_title">Comandi vocali</string>

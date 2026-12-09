@@ -160,7 +160,7 @@
     <string name="settings_typing_bubble_summary">Boyut %1$d%% · %2$d%% saydam · %3$s</string>
     <string name="settings_typing_side_left">sol taraf</string>
     <string name="settings_typing_side_right">sağ taraf</string>
-    <string name="settings_typing_floating_learn">Yüzen mikrofon yalnızca başka bir uygulamada klavye açıkken görünür. Klavye kapandığında ve BabbleScribe içinde gizlenir. Kayıt denetimleri bildirimde kalır.</string>
+    <string name="settings_typing_floating_learn">Yüzen mikrofon başka bir uygulamada klavye açıkken görünür. Klavye kapandığında, kilit ekranında ve BabbleScribe içinde gizlenir. Onunla başlattığınız bir dikte hâlâ kaydediliyor veya tamamlanıyorsa, klavye kapansa bile ekranda kalır. Kayıt denetimleri bildirimde kalır.</string>
     <string name="settings_typing_dictionary_title">Kişisel sözlük</string>
     <string name="settings_typing_dictionary_summary">Sözcükler ve adlar: %1$d · bu telefonda kayıtlı</string>
     <string name="settings_typing_commands_title">Sesli komutlar</string>

@@ -160,7 +160,7 @@
     <string name="settings_typing_bubble_summary">Tamanho %1$d%% · %2$d%% transparente · %3$s</string>
     <string name="settings_typing_side_left">lado esquerdo</string>
     <string name="settings_typing_side_right">lado direito</string>
-    <string name="settings_typing_floating_learn">O microfone flutuante aparece apenas enquanto um teclado está aberto em outro app. Ele some quando o teclado fecha e dentro do BabbleScribe. Os controles de gravação ficam na notificação.</string>
+    <string name="settings_typing_floating_learn">O microfone flutuante aparece enquanto um teclado está aberto em outro app. Ele some quando o teclado fecha, na tela de bloqueio e dentro do BabbleScribe. Enquanto um ditado iniciado por ele ainda está gravando ou finalizando, ele continua na tela mesmo que o teclado feche. Os controles de gravação ficam na notificação.</string>
     <string name="settings_typing_dictionary_title">Dicionário pessoal</string>
     <string name="settings_typing_dictionary_summary">Palavras e nomes: %1$d · salvos neste telefone</string>
     <string name="settings_typing_commands_title">Comandos de voz</string>

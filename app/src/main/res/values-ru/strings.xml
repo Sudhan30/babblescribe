@@ -160,7 +160,7 @@
     <string name="settings_typing_bubble_summary">Размер %1$d%% · прозрачность %2$d%% · %3$s</string>
     <string name="settings_typing_side_left">слева</string>
     <string name="settings_typing_side_right">справа</string>
-    <string name="settings_typing_floating_learn">Плавающий микрофон появляется только пока в другом приложении открыта клавиатура. Он скрывается, когда клавиатура закрывается, и внутри BabbleScribe. Элементы управления записью остаются в уведомлении.</string>
+    <string name="settings_typing_floating_learn">Плавающий микрофон появляется, пока в другом приложении открыта клавиатура. Он скрывается, когда клавиатура закрывается, на экране блокировки и внутри BabbleScribe. Пока диктовка, начатая с его помощью, ещё записывается или завершается, он остаётся на экране, даже если клавиатура закрылась. Элементы управления записью остаются в уведомлении.</string>
     <string name="settings_typing_dictionary_title">Личный словарь</string>
     <string name="settings_typing_dictionary_summary">Слова и имена: %1$d · хранятся на этом телефоне</string>
     <string name="settings_typing_commands_title">Голосовые команды</string>

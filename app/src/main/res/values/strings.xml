@@ -158,7 +158,7 @@
     <string name="settings_typing_bubble_summary">%1$d%% size · %2$d%% see-through · %3$s</string>
     <string name="settings_typing_side_left">left side</string>
     <string name="settings_typing_side_right">right side</string>
-    <string name="settings_typing_floating_learn">The floating mic appears only while a keyboard is open in another app. It hides when the keyboard closes and inside BabbleScribe. Recording controls stay in the notification.</string>
+    <string name="settings_typing_floating_learn">The floating mic appears while a keyboard is open in another app. It hides when the keyboard closes, on the lock screen and inside BabbleScribe. While a dictation you started with it is still recording or finishing, it stays on screen even if the keyboard closes. Recording controls stay in the notification.</string>
     <string name="settings_typing_dictionary_title">Personal dictionary</string>
     <string name="settings_typing_dictionary_summary">Words &amp; names: %1$d · saved on this phone</string>
     <string name="settings_typing_commands_title">Voice commands</string>

@@ -84,6 +84,9 @@ class DictationOverlayService : AccessibilityService() {
         internal fun endsOnScreenOff(session: StudioState): Boolean = session.phase == StudioPhase.RECORDING && session.source == "overlay"
 
         private const val NO_DEADLINE = Long.MIN_VALUE
+
+        /** The longest a floating mic error chip keeps the bubble on screen after the keyboard closed, counted from when the error appeared. */
+        internal const val ERROR_KEEP_MS = 60_000L
     }
 
     // Colours and fonts from the shared tokens; rebuilt whenever the overlay is (re)created.
@@ -232,7 +235,7 @@ class DictationOverlayService : AccessibilityService() {
      * usual and the screen off stop ends the take with its words kept. Derived from the shared session in the state collector, and once more when the window
      * is built, never at a start or a stop: every way out of a take (Stop, Cancel, an error, the screen off stop) changes the session, so none can leave the
      * flag set or the call pending. It touches only this one bit of the window flags and asks the window manager for a layout pass only when the bit changes.
-     * The flag counts only while the window is visible, see [wantsOverlay].
+     * The flag counts only while the window is visible, and it stays visible for the whole take even when the keyboard closes, see [wantsOverlay].
      */
     private fun syncKeepScreenOn(session: StudioState) {
         val own = endsOnScreenOff(session)
@@ -559,9 +562,40 @@ class DictationOverlayService : AccessibilityService() {
         updateOverlayVisibility(ownTiming=true)
     }
 
+    /**
+     * The bubble shows while a keyboard is open in another app, and also, with the keyboard closed, for as long as the floating mic's own take needs it:
+     * recording, processing, or an error chip waiting to be acted on ([ownTakeNeedsBubble]). The master switch, the keyguard, BabbleScribe itself and the
+     * voice keyboard still hide it, whatever the take is doing. A hidden window holds no screen, so this is also what lets the keep screen on hold apply
+     * to a take whose keyboard closed.
+     */
     private fun wantsOverlay(): Boolean =
         masterEnabled() && !AppVisibility.isVisible && !ownAppActive && !(getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked &&
-            keyboardVisible() && !VoiceKeyboardPresence.showing
+            !VoiceKeyboardPresence.showing && (ownTakeNeedsBubble() || keyboardVisible())
+
+    /** The floating mic's own error the timer below is counting for ([OverlayPill.terminalKey]), and when it began ([elapsed] time). */
+    private var errorKey = ""
+    private var errorSince = 0L
+    /**
+     * True while the live session is a floating mic take that must stay on screen with the keyboard closed. A take from another source (keyboard, Recorder,
+     * meeting) never counts. A finished result does not either: READY hides the bubble at once, as it always did. An error chip, which has no time out of its
+     * own, keeps the bubble for at most [ERROR_KEEP_MS] since the error appeared, so the bubble cannot stay over other apps for ever. The error itself stays
+     * pending (audio kept, options on the chip) and the bubble returns with the next open keyboard. What ends it: Retry, Copy text, Open, Settings or Dismiss on
+     * the chip, a new take, the time, the keyguard, BabbleScribe coming to the front, the voice keyboard, or the master switch.
+     * Cheap, memory only: it runs on the focus poll too.
+     */
+    private fun ownTakeNeedsBubble(): Boolean {
+        val s = RecordingRuntime.peek()?.state?.value ?: return false
+        if (s.source != "overlay") return false
+        return when (s.phase) {
+            StudioPhase.RECORDING, StudioPhase.PROCESSING -> true
+            StudioPhase.ERROR -> {
+                val key = OverlayPill.terminalKey(s)
+                if (key != errorKey) { errorKey = key; errorSince = elapsed() }
+                elapsed() - errorSince < ERROR_KEEP_MS
+            }
+            else -> false
+        }
+    }
 
     private var pendingOverlayVisibility:Boolean?=null
     /** What the state collector last ran [updateOverlayVisibility] for. Null until the first emission of a collector. */
@@ -1037,11 +1071,18 @@ class DictationOverlayService : AccessibilityService() {
                         // A tap that started and ended on the chip corner flips the language; every other tap is the normal tap.
                         if (flipDownInZone && inFlipZone(v, ev)) flipLanguage() else v.performClick()
                     } else {
+                        val onLeft = BubbleSize.snapsLeft(params.x, params.width, screenW)
                         params.x = BubbleSize.snappedX(params.x, params.width, screenW, margin)
                         params.y = BubbleSize.clampPosition(
                             params.x, params.y, screenW, screenH, params.width, margin
                         ).y
                         wm.updateViewLayout(v, params)
+                        // The drag sticks: the same two settings the Settings slider and side switch write, so a rebuilt window (a theme change, Refresh
+                        // keyboard mic) and a restart put the bubble back where it was left. Once, at the end of a drag; apply() writes off the main thread.
+                        prefs().edit()
+                            .putBoolean(BubbleSize.ON_LEFT_KEY, onLeft)
+                            .putInt(BubbleSize.POSITION_PERCENT_KEY, BubbleSize.percentFor(params.y, screenH, (BubbleSize.dimensions(currentBubbleSizePercent()).ringDp * dp).toInt(), margin))
+                            .apply()
                         feedbackLayoutParams?.let {
                             positionFeedback(it, params)
                             wm.updateViewLayout(feedbackView, it)
