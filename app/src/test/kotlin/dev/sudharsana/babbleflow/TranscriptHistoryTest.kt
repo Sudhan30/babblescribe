@@ -139,6 +139,42 @@ class TranscriptHistoryTest {
             assertTrue("the slow operation must still be running",holder.isAlive)
         } finally {cipher.release.countDown();holder.join(30_000)}
     }
+    /** True once a thread running [TranscriptRepository.clear] is BLOCKED on a monitor owned by a thread that is parked inside [ParkingCipher.decrypt]. */
+    private fun clearIsQueuedBehindTheParkedRead():Boolean {
+        val infos=java.lang.management.ManagementFactory.getThreadMXBean().dumpAllThreads(false,false)
+        val parked=infos.filter {i->i.stackTrace.any {it.className.endsWith("ParkingCipher") && it.methodName=="decrypt"}}.map {it.threadId}.toSet()
+        return infos.any {i->i.threadState==Thread.State.BLOCKED && i.lockOwnerId in parked && i.stackTrace.any {it.className.contains("TranscriptRepository\$clear")}}
+    }
+    /**
+     * The main claim and the lock order: while a clear is queued behind a slow read (it waits for the repository lock), policy() still returns at once with the old epoch,
+     * because clear() takes the repository lock first and the clearing monitor second. Taken the other way round, or with policy() back on the repository lock, a record tap
+     * would wait behind the slow read, and a policy() call made under the repository lock could deadlock against a clear.
+     */
+    @Test fun `policy returns the old epoch while a clear is queued behind a slow read, and the new epoch after it ran`() {
+        val (repo,cipher)=parkingRepo();val note=TranscriptEntry(text="slow to read")
+        assertTrue(runBlocking {repo.save(note,repo.policy())})
+        val before=repo.policy().epoch
+        val holder=holdLock(repo,cipher,note.id)
+        val clearing=Thread {runBlocking {repo.clear()}}.apply {isDaemon=true;start()}
+        try {
+            val deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(30)
+            while(!clearIsQueuedBehindTheParkedRead()) {
+                assertTrue("clear never queued behind the repository lock held by the slow read",System.nanoTime()<deadline)
+                java.util.concurrent.locks.LockSupport.parkNanos(1_000_000)
+            }
+            val started=java.util.concurrent.CountDownLatch(1)
+            val read=java.util.concurrent.CompletableFuture.supplyAsync {started.countDown();repo.policy()}
+            assertTrue("the policy read never started",started.await(30,java.util.concurrent.TimeUnit.SECONDS))
+            val policy=try {read.get(5,java.util.concurrent.TimeUnit.SECONDS)} catch(e:java.util.concurrent.TimeoutException) {null}
+            assertNotNull("policy() waited behind a queued clear or the repository lock",policy)
+            assertEquals(before,policy!!.epoch)
+            assertTrue("the clear must still be queued",clearIsQueuedBehindTheParkedRead())
+            cipher.release.countDown();holder.join(30_000);clearing.join(30_000)
+            assertFalse("clear never finished",clearing.isAlive)
+            assertEquals(before+1,repo.policy().epoch)
+        } finally {cipher.release.countDown();holder.join(30_000);clearing.join(30_000)}
+    }
+    // Pins the second check in save and saveProgress (the epoch under the lock). It passes with or without the second monitor: it does not guard policy().
     @Test fun `a policy read before Clear history is still refused after it`()=runBlocking {
         val repo=repo();val first=TranscriptEntry(text="already saved");val late=TranscriptEntry(text="a late save")
         assertTrue(repo.save(first,repo.policy()))
@@ -163,7 +199,10 @@ class TranscriptHistoryTest {
         val clearing=Thread {runBlocking {repo.clear()}}.apply {isDaemon=true;start()}
         try {
             assertTrue("clear never reached its listeners",inside.await(30,java.util.concurrent.TimeUnit.SECONDS))
-            val read=java.util.concurrent.CompletableFuture.supplyAsync {repo.policy()}
+            val started=java.util.concurrent.CountDownLatch(1)
+            val read=java.util.concurrent.CompletableFuture.supplyAsync {started.countDown();repo.policy()}
+            assertTrue("the policy read never started",started.await(30,java.util.concurrent.TimeUnit.SECONDS))
+            // the window below starts only after the read has begun, so it measures whether policy() blocks and not whether the thread was slow to start
             try {read.get(1,java.util.concurrent.TimeUnit.SECONDS);fail("policy() returned while Clear history was still running")} catch(e:java.util.concurrent.TimeoutException) {}
             assertFalse(read.isDone)
             release.countDown();clearing.join(30_000)
@@ -182,6 +221,7 @@ class TranscriptHistoryTest {
         clearing.join(30_000);assertFalse("clear deadlocked on its own listener",clearing.isAlive)
         assertEquals(before+1,seen.get())
     }
+    // Pins the second check in save and saveProgress (the setting under the lock). It passes with or without the second monitor: it does not guard policy().
     @Test fun `a policy read while history was on is refused after history is turned off`()=runBlocking {
         val repo=repo();val entry=TranscriptEntry(text="Some words")
         val on=repo.policy();assertTrue(on.enabled)
