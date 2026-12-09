@@ -388,26 +388,26 @@ class NoteSaveStateTest {
     }
 
     /**
-     * The list moves to another title while a save runs, so the page cannot tell what the store holds: the save must not count its own title as saved over
-     * it. Save stays drawn and Back asks once the save has landed (the text is saved, the title is not known to be).
+     * The list moves to another title while a save runs: the page cannot tell what the store holds, so the save must not count its own title (the snapshot it took)
+     * as saved over what the list now shows. The field was never typed in, so it takes the list's title, and once the save lands nothing is unsaved. If the save
+     * counted its snapshot as the page's own title, the field would differ from it and Save would stay drawn over a note that holds what the field shows.
      */
-    @Test fun `a list that moves while a save runs leaves the title unsaved when the save lands`() {
+    @Test fun `a list that moves while a save runs is not overruled by the save's own title when it lands`() {
         show()
-        typeTitle("Typed B")
         typeText("Hello there.")
         compose.awaitNotePageSettled()
         val (release, holder) = holdVersionStore()
         try {
             compose.tapSaveOnNotePage()
             compose.waitUntilIdling { saving() }
-            // The list shows another title now, before the save lands. The looper is idled here so the title effect has run before the save is let go: it is
-            // queued behind this change, and the save's own continuation cannot be queued until the version store is released.
-            entries = listOf(stored()!!.copy(title = "Elsewhere")); compose.waitUntilIdling { true }
+            entries = listOf(stored()!!.copy(title = "Elsewhere"))
+            // The title effect has run once the untouched field shows the new title; only then is the save let go.
+            waitTitleShows("Elsewhere")
         } finally { release.countDown(); holder.join(10_000) }
         compose.waitUntilIdling { stored()?.text == "Hello there." && !saving() }
-        compose.onNodeWithTag("transcript-title").assertTextEquals("Typed B")
-        assertTrue("the page counted its own title as saved over a list that moved", saveDrawn())
-        assertBackAsks()
+        compose.onNodeWithTag("transcript-title").assertTextEquals("Elsewhere")
+        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
+        assertBackCloses()
     }
 
     /** A save of the text alone sets the unchanged title as its own; a title from outside afterwards still fills the field the user never typed in. */
@@ -489,4 +489,5 @@ class NoteSaveStateTest {
         compose.onAllNodesWithTag("note-save").assertCountEquals(0)
         assertBackCloses()
     }
+
 }
