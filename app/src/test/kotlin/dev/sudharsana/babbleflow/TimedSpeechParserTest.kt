@@ -67,10 +67,10 @@ class TimedSpeechParserTest {
         val n = 4_000   // 30 s at a very fast 8 words a second is 240; this is far past any real part
         val words = (0 until n).joinToString(",") { word("w$it", it * 0.0075, it * 0.0075 + 0.005) }
         val segments = (0 until 300).joinToString(",") { """{"text":"s $it","start":${it * 0.1},"end":${it * 0.1 + 0.09}}""" }
-        val started = System.nanoTime()
-        val p = TimedSpeechParser.parse("""{"text":"dense","words":[$words],"segments":[$segments]}""", 30_000)
+        val body = """{"text":"dense","words":[$words],"segments":[$segments]}"""
+        val (p, ms) = cpuMillisOf { TimedSpeechParser.parse(body, 30_000) }
         assertEquals(n, p.words!!.size); assertEquals(300, p.segments!!.size); assertEquals(TimedWord("w3999", 29_993, 29_998), p.words!!.last())
-        assertTrue("took ${(System.nanoTime() - started) / 1_000_000} ms", (System.nanoTime() - started) / 1_000_000 < 5_000)
+        assertTrue("took $ms ms of CPU", ms < 5_000)
     }
     @Test fun `more words than a part can hold keeps the text and drops all the times`() {
         val words = (0..TimedSpeechParser.MAX_WORDS).joinToString(",") { word("w", 0.0, 0.001) }

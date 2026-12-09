@@ -13,8 +13,9 @@ class OverlayErrorsTest {
         assertEquals("models?language=en", target)
         assertEquals(target, Routes.resolve(target))
         assertEquals(Routes.MODELS, Routes.base(Routes.resolve(target)))
-        // Without a known language the plain name lands on the Speech step, one tap from Models.
-        assertEquals(Routes.SPEECH, Routes.resolve(OverlayErrors.appTarget(Routes.MODELS, null)))
+        // Without a known language the plain name still opens Models.
+        assertEquals(Routes.MODELS, Routes.resolve(OverlayErrors.appTarget(Routes.MODELS, null)))
+        assertEquals(Routes.MODELS, Routes.resolve(OverlayErrors.appTarget(Routes.MODELS, "zz")))
         assertEquals(Routes.PROVIDERS, OverlayErrors.appTarget(Routes.PROVIDERS, "en"))
     }
 

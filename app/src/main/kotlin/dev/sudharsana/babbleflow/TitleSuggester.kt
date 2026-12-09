@@ -255,6 +255,41 @@ sealed interface TitleButtonRoute {
         const val CLOUD_OFF = "Cloud connections are off while Phone and my server only is on"
         const val PHONE_ONLY = PhoneOnly.TITLE_PAUSED
 
+        /** The read the note page runs off the main thread when it opens. A test swaps it to hold the read; production never does. */
+        @androidx.annotation.VisibleForTesting internal var pageRead: (Context, Boolean) -> TitleButtonRoute = { c, privateTake -> capture(c, privateTake) }
+
+        /** The device only preference holding the last answer of [lastPageReadWasReady]: one boolean, a layout hint, never shown and never in a backup (see BackupArchive.settings, which names its keys). */
+        internal const val LAST_READ_READY_PREF = "title_row_last_read_ready"
+
+        /** The cache in front of [LAST_READ_READY_PREF], so a later open of the same process asks the file nothing. Null until read or written. */
+        @Volatile private var remembered: Boolean? = null
+
+        /**
+         * Whether the last route the note page read was [Ready] (no line under the title), or null when no read was ever kept (the first open after an install
+         * or after this update). Only a yes or no, never the route: the page uses it to guess before the next read lands whether the line will be there, so it
+         * holds the line's room only when the answer was "unavailable" or is not known. It lives in the app's ordinary preferences, which are already loaded
+         * when a note page opens (the application binds them at start and the page reads Phone only from them in the same composition), so reading it opens no file.
+         */
+        internal fun lastPageReadWasReady(c: Context): Boolean? = remembered ?: c.applicationContext.appPrefs().let { p ->
+            if (p.contains(LAST_READ_READY_PREF)) p.getBoolean(LAST_READ_READY_PREF, false) else null
+        }.also { remembered = it }
+
+        /** Called where the page's read lands, with what it read. Writes the preference only when the answer changed, so a steady setup writes nothing. */
+        internal fun notePageRead(c: Context, route: TitleButtonRoute) {
+            val ready = route is Ready
+            if (lastPageReadWasReady(c) != ready) c.applicationContext.appPrefs().edit().putBoolean(LAST_READ_READY_PREF, ready).apply()
+            remembered = ready
+        }
+
+        /** Forgets the cache only, as a fresh process starts: the stored answer stays. For tests that simulate a start of the app. */
+        @androidx.annotation.VisibleForTesting internal fun forgetMemoryOnly() { remembered = null }
+
+        /** Forgets the cache and the stored answer, as a new install has it. For tests. */
+        @androidx.annotation.VisibleForTesting internal fun resetPageReadMemory(c: Context) {
+            remembered = null
+            c.applicationContext.appPrefs().edit().remove(LAST_READ_READY_PREF).commit()
+        }
+
         /**
          * Polishing step 1 captured now, else the writing choice, else the paired server. The cloud gate (a Private session or Phone and my server
          * only) skips a hosted route, and the next candidate is tried; when every candidate is blocked or missing the answer says which.

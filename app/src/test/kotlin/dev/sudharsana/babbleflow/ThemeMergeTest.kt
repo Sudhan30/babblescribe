@@ -110,8 +110,8 @@ class ThemeMergeTest {
     @Test fun `merge of two thousand rows is fast`() {
         val topics=(0 until 120).map {"topic ${it%40} item${it%7}"}
         val notes=(0 until 2000).map {i->note(LabelSets.AREAS[i%16],topics[i%topics.size],50+i%80)}
-        val start=System.nanoTime();ThemeMerge.merge(notes.take(1000),notes.drop(1000));val ms=(System.nanoTime()-start)/1_000_000
-        assertTrue("took $ms ms",ms<1500)      // generous: the 100 ms budget is measured on a phone, this guards against quadratic blowups
+        val (_,ms)=cpuMillisOf {ThemeMerge.merge(notes.take(1000),notes.drop(1000))}
+        assertTrue("took $ms ms of CPU",ms<1500)      // generous: the 100 ms budget is measured on a phone, this guards against quadratic blowups
     }
 
     @Test fun `tone finding names the main tone and a clear rise`() {

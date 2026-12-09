@@ -116,6 +116,10 @@
         <item quantity="one">Registrato %1$d secondo</item>
         <item quantity="other">Registrati %1$d secondi</item>
     </plurals>
+    <plurals name="l10n_st_bd_polished_sections">
+        <item quantity="one">%1$d sezione rifinita</item>
+        <item quantity="other">%1$d sezioni rifinite</item>
+    </plurals>
     <plurals name="l10n_fin_b_calls">
         <item quantity="one">%1$s chiamata</item>
         <item quantity="other">%1$s chiamate</item>

@@ -28,7 +28,12 @@ internal object ScreenCapture {
     /** The frame every capture is taken at: long enough for the slowest standard animation in the app (a sheet or a dialog, 300 ms) to finish. */
     const val SETTLE_MILLIS = 1000L
 
-    /** Lets work on other threads reach the screen, then advances the test clock by [millis] so animations are at their last frame. */
+    /**
+     * Waits for Compose to be idle, then advances the test clock by [millis] so animations are at their last frame, then waits for idle again. It does
+     * NOT wait for work on other threads: neither `waitForIdle` call waits for `Dispatchers.IO` or `Dispatchers.Default`, so a screen that loads its
+     * content off thread (Models storage, Usage, Snippets, Personal voice, the History list) is drawn in whatever state it has reached. A caller that
+     * needs the loaded state must first wait for a marker of it with `waitUntilIdling` or `awaitTag` (from ComposeWaits.kt), then call this.
+     */
     fun settle(rule: ComposeTestRule, millis: Long = SETTLE_MILLIS) {
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(millis)
