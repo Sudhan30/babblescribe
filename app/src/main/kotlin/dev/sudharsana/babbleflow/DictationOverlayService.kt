@@ -84,6 +84,15 @@ class DictationOverlayService : AccessibilityService() {
 
         /** The channel of the foreground notification this service used to post. Deleted on connect for installs that still have it. */
         internal const val LEGACY_CHANNEL_ID = "dictation_overlay"
+
+        /**
+         * The one rule for a floating mic take that a turned off screen must end: it is recording, and it is this surface's own take. The screen off stop and
+         * the keep screen on flag both read it, so the two can never disagree about which take is the floating mic's own. The screen is held on while a
+         * screen off would end the take, and for at most [SilenceStop.IDLE_CAP_MS] since the take began or the person last touched the floating mic.
+         */
+        internal fun endsOnScreenOff(session: StudioState): Boolean = session.phase == StudioPhase.RECORDING && session.source == "overlay"
+
+        private const val NO_DEADLINE = Long.MIN_VALUE
     }
 
     // Colours and fonts from the shared tokens; rebuilt whenever the overlay is (re)created.
@@ -97,6 +106,12 @@ class DictationOverlayService : AccessibilityService() {
     private enum class State { IDLE, RECORDING, TRANSCRIBING }
 
     private class BubbleOverlay(context: Context) : FrameLayout(context) {
+        /** Called for every touch event that reaches the floating mic's window, on the HUD buttons and the drag alike, before any child sees it. */
+        var onTouched: (() -> Unit)? = null
+        override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+            onTouched?.invoke()
+            return super.dispatchTouchEvent(ev)
+        }
         override fun performClick(): Boolean {
             super.performClick()
             return true
@@ -184,8 +199,84 @@ class DictationOverlayService : AccessibilityService() {
     private var errorPanel: View? = null
     private var screenOffRegistered = false
     private val screenOff = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) { hideErrorPanel(); dropUndo() }
+        override fun onReceive(context: Context?, intent: Intent?) { hideErrorPanel(); dropUndo(); stopOwnTakeOnScreenOff() }
     }
+    /**
+     * Recording never continues unseen: when the screen turns off, a floating mic take ends through the pill's own stop, so the audio is processed and
+     * the words are kept (never cancelled), as the voice keyboard does when its panel hides. A take from another source (meeting, Recorder, keyboard)
+     * is not ours to end. A result that arrives unseen is not pasted, see the collector in onServiceConnected.
+     */
+    internal fun stopOwnTakeOnScreenOff() {
+        val s = RecordingRuntime.peek()?.state?.value ?: return
+        if (endsOnScreenOff(s)) stopAndTranscribe()
+    }
+    /**
+     * A monotonic clock for the keep screen on hold, so a wall clock change never extends or cuts it. Tests replace it, as they do [StudioController.elapsed]
+     * for the silence stop.
+     */
+    internal var elapsed: () -> Long = { SystemClock.elapsedRealtime() }
+    /** The session the hold is counted for, and when it began or when the person last touched the floating mic during it ([elapsed] time). */
+    private var holdSession: String? = null
+    private var holdTouchedAt = 0L
+    /** The [elapsed] time the pending [holdExpiry] is set for, or [NO_DEADLINE] when none is pending. */
+    private var holdDeadline = NO_DEADLINE
+    /** The hold ran out, or was moved by a touch: decide the bit again from the live session. Never stops the take. */
+    private val holdExpiry = Runnable {
+        holdDeadline = NO_DEADLINE
+        RecordingRuntime.peek()?.state?.value?.let { syncKeepScreenOn(it) }
+    }
+    /**
+     * The person touched the floating mic (a HUD button, the drag, a tap), so the hold counts [SilenceStop.IDLE_CAP_MS] from now. One helper for every
+     * touch. It only stores a time: the pending [holdExpiry] fires at the old deadline and sets itself again for the new one, so a drag costs no scheduling while the hold is running.
+     */
+    private fun noteTouch() {
+        holdTouchedAt = elapsed()
+        // The hold had run out: a touch brings it back for another full count, without waiting for the next state change (a paused take emits none).
+        if (holdDeadline == NO_DEADLINE) RecordingRuntime.peek()?.state?.value?.takeIf { endsOnScreenOff(it) }?.let { syncKeepScreenOn(it) }
+    }
+    /**
+     * Holds the screen on while a screen off would end the take, so that a take longer than the screen timeout is not cut
+     * short, for at most [SilenceStop.IDLE_CAP_MS] since the take began or the person last touched the floating mic, the rule the app uses for a take nobody
+     * touches. When that time is up only the bit is cleared, by one delayed call ([holdExpiry]); the take itself is not stopped. The screen then times out as
+     * usual and the screen off stop ends the take with its words kept. Derived from the shared session in the state collector, and once more when the window
+     * is built, never at a start or a stop: every way out of a take (Stop, Cancel, an error, the screen off stop) changes the session, so none can leave the
+     * flag set or the call pending. It touches only this one bit of the window flags and asks the window manager for a layout pass only when the bit changes.
+     * The flag counts only while the window is visible, see [wantsOverlay].
+     */
+    private fun syncKeepScreenOn(session: StudioState) {
+        val own = endsOnScreenOff(session)
+        if (!own) cancelHold()
+        val params = layoutParams ?: return
+        val view = overlayView ?: return
+        var want = false
+        if (own) {
+            // A new take starts its own count; a window rebuilt during the same take keeps it.
+            if (holdSession != session.sessionId) { holdSession = session.sessionId; holdTouchedAt = elapsed() }
+            val deadline = holdTouchedAt + SilenceStop.IDLE_CAP_MS
+            want = elapsed() < deadline
+            if (want && deadline != holdDeadline) {
+                handler.removeCallbacks(holdExpiry)
+                handler.postDelayed(holdExpiry, deadline - elapsed())
+                holdDeadline = deadline
+            }
+        }
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if ((params.flags and flag != 0) == want) return
+        params.flags = if (want) params.flags or flag else params.flags and flag.inv()
+        try { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, params) } catch (e: Exception) { Log.e(TAG, "keep screen on update failed", e) }
+    }
+    /** The take is no longer the floating mic's own recording, or the window is gone: no call may stay pending and the next take counts afresh. */
+    private fun cancelHold() {
+        handler.removeCallbacks(holdExpiry)
+        holdDeadline = NO_DEADLINE
+        holdSession = null
+    }
+    private fun keyguardLocked() = (getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked
+    /**
+     * Nobody is looking at the phone: the keyguard is up, or the screen is off (the keyguard may only engage after a delay, or the phone may have no
+     * lock screen). A result is not delivered then, see the collector in onServiceConnected.
+     */
+    private fun unseen() = keyguardLocked() || getSystemService(android.os.PowerManager::class.java)?.isInteractive == false
     private var panelClosedByOutsideAt = -PANEL_REOPEN_GUARD_MS
     private var progressKey = ""
     private var terminalKey = ""
@@ -318,6 +409,7 @@ class DictationOverlayService : AccessibilityService() {
         sessionScope.launch {
             RecordingRuntime.get(this@DictationOverlayService).state.collect {session->
               try {
+                syncKeepScreenOn(session)   // first, so a later step that throws cannot leave the screen held on
                 state=when(session.phase) {StudioPhase.RECORDING->State.RECORDING;StudioPhase.PROCESSING->State.TRANSCRIBING;else->State.IDLE}
                 // Only on a change: the look resets the level ring, and level ticks arrive on every emission.
                 // A paused take keeps its HUD (with "Paused" and the time kept), so resuming never rebuilds it or restarts the timer.
@@ -335,9 +427,18 @@ class DictationOverlayService : AccessibilityService() {
                 var doneLabel:String?=null
                 if(session.phase==StudioPhase.READY && session.source=="overlay" && deliveredSession!=session.sessionId) {
                     deliveredSession=session.sessionId
-                    if(session.text?.cleanupOutcome=="raw_fallback")toast("Polishing unavailable · inserting original words. Retry polishing in BabbleScribe.")
+                    // Unseen (keyguard up, or screen off): nothing is pasted and no command runs. A saved take has its words in Notes and the "Transcript
+                    // ready" notice opens them, so its pending copy is dropped. An unsaved take is put on the clipboard at once, the same sensitive write
+                    // used when the app cannot paste, and its pending copy is marked done so the app does not copy it a second time.
+                    val locked=unseen()
+                    if(locked) {
+                        val held=RecordingRuntime.get(this@DictationOverlayService)
+                        val words=held.consumeClipboardText()
+                        if(words!=null && session.entryId==null) {copyToClipboard(sanitizeInsertedText(words));held.clipboardFinished(true)}
+                    }
+                    if(!locked && session.text?.cleanupOutcome=="raw_fallback")toast("Polishing unavailable · inserting original words. Retry polishing in BabbleScribe.")
                     val controller=RecordingRuntime.get(this@DictationOverlayService)
-                    if(!AppVisibility.isVisible)controller.consumeClipboardText()?.let {text->
+                    if(!locked && !AppVisibility.isVisible)controller.consumeClipboardText()?.let {text->
                         val trigger=session.commandPhrase.orEmpty()
                         val instruction=CommandProcessor.extractCommand(text,trigger)
                         val trailing=CommandProcessor.extractTrailingCommand(text,trigger)
@@ -919,6 +1020,7 @@ class DictationOverlayService : AccessibilityService() {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             isFocusable = true
             setOnClickListener { onTap() }
+            onTouched = { noteTouch() }
             phoneOnlyJob?.cancel()
             phoneOnlyJob = sessionScope.launch {
                 PhoneOnly.state.collect { on ->
@@ -1038,6 +1140,8 @@ class DictationOverlayService : AccessibilityService() {
         button = img
         spinner = ring
         layoutParams = params
+        // A rebuilt overlay (a theme change, "Show floating mic now") has fresh flags: take the bit from the take that is running, if any.
+        syncKeepScreenOn(RecordingRuntime.get(this).state.value)
         try {
             wm.addView(feedback, feedbackParams)
             feedbackView = feedback
@@ -1047,6 +1151,8 @@ class DictationOverlayService : AccessibilityService() {
 
     private fun removeOverlay() {
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        // The call goes with the window; the count stays, so a window rebuilt during the same take does not give it a fresh 30 minutes.
+        handler.removeCallbacks(holdExpiry); holdDeadline = NO_DEADLINE
         touching = false
         hideErrorPanel()
         overlayView?.let {
@@ -1684,6 +1790,7 @@ class DictationOverlayService : AccessibilityService() {
     }
 
     private fun flipLanguage() {
+        noteTouch()
         val controller=RecordingRuntime.get(this)
         val before=controller.state.value
         // Read live: a lock or a state change can land between the draw and the tap.
@@ -1905,6 +2012,7 @@ class DictationOverlayService : AccessibilityService() {
     // --- State machine ---
 
     private fun onTap() {
+        noteTouch()
         if (pill.kind != PillKind.HIDDEN) { pillTap(); return }
         when (state) {
             State.IDLE -> startRecording()
@@ -1958,6 +2066,7 @@ class DictationOverlayService : AccessibilityService() {
     }
 
     private fun onCancelTap() {
+        noteTouch()
         val controller = RecordingRuntime.get(this)
         if (controller.state.value.source == "meeting") {setHudCancelArmed(false);showMeetingNotice();return}
         if (!hudCancelArmed) {

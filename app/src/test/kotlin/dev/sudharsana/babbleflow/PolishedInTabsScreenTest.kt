@@ -106,8 +106,8 @@ class PolishedInTabsScreenTest {
         val title = compose.onNodeWithTag("transcript-title").fetchSemanticsNode().boundsInRoot
         val tabs = compose.onNodeWithTag("polish-tabs").fetchSemanticsNode().boundsInRoot
         val text = compose.onNodeWithTag("transcript-text").fetchSemanticsNode().boundsInRoot
-        val save = compose.onNodeWithText("Save changes").fetchSemanticsNode().boundsInRoot
-        assertTrue("below the title", title.bottom <= tabs.top); assertTrue("above the text", tabs.bottom <= text.top + 1); assertTrue(text.bottom <= save.top)
+        val below = compose.onNodeWithTag("note-meta").fetchSemanticsNode().boundsInRoot
+        assertTrue("below the title", title.bottom <= tabs.top); assertTrue("above the text", tabs.bottom <= text.top + 1); assertTrue(text.bottom <= below.top)
         assertTrue("one compact line", tabs.height <= 56f * 3f)
         val tops = listOf("tab-original", "tab-lang-en", "tab-add").map { compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.top }
         assertEquals("all tabs share one line", 1, tops.toSet().size)
@@ -256,7 +256,7 @@ class PolishedInTabsScreenTest {
         assertTrue(text("polish-line"), text("polish-line").startsWith("Sends this note to OpenRouter (openrouter.ai)") && text("polish-line").endsWith("Their terms apply. May be charged."))
         assertEquals("Uses your writing connection: OpenRouter · m", text("polish-offer-uses"))
         compose.onNodeWithTag("polish-offer-change").assertTextContains("Change")
-        compose.onNodeWithTag("polish-offer-run").assertTextContains("Polish in English").assertIsEnabled()
+        compose.onNodeWithTag("polish-offer-run").assertTextContains("Polish and write in English").assertIsEnabled()
         compose.onNodeWithTag("tab-lang-en").assertIsSelected(); compose.onNodeWithTag("tab-original").assertIsNotSelected()
         // Going back to Original closes the panel and still sends nothing.
         tap("tab-original"); compose.waitForIdle()
@@ -269,7 +269,7 @@ class PolishedInTabsScreenTest {
         tap("polish-offer-run")
         idle { shown() == answer }; idle { selected("tab-lang-en") }
         assertEquals(1, calls); assertFalse("the panel is gone once a version exists", exists("polish-offer"))
-        idle { text("polish-status") == "Polished in English by m · OpenRouter." }
+        idle { text("polish-status") == "Polished, written in English by m · OpenRouter." }
         compose.onNodeWithTag("polish-again").assertExists()
     }
     private fun description(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString("").orEmpty()
@@ -278,7 +278,7 @@ class PolishedInTabsScreenTest {
         gate(false)
         open()
         assertEquals("元のテキスト", text("tab-original"))
-        assertEquals("Englishで整形済み", description("tab-lang-en"))
+        assertEquals("整形済み、Englishで記述", description("tab-lang-en"))
         tap("tab-lang-en")
         idle { exists("polish-offer-refused") }
         assertEquals(app.getString(R.string.tdy_cloud_off_phone_only), text("polish-offer-refused"))
@@ -288,7 +288,7 @@ class PolishedInTabsScreenTest {
         open()
         generateEnglish()
         idle { text("polish-status") == resultLine(app, "English", "m", "OpenRouter") }
-        assertEquals("Englishで整形済み、m · OpenRouterによる。", text("polish-status"))
+        assertEquals("整形済み、Englishで記述、m · OpenRouterによる。", text("polish-status"))
         assertFalse(text("polish-line").startsWith("Language tabs"))
         assertTrue(text("polish-line"), text("polish-line").startsWith("言語タブ: "))
     }
@@ -305,9 +305,9 @@ class PolishedInTabsScreenTest {
         assertEquals(resultLine(app, "English", "m", "OpenRouter"), status())
     }
     @Test fun `the result line names the model and the connection when they are known`() {
-        assertEquals("Polished in English by m.", resultLine(app, "English", "m", ""))
-        assertEquals("Polished in English.", resultLine(app, "English", " ", ""))
-        assertEquals("Polished in English by m · OpenRouter.", resultLine(app, "English", "m", "OpenRouter"))
+        assertEquals("Polished, written in English by m.", resultLine(app, "English", "m", ""))
+        assertEquals("Polished, written in English.", resultLine(app, "English", " ", ""))
+        assertEquals("Polished, written in English by m · OpenRouter.", resultLine(app, "English", "m", "OpenRouter"))
     }
     @Test fun `Change opens the writing connection chooser and a new choice is read again`() {
         open(); openPanel()
@@ -328,7 +328,7 @@ class PolishedInTabsScreenTest {
         }
         open(dark, scale)
         openPanel(); snap("panel")
-        tap("polish-offer-run"); idle { shown() == answer }; idle { text("polish-status").startsWith("Polished in English by") }; snap("result")
+        tap("polish-offer-run"); idle { shown() == answer }; idle { text("polish-status").startsWith("Polished, written in English by") }; snap("result")
     }
     @Test fun screenshotLight10() = shoot(false, 1f)
     @Test fun screenshotDark10() = shoot(true, 1f)
