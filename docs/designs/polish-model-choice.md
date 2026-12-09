@@ -116,7 +116,7 @@ Writing tools
                                          [Back]  [Continue]
 ```
 
-* **Style:** writes `PolishStyles.PREF_STYLE`. Off disables the polishing flow (`PolishFlow.enabled = false`). Polished is offered even if the recommended model is Light only; the step note under it says "On this phone, <model> polishes as Light."
+* **Style:** writes `PolishStyles.PREF_STYLE`. Off disables the polishing flow (`PolishFlow.enabled = false`). Polished is offered even if the recommended model is Light only; the step note under it says "On this phone, <model> uses Light polish."
 * **Download:** starts the background download of the recommended model (the existing `startPhoneModelDownload`, with the metered network question) and adds the "This phone" step to the polishing flow with that model id. Downloading continues while the user goes on to the microphone step. Choosing a model in setup is the user's explicit choice, so adding the step here is consistent with "downloading on the Models screen never adds a step".
 * **Choose another model:** opens the same list as the Models screen.
 * **Not now:** Continue without downloading changes nothing in the polishing flow.
