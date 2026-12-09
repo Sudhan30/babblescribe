@@ -13,6 +13,7 @@ The feeling is a comfortable writing studio. Most of each screen is warm paper w
 | Paper | `#FAF8F3` | `#121C19` | Screen background |
 | Surface | `#FFFEFB` | `#1B2823` | Reading areas, grouped rows, navigation |
 | Ink | `#243832` | `#F3F1E9` | Titles and body text |
+| Outline | `#7A8D83` | `#768E80` | Control borders and slider tracks, at least 3:1 against the screen and card fills |
 | Teal | `#156B60` | `#92D5C4` | Primary actions, selected navigation, capture badges |
 | Soft teal | `#DCEFE8` | `#234B40` | Home recording panel, selected controls |
 | Lavender | `#695780` | `#D1BAEC` | Writing badges |

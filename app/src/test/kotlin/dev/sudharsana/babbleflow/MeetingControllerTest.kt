@@ -26,6 +26,7 @@ class MeetingControllerTest {
     private var clock = 1_000_000L
     private var visible = true
     private var micAllowed = true
+    private var storeUp = true
     private val route = StudioRoute(false, "whisper-large-v3", "Fixture", ServerConfig("https://speech.example", allowNoKey = true))
 
     @Before fun setup() {
@@ -35,7 +36,7 @@ class MeetingControllerTest {
         library = MeetingTestSupport.library(); meetings = MeetingTestSupport.meetings(app)
         mic = MeetingMic(library) { controller.state.value.sessionId }
         controller = StudioController(app, repo, { mic }, StudioSpeechProcessor { _, _ -> speechCalls++; StudioText("x") }, { route }, { micAllowed },
-            meetingStore = { meetings }, recordings = { library }, visible = { visible }, now = { clock })
+            meetingStore = { if (storeUp) meetings else null }, recordings = { library }, visible = { visible }, now = { clock })
     }
     @After fun close() { controller.close(); RecordingLease.release("none") }
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
@@ -51,7 +52,7 @@ class MeetingControllerTest {
         mic.finish(); idle()
         assertEquals(0, speechCalls); assertEquals(StudioPhase.IDLE, controller.state.value.phase)
         assertEquals(MeetingStatus.RECORDED, row(id)!!.status); assertEquals(10_000L, library.get(id).durationMs)
-        val result = controller.state.value.meeting!!; assertEquals(id, result.noteId); assertEquals(MeetingStatus.RECORDED, result.status)
+        val result = controller.state.value.meeting!!; assertEquals(id, result.noteId); assertEquals(MeetingStatus.RECORDED, result.status); assertTrue(result.detailsSaved)
         assertTrue(result.message.contains("saved on this phone")); assertTrue(kotlinx.coroutines.runBlocking { repo.entries() }.isEmpty())
         // dictation works again at once
         controller.start(); assertEquals(StudioPhase.RECORDING, controller.state.value.phase); assertEquals("studio", controller.state.value.source)
@@ -108,11 +109,19 @@ class MeetingControllerTest {
         val id = begin(); controller.stop(); mic.fail("No audio was captured"); idle()
         assertNull(row(id)); assertEquals(StudioPhase.IDLE, controller.state.value.phase)
         assertEquals("No audio was captured", controller.state.value.meeting!!.message); assertNull(controller.state.value.meeting!!.noteId)
+        assertFalse(controller.state.value.meeting!!.detailsSaved)
+    }
+    @Test fun `a meeting whose details could not be written keeps its note and says so, without claiming the details are saved`() {
+        val id = begin(); controller.stop(); storeUp = false; mic.finish(); idle()
+        val result = controller.state.value.meeting!!
+        assertEquals("the audio is still kept as a note", id, result.noteId); assertEquals(MeetingStatus.RECORDED, result.status)
+        assertFalse(result.detailsSaved); assertEquals(app.getString(R.string.studio_meeting_details_unsaved), result.message)
     }
     @Test fun `a microphone that stopped mid meeting ends interrupted and is offered for continuing`() {
         val id = begin(); mic.finish(status = "interrupted", message = "Microphone interrupted; the captured audio has been kept."); idle()
         assertEquals(MeetingStatus.INTERRUPTED, row(id)!!.status); assertEquals("interrupted", library.get(id).status)
         assertEquals(MeetingStatus.INTERRUPTED, controller.state.value.meeting!!.status)
+        assertTrue("the details are written, but the status is not RECORDED, so the screen does not show the saved layout", controller.state.value.meeting!!.detailsSaved)
         assertEquals(id, MeetingSweep.pending(library, meetings, repo.policy().epoch)?.id)
     }
     @Test fun `the four hour stop message is kept as the result`() {

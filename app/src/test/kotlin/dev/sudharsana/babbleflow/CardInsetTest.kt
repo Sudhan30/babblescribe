@@ -137,6 +137,10 @@ class CardInsetTest {
         show(1.0f) { BabbleFlowApp(c, "home", history) }
         compose.waitUntilIdling { compose.onAllNodesWithText("Inset report").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Inset report").performClick()
+        // The technical cards are folded into one closed section, so open it first.
+        compose.waitUntilIdling { compose.onAllNodesWithText("Details").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("how-transcribed", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText("Details").performScrollTo().performClick()
         compose.waitUntilIdling { compose.onAllNodesWithTag("how-transcribed", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         listOf(1.0f, 1.3f).forEach { scale ->
             show(scale)

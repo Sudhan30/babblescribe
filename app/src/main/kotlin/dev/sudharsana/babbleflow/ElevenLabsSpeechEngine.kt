@@ -73,7 +73,6 @@ class ElevenLabsSpeechEngine(
         }
 
         const val DEFAULT_URL = "https://api.elevenlabs.io/v1"
-        const val USER_AGENT = "BabbleScribe/0.1.1 Android"
 
         /** Speech to text models offered in the picker. `GET /v1/models` lists text to speech models only. */
         val MODELS = listOf("scribe_v2", "scribe_v1")

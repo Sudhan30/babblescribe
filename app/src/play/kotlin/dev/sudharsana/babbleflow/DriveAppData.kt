@@ -123,6 +123,7 @@ class DriveAppData @VisibleForTesting internal constructor(
     }
 
     @get:VisibleForTesting internal val client: OkHttpClient = OkHttpClient.Builder()
+        .sharedUserAgent()
         .apply { tls?.let { sslSocketFactory(it.first, it.second) } }
         .followRedirects(false)
         .followSslRedirects(false)

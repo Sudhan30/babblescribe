@@ -1,0 +1,118 @@
+package dev.sudharsana.babbleflow
+
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+internal data class DiscoveredModel(val id:String,val name:String)
+
+/** Parses an OpenAI style `data[]` or Gemini `models[]` list; sorted by name, one entry per id. */
+internal fun parseModels(json:String,role:String,openRouter:Boolean,deepgram:Boolean=false,gemini:Boolean=false):List<DiscoveredModel> {
+    val root=JsonGuard.objectValue(json)
+    val found=when {
+        deepgram && root.has("stt") -> return DeepgramSpeechEngine.parseModels(json)
+        root.has("models") -> {
+            val array=root.getJSONArray("models")
+            (0 until array.length()).map {array.getJSONObject(it)}.filter {item->!gemini || GeminiSpeechEngine.speechModel(item)}.map {item->
+                val id=item.getString("name").removePrefix("models/")
+                DiscoveredModel(id,item.optString("displayName").ifBlank {id})
+            }
+        }
+        root.has("data") -> {
+            val data=root.getJSONArray("data")
+            (0 until data.length()).map {data.getJSONObject(it)}.filter {item->
+                val modalities=item.optJSONObject("architecture")?.optJSONArray("output_modalities")
+                !(openRouter && role=="speech" && modalities!=null && (0 until modalities.length()).none {modalities.optString(it)=="transcription"})
+            }.map {item->
+                val id=item.getString("id")
+                DiscoveredModel(id,item.optString("name").ifBlank {id})
+            }
+        }
+        else -> emptyList()
+    }
+    return found.distinctBy {it.id}.sortedBy {it.name.lowercase()}
+}
+
+/** True when [json] is an object with a `data[]` or `models[]` list: the two shapes [parseModels] understands. */
+internal fun isModelListFormat(json:String,deepgram:Boolean=false):Boolean = try {
+    val root=JsonGuard.objectValue(json)
+    root.optJSONArray("models")!=null || root.optJSONArray("data")!=null || (deepgram && root.optJSONArray("stt")!=null)
+} catch(_:Exception) {false}
+
+/** A model list answer. [recognized] is false when the service answered 2xx but not in the usual format, so an empty [models] means nothing. */
+internal data class ModelList(val models:List<DiscoveredModel>,val recognized:Boolean=true)
+
+/**
+ * A host as every "is this provider" test compares it: lowercase, with one trailing dot removed. OkHttp keeps the dot ("openrouter.ai." names the same server
+ * as "openrouter.ai" but is not equal to it), so a test that compared the raw host would treat that spelling as another host. A look alike host stays another
+ * host: only one final dot goes, nothing else is trimmed. Null stays null.
+ */
+internal fun normalizedHost(host:String?):String? = host?.lowercase()?.removeSuffix(".")
+
+internal fun ProviderProfile.isOpenRouter()=normalizedHost(baseUrl.trim().toHttpUrlOrNull()?.host)=="openrouter.ai"
+
+/** True for a Deepgram profile on one of Deepgram's own hosts. A Deepgram profile on a private plain http host is the person's own server, which may read the key. */
+internal fun ProviderProfile.isDeepgramHost()=protocol=="deepgram" && normalizedHost(baseUrl.trim().toHttpUrlOrNull()?.host) in DeepgramSpeechEngine.HOSTS
+
+/**
+ * True when the list at this address is public, so a request for it carries no key: the OpenRouter list and the list on Deepgram's own hosts.
+ * Never true for the paired server ([PAIRED_SERVER_ID]): its Test connection is a token check, so its token goes with the list request whatever the address.
+ */
+internal fun ProviderProfile.hasPublicModelList()=id!=PAIRED_SERVER_ID && (isOpenRouter() || isDeepgramHost())
+
+internal suspend fun discoverModels(profile:ProviderProfile,key:String):List<DiscoveredModel> = discoverModelList(profile,key).models
+
+/** The model list request got an HTTP answer that is not a success. [code] tells "this address has no model list" (404, 405, 501) from a rejected key or a server error. */
+internal class ModelListHttpException(val code:Int,message:String):IllegalArgumentException(message)
+
+/**
+ * The model list request for [profile]: a GET with the shared User-Agent and, where the list needs one, the key in the header that provider uses.
+ * The OpenRouter list and the list on Deepgram's own hosts are public, so they carry no Authorization header at all, whatever key is stored: a key that
+ * nothing reads is a key that should not leave the phone. Both tests are exact hosts ([hasPublicModelList]), so a look alike host gets the usual header,
+ * and a Deepgram profile on a private plain http host (a server of the person's own) keeps its Token header, so Test connection there still tests the key.
+ */
+internal fun modelListRequest(profile:ProviderProfile,key:String):Request {
+    val request=Request.Builder().url(profile.modelsUrl()).header("User-Agent",USER_AGENT)
+    if(profile.hasPublicModelList()) {
+        // Public list: no key, whatever is stored.
+    } else if(profile.protocol=="deepgram") {
+        if(key.isNotBlank())request.header("Authorization","Token $key")
+    } else if(profile.protocol=="anthropic") {
+        request.header("anthropic-version","2023-06-01")
+        if(key.isNotBlank())request.header("x-api-key",key)
+    } else if(profile.protocol=="gemini" || profile.protocol==GeminiSpeechEngine.PROTOCOL) {
+        if(key.isNotBlank())request.header("x-goog-api-key",key)
+    } else if(key.isNotBlank())request.header("Authorization","Bearer $key")
+    return request.build()
+}
+
+internal suspend fun discoverModelList(profile:ProviderProfile,key:String):ModelList = suspendCancellableCoroutine { continuation ->
+    val client=OkHttpClient.Builder().privateHttpOnly().followRedirects(false).followSslRedirects(false).callTimeout(20,TimeUnit.SECONDS).build()
+    val call=client.newCall(modelListRequest(profile,key))
+    continuation.invokeOnCancellation {call.cancel()}
+    call.enqueue(object:Callback {
+        override fun onFailure(call:Call,e:IOException) {
+            if(continuation.isActive)continuation.resumeWithException(IOException(COULD_NOT_CONNECT_MESSAGE))
+        }
+        override fun onResponse(call:Call,response:Response) {
+            val result=runCatching {response.use {
+                if(!it.isSuccessful) throw ModelListHttpException(it.code,if(profile.protocol=="deepgram" && !profile.hasPublicModelList() && it.code in setOf(401,403)) "Key rejected by ${DeepgramSpeechEngine.NAME}" else "Connection returned HTTP ${it.code}; check the key and address")
+                val source=it.body?.source() ?: error("Empty response")
+                source.request(2_000_001)
+                require(source.buffer.size<=2_000_000) {"Model list is too large"}
+                val text=source.buffer.readUtf8()
+                val deepgram=profile.protocol=="deepgram"
+                if(isModelListFormat(text,deepgram)) ModelList(parseModels(text,profile.role,profile.isOpenRouter(),deepgram,gemini=profile.protocol==GeminiSpeechEngine.PROTOCOL)) else ModelList(emptyList(),recognized=false)
+            }}
+            if(continuation.isActive)result.fold({continuation.resume(it)},{continuation.resumeWithException(it)})
+        }
+    })
+}

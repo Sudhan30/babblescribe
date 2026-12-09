@@ -113,6 +113,7 @@ import dev.sudharsana.babbleflow.ui.components.DocumentColumn
 import dev.sudharsana.babbleflow.ui.components.DocumentField
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.EmptyState
+import dev.sudharsana.babbleflow.ui.components.LearnMoreSettings
 import dev.sudharsana.babbleflow.ui.components.ListRow
 import dev.sudharsana.babbleflow.ui.components.NotesPage
 import dev.sudharsana.babbleflow.ui.components.PrimaryButton
@@ -184,8 +185,15 @@ import java.util.UUID
     var text by rememberSaveable(entry.id) { mutableStateOf(entry.text) }
     var title by rememberSaveable(entry.id) { mutableStateOf(entry.title) }
     // A title that lands from outside (a suggestion) shows up unless the user has typed over the field.
+    // savedTitle is only the title the list last showed: no write of this page assigns it.
     val savedTitle = remember(entry.id) { mutableStateOf(entry.title) }
-    LaunchedEffect(entry.title) { if (title == savedTitle.value) title = entry.title; savedTitle.value = entry.title }
+    // The title this page itself wrote last, trimmed as the store keeps it. It holds until the list brings a changed title (the effect clears it).
+    // The unsaved test reads it as the saved title; the effect only uses it to leave a field alone that differs from it (an edit typed after the write).
+    var ownTitle by remember(entry.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(entry.title) {
+        if (title == savedTitle.value && (ownTitle == null || title.trim() == ownTitle)) title = entry.title
+        savedTitle.value = entry.title; ownTitle = null
+    }
     var suggesting by remember(entry.id) { mutableStateOf(false) }
     var suggestion by remember(entry.id) { mutableStateOf<String?>(null) }
     var titleNote by remember(entry.id) { mutableStateOf("") }
@@ -280,14 +288,23 @@ import java.util.UUID
     fun save(thenClose: Boolean) {
         scope.launch {
             ownBusy = true
+            // What this save writes, taken now: the title field stays editable while the save runs, so a later read of [title] could count a keystroke as saved that was never written.
+            val savingText = text; val savingTitle = title
+            // The title the list showed when the save started: if the list moves while the save runs, the page cannot tell which of the two titles the store holds, so the save does not count its own title as saved, and the list's title stays the saved one until the next read of the history.
+            val listTitle = savedTitle.value
             // Read before the save: a note that holds an expansion is never mined for corrections.
             val usedSnippets = runCatching { history.entry(entry.id)?.snippetsUsed }.getOrNull() ?: entry.snippetsUsed
-            runCatching { history.update(entry.id, text, title, pinned, visit) }
-                .onSuccess {
+            runCatching { history.update(entry.id, savingText, savingTitle, pinned, visit) }
+                .onSuccess { written ->
+                    // The history gives null when the note is no longer there (deleted or cleared while this page was open): nothing was written, so this is a refused save, not a saved one.
+                    if (written == null) { message = c.getString(R.string.note_save_failed); return@onSuccess }
                     message = c.getString(R.string.note_saved)
                     val privateNow = controller?.state?.value?.let { it.gatesPrivate } ?: false
-                    offers = if (typedOnly) CorrectionOffers.forSave(savedText, text, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
-                    savedText = text
+                    offers = if (typedOnly) CorrectionOffers.forSave(savedText, savingText, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
+                    savedText = savingText
+                    // The title is written with the text, so it counts as saved now; waiting for the app to re-read the history would leave Save drawn over a saved note.
+                    // Exactly what the store wrote (the snapshot, trimmed as the store keeps it), unless the list moved while the save ran. savedTitle stays the list's title, so the page's own write never makes a re-read overwrite the field.
+                    if (savedTitle.value == listTitle) ownTitle = savingTitle.trim()
                     typedOnly = true
                     if (thenClose) close()
                 }
@@ -298,9 +315,10 @@ import java.util.UUID
             ownBusy = false
         }
     }
-    // Unsaved edits: the text or the title differs from what is saved (the title is saved trimmed). Save is enabled only then, and Back asks first.
+    // Unsaved edits: the text or the title differs from what is saved (the title is saved trimmed). Save is drawn only then, and Back asks first. The saved text moves to the new text only when a save lands,
+    // so a running save still counts as an unsaved edit: Save stays drawn (reading Saving) until it lands.
     // Read at call time, never captured: a Back right after a keystroke must see that keystroke, before the page recomposes.
-    val isDirty = { text != savedText || title.trim() != savedTitle.value.trim() }
+    val isDirty = { text != savedText || title.trim() != (ownTitle ?: savedTitle.value.trim()) }
     val dirty = isDirty()
     var confirmClose by remember { mutableStateOf(false) }
     val requestClose = { if (isDirty()) confirmClose = true else close() }
@@ -443,7 +461,7 @@ import java.util.UUID
                                                     when {
                                                         result == null -> titleNote = c.getString(R.string.note_title_none)
                                                         typedNow() -> suggestion = result
-                                                        history.applySuggestedTitle(saved.id, result, NoteLabels.hash(saved.text), epoch, overwriteSuggested = true) -> title = result
+                                                        history.applySuggestedTitle(saved.id, result, NoteLabels.hash(saved.text), epoch, overwriteSuggested = true) -> { title = result; ownTitle = result.trim() }
                                                         typedNow() -> suggestion = result
                                                         else -> titleNote = c.getString(R.string.note_title_changed)
                                                     }
@@ -458,7 +476,7 @@ import java.util.UUID
                                                 {
                                                     scope.launch {
                                                         // Only the title is written, so no stale text from this screen can reach the note.
-                                                        if (history.setTypedTitle(entry.id, s)) { title = s; suggestion = null } else titleNote = c.getString(R.string.note_title_save_failed)
+                                                        if (history.setTypedTitle(entry.id, s)) { title = s.trim(); ownTitle = s.trim(); suggestion = null } else titleNote = c.getString(R.string.note_title_save_failed)
                                                     }
                                                 },
                                                 { Text(stringResource(R.string.note_use_title, s)) }, Modifier.testTag("title-chip"),
@@ -497,19 +515,28 @@ import java.util.UUID
                                         enabled = !busy, placeholder = stringResource(R.string.note_text_hint),
                                     )
                                 }
-                                // Save sits directly under the text and is enabled only while there are unsaved edits.
-                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-                                    PrimaryButton(
-                                        stringResource(if (busy) R.string.note_saving else R.string.note_save),
-                                        { save(false) },
-                                        Modifier.fillMaxWidth().testTag("note-save"), enabled = dirty && text.isNotBlank() && !busy,
-                                    )
+                                // Save sits directly under the text and is drawn only while there are unsaved edits (a running save counts as one). A note nobody has touched
+                                // shows no button. With nothing to show the group is left out whole, so it adds no gap of its own.
+                                if (dirty || message.isNotBlank() || offers.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                                    if (dirty) {
+                                        PrimaryButton(
+                                            stringResource(if (busy) R.string.note_saving else R.string.note_save),
+                                            { save(false) },
+                                            Modifier.fillMaxWidth().testTag("note-save"), enabled = dirty && text.isNotBlank() && !busy,
+                                        )
+                                    } else if (offers.isNotEmpty()) {
+                                        // The save just landed and offers dictionary words, which are tappable. Save keeps its room (drawn invisible, no semantics, no tag,
+                                        // not enabled) so the offer does not rise under a finger that is still on Save. The message line above it is text and may move.
+                                        PrimaryButton(
+                                            stringResource(R.string.note_save), {}, Modifier.fillMaxWidth().alpha(0f).clearAndSetSemantics {}, enabled = false,
+                                        )
+                                    }
                                     if (message.isNotBlank()) {
                                         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     if (offers.isNotEmpty()) CorrectionCard(offers, c.appPrefs(), { offers = emptyList() })
                                 }
-                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                                Column(Modifier.testTag("note-meta"), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                                     Text(
                                         transcriptMeta(localizedContext(), entry, savedWords), style = MaterialTheme.typography.bodySmall.tabular(),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -525,39 +552,41 @@ import java.util.UUID
                                 }
                             }
                         }
-                        if (entry.speechSteps.isNotEmpty()) {
-                            DocumentColumn(Modifier.fillMaxWidth()) {
-                                Section(stringResource(R.string.note_how_title), style = GroupStyle.Primary) {
-                                    CardBody(Modifier.testTag("how-transcribed"), spacing = Spacing.s8) {
-                                        if (entry.mixed) {
-                                            Text(
-                                                stringResource(R.string.note_how_mixed),
-                                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        entry.speechSteps.forEach {
-                                            Text(speechStepLine(localizedContext(), it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // The two technical cards (how the text was transcribed, and the recognition facts) are one section that starts closed: most people never
+                        // need them, and they made the page long. The content inside is the same as when each was a card of its own.
+                        DocumentColumn(Modifier.fillMaxWidth()) {
+                            LearnMoreSettings(Modifier.testTag("note-details"), label = stringResource(R.string.l10n_set_polish_details)) {
+                                if (entry.speechSteps.isNotEmpty()) {
+                                    Section(stringResource(R.string.note_how_title), style = GroupStyle.Primary) {
+                                        CardBody(Modifier.testTag("how-transcribed"), spacing = Spacing.s8) {
+                                            if (entry.mixed) {
+                                                Text(
+                                                    stringResource(R.string.note_how_mixed),
+                                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            entry.speechSteps.forEach {
+                                                Text(speechStepLine(localizedContext(), it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
                                         }
                                     }
                                 }
-                            }
-                        }
-                        DocumentColumn(Modifier.fillMaxWidth()) {
-                            Section(stringResource(R.string.note_recognition), style = GroupStyle.Primary) {
-                                val styleLine = polishStyleLine(localizedContext(), entry)
-                                ListRow(
-                                    entry.provider.ifBlank { stringResource(R.string.note_speech_recognition) },
-                                    supporting = recognitionMeta(localizedContext(), entry),
-                                    divider = styleLine != null,
-                                )
-                                styleLine?.let { ListRow(stringResource(R.string.note_polishing), Modifier.testTag("polish-style-line"), supporting = it, divider = false) }
-                                // With versions, the Versions item of More options shows every earlier text, original included.
-                                if (versions.isEmpty()) {
-                                    TextAction({ original = !original }) {
-                                        Text(stringResource(if (original) R.string.note_hide_original else R.string.note_show_original))
-                                    }
-                                    if (original) {
-                                        Text(entry.original, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Section(stringResource(R.string.note_recognition), style = GroupStyle.Primary) {
+                                    val styleLine = polishStyleLine(localizedContext(), entry)
+                                    ListRow(
+                                        entry.provider.ifBlank { stringResource(R.string.note_speech_recognition) },
+                                        supporting = recognitionMeta(localizedContext(), entry),
+                                        divider = styleLine != null,
+                                    )
+                                    styleLine?.let { ListRow(stringResource(R.string.note_polishing), Modifier.testTag("polish-style-line"), supporting = it, divider = false) }
+                                    // With versions, the Versions item of More options shows every earlier text, original included.
+                                    if (versions.isEmpty()) {
+                                        TextAction({ original = !original }) {
+                                            Text(stringResource(if (original) R.string.note_hide_original else R.string.note_show_original))
+                                        }
+                                        if (original) {
+                                            Text(entry.original, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
                                     }
                                 }
                             }
