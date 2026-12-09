@@ -2,6 +2,8 @@
 
 Some features ship switched off and are switched on later in a release pull request. This page holds the checks that must pass on a real phone first. Tests under Robolectric do not replace them (see "Lessons that cost time" in [README.md](README.md)).
 
+Use fixture audio only on emulators and shared test devices. Never copy a person's real recordings, transcripts or accounts onto them.
+
 Notes about a particular phone, how it is connected and who owns it stay out of the repository. A maintainer keeps them in `docs/maintainers/local/`.
 
 ## Share audio in
@@ -10,7 +12,7 @@ The entry is the alias gated by `bool/share_audio_enabled`. It is `false` in `ap
 
 **Before you start**
 
-1. Install a test build that has its own application id suffix, so it sits next to the normal app and never replaces it. The `spike` build type of the `oss` flavor has one (`./gradlew :app:assembleOssSpike`, through `bs-gradle` for an agent). Never install a build with the normal application id over an app that holds real notes.
+1. Install a test build that has its own application id suffix, so it sits next to the normal app and never replaces it. The `spike` build type of the `oss` flavor has one (`./gradlew :app:assembleOssSpike`). Never install a build with the normal application id over an app that holds real notes.
 2. Open the test build once and set up one working speech connection, and a paired server if you use one. Turn on Save notes in history (Settings): sharing needs it.
 3. Collect real files: a few voice notes from a chat app (Opus), one M4A, one MP3, one AMR, a file of about 10 minutes and a file of about 40 minutes.
 
@@ -70,3 +72,23 @@ Run these once on the build named for each step.
 9. Do steps 7 and 8 with two different default browsers. Write down where the menu item sits in each.
 10. Leave the panel and the editor, then select text in any other app. Expect "Use as connection key" to be missing. It exists only while a Get a key panel is open, and for at most 15 minutes.
 11. Tap Paste key. Expect Android's own "pasted" notice, the key filled in and a check result. After Save, paste somewhere else: the clipboard should be empty if it still held that key.
+
+## Record button (bottom bar mic)
+
+Run these on a build with the bar mic gesture, using fixture audio. The strings quoted are in `app/src/main/res/values/strings.xml` (`bar_mic_*`); the 30 minute limit is `IDLE_CAP_MS` in `BarMicGesture.kt`.
+
+1. Tap the bottom bar record button quickly. The panel above the bar reads "Recording locked · tap Stop to finish" (or the longer line that names the 15 second silence stop), and the screen does not change.
+2. Tap Stop. The words are transcribed and copied.
+3. Hold the record button, speak for two seconds, let go. The words are transcribed and copied.
+4. Tap quickly, then tap Discard. A dialog asks "Discard this recording?". Choose Keep recording: recording continues. Tap Discard again and confirm: the take stops and its audio folder is gone.
+5. Tap quickly and stay silent. After 15 seconds the take stops by itself and says no speech was heard.
+6. Tap quickly, speak, then stay silent for 15 seconds. The take stops and is transcribed with your words.
+7. Hold, slide up, let go. The take stays locked and never stops on silence.
+8. Hold, slide left. The take is discarded.
+9. With TalkBack on, double tap the record button. It says "Recording locked". Double tap again to stop.
+10. Open the TalkBack actions menu. Idle: Dictate and copy, Record a meeting. Recording: Pause, Stop, Discard.
+11. Choose "Record a meeting". The Meeting screen opens and nothing records until you start there.
+12. Open the Recorder. With nothing recording it shows a Record a meeting button that opens the Meeting screen.
+13. Tap quickly, speak, pause, wait a minute, resume. The take keeps recording and does not stop on resume. TalkBack says "Paused" while paused.
+14. Tap quickly and leave the phone untouched. After 30 minutes without any touch, pause, resume or panel action the take stops, is transcribed and saved, never discarded. Any touch restarts the 30 minutes.
+15. Hold, then pull the notification shade down so the system takes the touch. The take stops and is transcribed, not discarded.

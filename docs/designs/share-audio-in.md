@@ -383,7 +383,7 @@ Kotlin sources are under `app/src/main/kotlin/dev/sudharsana/babbleflow/` (short
 1.  `docs/designs/share-audio-in.md` (Create): this design, approved by the owner in its PR.
 2.  [`docs/adr/0015-share-audio-in.md`](../adr/0015-share-audio-in.md) (Create): the per job destination that can only get stricter; a runner outside the dictation controller with `LiveWork`; `shared` and `shared_local` sources and the "own voice" rule; decoding in a separate `:import` process; staged encrypted bytes at share time.
 3.  `docs/adr/0007-play-closed-test.md` (Modify): dated amendment: `dataSync` now also covers shared file transcription; `mediaProcessing` still not used.
-4.  `docs/HANDOFF.md` (Modify): one paragraph on the share feature and where its parts live.
+4.  `docs/maintainers/README.md` (Modify): one paragraph on the share feature and where its parts live.
 
 #### PR 1: live work record (no behaviour change)
 
@@ -450,7 +450,7 @@ Kotlin sources are under `app/src/main/kotlin/dev/sudharsana/babbleflow/` (short
 
 #### PR 7: device gate and release
 
-51. `docs/phone-lab.md` (Modify): the device gate: real WhatsApp Opus, M4A, MP3 and AMR files; a 10 and a 40 minute file on the phone model with times recorded; several files in one share; a dictation during an import; a kill partway; notifications denied; Android 14 to 16. Results written into this design's Open Questions.
+51. `docs/maintainers/device-checks.md` (Modify): the device gate: real WhatsApp Opus, M4A, MP3 and AMR files; a 10 and a 40 minute file on the phone model with times recorded; several files in one share; a dictation during an import; a kill partway; notifications denied; Android 14 to 16. Results written into this design's Open Questions.
 52. `app/src/main/res/values/bools.xml` (Modify): `share_audio_enabled` to `true`.
 53. `CHANGELOG.md` (Modify): one release line.
 54. `docs/RELEASING.md`, `docs/play-meeting-declarations.md` (Modify): the owner's Play steps (service declaration text, Data safety answers for shared audio files).
