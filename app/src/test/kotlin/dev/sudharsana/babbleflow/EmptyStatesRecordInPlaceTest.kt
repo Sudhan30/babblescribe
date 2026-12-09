@@ -135,6 +135,9 @@ class EmptyStatesRecordInPlaceTest {
             compose.runOnIdle {
                 assertEquals(title, 0, starts)
                 assertEquals(title, StudioPhase.IDLE, studio.state.value.phase)
+                // The same request Home's "Allow the microphone" makes: the gate asks the system for RECORD_AUDIO.
+                assertEquals(title, Manifest.permission.RECORD_AUDIO,
+                    shadowOf(compose.activity).lastRequestedPermission?.requestedPermissions?.singleOrNull())
             }
             compose.onAllNodesWithTag(tag).assertCountEquals(1)
         }
