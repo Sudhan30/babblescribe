@@ -9,23 +9,19 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 
 /**
- * True once the note page has read where a title suggestion would go: either the line saying why the Suggest title button is off (`title-note`) is on
- * screen, or the button is on (`suggest-title` enabled). Those are the only two answers the read has.
+ * True once the note page is up, which is when nothing above the Save button can still move on its own.
  *
- * Why a tap on Save waits for this. The route is read on an IO thread when the page opens. Until it lands the page holds an invisible stand in for the
- * line (so the usual answer, "nothing to ask", moves nothing), but a stand in is still a guess: on the first open after an install or after a change of setup that finds a route ready the line is
- * not shown and the page rises by the stand in once (later opens, even after a start of the app, reserve nothing), and a rarer reason of another length moves it by the difference. Before the stand in existed the line was inserted
- * between the title and the text and everything under it (the polish tabs, the text, the Save button) moved down by that line: 73 px at the test's
- * 412 dp xhdpi screen (the line is 65 px high, plus 8 px of spacing; Save top 666 px before, 739 px after). A tap works out where Save is, and the touch
- * reaches the screen a moment later with the main looper idled in between. When the page moves in that moment, the touch comes down where Save was and
- * is released where it is not, so Save never sees a click and nothing is saved. The editor is on from the first frame and Save appears with the first edit, so
- * waiting for them does not wait for this (a test types first, then taps). See `NoteTitleLineStaysPutTest` for what moves and what does not.
- *
- * Measured with the route read held back (a temporary delay in the read, not committed), on a JVM pinned to two cores under two busy loops: the old
- * Save tap lost 3 of 60 taps, every one of them with Save at 666 px before the tap and 739 px after; with this wait first, 0 of 60.
+ * Why a tap on Save waits for the page at all. The Suggest title route is read on an IO thread when the page opens, and a page that changes above Save
+ * after a tap has worked out where Save is makes the touch come down where Save was and go up where it is not: Save never sees a click and nothing is
+ * saved. That used to happen: the line saying why Suggest title is off was inserted between the title and the text when the read landed and moved
+ * everything under it (73 px at the test's 412 dp xhdpi screen). Now nothing is drawn when no title can be written, and the title row keeps its room
+ * (invisible) while the read is out and across a route that turns ready or stops being ready, so the read landing moves nothing in the cases a test
+ * starts from (nothing kept from an earlier read, or the last read ready). The one rise left is an open after a read that found no route, when the
+ * route is now ready: the button appears once. `NoteTitleLineStaysPutTest` names it and shows what moves and what does not.
+ * The editor is on from the first frame and Save appears with the first edit, so a test that types first and then taps has the page it needs.
  */
 internal fun ComposeTestRule.notePageSettled(): Boolean =
-    onAllNodesWithTag("title-note").fetchSemanticsNodes().isNotEmpty() || onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+    onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty()
 
 /** Waits until nothing above the Save button can still move (see [notePageSettled]). The wait names what it is waiting for when it gives up. */
 internal fun ComposeTestRule.awaitNotePageSettled() = waitUntilIdling { notePageSettled() }
@@ -34,7 +30,7 @@ internal fun ComposeTestRule.awaitNotePageSettled() = waitUntilIdling { notePage
 internal fun ComposeTestRule.saveTop(): String =
     runCatching { onNodeWithTag("note-save").fetchSemanticsNode().boundsInRoot.top.toString() }.getOrElse { "<unreadable: ${it.message?.lineSequence()?.firstOrNull()}>" }
 
-/** What the page held that decides where Save is: the title line (`title-note`) and whether Suggest title is on. For the failure message of a tap that saved nothing. */
+/** What the page held that can decide where Save is: the line a tap left under the title (`title-note`) and whether Suggest title is on. For the failure message of a tap that saved nothing. */
 internal fun ComposeTestRule.titleState(): String =
     "title-note nodes=${onAllNodesWithTag("title-note").fetchSemanticsNodes().size}, suggest-title enabled nodes=${onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().size}"
 

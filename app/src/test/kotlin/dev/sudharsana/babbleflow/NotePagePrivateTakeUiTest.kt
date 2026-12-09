@@ -64,10 +64,10 @@ class NotePagePrivateTakeUiTest {
         assertFalse(s.privateSession); assertTrue(s.takePrivate)
     }
 
-    @Test fun `the title button goes off mid private take although the switch is spent`() {
+    @Test fun `the title button goes away mid private take although the switch is spent`() {
         compose.waitUntilIdling { runCatching { compose.onNodeWithTag("suggest-title").assertIsEnabled() }.isSuccess }
         privateTakeInFlight()
-        compose.waitUntilIdling { runCatching { compose.onNodeWithTag("suggest-title").assertIsNotEnabled() }.isSuccess }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("suggest-title").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun `the Tools chips go off mid private take although the switch is spent`() {

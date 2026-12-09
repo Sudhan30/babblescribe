@@ -42,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
 class NotePageTapsTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private var late by mutableStateOf(false)
-    private var suggestEnabled by mutableStateOf(false)
+    private var up by mutableStateOf(true)
     private var saved = 0
     private var landsOnPress = false
 
@@ -50,8 +50,8 @@ class NotePageTapsTest {
         compose.setContent {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("A title")
-                Button({}, Modifier.testTag("suggest-title"), enabled = suggestEnabled) { Text("Suggest title") }
-                if (late) Text("Why Suggest title is off", Modifier.testTag(lateLine).height(200.dp))
+                if (up) Text("The note text", Modifier.testTag("transcript-text"))
+                if (late) Text("What a tap on Suggest title said", Modifier.testTag(lateLine).height(200.dp))
                 Button({ saved++ }, Modifier.testTag("note-save").pointerInput(Unit) {
                     // The late line lands the moment the finger is down: the tap has worked out where Save is, and the layout moves before the finger is up.
                     awaitPointerEventScope { while (true) { if (awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed } && landsOnPress) late = true } }
@@ -90,25 +90,12 @@ class NotePageTapsTest {
         assertEquals("Save did not move during the tap: $tap", top.findAll(tap).map { it.groupValues[1] }.distinct().count(), 1)
     }
 
-    @Test fun `the page is settled by the line that says why Suggest title is off, or by Suggest title being on, and not before`() {
+    @Test fun `the page is settled once its text is up, and not before`() {
+        up = false
         showPage()
-        assertFalse("nothing has landed", compose.notePageSettled())
-        landsAtNextIdle(); compose.waitUntilIdling { late }
-        assertTrue("the line is there", compose.notePageSettled())
-    }
-
-    @Test fun `Suggest title turned on settles the page too`() {
-        showPage()
-        assertFalse(compose.notePageSettled())
-        landsAtNextIdle { suggestEnabled = true }
+        assertFalse("the text is not up", compose.notePageSettled())
+        landsAtNextIdle { up = true }
         compose.awaitNotePageSettled()
-        assertTrue(suggestEnabled)
-        assertFalse("Suggest title is on, so no line was added", late)
-    }
-
-    @Test fun `a line with another tag does not settle the page`() {
-        showPage(lateLine = "something-else")
-        landsAtNextIdle(); compose.waitUntilIdling { late }
-        assertFalse(compose.notePageSettled())
+        assertTrue(compose.notePageSettled())
     }
 }

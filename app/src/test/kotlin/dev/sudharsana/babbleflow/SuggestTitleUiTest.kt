@@ -39,7 +39,14 @@ class SuggestTitleUiTest {
         restore=saved
     }
     private var restore:((android.content.Context)->TitleService)?=null
-    @After fun cleanup() {restore?.let {TitleSuggester.serviceFor=it}}
+    private val savedRead=TitleButtonRoute.pageRead
+    /** How many times the page has read its route; counted so a test can tell the read has landed when nothing on screen says so. */
+    private val reads=java.util.concurrent.atomic.AtomicInteger()
+    @Before fun countReads() {
+        TitleButtonRoute.resetPageReadMemory(app)
+        reads.set(0);TitleButtonRoute.pageRead={c,p->savedRead(c,p).also {reads.incrementAndGet()}}
+    }
+    @After fun cleanup() {restore?.let {TitleSuggester.serviceFor=it};TitleButtonRoute.pageRead=savedRead;TitleButtonRoute.resetPageReadMemory(app)}
 
     private fun connect() {
         val p=ProviderProfile("cleanup","Cleanup","text","chat","https://cleanup.local/v1","model",allowNoKey=true)
@@ -53,7 +60,6 @@ class SuggestTitleUiTest {
     }
     /** The route is read off the main thread, so the button settles a moment after the note opens. */
     private fun ready() = compose.waitUntilIdling {runCatching {compose.onNodeWithTag("suggest-title").assertIsEnabled()}.isSuccess}
-    private fun reasoned() = compose.waitUntilIdling {compose.onAllNodesWithTag("title-note").fetchSemanticsNodes().isNotEmpty()}
     private fun titleField()=compose.onNodeWithTag("transcript-title")
     private fun stored()=runBlocking {repo.entry("n")!!}
 
@@ -103,24 +109,28 @@ class SuggestTitleUiTest {
         compose.waitUntilIdling {compose.onAllNodesWithText("No title suggested").fetchSemanticsNodes().isNotEmpty()}
         assertEquals("",stored().title)
     }
-    @Test fun `with nothing to ask the button is disabled and says why`() {
-        show();reasoned()
-        compose.onNodeWithTag("suggest-title").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithTag("title-note").assertTextEquals(TitleButtonRoute.NOTHING_CHOSEN)
+    /** With no route nothing on screen says the read has landed, so wait for the page's read and then for the screen to take its answer. */
+    private fun landed() {compose.waitUntilIdling {reads.get()>0};compose.waitForIdle()}
+    private fun assertNoButtonAndNoReason() {
+        landed();compose.waitForIdle()
+        compose.onAllNodesWithTag("suggest-title").assertCountEquals(0)
+        compose.onAllNodesWithTag("title-note").assertCountEquals(0)
+        compose.onAllNodesWithText(app.getString(R.string.note_suggest_title)).assertCountEquals(0)
+        compose.onAllNodesWithText("Connections",substring=true).assertCountEquals(0)
+    }
+    @Test fun `with nothing to ask the button and its reason are not drawn`() {
+        show();assertNoButtonAndNoReason()
         assertTrue(sent.isEmpty())
     }
-    @Test @Config(sdk=[35],qualifiers="fr-w412dp-h892dp-xhdpi") fun `the reason under the button reads in the phone's language`() {
-        show();reasoned()
-        compose.onNodeWithTag("title-note").assertTextEquals(app.getString(R.string.tdy_title_nothing_chosen))
-        assertNotEquals(TitleButtonRoute.NOTHING_CHOSEN,app.getString(R.string.tdy_title_nothing_chosen))
-        compose.onNodeWithTag("title-note").assertTextContains("Connexions",substring=true)
+    @Test @Config(sdk=[35],qualifiers="fr-w412dp-h892dp-xhdpi") fun `with nothing to ask nothing is drawn in the phone's language either`() {
+        show();assertNoButtonAndNoReason()
+        compose.onAllNodesWithText(app.getString(R.string.tdy_title_nothing_chosen)).assertCountEquals(0)
     }
-    @Test @Config(sdk=[35],qualifiers="fr-w412dp-h892dp-xhdpi") fun `the paused reason reads in the phone's language`() {
+    @Test fun `on this phone only no button and no paused line are drawn`() {
         app.appPrefs().edit().putBoolean(PhoneOnly.KEY,true).commit()
         try {
-            show();reasoned()
-            compose.onNodeWithTag("title-note").assertTextEquals(app.getString(R.string.tdy_title_paused))
-            assertNotEquals(TitleButtonRoute.PHONE_ONLY,app.getString(R.string.tdy_title_paused))
+            show();assertNoButtonAndNoReason()
+            compose.onAllNodesWithText(app.getString(R.string.tdy_title_paused)).assertCountEquals(0)
         } finally {app.appPrefs().edit().putBoolean(PhoneOnly.KEY,false).commit()}
     }
     @Test fun `Phone and my server only turns a hosted step off for the button`() {
@@ -129,8 +139,8 @@ class SuggestTitleUiTest {
         app.saveConnection(ProviderProfile("sp","Speech box","speech","transcription","https://speech.local/v1","w",allowNoKey=true),"")
         SpeechFlows.save(app,SpeechFlow(2,listOf(FlowStep("sp",addedAt=1,model="w")),cloudAllowed=false))
         assertEquals(TitleButtonRoute.Unavailable(TitleButtonRoute.CLOUD_OFF),TitleButtonRoute.capture(app))
-        show();reasoned();compose.onNodeWithTag("suggest-title").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithTag("title-note").assertTextEquals(TitleButtonRoute.CLOUD_OFF)
+        show();assertNoButtonAndNoReason()
+        compose.onAllNodesWithText(app.getString(R.string.tdy_title_cloud_off)).assertCountEquals(0)
         // A private address is not cloud, so it still qualifies and is held to the own network.
         val nas=ProviderProfile("nas","NAS","text","chat","https://box.ts.net/v1","m",allowNoKey=true);app.saveConnection(nas,"");PolishFlows.choose(app,true,"nas","m")
         val route=(TitleButtonRoute.capture(app) as TitleButtonRoute.Ready).route
@@ -212,24 +222,30 @@ class SuggestTitleUiTest {
         compose.setContent {NotePage(app,repo,listOf(note),note.id,{},{},controller=vm)}
         compose.waitForIdle()
     }
-    @Test fun `in a Private session a cloud writing connection is never asked and the button says why`() {
+    @Test fun `in a Private session a cloud writing connection is never asked and no button is drawn`() {
         hostedWriting();val built=java.util.concurrent.atomic.AtomicInteger();TextCall.built={built.incrementAndGet()}
         try {
             val vm=studio();vm.privateSession(true);assertTrue(vm.state.value.privateSession)
-            showWith(vm);reasoned()
-            compose.onNodeWithTag("suggest-title").performScrollTo().assertIsNotEnabled().performClick()
-            compose.onNodeWithTag("title-note").assertTextEquals(UserText.CLOUD_OFF_PRIVATE)
+            showWith(vm);landed()
+            compose.onAllNodesWithTag("suggest-title").assertCountEquals(0)
+            compose.onAllNodesWithTag("title-note").assertCountEquals(0)
             compose.waitForIdle()
             assertTrue(sent.isEmpty());assertEquals(0,built.get())
         } finally {TextCall.built=null}
     }
-    @Test fun `a Private session started after the button was ready stops the tap before any send`() {
+    @Test fun `a Private session started after the button was ready stops the tap before any send and the button goes`() {
         hostedWriting();val built=java.util.concurrent.atomic.AtomicInteger();TextCall.built={built.incrementAndGet()}
         try {
             val vm=studio();showWith(vm);ready()
+            // The page reads its route again when the session starts; hold that read so the button is still there for the tap, as it is in the moment before the read lands.
+            val gate=java.util.concurrent.CountDownLatch(1)
+            TitleButtonRoute.pageRead={c,p->gate.await(10,java.util.concurrent.TimeUnit.SECONDS);savedRead(c,p)}
             vm.privateSession(true);assertTrue(vm.state.value.privateSession)
             compose.onNodeWithTag("suggest-title").performScrollTo().performClick()
-            compose.waitUntilIdling {runCatching {compose.onNodeWithTag("title-note").assertTextEquals(UserText.CLOUD_OFF_PRIVATE)}.isSuccess}
+            gate.countDown()
+            // The tap itself finds the route closed and sends nothing; once the page reads again the button goes, with no line about why.
+            compose.waitUntilIdling {compose.onAllNodesWithTag("suggest-title").fetchSemanticsNodes().isEmpty()}
+            compose.onAllNodesWithTag("title-note").assertCountEquals(0)
             assertTrue("no title call was made",sent.isEmpty());assertEquals(0,built.get());assertEquals("",stored().title)
         } finally {TextCall.built=null}
     }

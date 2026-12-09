@@ -2,7 +2,10 @@ package dev.sudharsana.babbleflow
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -24,10 +27,12 @@ import java.util.concurrent.TimeUnit
 import javax.crypto.KeyGenerator
 
 /**
- * The note page must not jump when its title line loads. Where a title suggestion would go is read on an IO thread, and the line saying why Suggest
- * title is off (`title-note`) is inserted between the title and the text only when that read says "nothing to ask". Before the fix everything under the
- * title (the polish tabs, the text, what sits under it) moved down by that line a moment after the page opened. Each test holds the read behind a gate, measures the
- * text and the meta line under it, lets the read land and measures again.
+ * The note page must not jump when its Suggest title row comes or goes. Where a title suggestion would go is read on an IO thread. With a route ready the
+ * row shows the button; with none it shows nothing (no greyed out button and no reason line, ADR-006 section 3 as amended 2026-12-09). The page keeps the
+ * row's room, drawn invisible with nothing for the screen reader, while the read is out and the last read was ready or never kept, while a Private session
+ * is on, and for the rest of an open once the row was drawn or held. So the text and what sits under it stay where they are when the read lands and when
+ * the route turns ready or stops being ready with the page open. Each test holds the read behind a gate, measures, lets the read land and measures again.
+ * The one rise left is named in `a setup that became ready since the last read shows its button once`.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
@@ -40,8 +45,10 @@ class NoteTitleLineStaysPutTest {
     private val savedRead = TitleButtonRoute.pageRead
     private var gate = CountDownLatch(0)
     private var readDone = CountDownLatch(0)
+    private var notes by mutableStateOf(listOf<TranscriptEntry>())
 
     private val ready = TitleButtonRoute.Ready(DictationCleanupRoute(profile = ProviderProfile("t", "T", "text", "chat", "https://t.example/v1", "m", allowNoKey = true)))
+    private val none = TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)
 
     @Before fun setup() {
         app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
@@ -49,6 +56,7 @@ class NoteTitleLineStaysPutTest {
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); val cipher = AesHistoryCipher { key }
         repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "ntl-${UUID.randomUUID()}.db"), cipher), null, NoteVersions(NoteVersionDatabase(app, "ntlv-${UUID.randomUUID()}.db"), cipher))
         note = TranscriptEntry(id = "n", text = "um hello there", original = "um hello there", title = "Plan")
+        notes = listOf(note)
         runBlocking { assertTrue(repo.save(note, repo.policy())) }
     }
 
@@ -64,10 +72,11 @@ class NoteTitleLineStaysPutTest {
     /** Bumping this opens the note again from scratch: a new composition, so the read starts over. */
     private val opening = mutableIntStateOf(0)
     private var shown = false
+    private var vm: StudioViewModel? = null
     private fun open() {
         if (shown) { reopen(); compose.waitUntilIdling { compose.onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle(); return }
         shown = true
-        compose.setContent { BabbleFlowTheme(false) { key(opening.intValue) { NotePage(app, repo, listOf(note), note.id, {}, {}) } } }
+        compose.setContent { BabbleFlowTheme(false) { key(opening.intValue) { NotePage(app, repo, notes, note.id, {}, {}, controller = vm) } } }
         compose.waitUntilIdling { compose.onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
     }
@@ -75,135 +84,175 @@ class NoteTitleLineStaysPutTest {
     /** Where the node starts and how big it is, as laid out: not clipped to the window, so a node below the fold is measured too. */
     private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag).fetchSemanticsNode().let { Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
     private fun lineShown() = compose.onAllNodesWithTag("title-note").fetchSemanticsNodes().isNotEmpty()
+    private fun buttonShown() = compose.onAllNodesWithTag("suggest-title").fetchSemanticsNodes().isNotEmpty()
+    private fun buttonOn() = compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
     private fun landed() { release(); compose.waitUntilIdling { readDone.count == 0L }; compose.waitForIdle() }
-
-    private fun assertNothingMovesWhenTheLineLoads(reason: String = TitleButtonRoute.NOTHING_CHOSEN) {
-        hold(TitleButtonRoute.Unavailable(reason)); open()
-        val text = bounds("transcript-text"); val below = bounds("note-meta")
-        assertFalse("the line must still be waiting for its read", lineShown())
-        landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
-        assertEquals("the text moved when the title line loaded (reason: $reason)", text, bounds("transcript-text"))
-        assertEquals("what sits under the text moved when the title line loaded (reason: $reason)", below, bounds("note-meta"))
-        compose.onNodeWithTag("title-note").assertTextEquals(reason)
+    private fun readyLoaded() { compose.waitUntilIdling { buttonOn() }; compose.waitForIdle() }
+    private fun stored(): Any? = app.appPrefs().all[TitleButtonRoute.LAST_READ_READY_PREF]
+    /** A start of the app: the process forgets what it held in memory, the preferences stay. */
+    private fun startOfTheApp() { TitleButtonRoute.forgetMemoryOnly() }
+    /** Nothing about why a title cannot be written is drawn or read out, whatever the reason. */
+    private fun assertNothingSaysWhy() {
+        assertFalse("a reason line is drawn", lineShown())
+        for (why in listOf(TitleButtonRoute.NOTHING_CHOSEN, TitleButtonRoute.CLOUD_OFF, TitleButtonRoute.PHONE_ONLY))
+            compose.onAllNodesWithText(why, substring = true).assertCountEquals(0)
     }
 
-    @Test fun `the text and what sits under it stay put when the title line loads on first open`() = assertNothingMovesWhenTheLineLoads()
-    @Test fun `they stay put at font scale 2`() { RuntimeEnvironment.setFontScale(2f); assertNothingMovesWhenTheLineLoads() }
-    @Test @Config(qualifiers = "w892dp-h412dp-xhdpi") fun `they stay put in landscape`() = assertNothingMovesWhenTheLineLoads()
-    @Test @Config(qualifiers = "w892dp-h412dp-xhdpi") fun `they stay put in landscape at font scale 2`() { RuntimeEnvironment.setFontScale(2f); assertNothingMovesWhenTheLineLoads() }
-
-    /**
-     * The stand in holds the room of the line the read gives most often: the words for an unset connection, or the "paused" words while On this phone only is
-     * on (a setting the page knows at once). The other reasons depend on what the read finds in the key store, so the page cannot know them first.
-     */
-    private fun assertTheLikelyReasonsFit() {
-        assertNothingMovesWhenTheLineLoads(TitleButtonRoute.NOTHING_CHOSEN)
-        app.appPrefs().edit().putBoolean(PhoneOnly.KEY, true).commit()
-        try { assertNothingMovesWhenTheLineLoads(TitleButtonRoute.PHONE_ONLY) } finally { app.appPrefs().edit().putBoolean(PhoneOnly.KEY, false).commit() }
-    }
-    @Test fun `the unset connection and the phone only reasons are as tall as the stand in`() = assertTheLikelyReasonsFit()
-    @Test fun `the unset connection and the phone only reasons are as tall as the stand in at font scale 2`() { RuntimeEnvironment.setFontScale(2f); assertTheLikelyReasonsFit() }
-
-    /** A rarer reason is a different length, so the page moves by the difference, once, and the line still says the real reason. Never by the whole line. */
-    @Test fun `a rarer reason shows its own words and moves the page by the difference only`() {
-        val full = run { hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open(); val t = bounds("note-meta").top; landed(); t }
-        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.CLOUD_OFF)); open()
-        val waiting = bounds("note-meta").top
-        landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
-        compose.onNodeWithTag("title-note").assertTextEquals(TitleButtonRoute.CLOUD_OFF)
-        assertEquals("the stand in is the same room whatever the read will say", full, waiting, 0.5f)
-        val shift = Math.abs(bounds("note-meta").top - waiting)
-        assertTrue("a rarer reason must move the page by less than a whole line (moved $shift px)", shift < 73f)
+    /** With nothing kept, the row's room is held from the first frame, so a read that finds no route moves nothing and draws nothing. */
+    private fun assertNothingMovesWhenTheReadLands(reason: TitleButtonRoute.Unavailable = none) {
+        hold(reason); open()
+        val title = bounds("transcript-title"); val text = bounds("transcript-text"); val below = bounds("note-meta")
+        assertFalse("no button before the read", buttonShown()); assertNothingSaysWhy()
+        landed(); compose.waitForIdle()
+        assertFalse("no button when no route can write a title (reason: ${reason.reason})", buttonShown()); assertNothingSaysWhy()
+        assertEquals("the title moved when the read landed (reason: ${reason.reason})", title, bounds("transcript-title"))
+        assertEquals("the text moved when the read landed (reason: ${reason.reason})", text, bounds("transcript-text"))
+        assertEquals("what sits under the text moved when the read landed (reason: ${reason.reason})", below, bounds("note-meta"))
     }
 
-    /**
-     * A person whose route is ready sees no line. With nothing stored (the first open after an install or after this update) the page cannot know that,
-     * so it holds the row and gives it back once. This test names that one rise, so nobody mistakes it for a leftover; the next tests show it never happens again.
-     */
-    @Test fun `with a route ready no line is shown and the very first open with nothing stored gives the reserved row back once`() {
+    @Test fun `no button and no reason are drawn when nothing can write a title and nothing moves when the read lands`() = assertNothingMovesWhenTheReadLands()
+    @Test fun `the same at font scale 2`() { RuntimeEnvironment.setFontScale(2f); assertNothingMovesWhenTheReadLands() }
+    @Test @Config(qualifiers = "w892dp-h412dp-xhdpi") fun `the same in landscape`() = assertNothingMovesWhenTheReadLands()
+    @Test @Config(qualifiers = "w892dp-h412dp-xhdpi") fun `the same in landscape at font scale 2`() { RuntimeEnvironment.setFontScale(2f); assertNothingMovesWhenTheReadLands() }
+    @Test fun `every reason is the same room and none is drawn`() {
+        for (r in listOf(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN), TitleButtonRoute.Unavailable(TitleButtonRoute.CLOUD_OFF), TitleButtonRoute.Unavailable(TitleButtonRoute.PHONE_ONLY))) {
+            TitleButtonRoute.resetPageReadMemory(app); assertNothingMovesWhenTheReadLands(r)
+        }
+    }
+
+    /** With nothing kept and a route ready, the invisible stand in becomes the button in the same place: nothing moves. */
+    @Test fun `with nothing kept a route that is ready shows its button and moves nothing`() {
         hold(ready); open()
-        val waiting = bounds("note-meta")
-        landed(); compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        val text = bounds("transcript-text"); val below = bounds("note-meta")
+        assertFalse(buttonShown())
+        landed(); readyLoaded()
+        assertEquals(text, bounds("transcript-text")); assertEquals("the page moved when the button came", below, bounds("note-meta"))
         assertFalse(lineShown())
-        assertTrue("the loaded page must not keep the reserved row", bounds("note-meta").top < waiting.top)
     }
 
-    /** After one read found a route ready, every later open of the page reserves nothing and moves nothing when its read lands. */
+    /** After one read found a route ready, every later open draws the button (off until the read lands) and moves nothing when the read lands. */
     @Test fun `once a route was read ready the next opens move nothing`() {
-        hold(ready); open(); landed()
-        compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle()
+        hold(ready); open(); landed(); readyLoaded()
         val loaded = bounds("note-meta")
         repeat(2) {
             hold(ready); open()
-            assertEquals("a later open must not reserve the row", loaded, bounds("note-meta"))
-            assertEquals(loaded.top, bounds("note-meta").top, 0f)
-            landed(); compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle()
+            assertTrue("the button is drawn from the first frame", buttonShown()); compose.onNodeWithTag("suggest-title").assertIsNotEnabled()
+            assertEquals("a later open must not move the page", loaded, bounds("note-meta"))
+            landed(); readyLoaded()
             assertEquals("the page moved when the read landed on a later open", loaded, bounds("note-meta"))
             assertFalse(lineShown())
         }
     }
 
-    /** Where the last read found nothing to ask, the next open still holds the row, so the line arrives without moving anything. */
-    @Test fun `once a route was read unavailable the next open still holds the row`() {
-        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open(); landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
-        assertNothingMovesWhenTheLineLoads()
+    /** A setup that stopped being ready: the button goes and the page keeps the room for this open, so nothing moves. */
+    @Test fun `a route that stops being ready takes the button away and moves nothing`() {
+        hold(ready); open(); landed(); readyLoaded()
+        val loaded = bounds("note-meta")
+        hold(none); open()
+        assertTrue(buttonShown()); assertEquals(loaded, bounds("note-meta"))
+        landed(); compose.waitUntilIdling { !buttonShown() }; compose.waitForIdle()
+        assertEquals("the page moved when the button went", loaded, bounds("note-meta"))
+        assertNothingSaysWhy()
+        assertEquals(false, stored())
     }
 
-    /** The memory is one yes or no kept in the process: a setup that changed from ready to unavailable moves the page once, by the line, and the next open holds it. */
-    @Test fun `a setup that stops being ready shows its line once and the next open holds the room`() {
-        hold(ready); open(); landed(); compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle()
-        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open()
+    /** Where the last read found nothing, the next open draws nothing and holds nothing: the page is one row shorter than the held one, and still moves nothing. */
+    @Test fun `once a route was read unavailable the next open holds no room and moves nothing`() {
+        hold(none); open(); landed(); compose.waitForIdle()
+        val held = bounds("note-meta")
+        hold(none); open()
+        val shorter = bounds("note-meta")
+        assertTrue("the row's room must be given back on the next open (held ${held.top}, now ${shorter.top})", shorter.top < held.top)
+        landed(); compose.waitForIdle()
+        assertEquals("the page moved when the read landed", shorter, bounds("note-meta"))
+        assertFalse(buttonShown()); assertNothingSaysWhy()
+    }
+
+    /** The one rise: a read that found no route last time and a route ready now. The button comes once, the answer is kept, and the next open moves nothing. */
+    @Test fun `a setup that became ready since the last read shows its button once`() {
+        hold(none); open(); landed(); compose.waitForIdle()
+        hold(ready); open()
         val before = bounds("note-meta").top
-        landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
-        assertTrue("the line is inserted once, pushing the page down", bounds("note-meta").top > before)
-        assertNothingMovesWhenTheLineLoads()
+        assertFalse("nothing is drawn while the read is out", buttonShown())
+        landed(); readyLoaded()
+        assertTrue("the button is drawn once, pushing the page down", bounds("note-meta").top > before)
+        assertEquals(true, stored())
+        val loaded = bounds("note-meta")
+        hold(ready); open(); assertEquals(loaded, bounds("note-meta")); landed(); readyLoaded(); assertEquals(loaded, bounds("note-meta"))
     }
 
-    private fun readyLoaded() { compose.waitUntilIdling { compose.onAllNodes(hasTestTag("suggest-title") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle() }
-    private fun stored(): Any? = app.appPrefs().all[TitleButtonRoute.LAST_READ_READY_PREF]
-    /** A start of the app: the process forgets what it held in memory, the preferences stay. */
-    private fun startOfTheApp() { TitleButtonRoute.forgetMemoryOnly() }
+    /** The page opened and the route turned ready later (the title changed, so the page reads again): the room was held from the first frame, so nothing moves. */
+    @Test fun `a route that turns ready while the page is open moves nothing`() {
+        hold(none); open(); landed(); compose.waitForIdle()
+        assertFalse(buttonShown())
+        val text = bounds("transcript-text"); val below = bounds("note-meta")
+        TitleButtonRoute.pageRead = { _, _ -> ready }
+        notes = listOf(note.copy(title = "Plan B")); compose.waitForIdle()
+        readyLoaded()
+        assertEquals(text, bounds("transcript-text")); assertEquals("the page moved when the route turned ready", below, bounds("note-meta"))
+    }
+
+    /** The same for a route that stops being ready while the page is open. */
+    @Test fun `a route that stops being ready while the page is open moves nothing`() {
+        hold(ready); open(); landed(); readyLoaded()
+        val text = bounds("transcript-text"); val below = bounds("note-meta")
+        TitleButtonRoute.pageRead = { _, _ -> none }
+        notes = listOf(note.copy(title = "Plan B")); compose.waitUntilIdling { !buttonShown() }; compose.waitForIdle()
+        assertEquals(text, bounds("transcript-text")); assertEquals("the page moved when the route stopped being ready", below, bounds("note-meta"))
+        assertNothingSaysWhy()
+    }
+
+    private fun studio(): StudioViewModel {
+        val c = StudioController(app, repo, { error("no mic") }, StudioSpeechProcessor { _, _ -> StudioText("x") }, { error("unused") }, { true })
+        return StudioViewModel(c, false)
+    }
+
+    /**
+     * A Private session makes the route unavailable and ending it may make it ready again, so the room is held while one is on even when the last read found
+     * none. Here the last read found none (the page holds nothing otherwise), the page opens in a Private session, and the session ends with the page open.
+     */
+    @Test fun `a route that turns ready when a Private session ends moves nothing`() {
+        TitleButtonRoute.notePageRead(app, none)
+        val v = studio(); v.privateSession(true); vm = v
+        TitleButtonRoute.pageRead = { _, privateTake -> if (privateTake) none else ready }
+        open(); compose.waitForIdle()
+        assertFalse(buttonShown())
+        val text = bounds("transcript-text"); val below = bounds("note-meta")
+        compose.runOnIdle { v.privateSession(false) }
+        readyLoaded()
+        assertEquals(text, bounds("transcript-text")); assertEquals("the page moved when the Private session ended", below, bounds("note-meta"))
+    }
 
     /** What is kept is only a yes or no, never the route it came from (a route carries the connection to a provider), and it is the one key this answer owns. */
     @Test fun `what is kept is a yes or no and not the route`() {
         assertNull(TitleButtonRoute.lastPageReadWasReady(app)); assertNull(stored())
         hold(ready); open(); landed()
         assertEquals(true, TitleButtonRoute.lastPageReadWasReady(app)); assertEquals(true, stored())
-        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open(); landed()
+        hold(none); open(); landed()
         assertEquals(false, TitleButtonRoute.lastPageReadWasReady(app)); assertEquals(false, stored())
         assertTrue("the stored answer must be a boolean and nothing else", app.appPrefs().all.filterKeys { it == TitleButtonRoute.LAST_READ_READY_PREF }.values.all { it is Boolean })
     }
 
-    /** The point of keeping it: after a start of the app a person whose route is ready sees no rise on the first note they open. */
+    /** The point of keeping it: after a start of the app a person whose route is ready sees no change on the first note they open. */
     @Test fun `after a start of the app a ready route's first open moves nothing`() {
         hold(ready); open(); landed(); readyLoaded()
         val loaded = bounds("note-meta")
         startOfTheApp()
         hold(ready); reopen(); compose.waitUntilIdling { compose.onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty() }; compose.waitForIdle()
-        assertEquals("the first open after a start must not reserve the row", loaded, bounds("note-meta"))
+        assertEquals("the first open after a start must not move", loaded, bounds("note-meta"))
         landed(); readyLoaded()
         assertEquals("the page moved when the read landed on the first open after a start", loaded, bounds("note-meta"))
-        assertFalse(lineShown())
     }
 
-    /** An answer of unavailable also survives a start: the row is still held, so the line arrives without moving anything. */
-    @Test fun `after a start of the app an unavailable answer still holds the row`() {
-        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open(); landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
+    /** An answer of unavailable also survives a start: the next open holds no room and draws nothing. */
+    @Test fun `after a start of the app an unavailable answer still holds no room`() {
+        hold(none); open(); landed(); compose.waitForIdle()
+        val held = bounds("note-meta").top
         startOfTheApp()
-        assertNothingMovesWhenTheLineLoads()
-    }
-
-    /** A setup that changes across a start moves the page once (the old answer was wrong), and the open after that follows the new answer. */
-    @Test fun `a setup that changed since the last start moves once and then follows`() {
-        hold(ready); open(); landed(); readyLoaded()
-        startOfTheApp()
-        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open()
-        val before = bounds("note-meta").top
-        landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
-        assertTrue("the line is inserted once, pushing the page down", bounds("note-meta").top > before)
-        assertEquals(false, stored())
-        startOfTheApp()
-        assertNothingMovesWhenTheLineLoads()
+        hold(none); open()
+        assertTrue(bounds("note-meta").top < held)
+        landed(); compose.waitForIdle()
+        assertFalse(buttonShown()); assertNothingSaysWhy()
     }
 
     /** The preference is written only when the answer changes: an unchanged answer leaves it alone (it is removed behind the cache here, and must stay removed). */
@@ -213,7 +262,7 @@ class NoteTitleLineStaysPutTest {
         app.appPrefs().edit().remove(TitleButtonRoute.LAST_READ_READY_PREF).commit()
         TitleButtonRoute.notePageRead(app, ready)
         assertNull("an unchanged answer was written again", stored())
-        TitleButtonRoute.notePageRead(app, TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN))
+        TitleButtonRoute.notePageRead(app, none)
         assertEquals(false, stored())
     }
 
@@ -226,38 +275,25 @@ class NoteTitleLineStaysPutTest {
         assertEquals("a restore must not apply the hint", true, stored())
     }
 
-    /** The page is the same once loaded whether or not the read was slow: the first open and an open after the answer is known meet at the same place. */
-    @Test fun `once loaded the page is where it would be with no wait`() {
-        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open()
-        landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
-        val slow = bounds("note-meta")
-        TitleButtonRoute.pageRead = { _, _ -> TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN) }
-        reopen()
-        compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
-        assertEquals(slow, bounds("note-meta"))
+    /** What the screen reader walks holds the button only when it is real: the held room says nothing and offers nothing to tap. */
+    @Test fun `the held room is invisible to the screen reader`() {
+        hold(none); open(); landed(); compose.waitForIdle()
+        compose.onAllNodesWithText(app.getString(R.string.note_suggest_title)).assertCountEquals(0)
+        assertFalse(buttonShown())
+        assertNothingSaysWhy()
     }
 
-    /** What the screen reader walks holds the line only when it is real. */
-    @Test fun `the stand in is invisible to the screen reader`() {
-        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open()
-        assertFalse(lineShown())
-        compose.onAllNodesWithText(TitleButtonRoute.NOTHING_CHOSEN, substring = true).assertCountEquals(0)
-        landed(); compose.waitUntilIdling { lineShown() }
-        compose.onNodeWithTag("title-note").assertTextEquals(TitleButtonRoute.NOTHING_CHOSEN)
-    }
-
-    /** The stand in takes the line's room but draws nothing: where the line will be, the pending page is the plain background. */
-    @Test fun `the stand in draws nothing where the line will be`() {
-        hold(TitleButtonRoute.Unavailable(TitleButtonRoute.NOTHING_CHOSEN)); open()
-        val pending = compose.onRoot().captureToImage().let { img -> IntArray(img.width * img.height).also { img.readPixels(it) } to img.width }
-        landed(); compose.waitUntilIdling { lineShown() }; compose.waitForIdle()
-        val box = bounds("title-note")
-        val (px, width) = pending
-        val background = px[box.top.toInt() * width + 1]
+    /** The held room takes the button's place but draws nothing: where the button would be, the page is the plain background. */
+    @Test fun `the held room draws nothing`() {
+        hold(none); open(); landed(); compose.waitForIdle()
+        val title = bounds("transcript-title"); val text = bounds("transcript-text")
+        val dp = app.resources.displayMetrics.density
+        val top = title.bottom.toInt() + (4 * dp).toInt() + 1; val bottom = top + (44 * dp).toInt()
+        assertTrue("the page keeps a row between the title and the text", text.top - title.bottom >= 48 * dp)
+        val img = compose.onRoot().captureToImage(); val px = IntArray(img.width * img.height).also { img.readPixels(it) }
+        val background = px[top * img.width + 1]
         var inked = 0
-        for (y in box.top.toInt() until box.bottom.toInt()) for (x in box.left.toInt() until box.right.toInt()) if (px[y * width + x] != background) inked++
-        assertEquals("the stand in drew $inked pixels where the line goes", 0, inked)
-        val real = compose.onRoot().captureToImage().let { img -> IntArray(img.width * img.height).also { img.readPixels(it) } }
-        assertTrue("the real line draws ink in its box", (box.top.toInt() until box.bottom.toInt()).any { y -> (box.left.toInt() until box.right.toInt()).any { x -> real[y * width + x] != background } })
+        for (y in top until bottom) for (x in 0 until img.width) if (px[y * img.width + x] != background) inked++
+        assertEquals("the held room drew $inked pixels", 0, inked)
     }
 }
