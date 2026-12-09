@@ -51,6 +51,7 @@ import javax.crypto.KeyGenerator
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DesignReviewLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val cleanUsage = CleanUsageSinkRule()
     private val app get() = compose.activity
     private val key = MeetingTestSupport.key()
     private lateinit var history: TranscriptRepository
@@ -307,6 +308,6 @@ class DesignReviewLayoutTest {
     }
 
     @Test fun `heatmap cells meet the 48dp touch target`() {
-        assertTrue(source("InsightsExtras.kt").contains("Modifier.weight(1f).height(48.dp).clip(shape)"))
+        assertTrue(source("InsightsExtras.kt").contains("Modifier.weight(1f).heightIn(min = 48.dp).clip(shape)"))
     }
 }

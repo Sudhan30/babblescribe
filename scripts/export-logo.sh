@@ -4,9 +4,8 @@
 # Outputs (git-ignored, under artifacts/branding/):
 #   play-store-icon-512.png  512x512, accent background, paper mark, full-bleed square
 #                            (Google Play applies its own mask).
-# The Android vector drawables, docs/logo.svg, docs/favicon.svg and the server asset are
-# hand-synced copies of the same geometry; branding/README.md lists them.
-# No docs page needs a PNG fallback, so none is produced.
+# The Android vector drawables and the server asset are hand-synced copies of the same
+# geometry; branding/README.md lists them. No PNG fallback for a web page is produced.
 #
 # Requires: rsvg-convert (librsvg), sha256sum.
 set -euo pipefail

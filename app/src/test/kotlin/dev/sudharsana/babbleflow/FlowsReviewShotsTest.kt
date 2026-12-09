@@ -117,7 +117,7 @@ abstract class FlowsReviewShots(private val tag: String, private val appearance:
         if (seeded) seed(true) else compose.activity.appPrefs().edit().putString("appearance", appearance).commit()
         compose.setContent {
             BabbleFlowTheme(appearance == "Dark") {
-                Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { AppTopBar(title, onBack = {}) }) { padding ->
+                Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { AppTopBar(title, onBack = {}, backDescription = compose.activity.getString(R.string.routes_back_to, compose.activity.getString(R.string.routes_back_settings))) }) { padding ->
                     Box(Modifier.padding(padding)) { content() }
                 }
             }

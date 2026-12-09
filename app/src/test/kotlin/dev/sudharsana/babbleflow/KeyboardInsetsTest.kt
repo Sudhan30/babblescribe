@@ -42,9 +42,7 @@ class KeyboardInsetsTest {
     private val compose get() = retrying.compose
     private val app get() = compose.activity
     private val density get() = app.resources.displayMetrics.density
-    private val voiceField = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
-    private var previousVoice: Any? = null
-    @After fun restore() { voiceField.set(null, previousVoice) }
+    @After fun restore() { VoiceRecordingStore.resetForTest() }
 
     private fun insets(root: View, navigationDp: Int, keyboardDp: Int) = compose.runOnIdle {
         val builder = WindowInsetsCompat.Builder()
@@ -108,8 +106,7 @@ class KeyboardInsetsTest {
         val cipher = AesHistoryCipher { key }
         app.appPrefs().edit().clear().putString(FirstRun.KEY, "phone").commit()
         val history = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "kb-${UUID.randomUUID()}.db"), cipher))
-        previousVoice = voiceField.get(null)
-        voiceField.set(null, VoiceRecordingStore(File(app.cacheDir, "kb-${UUID.randomUUID()}"), cipher))
+        VoiceRecordingStore.createForTest(File(app.cacheDir, "kb-${UUID.randomUUID()}"), cipher)
         compose.setContent { BabbleFlowApp(app, Routes.SETTINGS, history) }
         compose.waitForIdle()
         val root = app.window.decorView

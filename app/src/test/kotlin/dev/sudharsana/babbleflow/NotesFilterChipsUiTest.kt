@@ -1,6 +1,8 @@
 package dev.sudharsana.babbleflow
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
@@ -46,6 +48,13 @@ class NotesFilterChipsUiTest {
         }
         compose.waitForIdle()
     }
+    private fun showLive(list: MutableState<List<TranscriptEntry>>, shareAudio: Boolean = true) {
+        val app = compose.activity
+        compose.setContent {
+            BabbleFlowTheme(false) { HistoryScreen(app, app.appPrefs(), repo, list.value, WeeklyScorecard(), false, "", {}, shareAudioEnabled = shareAudio) }
+        }
+        compose.waitForIdle()
+    }
     private fun chip(name: String) = compose.onNodeWithTag("notes-filter-$name")
     private fun shown(vararg texts: String) = texts.forEach { compose.onNodeWithText(it, substring = true).assertExists() }
     private fun hidden(vararg texts: String) = texts.forEach { compose.onNodeWithText(it, substring = true).assertDoesNotExist() }
@@ -74,13 +83,54 @@ class NotesFilterChipsUiTest {
         shown("shared grocery clip");hidden("kept off cloud", "grocery list")
     }
     @Test fun aFilterThatMatchesNothingSaysSoAndShowAllNotesRestoresTheList() {
-        show(listOf(note("a", text = "alpha"), note("b", text = "beta")))
+        val list = mutableStateOf(listOf(note("a", text = "alpha"), note("b", pinned = true, text = "beta")))
+        showLive(list)
         chip("pinned").performClick();compose.waitForIdle()
+        shown("beta");hidden("alpha")
+        // The pinned note is unpinned (or deleted) while the Pinned chip is chosen.
+        list.value = listOf(note("a", text = "alpha"), note("b", text = "beta"))
+        compose.waitForIdle()
         compose.onNodeWithText("No notes match this filter.").assertExists()
-        chip("pinned").assertExists()
+        hidden("alpha", "beta")
+        chip("pinned").assertExists().assertIsSelected();chip("all").assertExists()
         compose.onNodeWithTag("filter-show-all").performClick();compose.waitForIdle()
-        shown("alpha", "beta");chip("all").assertIsSelected()
+        shown("alpha", "beta")
         compose.onNodeWithText("No notes match this filter.").assertDoesNotExist()
+        // Back on All with nothing pinned: the chip row is gone, there is nothing left to choose between.
+        compose.onNodeWithTag("notes-filter-chips").assertDoesNotExist()
+    }
+    @Test fun aChosenChipWhoseNotesWereDeletedStaysAndAllSwitchesBack() {
+        val list = mutableStateOf(listOf(note("a", text = "alpha"), note("m", source = "meeting", text = "standup")))
+        showLive(list)
+        chip("meetings").performClick();compose.waitForIdle()
+        list.value = listOf(note("a", text = "alpha"))
+        compose.waitForIdle()
+        chip("meetings").assertExists().assertIsSelected()
+        chip("all").performClick();compose.waitForIdle()
+        shown("alpha");chip("meetings").assertDoesNotExist();compose.onNodeWithTag("notes-filter-chips").assertDoesNotExist()
+    }
+    @Test fun onlyPlainNotesShowNoChipRowAtAll() {
+        show(listOf(note("a", text = "alpha"), note("b", text = "beta")))
+        compose.onNodeWithTag("notes-filter-chips").assertDoesNotExist()
+        listOf("all", "pinned", "meetings", "shared").forEach { chip(it).assertDoesNotExist() }
+        shown("alpha", "beta")
+    }
+    @Test fun aPinnedNoteShowsAllAndPinnedButNotMeetings() {
+        show(listOf(note("a", text = "alpha"), note("b", pinned = true, text = "beta")))
+        chip("all").assertExists();chip("pinned").assertExists();chip("meetings").assertDoesNotExist();chip("shared").assertDoesNotExist()
+    }
+    @Test fun aMeetingNoteShowsTheMeetingsChipOnly() {
+        show(listOf(note("a", text = "alpha"), note("m", source = "meeting", text = "standup")))
+        chip("all").assertExists();chip("meetings").assertExists();chip("pinned").assertDoesNotExist();chip("shared").assertDoesNotExist()
+    }
+    @Test fun theSharedChipNeedsBothTheFlagAndASharedNote() {
+        val withShared = listOf(note("a", text = "alpha"), note("s", source = TranscriptSource.SHARED, text = "clip"))
+        show(withShared, shareAudio = true)
+        chip("shared").assertExists()
+    }
+    @Test fun theSharedChipIsAbsentWithTheFlagOnButNoSharedNote() {
+        show(listOf(note("a", text = "alpha"), note("b", pinned = true, text = "beta")), shareAudio = true)
+        chip("shared").assertDoesNotExist();chip("pinned").assertExists()
     }
     @Test fun searchPlusChipWithNoMatchOffersShowAllNotes() {
         show();chip("pinned").performClick()

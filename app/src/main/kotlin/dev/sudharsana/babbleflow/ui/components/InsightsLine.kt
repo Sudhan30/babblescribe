@@ -59,9 +59,11 @@ internal class LinePoint(val value: Double?, val axisLabel: String)
     // Room for the peak label above the peak dot, whatever the font scale (a fixed 20dp overlapped the dot at 2.0x).
     val topPad = with(density) { insightsLineTopPad(max(valueLabel?.size?.height ?: 0, zeroLabel.size.height), density = this) }
     val axisGap = with(density) { 8.dp.toPx() }
+    // Taller labels at large text make the canvas taller too, so the plot keeps its height. At normal text size this is 168dp.
+    val canvasHeight = insightsCanvasHeight(topPad + xLabels.maxOf { it.size.height } + axisGap, LINE_LABEL_SPACE, density)
 
     Canvas(
-        modifier.fillMaxWidth().height(168.dp)
+        modifier.fillMaxWidth().height(canvasHeight)
             .semantics { contentDescription = description }
             .pointerInput(points.size, gutter) {
                 detectTapGestures { tap ->
@@ -117,6 +119,9 @@ internal class LinePoint(val value: Double?, val axisLabel: String)
         }
     }
 }
+
+/** Room for the labels at normal text size on the line chart: the 14sp peak label and 14dp above the plot, the axis labels (14dp) and the 8dp gap. */
+private val LINE_LABEL_SPACE = 50.dp
 
 /** Space above the plot for the peak label: its height plus 8dp above the dot and 6dp for the dot itself, so the two never overlap at any font scale. */
 internal fun insightsLineTopPad(labelHeightPx: Int, density: androidx.compose.ui.unit.Density): Float = labelHeightPx + with(density) { 14.dp.toPx() }

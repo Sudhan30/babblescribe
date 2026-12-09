@@ -38,7 +38,8 @@ class StudioViewModelTest {
     }
     @Test fun `record and transcribe work without accessibility and save once with language metadata`()=runTest(dispatcher) {
         assertNull(DictationOverlayService.instance)
-        val mic=FakeMic();val vm=main.own(StudioViewModel(app,repo,{mic},StudioSpeechProcessor {_,_->StudioText("Hello வணக்கம்",language="en")},{route},{true}))
+        // The audio buffer is wiped after READY, in the bookkeeping job. It runs on the unconfined dispatcher here, so it has already run when READY shows: no waiting.
+        val mic=FakeMic();val vm=main.own(StudioViewModel(StudioController(app,repo,{mic},StudioSpeechProcessor {_,_->StudioText("Hello வணக்கம்",language="en")},{route},{true},bookkeeping=Dispatchers.Unconfined),true))
         vm.start();assertTrue(mic.started);assertEquals(StudioPhase.RECORDING,vm.state.value.phase)
         vm.stop();mic.finish(audio);runCurrent();advanceUntilIdle()
         while(vm.state.value.phase==StudioPhase.PROCESSING) {delay(10);yield()}

@@ -76,8 +76,6 @@ class CommonTaskTapsTest {
     private lateinit var repo: TranscriptRepository
     private lateinit var store: VoiceRecordingStore
     private lateinit var controller: StudioController
-    private val storeField get() = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
-    private var previousStore: Any? = null
     private var taps = 0
 
     /** Today's ceilings, in taps. Raise one only with the owner's approval, and say which approval beside it. */
@@ -98,15 +96,13 @@ class CommonTaskTapsTest {
         c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).putString(FirstRun.KEY, "phone").commit()
         repo = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "taps-h-${UUID.randomUUID()}.db"), cipher), null,
             NoteVersions(NoteVersionDatabase(c, "taps-v-${UUID.randomUUID()}.db"), cipher))
-        previousStore = storeField.get(null)
-        store = VoiceRecordingStore(File(c.cacheDir, "taps-${UUID.randomUUID()}"), cipher)
-        storeField.set(null, store)
+        store = VoiceRecordingStore.createForTest(File(c.cacheDir, "taps-${UUID.randomUUID()}"), cipher)
         controller = StudioController(c, repo, { error("no mic") }, StudioSpeechProcessor { _, _ -> StudioText("x") }, { error("unused") }, { true })
     }
 
     @After fun cleanup() {
         controller.close()
-        storeField.set(null, previousStore)
+        VoiceRecordingStore.resetForTest()
         store.root.deleteRecursively()
     }
 

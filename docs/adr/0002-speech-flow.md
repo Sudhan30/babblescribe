@@ -241,7 +241,7 @@ Stays separate, no chain now. A failed cleanup already keeps the original words 
 * **Controller with fake engines:** sticky index; Retry never calls an engine for a cached chunk; cancel stops the flow; `skipInPrivate`; "Phone and my server only" makes zero cloud calls (mutation check: removing the filter must fail the test).
 * **Trace serialisation:** grep the JSON for the fixture key, URL query and body.
 * **Robolectric:** Flow screen reorder, add sheet required before a step exists, copy strings, locale check for the new keyboard strings.
-* **Device:** tailnet down (at most 2.5 s on the first take, 0 afterwards); long take against Groq's rate limit; notice appears once.
+* **Device:** the user's server out of reach (at most 2.5 s on the first take, 0 afterwards); long take against Groq's rate limit; notice appears once.
 
 ## Phased delivery
 * **P0** `fix: cleanup never falls back from the paired server to a text profile`

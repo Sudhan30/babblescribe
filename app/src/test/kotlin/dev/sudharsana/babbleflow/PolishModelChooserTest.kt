@@ -162,7 +162,7 @@ class PolishModelChooserTest {
 
     @Test fun `the section lists both models in order with labels, the badge and Download`() {
         show()
-        compose.waitUntil(5_000) { exists("polishing-row-${e2b.id}") }
+        compose.waitUntilIdling { exists("polishing-row-${e2b.id}") }
         val y = { id: String -> compose.onNodeWithTag("polishing-row-$id").fetchSemanticsNode().positionInRoot.y }
         assertTrue(y(e2b.id) < y(e4b.id))
         compose.onNodeWithText("Fastest · ${sizeText(app, e2b.bytes)} · Light polish").assertExists()
@@ -176,7 +176,7 @@ class PolishModelChooserTest {
     @Test fun `a phone that cannot run a model shows the reason and no Download for it`() {
         LocalPhoneModel.deviceProvider = { device(6 * gib) }
         show()
-        compose.waitUntil(5_000) { exists("polishing-row-${e2b.id}") }
+        compose.waitUntilIdling { exists("polishing-row-${e2b.id}") }
         assertTrue(exists("polishing-reason-${e4b.id}")); assertFalse(exists("polishing-download-${e4b.id}")); assertTrue(exists("polishing-download-${e2b.id}"))
     }
 
@@ -184,28 +184,28 @@ class PolishModelChooserTest {
         install(e2b); install(e4b)
         PolishFlows.save(app, phoneFlow())
         show()
-        compose.waitUntil(5_000) { exists("polishing-row-${e2b.id}") }
+        compose.waitUntilIdling { exists("polishing-row-${e2b.id}") }
         compose.onNodeWithTag("polishing-row-${e2b.id}").performScrollTo().performClick()
-        compose.waitUntil(5_000) { PolishFlows.load(app).steps.single().model == e2b.id }
-        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("polishing-status-${e2b.id}") and hasText("In use"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { PolishFlows.load(app).steps.single().model == e2b.id }
+        compose.waitUntilIdling { compose.onAllNodes(hasTestTag("polishing-status-${e2b.id}") and hasText("In use"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertFalse("no use-it row once the flow has the step", exists("polishing-use-it"))
     }
 
     @Test fun `with no phone step a tap on a downloaded model opens its sheet and the flow is untouched`() {
         install(e2b)
         show()
-        compose.waitUntil(5_000) { exists("polishing-row-${e2b.id}") }
+        compose.waitUntilIdling { exists("polishing-row-${e2b.id}") }
         compose.onNodeWithTag("polishing-row-${e2b.id}").performScrollTo().performClick()
-        compose.waitUntil(5_000) { exists("polishing-sheet") }
+        compose.waitUntilIdling { exists("polishing-sheet") }
         assertTrue(PolishFlows.load(app).steps.isEmpty())
     }
 
     @Test fun `the sheet shows size, speed, languages, styles, licence and Remove for a downloaded model`() {
         install(e2b)
         show()
-        compose.waitUntil(5_000) { exists("polishing-details-${e2b.id}") }
+        compose.waitUntilIdling { exists("polishing-details-${e2b.id}") }
         compose.onNodeWithTag("polishing-details-${e2b.id}").performScrollTo().performClick()
-        compose.waitUntil(5_000) { exists("polishing-sheet-licence") }
+        compose.waitUntilIdling { exists("polishing-sheet-licence") }
         compose.onNodeWithText(sizeText(app, e2b.bytes)).assertExists()
         compose.onNodeWithText("Fastest").assertExists(); compose.onNodeWithText("All languages").assertExists()
         compose.onNodeWithText("Light polish").assertExists(); compose.onNodeWithText("Apache License 2.0").assertExists()
@@ -214,9 +214,9 @@ class PolishModelChooserTest {
 
     @Test fun `the sheet of a model that is not downloaded has no Remove`() {
         show()
-        compose.waitUntil(5_000) { exists("polishing-details-${e4b.id}") }
+        compose.waitUntilIdling { exists("polishing-details-${e4b.id}") }
         compose.onNodeWithTag("polishing-details-${e4b.id}").performScrollTo().performClick()
-        compose.waitUntil(5_000) { exists("polishing-sheet-licence") }
+        compose.waitUntilIdling { exists("polishing-sheet-licence") }
         assertFalse(exists("polishing-sheet-remove"))
     }
 
@@ -224,24 +224,24 @@ class PolishModelChooserTest {
         install(e2b)
         PolishFlows.save(app, phoneFlow(e2b.id))
         show()
-        compose.waitUntil(5_000) { exists("polishing-details-${e2b.id}") }
+        compose.waitUntilIdling { exists("polishing-details-${e2b.id}") }
         compose.onNodeWithTag("polishing-details-${e2b.id}").performScrollTo().performClick()
-        compose.waitUntil(5_000) { exists("polishing-sheet-remove") }
+        compose.waitUntilIdling { exists("polishing-sheet-remove") }
         compose.onNodeWithTag("polishing-sheet-remove").performClick()
-        compose.waitUntil(5_000) { !LocalModelDownloader(app.filesDir, File(app.cacheDir, "litertlm")).isReady(e2b) }
+        compose.waitUntilIdling { !LocalModelDownloader(app.filesDir, File(app.cacheDir, "litertlm")).isReady(e2b) }
         assertEquals("the saved choice stays; choose falls back while the file is gone", e2b.id, PolishFlows.load(app).steps.single().model)
     }
 
     @Test fun `the phone step row names the chosen model, or Automatic`() {
         PolishFlows.save(app, phoneFlow())
         compose.setContent { PolishFlowScreen(app, 0, emptyList()) {} }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(app.getString(R.string.phone_model_automatic)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithText(app.getString(R.string.phone_model_automatic)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun `the phone step row shows the saved model name`() {
         PolishFlows.save(app, phoneFlow(e4b.id))
         compose.setContent { PolishFlowScreen(app, 0, emptyList()) {} }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(e4b.displayName).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithText(e4b.displayName).fetchSemanticsNodes().isNotEmpty() }
     }
 
     // licences
@@ -262,7 +262,7 @@ class PolishModelChooserTest {
         install(e2b)
         assertEquals(listOf(e2b.id), ModelLicences.downloaded(app).map { it.id })
         compose.setContent { ModelLicencesScreen(app) }
-        compose.waitUntil(5_000) { exists("model-licence-${e2b.id}") }
+        compose.waitUntilIdling { exists("model-licence-${e2b.id}") }
         assertFalse(exists("model-licence-${e4b.id}"))
         compose.onNodeWithTag("model-licence-${e2b.id}").performClick()
         compose.onNodeWithTag("model-licence-text-${e2b.id}").assertExists()
@@ -270,7 +270,7 @@ class PolishModelChooserTest {
 
     @Test fun `the model licences screen says so when no model is downloaded`() {
         compose.setContent { ModelLicencesScreen(app) }
-        compose.waitUntil(5_000) { exists("model-licences-empty") }
+        compose.waitUntilIdling { exists("model-licences-empty") }
     }
 
     @Test fun `model licences is a registered route under settings`() {

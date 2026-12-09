@@ -136,8 +136,9 @@ internal enum class StatusKind { Neutral, Success, Problem }
 
 /** A row that shows or hides a group of rows beneath it, such as "Advanced network settings". */
 @Composable internal fun DisclosureRow(title: String, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, divider: Boolean = true) {
+    val stateText = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
     ListRow(
-        title, modifier, onClick = onToggle, divider = divider,
+        title, modifier.semantics { stateDescription = stateText }, onClick = onToggle, divider = divider,
         trailing = {
             Icon(
                 if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null,

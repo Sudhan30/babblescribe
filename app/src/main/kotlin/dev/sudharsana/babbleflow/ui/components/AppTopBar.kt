@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -29,10 +30,11 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    backDescription: String = "Back to home",
+    backDescription: String? = null,
     leading: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    require(onBack == null || backDescription != null) { "A top bar with a back arrow needs its description" }
     val lifted = LocalTopBarLift.current?.lifted == true
     val hairline = MaterialTheme.colorScheme.outlineVariant
     // The hairline is drawn under the status bar padding too, so it spans the full bar. It appears and disappears with no animation.
@@ -53,7 +55,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
             Spacer(Modifier.width(Spacing.s12))
         }
         Text(
-            title, Modifier.weight(1f),
+            title, Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2, overflow = TextOverflow.Ellipsis,
         )

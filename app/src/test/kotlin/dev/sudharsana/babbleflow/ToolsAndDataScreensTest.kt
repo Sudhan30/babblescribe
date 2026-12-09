@@ -106,13 +106,12 @@ class ToolsAndDataScreensTest {
     // The file picker answered: restore with a typed key
 
     private val cipher = AesHistoryCipher { javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey() }
-    private val storeField get() = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
     private lateinit var archiveStore: VoiceRecordingStore
 
     @Before fun installStore() {
-        archiveStore = VoiceRecordingStore(java.io.File(app.cacheDir, "va-${java.util.UUID.randomUUID()}"), cipher); storeField.set(null, archiveStore)
+        archiveStore = VoiceRecordingStore.createForTest(java.io.File(app.cacheDir, "va-${java.util.UUID.randomUUID()}"), cipher)
     }
-    @org.junit.After fun removeStore() { storeField.set(null, null); archiveStore.root.deleteRecursively() }
+    @org.junit.After fun removeStore() { VoiceRecordingStore.resetForTest(); archiveStore.root.deleteRecursively() }
 
     private fun archiveFile(key: String): android.net.Uri {
         val f = java.io.File(app.cacheDir, "a-${java.util.UUID.randomUUID()}.babbleflowvoice")

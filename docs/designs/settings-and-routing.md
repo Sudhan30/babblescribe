@@ -143,13 +143,14 @@ val destinations: List<Destination>
 | `playground` | `studio` | today |
 | `provider-editor` | `providers` | today |
 | `welcome` | `speech` | PR 5 |
-| `flow`, `models`, `speaker-flow` | `speech` (and `models?language=xx` still opens Models filtered) | PR 5 |
+| `flow`, `speaker-flow` | `speech` | PR 5 |
+| `models` | stays its own screen, Models, under Settings (`models?language=xx` opens it filtered). The download notices and the floating mic Models button send it | PR 5 |
 | `polish-style`, `polish-flow` | `polishing` | PR 5 |
 | `snippets` | `typing` | PR 5 |
 | `providers` | stays its own screen, Connections, under More | today |
 | `recordings` | `history` | [notes-list.md](notes-list.md) PR 4 |
 
-`welcome`, `flow`, `models`, `speaker-flow`, `polish-style`, `polish-flow` and `snippets` stay real screens reachable from inside their step; only an outside link with an old name lands on the step screen.
+`welcome`, `flow`, `models`, `speaker-flow`, `polish-style`, `polish-flow` and `snippets` stay real screens reachable from inside their step; an outside link with an old name lands on the step screen, except `models`, which opens Models.
 
 **Guard tests:**
 *   `RoutesTableTest`: every destination and alias gives the expected route, title, parent chain and bar item.

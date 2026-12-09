@@ -68,7 +68,7 @@ private fun perMinute(c: android.content.Context, value: Double): String = c.get
         pace.median != null -> ctx.getString(R.string.insy_pace_with_median, s.label, perMinute(ctx, overall), perMinute(ctx, pace.median))
         else -> ctx.getString(R.string.insy_pace_plain, s.label, perMinute(ctx, overall))
     }
-    Section(ctx.getString(R.string.insy_pace_title), card = false, action = {
+    Section(ctx.getString(R.string.insy_pace_title), card = false, stackActionAtLargeText = true, action = {
         if (shown > 0) ListToggle(asList, ctx.getString(R.string.insy_chart_chart), "insight-pace-list") { asList = !asList }
     }, style = GroupStyle.Primary) {
         Column(Modifier.padding(top = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {

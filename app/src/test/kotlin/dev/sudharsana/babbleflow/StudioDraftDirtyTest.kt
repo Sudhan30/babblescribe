@@ -47,7 +47,7 @@ class StudioDraftDirtyTest {
         val (studio, history) = ready()
         var show by mutableStateOf(true)
         compose.setContent { BabbleFlowTheme(false) { if (show) StudioScreen(compose.activity, compose.activity.appPrefs(), history, studio, true, {}, {}) } }
-        compose.onNodeWithContentDescription("Start recording").performScrollTo().performClick()
+        compose.startRecordingOnScreen(compose.activity, studio)
         compose.onNodeWithContentDescription("Stop and transcribe").performScrollTo().performClick()
         compose.waitUntilIdling { studio.state.value.phase == StudioPhase.READY && studio.state.value.entryId != null }
         compose.waitUntilIdling { compose.onAllNodesWithTag("result-text").fetchSemanticsNodes().isNotEmpty() }
