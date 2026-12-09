@@ -89,7 +89,7 @@ You do not need a server. BabbleScribe is not on Google Play yet: install the AP
 
 BabbleScribe does not check for updates by itself. GitHub Releases is the only place new versions appear. To hear about one:
 
-* Open the [repository](https://github.com/Sudhan30/babblescribe), choose **Watch**, then **Custom**, and tick **Releases**. GitHub then tells you when a release is published.
+* Open the [repository](https://github.com/Sudhan30/babblescribe), choose **Watch**, then **Custom**, and tick **Releases**. Then apply the choice with the button under the list, or GitHub does not save it. GitHub then tells you when a release is published.
 * Or add the repository address, `https://github.com/Sudhan30/babblescribe`, to any app that watches GitHub releases.
 
 Each new APK installs over the last one and keeps your notes and settings. Download it, [check it](#check-the-download), then open it to update. You do not uninstall first. If Android says the app cannot be installed or conflicts with the existing one, do not uninstall BabbleScribe to get past it. Treat it as a download signed with another key and check it below.
