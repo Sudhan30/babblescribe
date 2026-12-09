@@ -8,7 +8,7 @@ Accepted (2026-12-09). The owner chose the concept "two choices, one door" on 20
 ## Context
 
 * **One fixed default per preset.** Every cloud preset carries one model id in code (`ConnectionPreset.speechModel` and `ConnectionPreset.textModel`, picked by `ConnectionPreset.modelFor`), returned by `defaultModel(connection, task)`. `defaultModel` is pure, takes no Context and runs during composition: the step sheet calls it for its hint on every recomposition.
-* **A retired model fails without a way out.** Nothing changes a default until a release. A saved step whose model was retired fails with "Speech settings need attention. Check the connection, model and language." (`Problems.speech` for `BAD_REQUEST`). The floating mic "Settings" button opens Connections, not the step. `FlowNotice.Reason.SETUP` exists and is never produced.
+* **A retired model fails without a way out.** Nothing changes a default until a release. A saved step whose model was retired fails with "Speech settings need attention. Check the connection, model and language." (`Problems.speech` for `BAD_REQUEST`). The floating mic "Settings" button opens Connections, not the step. `FlowNotice.reasonOf` never answers SETUP. Only `SpeechFlows.resolve` produces it, for a step it cannot build.
 * **The refusal signal is loose.** `OpenAiTranscriptionEngine.mentionsModel` counts any JSON error whose message, code, param or detail contains "model". That includes the common 400 "This model's maximum context length is ...". `GeminiSpeechEngine` flags a 400 or 404 whose message says "model". Only the sample test (`SpeechSample`) reads the flag (`modelHint`) today. A message, a step status or a dropped step that hangs on this signal would drop working polishing steps.
 * **A wrong polishing message.** A cloud polishing 422 becomes "rejected" in `AndroidDictationCleaner.classify` and reads "Polishing changed too much, so your original words were kept", which is wrong for a refused model.
 * **Owner decisions (2026-12-08).** Model lists come only from each service. No list file is hosted by the developer. The simple path never shows a model id ([ADR-0016](0016-simple-by-default.md)). `docs/designs/custom-models.md` already rejects a remote catalog the owner hosts, and PRIVACY.md says there is no developer operated server.
@@ -32,7 +32,7 @@ Accepted (2026-12-09). The owner chose the concept "two choices, one door" on 20
 ### 1. A bundled preference list for the four presets with a second choice
 
 * **New asset** `model-defaults.json` (working name) beside `usage-prices.json`, read the same way. It holds a version and, for each of OpenRouter speech, OpenRouter text, Groq speech and Groq text, an ordered list of exact model ids. Every other preset keeps its single fixed id and gets no list.
-* **Proposed entries.** The second choices are checked in slice S8 against the two public model lists, which cover the OpenRouter entries. Groq has no public list, so a maintainer confirms its two entries with a key and says so in the pull request. This ADR makes no claim about a price.
+* **The entries.** The second choices are checked in slice S8 against the two public model lists, which cover the OpenRouter entries. Groq has no public list, so a maintainer confirms its two entries with a key and says so in the pull request. This ADR makes no claim about a price.
 
 | Preset and task | First (today's default) | Second |
 |---|---|---|
@@ -63,8 +63,8 @@ A failed call counts as a refused model only when one of these holds:
 | 1 | HTTP 404, and the JSON error names the model the step asked for: `error.message`, `error.code`, `error.param` or `detail` contains that step's exact model id |
 | 2 | the JSON `error.code` is exactly `model_not_found` |
 | 3 | the JSON `error.param` is exactly `model` |
-| 4 | a Gemini call answers 404 and its error message mentions the model |
-| 5 | a Deepgram call answers 400 or 404 and its `err_msg` mentions the model |
+| 4 | a Gemini call answers 404 and its error message names the step's model id |
+| 5 | a Deepgram call answers 400 or 404 and its `err_msg` names the step's model id |
 
 * **Never a refusal:** a plain text or HTML body; any body that says "maximum context length", whatever its other fields say; a language error; a 404 that says "model" and does not name the step's model, such as an answer about the account's data policy; any 422 that meets neither signal 2 nor 3; every other failure. These keep today's generic text, and the step's health does not change.
 * **Only a yes or no leaves the check.** The body of the error is read for the signals above and is never kept, shown or used to pick a model.

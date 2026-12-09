@@ -4,8 +4,8 @@
 *   **Status:** Accepted (2026-12-09). The owner chose the concept "two choices, one door" on 2026-12-08 and delegated the detailed decisions. No code starts before the pull request that carries this document is merged.
 *   **Date:** 2026-12-09
 *   **Decisions:** [ADR-0016](../adr/0016-simple-by-default.md) (the Speech choice, placement, consent, the Advanced door, first run) and [ADR-0017](../adr/0017-model-defaults.md) (model defaults). They amend [ADR-0002](../adr/0002-speech-flow.md) (one writer, order added and the consent words) and build on [ADR-0009](../adr/0009-polishing-styles.md) (the four polishing styles).
-*   **Brief:** a brief kept outside the repo, with the rulings on the first draft. Every decision in them is restated here.
-*   **Checked against:** `main` at 649a117, version 0.33.3, and again at 445b813 for the review round of 2026-12-09.
+*   **Brief:** a brief kept outside the repo, with the rulings on the first draft and on the review round. Every decision in them is restated here.
+*   **Checked against:** `main` at 649a117, version 0.33.3, and again at 445b813 and at 1ef482b for the two review rounds of 2026-12-09.
 
 A file name with no folder is in the app's main Kotlin source folder, and a test file is in the matching unit test folder. `strings.xml` means `app/src/main/res/values/strings.xml`. A line number is evidence from the first of those commits, not an address to rely on.
 
@@ -20,7 +20,7 @@ A file name with no folder is in the app's main Kotlin source folder, and a test
 1.  BabbleScribe keeps its engines, its three flows and every stored format exactly as they are, and puts two plain choices on top of them.
 2.  Settings, Speech asks one question, "How should BabbleScribe hear you?", with three cards: On my phone, My cloud key, My GPU server. One pure function works out the marked card from the stored speech flow every time, so nothing new is stored.
 3.  Settings, Polishing is one page: the "Polish my dictation" switch, the four styles under it, and one action when the chosen style has nowhere to run.
-4.  A service chosen on a card goes first, after one confirm that names it, and nothing is saved before that confirm. The cloud and server paths return by themselves.
+4.  The way chosen on a card goes first, and every other service is switched off and never deleted. A service is chosen with one confirm that names it, nothing is saved before that confirm, and the cloud and server paths return by themselves.
 5.  Every expert screen stays as it is, behind one Advanced row at the bottom of the Settings board.
 
 This is a door, not a mode. Nothing switches between a simple and an expert app, and every screen keeps working for everyone.
@@ -50,7 +50,7 @@ This is a door, not a mode. Nothing switches between a simple and an expert app,
 | # | Idea | Its one name | Where |
 |---|---|---|---|
 | 1 | Where your voice becomes text | **Speech**: On my phone, My cloud key or My GPU server | Settings, Speech and first run |
-| 2 | How your words come out | **Polishing**: on or off, then Remove fillers only, Light polish, Polished or Custom | Settings, Polishing and first run |
+| 2 | How your words come out | **Polishing**: on or off, then Remove fillers only, Light polish, Polished or Custom | Settings, Polishing. First run asks only on or off |
 | 3 | The one privacy promise | **On this phone only** | The Settings board, Home and the voice keyboard, unchanged |
 | 4 | Everything you said | **Notes** | The bottom bar, unchanged |
 | 5 | Dictating in other apps | **Typing**: the voice keyboard and the floating mic | Settings, Typing, unchanged. Android only |
@@ -89,7 +89,7 @@ One pure function answers "where does speech run, and which card says so". It is
 | `flow` | The stored speech flow: steps in order (target, enabled, held, model, language, the private session flag) and `cloud_allowed` | `SpeechFlows.load` (`SpeechFlow.kt:127`) |
 | `phoneOnly` | On this phone only is on | `PhoneOnly.isOn` (`PhoneOnly.kt:82`) |
 | class of a step | `PHONE`, `PAIRED_SERVER`, `OWN_NETWORK`, `CLOUD`, or `MISSING` when its connection is gone | The rule of `PreviewRoute.of` (`SpeechPreview.kt:6-21`), with `MISSING` for a connection that is gone, where that rule says cloud today |
-| can run, per step | A phone step: its model is installed and `phoneSupported` is true. Any other step: its profile is valid with its stored key. With On this phone only, a phone step can run when any phone model is installed, as `phoneOnlyFlow` lets it follow one (`SpeechFlow.kt:178-186`). With `privateSession`, a step that sits out private sessions cannot run | `SpeechFlows.stepCanRun` (`SpeechFlow.kt:259-270`) and `NativeEngine.abiSupported` |
+| can run, per step | A phone step: its model is installed and `phoneSupported` is true. Any other step: its profile is valid with its stored key. With On this phone only, a phone step can run when any phone model is installed, as `phoneOnlyFlow` lets it follow one (`SpeechFlow.kt:178-186`) | `SpeechFlows.stepCanRun` (`SpeechFlow.kt:259-270`) and `NativeEngine.abiSupported` |
 | name, per step | A phone step: the name of the model it names, installed or not. Any other step: the connection's name. Empty when no model is chosen or the connection is gone | `speechStepName` (`SettingsScreen.kt:83-87`), extended to name a chosen model that is not on the phone yet |
 | `phoneReady` | A phone model is ready for the automatic last resort | The rule of `SpeechFlows.phoneModelAvailable` (`SpeechFlow.kt:164-168`) |
 | `phoneSupported` | The phone engine can run on this device | `NativeEngine.abiSupported` |
@@ -107,7 +107,7 @@ One pure function answers "where does speech run, and which card says so". It is
 
 The function itself knows nothing about languages. The step language filters and the model language rule of `stepCanRun` decide "can run".
 
-**Private sessions.** Only the Recorder badge passes `privateSession`, while its Private session switch is on. Every other reader describes an ordinary dictation.
+**Private sessions.** Only the Recorder badge passes `privateSession`, while its Private session switch is on. Every other reader describes an ordinary dictation. A private session reading changes only `runs`, `runsName` and `runsClass`. The card, the status, `phoneBackup` and `backupAction` are worked out as for an ordinary dictation. For that reading, `runs` passes over a step that sits out private sessions.
 
 ### The rule
 
@@ -138,7 +138,7 @@ The order matters: the last resort is decided on the stored flow, before anythin
 | `more` | The size of E minus one, for the words "and 2 more" |
 | `phone`, `phoneName`, `phoneRuns` | The first phone step of E, the name of its model and whether it can run. None when E holds no phone step |
 | `phoneBackup` | True only when `card` is `CLOUD` or `SERVER` and a `PHONE` step that can run now sits after the first step of E. The last resort step counts |
-| `backupAction` | `ADD`, `GET_MODEL` or `NONE`: what a marked cloud or server card offers when `phoneBackup` is false. See "The backup line and its action" |
+| `backupAction` | `ADD` or `NONE`: whether a marked cloud or server card offers "Add this phone as a backup". See "The backup line and its action" |
 | `status` | See below |
 | `lockedByPhoneOnly` | `phoneOnly` |
 | `cloudOff` | The stored `cloud_allowed` is false, so the cloud card cannot be chosen |
@@ -169,14 +169,15 @@ The last column names a page state. Each state is drawn under Screens.
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Fresh install: `[P-]`, no `model_name`, no `speech_choice` | `[P-]` | Fails: "No speech model chosen. Download one in Models, or pick another connection." | On my phone | none | none | no | `NEEDS_MODEL` | phone needs a model |
 | 2 | `[P+]` | `[P+]` | Runs on this phone | On my phone | the model | `PHONE` | no | `READY` | phone ready |
+| 2b | `[P+, C (off)]`: where a tap on On my phone leaves a flow that held a service | `[P+]` | Runs on this phone. The service is stored and gets nothing | On my phone | the model | `PHONE` | no | `READY` | phone ready |
 | 3a | `[P-]`: `model_name` is blank | `[P-]` | Fails: the row 1 sentence | On my phone | none | none | no | `NEEDS_MODEL` | phone needs a model |
 | 3b | `[P-]`: a model is chosen and is not on the phone. Also the state right after a tap on On my phone, which stores a suggested model and downloads nothing | `[P-]` | Fails: "Speech model missing or deleted. Download it in Models, or pick another connection." | On my phone | the model | none | no | `NEEDS_MODEL` | phone needs a download |
 | 4 | `[C+, P+]` | `[C+, P+]` | The service. If it fails, this phone | My cloud key | the service | `CLOUD` | yes | `READY` | cloud with backup |
-| 5 | `[C+, P-]` | `[C+, P-]` | The service. If it fails the take fails, because the phone step is dropped | My cloud key | the service | `CLOUD` | no | `READY` | cloud alone. The backup action opens Models |
-| 6 | `[C+]`, no phone model | `[C+]` | The service. Nothing takes over | My cloud key | the service | `CLOUD` | no | `READY` | cloud alone. The backup action opens Models |
-| 6b | `[C+]`, a phone model ready | `[C+]`: one active step, so no last resort | The service. Nothing takes over | My cloud key | the service | `CLOUD` | no | `READY` | cloud alone. The backup action adds this phone in one tap |
+| 5 | `[C+, P-]` | `[C+, P-]` | The service. If it fails the take fails, because the phone step is dropped | My cloud key | the service | `CLOUD` | no | `READY` | cloud alone |
+| 6 | `[C+]`, no phone model | `[C+]` | The service. Nothing takes over | My cloud key | the service | `CLOUD` | no | `READY` | cloud alone |
+| 6b | `[C+]`, a phone model ready | `[C+]`: one active step, so no last resort | The service. Nothing takes over | My cloud key | the service | `CLOUD` | no | `READY` | cloud alone, with the backup action |
 | 7 | `[S+, P+]` | `[S+, P+]` | The server. If it fails, this phone | My GPU server | the server | `PAIRED_SERVER` | yes | `READY` | server with backup |
-| 7b | `[S+, P-]`: where a server set up in first run starts | `[S+, P-]` | The server. If it fails the take fails | My GPU server | the server | `PAIRED_SERVER` | no | `READY` | server alone. The backup action opens Models |
+| 7b | `[S+, P-]`: where a server set up in first run starts | `[S+, P-]` | The server. If it fails the take fails | My GPU server | the server | `PAIRED_SERVER` | no | `READY` | server alone |
 | 8 | `[S+]` | `[S+]` | The server. Nothing takes over | My GPU server | the server | `PAIRED_SERVER` | no | `READY` | server alone |
 | 9a | `[C+, S+]`, no phone model | `[C+, S+]` | The service, then the server | none | the service | `CLOUD` | no | `READY` | mixed: "(service) and 1 more" |
 | 9b | `[S+, C+]`, a phone model ready | `[S+, C+, lr]` | The server, then the service, then this phone | none | the server | `PAIRED_SERVER` | no | `READY` | mixed: "(server) and 2 more" |
@@ -195,7 +196,7 @@ The last column names a page state. Each state is drawn under Screens.
 | 19b | `[M]` | `[]` | Fails: "Choose a speech connection in Connections" | none | none | none | no | `NOTHING_RUNS` | nothing runs |
 | 19c | `[M, C+]`, a phone model ready | `[C+, lr]`: two stored steps are active, so the last resort joins before the missing step is dropped | The missing step is dropped. The service, then this phone | My cloud key | the service | `CLOUD` | yes | `READY` | cloud with backup |
 | 20 | `[C (held), P+]` | `[P+]` | The held step is skipped. This phone runs | On my phone | the model | `PHONE` | no | `READY`, `heldStep` | phone ready, held |
-| 21a | Every step that is switched on is held: `[C (held)]` | `[]` | Fails: "Your speech flow needs your OK. Open Speech flow." | none | none | none | no | `NEEDS_OK`, `heldStep` | held, no card marked |
+| 21a | Every step that is switched on is held: `[C (held)]` | `[]` | Fails: the sentence of `SpeechFlows.HELD_FLOW`, which begins "Your speech flow needs your OK." | none | none | none | no | `NEEDS_OK`, `heldStep` | held, no card marked |
 | 21b | Every step switched off by a direct edit: `[C (off), P (off)]` | `[]` | Fails: "Choose a speech connection in Connections" | none | none | none | no | `NOTHING_RUNS` | nothing runs |
 | 22 | An empty flow `[]`, left by a legacy setup with no connection | `[]` | Fails: "Choose a speech connection in Connections" | none | none | none | no | `NOTHING_RUNS` | nothing runs |
 | 23 | `[A (off), B+, P+]` | `[B+, P+]` | B. If it fails, this phone | My cloud key | B | `CLOUD` | yes | `READY` | cloud with backup |
@@ -204,7 +205,7 @@ The last column names a page state. Each state is drawn under Screens.
 | 25b | The same, with no phone model | read as `[P-]` | Fails: the row 1 sentence | On my phone | none | none | no | `NEEDS_MODEL` | phone needs a model |
 | 26 | Upgraded install: `[C+, P+]`, `speech_choice` absent | `[C+, P+]` | The service. If it fails, this phone | My cloud key | the service | `CLOUD` | yes | `READY` | cloud with backup |
 | 27a | The phone engine cannot run on this device: `[P-]` | `[P-]` | Fails: the row 1 sentence | On my phone | none | none | no | `PHONE_UNSUPPORTED` | phone unsupported |
-| 27b | The same device: `[C+, P-]` | `[C+, P-]` | The service. Nothing takes over | My cloud key | the service | `CLOUD` | no | `READY` | cloud alone, with no backup action and the phone card unavailable |
+| 27b | The same device: `[C+, P-]` | `[C+, P-]` | The service. Nothing takes over | My cloud key | the service | `CLOUD` | no | `READY` | cloud alone, and the phone card unavailable |
 | 28 | `[C-, P+]`: the service has no key | `[C-, P+]` | The service is dropped as a setup row. This phone runs | My cloud key | the service | `PHONE` | yes | `NEEDS_KEY` | cloud with backup, the status row says "Key missing" |
 | 29 | `[C-]` | `[C-]` | Fails with the first problem `resolve` meets, for most services "Enter an API key, or explicitly allow a keyless local server" | My cloud key | the service | none | no | `NEEDS_KEY` | cloud alone, the status row says "Key missing" |
 | 29b | `[S-]`: the server's token is missing or its profile is not valid | `[S-]` | Fails with the first problem `resolve` meets | My GPU server | the server | none | no | `NEEDS_KEY` | server alone, the status row says "Key missing" or "Needs setup" |
@@ -222,6 +223,8 @@ The last column names a page state. Each state is drawn under Screens.
 *   **Row 25.** `SpeakerFlows.cloudAllowed` reads an unreadable flow as cloud off (`SpeakerFlow.kt:233-238`). That reader is not changed here.
 *   **Row 30 stays mixed.** Two models of one service is an order that only Advanced can make, and the card rule counts every later step that is not this phone. A tap on My cloud key offers that service, when it is one of the listed ones, with no key asked, and one confirm leaves its first step on and switches the other off.
 *   **Rows 9b and 10 keep their phone net on a simple choice.** `useFirst` stores a This phone step when the automatic last resort applied. See its contract.
+*   **Row 2b** is the state a tap on On my phone leaves when a service was in use. Its step is stored, switched off, with its consent stamp, its model and its language.
+*   **`backupAction` is `ADD` in row 6b only.** In every other row it is `NONE`: no cloud or server card is marked, the phone already is the backup, the status is not `READY`, no phone model is ready, or the phone engine cannot run.
 
 ### Who reads it
 
@@ -251,7 +254,7 @@ A tap on a card only chooses. Details are reached from the status row under the 
 
 | Tap | What happens | What is written |
 |---|---|---|
-| On my phone, not marked | The "Use only this phone?" dialog when the flow holds a service or a server, naming each. Then `FirstRun.choose`. With no phone model that can run, Models opens. On a device that cannot run the phone engine the card is unavailable | As today: `speech_choice` = `phone`, `use_local` = true, `speech_flow_v2` = one This phone step, and `model_name` when none was chosen |
+| On my phone, not marked | The "Use only this phone?" dialog when a step that is switched on would be switched off, naming each. Then `SpeechFlows.useFirst` for the phone, then `FirstRun.choose`. With no phone model that can run, Models opens. On a device that cannot run the phone engine the card is unavailable | `speech_flow_v2`: the This phone steps first and every other step switched off, none deleted. Then `speech_choice` = `phone`, `use_local` = true, and `model_name` when none was chosen |
 | My cloud key, not marked | The guided cloud path. Nothing is written until "Use for dictation" | On the confirm: the connection and its key, then `speech_flow_v2` through `SpeechFlows.useFirst`, then `speech_choice` = `cloud` |
 | My GPU server, not marked | The guided server path. Nothing is written until "Use for dictation" | On the confirm: the paired server and its token, then `SpeechFlows.useFirst`, then `speech_choice` = `server` |
 | A marked card | Nothing. The card is already the choice | Nothing |
@@ -259,53 +262,62 @@ A tap on a card only chooses. Details are reached from the status row under the 
 | Status row, phone | Opens Models | Nothing |
 | Status row, cloud: "Change", from S5 | Opens the guided service list | Nothing until a confirm |
 | Status row, server | Opens My GPU server | Nothing |
-| "Add this phone as a backup" | `SpeechFlows.usePhone` when a phone model is ready, else Models opens | `speech_flow_v2`: the phone step joins after the service, or is switched on in place |
+| "Add this phone as a backup", shown only when it is one tap | `SpeechFlows.usePhone` | `speech_flow_v2`: the phone step joins after the service, or is switched on in place |
 | The mixed row, the held notice | Opens Speech flow | Nothing |
 | Languages | The existing Dictation languages dialog | As today |
 
 ### Functions reused as they are
 
-Each was read in the code. The design depends on the side effects listed. Two of them change, each only in the way its row names: `SpeechFlows.save` and `stepStatus`.
+Each was read in the code. The design depends on the side effects listed. Three of them change, each only in the way its row names: `FirstRun.choose`, `SpeechFlows.save` and `stepStatus`.
 
 | Function | Signature | What it stores and does |
 |---|---|---|
-| `FirstRun.choose` | `fun choose(prefs: SharedPreferences, choice: FirstRunChoice, locale: Locale = Locale.getDefault()): String` (`FirstRun.kt:94-106`) | Phone: stores `speech_choice`, removes `speech_choice_pending`, sets `use_local`, calls `selectPhone`, and stores a suggested `model_name` only when none in the catalog is chosen. It downloads nothing. Returns the route to open |
-| `SpeechFlows.selectPhone` | `internal fun selectPhone(p: SharedPreferences)` (`SpeechFlow.kt:418-421`) | Replaces the steps with one This phone step. Keeps `on_empty` and `cloud_allowed`. Every other step and its consent stamp is deleted. It does not touch the mirror |
-| `FirstRun.providersLostByPhone` | `internal fun FirstRun.providersLostByPhone(c: Context, prefs: SharedPreferences): List<String>` (`FirstRun.kt:159-164`) | Reads only. The names the dialog shows |
-| `SpeechFlows.usePhone` | `fun usePhone(c: Context)` (`SpeechFlow.kt:243-256`) | With no phone step: adds one at the end, or first when no other step is active. With one: switches the first phone step on and releases it in place, and never moves it. It never removes or reorders another step, and it does not check that a model is installed |
+| `FirstRun.choose` | `fun choose(prefs: SharedPreferences, choice: FirstRunChoice, locale: Locale = Locale.getDefault()): String` (`FirstRun.kt:94-106`) | Phone: stores `speech_choice`, removes `speech_choice_pending`, sets `use_local`, and stores a suggested `model_name` only when none in the catalog is chosen. It downloads nothing. Cloud and server: it only notes the choice as pending. Returns the route to open. From S3b its phone branch no longer touches the flow: its call of `selectPhone` goes |
+| `FirstRun.completeSaved` | `fun completeSaved(prefs: SharedPreferences, choice: FirstRunChoice): Boolean` (`FirstRun.kt:113-117`) | Finishes a pending cloud or server choice: stores `speech_choice` and removes `speech_choice_pending`. Connections calls it when a connection that can transcribe is saved (`ProvidersScreen.kt:150`). From S5 only the "Another service or server" row of first run leads there |
+| `SpeechFlows.usePhone` | `fun usePhone(c: Context)` (`SpeechFlow.kt:243-256`) | With no phone step: adds one at the end, or first when no other step is active. With one: switches the first phone step on and releases it in place, and never moves it. It never removes or reorders another step, and it does not check that a model is installed. It saves through `save`, so it throws when `save` refuses the flow |
 | `SpeechFlows.save` | `fun save(c: Context, requested: SpeechFlow)` (`SpeechFlow.kt:188-208`) | Validates every step. Checks the model, the language and the key of the first active step only. Writes `speech_flow_v2` with `apply()`, then the legacy mirror, which can still throw after the flow is stored. It refuses a flow that holds a step whose connection is gone (`SpeechFlow.kt:198`). From S1 it no longer writes the caller's copy of `cloud_allowed` (see `setCloudAllowed`), and it gains the checked mode that `useFirst` uses |
 | `SpeechFlows.addToFlow` | `fun addToFlow(c: Context, connectionId: String, model: String, language: String = "auto", now: Long = System.currentTimeMillis())` (`SpeechFlow.kt:292-307`) | The Advanced way to add a step. Unchanged: it adds at the end, or first when every other step is a phone step that cannot run |
 | `SpeechFlows.freshStep`, `addedSkipInPrivate` | (`SpeechFlow.kt:313-328`) | A new Gemini step, and a held Gemini step that is released, sit out private sessions. A step that is already in the flow and not held keeps its own choice |
 | `Connections.save` | `fun save(c: Context, connection: Connection, key: String): Boolean` (`Connections.kt:303-336`) | Validates first. One checked `commit()` for the record, then the key into its encrypted slot, so a key write that fails leaves a record with no key. A changed address holds every step of the connection in all three flows and clears the writing choice. Its answer says whether steps were held. A failure is a throw, never an answer |
-| `Connections.pairServer` | `fun pairServer(c: Context, name: String, address: String, token: String, allowHttp: Boolean, model: String, language: String, allowNoKey: Boolean = false): Boolean` (`Connections.kt:354-367`) | Validates first, saves the paired server and its token through `save`, never adds a step. Its answer says whether the caller should offer a consent sheet. A failure is a throw |
+| `Connections.pairServer` | `fun pairServer(c: Context, name: String, address: String, token: String, allowHttp: Boolean, model: String, language: String, allowNoKey: Boolean = false): Boolean` (`Connections.kt:354-367`) | Validates first, saves the paired server and its token through `save`, never adds a step. A first stored step of the server takes the model and the language it is given. Its answer says whether the caller should offer a consent sheet. A failure is a throw |
 | `flowSummary` | `internal fun flowSummary(c: Context, flow: SpeechFlow, connections: List<Connection>, phoneAvailable: Boolean): String` (`SpeechFlow.kt:104-112`) | Reads only: "Flow · A, then B, then this phone" from the stored steps that are on, plus the last resort. It does not know `cloud_allowed` |
 | `stepStatus` | `internal fun stepStatus(...)` (`FlowScreen.kt:94-116`) | Reads only. The status words of a step, including what its last dictation met. S8 adds one case: a last dictation that met a setup problem reads "Needs setup" |
 | `PhoneOnly.set` | `fun set(c: Context, on: Boolean)` (`PhoneOnly.kt:85-97`) | Unchanged. The board switch |
 
 ### New: `SpeechFlows.useFirst`
 
-The one new way to place a step.
+The one way a simple choice places a step, for all three cards.
 
 ```kotlin
-fun useFirst(c: Context, connectionId: String, model: String, language: String = "auto", now: Long = System.currentTimeMillis())
+fun useFirst(c: Context, target: String, model: String = "", language: String = "auto", now: Long = System.currentTimeMillis())
 ```
+
+`target` is a connection's id, or `PHONE_TARGET` for the phone card.
 
 | Part | Contract |
 |---|---|
 | Reads | `load(c)`, so the routing migration has run, and the saved connections |
-| The caller passes | For a cloud service: the app's default model (`defaultModel(connection, Task.SPEECH)`) and the language "auto". For the paired server: the model and the language of its setup code. Both are ignored when the connection already has a step |
-| Refuses, by throwing, with nothing written | The connection does not exist. It cannot transcribe (`supports(Task.SPEECH)` is false). `model` is blank, the connection is not the paired server and it has no step yet. The chosen step is not valid with its stored key: this last case throws a named exception, `StepNotReady`, so the confirm can say that the service needs setup |
-| The chosen step | The first stored step of that connection, when there is one: moved first, switched on, released, stamped `now`. It keeps its own id, model and language. Otherwise a new step from `freshStep(connection, connectionId, model, language, now)`. Whether it sits out private sessions is what `addedSkipInPrivate` answers for that step |
-| Then | Every stored This phone step, in stored order, each exactly as it is. When none is stored and the automatic last resort applied to the stored flow, one new This phone step, so the phone net that was there stays |
+| The caller passes | For the phone: the target alone. For a cloud service: the app's default model (`defaultModel(connection, Task.SPEECH)`) and the language "auto". For the paired server: the model and the language of its setup code. With no setup code in memory, a blank model and "auto", so the step uses the server's default model, as `speechProfile` does (`SpeechFlow.kt:118-119`). The model and the language are ignored when the connection already has a step |
+| Refuses, by throwing, with nothing written | For a connection only. It does not exist. It cannot transcribe (`supports(Task.SPEECH)` is false). `model` is blank, the connection is not the paired server and it has no step yet. The chosen step is not valid with its stored key: this last case throws a named exception, `StepNotReady`, so the confirm can say that the service needs setup |
+| First, for a connection | Its first stored step, when there is one: moved first, switched on, released, stamped `now`. It keeps its own id, model and language. Otherwise a new step from `freshStep(connection, target, model, language, now)`. Whether it sits out private sessions is what `addedSkipInPrivate` answers for that step. Behind it, every stored This phone step, in stored order, each exactly as it is. When none is stored and the automatic last resort applied to the stored flow, one new This phone step, so the phone net that was there stays |
+| First, for the phone | Every stored This phone step, in stored order. The first is switched on and released, and keeps its model and its language. The others are exactly as they are. When none is stored, one new This phone step |
 | Then | Every other stored step, in stored order, with `enabled = false`. `held`, the consent stamp, the model and the language are not changed. None is deleted. A second step of the chosen connection is one of them |
 | The one exception | A step whose connection no longer exists is dropped. `save` refuses any flow that holds one, such a step can never run, and `SpeechFlows.dropTarget` already prunes them |
 | Writes | Through `SpeechFlows.save`, in a checked mode that only this caller uses: the same validation, then the flow text with one checked `commit()`, then the legacy mirror as best effort. A refused commit writes the previous text back and throws. A mirror that fails is written again by the next save and never fails the choice |
 | Returns | Nothing. When it returns, the flow is stored. Every failure is a throw, and after a throw the stored flow is what it was |
 | Never touches | `cloud_allowed`, `on_empty`, `phone_only`, `model_name`, the connections, any key, the polishing flow, the speaker flow, `speech_choice` |
 
-After it, the active flow is always `[chosen]` or `[chosen, this phone]`, so the card that was tapped is the card that is marked.
+After it, every active step is the chosen service or this phone, so the card that was tapped is the card that is marked.
+
+**Why one function for the three cards.** The rule is one rule: the switched off steps, the dropped step and the checked write are the same for the phone card and for a service, and a sibling for the phone would be a second place to get them wrong.
+
+**`SpeechFlows.selectPhone` goes.** It replaced the steps with one This phone step, so every other step was deleted with its consent stamp (`SpeechFlow.kt:418-421`). Its two calls go with it in S3b: the one in the phone branch of `FirstRun.choose` (`FirstRun.kt:99`) and the one in the confirm of the "Use only this phone?" dialog (`FirstRun.kt:181`). The phone card calls `useFirst` in their place.
+
+**One reader gives the names.** New `SpeechFlows.switchedOffBy(c, target): List<String>` reads only. It answers the names of the saved connections, other than the target, that have a step whose switch is on. Those are the steps `useFirst` switches off. The dialog of the phone card and the confirm of a service both show these names. A step whose connection is gone is not named: it is dropped, and it could never run. This reader replaces `FirstRun.providersLostByPhone`, which named every step that is not the phone (`FirstRun.kt:159-164`).
 
 **Why the others are switched off and not kept as backups.** The card names one service. A second company that receives audio when the first fails is exactly what a new user cannot see. An expert who wants several services in order uses Advanced, Speech flow, where `addToFlow` keeps adding at the end.
+
+**Why keeping the consent stamps is safe.** A step that is switched off gets no audio, and the security review found no simple action that switches one back on without a confirm that names its service. The phone card and the backup action switch on only a This phone step. A service step comes back only through its own confirm, which stamps it afresh, or by its own switch in Advanced, Speech flow.
 
 **Why the checked mode.** Today's `save` stores the flow and then writes the mirror, and the mirror encrypts the key again (`SpeechFlow.kt:206-207`, `218-219`). If that last write failed, the caller would be told "it failed" while the chosen service was already first and would hear the next dictation. With a checked commit and a best effort mirror, a throw always means "not stored".
 
@@ -360,31 +372,34 @@ The simple sheet also shows up to three more lines. The Advanced sheet keeps tod
 |---|---|---|
 | The data use chip | as today, from `DataUse.chip` | Today's words, with one simple variant. A service that passes audio on to other companies (OpenRouter today) reads "Depends on the model you pick" in Advanced. On the simple sheet the app picks the model, so the chip reads new `use_chip_passes_on` "%1$s passes what you send to the company that runs the model. That company's terms apply too." |
 | Private sessions | Google Gemini only, as today | One of two simple lines, chosen by the same `addedSkipInPrivate` call that `useFirst` makes. New `speech_use_private_skip` "Private sessions are not sent to this service. You can change that in Advanced, Speech flow." when the step will sit out private sessions. New `speech_use_private_use` "Private sessions are sent to this service. You can change that in Advanced, Speech flow." when a step that is already in the flow allows them |
-| What is switched off | only when the choice switches something off | New `speech_use_switches_off` "BabbleScribe will stop using %1$s for speech. You can choose it again in Settings, Speech." It names every other connection that has a step whose switch goes from on to off. The chosen connection is never named |
+| What is switched off | only when the choice switches something off | New `speech_use_switches_off` "BabbleScribe will stop using %1$s for speech. You can turn it back on in Advanced, Speech flow." with the names from `SpeechFlows.switchedOffBy`. The chosen connection is never named. It is the one sentence for this: the "Use only this phone?" dialog shows the same string |
 
 ### Nothing is saved before the confirm
 
 Until "Use for dictation" the chosen service, its key or the setup code live in memory only. "Not now", Back and a swipe write nothing. The confirm then runs in this order:
 
 1.  **Check the two privacy switches again, at the tap.** The voice keyboard can turn On this phone only on while a sheet is open. With it on, the confirm writes nothing and shows reused `share_sheet_block_phone_only` "On this phone only is on". With Phone and my server only on, a cloud service is refused the same way, with the words of `speech_cloud_off_line`. This holds for all three ways into the confirm: a new key, a saved service and a server.
-2.  **Remember, in memory, what the tap is about to replace:** the stored connection of that id and its stored key, if any.
-3.  **Write the connection and its key.** A new service: `Connections.save` with a record built from the preset. A saved service that is given a new key: `Connections.save` with its stored record unchanged and the new key. A new pairing: `Connections.pairServer`. A saved service that keeps its key, and a server that is already paired, skip this step.
+2.  **Remember, in memory, what the tap is about to replace:** the stored record of that id and its stored key or token, if any.
+3.  **Write the connection and its key.** A new service: `Connections.save` with a record built from the preset. Its address is the preset's. Its name is the preset's title, made unique with `uniqueName` as the editor does today (`ProvidersScreen.kt:206`), because `save` refuses a name that another connection holds. A saved service that is given a new key: `Connections.save` with its stored record unchanged and the new key. A new pairing: `Connections.pairServer`. A saved service that keeps its key, and a server that is already paired, skip this step.
 4.  **`SpeechFlows.useFirst`.**
-5.  **If step 3 or step 4 throws, put step 3 back.** A connection that did not exist before is removed with its key by a new `Connections.discard`. An existing connection gets its previous key written back, through `Connections.save` so the mirror follows, or its key slot cleared when it had none. The sheet stays open with reused `flowscr_err_add` "Could not add it".
+5.  **If step 3 or step 4 throws, put step 3 back.** A connection that did not exist before is removed with its key by a new `Connections.discard`. A cloud service that existed gets its previous key written back, through `Connections.save` so the mirror follows, or its key slot cleared when it had none. A paired server that existed gets its remembered record and its remembered token written back together, also by `Connections.discard`. An old token is never written onto a new address. The sheet stays open with reused `flowscr_err_add` "Could not add it".
 6.  **Only after step 4 has returned:** store `speech_choice` through a new `FirstRun.finish(prefs, choice)`, which also removes `speech_choice_pending`. Clear the clipboard if it still holds the pasted key (`SensitiveClip.clearIfUnchanged`). End the browser panel session (`BrowserPanel.endSession`).
 
 The writes are not one transaction. Step 5 and the checked mode of `useFirst` are what keep the promise: success is decided by what is stored, and "Could not add it" is never shown for a service that is in fact first.
 
-**`Connections.discard`** is internal and deletes only what this tap wrote.
+**`Connections.discard`** is internal and undoes only what this tap wrote.
 
 ```kotlin
-internal fun discard(c: Context, written: Connection, writtenKey: String): Boolean
+internal fun discard(c: Context, written: Connection, writtenKey: String, before: Connection? = null, beforeKey: String = ""): Boolean
 ```
 
-*   It deletes only when the stored record equals `written` and the key slot holds `writtenKey` or nothing. A connection that this tap did not create is never deleted.
-*   It refuses when a step of the speech, polishing or speaker flow, the writing choice or the legacy mirror (`selected_speech_profile`) names the id.
-*   It clears the key slot first and removes the record second. A death between the two leaves a record with no key, which Connections shows and can delete, and never a key that no screen can remove.
+*   It acts only when the stored record equals `written` and the key slot holds `writtenKey` or nothing. A connection that this tap did not write is never touched.
+*   **With no `before`, it deletes.** It refuses when a step of the speech, polishing or speaker flow, the writing choice or the legacy mirror (`selected_speech_profile`) names the id. It clears the key slot first and removes the record second.
+*   **With `before`, the remembered record and token of the paired server, it puts both back.** It clears the key slot first, writes the remembered record second and its token third. It does not go through `Connections.save`, which validates and would refuse a record that was not usable: the code dialog shows only for such a record.
+*   A death between two of these writes leaves a record with no key, which Connections shows and can delete. It never leaves a key that no screen can remove, or a token on an address it was not given for.
 *   It works for the paired server, whose id the usage rule always counts as in use (`connectionUsage`), because it reads the stores itself. It validates no flow.
+
+**What the undo cannot put back.** When a setup code gives the paired server a new address, step 3 holds every step of the server in the three flows and clears the writing choice, as any change of address does (`Connections.kt:312-323`), and `pairServer` gives the server's first speech step the model and the language of the code. A failed confirm leaves these as they are. Each is on the safe side: a held step gets nothing until the user agrees again.
 
 **Step 4 can refuse a flow that every other edit accepted.** `save` checks the model, the language and the key of the first active step only, and the step sheet does not run a service's own model check (`StepSheet.kt:93-100`). A stored step that was never first can therefore fail only when it is moved first. `useFirst` then throws `StepNotReady`, and the sheet adds reused `flow_reason_setup` "%1$s needs setup" under "Could not add it". The model is changed in Advanced, Speech flow.
 
@@ -407,11 +422,12 @@ Shown under the status row of a marked cloud or server card.
 | When | `backupAction` | Shows | A tap |
 |---|---|---|---|
 | `phoneBackup` is true | `NONE` | "If (name) cannot answer, this phone takes over." | none |
-| `phoneBackup` is false, the phone engine can run here, no This phone step is stored ahead of the marked step, and a phone model is ready | `ADD` | "Add this phone as a backup" | `SpeechFlows.usePhone` |
-| The same, with no phone model ready | `GET_MODEL` | "Add this phone as a backup" | Models opens, and choosing a model there calls `usePhone` (`ModelsScreen.kt:145-153`) |
+| `phoneBackup` is false, `status` is `READY`, a phone model is ready, the phone engine can run here, and no This phone step is stored ahead of the marked step | `ADD` | "Add this phone as a backup" | `SpeechFlows.usePhone` |
 | Otherwise | `NONE` | nothing | none |
 
-`usePhone` never moves a phone step. If a switched off phone step were stored ahead of the service, switching it on would put the phone first, and the sentence would be false. That shape only comes from Speech flow, so the action is not offered there. A simple choice never leaves it, because `useFirst` puts the phone steps after the chosen one.
+*   **Only when it is one tap.** With no model on the phone nothing is offered. The phone becomes the backup by itself once a model is chosen in Models, where choosing one calls `usePhone` (`ModelsScreen.kt:145-153`).
+*   **Only when it can work.** `usePhone` saves through `SpeechFlows.save`, which throws while the first active step has no valid key (`SpeechFlow.kt:203-205`), so the status must be `READY`. It also never moves a phone step, so a switched off phone step stored ahead of the service would end up first. That shape only comes from Speech flow, and the action is not offered there.
+*   **A failed tap is caught.** `save` can still refuse the flow, for example one that holds a step whose connection is gone. The page then shows reused `flowscr_err_add` "Could not add it". Models makes the same call with no guard today (`ModelsScreen.kt:151`), and S3b guards it there too, because a tap handler must not throw.
 
 **A known effect.** With a backup, the first step gets the short deadline of ADR-0002: connect in 5 s for a cloud service or 2.5 s for a server, then 8 s plus 0.5 s for each second of audio (`FlowExecutor.kt:177-178`, `371-374`). Alone it has 190 s. A slow start moves to the phone sooner.
 
@@ -419,7 +435,7 @@ Shown under the status row of a marked cloud or server card.
 
 ## Screens
 
-Every string below is either **reused**, with its key and its English text today, or **new**, with a proposed key. Three lists at the end of this part give the new, the rewritten and the deleted strings.
+Every string below is either **reused**, with its key and its English text today, or **new**, with the key it gets. Three lists at the end of this part give the new, the rewritten and the deleted strings.
 
 ### The Settings board
 
@@ -469,7 +485,7 @@ Settings
 
 One question, the three cards as a check list, then the rows that depend on the state, then Languages. The page takes the notes list as an argument, so the status row can say what the last dictation met.
 
-**Phone ready** (table rows 2, 19a, 20, 24, 25a):
+**Phone ready** (table rows 2, 2b, 19a, 20, 24, 25a):
 
 ```text
 Speech
@@ -520,7 +536,7 @@ Cloud alone                                            rows 5, 6, 6b, 27b, 29, 3
       Use your own OpenAI, Groq or similar key. Your audio goes to that company, under its terms.
       OpenRouter                                       Change
       Ready
-      [Add this phone as a backup]
+      [Add this phone as a backup]                     row 6b only
 
 Server with backup                                     rows 7, 15b
   [x] My GPU server
@@ -534,7 +550,6 @@ Server alone                                           rows 7b, 8, 15a, 29b
       Pair a GPU server with a setup code. Your audio goes to that server.
       Paired · Whisper large v3                             >
       Ready
-      [Add this phone as a backup]
 
 Mixed                                                  rows 9a to 12, 17, 18, 30
   [ ] On my phone
@@ -581,9 +596,9 @@ Private sessions, from S5                              rows 31a, 31b
 | **Phone needs a download** | 3b | The same row, over the model's name (`firstName`) with reused `phone_status_needs_model` "Download needed". While that model downloads, the page reads the download's progress and shows reused `phone_model_downloading` "Downloading %1$d%%" in its place |
 | **Phone unsupported** | 27a, 27b | On a device where `phoneSupported` is false, On my phone is drawn as unavailable, marked or not, and a tap does nothing. Its line is reused `phone_speech_unsupported` "Phone models are not supported on this device. Use a cloud connection or your own server." It has no status row |
 | **Cloud with backup** | 4, 19c, 23, 26, 28, 31b | My cloud key is marked. Status row: the service's name over its status words. From S5 it carries "Change" (reused `tt_change`). Under it: new `speech_backup_line` "If %1$s cannot answer, this phone takes over." |
-| **Cloud alone** | 5, 6, 6b, 27b, 29, 31a | The same, with the action new `speech_backup_add` "Add this phone as a backup" in place of the sentence, when `backupAction` is not `NONE`. Row 27b shows neither |
+| **Cloud alone** | 5, 6, 6b, 27b, 29, 31a | The same, without the sentence. Where `backupAction` is `ADD`, which is row 6b, the button new `speech_backup_add` "Add this phone as a backup" shows in its place. A tap that fails shows reused `flowscr_err_add` "Could not add it" under it |
 | **Server with backup** | 7, 15b | My GPU server is marked. Status row: reused `settings_more_server_paired` "Paired · %1$s" with the friendly name of the model of `first`, or of the server's default model when the step names none, over its status words. It opens My GPU server. Under it: the backup sentence |
-| **Server alone** | 7b, 8, 15a, 29b | The same, with the backup action |
+| **Server alone** | 7b, 8, 15a, 29b | The same, without the sentence, and with the button where `backupAction` is `ADD` |
 | **Mixed** | 9a, 9b, 10, 11, 12, 17, 18, 30 | No card is marked. Under the cards, one row: the mixed title over the line of `flowSummary`, for example "Flow · OpenRouter, then Groq, then this phone". It opens Speech flow. When `status` is not `READY`, a problem line under the row gives the words of the board's Speech line for the first step. In row 12 that is "No model chosen yet" or the model's name with "Download needed" |
 | **Nothing runs** | 16, 19b, 21b, 22 | No card is marked. Under the question, a problem line: new `speech_nothing_runs` "Nothing can take a dictation right now. Choose one of these." |
 | **Held** | 20, 21a | Added to any state: a row titled reused `settings_speech_choice_needs_ok` "Needs your OK" over new `speech_held_line` "Waiting for your OK: %1$s" with `heldNames`. It opens Speech flow. In row 21a it is the only extra row |
@@ -599,7 +614,7 @@ Private sessions, from S5                              rows 31a, 31b
 | Status row, phone | reused `settings_speech_models_title` "Models on this phone", over reused `settings_speech_on_phone` or, with On this phone only, `settings_speech_on_phone_only` |
 | A marked card | A check icon. The card carries the selected state, so TalkBack says it is selected. A tap does nothing |
 | An unavailable card | Drawn quiet, not a button, with its reason as the state TalkBack reads, as the first run phone card does today (`FirstRun.kt:228-232`) |
-| "Use only this phone?" | Unchanged dialog: reused `first_run_phone_only_title` "Use only this phone?" and `first_run_phone_only_confirm` "Use only this phone". Its body `first_run_phone_only_body` is rewritten, see below |
+| "Use only this phone?" | Today's dialog, shown when `SpeechFlows.switchedOffBy` names at least one connection: reused `first_run_phone_only_title` "Use only this phone?" and `first_run_phone_only_confirm` "Use only this phone". Its body is the one sentence, `speech_use_switches_off`, in place of `first_run_phone_only_body`, which goes. Its confirm switches the named services off and deletes none. A choice that cannot be stored shows reused `flowscr_err_add` "Could not add it" |
 
 **Gone from this page:** "Change how speech is recognised", "Models on this phone" as a standing row, "Speech flow" and "Speaker labels" (`SpeechSettingsScreen.kt:23-27`). The first is replaced by the cards. The others have their standing row on Advanced. "Speaker labels" leaves in S2. The other three leave in S3b, with the cards, the status row, the mixed row and the held notice that replace them.
 
@@ -626,12 +641,12 @@ My cloud key
 |---|---|---|
 | Saved services, in saved order | The connection was made from one of the services to add, its address is still that service's own, and it can transcribe. "Its own" means the same origin as the preset (`connectionOrigin`), or for Deepgram one of Deepgram's own hosts over HTTPS, the hosts `KeyCheck` allows | The marked one: the key form, to give a new key. Another one with a stored key: straight to the confirm, so its key is not asked again. One with no stored key: the key form |
 | Services to add, in the order of `CONNECTION_PRESETS` (`Connections.kt:131-186`) | The preset can transcribe, is not local, has a fixed address and a default speech model, and no saved service above was made from it | The key form for a new connection |
-| "Another service or server", in first run only | always | See "Could not be built as decided" |
+| "Another service or server" (new `speech_other_service`), in first run only | always | It does what the cloud card does today: it notes the choice as pending, opens Connections and leaves first run. See "The cloud and server paths return by themselves". In Settings the list has no such row, because Advanced is there |
 
 *   **A saved service is used as it is stored.** The form and the confirm take its record unchanged: its id, name, address and switches. Only the key can change, and the confirm names the host of the stored address. So a Deepgram connection on a regional host keeps that host, nothing is held and the writing choice stays.
 *   **Every other saved connection stays in Advanced:** one on a custom address, one on the user's own network, one with no preset. A key form built from a preset must never be shown for it.
 *   **A row is marked** only when the My cloud key card is marked and its service is on this list.
-*   **Today that gives eight services to add:** OpenRouter, Groq, OpenAI, ElevenLabs, Sarvam, Together, Deepgram, Google Gemini. Ollama, the local Whisper server, "My GPU / compatible speech server" and the three custom presets stay off this list. They are added in Advanced, Connections. So is a second account of a service that is already saved.
+*   **Today that gives eight services to add:** OpenRouter, Groq, OpenAI, ElevenLabs, Sarvam, Together, Deepgram, Google Gemini. Ollama, the local Whisper server, "My GPU / compatible speech server" and the three custom presets stay off this list. They are added in Advanced, Connections, which the last row of the list opens in first run. So is a second account of a service that is already saved.
 
 **2. The key form.** A full screen form titled with the service's name.
 
@@ -657,11 +672,12 @@ OpenRouter
 | The note under the title | The preset's note, through `PresetNotes.text`, shown only when it uses no word that stays behind Advanced. S7 rewords the two notes that do (see Rewritten strings). The eight notes are listed under First run |
 | Key field, masked, password keyboard, show toggle | reused `prv_api_key` "API key" |
 | Buttons | reused `get_key_from` "Get a key from %1$s", `paste_key` "Paste key", `sign_in_with_openrouter` "Sign in with OpenRouter" (OpenRouter only, where the build offers it) |
-| Lines | reused `paste_key_pasted` "Pasted %1$s", `paste_key_check_anyway` "Check anyway", `key_check_works` "Key works", `key_check_rejected` (rewritten in S7), `key_check_could_not` "Could not check the key", `key_check_phone_only` "Not checked: On this phone only is on", `paste_key_again` "Paste your key again. Android closed BabbleScribe while you were away, and keys are never kept for that.", `sign_in_again` "Sign in again. Android closed BabbleScribe while you were away, and nothing from sign in is kept for that.", `sign_in_failed` "Sign in did not finish. You can paste a key instead." |
+| Lines, a fixed list | reused `paste_key_pasted` "Pasted %1$s", `paste_key_check_anyway` "Check anyway", `paste_key_empty` "The clipboard has no key to paste.", `key_shape_looks_like` "This looks like a %1$s key", `key_shape_mismatch` "This does not look like a %1$s key", `paste_key_nothing_sent` "Nothing was sent. Tap Check anyway to check it.", `paste_key_other_address` "The address is not the one %1$s uses, so the key was not checked. Tap Check anyway to check it.", `prv_connecting` "Connecting…", `key_check_works` "Key works", `key_check_rejected` (rewritten in S7), `key_check_could_not` "Could not check the key", `key_check_phone_only` "Not checked: On this phone only is on", `paste_key_again` "Paste your key again. Android closed BabbleScribe while you were away, and keys are never kept for that.", `sign_in_again` "Sign in again. Android closed BabbleScribe while you were away, and nothing from sign in is kept for that.", `sign_in_failed` "Sign in did not finish. You can paste a key instead." |
 | The one button | reused `l10n_su_g_continue` "Continue". It writes nothing. It hands the connection, the key and the stamp of the pasted clipboard item to the confirm, in memory |
 
 *   **Continue is enabled** when the key field is not blank and no key check is running. A rejected key does not disable it: the check is advice, as it is beside Save today. A service with no key check (Sarvam) enables it as soon as a key is there. The confirm then validates through `Connections.save`.
 *   **Not on this form:** Name, Base URL, Test connection, the sample test and its model field, Advanced network settings, the intro paragraph and Learn more. The rules that protect the key are under Privacy.
+*   **A key check shows its headline only.** The editor adds the service's own words in brackets after the headline (`keyCheckLine`, `ProvidersScreen.kt:577-578`), and those words can be an English sentence of `KeyCheck`, such as "Could not reach the provider." On this form the result is the headline alone, and a check that throws shows `key_check_could_not`, never the text of the exception. So every line the form can show is in the fixed list above, and `GuidedWordsTest` scans that list. The separate task that moves the detail sentences of the key check into resources may add the detail back later, if the sentences pass the word rule.
 
 **3. The confirm.** A centred dialog, like every consent screen (`EditorialDialog`).
 
@@ -670,7 +686,7 @@ Use OpenRouter for dictation?
 
 When you dictate, your audio goes to OpenRouter (openrouter.ai). Their terms apply.
 [ OpenRouter passes what you send to the company that runs the model. That company's terms apply too. ]
-BabbleScribe will stop using Groq for speech. You can choose it again in Settings, Speech.
+BabbleScribe will stop using Groq for speech. You can turn it back on in Advanced, Speech flow.
 
                                         Not now    Use for dictation
 ```
@@ -689,7 +705,7 @@ BabbleScribe will stop using Groq for speech. You can choose it again in Setting
 | What | Kept in | After a rotation, or when Android closes the app |
 |---|---|---|
 | The stage (list, key form or confirm), the preset's title or the connection's id, the id of the form | saved state | restored |
-| The key, the stamp of the pasted clipboard item, the previous key remembered in step 2 of the confirm, a setup code | memory only | gone |
+| The key, the stamp of the pasted clipboard item, the previous key or token remembered in step 2 of the confirm, a setup code | memory only | gone |
 
 *   **A confirm that comes back without its key returns to the key form,** which shows the `paste_key_again` line. A blank key is never saved. A saved service that keeps its key needs none and stays on the confirm. A server confirm that comes back without its code returns to the code dialog.
 *   **Every way out ends the setup:** "Not now", Back, a swipe, a tap outside, a move to another screen through an outside intent, and the path leaving the screen for any reason other than a rotation. Each calls `BrowserPanel.endSession`, which takes "Use as connection key" out of the text menu, and drops the key, the previous key and the code. Today only Save and closing the editor do that (`ProvidersScreen.kt:407`, `:455-457`).
@@ -706,7 +722,7 @@ BabbleScribe will stop using Groq for speech. You can choose it again in Setting
 *   **"Import code" reads the code into memory** (`ServerConfig.fromJson`) and saves nothing. The address, the token, the model and the language all come from the code. The name is "My GPU server", as on the My GPU server screen.
 *   **The two switches of `pairServer` are set as that screen sets them.** Plain HTTP is allowed only when the code asks for it and the build allows it (`Distribution.allowPlainHttp && cfg.allowHttp`, `ServerScreen.kt:155`). A server with no token is never accepted on this path (`allowNoKey` stays false).
 *   **The HTTPS line is a resource here.** Today the dialog shows `Distribution.HTTPS_ONLY`, an English constant, for that refusal (`ServerScreen.kt:163`). The guided dialog shows `server_code_https_only` in its place. `ServerScreen.kt` is not touched.
-*   **Paired means usable.** A server counts as paired when its record exists and is valid with its stored token, the same check as "can run". Then the card goes straight to the confirm. In every other case the code dialog shows, as with no server. The paired server is never in a backup, so a restore brings none.
+*   **Paired means usable.** A server counts as paired when its record exists and is valid with its stored token, the same check as "can run". Then the card goes straight to the confirm, with no setup code in memory: `useFirst` gets a blank model and "auto", so a new step uses the server's default model, and a step the server already has keeps its own. In every other case the code dialog shows, as with no server. The paired server is never in a backup, so a restore brings none.
 *   **A field that was revealed is hidden again when the app goes to the background,** as on the key form.
 *   Where Android asks for it, the confirm first asks for access to the local network, as the My GPU server screen does on Save (`ServerScreen.kt:138-144`).
 
@@ -873,7 +889,7 @@ More
 
 ### New strings
 
-Twenty three keys, each in all nine languages.
+Twenty four keys, each in all nine languages.
 
 | # | Key | English | Slice |
 |---|---|---|---|
@@ -887,23 +903,24 @@ Twenty three keys, each in all nine languages.
 | 8 | `speech_backup_add` | Add this phone as a backup | S3b |
 | 9 | `speech_held_line` | Waiting for your OK: %1$s | S3b |
 | 10 | `speech_nothing_runs` | Nothing can take a dictation right now. Choose one of these. | S3b |
-| 11 | `polish_with` | Polish with %1$s | S4 |
-| 12 | `polish_use_title` | Use %1$s for polishing? | S4 |
-| 13 | `polish_use_confirm` | Use for polishing | S4 |
-| 14 | `use_chip_passes_on` | %1$s passes what you send to the company that runs the model. That company's terms apply too. | S4 |
-| 15 | `speech_use_title` | Use %1$s for dictation? | S5 |
-| 16 | `speech_use_confirm` | Use for dictation | S5 |
-| 17 | `speech_use_switches_off` | BabbleScribe will stop using %1$s for speech. You can choose it again in Settings, Speech. | S5 |
+| 11 | `speech_use_switches_off` | BabbleScribe will stop using %1$s for speech. You can turn it back on in Advanced, Speech flow. | S3b |
+| 12 | `polish_with` | Polish with %1$s | S4 |
+| 13 | `polish_use_title` | Use %1$s for polishing? | S4 |
+| 14 | `polish_use_confirm` | Use for polishing | S4 |
+| 15 | `use_chip_passes_on` | %1$s passes what you send to the company that runs the model. That company's terms apply too. | S4 |
+| 16 | `speech_use_title` | Use %1$s for dictation? | S5 |
+| 17 | `speech_use_confirm` | Use for dictation | S5 |
 | 18 | `speech_use_private_skip` | Private sessions are not sent to this service. You can change that in Advanced, Speech flow. | S5 |
 | 19 | `speech_use_private_use` | Private sessions are sent to this service. You can change that in Advanced, Speech flow. | S5 |
 | 20 | `speech_other_service` | Another service or server | S5 |
 | 21 | `server_code_https_only` | This version of BabbleScribe connects over HTTPS only. Use a setup code with an https:// address. | S5 |
-| 22 | `model_refused_notice` | %1$s did not accept the model BabbleScribe asked for. | S8 |
-| 23 | `model_refused_use` | Use %1$s | S8 |
+| 22 | `setup_polish_later` | You can turn polishing on later in Settings, Polishing. | S6 |
+| 23 | `model_refused_notice` | %1$s did not accept the model BabbleScribe asked for. | S8 |
+| 24 | `model_refused_use` | Use %1$s | S8 |
 
 ### Rewritten strings
 
-The key stays and the words change, in all nine languages.
+Eleven keys. The key stays and the words change, in all nine languages.
 
 | Key | Today | After | Slice |
 |---|---|---|---|
@@ -912,7 +929,6 @@ The key stays and the words change, in all nine languages.
 | `personal_voice_sample_empty` | "Approve a sample of your voice in Settings, Personal voice, first." | "Approve a sample of your voice in Settings, Advanced, Personal voice, first." | S2 |
 | `personal_voice_queued` | "Speech queued. Open Settings, Personal voice, to listen or export." | "Speech queued. Open Settings, Advanced, Personal voice, to listen or export." | S2 |
 | `setup_polish_no_writing` | "... Set them up any time in Settings, Writing." | "... Set them up any time in Settings, Advanced, Writing." It is deleted in S6 | S2 |
-| `first_run_phone_only_body` | "Your speech flow will drop %1$s. Audio will stay on this phone. You can add them back in Speech flow." | "BabbleScribe will stop using %1$s for speech. Audio will stay on this phone." | S3b |
 | `lo_style_needs_connection` | "%1$s needs a polishing connection. Choose one in Polishing flow." | "%1$s has nowhere to run yet, so your words are kept as you said them." | S4 |
 | `polish_style_phone_custom_light` | "On this phone, %1$s cannot follow custom instructions, so Custom runs as Light." | "On this phone, %1$s cannot follow custom instructions, so with Custom your original words are kept." | S4 |
 | `l10n_su_g_pr_body` | "Read the sentence aloud. The words appear below. This practice is not saved and nothing leaves this phone." | "Say any short sentence. The words appear below. This practice is not saved and nothing leaves this phone." | S6 |
@@ -920,22 +936,22 @@ The key stays and the words change, in all nine languages.
 | `preset_note_openrouter` | "Use an OpenRouter key. Each step picks its own model; the model list is filtered to the task. Prices differ a lot." | "Use an OpenRouter key. OpenRouter runs many models, and their prices differ a lot." | S7 |
 | `preset_note_openai` | "Use an OpenAI API key. whisper-1 and the gpt-4o transcribe models still work until OpenAI shuts them down on 2027-02-26; type one of them in the Model ID field to keep using it." | "Use an OpenAI API key. whisper-1 and the gpt-4o transcribe models still work until OpenAI shuts them down on 2027-02-26. To keep using one of them, choose it in Advanced, Speech flow." | S7 |
 
-The three S7 rows are the strings on the key form that use a word that stays behind Advanced. Their new words are a proposal, and the review of S7 settles them.
+The three S7 rows are the strings on the key form that use a word that stays behind Advanced. S7 ships these words, or better ones that pass the same word rule.
 
 One hint that is a Kotlin constant and not a resource also changes in S4: `StudioText.EDIT_STYLE_HINT` goes from "Edit your style in Settings › Polishing › Polishing style" to "Edit your style in Settings › Polishing" (`StudioTranscription.kt:133`).
 
 ### Deleted strings
 
-Twenty eight keys go, each from all nine files. Each was checked to have no other use in the main source.
+Thirty keys go, each from all nine files. Each was checked to have no other use in the main source.
 
 | Slice | Keys | Why |
 |---|---|---|
 | S3a | `settings_speech_choice_none`, `settings_speech_connection`, `home_step_pair_server`, `home_head_pair` | "Not chosen yet" is never true again. The board line no longer says "speech connection". Home's "Pair a GPU server" step folds into its "Choose a speech connection" step, because the function does not tell the two apart |
-| S3b | `settings_speech_change_title`, `routes_title_welcome`, `routes_back_welcome` | The row and the chooser route are replaced by the cards |
+| S3b | `settings_speech_change_title`, `routes_title_welcome`, `routes_back_welcome`, `first_run_phone_only_body`, `first_run_removed_connection` | The row and the chooser route are replaced by the cards. The body of "Use only this phone?" becomes the one sentence, and its reader names no removed connection any more |
 | S4 | `settings_polishing_style_title`, `routes_title_polish_style`, `routes_back_polish_style` | The row and the style route are replaced by the page |
-| S6 | `l10n_su_g_stage_polish`, `l10n_su_g_quote`, `l10n_su_p_style`, `l10n_su_p_style_off`, `l10n_su_p_style_light_d`, `l10n_su_p_style_polished_d`, `l10n_su_p_recommended_paren`, `l10n_su_p_recommended_dot`, `l10n_su_p_phone_light`, `l10n_su_p_polish_phone`, `l10n_su_p_other_model`, `l10n_su_p_choose_model`, `l10n_su_p_nothing_sent`, `l10n_su_p_writing_tools`, `setup_polish_no_writing`, `setup_polish_writing_uses`, `setup_polish_writing_removed`, `setup_polish_stays_off` | The first run polishing stage becomes the shared choice, and the fixed practice sentence goes |
+| S6 | `l10n_su_g_stage_polish`, `l10n_su_g_quote`, `l10n_su_p_style`, `l10n_su_p_style_off`, `l10n_su_p_style_light_d`, `l10n_su_p_style_polished_d`, `l10n_su_p_recommended_paren`, `l10n_su_p_recommended_dot`, `l10n_su_p_phone_light`, `l10n_su_p_polish_phone`, `l10n_su_p_other_model`, `l10n_su_p_choose_model`, `l10n_su_p_nothing_sent`, `l10n_su_p_writing_tools`, `setup_polish_no_writing`, `setup_polish_writing_uses`, `setup_polish_writing_removed`, `setup_polish_stays_off` | The first run polishing stage becomes one switch, and the fixed practice sentence goes |
 
-The two pull requests that touched these keys have both merged: one fixed the first run microphone and download failure sentences, and one gave each polishing style one name and removed `l10n_su_p_style_light` and `l10n_su_p_style_polished`. S6 deletes the keys above as they stand.
+The two pull requests that touched these keys have both merged: one fixed the first run microphone and download failure sentences, and one gave each polishing style one name and removed `l10n_su_p_style_light` and `l10n_su_p_style_polished`. S6 deletes the keys above as they stand. Its count stays 18 with the stage of one switch, which keeps the three first run strings it shows: `l10n_su_p_head`, `l10n_su_p_body` and `l10n_su_p_keep_going`.
 
 --------------------------------------------------------------------------------
 
@@ -947,9 +963,9 @@ The six stages stay. From the second stage on, the header keeps reading "Step N 
 
 | Stage, with its header title | Shows | Stores | Moves on by |
 |---|---|---|---|
-| Choice, "Speech recognition" | The question, "Pick one to start. You can change it any time in Settings." (`first_run_subtitle`) and the three shared cards. The two languages row is gone from here. On a fresh install no card is marked. A card is marked only when the function marks it and `speech_choice` names the same choice, which is the case after a confirm in this run | Nothing, with the one exception the Speech page has too: when the flow already holds a service or a server, On my phone first shows "Use only this phone?", and its confirm runs `SpeechFlows.selectPhone` | A tap on a card. On my phone goes to the Model stage. The other two open a guided path. In first run a marked card is still a button: a tap on a marked My cloud key or My GPU server goes on to Polishing with no new key and no new confirm |
-| Model, "Speech model". Phone path only | Unchanged: "Get a speech model", the facts, the download, the two languages row, "Choose a different model" | Once the model is on the phone and this stage shows, and again on Continue, `GuidedSetup.activate` (`GuidedSetup.kt:112-120`, called at `:224-226` and `:284`): `model_name`, `use_local`, the phone step through `usePhone`, then `speech_choice` = `phone`. `usePhone` touches no other step. A service confirmed earlier in this run is removed at the Choice stage, by the dialog, and not here | Continue |
-| Polishing, "Polishing" (reused `l10n_su_p_head`; the header said "Polishing and writing") | The heading and body of today (`l10n_su_p_head` "Polishing", `l10n_su_p_body` "After you speak, BabbleScribe can remove fillers like "um", fix punctuation and capitals, and keep your meaning."), then parts 1 to 7 of the Polishing page: the switch, the held notice, the four styles, the Custom editor, the status lines, the hint with its one action, and the Remove fillers only note | Only what the user taps. The switch starts off, and Continue writes nothing | Continue |
+| Choice, "Speech recognition" | The question, "Pick one to start. You can change it any time in Settings." (`first_run_subtitle`) and the three shared cards. The two languages row is gone from here. On a fresh install no card is marked. A card is marked only when the function marks it and `speech_choice` names the same choice, which is the case after a confirm in this run | Nothing, with the one exception the Speech page has too: when a step that is switched on would be switched off, On my phone first shows "Use only this phone?", and its confirm runs `SpeechFlows.useFirst` for the phone | A tap on a card. On my phone goes to the Model stage. The other two open a guided path. In first run a marked card is still a button: a tap on a marked My cloud key or My GPU server goes on to Polishing with no new key and no new confirm |
+| Model, "Speech model". Phone path only | Unchanged: "Get a speech model", the facts, the download, the two languages row, "Choose a different model" | Once the model is on the phone and this stage shows, and again on Continue, `GuidedSetup.activate` (`GuidedSetup.kt:112-120`, called at `:224-226` and `:284`): `model_name`, `use_local`, the phone step through `usePhone`, then `speech_choice` = `phone`. `usePhone` touches no other step. A service confirmed earlier in this run is switched off at the Choice stage, by the confirm of the dialog, and not here | Continue |
+| Polishing, "Polishing" (reused `l10n_su_p_head`; the header said "Polishing and writing") | The heading of today, the one line that says what polishing does (`l10n_su_p_head` "Polishing", `l10n_su_p_body` "After you speak, BabbleScribe can remove fillers like "um", fix punctuation and capitals, and keep your meaning."), and the "Polish my dictation" switch, off. No styles, no Custom editor and no sample. See "Polishing in first run" | Only what the user taps. The switch starts off, and Continue writes nothing | Continue |
 | Microphone | Unchanged | The Android permission | Continue or Skip |
 | Practice. Phone path only | "Try your first dictation" with the rewritten body. No fixed sentence | nothing: the take is never saved | Continue, Try again or Skip |
 | Floating mic | Unchanged | "Not now" marks it skipped | Finish |
@@ -960,14 +976,15 @@ The six stages stay. From the second stage on, the header keeps reading "Step N 
 | Cloud | Choice, then the guided cloud path, then Polishing, Microphone, Floating mic | 4 |
 | Server | Choice, then the guided server path, then Polishing, Microphone, Floating mic | 4 |
 
-**The path is worked out, not remembered.** It is the four step path whenever the first step of E is not the phone (`firstClass`), and the six step path otherwise. So a rotation on the Polishing stage keeps "Step 2 of 4". The stage itself is saved state, as today.
+**The path is worked out, not remembered.** It is the four step path whenever the first step of E is not the phone (`firstClass`), and the six step path otherwise. So a rotation on the Polishing stage keeps "Step 2 of 4". The stage itself is saved state, as today. One case stays remembered, as today: a run that left through "Another service or server" comes back on the four step path once the choice is finished, also when the saved connection has not joined the flow yet.
 
 ### The cloud and server paths return by themselves
 
 *   **Today** the cloud card stores `speech_choice_pending`, opens Connections and leaves first run (`BabbleFlowApp.kt:281-284`). The user adds a connection, confirms a model sheet and a consent sheet, and then has to press Back to find setup again. The server card does the same through My GPU server.
 *   **After**, the card opens the guided path over the chooser. On "Use for dictation" the writes of "Nothing is saved before the confirm" run, with `speech_choice` = `cloud` or `server`, and setup goes on to Polishing as "Step 2 of 4". "Not now", Back or a closed sheet return to the chooser with nothing stored.
-*   **No Connections screen and no model sheet** for the eight listed services. The app uses `defaultModel(connection, Task.SPEECH)` and never shows a model id. The one row that still leaves first run is under "Could not be built as decided".
-*   **Back from Polishing** on these two paths returns to the chooser, as today (`GuidedSetup.kt:262`). The service stays set up and its card is marked. A tap on it goes on to Polishing again. A tap on On my phone asks "Use only this phone?", which names the service, and then removes it, exactly as on the Speech page.
+*   **No Connections screen and no model sheet** for the eight listed services. The app uses `defaultModel(connection, Task.SPEECH)` and never shows a model id.
+*   **One row still leaves first run.** The service list of first run ends with "Another service or server", for a person whose engine is a local or a custom server. It does what the cloud card does today: it notes the choice as pending, opens Connections and leaves first run. Once a connection that can transcribe is saved there, the save alone finishes the choice (`FirstRun.completeSaved`, `ProvidersScreen.kt:150`), whether or not the connection has joined the flow yet. Connections then offers its own model sheet and consent sheet, and Back lands on the Polishing stage, all as today. In Settings the list has no such row, because Advanced is there.
+*   **Back from Polishing** on these two paths returns to the chooser, as today (`GuidedSetup.kt:262`). The service stays set up and its card is marked. A tap on it goes on to Polishing again. A tap on On my phone asks "Use only this phone?", which names the service, and then switches it off, exactly as on the Speech page. Its step stays stored.
 *   **The two privacy switches.** While On this phone only is on, the cloud and server cards are unavailable, as on the Speech page. While Phone and my server only is on, the cloud card is unavailable. Each confirm checks both again at the tap.
 *   **In the code** the `viaProvider` flag of `FirstRunFlow` becomes the worked out path. The `leftForRoute` wiring in `BabbleFlowApp.kt:89-94` stays only for the "Another service or server" row.
 
@@ -995,22 +1012,22 @@ It ships in its own slice, S7, with an independent security review.
 | Rule | How it is kept |
 |---|---|
 | Only the key is asked | The form holds the key field, Paste key, Get a key, sign in where offered, the key check result and Continue |
-| A key goes only to the service's own host | A new service: the name and the address are the preset's and cannot be edited. A saved service: its stored record is used unchanged, and the confirm refuses a record whose origin differs from the stored one. `KeyCheck` pins the host, the port and the path of the preset and follows no redirect (`KeyCheck.kt:85-110`) |
+| A key goes only to the service's own host | A new service takes the preset's name, made unique as the editor does, and the preset's address. A saved service keeps its stored name and address. Neither can be edited on the form. The confirm refuses a record whose origin differs from the stored one. `KeyCheck` pins the host, the port and the path of the preset and follows no redirect (`KeyCheck.kt:85-110`) |
 | The key lives in memory only until the confirm | It is held in plain `remember`, never in saved state, a route argument or a log (`AGENTS.md`, invariant 11). After a rotation, or when Android closes the app, the form comes back without it and shows the `paste_key_again` line |
 | A revealed key is hidden again when the app goes to the background | The show toggle is switched off when the activity stops. Screenshots are allowed in this app by an owner decision (`BabbleFlowApp` clears `FLAG_SECURE`), and Android keeps a picture of the last screen for its list of recent apps |
 | The clipboard rule stays | Paste reads the clipboard only on the tap. After the confirm the app clears the clipboard only if it still holds that same item |
 | A key that does not look like the service's key is not sent by itself | As today: it waits for "Check anyway" (`ProvidersScreen.kt:296-341`) |
 | Nothing is sent while On this phone only is on | The cards are unavailable. `KeyCheck` answers first with "Not checked: On this phone only is on" (`KeyCheck.kt:94`), sign in refuses, and the confirm refuses with "On this phone only is on" |
 | The text menu action keeps working | "Use as connection key" fills this form through the same inbox, from the same browser only, for fifteen minutes, and leaves the menu on every way out of the path |
-| No word that stays behind Advanced | A test scans every string the form can show. A preset's note that fails the scan is not shown until it is reworded |
+| No word that stays behind Advanced | The form shows fixed strings only: the lines of its table, its buttons and a preset's note. A key check shows its headline alone, so no sentence of `KeyCheck` and no text of an exception reaches the form. `GuidedWordsTest` scans that fixed list. A preset's note that fails the scan is not shown until it is reworded |
 
 ### Polishing in first run
 
-*   **It is the same choice as in Settings, and it is off until the user turns it on.** Today the stage shows Light preselected while nothing is stored and polishing stays off (`SetupPolishStep.kt:91-95`, `101-106`). The new stage shows what is true.
-*   **While the switch is off** the stored style stays marked, as on the Settings page, and a tap on a style stores the style and leaves polishing off. The line under the switch says so: reused `polishing_switch_summary_off` "Off. Your words are kept as you said them."
-*   **Turning it on follows the Polishing page.** A cloud user is offered "Polish with (name)". A phone user is offered "Polish on this phone", with the model and the size of its download named in the existing dialog.
-*   **Two differences from Settings.** Case d shows the hint with no button, because first run must not open a Settings screen (`FirstRunJourneyTest`). Try it on a sample and Learn more are left out of the stage.
-*   **While a model downloads** the stage shows its progress and reused `l10n_su_p_keep_going` "You can keep going. The download continues in the background."
+*   **It is one switch, and it is off until the user turns it on.** The stage shows the heading, one line that says what polishing does, and the "Polish my dictation" switch, drawn as on the Polishing page with its state line. No styles, no Custom editor, no sample and no Learn more. The style is the stored one, which is Light polish, the default, until the person picks another in Settings, Polishing. Today the stage shows Light preselected while nothing is stored and polishing stays off (`SetupPolishStep.kt:91-95`, `101-106`). The new stage shows what is true.
+*   **Turning the switch on runs the one action of the Polishing page for that style,** at once. With a polishing model on the phone it turns on with no dialog (case a). A cloud user gets the consent sheet "Use (name) for polishing?" (case b). A phone user gets the existing dialog, which names the model and the size of its download (case c).
+*   **If the person declines, the switch stays off,** and one line says so: new `setup_polish_later` "You can turn polishing on later in Settings, Polishing." It is text only, with no link. The same line shows when nothing can be offered: case d, and On this phone only with no polishing model on the phone.
+*   **A held notice is text only here.** The Polishing page draws it as a row that opens Polishing flow. First run must not open a Settings screen (`FirstRunJourneyTest`), so the stage shows the same words, `settings_polishing_held`, with no row.
+*   **While the phone model downloads** the stage shows the page's progress line for it and reused `l10n_su_p_keep_going` "You can keep going. The download continues in the background."
 *   **The Writing tools paragraph goes.** Writing is behind Advanced and is not one of the five ideas.
 *   **Why polishing does not default to on.** The public statement that text cleanup is off by default stays true. Remove fillers only can delete real words when the language of a take was not detected, because some hesitation sounds are words in other languages (`FillerPass.kt:8-10`).
 
@@ -1018,7 +1035,7 @@ It ships in its own slice, S7, with an independent security review.
 
 *   **Practice.** The fixed English sentence `GuidedSetup.PRACTICE_SENTENCE` (`GuidedSetup.kt:98`, shown at `:544`) goes. The stage asks for any short sentence, in the phone's language.
 *   **The two languages row** ("I dictate in two languages") leaves the chooser (`FirstRun.kt:219`). It stays on the Model stage (`GuidedSetup.kt:442`), where it steers which model is offered, on Permissions and setup (`SetupScreen.kt:202`), and as the switch inside Settings, Speech, Languages. Today it can start downloads before a way is chosen. This amends D5 of [language-toggle.md](language-toggle.md).
-*   **The literals guard.** `GuidedSetup.kt` and `SetupPolishStep.kt` join `UserVisibleLiteralsGuardTest`. The English `title`, `label` and `detail` fields of `SetupStage` and `SetupStyle` go, because the screens read the resources.
+*   **The literals guard.** `GuidedSetup.kt` and `SetupPolishStep.kt` join `UserVisibleLiteralsGuardTest`. The English `title` field of `SetupStage` goes, because the screens read the resources, and `SetupStyle` goes with the styles of the stage.
 
 --------------------------------------------------------------------------------
 
@@ -1084,7 +1101,7 @@ Parents of every moved route stay `[settings]`, so Back from a cold link goes to
 **The rule now.**
 
 1.  Every expert screen has exactly one standing row, and it is on the Advanced page.
-2.  A simple page may open an expert screen only from the state it shows: the status row of a marked card, the mixed row, a held notice, or the last fallback of the polishing action.
+2.  A simple page may open an expert screen only from the state it shows: the status row of a marked card, the mixed row, a held notice, or the last fallback of the polishing action. One more link is allowed, in first run only: the "Another service or server" row of the service list, which opens Connections.
 
 | Kind | Which |
 |---|---|
@@ -1096,7 +1113,7 @@ Parents of every moved route stay `[settings]`, so Back from a cold link goes to
 
 | File | After S2 | After S3b | After S4 | After S5 |
 |---|---|---|---|---|
-| `SpeechSettingsScreen.kt` | `WELCOME` 1, `MODELS` 1, `FLOW` 1: today's three rows | `MODELS` 1: the status row of the marked phone card, after choosing On my phone with no model, and the backup action with no model. `FLOW` 1: the mixed row and the held notice. `SERVER` 1: the status row of the marked server card, and the server card. `PROVIDERS` 1: the cloud card | the same | `MODELS` 1, `FLOW` 1, `SERVER` 1: the status row only |
+| `SpeechSettingsScreen.kt` | `WELCOME` 1, `MODELS` 1, `FLOW` 1: today's three rows | `MODELS` 1: the status row of the marked phone card, and after choosing On my phone with no model. `FLOW` 1: the mixed row and the held notice. `SERVER` 1: the status row of the marked server card, and the server card. `PROVIDERS` 1: the cloud card | the same | `MODELS` 1, `FLOW` 1, `SERVER` 1: the status row only |
 | `PolishingSettingsScreen.kt` with the page body in `PolishStyleScreen.kt` | `POLISH_STYLE` 1 and `POLISH_FLOW` 1 in the first, `POLISH_FLOW` 1 in the second: as today | the same | `POLISH_FLOW` 1 in all: the held notice and case d | the same |
 | `MoreSettingsScreen.kt` | no expert route | the same | the same | the same |
 | `SettingsScreen.kt` | only `navigate(step)` | the same | the same | the same |
@@ -1163,9 +1180,9 @@ Nothing is switched without the tap.
 
 | Value | Key | Written by this design | New |
 |---|---|---|---|
-| The speech flow | `speech_flow_v2` | `useFirst`, `setCloudAllowed`, and today's `save`, `selectPhone`, `usePhone`, `addToFlow` | no. A switched off step is today's `enabled = false` |
+| The speech flow | `speech_flow_v2` | `useFirst`, `setCloudAllowed`, and today's `save`, `usePhone`, `addToFlow`. `selectPhone` goes | no. A switched off step is today's `enabled = false` |
 | The legacy mirror | `use_local`, `selected_speech_profile`, `server_*` | `SpeechFlows.save`, as today | no |
-| The first run choice | `speech_choice`, `speech_choice_pending` | `FirstRun.choose`, `GuidedSetup.activate`, and the new `FirstRun.finish` | no. Still written, never read by the function |
+| The first run choice | `speech_choice`, `speech_choice_pending` | `FirstRun.choose`, `FirstRun.completeSaved`, `GuidedSetup.activate`, and the new `FirstRun.finish` | no. Still written, never read by the function |
 | Connections and keys | `connections`, the encrypted key slots | `Connections.save` and `pairServer` on the confirm, and `Connections.discard` when the confirm is undone | no |
 | The polishing flow and style | `polish_flow`, `use_post_processing`, `polish_style`, `polish_custom_prompt` | `PolishFlows.addPhone`, `addToFlow`, `setEnabled`, `PolishStyles.save`, as today | no |
 | The marked card, the status, the backup line | none | computed on every read | nothing is stored |
@@ -1185,8 +1202,8 @@ No stored value is converted. Each stored shape is read as the table says.
 | The phone only, with a model | 2 | On my phone is marked | The page is shorter. The expert rows are behind Advanced |
 | The phone first, then a cloud key added later. The usual shape, because `addToFlow` adds at the end | 11 | No card is marked. "On my phone and 1 more" | The page now says plainly that the phone answers first. A tap on My cloud key offers the saved service with no key asked, and one confirm puts it first |
 | A cloud service first, then the phone | 4, 26 | My cloud key is marked, with the backup sentence | "Not chosen yet" is gone |
-| A cloud service only | 6 | My cloud key is marked, with "Add this phone as a backup" | A new one tap action |
-| The paired server, with or without the phone | 7, 7b, 8 | My GPU server is marked | The same |
+| A cloud service only | 6, 6b | My cloud key is marked. With a phone model already on the phone, "Add this phone as a backup" shows | A new one tap action, only where it is one tap |
+| The paired server, with or without the phone | 7, 7b, 8 | My GPU server is marked, with the backup sentence when this phone can take over | "Not chosen yet" is gone |
 | A connection on a custom public address first | 4, 6 | My cloud key is marked, with the connection's name | "Change" lists the eight services and marks none. The connection itself is edited in Advanced, Connections |
 | Two or more services, two models of one service, or an own network server first | 9a, 9b, 10, 17, 18, 30 | No card is marked. The mixed row opens Speech flow | Nothing changes until a card is tapped. Order, consent stamps and held steps stay |
 | Phone and my server only on | 14 to 17 | The card for what really runs is marked. My cloud key is unavailable and says why | Home and the Recorder stop naming a service that is skipped |
@@ -1195,6 +1212,8 @@ No stored value is converted. Each stored shape is read as the table says.
 | Polishing on with a step | none | The switch is on and the stored style is marked | The style list is on the page |
 | Polishing on with no step that can run | none | The hint and the one action | A way forward, where there was only a notice |
 | The Writing connection, Usage, Speaker labels, My GPU server | none | Not on this page | One tap deeper, under Advanced |
+
+**A tap on a card deletes nothing after the update.** Whichever card is tapped, the other services are switched off and stay stored, each with its model and its consent stamp. In 0.33.3 a tap on On my phone deleted them. They stay listed in Advanced, Speech flow.
 
 An upgrade test loads flows as 0.33.3 stored them and proves three things: the stored text is byte for byte the same after the function has read it and the pages have been drawn, `SpeechFlows.resolve` gives the same steps before and after, and each fixture gets the card this table names.
 
@@ -1224,7 +1243,7 @@ An upgrade test loads flows as 0.33.3 stored them and proves three things: the s
 | 131 | "Settings, Usage, Clear usage record deletes it." | "Settings, Advanced, Usage" | S2 |
 | 46, 70, 103, 110, 130 | Paths to Backup and restore, Export diagnostics, Delete all notes and Your data | none. Those rows stay on More | none |
 | 33 | On this phone only is "on Home, in Settings and on the voice keyboard" | none | none |
-| 37 | "Audio goes only to the connections in your flow, in the order you set." | It stays true: a switched off step gets nothing, and the tap that chooses a card sets the order. One sentence is added: choosing a service in Settings, Speech switches the others off, they and their keys stay on the phone, and Settings, Advanced, Connections removes them | S5 |
+| 37 | "Audio goes only to the connections in your flow, in the order you set." | It stays true: a switched off step gets nothing, and the tap that chooses a card sets the order. One sentence is added: choosing a card in Settings, Speech switches the other services off, they and their keys stay on the phone, and Settings, Advanced, Connections removes them. S3b adds it for On my phone, and S5 widens it to the two service cards | S3b, S5 |
 | 48 | Sign in with OpenRouter: "nothing is saved until you tap Save" | adds the guided path: nothing is saved until Save, or Use for dictation | S5 |
 | 49 | "Paste key in the connection editor", and the clipboard sentence that ends at "After you tap Save" | adds the key form and Use for dictation | S5, S7 |
 | 49 | "Use as connection key" is removed from the menu "when you tap Save, close the editor, after fifteen minutes" | also names Use for dictation, Not now and leaving the setup | S5 |
@@ -1266,7 +1285,7 @@ Taps are counted from the Settings board until the result shows, except task a, 
 | b | Use a cloud key for speech, after phone setup | 10 taps: Speech, Change how speech is recognised, My cloud key, Add a connection, the service, Paste key, Save connection, Next, Add to flow, and Back to see the Speech page. 6 decisions: the way, the service, the key, the model, the language code, the consent. The service then sits behind the phone, so 4 more taps to move it up: Speech, Speech flow, the step's menu, Move up | 6 taps: Speech, My cloud key, the service, Paste key, Continue, Use for dictation. 4 decisions: the way, the service, the key, the consent. The model and the language code are no longer asked. It goes first |
 | c | Change the speech model of the service in use | 4 taps: Speech, Speech flow, the step, Save | 4 taps: Advanced, Speech flow, the step, Save |
 | d | Turn polishing on and make it stronger | On with a step: 2 taps. On with nothing set up: refused with a message, then 5 taps and a download for the phone, or 7 taps for a saved cloud service. A stronger style: 3 taps | On with a step: 2 taps. On with nothing set up: 2 taps when a polishing model is on the phone (case a), 3 in cases b and c (Polishing, the switch, the confirm). In case d the way still leads through Polishing flow, as today. A stronger style: 2 taps |
-| e | Make this phone the backup of a service | 3 taps, and knowing the rule: Speech, Speech flow, This phone under Add | 2 taps: Speech, Add this phone as a backup. None at all after task b from a phone setup, because the phone step stays behind the service |
+| e | Make this phone the backup of a service | 3 taps, and knowing the rule: Speech, Speech flow, This phone under Add | With a phone model already on the phone, 2 taps: Speech, Add this phone as a backup. None at all after task b from a phone setup, because the phone step stays behind the service. With no model on the phone the page offers nothing, and the phone becomes the backup once a model is chosen in Models |
 | f | Change the dictation language | 4 taps: Speech, Languages, the language, Save | 4 taps, the same dialog |
 | g | Find out why a dictation failed | 3 taps to the list of recent dictations: Speech, Speech flow, the row | 3 taps: Advanced, Speech flow, the row. The floating mic's Settings button now opens the Speech page, whose status row says what the last dictation met |
 
@@ -1289,13 +1308,13 @@ Eight slices, nine pull requests. Each is small enough to review in one sitting.
 
 | Slice | What | Role | Needs |
 |---|---|---|---|
-| S1 | The consent sheet names the real position and has the "first" words. `useFirst`. The `cloud_allowed` setter | flows | this design merged |
+| S1 | The consent sheet names the real position and has the "first" words. `useFirst`, for all three cards. The `cloud_allowed` setter | flows | this design merged |
 | S2 | The Advanced route and page, the board order, Writing off the board, More trimmed, rows moved, the rule test rewritten, the `PRIVACY.md` paths | ui | S1, for the setter |
 | S3a | `SpeechChoice.kt` with its table test, and every reader switched to it | flows | this design merged |
-| S3b | The Speech page | ui | S2, S3a |
+| S3b | The Speech page, with the phone card on the one placement rule | ui | S2, S3a |
 | S4 | The Polishing page | ui | S2 |
 | S5 | The guided cloud and server paths that return, from the Speech page and from first run | flows, security review | S1, S3b |
-| S6 | First run: the polishing stage, the practice prompt, the two languages row | ui | S4, S5 |
+| S6 | First run: the polishing stage as one switch, the practice prompt, the two languages row | ui | S4, S5 |
 | S7 | The plain key form | flows, security review | S5 |
 | S8 | Model defaults: the asset, the strict refusal check and the one tap, the weekly job | flows and CI, security review | this design merged |
 
@@ -1317,9 +1336,9 @@ Eight slices, nine pull requests. Each is small enough to review in one sitting.
 
 | | |
 |---|---|
-| Changes | `SpeechFlow.kt`: `joinPosition`, `useFirst` with the checked mode of `save`, `setCloudAllowed`, `save` carrying the stored `cloud_allowed` over under the setter's lock, and `addToFlow` placing through `joinPosition`. `FlowScreen.kt`: `AddToFlowDialog` takes its number from `joinPosition` and uses the first body at position 1, `joinBodyRes` gains the three first variants, and the switch at the top calls `setCloudAllowed` and shows the failure line. Nine `strings.xml` files: 3 new |
+| Changes | `SpeechFlow.kt`: `joinPosition`, `useFirst` with the checked mode of `save`, `switchedOffBy`, `setCloudAllowed`, `save` carrying the stored `cloud_allowed` over under the setter's lock, and `addToFlow` placing through `joinPosition`. `FlowScreen.kt`: `AddToFlowDialog` takes its number from `joinPosition` and uses the first body at position 1, `joinBodyRes` gains the three first variants, and the switch at the top calls `setCloudAllowed` and shows the failure line. Nine `strings.xml` files: 3 new |
 | Must not touch | `FlowExecutor.kt`, `PhoneOnly.kt`, `RoutingMigration.kt`, `RoutingBackup.kt`, `Connections.kt`, `Routes.kt`, and every screen but `FlowScreen.kt` |
-| Tests added | `SpeechFlowUseFirstTest`: the chosen step is first; phone steps keep their order and state; every other step is switched off and none is deleted, a second step of the chosen connection among them; a held step stays held; an existing step of the connection is moved, switched on, released and stamped, and keeps its id, model and language; a new Gemini step sits out private sessions and an existing one keeps its own choice; a step whose connection is gone is dropped; a flow that had the automatic last resort gains a This phone step; a chosen step that is not valid throws `StepNotReady` and the stored text is unchanged; a refused commit throws and a later read gives the old flow; a mirror that fails does not fail the call; `cloud_allowed` and `on_empty` do not change. `CloudAllowedSetterTest`: it turns on with a missing key on the first cloud step and with a step whose connection is gone; with legacy keys and no flow it migrates first; when the migration fails nothing is written and it answers false; an unreadable stored value is left as it is; after a refused `commit()` it answers false and `SpeechFlows.load(c).cloudAllowed` is the old value; every other field of the stored JSON is byte for byte the same; a flow copied before the switch and saved after it leaves the switch as the setter put it. `JoinPositionTest`: the number equals the index `addToFlow` then produces, for an end placement, a first placement behind phone steps that cannot run, and a held step in place |
+| Tests added | `SpeechFlowUseFirstTest`: the chosen step is first; phone steps keep their order and state; every other step is switched off and none is deleted, a second step of the chosen connection among them; a held step stays held; an existing step of the connection is moved, switched on, released and stamped, and keeps its id, model and language; a new Gemini step sits out private sessions and an existing one keeps its own choice; a step whose connection is gone is dropped; a flow that had the automatic last resort gains a This phone step; a chosen step that is not valid throws `StepNotReady` and the stored text is unchanged; a refused commit throws and a later read gives the old flow; a mirror that fails does not fail the call; `cloud_allowed` and `on_empty` do not change. For the phone: the This phone steps go first, the first is switched on and released, one is added when none is stored, and every service step is switched off with its consent stamp, its model and its language unchanged, and none is deleted. `switchedOffBy` names exactly the connections whose step `useFirst` then switches from on to off, never the target and never a connection that is gone. `CloudAllowedSetterTest`: it turns on with a missing key on the first cloud step and with a step whose connection is gone; with legacy keys and no flow it migrates first; when the migration fails nothing is written and it answers false; an unreadable stored value is left as it is; after a refused `commit()` it answers false and `SpeechFlows.load(c).cloudAllowed` is the old value; every other field of the stored JSON is byte for byte the same; a flow copied before the switch and saved after it leaves the switch as the setter put it. `JoinPositionTest`: the number equals the index `addToFlow` then produces, for an end placement, a first placement behind phone steps that cannot run, and a held step in place |
 | Tests changed | `DeepgramConsentTest`, `SarvamConsentTest`, `GeminiConsentTest`: on their fresh flow the title now says step 1 and the body is the first body (today they pin "the steps above" for a step that lands first, `DeepgramConsentTest.kt:27-28`). `FlowScreenTest`: "Gamma joins your flow as step 3" (`:112`) and the held step in place (`:180`) keep their text; `theSwitchAtTheTopStoresPhoneAndMyServerOnly` runs through the setter and gains a case with a step whose key is missing. `LabelsAndWordingTest` (`:52-53`) follows the new `joinBodyRes`. `SpeechFlowWipeTest`, "a server added behind an installed phone model stays second", stays green: it now documents the Advanced way. Every test that turns Phone and my server only on by saving a flow with `cloudAllowed = false` calls the setter instead. A search finds the field set in 23 test files |
 | Acceptance | A step added in Speech flow shows the number it really gets. A step that lands first reads "When you dictate". Phone and my server only can be turned on and off while a step has no key, and no other save can turn it back. No screen calls `useFirst` yet |
 | Depends on | this design merged |
@@ -1343,7 +1362,7 @@ Eight slices, nine pull requests. Each is small enough to review in one sitting.
 | Changes | New `SpeechChoice.kt`. `SpeechFlow.kt`: `SpeechFlows.choice`. `SettingsScreen.kt`: `settingsSummary` for the Speech line, `speechModels`, `providers`, and `speechStepName` naming a model that is not installed. `HomeScreen.kt`: `homeState`, the chip target, and the "Pair a GPU server" step folded into "Choose a speech connection". `StudioScreen.kt`: the status line name and its target. `SpeechPreview.kt`: `read`, with the language of `runs` and the private session flag. `SetupScreen.kt`: `setupProgress`. `SpeechSettingsScreen.kt`: the summary of "Change how speech is recognised" reads the function and shows the card's title, or the mixed title. `FirstRun.kt`: `summary` and both `phoneRoute` functions go. Strings: 4 deleted |
 | Targets in this slice | The Home chip and the Recorder segment open Models when the step they name is the phone, else Connections. The folded Home step opens Connections. S3b points the last two at the Speech page |
 | Must not touch | `FlowExecutor.kt`, `PhoneOnly.kt`, and the write side of `SpeechFlow.kt`: `save`, `addToFlow`, `usePhone`, `selectPhone`, `useFirst` |
-| Tests added | `SpeechChoiceTableTest`: one case per row of the table, named by its row number, asserting every output: the card, `first`, `runs`, `phone`, `more`, `phoneBackup`, `backupAction`, the status, `heldNames`, `privateSkip` and the flags. `SpeechChoiceAgreementTest`: for each row, the steps of E that can run are the steps of `SpeechFlows.resolve(SpeechFlows.effective(c))` that `StepFilters.skip` lets through, in the same order, and `resolve` throws exactly when no step of E can run. Mutation: remove the `cloud_allowed` filter and a row must fail, and add the last resort after the drops and row 15b must fail. `SpeechChoicePurityTest`: `SpeechChoice.kt` imports nothing from `android` or `androidx`. `SpeechChoiceUpgradeTest`: fixtures of flows as 0.33.3 stored them, beside `app/src/test/resources/prefs/v0_14_mix.xml`; the stored text is unchanged after a read, `SpeechFlows.resolve` gives the same steps before and after, and each fixture gets its card. A test that `SpeechFlows.choice` never calls `nativeAvailable` |
+| Tests added | `SpeechChoiceTableTest`: one case per row of the table, named by its row number, asserting every output: the card, `first`, `runs`, `phone`, `more`, `phoneBackup`, `backupAction`, the status, `heldNames`, `privateSkip` and the flags. Rows 31a and 31b are read a second time as a private session, and only `runs`, `runsName` and `runsClass` differ. `SpeechChoiceAgreementTest`: for each row, the steps of E that can run are the steps that `SpeechFlows.resolve` gives for `SpeechFlows.effective` and that `StepFilters.skip` lets through, in the same order. No step of E can run exactly when `resolve` throws or `StepFilters.skip` rejects every step it returns. Mutation: remove the `cloud_allowed` filter and a row must fail, and add the last resort after the drops and row 15b must fail. `SpeechChoicePurityTest`: `SpeechChoice.kt` imports nothing from `android` or `androidx`. `SpeechChoiceUpgradeTest`: fixtures of flows as 0.33.3 stored them, beside `app/src/test/resources/prefs/v0_14_mix.xml`; the stored text is unchanged after a read, `SpeechFlows.resolve` gives the same steps before and after, and each fixture gets its card. A test that `SpeechFlows.choice` never calls `nativeAvailable` |
 | Tests changed | `SettingsSummaryTest` and `SettingsStatusAccuracyTest` (the Speech line). `SpeechFlowWipeTest`: "the settings summary reads the real flow", "a held or switched off step does not make Home ready", "a step whose key is missing does not make Home ready". `FirstRunTest`: "the phone route is derived from the saved choice, so a mirror reset cannot flip Home" is rewritten against the function, and the "Not chosen yet" case goes. `HomeRecordCtaTest`: `noSpeechConnectionKeepsThePairServerCta` expects "Choose a speech connection". `FirstRunUiTest`: `settingsReopensTheChooserAndAChoiceReplacesIt` stays green, because the row's summary is the card's title, "On my phone". `HomePairReadyTest`, `FlowEdgeCasesTest`, `ProvidersFirstRunTest`, `PhoneOnlyGateTest`, `VoiceKeyboardSetupTest` and `SetupFlowFixesTest`, where they read `homeState`, `phoneRoute` or `setupProgress`. `LabelsAndWordingTest`, `KeyboardLanguageTextTest`, `LanguageToggleTest` and the Recorder badge tests, where they build a `SpeechPreview`. `SettingsScreenshotTest`, where it shows the Home step |
 | Acceptance | With Phone and my server only on and a cloud service before the phone, Home, the Recorder and Settings all say the phone. With a cloud only flow under that switch, Home is not ready. An upgraded install no longer reads "Not chosen yet". Nothing is written by a read |
 | Depends on | this design merged |
@@ -1352,12 +1371,12 @@ Eight slices, nine pull requests. Each is small enough to review in one sitting.
 
 | | |
 |---|---|
-| Changes | `SpeechSettingsScreen.kt`: the page, which now takes the notes list. Its three old rows leave. `FirstRun.kt`: the three cards become a shared `SpeechChoiceCards`, and `ChoiceCard` gains the marked and the unavailable look. `HomeScreen.kt`, `StudioScreen.kt`, `OverlayErrors.kt`: the targets of the entry point table. `Routes.kt` and `BabbleFlowApp.kt`: the `welcome` row, its constant and its `composable` go, and the alias stays. Strings: 5 new, 1 rewritten, 3 deleted |
-| Must not touch | `SpeechFlow.kt`, `SpeechChoice.kt`, `FlowExecutor.kt`, `Connections.kt`, `ProvidersScreen.kt`, `ServerScreen.kt`, `GuidedSetup.kt` |
+| Changes | `SpeechSettingsScreen.kt`: the page, which now takes the notes list. Its three old rows leave. `FirstRun.kt`: the three cards become a shared `SpeechChoiceCards`, and `ChoiceCard` gains the marked and the unavailable look. The phone card asks `SpeechFlows.switchedOffBy` for its dialog, then calls `SpeechFlows.useFirst` for the phone and then `FirstRun.choose`, whose phone branch no longer touches the flow. `providersLostByPhone` goes. `SpeechFlow.kt`: `selectPhone` is deleted, and nothing else changes there. `ModelsScreen.kt`: `activate` catches a failed `usePhone` and shows `flowscr_err_add` as a problem. `HomeScreen.kt`, `StudioScreen.kt`, `OverlayErrors.kt`: the targets of the entry point table. `Routes.kt` and `BabbleFlowApp.kt`: the `welcome` row, its constant and its `composable` go, and the alias stays. Strings: 6 new, 5 deleted. `PRIVACY.md` line 37, and `docs/privacy.html` rendered again |
+| Must not touch | `SpeechFlow.kt` beyond deleting `selectPhone`, `SpeechChoice.kt`, `FlowExecutor.kt`, `Connections.kt`, `ProvidersScreen.kt`, `ServerScreen.kt`, `GuidedSetup.kt`, and the rest of `ModelsScreen.kt` |
 | Until S5 | A tap on My cloud key or My GPU server does what the chooser does today: `FirstRun.choose`, then Connections or My GPU server opens. A service added that way still lands behind the phone, as today, and the page then shows the mixed row. The cards open those two screens with `Routes` constants, not with the route `FirstRun.choose` returns, so the rule test can see them. The status row of a marked service has no "Change" yet. Nothing is released in this state |
-| Tests added | `SpeechSettingsScreenTest`: one case per page state of the table; the marked card has the selected state; an unavailable card is not a button and reads its reason, the phone card on a device without the phone engine among them; the backup action follows `backupAction`; "Use only this phone" names what it drops and writes what the table says |
-| Tests changed | `FirstRunUiTest`: `settingsReopensTheChooserAndAChoiceReplacesIt` is rewritten for the cards, and `phoneChoiceWithOtherProvidersAsksFirstAndNamesThem` reads the new body. `FirstRunTest`: "the chooser route is known and sits under settings" and "each choice opens its own screen". `RoutesTableTest`: `welcome` leaves the shared names, the internal names, the titles and the parents, and still opens `speech`. `SettingsStatusBoardTest`: the S3b column. `SettingsFinishedLookTest`: the Speech page now has exactly one heading, the question. `AuditApp`: the `welcome` visit goes, the visits to `flow` and `models` start from Advanced, and the Speech page states and its dialog are visited. `CommonTaskTapsTest`: tasks 1 and 8 start at `settings-step-advanced`, at the same ceilings, 4 and 5. `AppUiTest` and `EditorialUiTest`: "Models on this phone" is reached from the status row of the marked phone card. `OverlayErrorsTest` and `ScreenSendersTest`: `speech` in place of `providers`. `FirstRunJourneyTest`: the literal "Change how speech is recognised" in `assertNoSettings` becomes "Advanced". `HomeScreenshotTest`, `SettingsScreenshotTest`, `SettingsReviewShotsTest`, `DesignReviewWordingTest`, `UnsupportedDeviceTest`, `PairSetupTest` |
-| Acceptance | Every row of the table shows the page state it names. TalkBack reads the question as a heading, the marked card as selected and an unavailable card with its reason. The floating mic's Settings button, the Home step and the Recorder segment open the page. The audits pass on every state at font scale 2.0 |
+| Tests added | `SpeechSettingsScreenTest`: one case per page state of the table; the marked card has the selected state; an unavailable card is not a button and reads its reason, the phone card on a device without the phone engine among them; the backup action shows only where `backupAction` is `ADD`, and a tap whose `usePhone` throws shows "Could not add it"; "Use only this phone?" shows only when a step that is switched on would be switched off, names each, deletes no step and writes what the table says; a phone choice that cannot be stored shows "Could not add it" and writes nothing else. A Models case: choosing a model while `usePhone` throws shows "Could not add it" and the screen stays up. Each guard is mutation checked |
+| Tests changed | `FirstRunUiTest`: `settingsReopensTheChooserAndAChoiceReplacesIt` is rewritten for the cards. The three tests that pin the wipe change. `phoneChoiceWithOtherProvidersAsksFirstAndNamesThem` reads the one sentence and then finds the service step stored and switched off, where it expects only the phone step today. `SpeechFlowWipeTest`, "the phone choice names what it would remove and asks nothing of a phone only flow", is rewritten for `switchedOffBy` and `useFirst`, because `providersLostByPhone` and `selectPhone` go. In the oss `SpeechFlowTest`, "first run phone choice collapses a stored multi step flow" becomes a test that `FirstRun.choose` leaves the flow alone. `FirstRunTest`: "the chooser route is known and sits under settings" and "each choice opens its own screen". `RoutesTableTest`: `welcome` leaves the shared names, the internal names, the titles and the parents, and still opens `speech`. `SettingsStatusBoardTest`: the S3b column. `SettingsFinishedLookTest`: the Speech page now has exactly one heading, the question. `AuditApp`: the `welcome` visit goes, the visits to `flow` and `models` start from Advanced, and the Speech page states and its dialog are visited. `CommonTaskTapsTest`: tasks 1 and 8 start at `settings-step-advanced`, at the same ceilings, 4 and 5. `AppUiTest` and `EditorialUiTest`: "Models on this phone" is reached from the status row of the marked phone card. `OverlayErrorsTest` and `ScreenSendersTest`: `speech` in place of `providers`. `FirstRunJourneyTest`: the literal "Change how speech is recognised" in `assertNoSettings` becomes "Advanced". `HomeScreenshotTest`, `SettingsScreenshotTest`, `SettingsReviewShotsTest`, `DesignReviewWordingTest`, `UnsupportedDeviceTest`, `PairSetupTest` |
+| Acceptance | Every row of the table shows the page state it names. A tap on On my phone deletes no step: a service that was in use is still listed in Advanced, Speech flow, switched off, with its model. TalkBack reads the question as a heading, the marked card as selected and an unavailable card with its reason. The floating mic's Settings button, the Home step and the Recorder segment open the page. The audits pass on every state at font scale 2.0 |
 | Depends on | S2, S3a |
 
 ### S4: the Polishing page
@@ -1375,10 +1394,10 @@ Eight slices, nine pull requests. Each is small enough to review in one sitting.
 
 | | |
 |---|---|
-| Changes | New `GuidedSpeech.kt`: the service list, the confirm, the server code dialog, the confirm's writes and its undo, and the rules of "What the path keeps, and where". `SpeechSettingsScreen.kt`: the cards and "Change" open the paths, and the private sessions line. `GuidedSetup.kt`: `FirstRunFlow` opens the paths, goes on to Polishing and works out its path from the function. `BabbleFlowApp.kt`: the `leftForRoute` wiring stays only for the "Another service or server" row. `FirstRun.kt`: `finish`. `Connections.kt`: `discard`. `ProvidersScreen.kt`: `ConnectionEditor` gains the mode for this path: the button reads "Continue", nothing is saved, Name and Base URL cannot be edited, and the connection, the key and the clipboard stamp are handed back in memory. Strings: 7 new. `PRIVACY.md` lines 37, 48 and 49, and `docs/privacy.html` rendered again. `AGENTS.md`, invariant 11: "cleared after Save" also names the confirm |
+| Changes | New `GuidedSpeech.kt`: the service list, with its "Another service or server" row in first run only, the confirm, the server code dialog, the confirm's writes and its undo, and the rules of "What the path keeps, and where". `SpeechSettingsScreen.kt`: the cards and "Change" open the paths, and the private sessions line. `GuidedSetup.kt`: `FirstRunFlow` opens the paths, goes on to Polishing and works out its path from the function. `BabbleFlowApp.kt`: the `leftForRoute` wiring stays only for the "Another service or server" row. `FirstRun.kt`: `finish`. `Connections.kt`: `discard`, which removes a record this tap created, or puts a paired server's remembered record and token back. `ProvidersScreen.kt`: `ConnectionEditor` gains the mode for this path: the button reads "Continue", nothing is saved, Name and Base URL cannot be edited, and the connection, the key and the clipboard stamp are handed back in memory. Strings: 6 new, and the confirm reuses `speech_use_switches_off` of S3b. `PRIVACY.md` lines 37, 48 and 49, and `docs/privacy.html` rendered again. `AGENTS.md`, invariant 11: "cleared after Save" also names the confirm |
 | Must not touch | `FlowExecutor.kt`, `KeyCheck.kt`, `SecureKeyStorage.kt`, `OpenRouterSignIn.kt`, `ConnectReturnActivity.kt`, `KeyFromTextMenuActivity.kt`, `ServerScreen.kt`, the manifest |
-| Tests added | `GuidedCloudPathTest`: a new service ends as `[chosen, this phone]` with every other service switched off; "Not now", Back and a swipe at each stage leave the connections, the key slots and the flow byte for byte unchanged, and each ends the browser panel session; a saved service is offered first and its key is not asked; the marked service asks for a new key; a new key for a Deepgram connection on a regional host keeps its host, holds nothing and keeps the writing choice; a custom connection is not on the list; an existing Gemini step that allows private sessions shows the "are sent" line; with the test key store (`FakeAndroidKeyStore`) failing after the record commit, the record is discarded and the sheet says "Could not add it"; with it failing inside the mirror, the choice succeeds and no error shows; a `StepNotReady` shows "needs setup"; `discard` refuses a connection this tap did not create; a rotation at each stage keeps the stage, and a confirm restored without its key returns to the key form; leaving the path for another screen ends the session. `GuidedServerPathTest`: the same for a setup code, with the HTTPS line in the Play build and a revealed code hidden again when the activity stops. `FirstRunCloudJourneyTest`: the cloud path reaches Home with no Settings route visited, no Back and at most 9 taps; after a confirm, Back and On my phone, no service step is left and the header total changes only at the chooser; a rotation on the Polishing stage keeps "Step 2 of 4". A server journey with at most 7 taps. `GuidedPhoneOnlyTest`: with On this phone only on, the seams count zero calls on the whole path (`GuidedKeyChecks.run`, the sign in start and the model list read), and the confirm refuses on all three ways in; with Phone and my server only on, the cloud confirm refuses. Each guard is mutation checked. `GuidedWordsTest`: no string these screens use holds a word that stays behind Advanced. `CommonTaskTapsTest`: a new task 9, a cloud key after phone setup, with a preset connection and a ceiling of 6 |
-| Tests changed | `FirstRunUiTest`: `myCloudKeyOpensProviders`, `backingOutOfConnectionsWithoutSavingShowsTheChooserAgain`, `myOwnServerOpensPairing`. `FirstRunProviderContinuesTest`: all four cases, with no manual Back, and "back from polishing returns to the chooser" now finds the card marked. `ProvidersFirstRunTest`: the cases that drive first run through Connections move to the "Another service or server" row. `GuidedSetupProviderPathTest`: green. `GuidedSetupUiTest` and `FloatingMicStepTest` in the oss tests: the new signature of `FirstRunFlow`. `GuidedConnectEditorTest`, `OpenRouterSignInTest`, `KeyFromTextMenuSecurityTest`: the editor's mode for this path. `SettingsStatusBoardTest`: the S5 column, and `GuidedSpeech.kt` joins the simple page files. `AuditApp`: the list, the confirm and the code dialog are visited |
+| Tests added | `GuidedCloudPathTest`: a new service ends as `[chosen, this phone]` with every other service switched off; "Not now", Back and a swipe at each stage leave the connections, the key slots and the flow byte for byte unchanged, and each ends the browser panel session; a saved service is offered first and its key is not asked; the marked service asks for a new key; a new key for a Deepgram connection on a regional host keeps its host, holds nothing and keeps the writing choice; a custom connection is not on the list; a new service whose preset title another connection already holds is saved under the title made unique, and the confirm succeeds; the list of first run ends with "Another service or server", which opens Connections, and the list of Settings has no such row; an existing Gemini step that allows private sessions shows the "are sent" line; with the test key store (`FakeAndroidKeyStore`) failing after the record commit, the record is discarded and the sheet says "Could not add it"; with it failing inside the mirror, the choice succeeds and no error shows; a `StepNotReady` shows "needs setup"; `discard` refuses a connection this tap did not write; a rotation at each stage keeps the stage, and a confirm restored without its key returns to the key form; leaving the path for another screen ends the session. `GuidedServerPathTest`: the same for a setup code, with the HTTPS line in the Play build and a revealed code hidden again when the activity stops; a failed confirm for a server that had a record puts the remembered record and its token back together, and never leaves the old token on the new address; a server that is already paired and has no step gets a step with a blank model, which runs the server's default. `FirstRunCloudJourneyTest`: the cloud path reaches Home with no Settings route visited, no Back and at most 9 taps; after a confirm, Back and On my phone, the dialog names the service, its step is still stored and switched off, and the header total changes only at the chooser; a rotation on the Polishing stage keeps "Step 2 of 4". A server journey with at most 7 taps. `GuidedPhoneOnlyTest`: with On this phone only on, the seams count zero calls on the whole path (`GuidedKeyChecks.run`, the sign in start and the model list read), and the confirm refuses on all three ways in; with Phone and my server only on, the cloud confirm refuses. Each guard is mutation checked. `GuidedWordsTest`: no string these screens use holds a word that stays behind Advanced. `CommonTaskTapsTest`: a new task 9, a cloud key after phone setup, with a preset connection and a ceiling of 6 |
+| Tests changed | `FirstRunUiTest`: `myCloudKeyOpensProviders`, `backingOutOfConnectionsWithoutSavingShowsTheChooserAgain`, `myOwnServerOpensPairing`, and the end of `backFromTheModelStepReturnsToTheChooserWithNothingStored`, which taps My cloud key and expects Connections. `FirstRunProviderContinuesTest`: all four cases, with no manual Back, and "back from polishing returns to the chooser" now finds the card marked. `ProvidersFirstRunTest`: the cases that drive first run through Connections move to the "Another service or server" row. `GuidedSetupProviderPathTest`: green. `GuidedSetupUiTest` and `FloatingMicStepTest` in the oss tests: the new signature of `FirstRunFlow`. `GuidedConnectEditorTest`, `OpenRouterSignInTest`, `KeyFromTextMenuSecurityTest`: the editor's mode for this path. `SettingsStatusBoardTest`: the S5 column, and `GuidedSpeech.kt` joins the simple page files. `AuditApp`: the list, the confirm and the code dialog are visited |
 | Acceptance | From the Speech page and from first run, a cloud key ends in use and first, with one confirm. Nothing is stored before it. Setup continues by itself. Task b takes 6 taps and 4 decisions, counted the way today's 10 taps and 6 decisions are counted |
 | Security review | Independent, before merge: where the key sits between the form and the confirm, the order of the writes and the undo, every way out of the path, both privacy switches at the confirm, the sign in return after a rotation and after Android closed the app |
 | Depends on | S1, S3b |
@@ -1387,20 +1406,20 @@ Eight slices, nine pull requests. Each is small enough to review in one sitting.
 
 | | |
 |---|---|
-| Changes | `SetupPolishStep.kt`: the stage hosts the shared polishing choice. `GuidedSetup.kt`: the stage title, the practice card and `PRACTICE_SENTENCE` go, and the English fields of `SetupStage` go. `FirstRun.kt:219`: the two languages row leaves the chooser. `PolishStyleScreen.kt`: the shared content takes a first run flag. Strings: 1 rewritten, 18 deleted |
+| Changes | `SetupPolishStep.kt`: the stage becomes the heading, the one line and the one switch. `SetupStyle`, the phone model row with its chooser, the Writing text and the helpers of `SetupPolish` that only they use go. `PolishingSettingsScreen.kt`: the switch with its one action becomes a shared composable that takes a first run flag. With the flag, a decline shows the later line in place of the hint, and the held notice is text. `GuidedSetup.kt`: the stage title, the practice card and `PRACTICE_SENTENCE` go, and the English `title` field of `SetupStage` goes. `FirstRun.kt:219`: the two languages row leaves the chooser. Strings: 1 new, 1 rewritten, 18 deleted |
 | Must not touch | `PolishFlow.kt`, `SpeechFlow.kt`, `PairSetup.kt`, `SetupScreen.kt`, the microphone and floating mic stages |
-| Tests added | `SetupPolishStageTest`: the switch starts off on a fresh install; Continue writes nothing; a style tapped while the switch is off is stored and polishing stays off; turning it on offers "Polish with (name)" to a cloud user and "Polish on this phone" to a phone user; case d shows no button |
-| Tests changed | `SetupPolishStepTest`: the cases that pin the old stage are rewritten or go, among them "light and polished write the style and off writes none", "picking a style on an empty flow does not switch the flow on", "the first radio reads the flow and the saved style", "the writing text names the connection or points to settings" and "the screen shows the step, the model row and the writing text". `SetupFlowFixesTest`, where it pins the old stage. `GuidedSetupTest` and `GuidedSetupUiTest` in the oss tests: the constant. `UserVisibleLiteralsGuardTest`: `GuidedSetup.kt` and `SetupPolishStep.kt` join `scanned`, and `allowed` may only shrink. `PairSetupTest`: the chooser no longer hosts the row. `FirstRunJourneyTest`: its polishing step reads the tag `setup-style-light`, which goes, so it reads the switch instead. `GuidedSetupProviderPathTest`: green. `AuditApp`: the first run visits |
-| Acceptance | On a fresh install the polishing stage shows the switch off and stores nothing on Continue. The practice asks for any sentence, in the phone's language. The chooser has three cards and nothing else |
+| Tests added | `SetupPolishStageTest`: the switch starts off on a fresh install; Continue writes nothing; no style, no Custom editor, no sample and no Learn more show; turning the switch on turns polishing on with no dialog when a polishing model is on the phone, opens "Use (name) for polishing?" for a cloud user and the phone dialog for a phone user; a decline leaves the switch off and shows the later line; case d, and On this phone only with no polishing model on the phone, show the later line and no button; a held step shows its notice as text, with no row and no link; a running download shows its progress and Continue stays available |
+| Tests changed | `SetupPolishStepTest`: the cases that pin the old stage are rewritten or go. Those that go with the styles: "light and polished write the style and off writes none", "off disables the flow and light or polished turn it back on", "picking a style on an empty flow does not switch the flow on", "the first radio reads the flow and the saved style", "the first run names the styles with the shared strings" and the two "polished" cases about the Light note. Those that go with the model row and the Writing text: "the writing text names the connection or points to settings", "the screen shows the step, the model row and the writing text", "the buttons report their taps", "a phone that fits no model shows the reason and no model block", and the cases of the helpers that only that row uses. "setup has six stages with the polish step between model and microphone" reads the new title, and "a running download shows progress and Continue stays available" reads the progress line. The `addPhone` cases stay. `SetupFlowFixesTest`: its four cases of the old stage go, the two about Continue and the two about the stays off line. `PolishSwitchOnePlaceTest`: green, because the stage calls the composable that `PolishingSettingsScreen.kt` declares. `GuidedSetupTest` and `GuidedSetupUiTest` in the oss tests: the constant. `UserVisibleLiteralsGuardTest`: `GuidedSetup.kt` and `SetupPolishStep.kt` join `scanned`, and `allowed` may only shrink. `PairSetupTest`: the chooser no longer hosts the row. `FirstRunJourneyTest`: its polishing step reads the tag `setup-style-light`, which goes, so it reads the switch instead. `GuidedSetupProviderPathTest`: green. `AuditApp`: the first run visits |
+| Acceptance | On a fresh install the polishing stage shows one switch, off, with one line, and stores nothing on Continue. No style is shown. A decline leaves the switch off and says where polishing can be turned on later. The practice asks for any sentence, in the phone's language. The chooser has three cards and nothing else |
 | Depends on | S4, S5 |
 
 ### S7: the plain key form
 
 | | |
 |---|---|
-| Changes | `ProvidersScreen.kt`: the plain form, built on the editor's own key functions (`applyKeyText`, `pasteKey`, `checkPastedKey`, `signIn`, `keyForRequest`), with no second copy of them, and with the show toggle switched off when the activity stops. `GuidedSpeech.kt`: uses it. `PRIVACY.md` line 49 and `docs/privacy.html`. Strings: 3 rewritten |
+| Changes | `ProvidersScreen.kt`: the plain form, built on the editor's own key functions (`applyKeyText`, `pasteKey`, `checkPastedKey`, `signIn`, `keyForRequest`), with no second copy of them, with the show toggle switched off when the activity stops, and with a key check that shows its headline only. `GuidedSpeech.kt`: uses it. `PRIVACY.md` line 49 and `docs/privacy.html`. Strings: 3 rewritten |
 | Must not touch | `KeyCheck.kt`, `KeyCleaner.kt`, `SecureKeyStorage.kt`, `SensitiveClip.kt`, `BrowserPanel.kt`, `OpenRouterSignIn.kt`, `GuidedKeyInbox.kt`, the manifest. The expert editor looks and behaves as before, apart from the three reworded strings |
-| Tests added | `PlainKeyFormTest`: only the listed controls exist; the name and the address cannot be edited; a key check goes to the service's own host and nowhere else; the key is not in saved state, and after a recreation the field is empty and the form says so; a revealed key is hidden again when the activity stops; the clipboard is cleared after the confirm only when it still holds the pasted item; a key of the wrong shape is not sent without "Check anyway"; On this phone only sends nothing; Continue is enabled by a key and not by a check result. `GuidedWordsTest` gains the form's strings and the eight notes |
+| Tests added | `PlainKeyFormTest`: only the listed controls exist; the name and the address cannot be edited; a key check goes to the service's own host and nowhere else; the key is not in saved state, and after a recreation the field is empty and the form says so; a revealed key is hidden again when the activity stops; the clipboard is cleared after the confirm only when it still holds the pasted item; a key of the wrong shape is not sent without "Check anyway"; On this phone only sends nothing; Continue is enabled by a key and not by a check result; a key check result shows its headline with nothing in brackets, and a check that throws shows "Could not check the key". `GuidedWordsTest` gains the fixed list of the form's lines and the eight notes |
 | Tests changed | `GuidedConnectEditorTest` and `AddProviderEditorTest`: green, the expert editor is unchanged. `KeyFromTextMenuSecurityTest` and `OpenRouterSignInTest`: green against the form. `PresetNotesTest`: the two reworded notes. `AuditApp`: the form is a visited surface, beside `connection-editor-guided` |
 | Acceptance | The guided path shows the key and nothing else. No path lets a key reach a host that is not the service's own |
 | Security review | Independent, before merge |
@@ -1432,9 +1451,13 @@ They do not block a merge. They block the release. They run on the oss `spike` b
 2.  **The guided cloud path with browser sign in.** Sign in with OpenRouter from the Speech page and from first run. Then two more times. With the phone rotated while the browser is in front and the app still alive: the key arrives in the form. With the app closed by Android while the browser is in front: the form says to sign in again and nothing was stored.
 3.  **The guided cloud path with a pasted key,** for one service with a key shape and one without.
 4.  **The guided server path,** with a real setup code, from first run.
-5.  **The Speech page with TalkBack:** the question, each card, its state, the status row, the backup action.
-6.  **On this phone only** turned on from the voice keyboard while the key form is open, and again while the server confirm is open: nothing is sent and the confirm refuses.
-7.  **The largest text size** on the Speech page, the Polishing page, Advanced, the key form and the confirm.
+5.  **"Another service or server" in first run:** it opens Connections, and after a local or a custom server is saved there, Back lands on the Polishing stage.
+6.  **On my phone with a service in use:** the dialog names the service. Afterwards the service is still listed in Advanced, Speech flow, switched off, and its switch there turns it back on.
+7.  **The backup action:** with a phone model on the phone it shows under a marked service and takes one tap. With none it does not show, and choosing a model in Models makes this phone the backup.
+8.  **The Speech page with TalkBack:** the question, each card, its state, the status row, the backup action.
+9.  **The first run polishing stage:** one switch, off. Turned on, it offers the service to a cloud user and the phone model to a phone user. A decline leaves it off, with the one line.
+10. **On this phone only** turned on from the voice keyboard while the key form is open, and again while the server confirm is open: nothing is sent and the confirm refuses.
+11. **The largest text size** on the Speech page, the Polishing page, Advanced, the key form, the confirm and the first run polishing stage.
 
 ### Accessibility
 
@@ -1443,7 +1466,7 @@ They do not block a merge. They block the release. They run on the oss `spike` b
 | TalkBack, the cards | Each card is one focus stop with its title and its line. The marked card carries the selected state and a decorative check, so the state is read once. An unavailable card is not a button and reads its reason as its state |
 | TalkBack, headings | The question is the Speech page's one heading. The Polishing page has "Polishing style", "Your custom style" when shown, and "Try it on a sample". No heading repeats a page title. Advanced has its four group headings |
 | TalkBack, actions | "Change" is the click label of the service row. The backup action is a button. The mixed row and the held notice say where they lead |
-| TalkBack, changes | Marking a card, a key check result and "Could not add it" are announced, as status lines are today |
+| TalkBack, changes | Marking a card, a key check result, "Could not add it" and the later line of the first run polishing stage are announced, as status lines are today |
 | Large text | Every new surface passes the layout audit at font scale 2.0 in a 320dp wide window: no clipped line, no word broken in the middle, no line limit that cuts text. Card lines and style descriptions wrap with no line limit |
 | Touch targets | Every control is at least 48dp in both directions. Cards keep their 72dp minimum height (`FirstRun.kt:231`) |
 | Colour | A marked card is a check icon and a state, never colour alone. A problem line has an icon and words |
@@ -1454,7 +1477,7 @@ They do not block a merge. They block the release. They run on the oss `spike` b
 *   `layout-audit-allowlist.json` holds 49 entries and `touch-target-allowlist.json` holds 2. Both ceilings are asserted (`WholeAppLayoutAuditTest.kt:88`, `TouchTargetSweepTest.kt:247`) and may only shrink.
 *   **No slice adds an entry.** A fault on a new surface is fixed in the slice that draws it.
 *   **S4 removes five.** The `polish-style` entries go with that surface, and the ceiling goes to 44.
-*   `AuditApp` visits every new surface, so the audits see it: `advanced`, each Speech page state, the service list, the key form, the confirm, the server code dialog, the Polishing page with the hint, each action and the simple consent sheet, and the refused model dialog of S8. A surface that is not visited is not audited, so each slice adds its visits and asserts they ran (`AuditApp.newScreens`).
+*   `AuditApp` visits every new surface, so the audits see it: `advanced`, each Speech page state, the service list, the key form, the confirm, the server code dialog, the Polishing page with the hint, each action and the simple consent sheet, the first run polishing stage with its later line, and the refused model dialog of S8. A surface that is not visited is not audited, so each slice adds its visits and asserts they ran (`AuditApp.newScreens`).
 *   The sheet contract holds: swiping the service list away, a tap outside it or Back only close it (`AppSheetContractTest`).
 
 --------------------------------------------------------------------------------
@@ -1469,10 +1492,10 @@ Nothing in this repository builds for iOS. What is shared is the spec below, not
 | The vocabulary: which words a new user sees and which stay behind Advanced | the same part, and [GLOSSARY.md](../GLOSSARY.md) |
 | The Speech choice: its inputs, the rule for E, the card table, the outputs and the statuses | "The Speech choice function". It uses no Android type |
 | The table of stored states | "The table". Each row is one test case on both platforms |
-| The placement rule: the chosen service first, then the phone, every other service switched off and none deleted | "New: `SpeechFlows.useFirst`" |
-| The consent rule: one confirm that names the service and its host, nothing saved before it, and the three bodies | "The consent words" and "Nothing is saved before the confirm". A title, a body and two buttons fit a system alert |
-| The backup sentence and when it is true | "The backup line and its action" |
-| The Polishing page: one switch, four styles, the order of the one action | "The Polishing page" |
+| The placement rule, one for the three cards: the chosen way first, every other service switched off and none deleted | "New: `SpeechFlows.useFirst`" |
+| The consent rule: one confirm that names the service and its host, nothing saved before it, the three bodies, and the one sentence for a service that stops being used | "The consent words" and "Nothing is saved before the confirm". A title, a body and two buttons fit a system alert |
+| The backup sentence and when it is true, and the action that shows only when it is one tap | "The backup line and its action" |
+| The Polishing page: one switch, four styles, the order of the one action. In first run, the switch alone | "The Polishing page" and "Polishing in first run" |
 | The two privacy switches and what each one stops | The table rows 13 to 17 |
 | The stored shapes | `speech_flow_v2`, `polish_flow` and `polish_style` are plain JSON and plain text, and can be read as they are |
 | The model defaults | The bundled preference list of ADR-0017 is a file both apps can read |
@@ -1500,30 +1523,33 @@ Each row is a decision that the code does not allow exactly as written. The near
 |---|---|---|
 | The new function is a type named `SpeechChoice` | A data class of that name exists for Transcribe again (`StudioTranscription.kt:6`) | The file is `SpeechChoice.kt`. The types are `SpeechChoiceInput` and `SpeechChoiceOutput` |
 | A simple choice switches every other step off and deletes none | `SpeechFlows.save` refuses any flow that holds a step whose connection is gone, even a switched off one (`SpeechFlow.kt:198`) | `useFirst` drops such a step. It can never run, and it is the only step a simple choice removes |
-| Nothing is saved before the confirm, and the confirm saves everything | The connection, its key and the flow are three separate writes (`Connections.kt:303-336`, `SpeechFlow.kt:188-208`). They cannot be one transaction | A fixed order, a flow write that is either stored or thrown, and an undo that puts the connection and the key back when either write fails |
+| Nothing is saved before the confirm, and the confirm saves everything | The connection, its key and the flow are three separate writes (`Connections.kt:303-336`, `SpeechFlow.kt:188-208`). They cannot be one transaction | A fixed order, a flow write that is either stored or thrown, and an undo that puts the connection and the key back when either write fails. For a paired server that got a new address, the undo cannot lift the holds that the save placed |
 | `useFirst` saves through `SpeechFlows.save` | `save` stores the flow and then writes the mirror, which can throw. A failure could be reported for a flow that is stored | A checked mode of `save` for this caller: one checked commit, then the mirror as best effort |
 | One setter changes only `cloud_allowed` | Every `SpeechFlows.save` writes the caller's copy of that value back (`SpeechFlow.kt:206`) | `save` carries the stored value over, under the setter's lock |
-| "Add this phone as a backup" calls `SpeechFlows.usePhone` | `usePhone` switches an existing phone step on where it sits and never moves it (`SpeechFlow.kt:243-256`). A phone step stored ahead of the service would become the first step | The action is offered only when no phone step is stored ahead of the marked step |
+| "Add this phone as a backup" calls `SpeechFlows.usePhone` | `usePhone` switches an existing phone step on where it sits and never moves it (`SpeechFlow.kt:243-256`), so a phone step stored ahead of the service would become the first step. It also saves through `save`, which throws while the first active step has no valid key | The action is offered only when no phone step is stored ahead of the marked step and the status is `READY`, and the page catches a failed call |
 | Table row 21 reads `NEEDS_OK` | When every step is switched off, no step is held, and the take fails with "Choose a speech connection in Connections" (`SpeechFlow.kt:404-405`) | The row is split. All held is `NEEDS_OK`. All switched off is `NOTHING_RUNS` |
 | The function's outputs are the card, the first name, the backup, the status and three flags | Readiness never changes E, but a take starts on the first step that can run (`SpeechFlow.kt:388-408`). The Recorder badge would name a step that is skipped. And a page that worked out the rest again would drift | `runs`, and the few outputs a page needs so that it never works out E again: `first`, `phone`, `backupAction`, `heldNames`, `privateSkip` |
-| The last fallback of the polishing action opens Polishing flow | First run must not open a Settings screen, and `FirstRunJourneyTest` proves it | In first run that case shows the hint with no button |
+| The last fallback of the polishing action opens Polishing flow | First run must not open a Settings screen, and `FirstRunJourneyTest` proves it | In first run that case leaves the switch off and shows the later line, as text. The held notice is text there too |
 | A cloud key after phone setup takes 3 decisions | The count that gives 6 decisions today includes giving the key | 6 taps and 4 decisions, counted the way today's 10 taps and 6 decisions are counted |
 | The Speech page ships before the guided paths | S3b comes before S5 in the slice order | Until S5 the cloud and server cards do what the chooser does today, and nothing is released in between |
-| Local and custom presets stay off the service list, and the cloud path of first run opens no Connections screen | First run has no other door for such a connection, and its Model stage has no skip (`ModelStepContent`). A person whose only engine is a custom or local server could finish first run only by downloading a phone model, and on a phone that cannot run the phone engine (table row 27a) not at all. Today the cloud card takes them to Connections | **A proposal that needs a ruling before S5 starts.** In first run only, the list ends with one row, "Another service or server". It does what the cloud card does today: it notes the choice as pending, opens Connections and leaves first run, and setup goes on at Polishing once a connection is saved and has joined the flow (`speech_choice_pending`, `FirstRun.completeSaved` and the `leftForRoute` wiring, kept for this one row). The eight listed services never open Connections. From Settings the row is not needed, because Advanced, Connections is two taps away |
+| Local and custom presets stay off the service list, and the cloud path of first run opens no Connections screen | First run has no other door for such a connection, and its Model stage has no skip (`ModelStepContent`). A person whose only engine is a custom or local server could finish first run only by downloading a phone model, and on a phone that cannot run the phone engine (table row 27a) not at all. Today the cloud card takes them to Connections | Decided: in first run only, the list ends with one row, "Another service or server". It does what the cloud card does today: it notes the choice as pending, opens Connections and leaves first run, and setup goes on at Polishing once a connection that can transcribe is saved (`speech_choice_pending`, `FirstRun.completeSaved` and the `leftForRoute` wiring, kept for this one row). The eight listed services never open Connections. In Settings the list has no such row, because Advanced is there |
+| A saved connection that can transcribe and is not in use is offered first, so its key is not asked again | The key form and the confirm of the simple path are built from a preset: its name, its address, its note and its key check. Such a form must never be shown for a connection on another address | A saved connection is offered only when it was made from a listed service and its address is still that service's own. One on a custom public address, on the user's own network or with no preset is not offered, and stays in Advanced |
 
 ## Choices made where the decisions were silent
 
 | Point | Choice |
 |---|---|
-| The name of the placement function | `SpeechFlows.useFirst`, with `joinPosition`, `setCloudAllowed`, `Connections.discard` and `FirstRun.finish` beside it |
+| The name of the placement function | `SpeechFlows.useFirst`, one function for the three cards, with `switchedOffBy`, `joinPosition`, `setCloudAllowed`, `Connections.discard` and `FirstRun.finish` beside it |
+| The one sentence for a service that stops being used | Its key is `speech_use_switches_off`, new in S3b, and `first_run_phone_only_body` goes. A step whose connection is gone is not named, because it is dropped and could never run, so `first_run_removed_connection` goes too |
+| The phone card in first run | `useFirst` runs on the confirm of the dialog, where `selectPhone` runs today. With nothing to switch off, the Choice stage still stores nothing |
 | Which stored step of a connection is the chosen one | The first in stored order. It keeps its own model and language, so a model the user picked in Advanced survives a simple choice |
 | The automatic last resort on a simple choice | `useFirst` stores a This phone step when the last resort applied, so the phone net that was there stays |
 | Two models of one service | The mixed state, by the letter of the card rule |
 | Where a service's note shows | On the key form, not under each row of the list |
 | A service that is saved already | It is listed once, as the saved service, and used as it is stored. A second account of the same service is added in Advanced |
-| A saved connection on a custom address or on the user's own network | Not on the simple list. It stays in Advanced |
 | "Not now" on the confirm | It closes the whole path and drops the key from memory |
-| The model and the language of the server's step | The ones in the setup code, as pairing does today (`ServerConfig.kt:40-48`). "The default model and automatic language" holds for a cloud service |
+| The model and the language of the server's step | The ones in the setup code, as pairing does today (`ServerConfig.kt:40-48`). With no code in memory, a blank model and "auto", which is the server's default. "The default model and automatic language" holds for a cloud service |
+| How a paired server's record is put back | By `Connections.discard`, given the remembered record and token, with no validation |
 | The data use chip where the app picks the model | One simple variant, `use_chip_passes_on` |
 | A Gemini step that already allows private sessions | A second simple line says so, `speech_use_private_use` |
 | A step that sits out private sessions | A line under the status row, and the Recorder badge reads with the Private session switch |
@@ -1533,7 +1559,9 @@ Each row is a decision that the code does not allow exactly as written. The near
 | Where the Home chip and the Recorder segment lead | Models when the step they name is the phone, else the Speech page |
 | The status words under a marked service | The existing `stepStatus` words, so "Key rejected last time" shows where the floating mic sends the user |
 | Where the one tap for a refused model shows | With the failed take. The floating mic and the keyboard open the app, which shows the action. The Speech page shows "Needs setup" |
-| The dialog "Use only this phone?" | Its behaviour is unchanged. Its body is rewritten, because it said "speech flow" twice on the simple path |
+| The first run polishing stage | The switch is drawn as on the Polishing page, with its state line, and the one line is the body the stage has today. With nothing to offer, it shows the same later line as after a decline. A download shows one progress line and "You can keep going", as today |
+| A failed `usePhone` on the Models screen | Shown in its status line, with `flowscr_err_add` |
+| The `PRIVACY.md` sentence on services that are switched off | S3b adds it for On my phone, and S5 widens it to the two service cards |
 | The Writing tools paragraph of first run | It goes, and the stage is titled "Polishing" |
 | The line on the board under Advanced | "Speech and polishing order, services, models and writing" |
 | The Phone and my server only row on Advanced | It moves as it is, with its long text and its two notes |
@@ -1552,12 +1580,11 @@ The pure function with a table test, the check list look of the cards and the ow
 
 ### For each decision, the option that lost
 
-[ADR-0016](../adr/0016-simple-by-default.md) lists the options that lost for the mark, the stored flag, the silent backups, the setter, the parents of moved routes and a default style that is on. The rest are here.
+[ADR-0016](../adr/0016-simple-by-default.md) lists the options that lost for the mark, the stored flag, the silent backups, a phone card that deletes, a backup action that opens Models, the styles on the first run stage, the setter, the parents of moved routes and a default style that is on. The rest are here.
 
 | Decision | The option that lost | Why, in one line |
 |---|---|---|
 | The chosen service goes first | Add it at the end, as today | The card would be tapped and the phone would still answer |
-| Nothing is deleted by a cloud or server choice | Delete the other steps, as On my phone does | "Hide, do not remove": an expert's order survives a tap |
 | A tap only chooses | A marked card opens its details | One control would do two things; the status row is the visible way |
 | Saved only on the confirm | Save the connection when the key form closes | A declined consent would leave a key stored |
 | No old name opens Advanced | Point `flow` and `models` at Advanced | An outside notice would land a new user on the expert page |
@@ -1574,7 +1601,9 @@ The pure function with a table test, the check list look of the cards and the ow
 
 | Risk | Likelihood | Impact | What limits it |
 |---|---|---|---|
-| A user who relied on a second service as a silent backup loses it after a simple choice | Medium | Medium | The confirm names what it stops using. The step stays in Advanced, Speech flow, and the service can be chosen again in one confirm |
+| A user who relied on a second service as a silent backup loses it after a simple choice | Medium | Medium | The confirm, or the dialog of the phone card, names what it stops using. The step stays in Advanced, Speech flow, where its own switch turns it back on |
+| A service that is switched off keeps its consent stamp | Low | Medium | A step that is off gets no audio, and no simple action switches a service back on without its own confirm |
+| With no phone model, nothing on the Speech page tells a cloud user that this phone can be the backup | Medium | Low | The backup sentence shows as soon as a model is chosen in Models. The action shows only when it is one tap |
 | Regular users look for a row in its old place | High | Low | Advanced is one tap from the board, every old name still opens its screen, and the changelog says where things went |
 | An old outside link named `flow`, `speaker-flow` or `polish-flow` lands on a simple page that no longer links on | Low | Low | The screen is two taps away under Advanced |
 | The function and the executor drift apart | Low | High | The function calls `PhoneOnly.restrict` and `withLastResort` instead of copying them, and the agreement test fails first |
@@ -1584,8 +1613,8 @@ The pure function with a table test, the check list look of the cards and the ow
 | A user with the phone first and a service behind it sees no card marked after the update | High | Low | The mixed row says what is true, and one tap on a card fixes it |
 | Skipping the model sheet trusts the default | Low | Medium | ADR-0017: the weekly check, and one tap when a model is refused |
 | A refused model does not fail the take when this phone took over, so no notice offers the one tap | Low | Medium | The switch notice says it once and the Speech page says "Needs setup". The weekly check warns before a default is retired |
-| In first run a style is tapped while the switch is off, and the person believes polishing is on | Medium | Low | The switch is the first thing on the stage, and its line says "Off. Your words are kept as you said them." Home's polishing chip says the same |
-| A person whose engine is a custom or local server finds no card for it in first run | Low | High | The "Another service or server" row, if the proposal is ruled in |
+| In first run a person wants a style other than Light polish, such as Remove fillers only, which needs nothing set up | Low | Low | The stage shows no styles. Its one line after a decline names Settings, Polishing, where the four styles are one tap from the board |
+| A person whose engine is a custom or local server finds no card for it in first run | Low | High | The "Another service or server" row at the end of the service list of first run, which opens Connections as the cloud card does today |
 | A new surface clips at the largest text | Medium | Low | The audits, with no allow list entry allowed |
 | Merge conflicts in nine `strings.xml` files, `BabbleFlowApp.kt` and the audit tests | High | Low | The slices merge one at a time. New strings go next to related keys |
 
@@ -1593,9 +1622,8 @@ The pure function with a table test, the check list look of the cards and the ow
 
 *   **`cloud_allowed` in backups,** with a restore that can only make the phone stricter. Today a restored phone is "cloud allowed" (`RoutingBackup.kt:16-18`).
 *   **Words that still show on a simple page.** None of these is on a guided screen, so the scans of S5 and S7 do not cover them. The held notice of the Polishing page says "connection", "Polishing flow" and "step". Its Learn more says "connections", "polishing flow" and "step". The second line of the mixed row starts with "Flow ·". The line of an unavailable phone card says "a cloud connection". Home and the Recorder say "Choose a speech connection". Each is an existing string and a copy fix of its own.
-*   **On my phone deletes the other steps,** through `selectPhone`, while a cloud or server choice switches them off. Making the phone card switch off too would let a user go back without a new confirm of the order.
 *   **The "In use" marker of the Models screen** reads `use_local` (`ModelsScreen.kt:210`). Where this phone runs although a service is stored first (table rows 14 and 28), it marks no model while the Speech page says On my phone. Models is an expert screen, and moving its marker to the function is a small fix of its own.
-*   **The first run wiring in Connections** (`ProvidersScreen.kt:129-130`, `:150-153`) is reached after S5 only through the "Another service or server" row. If that row is ruled out, the wiring can go one release later.
+*   **The detail of a key check on the plain key form.** The form shows the headline only. Once the detail sentences of `KeyCheck` are resources in nine languages and pass the word rule, the form can show them again.
 *   **The HTTPS only sentence on the My GPU server screen** is still an English constant (`Distribution.HTTPS_ONLY`). The guided dialog has its own resource. The tasks of [ADR-0018](../adr/0018-user-messages.md) cover the screen.
 *   **The reader of the speaker labels** treats an unreadable speech flow as cloud off while every other reader treats it as cloud allowed (table row 25).
 *   **The missing model markers of the language switch** still read `firstRunnable`, which ignores `cloud_allowed`.

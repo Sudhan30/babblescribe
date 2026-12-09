@@ -3,7 +3,7 @@
 > **Amendment 2026-11-19 (Proposed, takes effect when ADR-0012 is accepted).** Section 3: a route can be captured again for the recording's language when the recording ends. A phone step with no model of its own uses the pick rule. There is a new failure kind, `NO_LANGUAGE_MODEL`, and a new skip reason, `model_language`. See [ADR-0012](../adr/0012-language-at-the-end-of-the-recording.md) and the [design](../designs/language-toggle.md).
 
 ## Status
-Amended 2026-12-09 by [ADR-0016](0016-simple-by-default.md) (simple by default): a service chosen on the simple path goes first, the other services stay in the flow switched off, and its consent sheet has its own words (section 8 and the Order default). The step number on the consent sheet is the position the step really gets. "Phone and my server only" moves to the Advanced page, and the Flow screen shows its state (sections 8 and 10). That switch gets a writer of its own, the one exception to "one writer" (section 1).
+Amended 2026-12-09 by [ADR-0016](0016-simple-by-default.md) (simple by default): the way chosen on a simple card, a service or this phone, goes first, the other services stay in the flow switched off and none is deleted, and the consent sheet of a service has its own words (section 8 and the Order default). The step number on the consent sheet is the position the step really gets. "Phone and my server only" moves to the Advanced page, and the Flow screen shows its state (sections 8 and 10). That switch gets a writer of its own, the one exception to "one writer" (section 1).
 
 Accepted (2026-10-28), revision 1 (owner requirement: customizable order, seamless, very simple). Scope: speech recognition only. Cleanup and writing routing are unchanged apart from the Phase 0 fix.
 
@@ -209,7 +209,7 @@ Stays separate, no chain now. A failed cleanup already keeps the original words 
 
 | Setting | Default | Where set |
 |---|---|---|
-| Order | order added, except a service chosen on the simple path, which goes first while the other services stay switched off (amended 2026-12-09, [ADR-0016](0016-simple-by-default.md)); phone last resort appended for 2+ steps | user |
+| Order | order added, except a choice on a simple card: the chosen service or this phone goes first, and the other services stay switched off (amended 2026-12-09, [ADR-0016](0016-simple-by-default.md)); phone last resort appended for 2+ steps | user |
 | Switch point | 95% of free allowance | Fine-tune |
 | Free allowance | provider, else preset, else none | auto |
 | Reset | provider date, else preset rule, else day added | auto |
