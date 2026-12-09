@@ -51,7 +51,26 @@ class TakeRecognizer(private val scope: CoroutineScope = CoroutineScope(Supervis
     /** This holder has added one to [alive] and not yet given it back. Under [lock]. */
     private var counted = false
 
-    private fun releaseCount() = synchronized(lock) { if (counted) { counted = false; alive.decrementAndGet() } }
+    /** Completes once this holder has ended and every model it ever started has been closed (or never loaded): nothing of this take is in memory or loading. */
+    private val gone = kotlinx.coroutines.CompletableDeferred<Unit>()
+
+    private fun releaseCount() = synchronized(lock) { if (counted) { counted = false; alive.decrementAndGet() }; settle() }
+
+    /** Under [lock]. */
+    private fun settle() { if (closed && !counted) gone.complete(Unit) }
+
+    /** True when this take has ended and nothing of it is loading or loaded any more. */
+    val isReleased: Boolean get() = gone.isCompleted
+
+    /**
+     * Runs [block] once this take has ended and its model is gone, at once when that is already so. A take closed while its load was still running is
+     * released only when that load finishes and its result is closed, so this is what keeps a lock honest for as long as a model can be in memory.
+     * [block] runs on the thread that finishes the release, and must not block.
+     */
+    fun onReleased(block: () -> Unit) { gone.invokeOnCompletion { block() } }
+
+    /** Waits until [isReleased]. Cancellable: the caller can stop waiting without stopping the load, which closes its own result when it ends. */
+    suspend fun awaitReleased() { gone.await() }
 
     /**
      * Starts the one load of this take. A second call, or a call after [close], does nothing: one load per take. The load counts in [alive] from
@@ -111,7 +130,7 @@ class TakeRecognizer(private val scope: CoroutineScope = CoroutineScope(Supervis
     private fun markClosed(): AutoCloseable? = synchronized(lock) {
         if (closed) return null
         closed = true
-        loaded.also { loaded = null }
+        loaded.also { loaded = null; settle() }
     }
 
     /**

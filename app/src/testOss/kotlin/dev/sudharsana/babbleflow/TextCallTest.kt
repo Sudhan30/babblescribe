@@ -49,6 +49,8 @@ class TextCallTest {
         oldSink = TextUsage.sinkFor; oldPrices = TextUsage.pricesFor
         TextUsage.sinkFor = { sink }; TextUsage.pricesFor = { { null } }
         TextCall.built = { clients += it }
+        // A delayed eviction pass another test class left behind holds the old pools: fresh pools mean it can only reach those.
+        TextCall.resetForTest()
         LabelsClient.clearCache()
     }
 
@@ -137,6 +139,62 @@ class TextCallTest {
     private fun secondsOf(client: OkHttpClient) = client.callTimeoutMillis / 1000L
 
     // TextCall
+
+    @Test fun `two polishing sections reuse one connection`() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            repeat(3) { server.enqueue(MockResponse().setBody("ok")) }
+            // Different timeouts, as the capability check (10) and a section (180) use: still one connection.
+            for (seconds in listOf(10L, 180L, 60L)) assertTrue(TextCall.send(TextCall.client(seconds), get(server)) is TextResult.Ok)
+            assertEquals(listOf(0, 1, 2), (1..3).map { server.takeRequest().sequenceNumber })
+        }
+    }
+
+    @Test fun `the own network client lets a private answer through to a mock server`() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("private ok")); server.start()
+            val saved = TextCall.ownNetworkDns
+            try {
+                // The name resolves to this machine and the request goes to a mock server: nothing touches a real network.
+                TextCall.ownNetworkDns = object : Dns { override fun lookup(hostname: String) = listOf(InetAddress.getByAddress(hostname, byteArrayOf(127, 0, 0, 1))) }
+                val r = TextCall.send(TextCall.client(10, ownNetworkOnly = true), Request.Builder().url("http://own.local:${server.port}/").build())
+                assertEquals("private ok", (r as TextResult.Ok).body)
+                assertEquals(1, server.requestCount)
+            } finally { TextCall.ownNetworkDns = saved }
+        }
+    }
+
+    @Test fun `two own network sections reuse one connection and a new connection still refuses a public answer`() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            repeat(3) { server.enqueue(MockResponse().setBody("ok")) }
+            val saved = TextCall.ownNetworkDns
+            try {
+                TextCall.ownNetworkDns = object : Dns { override fun lookup(hostname: String) = listOf(InetAddress.getByAddress(hostname, byteArrayOf(127, 0, 0, 1))) }
+                val url = "http://pool.local:${server.port}/x"
+                suspend fun call(seconds: Long) = TextCall.send(TextCall.client(seconds, ownNetworkOnly = true), Request.Builder().url(url).build())
+                for (seconds in listOf(10L, 180L)) assertTrue(call(seconds) is TextResult.Ok)
+                assertEquals(listOf(0, 1), (1..2).map { server.takeRequest().sequenceNumber })
+                // The same name now resolves publicly. The pooled socket is still the private address it was checked against, so it serves the call.
+                TextCall.ownNetworkDns = object : Dns { override fun lookup(hostname: String) = listOf(InetAddress.getByAddress(hostname, byteArrayOf(8, 8, 8, 8))) }
+                assertTrue(call(10) is TextResult.Ok); assertEquals(2, server.takeRequest().sequenceNumber)
+                // With the pool empty a new connection must resolve, and the public answer is refused before anything is sent.
+                TextCall.client(10, ownNetworkOnly = true).connectionPool.evictAll()
+                val r = call(10) as TextResult.Failed
+                assertTrue(generateSequence<Throwable>(r.error) { it.cause }.any { it is PrivateAddressRefused })
+                assertEquals(3, server.requestCount)
+            } finally { TextCall.ownNetworkDns = saved }
+        }
+    }
+
+    @Test fun `a short call timeout applies to its own call only`() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("slow").setBodyDelay(3, TimeUnit.SECONDS))
+            server.enqueue(MockResponse().setBody("fine").setBodyDelay(1500, TimeUnit.MILLISECONDS))
+            val short = TextCall.send(TextCall.client(1), get(server))
+            assertTrue("a one second call timed out: $short", short is TextResult.Failed)
+            // The next call, on the same pool, has its own longer timeout and waits out the delay.
+            assertEquals("fine", (TextCall.send(TextCall.client(10), get(server)) as TextResult.Ok).body)
+        }
+    }
 
     @Test fun `a body exactly at the cap is read and one byte over is too large`() = runBlocking<Unit> {
         MockWebServer().use { server ->
@@ -251,7 +309,7 @@ class TextCallTest {
             assertThrows(TimeoutCancellationException::class.java) { runBlocking { withTimeout(300) { TextCall.send(TextCall.client(30), get(server), spec()) } } }
             val job = launch(Dispatchers.Default) { TextCall.send(TextCall.client(30), get(server), spec()) }
             withContext(Dispatchers.IO) { server.takeRequest(3, TimeUnit.SECONDS); server.takeRequest(3, TimeUnit.SECONDS) }
-            withTimeout(3000) { job.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { job.cancelAndJoin() }
             assertEquals(listOf("failed", "cancelled"), sink.rows.map { it.status })
             assertEquals(listOf("DEADLINE_OR_BAD_RESPONSE", "CANCELLED"), sink.rows.map { it.failure })
         }
@@ -387,7 +445,7 @@ class TextCallTest {
             val route = route(server); server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
             val job = launch(Dispatchers.Default) { AndroidDictationCleaner(c).clean(CleanupDocument({ sequenceOf("hello") }), route, "en", emptyList()) {} }
             withContext(Dispatchers.IO) { assertNotNull(server.takeRequest(3, TimeUnit.SECONDS)) }
-            withTimeout(3000) { job.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { job.cancelAndJoin() }
             assertEquals("cancelled", sink.rows.single().status)
         }
     }
@@ -438,7 +496,7 @@ class TextCallTest {
             writing(server); server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
             val job = launch(Dispatchers.Default) { TranscriptRewrite.rewrite(c, "hello", "formal", false, privateTake = false) }
             withContext(Dispatchers.IO) { assertNotNull(server.takeRequest(3, TimeUnit.SECONDS)) }
-            withTimeout(3000) { job.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { job.cancelAndJoin() }
             assertEquals("cancelled", sink.rows.single().status)
         }
     }
@@ -489,7 +547,7 @@ class TextCallTest {
             server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
             val job = launch(Dispatchers.Default) { TranscriptRewrite.rewrite(c, "hello", "formal", true, privateTake = false) }
             withContext(Dispatchers.IO) { server.takeRequest(3, TimeUnit.SECONDS); server.takeRequest(3, TimeUnit.SECONDS) }
-            withTimeout(3000) { job.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { job.cancelAndJoin() }
             assertEquals("cancelled", sink.rows.single().status)
         }
     }
@@ -555,7 +613,7 @@ class TextCallTest {
             var called = false
             val job = CommandProcessor.process("hello", "summarize", "", commandConfig(server), spec(feature = "command"), false) { called = true }!!
             withContext(Dispatchers.IO) { assertNotNull(server.takeRequest(3, TimeUnit.SECONDS)) }
-            withTimeout(3000) { job.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { job.cancelAndJoin() }
             assertFalse(called); assertEquals("cancelled", sink.rows.single().status)
         }
     }
@@ -601,7 +659,7 @@ class TextCallTest {
             server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
             val job = launch(Dispatchers.Default) { client.label(oneNote, 30) }
             repeat(3) { withContext(Dispatchers.IO) { server.takeRequest(3, TimeUnit.SECONDS) } }
-            withTimeout(3000) { job.cancelAndJoin() }
+            withTimeout(WAIT_MILLIS) { job.cancelAndJoin() }
             assertEquals("cancelled", sink.rows.last().status)
         } }
     }

@@ -10,6 +10,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
@@ -21,11 +22,21 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.crypto.KeyGenerator
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[35])
 class LabelRunTest {
+    private companion object {
+        /**
+         * Separates "cancelled at once" from "awaited". The answer never comes, so a call that is not cancelled runs until OkHttp's default 10 s read
+         * timeout ends it (the client sets only a call timeout, which is longer: 13 s at least). A cancelled run takes well under a second; 8 s sits
+         * between the two, with 7 s of room for a starved runner and 2 s below the uncancelled floor.
+         */
+        const val CALL_NOT_AWAITED_MS=8_000L
+    }
     private val app get()=RuntimeEnvironment.getApplication()
     private val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
     private val server=MockWebServer()
@@ -59,8 +70,15 @@ class LabelRunTest {
         }
         server.start();route=LabelRoute(server.url("/v1").toString().trimEnd('/'),"k-123")
     }
-    @After fun stop() {server.shutdown()}
+    /** Holds the first answer of the mid call dictation test until the test lets it go. Counted down in [stop] so shutdown never waits for it. */
+    private val firstAnswerGate=CountDownLatch(1)
+    @After fun stop() {firstAnswerGate.countDown();server.shutdown()}
 
+    /**
+     * A request the server reads and never answers: the socket stays open until the phone closes it. A slow answer (a body delay) would race the clock,
+     * because a starved runner could let it arrive before the cancel under test; this one cannot arrive, so only a cancel ends the call.
+     */
+    private fun neverAnswers()=MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
     private fun ok(body:JSONObject,skip:Set<Int> = emptySet(),invalid:Set<Int> = emptySet())=MockResponse().setBody(okBody(body,skip,invalid))
     private fun okBody(body:JSONObject,skip:Set<Int> = emptySet(),invalid:Set<Int> = emptySet()):String {
         val arr=org.json.JSONArray()
@@ -194,10 +212,10 @@ class LabelRunTest {
     }
     @Test fun `leaving the app cancels the request in flight and pauses at once with nothing lost`()=runBlocking {
         notes(10)
-        respond={i,b->if(i==0) {foreground=false;MockResponse().setBody(okBody(b)).setBodyDelay(2,java.util.concurrent.TimeUnit.SECONDS)} else ok(b)}
+        respond={i,b->if(i==0) {foreground=false;neverAnswers()} else ok(b)}
         val began=System.nanoTime()
         val r=runner().run(repo.entries())
-        assertTrue("paused without waiting for the slow answer",(System.nanoTime()-began)/1_000_000<1500)
+        assertTrue("paused without waiting for the call to run out its own deadline",(System.nanoTime()-began)/1_000_000<CALL_NOT_AWAITED_MS)
         assertEquals(RunPhase.PAUSED,r.phase);assertEquals(1,requests.size);assertTrue(rows().isEmpty());assertEquals(10,r.left)
         foreground=true;respond={_,b->ok(b)};requests.clear()
         assertEquals(RunPhase.DONE,runner().run(repo.entries()).phase);assertEquals(10,rows().size);assertEquals(2,requests.size)
@@ -205,10 +223,10 @@ class LabelRunTest {
     @Test fun `a dictation that starts during a request cancels it, waits, then sends the same batch again`()=runBlocking {
         notes(3);var dictating=false;var checks=0
         busy={if(dictating){if(++checks>=4)dictating=false;true} else false}
-        respond={i,b->if(i==0) {dictating=true;MockResponse().setBody(okBody(b)).setBodyDelay(2,java.util.concurrent.TimeUnit.SECONDS)} else ok(b)}
+        respond={i,b->if(i==0) {dictating=true;neverAnswers()} else ok(b)}
         val began=System.nanoTime()
         val r=runner().run(repo.entries())
-        assertTrue((System.nanoTime()-began)/1_000_000<1800)
+        assertTrue("the cancelled call was not awaited",(System.nanoTime()-began)/1_000_000<CALL_NOT_AWAITED_MS)
         assertEquals(RunPhase.DONE,r.phase);assertEquals(3,rows().size);assertEquals(2,requests.size)
         assertEquals(requests[0].getJSONArray("notes").toString(),requests[1].getJSONArray("notes").toString())
         assertTrue(sleeps.contains(500L));assertFalse("the gate is released once the server answers",LabelGate.holding())
@@ -217,7 +235,7 @@ class LabelRunTest {
         notes(3);var dictating=false
         busy={dictating}
         val inFlight=CompletableDeferred<Unit>()
-        respond={i,b->if(i==0) {inFlight.complete(Unit);MockResponse().setBody(okBody(b)).setBodyDelay(3,java.util.concurrent.TimeUnit.SECONDS)} else ok(b)}
+        respond={i,b->if(i==0) {inFlight.complete(Unit);firstAnswerGate.await(WAIT_MILLIS,TimeUnit.MILLISECONDS);ok(b)} else ok(b)}   // the answer cannot come before the gate assertions
         val run=async(Dispatchers.Default) {runner().run(repo.entries())}
         withTimeout(20_000) {inFlight.await()}
         assertTrue("the server is held while the call is out",LabelGate.holding())
@@ -233,7 +251,7 @@ class LabelRunTest {
         val outcome=FlowExecutor {}.execute(flow,flow.steps,flow.run!!,SpeechRequest(pcm,setOf("en"),emptyList()),1)
         assertEquals("dictated",(outcome as SpeechOutcome.Text).text);assertEquals(0,cloud.calls);assertEquals("the audio went up twice at most",2,paired.calls);assertEquals(3,polls)
         assertEquals(listOf(SpeechStepRow.WAITED,SpeechStepRow.OK),flow.run!!.trace().map {it.outcome})
-        dictating=false
+        dictating=false;firstAnswerGate.countDown()      // now the answer may arrive
         assertEquals(RunPhase.DONE,withTimeout(20_000) {run.await()}.phase)       // the run carries on after the dictation
     }
     @Test fun `not visible at the start sends nothing`()=runBlocking {
@@ -250,7 +268,7 @@ class LabelRunTest {
     @Test fun `cancel keeps the batches already saved and stops sending`()=runBlocking {
         notes(10)
         val release=CompletableDeferred<Unit>();val inFlight=CompletableDeferred<Unit>()
-        respond={i,b->if(i==1) {inFlight.complete(Unit);MockResponse().setBody(okBody(b)).setBodyDelay(3,java.util.concurrent.TimeUnit.SECONDS)} else ok(b)}
+        respond={i,b->if(i==1) {inFlight.complete(Unit);neverAnswers()} else ok(b)}
         val job=async(Dispatchers.Default) {runner().run(repo.entries())}
         withTimeout(20_000) {inFlight.await()}
         job.cancelAndJoin()
@@ -329,14 +347,14 @@ class LabelRunTest {
     }
     @Test fun `cancelling a warm call leaves only the grace period`()=runBlocking {
         notes(10);val inFlight=CompletableDeferred<Unit>()
-        respond={i,b->if(i==1) {inFlight.complete(Unit);MockResponse().setBody(okBody(b)).setBodyDelay(3,java.util.concurrent.TimeUnit.SECONDS)} else ok(b)}
+        respond={i,b->if(i==1) {inFlight.complete(Unit);neverAnswers()} else ok(b)}
         val job=async(Dispatchers.Default) {runner().run(repo.entries())}
         withTimeout(20_000) {inFlight.await()};assertTrue(LabelGate.holding())
         job.cancelAndJoin();assertTrue(LabelGate.remainingMs()<=LabelGate.GRACE_MS)
     }
     @Test fun `a cold start our call began keeps the gate no longer than its startup budget`()=runBlocking {
         notes(2);val inFlight=CompletableDeferred<Unit>()
-        respond={_,b->inFlight.complete(Unit);MockResponse().setBody(okBody(b)).setBodyDelay(3,java.util.concurrent.TimeUnit.SECONDS)}
+        respond={_,_->inFlight.complete(Unit);neverAnswers()}
         val job=async(Dispatchers.Default) {runner().run(repo.entries())}
         withTimeout(20_000) {inFlight.await()};job.cancelAndJoin()
         assertTrue(LabelGate.remainingMs() in (LabelGate.GRACE_MS+1)..45_000L)

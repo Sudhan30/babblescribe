@@ -2,7 +2,7 @@
 
 The app is a standalone Android client. A shared microphone foreground service captures lossless mono PCM16 (preferably 48 kHz) into independently encrypted five-second recovery segments. Once stopped, recordings are grouped into bounded 30-second ASR chunks plus one second of overlap, downsampled with a low-pass resampler to 16 kHz and sent to the selected `/v1/audio/transcriptions` endpoint. Session duration is not capped. It authenticates with an Android-Keystore-encrypted token. The response's `text` is inserted into the original focused accessibility node, with a sensitive-clipboard fallback.
 
-`ServerConfig` validates runtime configuration; `ServerSettingsActivity` handles one-paste setup, language/model selection and server discovery. `TranscriberClient` handles the wire protocol and response errors. No endpoint, VPN address or pairing token is compiled into the APK. The inherited accessibility overlay, dictionary, on-phone model selection and optional legacy cloud routes remain in the app.
+`ServerConfig` validates runtime configuration; the Settings step screens, reached through `Routes.kt`, handle one-paste setup, language/model selection and server discovery. `TranscriberClient` handles the wire protocol and response errors. No endpoint, VPN address or pairing token is compiled into the APK. The inherited accessibility overlay, dictionary, on-phone model selection and optional legacy cloud routes remain in the app.
 
 English and Tamil are convenience choices, not a product restriction. The client offers the inherited Whisper language catalog, can import another valid language code, and lets users enter arbitrary compatible model IDs.
 

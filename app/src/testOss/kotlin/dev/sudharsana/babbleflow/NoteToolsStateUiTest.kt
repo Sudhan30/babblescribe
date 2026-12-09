@@ -49,6 +49,11 @@ class NoteToolsStateUiTest {
         c.saveConnection(profile, ""); c.activateText(profile, false)
     }
     private fun holder() = ViewModelProvider(compose.activity)[NoteToolsHolder::class.java]
+    /**
+     * The lane shows busy on the main thread the moment the button is tapped, but the request leaves later, from an IO thread. A test that leaves while
+     * the run is in flight must first wait until the server has the request, or the cancel can win the race and no call is ever made.
+     */
+    private fun awaitRequestSent(server: MockWebServer) = compose.waitUntilIdling { server.requestCount >= 1 }
     private fun content() = compose.setContent {
         dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme {
             val c = compose.activity
@@ -75,6 +80,7 @@ class NoteToolsStateUiTest {
             content()
             compose.onNodeWithText("Create email draft").performScrollTo().performClick()
             compose.waitUntilIdling { holder().peek("note-A")!!.draft.busy }
+            awaitRequestSent(server)
             showTools = false // the tools leave composition mid run
             compose.waitForIdle()
             compose.waitUntilIdling { holder().peek("note-A")!!.draft.preview != null }
@@ -108,6 +114,7 @@ class NoteToolsStateUiTest {
             content()
             compose.onNodeWithText("Create email draft").performScrollTo().performClick()
             compose.waitUntilIdling { holder().peek("note-A")!!.draft.busy }
+            awaitRequestSent(server)
             val state = holder().peek("note-A")!!
             compose.runOnIdle { compose.activity.viewModelStore.clear() }
             assertTrue(!state.draft.busy)
@@ -125,6 +132,7 @@ class NoteToolsStateUiTest {
             content()
             compose.onNodeWithText("Create email draft").performScrollTo().performClick()
             compose.waitUntilIdling { holder().peek("note-A")!!.draft.busy }
+            awaitRequestSent(server)
             showPage = false // the page leaves composition; the holder stays, as with a popped entry whose state is saved
             compose.waitForIdle()
             val state = holder().peek("note-A")!!

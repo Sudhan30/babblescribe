@@ -24,6 +24,7 @@ const val WAIT_MILLIS = 20_000L
  */
 fun ComposeTestRule.waitUntilIdling(timeoutMillis: Long = WAIT_MILLIS, condition: () -> Boolean) {
     try {
+        // The one plain waitUntil in the tree on purpose: this is waitUntilIdling itself, idling the looper inside the condition.
         waitUntil(timeoutMillis) { shadowOf(Looper.getMainLooper()).idle(); condition() }
     } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
         // A timeout here is rare and only seen in a full suite run, so say what the other threads were doing.
@@ -68,3 +69,36 @@ private fun workerThreads(): String {
 /** Waits until a node with [tag] is on screen, for UI that is filled in by a load on another thread. */
 fun ComposeTestRule.awaitTag(tag: String, timeoutMillis: Long = WAIT_MILLIS) =
     waitUntilIdling(timeoutMillis) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+
+/**
+ * Waits for [condition] on a plain JVM thread, for work done on another thread that never touches the main looper (a poll of a file, a counter, a
+ * flag). It checks, sleeps a few milliseconds, and checks again until [timeoutMillis] (the project's [WAIT_MILLIS] by default), then fails with
+ * [what] and [seen], the state as it stood at the last look, so a timeout reads as "waited for X, saw Y" and not as a later, unrelated assertion.
+ * A passing wait returns at once. The poll interval is only how often it looks; the deadline decides when it gives up.
+ */
+fun awaitTrue(what: String, timeoutMillis: Long = WAIT_MILLIS, seen: () -> Any? = { "nothing recorded" }, condition: () -> Boolean) {
+    val end = System.nanoTime() + timeoutMillis * 1_000_000
+    while (true) {
+        if (condition()) return
+        if (System.nanoTime() >= end) throw AssertionError("gave up after $timeoutMillis ms waiting for $what; last seen: ${seen()}")
+        Thread.sleep(POLL_MILLIS)
+    }
+}
+
+/**
+ * [awaitTrue] for a reply that another thread posts to Robolectric's paused main looper (a `Handler` or `Messenger` on the main looper, a task a
+ * coroutine resumes through). The looper runs only when the test thread idles it, so this idles it on every pass before it checks [condition], and
+ * once more before it fails, so a reply that landed in the last poll interval still counts. Compose tests use [waitUntilIdling] instead.
+ */
+fun awaitIdling(what: String, timeoutMillis: Long = WAIT_MILLIS, seen: () -> Any? = { "nothing recorded" }, condition: () -> Boolean) {
+    val looper = shadowOf(Looper.getMainLooper())
+    val end = System.nanoTime() + timeoutMillis * 1_000_000
+    while (true) {
+        looper.idle()
+        if (condition()) return
+        if (System.nanoTime() >= end) throw AssertionError("gave up after $timeoutMillis ms waiting for $what; last seen: ${seen()}")
+        Thread.sleep(POLL_MILLIS)
+    }
+}
+
+private const val POLL_MILLIS = 5L

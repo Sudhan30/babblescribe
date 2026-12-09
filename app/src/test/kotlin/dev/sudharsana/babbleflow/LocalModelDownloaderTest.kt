@@ -339,7 +339,7 @@ class LocalModelDownloaderTest {
         val m = model(slow); val d = downloader()
         val results = java.util.Collections.synchronizedList(mutableListOf<DownloadState>())
         val threads = List(2) { Thread { results += d.download(m) }.apply { start() } }
-        threads.forEach { it.join(30_000) }
+        threads.forEach { it.join(WAIT_MILLIS); assertFalse("a download thread is still running", it.isAlive) }
         assertEquals(listOf(DownloadState.Done, DownloadState.Done), results.toList())
         assertEquals(1, fs.ranges.size); assertTrue(d.isReady(m))
         assertArrayEquals(payload, d.file(m).readBytes())
@@ -353,10 +353,11 @@ class LocalModelDownloaderTest {
         Thread.sleep(300)
         val job = DownloadJob(); var r: DownloadState? = null
         val second = Thread { r = d.download(m, job) }.apply { start() }
-        Thread.sleep(300); job.cancelled = true; second.join(5000)
+        Thread.sleep(300); job.cancelled = true; second.join(WAIT_MILLIS)
+        assertFalse("the cancel ended the wait", second.isAlive)
         assertEquals(DownloadFailure.CANCELLED, (r as DownloadState.Error).kind)
         assertFalse("remove must not run while a download holds the model", d.remove(m)); assertFalse(d.check(m))
-        gate.countDown(); first.join(30_000); assertTrue(d.isReady(m))
+        gate.countDown(); first.join(WAIT_MILLIS); assertFalse("the first download ended", first.isAlive); assertTrue(d.isReady(m))
     }
 
     @Test fun `the next run never resumes the last hosts partial file on the first host`() {
@@ -475,7 +476,8 @@ class LocalModelDownloaderTest {
             assertFalse(d.remove(m)); assertFalse(d.check(m)); assertEquals(0, d.deleteRetired(listOf(m)))
             val job = DownloadJob(); var r: DownloadState? = null
             val t = Thread { r = d.download(m.copy(sha256 = "1".repeat(64)), job) }.apply { start() }
-            Thread.sleep(300); job.cancelled = true; t.join(5000)
+            Thread.sleep(300); job.cancelled = true; t.join(WAIT_MILLIS)
+            assertFalse("the cancel ended the wait", t.isAlive)
             assertEquals(DownloadFailure.CANCELLED, (r as DownloadState.Error).kind)
             assertTrue("the file is untouched while another process holds the model", d.isReady(m))
         } finally { other.destroy(); other.waitFor() }
@@ -493,7 +495,7 @@ class LocalModelDownloaderTest {
             Thread.sleep(900)
             assertTrue("no request while the other process holds the model", fs.ranges.isEmpty()); assertTrue(t.isAlive); assertNull(r)
         } finally { other.waitFor() }
-        t.join(15_000)
+        t.join(WAIT_MILLIS); assertFalse("the download ended after the holder let go", t.isAlive)
         assertEquals(DownloadState.Done, r); assertEquals("exactly one request, after the holder let go", 1, fs.ranges.size); assertTrue(d.isReady(m))
     }
 

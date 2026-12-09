@@ -86,6 +86,7 @@ class PolishSampleScreenTest {
     @Test fun `trying Remove fillers only shows before and after, and saves nothing`() {
         PolishFlows.save(app, PolishFlow(enabled = true, steps = emptyList()))
         show(); compose.onNodeWithTag("polish-style-fillers").performClick(); ready()
+        awaitStartupStamp(app)
         val before = app.appPrefs().all.toMap()
         compose.onNodeWithTag("sample-run").performScrollTo().performClick()
         compose.waitUntilIdling { compose.onAllNodesWithTag("sample-after").fetchSemanticsNodes().isNotEmpty() }

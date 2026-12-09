@@ -59,6 +59,7 @@ class PolishSampleTest : PolishStylesFixture() {
     }
     @Test fun `Remove fillers only runs on the phone under the gate and in a Private session, with no step`() {
         PolishFlows.save(c, PolishFlow(enabled = true, steps = emptyList())); gate(false)
+        awaitStartupStamp(c)
         val before = c.appPrefs().all.toMap()
         val result = run(PolishStyle(PolishStyles.FILLERS), AndroidDictationCleaner(c), privateSession = true)
         assertTrue(result.accepted); assertEquals(0, clientsBuilt)

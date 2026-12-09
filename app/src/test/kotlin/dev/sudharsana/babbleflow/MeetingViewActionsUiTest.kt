@@ -144,8 +144,17 @@ class MeetingViewActionsUiTest {
         val app = compose.activity
         compose.setContent { BabbleFlowApp(app, "history") }
         compose.waitUntilIdling { compose.onAllNodesWithTag("transcript-$id").fetchSemanticsNodes().isNotEmpty() }
+        // The list first draws the note alone (key "note:<id>"); then the join with the audio and the meeting lands from an IO thread and the same row comes back under
+        // another key ("take:<id>", now with the meeting mark). A tap pressed on the first row and released on the second is dropped, because the row it started on is
+        // gone. The row under its final key (swipe-take:<id>, tagged by SwipeToPinRow) exists only after the join, so tap only once it is there.
+        compose.awaitTag("swipe-take:$id")
         compose.onNodeWithTag("transcript-$id").performClick()
-        compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-delete").fetchSemanticsNodes().isNotEmpty() }
+        try {
+            compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-delete").fetchSemanticsNodes().isNotEmpty() }
+        } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
+            // Say which step did not happen: the joined row was there and was tapped, and the Meeting view did not open.
+            throw AssertionError("tapped the joined meeting row, the Meeting view did not open; the row is still in Notes: ${compose.onAllNodesWithTag("transcript-$id").fetchSemanticsNodes().isNotEmpty()}", timeout)
+        }
         compose.waitForIdle()
         // Still there after the navigation settles: it did not bounce to Home.
         compose.onNodeWithTag("meeting-view-delete").assertExists()
