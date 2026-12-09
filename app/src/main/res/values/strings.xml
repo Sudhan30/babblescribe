@@ -1196,8 +1196,8 @@
     <string name="tt_fmt_actions_hint">Concrete tasks, with owners and dates only when stated.</string>
     <string name="tt_fmt_concise">Concise</string>
     <string name="tt_fmt_concise_hint">The same points in fewer words.</string>
-    <string name="tt_fmt_polished_in">Polished in another language</string>
-    <string name="tt_fmt_polished_in_hint">The same note, written out in a language you choose.</string>
+    <string name="tt_fmt_polished_in">Polished, written in a language you choose</string>
+    <string name="tt_fmt_polished_in_hint">Polishing, with the result written in a language you choose.</string>
     <string name="tt_section">Shape your thoughts</string>
     <string name="tt_intro">Turn rough dictation into a clear draft.</string>
     <string name="tt_format">Format</string>
@@ -1521,7 +1521,7 @@
     <string name="versions_no_recognition">No recognition text was kept.</string>
     <string name="versions_hide_recognition">Hide recognition</string>
     <string name="versions_show_recognition">Show recognition</string>
-    <string name="polish_add_language">Polish in another language</string>
+    <string name="polish_add_language">Polish and write in a language you choose</string>
     <string name="polish_again">Polish again</string>
     <string name="polish_switch_title">Switch version?</string>
     <string name="polish_switch_body">You have changes that are not saved. Switching replaces the text in the editor with this version.</string>
@@ -1530,7 +1530,7 @@
     <string name="polish_offer_checking">Checking where this goes.</string>
     <string name="polish_offer_server">Uses your paired server.</string>
     <string name="polish_offer_connection">Uses your writing connection: %1$s</string>
-    <string name="polish_offer_run">Polish in %1$s</string>
+    <string name="polish_offer_run">Polish and write in %1$s</string>
     <string name="rerun_model_size">~%1$d MB</string>
     <string name="rerun_intro">Runs the saved recording again. Your current text stays under Versions.</string>
     <string name="rerun_fillers_row">Remove fillers only · on this phone</string>
@@ -2557,10 +2557,10 @@
     <string name="pair_setup_no_language">No language matches your search.</string>
     <string name="l10n_su_g_skip_for_now">Skip for now</string>
     <string name="polish_tab_original">Original</string>
-    <string name="polish_tab_description">Polished in %1$s</string>
+    <string name="polish_tab_description">Polished, written in %1$s</string>
     <string name="polish_tab_route_line">Language tabs: %1$s</string>
-    <string name="polish_result_line">Polished in %1$s.</string>
-    <string name="polish_result_line_by">Polished in %1$s by %2$s.</string>
+    <string name="polish_result_line">Polished, written in %1$s.</string>
+    <string name="polish_result_line_by">Polished, written in %1$s by %2$s.</string>
     <string name="tdy_cloud_off_notice">Not polished · cloud polishing is off here · original words kept</string>
     <string name="tdy_polish_paused_notice">Polishing is paused while On this phone only is on</string>
     <string name="studio_orb_needs_mic">Needs the microphone</string>

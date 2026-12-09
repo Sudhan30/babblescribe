@@ -1191,8 +1191,8 @@
     <string name="tt_fmt_actions_hint">Tarefas concretas, com responsáveis e datas somente quando mencionados.</string>
     <string name="tt_fmt_concise">Conciso</string>
     <string name="tt_fmt_concise_hint">Os mesmos pontos com menos palavras.</string>
-    <string name="tt_fmt_polished_in">Refinada em outro idioma</string>
-    <string name="tt_fmt_polished_in_hint">A mesma nota, escrita em um idioma de sua escolha.</string>
+    <string name="tt_fmt_polished_in">Refinada, escrita em um idioma de sua escolha</string>
+    <string name="tt_fmt_polished_in_hint">Refinamento, com o resultado escrito em um idioma de sua escolha.</string>
     <string name="tt_section">Dê forma às suas ideias</string>
     <string name="tt_intro">Transforme um ditado bruto em um rascunho claro.</string>
     <string name="tt_format">Formato</string>
@@ -1516,7 +1516,7 @@
     <string name="versions_no_recognition">Nenhum texto de reconhecimento foi mantido.</string>
     <string name="versions_hide_recognition">Ocultar reconhecimento</string>
     <string name="versions_show_recognition">Mostrar reconhecimento</string>
-    <string name="polish_add_language">Refinar em outro idioma</string>
+    <string name="polish_add_language">Refinar, escrevendo em um idioma de sua escolha</string>
     <string name="polish_again">Refinar de novo</string>
     <string name="polish_switch_title">Trocar de versão?</string>
     <string name="polish_switch_body">Você tem alterações não salvas. Ao trocar, o texto do editor é substituído por esta versão.</string>
@@ -1525,7 +1525,7 @@
     <string name="polish_offer_checking">Verificando para onde isto vai.</string>
     <string name="polish_offer_server">Usa o seu servidor pareado.</string>
     <string name="polish_offer_connection">Usa a sua conexão de escrita: %1$s</string>
-    <string name="polish_offer_run">Refinar em %1$s</string>
+    <string name="polish_offer_run">Refinar, escrevendo em %1$s</string>
     <string name="rerun_model_size">~%1$d MB</string>
     <string name="rerun_intro">Processa a gravação salva de novo. Seu texto atual continua em Versões.</string>
     <string name="rerun_fillers_row">Apenas remover vícios de linguagem · neste celular</string>
@@ -2551,10 +2551,10 @@
     <string name="pair_setup_no_language">Nenhum idioma corresponde à sua busca.</string>
     <string name="l10n_su_g_skip_for_now">Pular por enquanto</string>
     <string name="polish_tab_original">Original</string>
-    <string name="polish_tab_description">Refinado em %1$s</string>
+    <string name="polish_tab_description">Refinado, escrito em %1$s</string>
     <string name="polish_tab_route_line">Abas de idioma: %1$s</string>
-    <string name="polish_result_line">Refinado em %1$s.</string>
-    <string name="polish_result_line_by">Refinado em %1$s por %2$s.</string>
+    <string name="polish_result_line">Refinado, escrito em %1$s.</string>
+    <string name="polish_result_line_by">Refinado, escrito em %1$s por %2$s.</string>
     <string name="tdy_cloud_off_notice">Não refinado · o refinamento na nuvem está desativado aqui · as palavras originais foram mantidas</string>
     <string name="tdy_polish_paused_notice">O refinamento está pausado enquanto Somente neste celular está ativado</string>
     <string name="studio_orb_needs_mic">Precisa do microfone</string>

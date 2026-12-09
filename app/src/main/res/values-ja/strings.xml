@@ -1191,8 +1191,8 @@
     <string name="tt_fmt_actions_hint">具体的なタスクです。担当者と日付は、話した場合のみ含めます。</string>
     <string name="tt_fmt_concise">簡潔</string>
     <string name="tt_fmt_concise_hint">同じ内容を、より少ない言葉で。</string>
-    <string name="tt_fmt_polished_in">別の言語で整える</string>
-    <string name="tt_fmt_polished_in_hint">同じノートを、選んだ言語で書き直します。</string>
+    <string name="tt_fmt_polished_in">整形して、選んだ言語で記述</string>
+    <string name="tt_fmt_polished_in_hint">整形した結果を、選んだ言語で記述します。</string>
     <string name="tt_section">考えを形にする</string>
     <string name="tt_intro">ざっくりした音声入力を、分かりやすい下書きに変えます。</string>
     <string name="tt_format">形式</string>
@@ -1516,7 +1516,7 @@
     <string name="versions_no_recognition">認識テキストは保存されていません。</string>
     <string name="versions_hide_recognition">認識を隠す</string>
     <string name="versions_show_recognition">認識を表示</string>
-    <string name="polish_add_language">別の言語で整形</string>
+    <string name="polish_add_language">整形して、選んだ言語で記述</string>
     <string name="polish_again">もう一度整形</string>
     <string name="polish_switch_title">バージョンを切り替えますか？</string>
     <string name="polish_switch_body">保存されていない変更があります。切り替えると、エディターのテキストがこのバージョンに置き換わります。</string>
@@ -1525,7 +1525,7 @@
     <string name="polish_offer_checking">送信先を確認しています。</string>
     <string name="polish_offer_server">ペアリングしたサーバーを使います。</string>
     <string name="polish_offer_connection">文章作成の接続を使います：%1$s</string>
-    <string name="polish_offer_run">%1$s で整形</string>
+    <string name="polish_offer_run">整形して、%1$s で記述</string>
     <string name="rerun_model_size">約 %1$d MB</string>
     <string name="rerun_intro">保存した録音をもう一度処理します。現在のテキストは「バージョン」に残ります。</string>
     <string name="rerun_fillers_row">フィラーの除去のみ · このスマートフォン上</string>
@@ -2551,10 +2551,10 @@
     <string name="pair_setup_no_language">検索に一致する言語はありません。</string>
     <string name="l10n_su_g_skip_for_now">今はスキップ</string>
     <string name="polish_tab_original">元のテキスト</string>
-    <string name="polish_tab_description">%1$sで整形済み</string>
+    <string name="polish_tab_description">整形済み、%1$sで記述</string>
     <string name="polish_tab_route_line">言語タブ: %1$s</string>
-    <string name="polish_result_line">%1$sで整形済み。</string>
-    <string name="polish_result_line_by">%1$sで整形済み、%2$sによる。</string>
+    <string name="polish_result_line">整形済み、%1$sで記述。</string>
+    <string name="polish_result_line_by">整形済み、%1$sで記述、%2$sによる。</string>
     <string name="tdy_cloud_off_notice">整形していません · ここではクラウドでの整形がオフです · 元の文章はそのまま残ります</string>
     <string name="tdy_polish_paused_notice">「このスマートフォンのみ」がオンの間は整形を一時停止しています</string>
     <string name="studio_orb_needs_mic">マイクが必要です</string>
