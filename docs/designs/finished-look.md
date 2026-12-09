@@ -3,7 +3,7 @@
 *   **Author:** Sudhan30
 *   **Status:** Shipped in the next release after 0.31.1 (approved by the owner 2026-11-24; all eleven PRs merged, defaults flipped in PR 11)
 *   **Date:** 2026-11-24
-*   **Brief:** `~/Desktop/concepts_brief-modernization.md` (owner decisions D1 to D10 recorded there)
+*   **Brief:** a brief kept outside the repo (owner decisions D1 to D10 recorded there)
 *   **Source review:** `docs/PRODUCT-UX-GAPS-0.31.0.md`, Tier 3 items M1 to M5 (called T3.M1 to T3.M5 here, because "M1 to M7" already names the speaker label milestones)
 
 --------------------------------------------------------------------------------
@@ -295,7 +295,7 @@ All Tier 0 to 2 items this design overlapped have landed and are prerequisites, 
 
 *   `docs/PRODUCT-UX-GAPS-0.31.0.md` (Tier 3), `docs/UI-THEME.md`, `AGENTS.md`
 *   `docs/designs/navigation-redesign.md`, `settings-and-routing.md`, `record-bar-and-motion.md`, `notes-list.md`
-*   `~/Desktop/concepts_brief-modernization.md` (seven lens brainstorm and owner decisions)
+*   a brief kept outside the repo (seven lens brainstorm and owner decisions)
 
 ### Future Improvements
 
