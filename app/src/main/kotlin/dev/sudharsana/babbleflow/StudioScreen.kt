@@ -70,6 +70,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -90,11 +91,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.sudharsana.babbleflow.ui.components.DocumentField
-import dev.sudharsana.babbleflow.ui.components.LearnMore
+import dev.sudharsana.babbleflow.ui.components.LearnMoreSettings
 import dev.sudharsana.babbleflow.ui.components.ListRow
 import dev.sudharsana.babbleflow.ui.components.NoteSwitchRow
 import dev.sudharsana.babbleflow.ui.components.NotesPage
@@ -231,13 +233,14 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
         if (state.phase != StudioPhase.READY) {
             // With the pair on, the badge follows the language the toggle shows, so it is read again on a flip.
             val shown = LanguageToggleRules.shown(state)
-            val preview by produceState<SpeechPreview?>(null, state.sessionId, shown) { value = withContext(Dispatchers.IO) { SpeechPreview.read(c, shown) } }
+            // Null until the first read lands, so the badge row can hold its place from the first frame; the read itself stays off the main thread.
+            val read by produceState<PreviewRead?>(null, state.sessionId, shown) { value = PreviewRead(withContext(Dispatchers.IO) { SpeechPreview.recorderRead(c, shown) }) }
             val toggle = LanguageToggleRules.toggle(state, keyguardLocked = false)
             val missing by produceState(emptySet<String>(), state.pair, state.sessionId, state.phase) {
                 value = state.pair?.let { withContext(Dispatchers.IO) { LanguageToggleRules.missing(c, it) } } ?: emptySet()
             }
             RecorderControl(
-                state, microphone, preview = preview,
+                state, microphone, preview = read?.preview, previewPending = read == null,
                 toggle = toggle, missingLanguages = missing,
                 onFlip = { controller.setLanguage(it) },
                 onMarker = { navigate(Routes.models(it)) },
@@ -302,20 +305,20 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
 
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
             if (prefs.getBoolean("save_history", true)) {
-                LearnMore(
-                    stringResource(R.string.l10n_st_encrypted_on_phone),
-                    stringResource(R.string.studio_private_temporary),
-                )
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                    Text(stringResource(R.string.l10n_st_encrypted_on_phone), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LearnMoreSettings(stringResource(R.string.studio_private_temporary))
+                }
             } else {
-                LearnMore(
-                    stringResource(R.string.l10n_st_history_paused),
-                    stringResource(R.string.l10n_st_history_paused_body),
-                )
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                    Text(stringResource(R.string.l10n_st_history_paused), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LearnMoreSettings(stringResource(R.string.l10n_st_history_paused_body))
+                }
             }
-            LearnMore(
-                stringResource(R.string.l10n_st_recording_continues),
-                stringResource(R.string.l10n_st_recording_continues_body),
-            )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                Text(stringResource(R.string.l10n_st_recording_continues), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LearnMoreSettings(stringResource(R.string.l10n_st_recording_continues_body))
+            }
         }
     }
 
@@ -368,6 +371,8 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     onRetry: () -> Unit,
     /** Where this take goes, or null while unknown. Read only. */
     preview: SpeechPreview? = null,
+    /** True while the read behind [preview] is still running: the badge row keeps its height (drawn invisible) so the controls below do not move when it lands. */
+    previewPending: Boolean = false,
     /** The language toggle, or null while the language pair is not active. */
     toggle: ToggleUi? = null,
     missingLanguages: Set<String> = emptySet(),
@@ -391,7 +396,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 if (toggle.flipNotice) FlipNotice(toggle.shown)
             }
         }
-        if (preview != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { RouteBadge(preview) }
+        if (preview != null || previewPending) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { RouteBadge(preview) }
         Waveform(readLevel, active = state.phase == StudioPhase.RECORDING || state.phase == StudioPhase.PROCESSING, Modifier.fillMaxWidth().height(if (compact) 40.dp else 64.dp))
         Text(
             recordingTime(state.durationMs), style = MaterialTheme.typography.displaySmall.tabular(),
@@ -496,17 +501,25 @@ internal fun showsGenericMessage(state: StudioState): Boolean =
     PreviewRoute.CLOUD -> R.string.l10n_st_route_cloud
 }
 
-/** Where this take goes: on this phone, on your own server or in the cloud. Icon and words, so it never relies on colour. */
-@Composable private fun RouteBadge(preview: SpeechPreview) {
-    val text = stringResource(routeBadgeText(preview.route))
+/** The result of the badge read: [preview] is null when no step can run, which draws no badge. A null [PreviewRead] means the read has not landed yet. */
+internal data class PreviewRead(val preview: SpeechPreview?)
+
+/**
+ * Where this take goes: on this phone, on your own server or in the cloud. Icon and words, so it never relies on colour.
+ * A null [preview] is the stand in held while the read runs: the same row, invisible, with no tag and nothing for the screen reader.
+ */
+@Composable private fun RouteBadge(preview: SpeechPreview?) {
+    val text = stringResource(routeBadgeText(preview?.route ?: PreviewRoute.PHONE))
     val goesTo = stringResource(R.string.l10n_st_route_goes_to, text)
+    val identity = if (preview != null) Modifier.testTag("route-badge") else Modifier.alpha(0f)
+    val semantics = if (preview != null) Modifier.semantics(mergeDescendants = true) { contentDescription = goesTo } else Modifier.clearAndSetSemantics {}
     Row(
-        Modifier.testTag("route-badge").clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primaryContainer)
-            .padding(horizontal = 12.dp, vertical = 6.dp).semantics(mergeDescendants = true) { contentDescription = goesTo },
+        identity.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 12.dp, vertical = 6.dp).then(semantics),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
-            when (preview.route) { PreviewRoute.PHONE -> Icons.Rounded.PhoneAndroid; PreviewRoute.CLOUD -> Icons.Rounded.Cloud; else -> Icons.Rounded.Dns }, null, Modifier.size(16.dp),
+            when (preview?.route) { PreviewRoute.PHONE, null -> Icons.Rounded.PhoneAndroid; PreviewRoute.CLOUD -> Icons.Rounded.Cloud; else -> Icons.Rounded.Dns }, null, Modifier.size(16.dp),
             tint = MaterialTheme.colorScheme.onPrimaryContainer,
         )
         Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)

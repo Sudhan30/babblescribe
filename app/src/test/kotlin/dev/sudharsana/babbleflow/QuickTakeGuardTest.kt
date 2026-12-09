@@ -43,7 +43,7 @@ class QuickTakeGuardTest {
         val route = StudioRoute(false, profile.model, profile.name, profile.speechConfig())
         studio = StudioViewModel(c, history, { Mic() }, StudioSpeechProcessor { _, _ -> StudioText("Hello world.", language = "en") }, { route }, { true })
         compose.setContent { BabbleFlowApp(compose.activity, startScreen = "studio", repository = history, studioController = studio) }
-        compose.onNodeWithContentDescription("Start recording").performScrollTo().performClick()
+        compose.startRecordingOnScreen(c, studio)
         compose.onNodeWithContentDescription("Stop and transcribe").performScrollTo().performClick()
         compose.waitUntilIdling { studio.state.value.phase == StudioPhase.READY && studio.state.value.entryId != null }
         compose.waitUntilIdling { compose.onAllNodesWithTag("result-text").fetchSemanticsNodes().isNotEmpty() }

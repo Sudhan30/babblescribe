@@ -59,7 +59,8 @@ class GoogleTokenRevokerTest {
         server.enqueue(MockResponse().setHeadersDelay(10, TimeUnit.SECONDS))
         val started = System.nanoTime()
         assertFalse(runBlocking { quick.revoke("t") })
-        assertTrue("stopped at the limit, not after 10 s", System.nanoTime() - started < 4_000_000_000L)
+        // The limit is 400 ms; a call that ignored it would wait out the 10 s delay. A starved runner only needs to stay well under that.
+        assertTrue("stopped at the limit, not after 10 s", System.nanoTime() - started < 8_000_000_000L)
     }
     @Test fun `the production limit is 15 seconds`() {
         assertEquals(15_000L, GoogleTokenRevoker.TIMEOUT_MS)

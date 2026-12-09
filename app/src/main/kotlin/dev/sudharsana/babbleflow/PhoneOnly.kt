@@ -90,6 +90,8 @@ object PhoneOnly {
         if (on) {
             // Calls already running must not finish: cancel them, and the queued sync work (it runs again after the switch goes off).
             dispatcher.cancelAll()
+            // Idle pooled connections to cloud hosts cannot carry a request now (the gate refuses first), but close them anyway.
+            TextCall.evictIdleConnections()
             runCatching { androidx.work.WorkManager.getInstance(c.applicationContext).cancelUniqueWork(VoiceSyncWorker.WORK_NAME) }
         } else runCatching { VoiceSyncWorker.schedule(c.applicationContext) }
     }

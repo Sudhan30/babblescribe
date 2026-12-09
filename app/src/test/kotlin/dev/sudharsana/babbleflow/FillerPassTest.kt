@@ -129,15 +129,15 @@ class FillerPassTest {
     }
     @Test fun manyFillersAfterALongSpaceRunStayLinear() {
         val text="x"+" ".repeat(60_000)+"um, ".repeat(60_000)+"end"
-        val started=System.nanoTime()
-        assertEquals("x end",clean(text)!!.replace(Regex(" +")," "))
-        assertTrue("took ${(System.nanoTime()-started)/1_000_000} ms",System.nanoTime()-started<5_000_000_000L)
+        val (cleaned,ms)=cpuMillisOf {clean(text)}
+        assertEquals("x end",cleaned!!.replace(Regex(" +")," "))
+        assertTrue("took $ms ms of CPU",ms<5_000)
     }
     @Test fun longSpaceRunsStayLinear() {
         val text=("word"+" ".repeat(200)+"um"+" ".repeat(200)).repeat(500)
-        val started=System.nanoTime()
-        assertNotNull(clean(text))
-        assertTrue("took ${(System.nanoTime()-started)/1_000_000} ms",System.nanoTime()-started<5_000_000_000L)
+        val (cleaned,ms)=cpuMillisOf {clean(text)}
+        assertNotNull(cleaned)
+        assertTrue("took $ms ms of CPU",ms<5_000)
     }
     @Test fun theInvariantHoldsOnAThousandRandomTokenStrings() {
         val vocabulary=listOf("um","Uh","hmm","ERM","er","Ah","ahh","UM","Umm","mm","mhm","uh-huh","I","the","meeting","is","at","ten","10","don't","naïve","அடே","x_y","a@um.com",

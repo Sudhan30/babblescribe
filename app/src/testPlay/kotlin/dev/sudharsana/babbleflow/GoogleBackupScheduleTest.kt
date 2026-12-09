@@ -143,9 +143,15 @@ class GoogleBackupScheduleTest {
     }
 
     @Test fun `the notices say what to do`() {
-        assertEquals("Connect your Google account again to keep backing up.", BackupAlert.message("AUTH"))
-        assertTrue(BackupAlert.message("QUOTA").contains("storage is full"))
-        assertTrue(BackupAlert.message("KEY_CHANGED").contains("reset on another phone"))
+        val app = RuntimeEnvironment.getApplication()
+        assertEquals("Connect your Google account again to keep backing up.", BackupAlert.message(app, "AUTH"))
+        assertTrue(BackupAlert.message(app, "QUOTA").contains("storage is full"))
+        assertTrue(BackupAlert.message(app, "KEY_CHANGED").contains("reset on another phone"))
+        assertEquals("Your Google backup was reset on another phone.", BackupAlert.message(app, "KEY_CHANGED"))
+        assertEquals(
+            "Far too many unexpected files sit where BabbleScribe keeps its backup key in Google Drive, so backing up stopped. Open Backup settings.",
+            BackupAlert.message(app, "KEY_FILES"),
+        )
     }
 
     // --- The engine applies the rule after an automatic run ---
@@ -272,12 +278,12 @@ class GoogleBackupScheduleTest {
         val cloud = GoogleCloudBackup(h.link, CoroutineScope(Dispatchers.Unconfined), h.engine, h.index, backupOffered = true, running = running, enqueueRun = { enqueued++ })
         cloud.refresh()
         running.value = true
-        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(5_000) { while (!cloud.backup.value.running) kotlinx.coroutines.delay(10) } }
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(WAIT_MILLIS) { while (!cloud.backup.value.running) kotlinx.coroutines.delay(10) } }
         cloud.backUpNow()
         assertEquals("no duplicate is queued behind the automatic run", 0, enqueued)
         h.run("OK")
         running.value = false
-        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(5_000) { while (cloud.backup.value.running || cloud.backup.value.lastResult != "OK") kotlinx.coroutines.delay(10) } }
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(WAIT_MILLIS) { while (cloud.backup.value.running || cloud.backup.value.lastResult != "OK") kotlinx.coroutines.delay(10) } }
         assertEquals(h.now, cloud.backup.value.lastRunAt)
         cloud.backUpNow(); assertEquals(1, enqueued)
     }

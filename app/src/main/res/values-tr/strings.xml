@@ -2,17 +2,9 @@
 <resources>
     <string name="app_name">BabbleScribe</string>
     <string name="accessibility_description">BabbleScribe için yüzen mikrofon. Klavyeniz açıkken diğer uygulamaların üzerinde bir mikrofon gösterir ve dikte ettiğiniz sözcükleri bulunduğunuz alana yazar. Bir erişilebilirlik aracı değildir. Uygulamaların parola olarak işaretlediği alanları atlar.</string>
-    <string name="language">Dil</string>
-    <string name="english">İngilizce</string>
-    <string name="french">Fransızca</string>
     <string name="cancel">İptal</string>
 
-    <string name="checking">Denetleniyor…</string>
 
-    <string name="about">Hakkında</string>
-    <string name="version">Sürüm</string>
-    <string name="granted">İzin verildi</string>
-    <string name="enabled">Etkin</string>
     <string name="save">Kaydet</string>
     <string name="connection_key_cleared_note">Adresi değiştirdiniz, bu yüzden kayıtlı anahtar silindi. Yeni adresin anahtarını girin.</string>
     <string name="server_save_and_use">Kaydet ve GPU sunucumu kullan</string>
@@ -25,14 +17,8 @@
     <string name="insights_goal_that_week">O hafta %1$s</string>
     <string name="insights_goal_reached_that_week">O hafta haftalık hedefinize ulaştınız.</string>
     <string name="insights_goal_short_that_week">O hafta hedefinize %1$s kala bitti.</string>
-    <string name="transcription_languages">Tercih edilen diller</string>
     <string name="delete">Sil</string>
-    <string name="later">Daha sonra</string>
 
-    <string name="setup">Kurulum</string>
-    <string name="engine">Motor</string>
-    <string name="groq_api_key">Groq API anahtarı</string>
-    <string name="github">GitHub</string>
     <string name="model_quality_best_value">★★★ En iyi değer</string>
     <string name="model_quality_stars">★★★</string>
     <string name="model_quality_best">★★★★ En iyi kalite</string>
@@ -274,7 +260,6 @@
     <string name="vk_busy_overlay">Yüzen mikrofon kaydediyor</string>
     <string name="vk_busy_studio">BabbleScribe\'da kaydediliyor</string>
     <string name="vk_busy_processing">Başka bir dikte tamamlanıyor…</string>
-    <string name="vk_stop">Durdur</string>
     <string name="vk_cd_start">Dikteyi başlat</string>
     <string name="vk_cd_stop">Dikteyi durdur</string>
     <string name="vk_cd_discard">Kaydı at</string>
@@ -426,12 +411,6 @@
     <string name="rerun_choose_hint">Bu çalıştırma için indirilen veya bir konuşma API’sinin sunduğu modeli seçin.</string>
     <string name="rerun_current_hint">Bu çalıştırma için kayıtlı konuşma ayarlarınız kullanılır.</string>
     <string name="rerun_model_title">Konuşma modeli</string>
-    <string name="google_backup_owner_validation">Sahip doğrulama derlemesi. Yedeklemeyi açmadan önce parola işlem hızını kontrol edin, ardından telefonda oturum açmayı, yedeklemeyi ve geri yüklemeyi test edin. Normal sürümlerde etkin değildir.</string>
-    <string name="google_backup_check_speed">Yedekleme parolası hızını kontrol et</string>
-    <string name="google_backup_check_running">Parola hızı kontrol ediliyor…</string>
-    <string name="google_backup_check_passed">Parola kontrolü başarılı: %1$d ms.</string>
-    <string name="google_backup_check_slow">Kontrol %1$d ms sürdü, 3 saniyeyi aştı. Yedeklemeyi kapalı tutun.</string>
-    <string name="google_backup_check_failed">Parola hızı kontrol edilemedi. Diğer uygulamaları kapatıp yeniden deneyin.</string>
 
     <!-- On phone polishing (design onphone-polishing, PR 6) -->
     <string name="phone_this_phone">Bu telefon</string>
@@ -623,7 +602,6 @@
     <string name="meeting_charging_text">Toplantınız konuşmacı etiketleri için hazır.</string>
     <string name="meeting_view_status_recorded">Bu telefona kaydedildi · %1$d dk</string>
     <string name="meeting_view_status_failed">Konuşmacılar bulunamadı</string>
-    <string name="meeting_view_status_interrupted">Kayıt erken durdu</string>
     <string name="meeting_view_title">Toplantı</string>
     <string name="meeting_view_provider_unknown">Konuşma hizmeti</string>
     <string name="meeting_view_gone">Bu toplantı artık bu telefonda değil.</string>
@@ -643,7 +621,6 @@
     <string name="meeting_view_plain">Konuşmacısız döküm</string>
     <string name="meeting_view_charged">%1$s bu toplantı için zaten ücret almış olabilir.</string>
     <string name="meeting_view_charged_cost">%1$s bu toplantı için zaten ücret almış olabilir (yaklaşık %2$s).</string>
-    <string name="meeting_view_working">Kimin konuştuğu bulunuyor</string>
     <string name="history_no_match">Aramanızla eşleşen not yok.</string>
     <string name="notes_search_clear">Aramayı temizle</string>
 
@@ -687,7 +664,6 @@
     <string name="diagnostics_saving">Kaydediliyor…</string>
     <string name="problem_network">Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="problem_unlock">Kilit açılamadı. Kurtarma anahtarını kontrol edin.</string>
-    <string name="notes_this_week_title">Bu hafta</string>
     <string name="home_week_title">Bu hafta</string>
     <string name="home_week_goal">Hedef %1$s</string>
     <string name="home_week_open">Haftalık ilerlemeni İçgörüler\'de aç</string>
@@ -845,7 +821,6 @@
     <string name="secret_show">Göster</string>
     <string name="secret_hide">Gizle</string>
     <string name="learn_more">Daha fazla bilgi</string>
-    <string name="learn_show_less">Daha az göster</string>
     <string name="state_expanded">Genişletildi</string>
     <string name="state_collapsed">Daraltıldı</string>
     <string name="step_state_done">Bitti</string>
@@ -1536,7 +1511,6 @@
     <string name="notes_filter_show_all">Tüm notları göster</string>
     <string name="history_error_safe">%1$s Kayıtlı dosyalarınız güvende. Telefonun depolama alanını kontrol edin ve BabbleScribe\'ı yeniden açın.</string>
     <string name="history_empty_body">Bir düşünce kaydedin veya yüzen mikrofonu kullanın. Notlarınız burada görünür.</string>
-    <string name="history_empty_action">Bir şey kaydet</string>
     <string name="versions_done">Bitti</string>
     <string name="versions_in_use">kullanımda</string>
     <string name="versions_no_recognition">Tanınan metin saklanmadı.</string>
@@ -1589,7 +1563,7 @@
     <string name="tdy_long_custom">Uzun not · stiliniz her bölüme ayrı ayrı uygulandı</string>
     <string name="tdy_partial_polished">%2$d bölümden %1$d tanesi düzenlendi · %3$d tanesi söylendiği gibi bırakıldı</string>
     <string name="tdy_partial_polished_split">%2$d bölümden %1$d tanesi düzenlendi · %3$d tanesi söylendiği gibi bırakıldı · stiliniz her bölüme ayrı ayrı uygulandı</string>
-    <string name="preset_note_openrouter">Bir OpenRouter anahtarı kullanın. Her adım kendi modelini seçer; model listesi göreve göre süzülür. Fiyatlar çok farklıdır; konuşma için en ucuzu Whisper Large V3 Turbo\'dur.</string>
+    <string name="preset_note_openrouter">Bir OpenRouter anahtarı kullanın. Her adım kendi modelini seçer; model listesi göreve göre süzülür. Fiyatlar çok farklıdır.</string>
     <string name="preset_note_groq">Çok hızlı konuşma ve metin. Bir Groq API anahtarı kullanın.</string>
     <string name="preset_note_openai">Bir OpenAI API anahtarı kullanın. whisper-1 ve gpt-4o yazıya dökme modelleri, OpenAI 2027-02-26 tarihinde kapatana kadar çalışmaya devam eder; kullanmayı sürdürmek için bunlardan birini Model kimliği alanına yazın.</string>
     <string name="preset_note_elevenlabs">Konuşmadan metne erişimi olan bir ElevenLabs API anahtarı kullanın. Ücretsiz plan ayda yaklaşık 30 dakika içerir. ElevenLabs bunlar için %%20 daha fazla ücret aldığından sözlük sözcükleri gönderilmez.</string>
@@ -1674,7 +1648,6 @@
     <string name="l10n_bk_note_frozen">Son yedeğinizdeki Ayarlar %1$s tarihli: %2$s. Notlar güncel.</string>
     <string name="l10n_bk_recordings">Kayıtlar</string>
     <string name="l10n_bk_recordings_count">Kayıtlar (%1$d · %2$s)</string>
-    <string name="l10n_bk_debug_only">Yalnızca hata ayıklama sürümü: geri yükleme hazır olana kadar yedekleme yayın sürümlerinde yer almaz.</string>
     <string name="l10n_bk_what_to_back_up">Nelerin yedekleneceği</string>
     <string name="l10n_bk_notes">Notlar</string>
     <string name="l10n_bk_settings">Ayarlar</string>
@@ -2016,14 +1989,67 @@
     <string name="l10n_st_sj_refresh">Oluşturulan konuşmayı yenile</string>
     <string name="l10n_st_sj_empty">Bir metin dökümünden oluşturduğunuz konuşma burada görünür.</string>
     <string name="l10n_st_sj_synthetic">Sentetik · %1$s · %2$s</string>
+    <string name="l10n_st_sj_status_pending">beklemede</string>
+    <string name="l10n_st_sj_status_queued">sırada</string>
+    <string name="l10n_st_sj_status_running">çalışıyor</string>
+    <string name="l10n_st_sj_status_complete">tamamlandı</string>
+    <string name="l10n_st_sj_status_failed">başarısız</string>
+    <string name="l10n_st_sj_status_interrupted">kesintiye uğradı</string>
+    <string name="l10n_st_sj_status_cancelled">iptal edildi</string>
+    <string name="l10n_st_sj_status_unknown">bilinmiyor</string>
     <string name="l10n_st_sj_save">Sesi kaydet</string>
     <string name="l10n_st_sj_share">Sesi paylaş</string>
     <string name="l10n_st_sj_cancel">İptal</string>
     <string name="l10n_st_sj_delete">Sesi sil</string>
+    <string name="l10n_st_sj_queuing">Konuşma sıraya alınıyor…</string>
+    <string name="l10n_st_sj_generate">Konuşma oluştur</string>
+    <string name="l10n_st_sj_share_chooser">Oluşturulan konuşmayı paylaş</string>
+    <string name="l10n_st_sj_check">Denetle veya indir</string>
+    <string name="l10n_st_sj_again">Yeniden indir</string>
+    <string name="l10n_st_sj_pair_original">Bu işin özgün sunucusuyla eşleştirin</string>
     <string name="l10n_st_bd_open_note">Notu aç</string>
     <string name="l10n_st_bd_close">Kapat</string>
     <string name="l10n_st_bd_summary">Özet</string>
     <string name="l10n_st_bd_row">%1$s: %2$s</string>
+    <string name="l10n_st_bd_calls_cost">Çağrılar ve maliyet</string>
+    <string name="l10n_st_bd_length">Kayıt süresi</string>
+    <string name="l10n_st_bd_total_time">Toplam süre</string>
+    <string name="l10n_st_bd_total_cost">Toplam maliyet</string>
+    <string name="l10n_st_bd_stop_text">Durdur\'dan metne</string>
+    <string name="l10n_st_bd_stop_polished">Durdur\'dan düzenlenmiş metne</string>
+    <string name="l10n_st_bd_not_known">Bilinmiyor</string>
+    <string name="l10n_st_bd_no_link">Bu dikte, çağrıları kendisine bağlanmadan önce kaydedildi; bu yüzden maliyet bilinmiyor. Yukarıdaki adımlar, dikteyle birlikte saklanan izden geliyor.</string>
+    <string name="l10n_st_bd_no_rows">Bu dikte için saklanan bir çağrı kaydı yok. Çağrı ayrıntıları 90 gün saklanır ve Geçmişi temizle bunları siler.</string>
+    <string name="l10n_st_bd_time_both">%1$s (konuşma %2$s, metni düzenleme %3$s)</string>
+    <string name="l10n_st_bd_time_speech">%1$s (konuşma %2$s)</string>
+    <string name="l10n_st_bd_time_polishing">%1$s (metni düzenleme %2$s)</string>
+    <string name="l10n_st_bd_cost_both">Bildirilen %1$s artı tahmini yaklaşık %2$s</string>
+    <string name="l10n_st_bd_cost_reported">%1$s, hizmet tarafından bildirildi</string>
+    <string name="l10n_st_bd_cost_estimated">Yaklaşık %1$s, tahmini</string>
+    <string name="l10n_st_bd_cost_and_credits">%1$s, %2$s</string>
+    <string name="l10n_st_bd_pair">%1$s, %2$s</string>
+    <string name="l10n_st_bd_model">Model: %1$s</string>
+    <string name="l10n_st_bd_audio">Ses süresi: %1$s</string>
+    <string name="l10n_st_bd_time_taken">Geçen süre: %1$s</string>
+    <string name="l10n_st_bd_time_not_recorded">Geçen süre: kaydedilmedi</string>
+    <string name="l10n_st_bd_result">Sonuç: %1$s</string>
+    <string name="l10n_st_bd_done">Bitti</string>
+    <string name="l10n_st_bd_waited">Bekledi, sunucunuz meşguldü</string>
+    <string name="l10n_st_bd_trouble_took_over">%1$s: %2$s, %3$s devraldı</string>
+    <string name="l10n_st_bd_trouble_alone">%1$s: %2$s, devralabilecek başka adım yoktu</string>
+    <string name="l10n_st_bd_skip_setup_phone">hazır model yok, Modeller bölümünü kontrol edin</string>
+    <string name="l10n_st_bd_fail_no_language_model">Bu dil için konuşma modeli yok</string>
+    <string name="l10n_st_bd_polish_skip_run">sorundan sonra bu çalıştırmanın geri kalanında dışarıda bırakıldı</string>
+    <string name="l10n_st_bd_polish_skip_cooling">meşgul olduktan sonra bekletiliyor</string>
+    <string name="l10n_st_bd_tokens">Jeton: %1$d giriş, %2$d çıkış</string>
+    <string name="l10n_st_bd_status_rejected">Reddedildi</string>
+    <string name="l10n_st_bd_cost_own">Maliyet: kendi donanımınızda çalışır</string>
+    <string name="l10n_st_bd_cost_maybe">Maliyet: ücret alınmış olabilir</string>
+    <string name="l10n_st_bd_cost_maybe_about">Maliyet: ücret alınmış olabilir, yaklaşık %1$s</string>
+    <string name="l10n_st_bd_cost_line_reported">Maliyet: %1$s, hizmet tarafından bildirildi</string>
+    <string name="l10n_st_bd_cost_line_estimated">Maliyet: yaklaşık %1$s, tahmini</string>
+    <string name="l10n_st_bd_cost_line_unknown">Maliyet: bilinmiyor</string>
+    <string name="l10n_st_bd_credits">Kredi: yaklaşık %1$d</string>
     <string name="l10n_st_rec_meeting_stopped">Toplantı kaydı durdu. Şimdiye kadarki ses saklandı.</string>
     <string name="l10n_st_rec_transcription_stopped">Metne dökme durdu. Devam etmek için Metne dök\'e dokunun.</string>
     <string name="l10n_st_lr_update">Temaları bulmak için sunucunuzun güncellenmesi gerekiyor</string>
@@ -2129,6 +2155,14 @@
     <string name="l10n_set_polish_details">Ayrıntılar</string>
     <string name="l10n_set_model_licences_empty">Bu telefonda düzeltme modeli yok. Birini indirdiğinde lisansı burada görünür.</string>
     <string name="l10n_set_licences_libraries">Kütüphaneler</string>
+    <string name="l10n_set_licences_doc_of">%1$s lisansı</string>
+    <string name="l10n_set_licences_font_of">%1$s yazı tipi lisansı</string>
+    <string name="l10n_set_licences_notices">Bildirimler ve atıflar</string>
+    <string name="l10n_set_licences_notices_sub">Kaynak projeler, yazı tipleri ve konuşma modelleri</string>
+    <string name="l10n_set_licences_with_speakers">%1$s, konuşmacı etiketleri</string>
+    <string name="l10n_set_licences_with_speech_model">%1$s, konuşma modeli</string>
+    <string name="l10n_set_licences_not_affiliated">BabbleScribe; ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic veya Google ile bağlantılı değildir.</string>
+    <string name="l10n_set_licences_unavailable">Lisans metni kullanılamıyor.</string>
     <string name="l10n_set_themes_cancel">İptal</string>
     <string name="l10n_set_themes_continue">Devam et</string>
     <string name="l10n_set_themes_retry_failed">Başarısız notları yeniden dene</string>
@@ -2306,6 +2340,10 @@
     <string name="l10n_fin_c_bk_server_change">Google Drive değişikliği tamamlamadı. Hiçbir şey kaybolmadı; yeniden deneyin.</string>
     <string name="l10n_fin_c_bk_memory">Bu telefonda yeterli bellek yok. Diğer uygulamaları kapatıp yeniden deneyin.</string>
     <string name="l10n_fin_c_bk_reset_elsewhere">Google yedeğiniz başka bir telefonda sıfırlandı.</string>
+    <string name="l10n_fin_c_bk_notice_title">BabbleScribe yedeklemesi</string>
+    <string name="l10n_fin_c_bk_notice_channel">Yedekleme</string>
+    <string name="l10n_fin_c_bk_notice_quota">Google depolama alanınız dolu, bu yüzden BabbleScribe yedekleme yapamıyor.</string>
+    <string name="l10n_fin_c_bk_notice_key_files">Google Drive’da BabbleScribe’ın yedek anahtarını sakladığı yerde çok fazla beklenmedik dosya var, bu yüzden yedekleme durdu. Yedekleme ayarlarını açın.</string>
     <string name="l10n_fin_c_bk_save_change">Değişiklik bu telefona kaydedilemedi. Yeniden deneyin.</string>
     <string name="l10n_fin_c_bk_restore_not_offered">Geri yükleme bu sürümde henüz kullanılamıyor.</string>
     <string name="l10n_fin_c_bk_drive_answer">Google Drive beklenen şekilde yanıt vermedi. Daha sonra yeniden deneyin.</string>

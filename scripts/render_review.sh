@@ -16,6 +16,9 @@
 #   narrowLightLargeText             320 wide, font scale 2.0
 # The default is the first four. --family keeps only the screens of one family, the set the owner signs off.
 #
+# Every run draws again: the audit task is forced to run (--rerun), because Gradle does not see the capture variables as inputs and would call a
+# second run UP-TO-DATE. A config that gives no picture stops the script with a message instead of writing an empty page.
+#
 # Only the owner review set is committed: copy the pictures you want from artifacts/review/after into docs/screenshots/finished-look/<family>/.
 # These are Robolectric renders, not phone evidence (docs/UI-THEME.md). Needs the toolchain from AGENTS.md (JAVA_HOME, ANDROID_HOME).
 set -euo pipefail
@@ -24,6 +27,7 @@ BASE="origin/main"
 FAMILY=""
 CONFIGS="normalLight normalDark ownerFontScale landscapeLargeText"
 BEFORE=1
+COLLECT_ONLY=0; COLLECT_SRC=""; COLLECT_DEST=""   # hidden, for scripts/tests: --collect-only CHECKOUT DESTINATION copies the pictures a render left and stops
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -31,14 +35,11 @@ while [ $# -gt 0 ]; do
     --family) FAMILY="$2"; shift 2 ;;
     --configs) CONFIGS="$2"; shift 2 ;;
     --no-before) BEFORE=0; shift ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    --collect-only) COLLECT_ONLY=1; COLLECT_SRC="$2"; COLLECT_DEST="$3"; shift 3 ;;
+    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-
-ROOT="$(git rev-parse --show-toplevel)"
-OUT="$ROOT/artifacts/review"
-HARNESS="app/src/test/kotlin/dev/sudharsana/babbleflow/ScreenCapture.kt"
 
 # The screens that belong to each family: a shell pattern per screen file name, without the extension.
 case "$FAMILY" in
@@ -51,34 +52,62 @@ case "$FAMILY" in
   *) echo "unknown family: $FAMILY (settings, pickers, note, home, flows-firstrun-insights)" >&2; exit 2 ;;
 esac
 
+# Split the lists into arrays with read, which never expands a pattern. A plain unquoted $PATTERNS would let the shell match * and *-dialog
+# against the files of the current directory and turn them into file names, so no screen would match and no picture would be copied.
+read -r -a PATTERN_LIST <<< "$PATTERNS"
+read -r -a CONFIG_LIST <<< "$CONFIGS"
+if [ "${#CONFIG_LIST[@]}" = 0 ]; then echo "--configs is empty: name at least one test of WholeAppLayoutAuditTest, for example normalLight." >&2; exit 2; fi
+
 run_audit() { # $1 = checkout directory
   local dir="$1" filters=()
-  for config in $CONFIGS; do filters+=(--tests "dev.sudharsana.babbleflow.WholeAppLayoutAuditTest.$config"); done
+  for config in "${CONFIG_LIST[@]}"; do filters+=(--tests "dev.sudharsana.babbleflow.WholeAppLayoutAuditTest.$config"); done
   rm -rf "$dir/artifacts/ui-audit"
   # The audit fails on layout problems it does not know. A review render wants the pictures either way, so record mode keeps it from failing.
-  (cd "$dir" && BABBLE_UI_CAPTURE=1 BABBLE_AUDIT_RECORD=1 ./gradlew :app:testOssDebugUnitTest "${filters[@]}" --console=plain)
+  # --rerun forces this one test task to run: the capture variables are not Gradle inputs, so without it a second run is UP-TO-DATE and draws nothing.
+  (cd "$dir" && BABBLE_UI_CAPTURE=1 BABBLE_AUDIT_RECORD=1 ./gradlew :app:testOssDebugUnitTest --rerun "${filters[@]}" --console=plain)
 }
 
-collect() { # $1 = checkout directory, $2 = destination (before or after)
-  local src="$1/artifacts/ui-audit" dest="$OUT/$2"
+collect() { # $1 = checkout directory, $2 = destination directory
+  # The audit names each output folder after what it drew (light-412x892-1.0-populated), not after the test that drew it, so read every folder.
+  local src="$1/artifacts/ui-audit" dest="$2"
   rm -rf "$dest"; mkdir -p "$dest"
-  local cfg cfg_dir file name keep pattern
+  local cfg_dir cfg file name keep pattern copied folders=0
   for cfg_dir in "$src"/*/; do
     [ -d "$cfg_dir" ] || continue
     cfg="$(basename "$cfg_dir")"
     case "$cfg" in capture-test) continue ;; esac
+    copied=0
     mkdir -p "$dest/$cfg"
     for file in "$cfg_dir"*.png; do
       [ -f "$file" ] || continue
       name="$(basename "$file" .png)"; keep=0
-      for pattern in $PATTERNS; do
+      for pattern in "${PATTERN_LIST[@]}"; do
+        # The pattern is matched against the name on purpose, so it stays unquoted here. It is safe because the array holds it as a plain word.
         # shellcheck disable=SC2254
         case "$name" in $pattern) keep=1 ;; esac
       done
-      if [ "$keep" = 1 ]; then cp "$file" "$dest/$cfg/$name.png"; fi
+      if [ "$keep" = 1 ]; then cp "$file" "$dest/$cfg/$name.png"; copied=$((copied + 1)); fi
     done
+    if [ "$copied" = 0 ]; then
+      echo "The render of $cfg drew no picture${FAMILY:+ for the family $FAMILY} (looked in $cfg_dir for: ${PATTERNS})." >&2
+      echo "Check the family name, and that the audit really ran (Gradle must not say UP-TO-DATE or SKIPPED) with BABBLE_UI_CAPTURE set." >&2
+      exit 1
+    fi
+    folders=$((folders + 1))
   done
+  # Every config is one test and draws one folder, so fewer folders than configs means a test drew nothing.
+  if [ "$folders" -lt "${#CONFIG_LIST[@]}" ]; then
+    echo "Asked for ${#CONFIG_LIST[@]} config(s) (${CONFIGS}) but only $folders drew pictures under $src." >&2
+    echo "Check the config names against the tests of WholeAppLayoutAuditTest, and that the audit really ran (Gradle must not say UP-TO-DATE or SKIPPED) with BABBLE_UI_CAPTURE set." >&2
+    exit 1
+  fi
 }
+
+if [ "$COLLECT_ONLY" = 1 ]; then collect "$COLLECT_SRC" "$COLLECT_DEST"; exit 0; fi
+
+ROOT="$(git rev-parse --show-toplevel)"
+OUT="$ROOT/artifacts/review"
+HARNESS="app/src/test/kotlin/dev/sudharsana/babbleflow/ScreenCapture.kt"
 
 mkdir -p "$OUT"
 
@@ -93,12 +122,12 @@ if [ "$BEFORE" = 1 ]; then
   git -C "$ROOT" worktree add --detach "$TMP/base" "$BASE" >/dev/null
   echo "Rendering the base ($BASE, $(git -C "$TMP/base" rev-parse --short HEAD))"
   run_audit "$TMP/base"
-  collect "$TMP/base" before
+  collect "$TMP/base" "$OUT/before"
 fi
 
 echo "Rendering the current checkout ($(git -C "$ROOT" rev-parse --short HEAD))"
 run_audit "$ROOT"
-collect "$ROOT" after
+collect "$ROOT" "$OUT/after"
 
 python3 -I - "$OUT" "$BASE" "$FAMILY" "$BEFORE" <<'PY'
 import sys

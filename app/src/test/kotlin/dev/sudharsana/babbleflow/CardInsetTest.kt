@@ -42,6 +42,7 @@ import kotlin.math.abs
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CardInsetTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val cleanUsage = CleanUsageSinkRule()
 
     private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     private fun dp(value: androidx.compose.ui.unit.Dp) = value.value * compose.activity.resources.displayMetrics.density
@@ -155,6 +156,8 @@ class CardInsetTest {
     /** Position and size without the scroll viewport's clip, so a card scrolled half off screen measures whole. */
     private fun unclipped(n: androidx.compose.ui.semantics.SemanticsNode) = Rect(n.positionInRoot, androidx.compose.ui.geometry.Size(n.size.width.toFloat(), n.size.height.toFloat()))
 
+    private fun spansCard(control: Rect, card: Rect) = control.left <= card.left + 1f && control.right >= card.right - 1f
+
     private fun checkCardControls(label: String): Int {
         fun descendants(n: androidx.compose.ui.semantics.SemanticsNode): List<androidx.compose.ui.semantics.SemanticsNode> = n.children.flatMap { listOf(it) + descendants(it) }
         fun isControl(n: androidx.compose.ui.semantics.SemanticsNode): Boolean {
@@ -168,7 +171,8 @@ class CardInsetTest {
         var checked = 0
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(dev.sudharsana.babbleflow.ui.components.IsCardKey), useUnmergedTree = true).fetchSemanticsNodes().forEach { card ->
             val box = unclipped(card)
-            descendants(card).filter { isControl(it) && !unclipped(it).isEmpty }.forEach { control ->
+            // A list row is a button for a screen reader and spans the card edge to edge (it pads itself), so a control as wide as the card is a row, not a button.
+            descendants(card).filter { isControl(it) && !unclipped(it).isEmpty && !spansCard(unclipped(it), box) }.forEach { control ->
                 val b = unclipped(control)
                 val top = b.top - box.top; val bottom = box.bottom - b.bottom
                 checked++

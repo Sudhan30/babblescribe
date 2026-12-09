@@ -60,6 +60,7 @@ class PolishSampleHttpTest : PolishStylesFixture() {
     @Test fun `nothing is stored by a sample`() {
         MockWebServer().use { server ->
             server.dispatcher = Echo { "Buy milk." }; route(server)
+            awaitStartupStamp(c)
             val before = c.appPrefs().all.toMap()
             run(PolishStyle(PolishStyles.LIGHT))
             assertEquals(before, c.appPrefs().all.toMap())

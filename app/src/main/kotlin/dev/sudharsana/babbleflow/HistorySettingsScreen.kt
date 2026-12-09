@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.CheckboxRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.res.stringResource
@@ -9,9 +10,7 @@ import android.content.SharedPreferences
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,8 +20,6 @@ import androidx.compose.ui.res.pluralStringResource
 import dev.sudharsana.babbleflow.ui.components.ListRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -190,13 +187,10 @@ object HistoryExport {
             }
             if (offered != null) {
                 DialogText(stringResource(R.string.settings_more_history_google_body))
-                androidx.compose.foundation.layout.Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(alsoGoogle, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = { alsoGoogle = it }),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                ) {
-                    androidx.compose.material3.Checkbox(alsoGoogle, null)
-                    androidx.compose.material3.Text(stringResource(R.string.settings_more_history_google_check), Modifier.padding(start = Spacing.s12))
-                }
+                CheckboxRow(
+                    stringResource(R.string.settings_more_history_google_check), alsoGoogle, { alsoGoogle = it },
+                    textStyle = androidx.compose.material3.LocalTextStyle.current,
+                )
             }
         }
     }

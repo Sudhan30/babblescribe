@@ -27,4 +27,26 @@ class PresetNotesTest {
         CONNECTION_PRESETS.filter { it.note.isNotBlank() }.forEach { assertNotEquals(it.title, it.note, PresetNotes.text(c, it)) }
         assertTrue(PresetNotes.text(c, CONNECTION_PRESETS.first { it.title == "ElevenLabs" }).contains("20%"))
     }
+
+    @Test fun `the OpenRouter note names no model and makes no cheapest claim in English or the Kotlin note`() {
+        val preset = CONNECTION_PRESETS.first { it.title == "OpenRouter" }
+        listOf(preset.note, PresetNotes.text(c, preset)).forEach {
+            assertFalse(it, it.contains("Turbo"))
+            assertFalse(it, it.contains("cheapest"))
+        }
+    }
+
+    @Test fun `the OpenRouter note names no model in any of the nine languages`() {
+        val id = PresetNotes.resource("OpenRouter")!!
+        try {
+            listOf("", "+es", "+fr", "+it", "+ja", "+pt-rBR", "+ru", "+tr", "+zh-rCN").forEach { q ->
+                RuntimeEnvironment.setQualifiers(q)
+                val text = RuntimeEnvironment.getApplication().getString(id)
+                assertTrue("$q: $text", text.isNotBlank())
+                assertFalse("$q still names a model: $text", text.contains("Turbo"))
+            }
+        } finally {
+            RuntimeEnvironment.setQualifiers("")
+        }
+    }
 }
