@@ -1282,6 +1282,9 @@
     <string name="tdy_could_not_finish">完了できませんでした · 元のテキストはそのまま残ります</string>
     <string name="tdy_cloud_off_private">プライベートセッションがオンの間は、クラウドでの文章作成はオフです。プライベートな録音を終了または破棄するか、レコーダーでスイッチをオフにするか、自分のネットワーク上の文章作成の接続を選んでください。</string>
     <string name="tdy_cloud_off_phone_only">「このスマートフォンと自分のサーバーのみ」がオンの間は、クラウドでの文章作成はオフです。自分のネットワーク上の文章作成の接続を選んでください。</string>
+    <string name="tdy_title_nothing_chosen">タイトルを提案するには、接続で整形または文章作成の接続を選んでください</string>
+    <string name="tdy_title_cloud_off">「このスマートフォンと自分のサーバーのみ」がオンの間は、クラウドの接続はオフです</string>
+    <string name="tdy_title_paused">「このスマートフォンのみ」がオンの間は、タイトルは一時停止中です</string>
     <string name="tdy_goes_to_server">お使いのサーバー(%1$s)に送られます。</string>
     <string name="tdy_sends_own_network">このノートを %1$s に送ります。自分のネットワーク内にとどまります。</string>
     <string name="tdy_sends_terms">このノートを %1$s に送ります。先方の利用条件が適用されます。料金がかかる場合があります。</string>
@@ -2161,6 +2164,8 @@
     <string name="l10n_set_licences_with_speech_model">%1$s、音声モデル</string>
     <string name="l10n_set_licences_not_affiliated">BabbleScribe は ElevenLabs、OpenAI、OpenRouter、Groq、Anthropic、Google とは提携していません。</string>
     <string name="l10n_set_licences_unavailable">ライセンス全文を表示できません。</string>
+    <string name="l10n_set_licences_third_party_of">%1$s のサードパーティ通知</string>
+    <string name="l10n_set_licences_third_party_sub">ライブラリに含まれるオープンソースコード</string>
     <string name="l10n_set_themes_cancel">キャンセル</string>
     <string name="l10n_set_themes_continue">続ける</string>
     <string name="l10n_set_themes_retry_failed">失敗したノートを再試行</string>

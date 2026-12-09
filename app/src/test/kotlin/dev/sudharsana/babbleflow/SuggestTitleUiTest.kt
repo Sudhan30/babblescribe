@@ -109,6 +109,20 @@ class SuggestTitleUiTest {
         compose.onNodeWithTag("title-note").assertTextEquals(TitleButtonRoute.NOTHING_CHOSEN)
         assertTrue(sent.isEmpty())
     }
+    @Test @Config(sdk=[35],qualifiers="fr-w412dp-h892dp-xhdpi") fun `the reason under the button reads in the phone's language`() {
+        show();reasoned()
+        compose.onNodeWithTag("title-note").assertTextEquals(app.getString(R.string.tdy_title_nothing_chosen))
+        assertNotEquals(TitleButtonRoute.NOTHING_CHOSEN,app.getString(R.string.tdy_title_nothing_chosen))
+        compose.onNodeWithTag("title-note").assertTextContains("Connexions",substring=true)
+    }
+    @Test @Config(sdk=[35],qualifiers="fr-w412dp-h892dp-xhdpi") fun `the paused reason reads in the phone's language`() {
+        app.appPrefs().edit().putBoolean(PhoneOnly.KEY,true).commit()
+        try {
+            show();reasoned()
+            compose.onNodeWithTag("title-note").assertTextEquals(app.getString(R.string.tdy_title_paused))
+            assertNotEquals(TitleButtonRoute.PHONE_ONLY,app.getString(R.string.tdy_title_paused))
+        } finally {app.appPrefs().edit().putBoolean(PhoneOnly.KEY,false).commit()}
+    }
     @Test fun `Phone and my server only turns a hosted step off for the button`() {
         val hosted=ProviderProfile("or","OpenRouter","text","chat","https://openrouter.ai/api/v1","m",allowNoKey=true)
         app.saveConnection(hosted,"");PolishFlows.choose(app,true,"or","m")

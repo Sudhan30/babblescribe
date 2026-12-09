@@ -1282,6 +1282,9 @@
     <string name="tdy_could_not_finish">Не удалось завершить · оригинал сохранён</string>
     <string name="tdy_cloud_off_private">Пока включён приватный сеанс, написание текста в облаке отключено. Завершите или отмените приватную запись, либо выключите переключатель в рекордере, либо выберите подключение в вашей собственной сети.</string>
     <string name="tdy_cloud_off_phone_only">Пока включено «Только телефон и мой сервер», написание текста в облаке отключено. Выберите подключение в вашей собственной сети.</string>
+    <string name="tdy_title_nothing_chosen">Чтобы предлагать заголовки, выберите подключение для улучшения текста или для написания в разделе «Подключения»</string>
+    <string name="tdy_title_cloud_off">Пока включено «Только телефон и мой сервер», облачные подключения отключены</string>
+    <string name="tdy_title_paused">Пока включено «Только на этом телефоне», заголовки приостановлены</string>
     <string name="tdy_goes_to_server">Отправляется на ваш сервер (%1$s).</string>
     <string name="tdy_sends_own_network">Отправляет эту заметку в %1$s. Она остаётся в вашей собственной сети.</string>
     <string name="tdy_sends_terms">Отправляет эту заметку в %1$s. Действуют их условия. Может взиматься плата.</string>
@@ -2161,6 +2164,8 @@
     <string name="l10n_set_licences_with_speech_model">%1$s, речевая модель</string>
     <string name="l10n_set_licences_not_affiliated">BabbleScribe не связан с ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic и Google.</string>
     <string name="l10n_set_licences_unavailable">Текст лицензии недоступен.</string>
+    <string name="l10n_set_licences_third_party_of">Уведомления о стороннем коде в %1$s</string>
+    <string name="l10n_set_licences_third_party_sub">Открытый код внутри библиотеки</string>
     <string name="l10n_set_themes_cancel">Отмена</string>
     <string name="l10n_set_themes_continue">Продолжить</string>
     <string name="l10n_set_themes_retry_failed">Повторить неудавшиеся заметки</string>
