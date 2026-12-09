@@ -2020,7 +2020,7 @@
     <string name="l10n_st_bd_stop_polished">从“停止”到润色文本</string>
     <string name="l10n_st_bd_not_known">未知</string>
     <string name="l10n_st_bd_no_link">这条听写保存时还没有关联调用，所以费用未知。上方的步骤来自它保存的轨迹。</string>
-    <string name="l10n_st_bd_no_rows">这条听写没有保存调用记录。调用详情保留 90 天，清除历史记录会将其删除。</string>
+    <string name="l10n_st_bd_no_rows">这条听写没有保存调用记录。调用详情保留 90 天，“%1$s”或“%2$s”会将其删除。</string>
     <string name="l10n_st_bd_time_both">%1$s（语音 %2$s，润色 %3$s）</string>
     <string name="l10n_st_bd_time_speech">%1$s（语音 %2$s）</string>
     <string name="l10n_st_bd_time_polishing">%1$s（润色 %2$s）</string>

@@ -2020,7 +2020,7 @@
     <string name="l10n_st_bd_stop_polished">Durdur\'dan düzenlenmiş metne</string>
     <string name="l10n_st_bd_not_known">Bilinmiyor</string>
     <string name="l10n_st_bd_no_link">Bu dikte, çağrıları kendisine bağlanmadan önce kaydedildi; bu yüzden maliyet bilinmiyor. Yukarıdaki adımlar, dikteyle birlikte saklanan izden geliyor.</string>
-    <string name="l10n_st_bd_no_rows">Bu dikte için saklanan bir çağrı kaydı yok. Çağrı ayrıntıları 90 gün saklanır ve Geçmişi temizle bunları siler.</string>
+    <string name="l10n_st_bd_no_rows">Bu dikte için saklanan bir çağrı kaydı yok. Çağrı ayrıntıları 90 gün saklanır ve «%1$s» veya «%2$s» bunları siler.</string>
     <string name="l10n_st_bd_time_both">%1$s (konuşma %2$s, metni düzenleme %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (konuşma %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (metni düzenleme %2$s)</string>

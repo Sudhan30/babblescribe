@@ -2020,7 +2020,7 @@
     <string name="l10n_st_bd_stop_polished">Da Interrompi al testo rifinito</string>
     <string name="l10n_st_bd_not_known">Non noto</string>
     <string name="l10n_st_bd_no_link">Questo dettato è stato salvato prima che le sue chiamate gli fossero collegate, quindi il costo non è noto. I passaggi qui sopra vengono dalla sua traccia salvata.</string>
-    <string name="l10n_st_bd_no_rows">Per questo dettato non è salvato alcun registro delle chiamate. I dettagli delle chiamate restano per 90 giorni e Cancella cronologia li rimuove.</string>
+    <string name="l10n_st_bd_no_rows">Per questo dettato non è salvato alcun registro delle chiamate. I dettagli delle chiamate restano per 90 giorni e «%1$s» o «%2$s» li rimuove.</string>
     <string name="l10n_st_bd_time_both">%1$s (voce %2$s, rifinitura %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (voce %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (rifinitura %2$s)</string>

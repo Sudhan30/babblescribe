@@ -2020,7 +2020,7 @@
     <string name="l10n_st_bd_stop_polished">От «Стоп» до улучшенного текста</string>
     <string name="l10n_st_bd_not_known">Неизвестно</string>
     <string name="l10n_st_bd_no_link">Эта диктовка была сохранена до того, как с ней связали вызовы, поэтому стоимость неизвестна. Шаги выше взяты из её сохранённого журнала обработки.</string>
-    <string name="l10n_st_bd_no_rows">Для этой диктовки нет сохранённой записи вызовов. Сведения о вызовах хранятся 90 дней, а Очистить историю их удаляет.</string>
+    <string name="l10n_st_bd_no_rows">Для этой диктовки нет сохранённой записи вызовов. Сведения о вызовах хранятся 90 дней, а «%1$s» или «%2$s» удаляет их.</string>
     <string name="l10n_st_bd_time_both">%1$s (речь %2$s, улучшение текста %3$s)</string>
     <string name="l10n_st_bd_time_speech">%1$s (речь %2$s)</string>
     <string name="l10n_st_bd_time_polishing">%1$s (улучшение текста %2$s)</string>
