@@ -60,10 +60,18 @@ class PaletteContrastTest {
             val r = ratio(pair.first, pair.second)
             assertTrue("$mode $name is %.2f, needs 4.5".format(r), r >= 4.5)
         }
-        // Dividers are decorative; the outline separates controls and must stay visible against its surface.
+        // Dividers are decorative; the outline draws control borders and tracks, so it needs 3:1 (WCAG 1.4.11).
         assertTrue("$mode hairline must differ from background", ratio(extras.hairline, scheme.background) > 1.1)
         assertTrue("$mode hairline must differ from surface", ratio(extras.hairline, scheme.surface) > 1.1)
-        assertTrue("$mode outline/surface", ratio(scheme.outline, scheme.surface) >= 1.5)
+        val outlineFills = listOf(
+            "background" to scheme.background,
+            "surface" to scheme.surface,
+            "surfaceContainerHigh" to scheme.surfaceContainerHigh,
+        )
+        for ((name, fill) in outlineFills) {
+            val r = ratio(scheme.outline, fill)
+            assertTrue("$mode outline/$name is %.2f, needs 3.0".format(r), r >= 3.0)
+        }
     }
 
     @Test fun lightPairsPass() = check("light", LightColorScheme, LightExtras)

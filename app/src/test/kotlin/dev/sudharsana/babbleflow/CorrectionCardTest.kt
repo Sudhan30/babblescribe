@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -206,8 +207,8 @@ class CorrectionCardTest {
 
     @Test fun `a saved note whose text was fixed shows the card, and a save with no change does not`() {
         openNote("Tell Sudarsana the build is blocked.")
-        // Save is off while nothing is edited, so a save with no change cannot happen at all.
-        compose.onNodeWithText("Save changes").performScrollTo().assertIsNotEnabled()
+        // Save is not drawn while nothing is edited, so a save with no change cannot happen at all.
+        compose.onAllNodesWithText("Save changes").assertCountEquals(0)
         compose.onAllNodesWithTag("correction-card").assertCountEquals(0)
         typeFixAndTapSave("Tell Sudharsana the build is blocked.")
         waitStep("the save to finish (the saved line, or the card that follows it)") {
@@ -218,6 +219,24 @@ class CorrectionCardTest {
         assertNull("nothing is saved by showing it", dictionary())
         compose.onNodeWithTag("correction-add-0").performScrollTo().performClick()
         assertEquals("Sudharsana", dictionary())
+    }
+    /**
+     * The card after a save has tappable buttons. Save is gone by then, and the card must not rise into the room Save had, or a second tap on Save lands on
+     * "Add to dictionary". Measured from the bottom of the text, so a scroll or a field that grew does not matter.
+     */
+    @Test fun `the card that follows a save starts below the room Save had`() {
+        openNote("Tell Sudarsana the build is blocked.")
+        compose.onNodeWithTag("transcript-text").performTextReplacement("Tell Sudharsana the build is blocked.")
+        waitStep("Save changes to be enabled") { compose.onAllNodes(hasText("Save changes") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        fun px(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().let { it.positionInRoot.y to it.size.height.toFloat() }
+        val textBottomBefore = px("transcript-text").let { it.first + it.second }
+        val saveBottom = px("note-save").let { it.first + it.second } - textBottomBefore
+        lastSaveTap = compose.tapSaveOnNotePage()
+        waitStep("the correction card to show") { compose.onAllNodesWithTag("correction-card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("note-save").assertCountEquals(0)
+        val textBottomAfter = px("transcript-text").let { it.first + it.second }
+        val cardTop = px("correction-card").first - textBottomAfter
+        assertTrue("the card rose into Save's room: starts $cardTop px under the text, Save's room ended at $saveBottom px", cardTop >= saveBottom - 1f)
     }
     @Test fun `a note saved with snippets used shows no card even when a fix was typed`() {
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); val cipher = AesHistoryCipher { key }
@@ -265,7 +284,7 @@ class CorrectionCardTest {
         compose.waitUntilIdling { compose.onAllNodesWithTag("use-${older.id}").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("use-${older.id}").performClick()
         compose.waitUntilIdling { compose.onAllNodesWithText("Now using", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        // The switch leaves the editor equal to the saved note, so Save is off until the user types; the typed fix after a switch offers no card.
+        // The switch leaves the editor equal to the saved note, so Save is not drawn until the user types; the typed fix after a switch offers no card.
         typeFixAndSave("Tell Sudharsana the build is blocked.")
         compose.onAllNodesWithTag("correction-card").assertCountEquals(0)
     }

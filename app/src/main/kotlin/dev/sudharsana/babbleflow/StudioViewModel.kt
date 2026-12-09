@@ -74,7 +74,8 @@ val StudioState.blocksRecover:Boolean get()=privateSession || takePrivate
 private val StudioState.delivered:Boolean get()=quickCapture && !copyPending
 
 /** How a meeting ended: [noteId] and [status] are null when nothing was kept. */
-data class MeetingResult(val noteId:String?,val durationMs:Long,val status:String?,val message:String)
+/** [detailsSaved] is true only when the meeting details were written next to the note. A note can exist without them (the audio is kept), and then "Open meeting" has nothing to open. */
+data class MeetingResult(val noteId:String?,val durationMs:Long,val status:String?,val message:String,val detailsSaved:Boolean)
 
 /** Errors that are not a provider answer: setup, permission and capture problems. A provider answer is a [FailureKind]. */
 enum class StudioFault { MIC_PERMISSION, NOT_CONFIGURED, NO_SPEECH, MIC_UNAVAILABLE, START_REFUSED, DISCARDED, INTERRUPTED, MODEL_MISSING, LOW_STORAGE }
@@ -321,6 +322,8 @@ class StudioController(
     private var frozenLanguage:String?=null
     private fun finishPairTake(ticket:Long,pcm:CapturedAudio,start:StudioRoute) {
         mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,message=context.getString(R.string.l10n_fin_a_turning))}
+        // The take is processing from here, but process() runs only after the route is captured again and a speech model may have loaded. Ask now so a keyboard take stopped by screen off is never unprotected in between.
+        runCatching(processingStarted)
         val state=mutable.value
         val lang=state.takeLanguage ?: start.pairLanguage!!
         val refresh=PhoneOnly.isOn() && start.steps.any {it.engine.caps.network!=EngineNetwork.NONE}
@@ -360,8 +363,11 @@ class StudioController(
         }
         job.start()
     }
-    /** [measured] is false for a stop the user did not ask for (a refused service, the service ending): such a take has no timing record. */
-    fun stop(measured:Boolean=true) {
+    /**
+     * [measured] is false for a stop that gets no timing record (the user did not ask for it, or the audio could not be paused). [fromService] is true only for
+     * a stop the recording service makes itself because it is ending (refused, timed out, destroyed): that stop never asks for a service.
+     */
+    fun stop(measured:Boolean=true,fromService:Boolean=false) {
         if(mutable.value.phase!=StudioPhase.RECORDING)return
         // A meeting is never handed to the speech pipeline: the audio is finalized, saved, and the controller goes back to idle (finishMeeting).
         if(mutable.value.source=="meeting") {
@@ -370,12 +376,21 @@ class StudioController(
         }
         // The Stop mark. A private take is not measured at all.
         timing=if(measured && route?.privateTake==false)TakeTimings(stopAt=now()) else null
-        mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,message=context.getString(R.string.l10n_fin_a_turning))};source?.stop()
+        mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,message=context.getString(R.string.l10n_fin_a_turning))}
+        // The moment the user's Stop enters PROCESSING, before the audio is finished: a keyboard take has no microphone service and may be stopped by screen off. A repeat ask from process() is harmless.
+        // A stop the service made itself (fromService: refused, timed out, destroyed) never asks here, as that service is ending; process() asks once the audio is finished.
+        // Every other stop asks, also one whose timing is not recorded (a failed Pause leaves the person's own take with audio to finish).
+        if(!fromService)runCatching(processingStarted)
+        source?.stop()
     }
     /** [rerun] is set only for the first pass of Transcribe again: it keeps the note's current text, then starts a fresh pass of parts. */
     private fun process(ticket:Long,pcm:CapturedAudio,selected:StudioRoute,resume:Boolean=false,rerun:Boolean=false,loading:String?=null) {
         mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,durationMs=pcm.durationMs,message=context.getString(R.string.l10n_fin_a_turning),retry=false,failure=null,flowNotice=null,stage=StudioStage.TRANSCRIBING,cleanupRetry=false,
             chunk=0,chunks=pcm.recording?.let {r->((r.durationMs+29_999)/30_000).toInt().coerceAtLeast(1)} ?: 1,section=0,sections=0,loadingLanguage=loading)}
+        // Every take that enters PROCESSING here (the end of a recording, Retry, a recovered recording) asks for the foreground service and its wake lock.
+        // Stop, the frozen language Retry and the language pair take ask earlier, as soon as the phase changes; this repeat call is harmless and is the only one
+        // for Retry and a recovered recording. Android may refuse it, and a refused start never stops the work.
+        runCatching(processingStarted)
         val permit=active
         ownsNote=false;rerunMessage=null
         var polishRan=false
@@ -758,6 +773,8 @@ class StudioController(
             frozenLanguage=null;route=fresh;timing=null
             val ticket=generation
             mutable.update {it.copy(phase=StudioPhase.PROCESSING,message=context.getString(R.string.l10n_fin_a_turning),retry=false,failure=null)}
+            // handOver() below can load a phone speech model for seconds before process() asks again.
+            runCatching(processingStarted)
             val job=sessionScope.launch(start=kotlinx.coroutines.CoroutineStart.LAZY) {
                 try {
                     val loading=handOver(selected,fresh,frozen)
@@ -1116,7 +1133,7 @@ class StudioController(
             else->context.getString(R.string.l10n_fin_a_meeting_saved,minutes)
         }
         meetingCapture=null;meetingRefusal=null;pauseLimitHit=false
-        mutable.update {StudioState(privateSession=false,message=message,meeting=MeetingResult(record.id,record.durationMs,status,message)).carry(it)}
+        mutable.update {StudioState(privateSession=false,message=message,meeting=MeetingResult(record.id,record.durationMs,status,message,written==MeetingWrite.Saved)).carry(it)}
     }
     /** The capture could not keep any audio (nothing was captured, or it failed before the first segment). */
     private fun failMeeting(error:String) {
@@ -1124,7 +1141,7 @@ class StudioController(
         meetingStore()?.let {putBackMeeting(it,id)}
         val message=meetingRefusal ?: error
         pauseJob?.cancel();pauseJob=null;meetingCapture=null;meetingRefusal=null;pauseLimitHit=false
-        mutable.update {StudioState(privateSession=false,message=message,meeting=MeetingResult(null,0L,null,message)).carry(it)}
+        mutable.update {StudioState(privateSession=false,message=message,meeting=MeetingResult(null,0L,null,message,false)).carry(it)}
     }
 
     fun close() {cancel();pairWatch.cancel();errorWatch.cancel();sessionScope.cancel()}
