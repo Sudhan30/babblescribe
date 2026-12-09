@@ -121,18 +121,21 @@ class MeetingScreenTest {
     @Test fun `a note whose meeting details could not be saved keeps Open Notes and the intro, and offers no Open meeting`() {
         val unsaved = MeetingResult("m1", 60_000, MeetingStatus.RECORDED, context.getString(R.string.studio_meeting_details_unsaved), false)
         show(MeetingUi(finished = unsaved, note = unsaved.message))
-        tag("meeting-headline").assertTextEquals("Ready to record a meeting.")
+        tag("meeting-headline").assertTextEquals("Meeting saved")
         compose.onNodeWithText(context.getString(R.string.meeting_intro)).assertExists()
         tag("meeting-open").assertDoesNotExist()
         assertEquals(listOf("meeting-start"), filledButtons())
         tag("meeting-notes").assertTextEquals("Open Notes").performClick(); tag("meeting-done").performClick(); assertEquals(listOf("notes", "done"), calls)
     }
-    @Test fun `an interrupted or refused meeting keeps today's screen and offers no Open meeting`() {
+    @Test fun `an interrupted or refused meeting says Meeting saved, keeps the intro, Start and Open Notes, and offers no Open meeting`() {
+        // A refused start also ends as INTERRUPTED with a note id, so one case covers both.
         val stopped = MeetingResult("m1", 60_000, MeetingStatus.INTERRUPTED, "Microphone interrupted; the captured audio has been kept.", true)
         show(MeetingUi(finished = stopped, note = stopped.message))
+        tag("meeting-headline").assertTextEquals("Meeting saved")
         tag("meeting-open").assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.meeting_intro)).assertExists()
-        tag("meeting-notes").assertTextEquals("Open Notes")
+        assertEquals(listOf("meeting-start"), filledButtons())
+        tag("meeting-notes").assertTextEquals("Open Notes").performClick(); tag("meeting-done").performClick(); assertEquals(listOf("notes", "done"), calls)
     }
     @Test fun `Home has a quiet Record a meeting button that opens the Meeting screen, and none while setup is unfinished`() {
         compose.setContent { BabbleFlowTheme { HomeContent(HomeUiState(), onMeeting = { calls += "meeting" }) } }
