@@ -268,7 +268,7 @@ class GeminiSpeechEngineTest {
         val preset = CONNECTION_PRESETS.first { it.title == "Google Gemini" }
         assertEquals("gemini-3.5-flash-lite", preset.speechModel); assertEquals("gemini-3.5-flash-lite", preset.textModel)
         assertEquals("gemini-3.5-flash-lite", defaultModel(connection, Task.SPEECH)) // new steps only; a saved step keeps its own model
-        assertEquals(158L, PriceTable.load(c).estimateTokens("Google Gemini", "gemini-2.5-flash", 120, 15)!!.micros) // 2.5 Flash stays priced
+        assertNull(PriceTable.load(c).estimateTokens("Google Gemini", "gemini-2.5-flash", 120, 15)) // Google retired 2.5 Flash on 2026-12-01 (it now answers with 3.5 Flash-Lite), so a saved step shows its cost as not known
         assertEquals(74L, PriceTable.load(c).estimateTokens("Google Gemini", "gemini-3.5-flash-lite", 120, 15)!!.micros)
         assertTrue(preset.supports(Task.SPEECH) && preset.supports(Task.POLISH)); assertEquals("Speech and text", ConnectionKind.GEMINI.servesLabel(c))
         assertTrue(connection.supports(Task.SPEECH) && connection.supports(Task.POLISH))
@@ -288,8 +288,8 @@ class GeminiSpeechEngineTest {
         val step = SpeechFlows.routeStepWith(FlowStep(connection.id, addedAt = 1, model = model), connection, key)
         assertTrue(step.engine is GeminiSpeechEngine); assertEquals(EngineNetwork.CLOUD, step.engine.caps.network)
         assertEquals(UsageIdentity(connection.id, "gemini", RouteType.CLOUD, "Google Gemini"), step.usage); assertFalse(step.profileJson.contains(key))
-        // 1,000,000 micros per 1M input tokens and 2,500,000 per 1M output: 120 in and 15 out.
-        assertEquals(158L, PriceTable.load(c).estimateTokens("Google Gemini", model, 120, 15)!!.micros)
+        // 300,000 micros per 1M input tokens and 2,500,000 per 1M output (gemini-3.5-flash-lite): 120 in and 15 out.
+        assertEquals(74L, PriceTable.load(c).estimateTokens("Google Gemini", "gemini-3.5-flash-lite", 120, 15)!!.micros)
         assertNull(PriceTable.load(c).estimateTokens("Google Gemini", "gemini-2.5-pro", 120, 15))
         assertThrows(IllegalArgumentException::class.java) { SpeechFlows.routeStepWith(FlowStep(connection.id, addedAt = 1, model = model), connection, "") }
     }
@@ -297,7 +297,7 @@ class GeminiSpeechEngineTest {
     @Test fun `a take is recorded as a Gemini call with an estimated cost from its tokens`() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody(answer("hi"))); server.start()
-            val step = RouteStep(FlowStep("gem1", addedAt = 1), "Google Gemini", model, engine(server), usage = UsageIdentity("gem1", "gemini", RouteType.CLOUD, "Google Gemini"))
+            val step = RouteStep(FlowStep("gem1", addedAt = 1), "Google Gemini", "gemini-3.5-flash-lite", engine(server), usage = UsageIdentity("gem1", "gemini", RouteType.CLOUD, "Google Gemini"))
             val rows = mutableListOf<UsageCall>()
             val sink = object : UsageSink {
                 override fun record(call: UsageCall) { rows += call }
@@ -308,7 +308,7 @@ class GeminiSpeechEngineTest {
             runBlocking { FlowExecutor(sink, { table }) {}.execute(route, route.steps, route.run!!, SpeechRequest(loud(3.0), emptySet(), emptyList()), 1) }
             val row = rows.single()
             assertEquals("gemini", row.connectionKind); assertEquals("CLOUD", row.route); assertEquals("estimated", row.costSource)
-            assertEquals(120L, row.inputTokens); assertEquals(15L, row.outputTokens); assertEquals(158L, row.costMicros)
+            assertEquals(120L, row.inputTokens); assertEquals(15L, row.outputTokens); assertEquals(74L, row.costMicros)
         }
     }
 
