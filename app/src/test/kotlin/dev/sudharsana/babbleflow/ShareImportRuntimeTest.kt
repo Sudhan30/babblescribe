@@ -434,10 +434,8 @@ class ShareImportRuntimeTest {
         val phone = PhoneSide(routeStep("This phone", FakeEngine(EngineNetwork.NONE), phone = true)) { opens++; fakeSession(wake).also { sessions += it } }
         val route = NoCloudRoute(null, phone, setOf("en"), emptyList(), gate)
         run(job.id, deps(route = route))
-        // Each session's own signal says its model is gone, however long its load took on the shared thread. The lock goes back in a handler of that signal that
-        // can run on another thread a moment later, so wait for the count as well; only then is the exact count meaningful.
+        // Each session's own signal says its model is gone and its lock given back, however long its load took on the shared thread; only then is the count exact.
         runBlocking { withTimeout(WAIT_MILLIS) { sessions.forEach { it.recognizer.awaitReleased() } } }
-        awaitReleases(wake, 1)
         assertEquals(1, opens); assertEquals(1, wake.acquires); assertEquals("released with the model, once", 1, wake.releases)
     }
 

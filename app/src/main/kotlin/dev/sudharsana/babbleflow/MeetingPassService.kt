@@ -22,7 +22,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -194,13 +193,7 @@ class MeetingPassService : Service() {
     @OptIn(DelicateCoroutinesApi::class)
     @Synchronized override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
-        if (intent?.action == ACTION_CANCEL) {
-            MeetingPassRuntime.cancel()
-            // An idle instance (its loop has ended) has nothing left to stop it but this: the stop at the end of its loop may have carried an older id that this Cancel's
-            // start made stale. An id keeps a newer start that Android has queued alive.
-            if (!started) stopSelf(startId)
-            return START_NOT_STICKY
-        }
+        if (intent?.action == ACTION_CANCEL) { MeetingPassRuntime.cancel(); return START_NOT_STICKY }
         // While a job runs, a request that arrives is picked up by its loop when the current pass ends.
         // Remember the swallow only for a request that is waiting right now: the intent of a request the loop already took, or one that has not been
         // accepted yet, leaves nothing for the loop to release.
@@ -237,15 +230,12 @@ class MeetingPassService : Service() {
                     // A request that came in while this pass ended runs next; with none, the service ends. A start that lands after this block has a
                     // newer id, so stopSelf(endId) leaves it alone.
                     val swallowed = startSwallowed; startSwallowed = false
-                    // A job that is cancelled (by its own Cancel, or because Android ended the service) takes nothing next: a request run here would start on a service
-                    // that is going away. It stays pending for its own start on the next instance.
-                    val cancelled = result == null || !isActive
-                    next = if (cancelled) null else MeetingPassRuntime.take()
+                    next = if (result == null) null else MeetingPassRuntime.take()
                     if (next == null) {
                         // This job was cancelled and cannot run a request in its place. One that was accepted after the pass settled, whose intent
                         // arrived while this job still ran (and was ignored), has nothing left to start it: let it go, so the screen is not stuck on a
                         // pass that never runs. One whose intent has not arrived yet is left alone: that intent starts a new job once `started` is false.
-                        if (cancelled && swallowed) MeetingPassRuntime.releaseUnserved()
+                        if (result == null && swallowed) MeetingPassRuntime.releaseUnserved()
                         started = false; endId = lastStartId; stopForeground(STOP_FOREGROUND_REMOVE)
                     }
                 }
@@ -298,12 +288,8 @@ class MeetingPassService : Service() {
         }
     }
 
-    /**
-     * Whether this instance runs the pass that is marked running now. Only that instance may abandon it or tell the person it paused. A request that is accepted and
-     * not yet taken is marked running too, but no job runs it: in the moment between a pass settling and its loop taking the monitor that request belongs to whichever
-     * instance starts for it, not to this one.
-     */
-    private fun ownsRunningPass() = started && MeetingPassRuntime.state.value.running && !MeetingPassRuntime.hasPending()
+    /** Whether this instance runs the pass that is marked running now. Only that instance may abandon it or tell the person it paused. */
+    private fun ownsRunningPass() = started && MeetingPassRuntime.state.value.running
 
     /**
      * Android's time limit for the data sync type: nothing is written, the meeting stays `finding`. An instance that owns no running pass marks nothing and posts
