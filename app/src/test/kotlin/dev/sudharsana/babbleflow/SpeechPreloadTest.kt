@@ -211,12 +211,13 @@ class SpeechPreloadTest {
         val ctl=controller(route(phone()),Mic());ctl.start();awaitLoaded(1)
         ctl.startRefused(ForegroundStartRefused(SecurityException("no")));awaitClosed(made.single());ctl.close()
     }
-    @Test fun `a speech failure closes it, and a retry loads its own as before`()=runTest(dispatcher) {
-        val mic=Mic();var calls=0
-        val ctl=controller(route(phone()),mic,{a,_->if(calls++==0)error("busy");assertNull("a retry has no preloaded recognizer",a.recognizer);StudioText("hello world")})
+    @Test fun `a speech failure closes it, and a retry loads one for its own run`()=runTest(dispatcher) {
+        val mic=Mic();var calls=0;var seenByRetry:TakeRecognizer?=null
+        val ctl=controller(route(phone()),mic,{a,_->if(calls++==0)error("busy");seenByRetry=a.recognizer;StudioText("hello world")})
         ctl.start();awaitLoaded(1);ctl.stop();mic.finish(CapturedAudio(TestPcm.speech1s()));settle(ctl)
-        assertEquals(StudioPhase.ERROR,ctl.state.value.phase);awaitClosed(made.single())
-        ctl.retry();settle(ctl);assertEquals(StudioPhase.READY,ctl.state.value.phase);assertEquals(1,made.size);ctl.close()
+        assertEquals(StudioPhase.ERROR,ctl.state.value.phase);awaitClosed(made.first());awaitIdle()    // the retry preloads only once the last recognizer is gone
+        ctl.retry();settle(ctl);assertEquals(StudioPhase.READY,ctl.state.value.phase)
+        assertNotNull("the retry's run holds its own recognizer",seenByRetry);assertEquals(2,made.size);awaitClosed(made[1]);assertNotSame(made[0],made[1]);ctl.close()
     }
     @Test fun `starting the next take closes the last one and the controller close closes it`()=runTest(dispatcher) {
         val ctl=controller(route(phone()),Mic());ctl.start();awaitLoaded(1)

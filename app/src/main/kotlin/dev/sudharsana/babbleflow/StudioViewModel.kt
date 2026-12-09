@@ -398,6 +398,9 @@ class StudioController(
         val permit=active
         ownsNote=false;rerunMessage=null
         var polishRan=false
+        // A run with no recognizer of its own (Retry after the first pass ended, a recovered recording, Transcribe again) loads the phone speech model once
+        // for all its parts, under the same guards as a live take's preload. It is the take's recognizer from here, so every end of the take closes it.
+        if(take==null)preloadFor(selected)
         // On this phone only is read live when a chunk is sent. If the first step that can run the take is no longer This phone (or another model),
         // the early load is not going to be used, so release it now.
         take?.let {held->if(SpeechPreload.phoneModel(selected,PhoneOnly.isOn())!=held.model)held.close()}
@@ -1007,7 +1010,9 @@ class StudioController(
         if(runCatching(lowMemory).getOrDefault(true))return   // fail closed: when memory cannot be read, nothing loads early
         // Never queue behind another take's load, and never put a second model in memory next to one that is still loading or closing: that take loads at Stop.
         if(TakeRecognizer.alive.get()>0)return
-        val key=runCatching {RecognizerKey.of(context,model,selected.languages.singleOrNull().orEmpty())}.getOrNull() ?: return
+        // A flipped recording loads Whisper under auto, as PhoneEngine asks for it; a live take is never flipped yet, and other models ignore the language.
+        val language=if(selected.flipped)"" else selected.languages.singleOrNull().orEmpty()
+        val key=runCatching {RecognizerKey.of(context,model,language)}.getOrNull() ?: return
         val threads=runCatching(speechThreads).getOrDefault(LocalTranscriber.DEFAULT_THREADS)
         take=TakeRecognizer().also {it.preload(key,threads) {recognizerLoader(key,threads)}}
     }
