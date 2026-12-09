@@ -88,16 +88,16 @@ python3 -I scripts/render_privacy.py --check
 * **Stacked PRs:** after the base PR squash-merges, the stacked PR conflicts. Rebase it onto `origin/main` dropping the base's commits (`git rebase --onto origin/main <old-base-tip>`). Then retarget it with `gh api -X PATCH …/pulls/N -f base=main`.
 * **CHANGELOG.md:** user-facing lines only, under `## Unreleased`. Before every release, check that no Unreleased line was merged under an already released heading. This has happened twice.
 
-### Releases (GitHub pre-releases)
+### Releases (GitHub releases)
 
 Follow `docs/RELEASING.md`:
 1. Open a PR that bumps `versionCode` and `versionName` and renames `## Unreleased` to the version.
-2. Merge it, then run `scripts/build-release.sh` with `BABBLESCRIBE_KEYSTORE` and `BABBLESCRIBE_KEYSTORE_PASSWORD` set. The signing files live outside the repo and are named only through those two environment variables. Never print the password. <!-- brand-legacy -->
-3. Publish with `gh release create vX.Y.Z --prerelease`, attaching the APK and its `SHA256SUMS`. Write user-facing notes with a numbered on-phone checklist.
-4. Download both files back from GitHub, then check:
+2. Merge it, then run `RELEASE_TAG=vX.Y.Z scripts/build-release.sh` with `BABBLESCRIBE_KEYSTORE` and `BABBLESCRIBE_KEYSTORE_PASSWORD` set. It stops when the tag is not `v<versionName>`, when `CHANGELOG.md` has no heading for the version, or when the pinned release key did not sign the APK. The signing files live outside the repo and are named only through those two environment variables. Never print the password. <!-- brand-legacy -->
+3. Publish with `gh release create vX.Y.Z --repo Sudhan30/babblescribe --notes-file <notes-file> artifacts/BabbleScribe-X.Y.Z.apk artifacts/BabbleScribe-X.Y.Z-SHA256SUMS`, attaching the APK and its `SHA256SUMS`. Write the notes with `python3 -I scripts/changelog_section.py X.Y.Z` plus a numbered on-phone checklist.
+4. Download both files back from GitHub with `gh release download vX.Y.Z --repo Sudhan30/babblescribe --dir <new empty folder>`, then check:
    * `sha256sum -c` passes;
-   * `apksigner verify --print-certs` shows the certificate SHA-256 starting with `69:F9:A8:5E`.
-5. Keep every release a pre-release. 0.15.0 stays "Latest" until the owner says otherwise.
+   * `apksigner verify --print-certs` shows a certificate SHA-256 equal to the full release SHA-256 in `docs/RELEASING.md`, Fingerprints.
+5. GitHub releases are full releases, not pre-releases: do not pass `--prerelease`. The newest one is Latest, so run the device checks before you publish.
 6. For Google Play, run `scripts/build-release.sh --bundle` with `$JAVA_HOME/bin` on `PATH`. Sign with the release key until the owner registers the upload key (see "Play" in `docs/HANDOFF.md`). The owner uploads the `.aab` by hand.
 
 ---

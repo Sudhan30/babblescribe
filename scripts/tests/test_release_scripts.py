@@ -12,6 +12,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS))
 import check_release_version as crv  # noqa: E402
+import changelog_section as cs  # noqa: E402
 
 DOC = """# Releasing
 
@@ -24,6 +25,19 @@ DOC = """# Releasing
 ## Next section
 
 | 999 | not | a | row |
+"""
+CHANGELOG = """# Changelog
+
+## Unreleased
+
+## 1.0.0: First
+
+* Fixed: one thing.
+* Improved: another.
+
+## 0.9.0: Before
+
+* Fixed: old thing.
 """
 GRADLE = "defaultConfig {\n    versionCode = %d\n    versionName = \"1.0\"\n}\n"
 
@@ -68,6 +82,99 @@ class VersionRule(unittest.TestCase):
 
     def test_shipped_doc_passes_for_current_build(self):
         self.assertEqual(crv.main([]), 0)
+
+
+class ReleaseChecks(unittest.TestCase):
+    def test_matching_tag_and_heading_pass(self):
+        errors, notes = crv.release_problems("1.0.0", CHANGELOG, "v1.0.0")
+        self.assertEqual((errors, notes), ([], []))
+
+    def test_no_tag_given_checks_only_the_changelog(self):
+        self.assertEqual(crv.release_problems("1.0.0", CHANGELOG)[0], [])
+
+    def test_tag_that_is_not_v_versionname_fails(self):
+        for tag in ("v1.0.1", "1.0.0", "v1.0.0-rc1", ""):
+            errors, _ = crv.release_problems("1.0.0", CHANGELOG, tag)
+            self.assertTrue(any("must be v1.0.0" in e for e in errors), tag)
+
+    def test_missing_heading_fails(self):
+        errors, _ = crv.release_problems("1.1.0", CHANGELOG, "v1.1.0")
+        self.assertTrue(any("no '## 1.1.0' heading" in e for e in errors))
+
+    def test_a_prefix_of_another_heading_is_not_a_match(self):
+        errors, _ = crv.release_problems("1.0", CHANGELOG)
+        self.assertTrue(any("no '## 1.0' heading" in e for e in errors))
+
+    def test_empty_section_fails(self):
+        text = "## 1.0.0: First\n\n## 0.9.0\n\n* Fixed: x.\n"
+        errors, _ = crv.release_problems("1.0.0", text)
+        self.assertTrue(any("nothing under '## 1.0.0'" in e for e in errors))
+
+    def test_duplicate_heading_fails(self):
+        errors, _ = crv.release_problems("1.0.0", CHANGELOG + "\n## 1.0.0\n\n* Fixed: again.\n")
+        self.assertTrue(any("more than one" in e for e in errors))
+
+    def test_unreleased_heading_below_a_released_heading_fails(self):
+        text = "## 1.0.0: First\n\n* Fixed: one.\n\n## Unreleased\n\n* Fixed: late.\n"
+        errors, _ = crv.release_problems("1.0.0", text, "v1.0.0")
+        self.assertTrue(any("'## Unreleased' below a released heading" in e for e in errors))
+
+    def test_lines_still_under_unreleased_are_a_note_not_an_error(self):
+        text = CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n* Fixed: next.\n")
+        errors, notes = crv.release_problems("1.0.0", text, "v1.0.0")
+        self.assertEqual(errors, [])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("1 line(s)", notes[0])
+
+    def test_version_name_is_read_from_gradle(self):
+        self.assertEqual(crv.gradle_version_name(GRADLE % 28), "1.0")
+        with self.assertRaises(SystemExit):
+            crv.gradle_version_name("nothing")
+
+    def test_main_release_exit_codes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gradle, changelog = Path(tmp) / "build.gradle.kts", Path(tmp) / "CHANGELOG.md"
+            gradle.write_text(GRADLE.replace('"1.0"', '"1.0.0"') % 28)
+            changelog.write_text(CHANGELOG)
+            base = ["--gradle", str(gradle), "--changelog", str(changelog), "--release", "--no-play-table"]
+            self.assertEqual(crv.main(base + ["--tag", "v1.0.0"]), 0)
+            self.assertEqual(crv.main(base + ["--tag", "v1.0.1"]), 1)
+            changelog.write_text(CHANGELOG.replace("## 1.0.0: First", "## 1.0.1: First"))
+            self.assertEqual(crv.main(base + ["--tag", "v1.0.0"]), 1)
+
+    def test_main_tag_needs_release(self):
+        with self.assertRaises(SystemExit):
+            crv.main(["--tag", "v1.0.0"])
+
+    def test_current_tree_with_its_own_tag_passes(self):
+        gradle = (SCRIPTS.parent / "app/build.gradle.kts").read_text()
+        name = crv.gradle_version_name(gradle)
+        self.assertEqual(crv.main(["--release", "--tag", f"v{name}"]), 0)
+
+
+class ChangelogSection(unittest.TestCase):
+    def test_body_of_a_version_without_heading_or_neighbours(self):
+        self.assertEqual(cs.find_section(CHANGELOG, "1.0.0"), ["* Fixed: one thing.", "* Improved: another."])
+        self.assertEqual(cs.find_section(CHANGELOG, "0.9.0"), ["* Fixed: old thing."])
+
+    def test_unknown_version_is_none(self):
+        self.assertIsNone(cs.find_section(CHANGELOG, "2.0.0"))
+
+    def test_main_prints_the_section_and_fails_on_a_missing_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "CHANGELOG.md"
+            path.write_text(CHANGELOG)
+            script = str(SCRIPTS / "changelog_section.py")
+            ok = subprocess.run([sys.executable, "-I", script, "1.0.0", "--changelog", str(path)], capture_output=True, text=True)
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            self.assertEqual(ok.stdout, "* Fixed: one thing.\n* Improved: another.\n")
+            bad = subprocess.run([sys.executable, "-I", script, "3.0.0", "--changelog", str(path)], capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 1)
+            self.assertIn("no '## 3.0.0' heading", bad.stderr)
+
+    def test_the_real_changelog_has_a_section_for_the_latest_release(self):
+        text = (SCRIPTS.parent / "CHANGELOG.md").read_text()
+        self.assertTrue(cs.find_section(text, "0.33.3"))
 
 
 class TableRows(unittest.TestCase):
@@ -130,6 +237,32 @@ class BuildReleaseArguments(unittest.TestCase):
             result = self.run_script("--bundle", doc=doc)
         self.assertEqual(result.returncode, 1)
         self.assertIn("not above the last Play upload", result.stderr)
+
+    def run_with_env(self, *args, **extra):
+        env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/"), **extra}
+        return subprocess.run([str(SCRIPTS / "build-release.sh"), *args], env=env, capture_output=True, text=True)
+
+    def test_github_build_refuses_a_wrong_tag_before_the_keystore(self):
+        result = self.run_with_env(RELEASE_TAG="v0.0.1")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("must be v", result.stderr)
+        self.assertNotIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+
+    def test_github_build_without_a_tag_skips_the_tag_and_play_table_checks_then_needs_the_keystore(self):
+        result = self.run_with_env()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+        self.assertNotIn("Last Play upload", result.stderr)
+
+    def test_bundle_also_refuses_a_wrong_tag(self):
+        result = self.run_with_env("--bundle", RELEASE_TAG="v0.0.1")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("must be v", result.stderr)
+
+    def test_play_test_build_skips_the_release_checks(self):
+        result = self.run_with_env("--play", RELEASE_TAG="v0.0.1")
+        self.assertIn("BABBLESCRIBE_KEYSTORE", result.stderr)
+        self.assertNotIn("must be v", result.stderr)
 
     def test_bundle_with_a_clear_version_then_needs_the_keystore(self):
         with tempfile.TemporaryDirectory() as tmp:

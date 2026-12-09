@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
-"""Refuse a release whose versionCode is not above the last Play upload recorded in docs/RELEASING.md.
+"""Checks to run before a release is built.
 
-Usage: check_release_version.py [--gradle PATH] [--doc PATH]
+Usage: check_release_version.py [--gradle PATH] [--doc PATH] [--release [--tag TAG] [--changelog PATH]] [--no-play-table]
 
-The doc holds a table under the heading "Last Play upload". Each data row starts with a
-versionCode. An empty table passes. Play rejects a versionCode it has already seen, and
-the code is one sequence for GitHub and Play, so a build at or below the last upload is a mistake.
+Play table check (always, unless --no-play-table): the doc holds a table under the heading "Last Play upload". Each
+data row starts with a versionCode. An empty table passes. Play rejects a versionCode it has already seen, and the code
+is one sequence for GitHub and Play, so a build at or below the last upload is a mistake.
+
+Release check (--release): CHANGELOG.md has exactly one heading "## <versionName>" (or "## <versionName>: title") with
+text under it, and no "## Unreleased" heading sits below a released heading. With --tag, the tag must equal
+v<versionName>. A "## Unreleased" section that still has lines is not an error, because the tree after a release keeps
+them for the next one; it is printed as a note, since in a release build those lines would ship without a heading.
+scripts/build-release.sh runs this with the tag from RELEASE_TAG when that is set. Nothing here publishes or tags.
 """
 import argparse
+import importlib.util
 import re
 import sys
 from pathlib import Path
@@ -15,6 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_GRADLE = ROOT / "app/build.gradle.kts"
 DEFAULT_DOC = ROOT / "docs/RELEASING.md"
+DEFAULT_CHANGELOG = ROOT / "CHANGELOG.md"
 HEADING = "last play upload"
 
 
@@ -23,6 +31,48 @@ def gradle_version_code(text):
     if len(found) != 1:
         raise SystemExit(f"expected exactly one versionCode in build.gradle.kts, found {len(found)}")
     return int(found[0])
+
+
+def gradle_version_name(text):
+    found = re.findall(r'^\s*versionName\s*=\s*"([^"]+)"\s*$', text, re.MULTILINE)
+    if len(found) != 1:
+        raise SystemExit(f"expected exactly one versionName in build.gradle.kts, found {len(found)}")
+    return found[0]
+
+
+def _changelog_module():
+    """Load scripts/changelog_section.py by path: `python3 -I` puts no script folder on sys.path."""
+    spec = importlib.util.spec_from_file_location("changelog_section", ROOT / "scripts" / "changelog_section.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def release_problems(version_name, changelog_text, tag=None):
+    """Return (errors, notes) for a release of version_name. Both are lists of plain messages."""
+    cs = _changelog_module()
+    errors, notes = [], []
+    if tag is not None and tag != f"v{version_name}":
+        errors.append(f"tag {tag} must be v{version_name} (versionName in app/build.gradle.kts is {version_name})")
+    try:
+        body = cs.find_section(changelog_text, version_name)
+    except ValueError as error:
+        body = None
+        errors.append(str(error))
+    else:
+        if body is None:
+            errors.append(f"CHANGELOG.md has no '## {version_name}' heading. Rename '## Unreleased' to it in the version bump PR.")
+        elif not body:
+            errors.append(f"CHANGELOG.md has nothing under '## {version_name}'")
+    marks = cs.headings(changelog_text)
+    names = [name for name, _ in marks]
+    if "Unreleased" in names and version_name in names and names.index("Unreleased") > names.index(version_name):
+        errors.append("CHANGELOG.md has '## Unreleased' below a released heading: lines added there would read as part of that release")
+    unreleased = cs.find_section(changelog_text, "Unreleased") if names.count("Unreleased") == 1 else None
+    if unreleased:
+        count = sum(1 for line in unreleased if line.strip())
+        notes.append(f"note: {count} line(s) are still under '## Unreleased'. If this is a release build, move them under '## {version_name}' first.")
+    return errors, notes
 
 
 def last_upload(text):
@@ -57,16 +107,36 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--gradle", type=Path, default=DEFAULT_GRADLE)
     parser.add_argument("--doc", type=Path, default=DEFAULT_DOC)
+    parser.add_argument("--release", action="store_true", help="also check the CHANGELOG heading (and the tag, with --tag)")
+    parser.add_argument("--tag", help="the tag the release will use; must equal v<versionName> (needs --release)")
+    parser.add_argument("--changelog", type=Path, default=DEFAULT_CHANGELOG)
+    parser.add_argument("--no-play-table", action="store_true", help="skip the Last Play upload table check")
     args = parser.parse_args(argv)
-    code = gradle_version_code(args.gradle.read_text())
-    last = last_upload(args.doc.read_text())
-    error = check(code, last)
-    if error:
-        print(error, file=sys.stderr)
-        return 1
-    print(f"read {args.doc}")
-    print(f"versionCode {code} is above the last Play upload ({last if last is not None else 'none recorded'})")
-    return 0
+    if args.tag is not None and not args.release:
+        parser.error("--tag needs --release")
+    failed = False
+    if args.release:
+        gradle_text = args.gradle.read_text()
+        name = gradle_version_name(gradle_text)
+        errors, notes = release_problems(name, args.changelog.read_text(), args.tag)
+        for message in errors:
+            print(message, file=sys.stderr)
+        for message in notes:
+            print(message, file=sys.stderr)
+        if errors:
+            failed = True
+        else:
+            print(f"release {name}: CHANGELOG.md heading found" + (f", tag {args.tag} matches" if args.tag else ", no tag given"))
+    if not args.no_play_table:
+        code = gradle_version_code(args.gradle.read_text())
+        last = last_upload(args.doc.read_text())
+        error = check(code, last)
+        if error:
+            print(error, file=sys.stderr)
+            return 1
+        print(f"read {args.doc}")
+        print(f"versionCode {code} is above the last Play upload ({last if last is not None else 'none recorded'})")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

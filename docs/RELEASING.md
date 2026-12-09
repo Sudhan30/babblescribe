@@ -1,6 +1,6 @@
 # Releasing BabbleScribe
 
-This page is for the owner. It covers the two release paths: a GitHub pre-release (oss APK) and a Google Play upload (play bundle). Both are signed with the same release key, so a GitHub APK and a Play install can update each other.
+This page is for the owner. It covers the two release paths: a GitHub release (oss APK) and a Google Play upload (play bundle). Both are signed with the same release key, so a GitHub APK and a Play install can update each other.
 
 Never paste a password into a shell history, a commit, a PR, or a chat. Keep the keystore and its password in Bitwarden and on your own machine only.
 
@@ -40,16 +40,19 @@ python3 -I scripts/check_model_pins.py
 
 It prints one line per file and ends with `N files checked, 0 failed`. A failure means a pin and its commit disagree; fix the pin before you release. Run it again whenever a model pin changes.
 
-## GitHub pre-release (oss APK)
+## GitHub release (oss APK)
 
-1. Raise `versionCode` and `versionName`, merge the PR, and update your local `main`.
-2. Run `make release` (or `scripts/build-release.sh`).
-3. This writes `artifacts/BabbleScribe-<version>.apk` and `artifacts/BabbleScribe-<version>-SHA256SUMS`.
-4. Create the pre-release on GitHub and attach the APK and the checksum file. Keep it a pre-release until the device checks pass.
-5. Download both files back from GitHub into an empty folder.
-6. Run `sha256sum -c BabbleScribe-<version>-SHA256SUMS` there. It must print `OK`.
-7. Run `apksigner verify --print-certs` on the downloaded APK. The certificate SHA-256 must start with `69:F9:A8:5E` and match the one in Bitwarden.
-8. Do not commit anything from `artifacts/`.
+A GitHub release is a full release, not a pre-release: do not pass `--prerelease`. The newest one becomes the Latest release on the page and on the download button, so run the device checks on the APK before you publish, not after.
+
+1. Raise `versionCode` and `versionName`. In `CHANGELOG.md`, rename `## Unreleased` to `## <version>: <short title>`, so no line stays under Unreleased. Merge the PR and update your local `main`.
+2. Run `RELEASE_TAG=vX.Y.Z make release` (or `RELEASE_TAG=vX.Y.Z scripts/build-release.sh`). Before it builds, `scripts/check_release_version.py` checks that the tag equals `v<versionName>` and that `CHANGELOG.md` has a heading for that version with text under it. A wrong tag or a missing heading stops the build. Without `RELEASE_TAG` the tag check is skipped, so always set it.
+3. This writes `artifacts/BabbleScribe-<version>.apk` and `artifacts/BabbleScribe-<version>-SHA256SUMS`. Before it writes the checksum file, `scripts/check_apk_signer.py` refuses an APK whose certificate SHA-256 is not the full value under Fingerprints below, and deletes that APK.
+4. Write the release notes into a file outside `artifacts/`. `python3 -I scripts/changelog_section.py X.Y.Z > <notes-file>` prints the changelog section for the version. Add a numbered on-phone checklist to it.
+5. Create the release on the public repository, naming it each time, and attach the APK and the checksum file: `gh release create vX.Y.Z --repo Sudhan30/babblescribe --notes-file <notes-file> artifacts/BabbleScribe-X.Y.Z.apk artifacts/BabbleScribe-X.Y.Z-SHA256SUMS`.
+6. Download both files back from GitHub into a new empty folder: `gh release download vX.Y.Z --repo Sudhan30/babblescribe --dir <new empty folder>`.
+7. Run `sha256sum -c BabbleScribe-<version>-SHA256SUMS` there. It must print `OK`.
+8. Run `apksigner verify --print-certs` on the downloaded APK. The certificate SHA-256 must equal the full value under Fingerprints below and match the one in Bitwarden. Do not compare only the first few bytes.
+9. Do not commit anything from `artifacts/`.
 
 ## Google Play (play bundle)
 
@@ -156,8 +159,12 @@ All code for G0 to G10 is merged. GoogleBackupAvailability keeps ordinary releas
 * **Release key** (app signing key for GitHub and Play installs; upload key not needed, Play re-signs with this one):
   * SHA-1 `38:4C:B7:96:F9:10:62:30:9A:F8:76:4C:6D:2A:CF:4B:45:1A:C5:FF`
   * SHA-256 `69:F9:A8:5E:00:77:E0:08:B0:C8:FE:42:0F:BB:F6:50:CB:7C:3F:28:9F:C1:D3:58:4B:A0:D6:A9:EE:EB:AF:05`
-  * Read from the signed 0.20.0 release APK with `apksigner verify --print-certs`, because the keystore itself is only on the owner's machine. To read it from the keystore: `keytool -list -v -keystore "$BABBLESCRIBE_KEYSTORE" -storepass:env BABBLESCRIBE_KEYSTORE_PASSWORD` (the password stays in the environment, never on the command line). The SHA-256 matches the `69:F9:A8:5E` prefix recorded above.
+  * Read from the signed 0.20.0 release APK with `apksigner verify --print-certs`, because the keystore itself is only on the owner's machine. To read it from the keystore: `keytool -list -v -keystore "$BABBLESCRIBE_KEYSTORE" -storepass:env BABBLESCRIBE_KEYSTORE_PASSWORD` (the password stays in the environment, never on the command line). The SHA-256 is the value pinned in `scripts/build_site.py` as `APP_CERT_SHA256`, which `scripts/check_apk_signer.py` compares in full.
 * **Debug keystore** (`~/.android/debug.keystore`, alias `androiddebugkey`; the same file on any machine that has not replaced it):
   * SHA-1 `B4:95:F9:FF:64:26:50:45:DF:03:E8:47:62:8C:45:97:7D:F9:D5:44`
   * SHA-256 `14:FD:85:CC:36:37:70:5E:A1:D1:C4:63:B1:3B:29:E7:06:A4:4D:E9:A7:F4:48:E0:2C:0C:52:CB:70:22:94:A8`
   * Another computer has its own debug keystore. Run `keytool -list -v -keystore ~/.android/debug.keystore -storepass:env KSP` with `KSP` set in the environment, and register that SHA-1 as well.
+
+### Android developer verification
+
+The owner must check before 2027 whether the package `dev.sudharsana.babblescribe` is registered for Android developer verification with the release key above. This page records no status because none has been confirmed.

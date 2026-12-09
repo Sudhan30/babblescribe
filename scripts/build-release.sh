@@ -7,6 +7,9 @@ set -euo pipefail
 #           on PATH or under ANDROID_HOME). A refused APK is deleted, and so is any older SHA256SUMS file of that name.
 #           Only this path checks the pinned key. --play has no signer check at all. --bundle runs verify-bundle.sh, which
 #           checks that the APK, the universal APK and the .aab agree with each other and the configured key, not the pin.
+#           Before building, scripts/check_release_version.py checks that CHANGELOG.md has a heading for the versionName
+#           and, when RELEASE_TAG is set (RELEASE_TAG=vX.Y.Z scripts/build-release.sh), that the tag is v<versionName>.
+#           --bundle runs the same checks plus the Last Play upload table.
 # --play:   the Google Play flavor (HTTPS only, no personal voice), artifacts/BabbleScribe-<version>-play.apk.
 #           Same applicationId and key as oss. Not for GitHub.
 # --bundle: the Play bundle, artifacts/BabbleScribe-<version>-play.aab, signed with the release key. Also builds the play APK,
@@ -22,7 +25,14 @@ case "${1:-}" in
 esac
 if [ "$#" -gt 1 ]; then echo "usage: $0 [--play | --bundle]" >&2; exit 2; fi
 cd "$(dirname "$0")/.."
-if [ "$bundle" = 1 ]; then python3 -I scripts/check_release_version.py ${RELEASING_DOC:+--doc "$RELEASING_DOC"}; fi
+# Before any build: the CHANGELOG heading for this versionName, and the tag when RELEASE_TAG is set (it must be
+# v<versionName>). The Last Play upload table is checked only for --bundle. --play is a test build and skips all of it.
+if [ "$flavor" = oss ] || [ "$bundle" = 1 ]; then
+  check_args=(--release)
+  if [ -n "${RELEASE_TAG:-}" ]; then check_args+=(--tag "$RELEASE_TAG"); fi
+  if [ "$bundle" = 0 ]; then check_args+=(--no-play-table); fi
+  python3 -I scripts/check_release_version.py "${check_args[@]}" ${RELEASING_DOC:+--doc "$RELEASING_DOC"}
+fi
 # Older setups exported BABBLEFLOW_KEYSTORE* or MURMUR_KEYSTORE*; keep honouring them. # brand-legacy
 : "${BABBLESCRIBE_KEYSTORE:=${BABBLEFLOW_KEYSTORE:-}}" # brand-legacy
 : "${BABBLESCRIBE_KEYSTORE:=${MURMUR_KEYSTORE:-}}" # brand-legacy
