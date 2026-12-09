@@ -44,7 +44,8 @@ class PhoneEngine(
                 note = when (loadFailure) {
                     ModelLoadFailure.MEMORY -> NOT_ENOUGH_MEMORY
                     ModelLoadFailure.FILES -> COULD_NOT_LOAD
-                    ModelLoadFailure.RUNTIME -> Problems.speech(FailureKind.SERVER_ERROR)
+                    // A stored key a meeting pass keeps (UserText maps it), so no sentence of its own: the dictation screen shows the generic speech failure.
+                    ModelLoadFailure.RUNTIME -> RecordingMessages.TRANSCRIPTION_FAILED_KEPT
                 },
                 loadFailure = loadFailure,
             )

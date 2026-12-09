@@ -84,7 +84,11 @@ enum class StudioFault { MIC_PERMISSION, NOT_CONFIGURED, NO_SPEECH, MIC_UNAVAILA
 internal val NEVER_BEGAN=setOf(StudioFault.MIC_PERMISSION,StudioFault.NOT_CONFIGURED,StudioFault.MODEL_MISSING,StudioFault.MIC_UNAVAILABLE,StudioFault.START_REFUSED,StudioFault.LOW_STORAGE)
 
 /** The facts behind an ERROR. Null parts mean unknown, and unknown never unlocks a retry. */
-data class StudioFailure(val kind:FailureKind?=null,val delivery:Delivery?=null,val fault:StudioFault?=null)
+data class StudioFailure(
+    val kind:FailureKind?=null,val delivery:Delivery?=null,val fault:StudioFault?=null,
+    /** Why This phone's model did not load, when that ended the take. A reason value: a surface that shows its own sentence for it must not add the speech service one. */
+    val loadFailure:ModelLoadFailure?=null,
+)
 
 /**
  * The marks of one measured take (onphone-speed S1a), on the controller's own clock. [speechDoneAt] is the end of the piece loop and [readyAt] the
@@ -527,7 +531,7 @@ class StudioController(
                 val spoke=failure as? SpeechFailed
                 val shown=if(spoke?.kind==FailureKind.NO_LANGUAGE_MODEL)noLanguageModelMessage(selected) else modelLoadMessage(spoke?.loadFailure) ?: Problems.speech(spoke?.kind,(failure as? UserFacing)?.message)
                 mutable.update {it.copy(phase=StudioPhase.ERROR,message=shown,retry=audio!=null,loadingLanguage=null,
-                    failure=StudioFailure(spoke?.kind,spoke?.delivery))}
+                    failure=StudioFailure(spoke?.kind,spoke?.delivery,loadFailure=spoke?.loadFailure))}
             }}
             finally {mine?.close();if(take===mine)take=null}
         }

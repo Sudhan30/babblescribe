@@ -79,7 +79,10 @@ object OverlayErrors {
         val stale = !facts.targetValid
         // A changed field never gets text put back into it: no Retry, because the result could only land somewhere else.
         val canRetry = retry && !stale
+        // A phone model that did not load already has its own sentence as the panel's title (memory or files); the speech service one would contradict it.
+        val phoneLoadSaid = f?.loadFailure == ModelLoadFailure.MEMORY || f?.loadFailure == ModelLoadFailure.FILES
         val sentence = when {
+            phoneLoadSaid -> ""
             f?.fault == StudioFault.MIC_PERMISSION -> "BabbleScribe needs the microphone to record."
             f?.fault == StudioFault.NOT_CONFIGURED -> "Choose a speech connection to dictate."
             f?.fault == StudioFault.NO_SPEECH -> "Nothing was heard. Try again closer to the mic."

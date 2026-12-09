@@ -80,4 +80,8 @@ class UserTextTest {
     @Test @Config(qualifiers = "es") fun `in Spanish the phone model load notes of a meeting pass are localised`() {
         listOf(PhoneEngine.NOT_ENOUGH_MEMORY, PhoneEngine.COULD_NOT_LOAD).forEach { assertNotEquals(it, userText(c, it)) }
     }
+
+    @Test @Config(qualifiers = "es") fun `in Spanish the note a meeting keeps for a speech library that did not start is localised`() {
+        assertNotEquals(RecordingMessages.TRANSCRIPTION_FAILED_KEPT, userText(c, RecordingMessages.TRANSCRIPTION_FAILED_KEPT))
+    }
 }

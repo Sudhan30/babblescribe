@@ -153,25 +153,27 @@ class StudioFlowControllerTest {
         controller.close()
     }
     // ---- a phone step whose model does not load says why (reliability-12) ----
-    private suspend fun TestScope.phoneLoadMessage(create:(String,String,Int)->SpeechTranscriber?):String {
+    private suspend fun TestScope.phoneLoadMessage(create:(String,String,Int)->SpeechTranscriber?,reason:ModelLoadFailure):String {
         val mic=Mic();val r=route(PhoneEngine(c,"model-0",{2},create))
         val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true}))
         controller.start();mic.done(take(1));runCurrent();settle(controller)
         assertEquals(StudioPhase.ERROR,controller.state.value.phase);assertTrue(controller.state.value.retry)
         assertEquals(FailureKind.SERVER_ERROR,controller.state.value.failure?.kind)
+        // The reason travels on the failure, so the floating mic panel can leave out its speech service sentence.
+        assertEquals(reason,controller.state.value.failure?.loadFailure)
         return controller.state.value.message.also {controller.close()}
     }
     @Test fun aPhoneModelThatRunsOutOfMemorySaysSoNotTheSpeechServiceSentence()=runTest(dispatcher) {
-        val shown=phoneLoadMessage {_,_,_->throw OutOfMemoryError("heap")}
+        val shown=phoneLoadMessage({_,_,_->throw OutOfMemoryError("heap")},ModelLoadFailure.MEMORY)
         assertEquals(c.getString(R.string.speech_model_out_of_memory),shown)
         assertNotEquals(Problems.speech(FailureKind.SERVER_ERROR),shown)
     }
     @Test fun aPhoneModelWithMissingFilesSaysToDownloadAgain()=runTest(dispatcher) {
-        val shown=phoneLoadMessage {_,_,_->null}
+        val shown=phoneLoadMessage({_,_,_->null},ModelLoadFailure.FILES)
         assertEquals(c.getString(R.string.speech_model_files_unusable),shown)
     }
     @Test fun aPhoneModelWhoseNativeLibraryDidNotStartKeepsTheGenericSentence()=runTest(dispatcher) {
-        assertEquals(Problems.speech(FailureKind.SERVER_ERROR),phoneLoadMessage {_,_,_->throw ModelLoadException(ModelLoadFailure.RUNTIME)})
+        assertEquals(Problems.speech(FailureKind.SERVER_ERROR),phoneLoadMessage({_,_,_->throw ModelLoadException(ModelLoadFailure.RUNTIME)},ModelLoadFailure.RUNTIME))
     }
     // ---- every take that enters PROCESSING asks for the foreground service once (reliability-03) ----
     @Test fun aKeyboardTakeAsksForTheProcessingServiceOnceAfterStop()=runTest(dispatcher) {

@@ -31,6 +31,10 @@ class ModelLoadException(val reason: ModelLoadFailure) : RuntimeException(reason
  * * Any other [Error] (a missing or broken native library: UnsatisfiedLinkError, NoClassDefFoundError) is the runtime.
  * * An [Exception] is what the engine throws when its native allocation fails too (it never throws OutOfMemoryError from native code), so it is memory
  *   only when the files are complete and the phone is short of memory. [shortOfMemory] is read only then.
+ *
+ * Memory is decided before the hotword branch of [LocalTranscriber.create], on purpose: the engine throws the same exception for a failed native
+ *   allocation and for a rejected hotword setup, and a phone short of memory at that moment is the likelier cause. A hotword rejection on such a
+ *   phone is therefore reported as memory; once the person has freed memory the next try reports the hotword problem.
  */
 internal fun loadFailureOf(t: Throwable, filesComplete: Boolean, shortOfMemory: () -> Boolean): ModelLoadFailure? = when {
     t is OutOfMemoryError -> ModelLoadFailure.MEMORY
@@ -47,7 +51,7 @@ internal fun isShortOfMemory(lowMemory: Boolean, availBytes: Long, modelSizeMb: 
     lowMemory || (modelSizeMb > 0 && availBytes < modelSizeMb * 1024L * 1024L)
 
 /** [isShortOfMemory] with the phone's numbers. A phone that cannot report them is not called short, so the cure stays "download again". */
-private fun shortOfMemory(ctx: Context, modelName: String): Boolean = runCatching {
+internal fun shortOfMemory(ctx: Context, modelName: String): Boolean = runCatching {
     val info = android.app.ActivityManager.MemoryInfo()
     (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(info)
     isShortOfMemory(info.lowMemory, info.availMem, MODEL_CATALOG.firstOrNull { it.archive == modelName }?.sizeMb ?: 0)

@@ -187,7 +187,8 @@ class PhoneEngineTest {
     @Test fun `a native library that did not start does not tell the person to download again`() {
         val out = failure { _, _, _ -> throw ModelLoadException(ModelLoadFailure.RUNTIME) }
         assertEquals(ModelLoadFailure.RUNTIME, out.loadFailure); assertNotEquals(PhoneEngine.COULD_NOT_LOAD, out.note)
-        assertEquals(Problems.speech(FailureKind.SERVER_ERROR), out.note)
+        // The note is a stored key of a meeting pass: UserText maps it, so it is never an English sentence in another language.
+        assertEquals(RecordingMessages.TRANSCRIPTION_FAILED_KEPT, out.note)
     }
 
     @Test fun `a load reason never carries the engine's text`() {
@@ -228,6 +229,30 @@ class PhoneEngineTest {
         assertTrue(isShortOfMemory(lowMemory = false, availBytes = 399 * mb, modelSizeMb = 400))
         assertFalse(isShortOfMemory(lowMemory = false, availBytes = 400 * mb, modelSizeMb = 400))
         assertFalse(isShortOfMemory(lowMemory = false, availBytes = 0, modelSizeMb = 0))
+    }
+
+    @Test fun `a hotword rejection on a phone short of memory is reported as memory, on purpose`() {
+        // The engine throws one exception for a failed native allocation and for a rejected hotword setup; the classifier never sees which, so memory wins.
+        assertEquals(ModelLoadFailure.MEMORY, loadFailureOf(HotwordConfigurationException("rejected"), filesComplete = true) { true })
+        assertNull(loadFailureOf(HotwordConfigurationException("rejected"), filesComplete = true) { false })
+    }
+
+    // ---- the phone's own memory read (shortOfMemory), through Robolectric's ActivityManager ----
+    private fun memory(lowMemory: Boolean, availMb: Long) {
+        val info = android.app.ActivityManager.MemoryInfo().apply { this.lowMemory = lowMemory; availMem = availMb * 1024L * 1024L }
+        org.robolectric.Shadows.shadowOf(c.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).setMemoryInfo(info)
+    }
+
+    @Test fun `the phone's memory read is short when Android says low, or when less is free than the catalog size of the model`() {
+        val model = MODEL_CATALOG.first { it.sizeMb > 0 }
+        memory(lowMemory = true, availMb = 100_000); assertTrue(shortOfMemory(c, model.archive))
+        memory(lowMemory = false, availMb = model.sizeMb - 1L); assertTrue(shortOfMemory(c, model.archive))
+        memory(lowMemory = false, availMb = model.sizeMb.toLong()); assertFalse(shortOfMemory(c, model.archive))
+    }
+
+    @Test fun `a model outside the catalog is short only when Android says low`() {
+        memory(lowMemory = false, availMb = 1); assertFalse(shortOfMemory(c, "not-in-the-catalog"))
+        memory(lowMemory = true, availMb = 1); assertTrue(shortOfMemory(c, "not-in-the-catalog"))
     }
 
     @Test fun `the memory sentence fits the voice keyboard and the floating mic in every language`() {
