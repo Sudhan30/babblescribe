@@ -3,7 +3,7 @@ package dev.sudharsana.babbleflow
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -59,6 +59,8 @@ class NoteLayoutTest {
     private fun show() {
         compose.setContent { BabbleFlowTheme(false) { NotePage(app, repo, listOf(note), note.id, {}, { closed++ }) } }
         compose.waitUntilIdling { compose.onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty() }
+        // Where a title suggestion would go is read off the main thread, and when it lands the page changes above Save (see notePageSettled): measure and tap after that.
+        compose.awaitNotePageSettled()
     }
     private fun stored() = runBlocking { repo.entry("n") }
     private fun openTools() {
@@ -100,7 +102,8 @@ class NoteLayoutTest {
         show()
         compose.onNodeWithTag("note-save").assertIsNotEnabled()
         compose.onNodeWithTag("transcript-text").performTextReplacement("Hello there.")
-        compose.onNodeWithTag("note-save").assertIsEnabled().performClick()
+        compose.onNodeWithTag("note-save").assertIsEnabled()
+        compose.tapSaveOnNotePage()
         compose.waitUntilIdling { stored()?.text == "Hello there." }
         compose.waitUntilIdling { compose.onAllNodes(hasTestTag("note-save") and isNotEnabled()).fetchSemanticsNodes().isNotEmpty() }
     }
@@ -166,7 +169,7 @@ class NoteLayoutTest {
         compose.onNodeWithTag("menu-delete").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText(app.getString(R.string.delete_note_keep)).performClick()
         compose.onNodeWithTag("transcript-text").performTextReplacement("Hello there.")
-        compose.onNodeWithTag("note-save").performClick()
+        compose.tapSaveOnNotePage()
         compose.waitUntilIdling { stored()?.text == "Hello there." }
         compose.waitUntilIdling { runBlocking { repo.versionsOf("n") }.isNotEmpty() }
         compose.onNodeWithTag("note-more").performClick()
@@ -251,9 +254,7 @@ class NoteLayoutTest {
 
     @Test fun `a tap on the server delete toggle during the double tap wait leaves it unticked`() {
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        val store = VoiceRecordingStore(java.io.File(app.cacheDir, "nl-${UUID.randomUUID()}"), AesHistoryCipher { key })
-        val field = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
-        field.set(null, store)
+        val store = VoiceRecordingStore.createForTest(java.io.File(app.cacheDir, "nl-${UUID.randomUUID()}"), AesHistoryCipher { key })
         try {
             val rid = UUID.randomUUID().toString(); store.create(rid, 16000); store.append(rid, TestPcm.speech1s())
             store.update(store.get(rid).copy(status = "complete", serverUrl = "https://speech.example"))
@@ -288,13 +289,13 @@ class NoteLayoutTest {
             repeat(5) { compose.mainClock.advanceTimeByFrame() }
             compose.onNodeWithTag("delete-also-server").performClick()
             frames("the server delete toggle to be on") { runCatching { compose.onNodeWithTag("delete-also-server").assertIsOn() }.isSuccess }
-        } finally { compose.mainClock.autoAdvance = true; field.set(null, null); store.root.deleteRecursively() }
+        } finally { compose.mainClock.autoAdvance = true; VoiceRecordingStore.resetForTest(); store.root.deleteRecursively() }
     }
 
     @Test fun `the Switch version confirm waits out a double tap`() {
         show()
         compose.onNodeWithTag("transcript-text").performTextReplacement("Hello there.")
-        compose.onNodeWithTag("note-save").performClick()
+        compose.tapSaveOnNotePage()
         compose.waitUntilIdling { stored()?.text == "Hello there." && runBlocking { repo.versionsOf("n") }.isNotEmpty() }
         compose.waitUntilIdling { compose.onAllNodes(hasTestTag("note-save") and isNotEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("transcript-text").performTextReplacement("An unsaved edit.")

@@ -6,9 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import dev.sudharsana.babbleflow.ui.theme.LightColorScheme
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,8 +50,10 @@ class NotesListUiTest {
         val recs = linkedMapOf<String, VoiceRecording>()
         var meetings: Map<String, MeetingRecord> = emptyMap()
         var failure: Exception? = null
+        /** While set, the next build waits here: a test holds the audio join back, presses, then lets it land. */
+        @Volatile var gate: CompletableDeferred<Unit>? = null
         val tick = MutableSharedFlow<Long>(extraBufferCapacity = 8)
-        override suspend fun notes(): List<TranscriptEntry> { failure?.let { throw it }; return notes }
+        override suspend fun notes(): List<TranscriptEntry> { gate?.await(); failure?.let { throw it }; return notes }
         override fun recordingIds() = recs.keys.toList()
         override fun stamp(id: String) = recs[id]?.hashCode()?.toLong() ?: 0L
         override fun read(id: String) = recs[id]
@@ -245,6 +250,37 @@ class NotesListUiTest {
         compose.onAllNodesWithTag("audio-only-detail").assertCountEquals(0)
     }
 
+    /** Holds the audio join back with a gate, presses on a row that has audio, lets the join land under the finger, then lifts. */
+    private fun pressAcrossTheJoin(noteId: String, joined: () -> Boolean) {
+        val gate = CompletableDeferred<Unit>().also { source.gate = it }
+        val index = NotesIndexHolder(scope, source, 10, Dispatchers.Unconfined).also { it.start() }
+        show(source.notes, index)
+        assertNull("the join has not landed", index.rows.value)
+        compose.onNodeWithTag("swipe-note:$noteId").assertExists()
+        compose.onNodeWithTag("transcript-$noteId").performTouchInput { down(center) }
+        gate.complete(Unit)
+        compose.waitUntilIdling { index.rows.value != null && joined() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("transcript-$noteId").performTouchInput { up() }
+        compose.waitForIdle()
+    }
+
+    @Test fun `a press that began before the audio join lands still opens the meeting view`() {
+        source.notes = listOf(note("m1", recordingId = "m1"))
+        source.recs["m1"] = rec("m1", "complete")
+        source.meetings = mapOf("m1" to MeetingRecord("m1", MeetingStatus.READY))
+        pressAcrossTheJoin("m1") { marks("mark-meeting") == 1 }
+        assertEquals("the same row was kept under the finger", 1, count("swipe-take:m1"))
+        assertEquals(listOf(Routes.meetingView("m1")), sent)
+    }
+
+    @Test fun `a press that began before the audio join lands still opens the note`() {
+        source.notes = listOf(note("n1", recordingId = "r1"))
+        source.recs["r1"] = rec("r1", "complete")
+        pressAcrossTheJoin("n1") { count("swipe-take:r1") == 1 }
+        assertEquals(listOf(Routes.note("n1")), sent)
+    }
+
     @Test fun `a failed rebuild shows one fixed sentence and never the error text`() {
         source.failure = RuntimeException("secret /data/user/0/dev/files/voice-library/abc failed")
         show(listOf(note("n1")))
@@ -352,5 +388,34 @@ class NotesListUiTest {
         compose.setContent { BabbleFlowTheme(false) { VersionsDialog(versions, "v3", {}, canUse = true, onUse = {}) } }
         compose.waitForIdle()
         compose.onAllNodes(hasTestTag("version-divider-0").or(hasTestTag("version-divider-1")).or(hasTestTag("version-divider-2")), useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    /** How many pixels of the unmerged node with [text] are exactly [color]: a glyph is drawn solid in its own colour at its core. */
+    private fun inkOf(text: String, color: androidx.compose.ui.graphics.Color): Int {
+        val img = compose.onNode(hasText(text), useUnmergedTree = true).captureToImage()
+        val px = IntArray(img.width * img.height).also { img.readPixels(it) }
+        return px.count { it == color.toArgb() }
+    }
+
+    @Test fun `the trailing action word is drawn quiet, in the muted text colour and not the accent`() {
+        source.recs["a"] = rec("a", "saved");source.recs["c"] = rec("c", "interrupted")
+        show(emptyList())
+        compose.waitUntilIdling { count("take-a") == 1 && count("take-c") == 1 }
+        val scheme = LightColorScheme
+        for (word in listOf("Try again", "Continue")) {
+            assertTrue("$word has ink in onSurfaceVariant", inkOf(word, scheme.onSurfaceVariant) > 0)
+            assertEquals("$word has no ink in the accent colour", 0, inkOf(word, scheme.primary))
+        }
+        assertEquals("the row is still one TalkBack stop with the same description", "Not transcribed yet. Try again. Has audio", description("take-a"))
+    }
+
+    @Test fun `a meeting row brings the Meetings chip`() {
+        source.notes = listOf(note("m1", recordingId = "m1"), note("n2"))
+        source.recs["m1"] = rec("m1", "complete")
+        source.meetings = mapOf("m1" to MeetingRecord("m1", MeetingStatus.READY))
+        show(source.notes)
+        compose.waitUntilIdling { marks("mark-meeting") == 1 }
+        compose.onNodeWithTag("notes-filter-meetings").assertExists();compose.onNodeWithTag("notes-filter-all").assertExists()
+        compose.onAllNodesWithTag("notes-filter-pinned").assertCountEquals(0)
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,7 +50,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
     val hairline = BabbleScribe.colors.hairline
     val inset = LocalCardInset.current
     val rowModifier = Modifier.fillMaxWidth().bleed(inset).then(modifier)
-            .then(if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else Modifier)
             .drawBehind { if (divider) drawLine(hairline, Offset(inset.toPx(), size.height - 0.5f), Offset(size.width - inset.toPx(), size.height - 0.5f), 1.dp.toPx()) }
             .heightIn(min = if (supporting != null) 64.dp else 56.dp)
             .padding(horizontal = inset, vertical = Spacing.s12)

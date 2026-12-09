@@ -79,15 +79,25 @@ internal object NotesRows {
         return groups
     }
 
+    /**
+     * The identity of a row for the lazy list, which is not always [NoteRow.key]. The row key says how the index joined the row, so it changes when
+     * the join lands (`note:<id>` becomes `take:<recording>` once the audio is matched) and again when a second note names the same recording.
+     * Used as the list's item key that would dispose the row and draw a new one under the finger: a press is dropped, the scroll anchor can go and
+     * the row animation restarts. A row with a note is therefore always `note:<id>`, which no join changes. A row without a note keeps its own key
+     * (`take:<recording>`), which is unique per recording. The two prefixes cannot meet, and a heading key starts with `head:`. The test tags still
+     * read [NoteRow.key], so they are unchanged.
+     */
+    fun identity(row: NoteRow): String = row.note?.let { NotesIndex.NOTE + it.id } ?: row.key
+
     /** One entry of the lazy list: a heading, or one row with its place in its card. */
     sealed interface Item {
-        /** Unique across the list: a heading key starts with `head:`, a row key is the row's own take or note key. */
+        /** Unique across the list: a heading key starts with `head:`, a row key is [NotesRows.identity]. */
         val key: String
         data class Heading(val pinned: Boolean, val day: LocalDate?, val first: Boolean) : Item {
             override val key: String = if (pinned) "head:pinned" else "head:day:$day"
         }
         data class Line(val row: NoteRow, val first: Boolean, val last: Boolean) : Item {
-            override val key: String get() = row.key
+            override val key: String get() = identity(row)
         }
     }
 
@@ -119,6 +129,20 @@ internal enum class NotesFilter {
         PINNED -> row.pinned
         MEETINGS -> row.meeting != null || row.note?.source == "meeting"
         SHARED -> row.note?.source.let { it == TranscriptSource.SHARED || it == TranscriptSource.SHARED_LOCAL }
+    }
+
+    companion object {
+        /**
+         * The chips to draw, in order. All always shows. Any other chip shows only when it would list at least one row, so a person cannot pick a
+         * filter that opens an empty list, and Shared also needs [shareAudioEnabled]. The [chosen] chip always shows, even when its rows are gone,
+         * so the selection stays visible and All stays one tap away. When All would be the only chip the list is empty: a single chip filters nothing.
+         */
+        fun shown(rows: List<NoteRow>, chosen: NotesFilter, shareAudioEnabled: Boolean): List<NotesFilter> {
+            val chips = entries.filter { f ->
+                f == ALL || f == chosen || ((f != SHARED || shareAudioEnabled) && NotesRows.filter(rows, "", f).isNotEmpty())
+            }
+            return if (chips.size > 1) chips else emptyList()
+        }
     }
 }
 

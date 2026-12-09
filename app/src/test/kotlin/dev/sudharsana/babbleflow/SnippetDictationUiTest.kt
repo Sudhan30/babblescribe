@@ -49,7 +49,7 @@ class SnippetDictationUiTest {
 
     @Test fun `Studio says a snippet was used and Show as spoken saves the spoken words as an edit`() {
         compose.setContent {BabbleFlowApp(compose.activity,startScreen="studio",repository=history,studioController=studio)}
-        compose.onNodeWithContentDescription("Start recording").performScrollTo().performClick()
+        compose.startRecordingOnScreen(compose.activity,studio)
         compose.onNodeWithContentDescription("Stop and transcribe").performScrollTo().performClick()
         idleUntil("ready") {studio.state.value.phase==StudioPhase.READY}
         compose.waitForIdle()

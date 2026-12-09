@@ -98,7 +98,7 @@ import dev.sudharsana.babbleflow.ui.components.DocumentColumn
 import dev.sudharsana.babbleflow.ui.components.DocumentField
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.EmptyState
-import dev.sudharsana.babbleflow.ui.components.LearnMore
+import dev.sudharsana.babbleflow.ui.components.LearnMoreSettings
 import dev.sudharsana.babbleflow.ui.components.ListRow
 import dev.sudharsana.babbleflow.ui.components.NotesPage
 import dev.sudharsana.babbleflow.ui.components.PrimaryButton
@@ -165,6 +165,8 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
     index: NotesIndexHolder? = null,
     /** Whether Share audio in is on in this build. The Shared audio chip shows only then. */
     shareAudioEnabled: Boolean = c.resources.getBoolean(R.bool.share_audio_enabled),
+    /** The empty state's Record a thought: starts and locks a take in place through the app's quick take gate, as Home's button does. */
+    onRecord: () -> Unit = {},
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     // Remembered for the session only: it survives rotation but is never written to storage.
@@ -209,7 +211,9 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
                             IconButton({ search = "" }, Modifier.testTag("search-clear")) { Icon(Icons.Rounded.Close, stringResource(R.string.notes_search_clear)) }
                         }) else null,
                     )
-                    if (rows.isNotEmpty()) NotesFilterChips(chip, shareAudioEnabled) { chipName = it.name }
+                    // A chip shows only when it has notes (and the chosen one always shows); with nothing to choose between there is no row.
+                    val chips = if (rows.isNotEmpty()) NotesFilter.shown(rows, chip, shareAudioEnabled) else emptyList()
+                    if (chips.isNotEmpty()) NotesFilterChips(chips, chip) { chipName = it.name }
                     if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = BabbleScribe.colors.hairline)
                     // A fixed sentence on purpose: a store error can name a file or hold text, so it is never shown or logged.
                     if (indexError != null) {
@@ -233,7 +237,7 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
                         rows.isEmpty() -> EmptyState(
                             stringResource(R.string.history_empty_body),
                             title = stringResource(R.string.quick_widget_no_notes), icon = Icons.Rounded.Mic, tone = SectionTone.CAPTURE,
-                            action = { PrimaryButton(stringResource(R.string.history_empty_action), { navigate("studio") }) },
+                            action = { PrimaryButton(stringResource(R.string.insx_empty_none_action), onRecord, Modifier.testTag("notes-empty-record")) },
                         )
                         chip != NotesFilter.ALL && search.isBlank() -> EmptyState(
                             stringResource(R.string.notes_filter_empty), icon = Icons.Rounded.SearchOff,
@@ -271,19 +275,18 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
             }
             if (rows.isNotEmpty()) {
                 item(key = "learn-more", contentType = "learn-more") {
-                    LearnMore(
-                        stringResource(R.string.history_learn_summary),
-                        stringResource(R.string.history_learn_detail),
-                        Modifier.padding(top = Spacing.section),
-                    )
+                    Column(Modifier.fillMaxWidth().padding(top = Spacing.section), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                        Text(stringResource(R.string.history_learn_summary), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        LearnMoreSettings(stringResource(R.string.history_learn_detail))
+                    }
                 }
             }
         }
     }
 }
 
-/** Quick filters under the search field: single select, wrapping at large text. FilterChip keeps the 48 dp target and exposes the selected state to TalkBack. */
-@Composable private fun NotesFilterChips(chosen: NotesFilter, shareAudioEnabled: Boolean, onChoose: (NotesFilter) -> Unit) {
+/** Quick filters under the search field: single select, wrapping at large text. FilterChip keeps the 48 dp target and exposes the selected state to TalkBack. [chips] is what [NotesFilter.shown] chose. */
+@Composable private fun NotesFilterChips(chips: List<NotesFilter>, chosen: NotesFilter, onChoose: (NotesFilter) -> Unit) {
     val label = mapOf(
         NotesFilter.ALL to stringResource(R.string.notes_filter_all), NotesFilter.PINNED to stringResource(R.string.notes_pinned),
         NotesFilter.MEETINGS to stringResource(R.string.notes_filter_meetings), NotesFilter.SHARED to stringResource(R.string.notes_filter_shared),
@@ -293,7 +296,7 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
         Modifier.fillMaxWidth().semantics { contentDescription = group }.testTag("notes-filter-chips"),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
-        NotesFilter.entries.filter { it != NotesFilter.SHARED || shareAudioEnabled }.forEach { f ->
+        chips.forEach { f ->
             InsightChip(label.getValue(f), f == chosen, "notes-filter-${f.name.lowercase()}", Modifier.heightIn(min = 48.dp)) { onChoose(f) }
         }
     }
@@ -400,7 +403,8 @@ internal fun rowActionLabelRes(state: RowState): Int? = when (state) {
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalAlignment = Alignment.CenterVertically) {
                 if (action != null) {
-                    Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    // Quiet on purpose: the whole row is the tap target, so this word is a label, not a button.
+                    Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (row.meeting != null) {
                     Icon(Icons.Rounded.Groups, null, Modifier.size(20.dp).testTag("mark-meeting"), tint = MaterialTheme.colorScheme.onSurfaceVariant)

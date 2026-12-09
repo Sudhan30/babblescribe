@@ -38,17 +38,15 @@ class HistorySettingsLeftoversTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private lateinit var repo: TranscriptRepository
     private lateinit var audio: VoiceRecordingStore
-    private val field get() = VoiceRecordingStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
 
     @Before fun setup() {
         awaitStartupStamp(app)
         app.appPrefs().edit().clear().putLong(NoteDeletion.CUTOFF_PREF, System.currentTimeMillis() + 60_000).putLong(NoteDeletion.NEWEST_PREF, System.currentTimeMillis() + 60_000).commit()
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "lo-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
-        audio = VoiceRecordingStore(File(app.cacheDir, "lo-audio-${UUID.randomUUID()}"), AesHistoryCipher { key })
-        field.set(null, audio)
+        audio = VoiceRecordingStore.createForTest(File(app.cacheDir, "lo-audio-${UUID.randomUUID()}"), AesHistoryCipher { key })
     }
-    @After fun cleanup() { field.set(null, null); audio.root.deleteRecursively() }
+    @After fun cleanup() { VoiceRecordingStore.resetForTest(); audio.root.deleteRecursively() }
 
     private fun leftover(id: String, status: String = "complete") {
         audio.create(id, 48000); audio.append(id, ByteArray(9600)); audio.modify(id) { it.copy(status = status) }
