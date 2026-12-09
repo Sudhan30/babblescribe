@@ -9,19 +9,25 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 
 /**
- * True once the note page is up, which is when nothing above the Save button can still move on its own.
+ * True once the note page is up, which is when nothing above the Save button can still move on its own, provided the class has [FreshNotePageReadMemory].
  *
  * Why a tap on Save waits for the page at all. The Suggest title route is read on an IO thread when the page opens, and a page that changes above Save
  * after a tap has worked out where Save is makes the touch come down where Save was and go up where it is not: Save never sees a click and nothing is
  * saved. That used to happen: the line saying why Suggest title is off was inserted between the title and the text when the read landed and moved
  * everything under it (73 px at the test's 412 dp xhdpi screen). Now nothing is drawn when no title can be written, and the title row keeps its room
  * (invisible) while the read is out and across a route that turns ready or stops being ready, so the read landing moves nothing in the cases a test
- * starts from (nothing kept from an earlier read, or the last read ready). The one rise left is an open after a read that found no route, when the
- * route is now ready: the button appears once. `NoteTitleLineStaysPutTest` names it and shows what moves and what does not.
+ * starts from: nothing kept from an earlier read, or the last read ready. The one rise left is an open after a read that found no route, when the
+ * route is now ready: the button appears once, after this returns. `NoteTitleLineStaysPutTest` names it and shows what moves and what does not.
+ *
+ * That memory is a static that outlives a test class, so a class must not inherit it from the one before. This wait does not look at the read, so it cannot
+ * tell the rise from a page that stands still: it is deterministic only because [FreshNotePageReadMemory] starts every test with nothing kept. It fails
+ * at once, naming the rule, when a class waits for the page without it.
  * The editor is on from the first frame and Save appears with the first edit, so a test that types first and then taps has the page it needs.
  */
-internal fun ComposeTestRule.notePageSettled(): Boolean =
-    onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty()
+internal fun ComposeTestRule.notePageSettled(): Boolean {
+    check(FreshNotePageReadMemory.active) { "A test that waits for the note page needs `@get:Rule val freshPageRead = FreshNotePageReadMemory()`: without it the page can start from a remembered \"no route\" left by an earlier class, and the button row is then inserted after this returns (see notePageSettled)." }
+    return onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty()
+}
 
 /** Waits until nothing above the Save button can still move (see [notePageSettled]). The wait names what it is waiting for when it gives up. */
 internal fun ComposeTestRule.awaitNotePageSettled() = waitUntilIdling { notePageSettled() }

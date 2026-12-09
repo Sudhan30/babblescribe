@@ -31,6 +31,7 @@ import javax.crypto.KeyGenerator
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NoteLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val freshPageRead = FreshNotePageReadMemory()
     private val app get() = compose.activity
     private lateinit var repo: TranscriptRepository
     private lateinit var store: TranscriptStore
@@ -64,7 +65,8 @@ class NoteLayoutTest {
     private fun show() {
         compose.setContent { BabbleFlowTheme(false) { NotePage(app, repo, listOf(note), note.id, {}, { closed++ }) } }
         compose.waitUntilIdling { compose.onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty() }
-        // Where a title suggestion would go is read off the main thread, and when it lands the page changes above Save (see notePageSettled): measure and tap after that.
+        // Where a title suggestion would go is read off the main thread. The rule above starts the page with nothing remembered, so it holds the title row's
+        // room from the first frame and the read landing moves nothing above Save (see notePageSettled): measure and tap once the page is up.
         compose.awaitNotePageSettled()
     }
     private fun stored() = runBlocking { repo.entry("n") }

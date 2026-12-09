@@ -41,6 +41,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NotePageTapsTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val freshPageRead = FreshNotePageReadMemory()
     private var late by mutableStateOf(false)
     private var up by mutableStateOf(true)
     private var saved = 0

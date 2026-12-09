@@ -25,6 +25,7 @@ import javax.crypto.KeyGenerator
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CorrectionCardTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val freshPageRead = FreshNotePageReadMemory()
     private val app get() = compose.activity
     private val prefs get() = app.appPrefs()
     private val fix = CorrectionFinder.Correction("Sudarsana", "Sudharsana")

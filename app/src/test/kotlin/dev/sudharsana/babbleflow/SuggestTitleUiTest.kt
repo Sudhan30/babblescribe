@@ -22,6 +22,7 @@ import javax.crypto.KeyGenerator
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SuggestTitleUiTest {
     @get:Rule val retrying=RetryOnComposeRace()
+    @get:Rule val freshPageRead=FreshNotePageReadMemory()
     private val compose get()=retrying.compose
     private val app get()=compose.activity
     private lateinit var repo:TranscriptRepository

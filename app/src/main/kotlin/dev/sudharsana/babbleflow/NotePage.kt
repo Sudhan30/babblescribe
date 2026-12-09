@@ -434,6 +434,7 @@ import java.util.UUID
                                     // The row keeps its room, drawn invisible (no semantics, no tag), so nothing under the title moves when the route turns ready or stops being ready
                                     // while the page is open. Room is held while the read is out and the last read was ready or never kept, while the page was opened in a Private session (it
                                     // ends and the route may be ready again; a session that starts later holds nothing, a route that was ready had already drawn the row), and for the rest of the open once the row has been drawn or held.
+                                    // The one rise: where the last read found none, nothing is held, so a setup that turns ready under an open page (and the title then changes, which reads again) inserts the row once.
                                     val titleLive = suggesting || suggestion != null || titleNote.isNotBlank()
                                     val titleReady = titleRoute is TitleButtonRoute.Ready || (titleRoute == null && lastReadReady == true)
                                     val buttonDrawn = titleReady || titleLive

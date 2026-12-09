@@ -32,7 +32,8 @@ import javax.crypto.KeyGenerator
  * row's room, drawn invisible with nothing for the screen reader, while the read is out and the last read was ready or never kept, while a Private session
  * is on, and for the rest of an open once the row was drawn or held. So the text and what sits under it stay where they are when the read lands and when
  * the route turns ready or stops being ready with the page open. Each test holds the read behind a gate, measures, lets the read land and measures again.
- * The one rise left is named in `a setup that became ready since the last read shows its button once`.
+ * The one rise left is named in `a setup that became ready since the last read shows its button once`; its other form, a setup that becomes ready while a page
+ * that found none stays open, is pinned in `a route that turns ready while the page is open, after a kept no, shows its button once`.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
@@ -181,8 +182,12 @@ class NoteTitleLineStaysPutTest {
         hold(ready); open(); assertEquals(loaded, bounds("note-meta")); landed(); readyLoaded(); assertEquals(loaded, bounds("note-meta"))
     }
 
-    /** The page opened and the route turned ready later (the title changed, so the page reads again): the room was held from the first frame, so nothing moves. */
-    @Test fun `a route that turns ready while the page is open moves nothing`() {
+    /**
+     * Nothing was kept from an earlier read (a first open), so the room is held from the first frame and stays held for the rest of the open: a route that
+     * turns ready later (the title changed, so the page reads again) takes the held room and moves nothing. This is not the usual state of a person with no
+     * route, whose last read is a kept no: see `a route that turns ready while the page is open, after a kept no, shows its button once`.
+     */
+    @Test fun `with nothing kept a route that turns ready while the page is open moves nothing`() {
         hold(none); open(); landed(); compose.waitForIdle()
         assertFalse(buttonShown())
         val text = bounds("transcript-text"); val below = bounds("note-meta")
@@ -190,6 +195,28 @@ class NoteTitleLineStaysPutTest {
         notes = listOf(note.copy(title = "Plan B")); compose.waitForIdle()
         readyLoaded()
         assertEquals(text, bounds("transcript-text")); assertEquals("the page moved when the route turned ready", below, bounds("note-meta"))
+    }
+
+    /**
+     * The limit of the above, pinned so the page text and the code agree. The usual state of a person with no route: the last read was a kept no, so the
+     * page holds nothing. If the setup becomes ready while that page stays open and the title then changes (the only time the page reads again), the button
+     * row is inserted once, between the title and the text, and the text and what is under it move down by that row. Rare (the setup must change under an open note), and the
+     * room is not held in the usual state on purpose: holding it would leave a blank row under every note for everyone who has no route.
+     */
+    @Test fun `a route that turns ready while the page is open, after a kept no, shows its button once`() {
+        TitleButtonRoute.notePageRead(app, none)
+        TitleButtonRoute.pageRead = { _, _ -> none }
+        open(); compose.waitForIdle()
+        assertFalse(buttonShown()); assertNothingSaysWhy()
+        val title = bounds("transcript-title"); val text = bounds("transcript-text"); val below = bounds("note-meta")
+        TitleButtonRoute.pageRead = { _, _ -> ready }
+        notes = listOf(note.copy(title = "Plan B")); compose.waitForIdle()
+        readyLoaded()
+        assertEquals("the title must not move", title, bounds("transcript-title"))
+        assertTrue("the button row is inserted once, between the title and the text, pushing both down", bounds("transcript-text").top > text.top)
+        assertTrue("what is under the text moves with it", bounds("note-meta").top > below.top)
+        assertFalse(lineShown())
+        assertEquals(true, stored())
     }
 
     /** The same for a route that stops being ready while the page is open. */

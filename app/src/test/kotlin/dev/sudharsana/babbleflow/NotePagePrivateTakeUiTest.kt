@@ -29,6 +29,7 @@ import javax.crypto.KeyGenerator
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NotePagePrivateTakeUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val freshPageRead = FreshNotePageReadMemory()
     private val app get() = compose.activity
     private val mic = StudioViewModelTest.FakeMic()
     private val pending = CompletableDeferred<StudioText>()

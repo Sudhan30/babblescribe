@@ -32,6 +32,7 @@ class PolishedInTabsScreenTest {
     // UnconfinedTestDispatcher, which resumed a recomposition on whichever thread finished the work (here the IO thread of a repository save), so
     // a frame was measured on that thread while the test thread was laying out too ("DepthSortedSet.add called on an unattached node"), now and then, under load.
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val freshPageRead = FreshNotePageReadMemory()
     private val app get() = compose.activity
     private val prefs get() = app.appPrefs()
     private val oldCall = RewriteRun.polishedCall
@@ -74,8 +75,8 @@ class PolishedInTabsScreenTest {
             }
         }
         compose.waitForIdle()
-        // The writing route is read off the main thread. The title row keeps its room while the read is out, so the tab row stays put when it lands (see
-        // notePageSettled); wait for the page before any tap so a tap's place is the place the touch lands on.
+        // The writing route is read off the main thread. The rule above starts the page with nothing remembered, so it holds the title row's room from the
+        // first frame and the tab row stays put when the read lands (see notePageSettled); wait for the page before any tap.
         compose.awaitNotePageSettled()
     }
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
