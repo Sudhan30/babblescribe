@@ -84,6 +84,12 @@ class DictationOverlayService : AccessibilityService() {
 
         /** The channel of the foreground notification this service used to post. Deleted on connect for installs that still have it. */
         internal const val LEGACY_CHANNEL_ID = "dictation_overlay"
+
+        /**
+         * The one rule for a floating mic take that a turned off screen must end: it is recording, and it is this surface's own take. The screen off stop and
+         * the keep screen on flag both read it, so the two can never disagree: the screen is held on exactly while a screen off would end the take.
+         */
+        internal fun endsOnScreenOff(session: StudioState): Boolean = session.phase == StudioPhase.RECORDING && session.source == "overlay"
     }
 
     // Colours and fonts from the shared tokens; rebuilt whenever the overlay is (re)created.
@@ -193,7 +199,22 @@ class DictationOverlayService : AccessibilityService() {
      */
     internal fun stopOwnTakeOnScreenOff() {
         val s = RecordingRuntime.peek()?.state?.value ?: return
-        if (s.phase == StudioPhase.RECORDING && s.source == "overlay") stopAndTranscribe()
+        if (endsOnScreenOff(s)) stopAndTranscribe()
+    }
+    /**
+     * Holds the screen on while a screen off would end the take, so that only the power button ends it and a take longer than the screen timeout is not cut
+     * short. Derived from the shared session in the state collector, and once more when the window is built, never at a start or a stop: every way out of a
+     * take (Stop, Cancel, an error, the screen off stop) changes the session, so none can leave the flag set. It touches only this one bit of the window flags
+     * and asks the window manager for a layout pass only when the bit changes. The flag counts only while the window is visible, see [wantsOverlay].
+     */
+    private fun syncKeepScreenOn(session: StudioState) {
+        val params = layoutParams ?: return
+        val view = overlayView ?: return
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        val want = endsOnScreenOff(session)
+        if ((params.flags and flag != 0) == want) return
+        params.flags = if (want) params.flags or flag else params.flags and flag.inv()
+        try { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, params) } catch (e: Exception) { Log.e(TAG, "keep screen on update failed", e) }
     }
     private fun keyguardLocked() = (getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked
     /**
@@ -333,6 +354,7 @@ class DictationOverlayService : AccessibilityService() {
         sessionScope.launch {
             RecordingRuntime.get(this@DictationOverlayService).state.collect {session->
               try {
+                syncKeepScreenOn(session)   // first, so a later step that throws cannot leave the screen held on
                 state=when(session.phase) {StudioPhase.RECORDING->State.RECORDING;StudioPhase.PROCESSING->State.TRANSCRIBING;else->State.IDLE}
                 // Only on a change: the look resets the level ring, and level ticks arrive on every emission.
                 // A paused take keeps its HUD (with "Paused" and the time kept), so resuming never rebuilds it or restarts the timer.
@@ -1062,6 +1084,8 @@ class DictationOverlayService : AccessibilityService() {
         button = img
         spinner = ring
         layoutParams = params
+        // A rebuilt overlay (a theme change, "Show floating mic now") has fresh flags: take the bit from the take that is running, if any.
+        syncKeepScreenOn(RecordingRuntime.get(this).state.value)
         try {
             wm.addView(feedback, feedbackParams)
             feedbackView = feedback
