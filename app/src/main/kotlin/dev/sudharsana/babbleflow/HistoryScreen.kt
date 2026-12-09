@@ -209,7 +209,9 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
                             IconButton({ search = "" }, Modifier.testTag("search-clear")) { Icon(Icons.Rounded.Close, stringResource(R.string.notes_search_clear)) }
                         }) else null,
                     )
-                    if (rows.isNotEmpty()) NotesFilterChips(chip, shareAudioEnabled) { chipName = it.name }
+                    // A chip shows only when it has notes (and the chosen one always shows); with nothing to choose between there is no row.
+                    val chips = if (rows.isNotEmpty()) NotesFilter.shown(rows, chip, shareAudioEnabled) else emptyList()
+                    if (chips.isNotEmpty()) NotesFilterChips(chips, chip) { chipName = it.name }
                     if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = BabbleScribe.colors.hairline)
                     // A fixed sentence on purpose: a store error can name a file or hold text, so it is never shown or logged.
                     if (indexError != null) {
@@ -282,8 +284,8 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
     }
 }
 
-/** Quick filters under the search field: single select, wrapping at large text. FilterChip keeps the 48 dp target and exposes the selected state to TalkBack. */
-@Composable private fun NotesFilterChips(chosen: NotesFilter, shareAudioEnabled: Boolean, onChoose: (NotesFilter) -> Unit) {
+/** Quick filters under the search field: single select, wrapping at large text. FilterChip keeps the 48 dp target and exposes the selected state to TalkBack. [chips] is what [NotesFilter.shown] chose. */
+@Composable private fun NotesFilterChips(chips: List<NotesFilter>, chosen: NotesFilter, onChoose: (NotesFilter) -> Unit) {
     val label = mapOf(
         NotesFilter.ALL to stringResource(R.string.notes_filter_all), NotesFilter.PINNED to stringResource(R.string.notes_pinned),
         NotesFilter.MEETINGS to stringResource(R.string.notes_filter_meetings), NotesFilter.SHARED to stringResource(R.string.notes_filter_shared),
@@ -293,7 +295,7 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
         Modifier.fillMaxWidth().semantics { contentDescription = group }.testTag("notes-filter-chips"),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
-        NotesFilter.entries.filter { it != NotesFilter.SHARED || shareAudioEnabled }.forEach { f ->
+        chips.forEach { f ->
             InsightChip(label.getValue(f), f == chosen, "notes-filter-${f.name.lowercase()}", Modifier.heightIn(min = 48.dp)) { onChoose(f) }
         }
     }
@@ -400,7 +402,8 @@ internal fun rowActionLabelRes(state: RowState): Int? = when (state) {
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalAlignment = Alignment.CenterVertically) {
                 if (action != null) {
-                    Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    // Quiet on purpose: the whole row is the tap target, so this word is a label, not a button.
+                    Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (row.meeting != null) {
                     Icon(Icons.Rounded.Groups, null, Modifier.size(20.dp).testTag("mark-meeting"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
