@@ -74,7 +74,8 @@ val StudioState.blocksRecover:Boolean get()=privateSession || takePrivate
 private val StudioState.delivered:Boolean get()=quickCapture && !copyPending
 
 /** How a meeting ended: [noteId] and [status] are null when nothing was kept. */
-data class MeetingResult(val noteId:String?,val durationMs:Long,val status:String?,val message:String)
+/** [detailsSaved] is true only when the meeting details were written next to the note. A note can exist without them (the audio is kept), and then "Open meeting" has nothing to open. */
+data class MeetingResult(val noteId:String?,val durationMs:Long,val status:String?,val message:String,val detailsSaved:Boolean)
 
 /** Errors that are not a provider answer: setup, permission and capture problems. A provider answer is a [FailureKind]. */
 enum class StudioFault { MIC_PERMISSION, NOT_CONFIGURED, NO_SPEECH, MIC_UNAVAILABLE, START_REFUSED, DISCARDED, INTERRUPTED, MODEL_MISSING, LOW_STORAGE }
@@ -1132,7 +1133,7 @@ class StudioController(
             else->context.getString(R.string.l10n_fin_a_meeting_saved,minutes)
         }
         meetingCapture=null;meetingRefusal=null;pauseLimitHit=false
-        mutable.update {StudioState(privateSession=false,message=message,meeting=MeetingResult(record.id,record.durationMs,status,message)).carry(it)}
+        mutable.update {StudioState(privateSession=false,message=message,meeting=MeetingResult(record.id,record.durationMs,status,message,written==MeetingWrite.Saved)).carry(it)}
     }
     /** The capture could not keep any audio (nothing was captured, or it failed before the first segment). */
     private fun failMeeting(error:String) {
@@ -1140,7 +1141,7 @@ class StudioController(
         meetingStore()?.let {putBackMeeting(it,id)}
         val message=meetingRefusal ?: error
         pauseJob?.cancel();pauseJob=null;meetingCapture=null;meetingRefusal=null;pauseLimitHit=false
-        mutable.update {StudioState(privateSession=false,message=message,meeting=MeetingResult(null,0L,null,message)).carry(it)}
+        mutable.update {StudioState(privateSession=false,message=message,meeting=MeetingResult(null,0L,null,message,false)).carry(it)}
     }
 
     fun close() {cancel();pairWatch.cancel();errorWatch.cancel();sessionScope.cancel()}
