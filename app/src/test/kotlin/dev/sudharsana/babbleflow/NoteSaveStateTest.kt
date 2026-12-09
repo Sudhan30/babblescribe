@@ -400,8 +400,9 @@ class NoteSaveStateTest {
         try {
             compose.tapSaveOnNotePage()
             compose.waitUntilIdling { saving() }
-            // The list shows another title now (the effect has run once the page is idle), before the save lands.
-            entries = listOf(stored()!!.copy(title = "Elsewhere")); compose.waitForIdle()
+            // The list shows another title now, before the save lands. The looper is idled here so the title effect has run before the save is let go: it is
+            // queued behind this change, and the save's own continuation cannot be queued until the version store is released.
+            entries = listOf(stored()!!.copy(title = "Elsewhere")); compose.waitUntilIdling { true }
         } finally { release.countDown(); holder.join(10_000) }
         compose.waitUntilIdling { stored()?.text == "Hello there." && !saving() }
         compose.onNodeWithTag("transcript-title").assertTextEquals("Typed B")
