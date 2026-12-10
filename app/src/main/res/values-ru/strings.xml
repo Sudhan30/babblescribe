@@ -2625,7 +2625,6 @@
     <string name="dl_files_incomplete">Файлы модели неполные. Повторите попытку.</string>
     <string name="dl_could_not_install">Не удалось установить модель. Повторите попытку.</string>
     <string name="dl_checksum">Скачанная модель не прошла проверку целостности и была удалена. Повторите попытку в надёжной сети.</string>
-    <string name="dl_http">Загрузка вернула HTTP %1$d</string>
     <string name="dl_incomplete">Загрузка неполная. Повторите попытку.</string>
     <string name="dl_cannot_resume">Сервер не смог продолжить загрузку. Повторите попытку.</string>
     <string name="dl_already_running">Эта модель уже скачивается.</string>

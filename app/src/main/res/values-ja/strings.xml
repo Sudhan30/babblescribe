@@ -2625,7 +2625,6 @@
     <string name="dl_files_incomplete">モデルのファイルが不完全です。もう一度お試しください。</string>
     <string name="dl_could_not_install">モデルをインストールできませんでした。もう一度お試しください。</string>
     <string name="dl_checksum">ダウンロードしたモデルが整合性チェックに失敗したため削除されました。信頼できるネットワークでもう一度お試しください。</string>
-    <string name="dl_http">ダウンロードでHTTP %1$dが返されました</string>
     <string name="dl_incomplete">ダウンロードが完了していません。もう一度お試しください。</string>
     <string name="dl_cannot_resume">サーバーがダウンロードを再開できませんでした。もう一度お試しください。</string>
     <string name="dl_already_running">このモデルはすでにダウンロード中です。</string>

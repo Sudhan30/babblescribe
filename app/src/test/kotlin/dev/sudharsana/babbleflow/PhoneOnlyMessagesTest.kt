@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,9 +86,8 @@ class PhoneOnlyMessagesTest {
         }
     }
 
-    @Test @Config(qualifiers = "ja") fun `in Japanese every download error message is in the phone's language and the status survives`() {
+    @Test @Config(qualifiers = "ja") fun `in Japanese every download error message is in the phone's language`() {
         (DownloadMessages.known + statusLine).forEach { message -> notEnglish(message, DownloadMessages.text(c, DownloadState.Error(message))) }
-        assertTrue(DownloadMessages.text(c, DownloadState.Error(HttpFailure(404).message.orEmpty())).contains("404"))
     }
 
     @Test fun `a message the table does not know is never shown as written`() {
@@ -100,8 +100,10 @@ class PhoneOnlyMessagesTest {
         assertEquals(c.getString(R.string.download_failed), DownloadMessages.text(c, DownloadState.Error("HTTP 404")))
     }
 
-    @Test fun `the status in a download line is a number the app read, never text from the server`() {
-        assertEquals(c.getString(R.string.dl_http, 404), DownloadMessages.text(c, DownloadState.Error(HttpFailure(404).message.orEmpty())))
+    @Test fun `an HTTP status line is shown from its failure kind, as ADR-018 rule 1 says`() {
+        val shown = DownloadMessages.text(c, DownloadState.Error(HttpFailure(404).message.orEmpty(), DownloadFailure.NETWORK))
+        assertEquals(c.getString(R.string.phone_model_failed_network), shown)
+        assertFalse(shown.contains("404"))
         assertEquals(c.getString(R.string.download_failed), DownloadMessages.text(c, DownloadState.Error("${DownloadMessages.HTTP_PREFIX}404 secret.example")))
     }
 }

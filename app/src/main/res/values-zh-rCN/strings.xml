@@ -2625,7 +2625,6 @@
     <string name="dl_files_incomplete">模型文件不完整。请重试。</string>
     <string name="dl_could_not_install">无法安装模型。请重试。</string>
     <string name="dl_checksum">下载的模型未通过完整性检查，已被删除。请在可信的网络上重试。</string>
-    <string name="dl_http">下载返回了 HTTP %1$d</string>
     <string name="dl_incomplete">下载不完整。请重试。</string>
     <string name="dl_cannot_resume">服务器无法继续下载。请重试。</string>
     <string name="dl_already_running">此模型已在下载中。</string>

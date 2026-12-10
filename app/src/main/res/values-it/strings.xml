@@ -2625,7 +2625,6 @@
     <string name="dl_files_incomplete">I file del modello sono incompleti. Riprova.</string>
     <string name="dl_could_not_install">Impossibile installare il modello. Riprova.</string>
     <string name="dl_checksum">Il modello scaricato non ha superato il controllo di integrità ed è stato eliminato. Riprova su una rete affidabile.</string>
-    <string name="dl_http">Il download ha restituito HTTP %1$d</string>
     <string name="dl_incomplete">Il download è incompleto. Riprova.</string>
     <string name="dl_cannot_resume">Il server non è riuscito a riprendere il download. Riprova.</string>
     <string name="dl_already_running">Questo modello è già in fase di download.</string>

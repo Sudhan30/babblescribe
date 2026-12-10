@@ -292,17 +292,17 @@ object DownloadMessages {
         POLISH_OTHER to R.string.dl_polish_other,
     )
 
-    /** The words in front of the status in a [HttpFailure] message. */
+    /** The words in front of the status in a [HttpFailure] message. The line is developer text: it is shown from its failure kind, never as written. */
     internal const val HTTP_PREFIX = "Download returned HTTP "
 
-    /** Every fixed message the downloaders write, as the frozen English text. The one with a status in it is [HTTP_PREFIX] plus the code. */
+    /**
+     * The messages the app shows by name, as the frozen English text. Any other exception message (a `require`, a `check`, an I/O error, an
+     * HTTP status line from [HttpFailure]) is developer text and is shown through its failure kind.
+     */
     internal val known: Set<String> get() = exact.keys
-
-    private val http = Regex("^" + Regex.escape(HTTP_PREFIX) + "(\\d{3})$")
 
     fun text(c: android.content.Context, e: DownloadState.Error): String {
         exact[e.message]?.let { return c.getString(it) }
-        http.matchEntire(e.message)?.let { return c.getString(R.string.dl_http, it.groupValues[1].toInt()) }
         return c.getString(when (e.kind) {
             DownloadFailure.CANCELLED -> R.string.download_cancelled
             DownloadFailure.STORAGE -> R.string.phone_model_notice_storage

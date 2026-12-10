@@ -2631,7 +2631,6 @@
     <string name="dl_files_incomplete">The model files are incomplete. Try again.</string>
     <string name="dl_could_not_install">The model could not be installed. Try again.</string>
     <string name="dl_checksum">The downloaded model failed its integrity check and was deleted. Try again on a network you trust.</string>
-    <string name="dl_http">Download returned HTTP %1$d</string>
     <string name="dl_incomplete">The download is incomplete. Try again.</string>
     <string name="dl_cannot_resume">The server could not resume the download. Try again.</string>
     <string name="dl_already_running">This model is already downloading.</string>
