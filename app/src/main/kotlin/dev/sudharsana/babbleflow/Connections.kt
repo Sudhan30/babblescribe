@@ -150,7 +150,7 @@ val CONNECTION_PRESETS = listOf(
         keyShape = Regex("^sk-or-v1-.+"), keyCheck = KeyCheckSpec.OPENROUTER,
         keyPage = "https://openrouter.ai/settings/keys", // Verified 2026-11-25
     ),
-    ConnectionPreset("Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", "whisper-large-v3", "llama-3.3-70b-versatile",
+    ConnectionPreset("Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", "whisper-large-v3", "openai/gpt-oss-120b",
         "Very fast speech and text. Use a Groq API key.", keyShape = Regex("^gsk_.+"), keyCheck = KeyCheckSpec.BEARER_MODELS,
         keyPage = "https://console.groq.com/keys", // Verified 2026-11-25
     ),
