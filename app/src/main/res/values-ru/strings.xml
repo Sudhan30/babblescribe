@@ -2690,4 +2690,15 @@
     <string name="l10n_dr_us_not_checked">Ещё не проверено</string>
     <string name="l10n_dr_us_balance_na">Баланс недоступен для этого ключа</string>
     <string name="l10n_dr_us_balance_failed">Не удалось проверить баланс</string>
+    <string name="phone_only_no_model">Включено «Только на этом телефоне», но на нём не установлена речевая модель. Скачайте рекомендуемую модель, чтобы диктовать.</string>
+    <string name="phone_only_commands_paused">Пока включено «Только на этом телефоне», голосовые команды приостановлены</string>
+    <string name="phone_only_sync_paused">Пока включено «Только на этом телефоне», синхронизация приостановлена</string>
+    <string name="phone_only_refused">Ничего не отправлено. Включено «Только на этом телефоне».</string>
+    <string name="dl_could_not_install">Не удалось установить модель. Повторите попытку.</string>
+    <string name="dl_cannot_resume">Сервер не смог продолжить загрузку. Повторите попытку.</string>
+    <string name="dl_already_running">Эта модель уже скачивается.</string>
+    <string name="themes_provenance_join">", "</string>
+    <string name="themes_provenance_server">%1$d на вашем сервере</string>
+    <string name="themes_provenance_phone">%1$d на этом телефоне</string>
+    <string name="themes_provenance_host">%1$d через %2$s</string>
 </resources>

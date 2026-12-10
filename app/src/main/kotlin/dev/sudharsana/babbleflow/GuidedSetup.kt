@@ -477,7 +477,8 @@ internal class ModelSetup(
     DownloadFailure.NETWORK -> stringResource(R.string.l10n_su_g_fail_network)
     DownloadFailure.CHECKSUM -> stringResource(R.string.l10n_su_g_fail_checksum)
     DownloadFailure.STORAGE -> stringResource(R.string.l10n_su_g_fail_storage)
-    else -> stringResource(R.string.l10n_su_g_fail_other, failed.message)
+    // The message is already a sentence in the phone's language and ends in its own mark (the model messages end with "Try again."), and the template adds the next one.
+    else -> stringResource(R.string.l10n_su_g_fail_other, failed.message.trimEnd('.', '。'))
 }
 
 /** Step 3. One action per state; denial is explained and never re-requested without a tap. */

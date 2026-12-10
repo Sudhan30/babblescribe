@@ -2690,4 +2690,15 @@
     <string name="l10n_dr_us_not_checked">Henüz kontrol edilmedi</string>
     <string name="l10n_dr_us_balance_na">Bu anahtarla bakiye alınamıyor</string>
     <string name="l10n_dr_us_balance_failed">Bakiye kontrol edilemedi</string>
+    <string name="phone_only_no_model">Yalnızca bu telefonda açık, ancak burada kurulu bir konuşma modeli yok. Dikte etmek için önerilen modeli indirin.</string>
+    <string name="phone_only_commands_paused">Yalnızca bu telefonda açıkken sesli komutlar duraklatılır</string>
+    <string name="phone_only_sync_paused">Yalnızca bu telefonda açıkken eşitleme duraklatılır</string>
+    <string name="phone_only_refused">Hiçbir şey gönderilmedi. Yalnızca bu telefonda açık.</string>
+    <string name="dl_could_not_install">Model yüklenemedi. Yeniden deneyin.</string>
+    <string name="dl_cannot_resume">Sunucu indirmeyi sürdüremedi. Yeniden deneyin.</string>
+    <string name="dl_already_running">Bu model zaten indiriliyor.</string>
+    <string name="themes_provenance_join">", "</string>
+    <string name="themes_provenance_server">%1$d sunucunuzda</string>
+    <string name="themes_provenance_phone">%1$d bu telefonda</string>
+    <string name="themes_provenance_host">%1$d %2$s ile</string>
 </resources>

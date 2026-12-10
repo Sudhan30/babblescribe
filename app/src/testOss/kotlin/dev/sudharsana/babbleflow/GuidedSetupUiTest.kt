@@ -197,6 +197,38 @@ class GuidedSetupUiTest {
         compose.onNodeWithText("continue where it left off", substring = true).assertIsDisplayed()
     }
 
+    /** The failure line the setup screen shows for [message], the way the downloader writes it: text of the phone's language that ends in its own sentence mark. */
+    private fun failureLine(message: String): String {
+        val shown = DownloadMessages.text(compose.activity, DownloadState.Error(message))
+        compose.setContent { BabbleFlowTheme(false) { modelStep(ModelPhase.Failed(DownloadFailure.OTHER, shown))() } }
+        val node = compose.onNode(hasText(compose.activity.getString(R.string.l10n_su_g_fail_other, "").trim(), substring = true)).assertIsDisplayed()
+        return node.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") { it.text }
+    }
+
+    @Test fun couldNotInstallIsFollowedByOneFullStop() {
+        val line = failureLine(DownloadMessages.COULD_NOT_INSTALL)
+        assertFalse(line, line.contains(".."))
+        assertTrue(line, line.contains("Try again. Nothing partial was kept."))
+    }
+
+    @Test fun filesIncompleteIsFollowedByOneFullStop() {
+        val line = failureLine(DownloadMessages.FILES_INCOMPLETE)
+        assertFalse(line, line.contains(".."))
+        assertTrue(line, line.contains("Try again. Nothing partial was kept."))
+    }
+
+    @Test @Config(qualifiers = "ja-w412dp-h892dp-xhdpi") fun inJapaneseCouldNotInstallIsFollowedByOneFullStop() {
+        val line = failureLine(DownloadMessages.COULD_NOT_INSTALL)
+        assertFalse(line, line.contains("。。"))
+        assertTrue(line, line.contains("お試しください。途中のデータ"))
+    }
+
+    @Test @Config(qualifiers = "ja-w412dp-h892dp-xhdpi") fun inJapaneseFilesIncompleteIsFollowedByOneFullStop() {
+        val line = failureLine(DownloadMessages.FILES_INCOMPLETE)
+        assertFalse(line, line.contains("。。"))
+        assertTrue(line, line.contains("お試しください。途中のデータ"))
+    }
+
     // ---- Renders: one per step state, light and dark ----
 
     private var darkState by mutableStateOf(false)
