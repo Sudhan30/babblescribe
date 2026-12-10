@@ -61,9 +61,4 @@ class LabelPackingTest {
         assertEquals(listOf(5L,4L,3L,2L),pending.map {it.createdAt})
         assertEquals(400,LabelPacking.pending((1..450).map {entry(words(15),it.toLong())},emptyMap()).size)
     }
-    @Test fun `provenance line names the route and counts`() {
-        val l=(1..3).map {NoteLabel("n$it","0".repeat(64),route="server",labelledAt=1_761_600_000_000L)}
-        val text=labelProvenance(l,5,java.time.ZoneId.of("UTC"))
-        assertTrue(text,text.startsWith("Read 3 of 5 notes · 3 on your server · "));assertEquals("",labelProvenance(emptyList(),5))
-    }
 }

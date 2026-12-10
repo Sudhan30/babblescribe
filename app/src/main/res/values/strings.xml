@@ -2696,4 +2696,15 @@
     <string name="l10n_dr_us_not_checked">Not checked yet</string>
     <string name="l10n_dr_us_balance_na">Balance not available with this key</string>
     <string name="l10n_dr_us_balance_failed">Could not check the balance</string>
+    <string name="phone_only_no_model">On this phone only is on, but no speech model is installed here. Download the recommended model to dictate.</string>
+    <string name="phone_only_commands_paused">Voice commands are paused while On this phone only is on</string>
+    <string name="phone_only_sync_paused">Sync is paused while On this phone only is on</string>
+    <string name="phone_only_refused">Nothing was sent. On this phone only is on.</string>
+    <string name="dl_could_not_install">The model could not be installed. Try again.</string>
+    <string name="dl_cannot_resume">The server could not resume the download. Try again.</string>
+    <string name="dl_already_running">This model is already downloading.</string>
+    <string name="themes_provenance_join">", "</string>
+    <string name="themes_provenance_server">%1$d on your server</string>
+    <string name="themes_provenance_phone">%1$d on this phone</string>
+    <string name="themes_provenance_host">%1$d with %2$s</string>
 </resources>
