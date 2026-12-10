@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">Micro flottant de BabbleScribe. Affiche un micro au-dessus des autres applications tant que votre clavier est ouvert et saisit vos mots dictés dans le champ où vous étiez. Ce n’est pas un outil d’accessibilité. Ignore les champs que les applications marquent comme mots de passe.</string>
+    <string name="accessibility_description">Micro flottant de BabbleScribe. Affiche un micro au-dessus des autres applications tant que votre clavier est ouvert, tant qu’une dictée lancée avec lui est en cours et jusqu’à une minute après l’échec d’une telle dictée, ou tant que les options de l’erreur restent ouvertes. Saisit vos mots dictés dans le champ où vous étiez. Ce n’est pas un outil d’accessibilité. Ignore les champs que les applications marquent comme mots de passe.</string>
     <string name="cancel">Annuler</string>
 
 
@@ -163,7 +163,7 @@
     <string name="settings_typing_bubble_summary">Taille %1$d%% · %2$d%% transparent · %3$s</string>
     <string name="settings_typing_side_left">côté gauche</string>
     <string name="settings_typing_side_right">côté droit</string>
-    <string name="settings_typing_floating_learn">Le micro flottant n’apparaît que lorsqu’un clavier est ouvert dans une autre appli. Il se masque quand le clavier se ferme et dans BabbleScribe. Les commandes d’enregistrement restent dans la notification.</string>
+    <string name="settings_typing_floating_learn">Le micro flottant apparaît lorsqu’un clavier est ouvert dans une autre appli. Il se masque quand le clavier se ferme, sur l’écran de verrouillage et dans BabbleScribe. Tant qu’une dictée lancée avec lui est en cours d’enregistrement ou de finalisation, il reste à l’écran même si le clavier se ferme. Si une telle dictée échoue, il reste aussi jusqu’à une minute, ou tant que les options de l’erreur sont ouvertes, pour que vous puissiez agir sur l’erreur. Les commandes d’enregistrement restent dans la notification.</string>
     <string name="settings_typing_dictionary_title">Dictionnaire personnel</string>
     <string name="settings_typing_dictionary_summary">Mots et noms : %1$d · enregistrés sur ce téléphone</string>
     <string name="settings_typing_commands_title">Commandes vocales</string>
