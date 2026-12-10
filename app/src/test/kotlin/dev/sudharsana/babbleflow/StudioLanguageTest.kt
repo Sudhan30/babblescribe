@@ -53,7 +53,7 @@ class StudioLanguageTest {
 
     @Before fun setUp() {
         runCatching { androidx.work.WorkManager.initialize(app, androidx.work.Configuration.Builder().build()) }
-        awaitNoRecognizers()
+        awaitRecognizersGone()
         support.setUp()
         SpeedFlags.preload = true
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
@@ -68,13 +68,7 @@ class StudioLanguageTest {
         controllers.forEach { it.close() }
         VoiceRecordingStore.resetForTest(); store.root.deleteRecursively(); privateStore.root.deleteRecursively()
         support.tearDown()
-        awaitNoRecognizers()
-    }
-
-    private fun awaitNoRecognizers() {
-        val end = System.nanoTime() + 60_000_000_000L
-        while (TakeRecognizer.alive.get() != 0 && System.nanoTime() < end) Thread.sleep(10)
-        assertEquals("recognizers still counted", 0, TakeRecognizer.alive.get())
+        awaitRecognizersGone()
     }
 
     private fun waitUntil(what: String, test: () -> Boolean) {
@@ -123,6 +117,11 @@ class StudioLanguageTest {
     })
 
     private val recorder = StudioSpeechProcessor { _, route -> processed += route; events += "transcribe"; StudioText("hello world", language = null) }
+    /** Like [recorder], but only once the run's own load has finished, so the events are ordered by what happened and not by thread timing. */
+    private val afterRunLoad = StudioSpeechProcessor { a, route ->
+        runBlocking { assertTrue("the run holds a recognizer and its load finished", a.recognizer?.awaitLoaded() == true) }
+        processed += route; events += "transcribe"; StudioText("hello world", language = null)
+    }
 
     private fun controller(
         mic: Mic = Mic(), speech: StudioSpeechProcessor = recorder, useFakeRoutes: Boolean = true,
@@ -293,6 +292,45 @@ class StudioLanguageTest {
         val e = events.toList()
         assertTrue(e.toString(), e.indexOf("close:${ModelFixtures.PARAKEET_110M}") in 0 until e.indexOf("transcribe"))
         assertEquals("ta", processed.single().pairLanguage)
+    }
+
+    @Test fun `Retry after a failed capture loads the new model once for the run, after the held one is gone`() = runTest(dispatcher) {
+        val mic = Mic()
+        val c = controller(mic, speech = afterRunLoad, lowMemory = false,
+            languageRoute = { language, run -> calls += language to run; if (calls.size == 2) error("The connection was removed") else routeFor(language, run) },
+            loader = { key, _ -> events += "load:${key.model}"; AutoCloseable { events += "close:${key.model}" } })
+        c.start(); waitUntil("preload") { events.contains("load:${ModelFixtures.PARAKEET_110M}") }
+        c.setLanguage("ta"); mic.finish(); settle()
+        assertEquals(StudioFault.NOT_CONFIGURED, c.state.value.failure?.fault)
+        // Retry closes the held model of the other language: the closed holder is no holder, so the run loads the model of the frozen language itself.
+        c.retry(); settle()
+        assertEquals(StudioPhase.READY, c.state.value.phase)
+        val e = events.toList()
+        assertTrue(e.toString(), e.indexOf("close:${ModelFixtures.PARAKEET_110M}") in 0 until e.indexOf("load:${ModelFixtures.INDIC_TA}"))
+        assertEquals(e.toString(), 1, e.count { it == "load:${ModelFixtures.INDIC_TA}" })
+        assertTrue(e.toString(), e.indexOf("load:${ModelFixtures.INDIC_TA}") < e.indexOf("transcribe"))
+    }
+
+    @Test fun `Retry for a phone model that arrived after Phone only loads it once for the run, after the held one is gone`() = runTest(dispatcher) {
+        BilingualFlags.feature = false; LanguagePair.refresh()
+        var modelInstalled = false
+        val first = StudioRoute(false, ModelFixtures.INDIC_TA, "This phone", run = FlowRun(), steps = listOf(
+            phoneStep(ModelFixtures.INDIC_TA), RouteStep(FlowStep("cloud", addedAt = 1, id = "c"), "Cloud", "whisper", cloudEngine)))
+        val mic = Mic(); val c = controller(mic, speech = afterRunLoad, lowMemory = false, provider = {
+            if (PhoneOnly.isOn()) { if (!modelInstalled) throw ModelUnavailable(PhoneOnly.NO_MODEL); plainRoute() } else first
+        }, loader = { key, _ -> events += "load:${key.model}"; AutoCloseable { events += "close:${key.model}" } })
+        c.start(); waitUntil("preload") { events.contains("load:${ModelFixtures.INDIC_TA}") }
+        PhoneOnly.set(app, true); mic.finish(); settle()
+        assertEquals(StudioFault.MODEL_MISSING, c.state.value.failure?.fault)
+        modelInstalled = true
+        // The held model belongs to another model: Retry closes it, and the run then loads the model of the route it was captured for.
+        c.retry(); settle()
+        assertEquals(StudioPhase.READY, c.state.value.phase)
+        val e = events.toList()
+        assertEquals(e.toString(), 1, e.count { it == "load:${ModelFixtures.PARAKEET_110M}" })
+        assertTrue(e.toString(), e.indexOf("close:${ModelFixtures.INDIC_TA}") in 0 until e.indexOf("load:${ModelFixtures.PARAKEET_110M}"))
+        assertTrue(e.toString(), e.indexOf("load:${ModelFixtures.PARAKEET_110M}") < e.indexOf("transcribe"))
+        assertEquals(0, cloudEngine.calls)
     }
 
     @Test fun `a private take does not change the last used language`() = runTest(dispatcher) {
