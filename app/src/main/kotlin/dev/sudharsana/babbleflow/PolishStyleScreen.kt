@@ -144,8 +144,11 @@ internal class SampleUi(
             ui.result?.let { r ->
                 Text(stringResource(R.string.l10n_set_sample_before), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(r.before, Modifier.testTag("sample-before"), style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(R.string.l10n_set_sample_after), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(r.after?.ifEmpty { userText(c, PolishSample.NOTHING_LEFT) } ?: stringResource(R.string.l10n_set_sample_original_kept), Modifier.testTag("sample-after"), style = MaterialTheme.typography.bodyMedium)
+                // A failed run has no "after": its own notice already says the words are kept, so the row would say it a second time.
+                r.after?.let { after ->
+                    Text(stringResource(R.string.l10n_set_sample_after), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(after.ifEmpty { userText(c, PolishSample.NOTHING_LEFT) }, Modifier.testTag("sample-after"), style = MaterialTheme.typography.bodyMedium)
+                }
                 InlineStatus(userText(c, r.verdict), Modifier.testTag("sample-verdict"), kind = if (r.accepted) StatusKind.Success else StatusKind.Problem)
             }
             Text(stringResource(R.string.l10n_set_sample_not_saved), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

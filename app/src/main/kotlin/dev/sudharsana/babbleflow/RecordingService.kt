@@ -38,7 +38,7 @@ internal fun postResultNotification(c:Context,state:StudioState,title:String?=nu
         // Tagged with the note, so deleting that note takes its notice away (StaleNotices).
         manager.notify(state.entryId,StaleNotices.RECORDING_RESULT,NotificationCompat.Builder(c,channel).setSmallIcon(R.drawable.ic_mic)
             .setContentTitle(title ?: c.getString(if(state.phase==StudioPhase.READY)R.string.recording_notify_ready_title else R.string.recording_notify_attention_title))
-            .setContentText(text ?: state.text?.warning ?: c.getString(if(state.phase==StudioPhase.READY)R.string.recording_notify_open_copy else R.string.recording_notify_open_retry))
+            .setContentText(text ?: state.text?.warning?.let {UserText.show(c,it)} ?: c.getString(if(state.phase==StudioPhase.READY)R.string.recording_notify_open_copy else R.string.recording_notify_open_retry))
             .setContentIntent(open).setAutoCancel(true).setSilent(true).build())
     }
 }
