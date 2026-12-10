@@ -331,7 +331,7 @@ object LabelRunController {
     fun reset() {mutable.value=LabelRunState()}
 }
 
-/** "Read 142 of 160 notes · 120 on your server, 22 on this phone · 27 Oct", in the phone's language. */
+/** "Read 142 of 160 notes · 120 on your server, 22 on this phone · Oct 27", in the phone's language. The day and month take the order and marks of the phone's language ("10月27日"). */
 fun labelProvenance(c:Context,labelled:List<NoteLabel>,eligible:Int,zone:ZoneId=ZoneId.systemDefault()):String {
     val ok=labelled.filter {it.ok}
     if(ok.isEmpty())return ""
@@ -342,7 +342,7 @@ fun labelProvenance(c:Context,labelled:List<NoteLabel>,eligible:Int,zone:ZoneId=
         "phone"->c.getString(R.string.themes_provenance_phone,count)
         else->c.getString(R.string.themes_provenance_host,count,route.second)
     }}
-    val date=Instant.ofEpochMilli(ok.maxOf {it.labelledAt}).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM",Locale.getDefault()))
+    val date=Instant.ofEpochMilli(ok.maxOf {it.labelledAt}).atZone(zone).format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(),"dMMM"),Locale.getDefault()))
     return c.resources.getQuantityString(R.plurals.themes_provenance_read,eligible,ok.size,eligible,where,date)
 }
 

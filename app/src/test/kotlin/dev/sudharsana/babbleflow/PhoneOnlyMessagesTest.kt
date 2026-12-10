@@ -61,6 +61,16 @@ class PhoneOnlyMessagesTest {
         notEnglish("PhoneOnlyRefused", userText(c, PhoneOnlyRefused().message.orEmpty()))
     }
 
+    /**
+     * The model list lookup of a step (StepSheet) and of the connection editor goes through [ModelDiscovery], whose client refuses with [PhoneOnlyRefused]
+     * while On this phone only is on. The screens show that failure through [connectionProblem], so the English refusal sentence never reaches them.
+     */
+    @Test @Config(qualifiers = "ja") fun `a refused model list lookup is shown from its kind and never as the English refusal`() {
+        val shown = PhoneOnlyRefused().connectionProblem(c, "Acme")
+        assertNotEquals(PhoneOnly.REFUSED, shown)
+        notEnglish("refused model list lookup", shown)
+    }
+
     @Test @Config(qualifiers = "tr") fun `the HTTPS only line maps to a resource`() {
         assertNotEquals(Distribution.HTTPS_ONLY, userText(c, Distribution.HTTPS_ONLY))
         assertEquals(c.getString(R.string.srv_https_only), userText(c, Distribution.HTTPS_ONLY))
