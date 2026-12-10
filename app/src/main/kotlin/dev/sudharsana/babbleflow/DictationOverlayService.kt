@@ -480,14 +480,16 @@ class DictationOverlayService : AccessibilityService() {
     private var hapticOrb=MicOrbState.READY
     /**
      * Moves the haptic orb to [next] and performs the cue for the move on the bubble's own view, with the default flags, so the phone's touch feedback setting
-     * decides. [silent] only records the state: the first emission of a connection is a state that was already there, not an event. An error is not buzzed
-     * while the screen is off or the phone is locked, because nobody can see it then. No disk, network or window manager read unless a cue is due.
+     * decides. [silent] only records the state: the first emission of a connection is a state that was already there, not an event. An error is buzzed only
+     * while the bubble is wanted on screen ([wantsOverlay]): not with the screen off, the phone locked, BabbleScribe in front (its own screen already plays the
+     * error cue) or the voice keyboard showing, because nobody sees this bubble then and a hidden view still vibrates. The state is recorded either way, so the
+     * error does not buzz later when the bubble returns. No disk, network or window manager read unless a cue is due.
      */
     private fun hapticStep(next:MicOrbState,silent:Boolean=false) {
         val cue=hapticCueFor(hapticOrb,next)
         hapticOrb=next
         if(silent || cue==null)return
-        if(cue==HapticCue.ERROR && unseen())return
+        if(cue==HapticCue.ERROR && !wantsOverlay())return
         overlayView?.performHapticFeedback(cue.constant)
     }
 
@@ -2184,7 +2186,7 @@ class DictationOverlayService : AccessibilityService() {
                     out == CommandProcessor.UNSUPPORTED ->
                         toast(getString(R.string.command_not_recognized))
                     dictated != null ->
-                        if (injectText(out)) showFeedback(getString(R.string.command_applied), 2000)
+                        if (injectText(out)) { hapticStep(MicOrbState.INSERTED); showFeedback(getString(R.string.command_applied), 2000) }
                     else -> replaceFieldText(out, expectedHash)
                 }
                 goIdle()

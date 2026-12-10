@@ -1,14 +1,17 @@
 package dev.sudharsana.babbleflow
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Looper
 import android.os.PowerManager
 import android.view.HapticFeedbackConstants
+import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +20,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -37,7 +42,7 @@ class OverlayHapticsServiceTest {
     private val runtimeField get() = RecordingRuntime::class.java.getDeclaredField("controller").apply { isAccessible = true }
     private lateinit var controller: StudioController
     private lateinit var service: DictationOverlayService
-    private val words = "Meet me at noon"
+    private var words = "Meet me at noon"
     private var gate = CountDownLatch(0)
     private var failing = false
 
@@ -65,7 +70,9 @@ class OverlayHapticsServiceTest {
         service = connect()
         shadowOf(app.getSystemService(PowerManager::class.java)).setIsInteractive(true)
     }
-    @After fun cleanup() { gate.countDown(); service.onDestroy(); controller.close(); runtimeField.set(null, null) }
+    private val screens = mutableListOf<Activity>()
+    private fun front() = Robolectric.buildActivity(Activity::class.java).setup().get().also { screens += it }
+    @After fun cleanup() { screens.forEach { AppVisibility.visible(it, false) }; gate.countDown(); service.onDestroy(); controller.close(); runtimeField.set(null, null) }
 
     private fun idleFor(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
     private fun view() = DictationOverlayService::class.java.getDeclaredField("overlayView").apply { isAccessible = true }.get(service) as FrameLayout
@@ -127,14 +134,56 @@ class OverlayHapticsServiceTest {
         assertEquals("the same error seen again", SENTINEL, last())
     }
 
-    @Test fun `the bubble coming back with the next open keyboard does not repeat the error cue`() {
+    @Test fun `the bubble hidden and shown again with the next open keyboard does not repeat the error cue`() {
         failing = true
         startOverlayTake(); controller.stop(); until("the error") { controller.state.value.phase == StudioPhase.ERROR }
-        idleFor(100); mark()
-        // The bubble is hidden and shown again by the visibility check, as an open keyboard does.
-        DictationOverlayService::class.java.getDeclaredMethod("updateOverlayVisibility", Boolean::class.javaPrimitiveType).apply { isAccessible = true }.invoke(service, true)
-        idleFor(1000)
+        idleFor(100)
+        assertEquals("the bubble is up with the error", View.VISIBLE, view().visibility)
+        // BabbleScribe comes to the front: the bubble really hides. Then it leaves again and the bubble really comes back.
+        val screen = front()
+        AppVisibility.visible(screen, true); idleFor(1000)
+        assertEquals("the bubble hid", View.INVISIBLE, view().visibility)
+        mark()
+        AppVisibility.visible(screen, false); idleFor(1000)
+        assertEquals("the bubble came back", View.VISIBLE, view().visibility)
         assertEquals(SENTINEL, last())
+    }
+
+    @Test fun `an error that appears while BabbleScribe is in front gives no cue and none later when the bubble returns`() {
+        failing = true; gate = CountDownLatch(1)
+        startOverlayTake(); controller.stop(); until("processing") { controller.state.value.phase == StudioPhase.PROCESSING }
+        idleFor(400)
+        val screen = front()
+        AppVisibility.visible(screen, true); idleFor(1000)
+        assertEquals("the bubble hid", View.INVISIBLE, view().visibility)
+        mark()
+        gate.countDown()
+        until("the error") { controller.state.value.phase == StudioPhase.ERROR }
+        idleFor(100)
+        assertEquals("a hidden bubble does not buzz", SENTINEL, last())
+        AppVisibility.visible(screen, false); idleFor(1000)
+        assertEquals("the error is not buzzed when the bubble returns", SENTINEL, last())
+    }
+
+    @Test fun `a take that ends in a voice command gives the soft confirm once when the rewritten words are typed`() {
+        assumeTrue(Distribution.allowPlainHttp)
+        val server = MockWebServer().apply { enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"Meet me at noon."}}]}""")); start() }
+        try {
+            app.appPrefs().edit().putBoolean("voice_commands_enabled", true).putString("command_trigger_phrase", "BabbleScribe Command").commit()
+            words = "Meet me at noon BabbleScribe Command make it formal"
+            val info = focusedField()
+            val cls = Class.forName("dev.sudharsana.babbleflow.DictationOverlayService\$SessionProviders")
+            val ctor = cls.declaredConstructors.first { it.parameterCount == 6 }.apply { isAccessible = true }
+            DictationOverlayService::class.java.getDeclaredField("sessionProviders").apply { isAccessible = true }.set(service,
+                ctor.newInstance(CleanupProviderConfig(CleanupProviderConfig.Provider.OPENAI_COMPATIBLE, server.url("/v1").toString(), "m", allowHttp = true, allowNoKey = true), "", true, null, null, null))
+            startOverlayTake(); mark()
+            controller.stop(); until("the result") { controller.state.value.phase == StudioPhase.READY }
+            until("the rewritten words are typed") { pastes(info) == 1 }
+            assertEquals(1, server.requestCount)
+            assertEquals(HapticFeedbackConstants.CONFIRM, last())
+            mark(); emitAgain()
+            assertEquals("the same result seen again", SENTINEL, last())
+        } finally { server.shutdown() }
     }
 
     @Test fun `an error that was already pending when the service connected gives no cue`() {
