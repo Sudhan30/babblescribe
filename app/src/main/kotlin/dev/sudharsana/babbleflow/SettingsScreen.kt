@@ -131,8 +131,12 @@ internal fun speechChoiceLine(c: Context, out: SpeechChoiceOutput): String = whe
     null -> speechChoiceTitle(c, out) + (speechProblemLine(c, out)?.takeIf { out.first != null }?.let { " · $it" }.orEmpty())
 }
 
-/** The line of Advanced's "Models on this phone" row: the model when the phone runs here, the problem when a phone step in the flow cannot, else who handles speech. */
+/**
+ * The line of Advanced's "Models on this phone" row: the model when the phone runs here, the problem when a phone step in the flow cannot, the words
+ * of the Speech choice when the effective list is empty (nothing handles speech, so no service is named), else who handles speech.
+ */
 internal fun speechModelsLine(c: Context, out: SpeechChoiceOutput): String = when {
+    out.first == null -> speechChoiceTitle(c, out)
     out.phone != null && out.phoneRuns -> c.getString(R.string.settings_speech_on_phone, shortName(out.phoneName))
     out.phone != null -> if (out.phoneSupported) phoneProblemLine(c, out.phoneName) else c.getString(R.string.phone_speech_unsupported_short)
     else -> c.getString(R.string.settings_speech_not_in_use, out.runsName.ifBlank { out.firstName }.ifBlank { c.getString(R.string.settings_speech_connection_unnamed) })

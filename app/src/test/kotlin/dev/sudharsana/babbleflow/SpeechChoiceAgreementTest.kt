@@ -26,9 +26,7 @@ class SpeechChoiceAgreementTest {
     private val oldAbis = NativeEngine.deviceAbis
 
     @Before fun setUp() {
-        prefs.edit().clear().putBoolean("provider_profiles_migrated", true).commit()
-        ModelFixtures.clear(c)
-        RoutingMigration.ensure(c)
+        SpeechChoiceBuild.reset(c)
     }
 
     @After fun tearDown() {
@@ -38,39 +36,10 @@ class SpeechChoiceAgreementTest {
         ModelFixtures.clear(c)
     }
 
-    private fun connection(kind: Kind, runs: Boolean) = when (kind) {
-        Kind.C -> Connection("svc-c", "Service", ConnectionKind.OPENAI_COMPATIBLE, "https://api.example.com/v1", allowNoKey = runs)
-        Kind.A -> Connection("svc-a", "A", ConnectionKind.OPENAI_COMPATIBLE, "https://a.example.com/v1", allowNoKey = runs)
-        Kind.B -> Connection("svc-b", "B", ConnectionKind.OPENAI_COMPATIBLE, "https://b.example.com/v1", allowNoKey = runs)
-        Kind.S -> Connection(PAIRED_SERVER_ID, "Server", ConnectionKind.PAIRED, "https://server.example.com", allowNoKey = runs)
-        Kind.O -> Connection("svc-o", "Own", ConnectionKind.OPENAI_COMPATIBLE, "https://192.168.1.20:8000/v1", allowNoKey = runs)
-        else -> error("no connection for $kind")
-    }
+    private fun connection(kind: Kind, runs: Boolean) = SpeechChoiceBuild.connection(kind, runs)
 
     /** Builds the row in the app: the same state the user's phone would hold. */
-    private fun build(row: ChoiceRow) {
-        NativeEngine.deviceAbis = { if (row.phoneSupported) listOf("arm64-v8a", "armeabi-v7a") else listOf("x86_64") }
-        SpeechFlows.nativeAvailable = { NativeEngine.abiSupported() }
-        when (row.phoneModel) {
-            PhoneModel.NONE -> Unit
-            PhoneModel.MISSING -> prefs.edit().putString("model_name", ModelFixtures.WHISPER_BASE).commit()
-            PhoneModel.INSTALLED -> { ModelFixtures.install(c, ModelFixtures.WHISPER_BASE); prefs.edit().putString("model_name", ModelFixtures.WHISPER_BASE).commit() }
-        }
-        val connections = row.stored.filter { it.kind != Kind.P && it.kind != Kind.M }.associate { it.kind to connection(it.kind, it.runs) }
-        val steps = row.stored.mapIndexed { i, spec ->
-            val target = when (spec.kind) {
-                Kind.P -> PHONE_TARGET
-                Kind.M -> "c-gone"
-                else -> connections.getValue(spec.kind).id
-            }
-            FlowStep(target, enabled = !spec.off, skipInPrivate = spec.skipInPrivate, addedAt = if (spec.kind == Kind.P) 0 else 1, held = spec.held, id = "s$i", model = if (spec.kind == Kind.P) "" else "m$i")
-        }
-        val flow = SpeechFlow(2, steps, cloudAllowed = row.cloudAllowed)
-        prefs.edit().putString(Connections.KEY, Connection.encode(connections.values.toList())).putString(SpeechFlows.KEY, row.raw ?: flow.json(2).toString()).apply {
-            row.savedChoice?.let { putString(FirstRun.KEY, it) }
-        }.commit()
-        PhoneOnly.set(c, row.phoneOnly)
-    }
+    private fun build(row: ChoiceRow) = SpeechChoiceBuild.build(c, row)
 
     /** What a take does with the flow now: the steps [SpeechFlows.resolve] gives for [SpeechFlows.effective] that [StepFilters] lets through. */
     private fun take(privateTake: Boolean, languages: Set<String> = TranscriptionLanguages.saved(prefs)): Pair<List<RouteStep>, Boolean> {

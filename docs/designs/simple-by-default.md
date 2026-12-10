@@ -107,7 +107,7 @@ One pure function answers "where does speech run, and which card says so". It is
 
 The function itself knows nothing about languages. The step language filters and the model language rule of `stepCanRun` decide "can run".
 
-**Private sessions.** Only the Recorder badge passes `privateSession`, while its Private session switch is on. Every other reader describes an ordinary dictation. A private session reading changes only `runs`, `runsName` and `runsClass`. The card, the status, `phoneBackup` and `backupAction` are worked out as for an ordinary dictation. For that reading, `runs` passes over a step that sits out private sessions.
+**Private sessions.** Only the Recorder passes `privateSession`, while its Private session switch is on, and it passes it for its route badge and for its status line. Every other reader describes an ordinary dictation. A private session reading changes only `runs`, `runsName` and `runsClass`. The card, the status, `phoneBackup` and `backupAction` are worked out as for an ordinary dictation. For that reading, `runs` passes over a step that sits out private sessions. Amended 2026-12-10 (decided on 2026-12-10, the owner delegated the decision): the status line of the Recorder reads with the flag too, so the name and the badge on one screen agree, and it is keyed on the switch so it changes when the switch does. Before, only the badge passed the flag and the line could name a service that would not get the audio.
 
 ### The rule
 
@@ -238,11 +238,11 @@ Every place that tells the user where speech runs reads `SpeechFlows.choice`. Wo
 | Home "ready" and its setup step (`homeState`, `HomeScreen.kt:141-187`) | `firstRunnable`, `FirstRun.phoneRoute` | Ready when `runs` is set, whatever `status` says. With two languages, when it is set for both. When it is not set: `NEEDS_MODEL` asks for a speech model, On this phone only with no model keeps its download step, and every other case asks to choose, with the existing "Choose a speech connection" words |
 | Home speech chip | name of the first runnable step, else the mirror | `runsName`, else `firstName`, else the existing "No speech model" or "No speech connection" |
 | Home chip target and Recorder status segment target | Models or Connections, by `FirstRun.phoneRoute` | Models when the step it names is the phone. Otherwise Connections in S3a, and the Speech page from S3b |
-| Recorder status line (`StudioScreen.kt:201-213`) | `firstRunnable`, `use_local` | The same name as the Home chip |
+| Recorder status line (`StudioScreen.kt:201-213`) | `firstRunnable`, `use_local` | The same name as the Home chip, read with the Private session switch as the badge is, so while it is on the line names the step that gets the audio. Amended 2026-12-10 (decided on 2026-12-10, the owner delegated the decision): it is keyed on the switch. When no step can run for a private session (row 31a) it names the first step of the flow, as it does whenever nothing can run, and the badge draws none |
 | Recorder route badge (`SpeechPreview.read`, `SpeechPreview.kt:35-36`) | class of the first runnable step, ignoring `cloud_allowed` | Class of `runs`, read with the language the toggle shows and with the Private session switch. Today's words (`routeBadgeText`, `StudioScreen.kt:497-502`): "On phone", "My GPU server", "Your server" for an own network server, "Cloud". No badge when nothing can run, as today |
 | Voice keyboard language tag | `SpeechPreview.read` | The language of `runs`, so it follows the step a take really starts on |
 | Permissions and setup progress (`setupProgress`, `SetupScreen.kt:58-72`) | `use_local`, `primaryProfile` | Speech is done when `runs` is set. Its button opens Models when the step it names is the phone, else the Speech page |
-| Advanced row "Models on this phone" (`speechModels`) | `use_local`, `firstRunnable` | The model line when `phoneRuns` is true, so a phone that is the backup reads as in use. The needs a model words when E holds a phone step that cannot run. "Not in use · (name) handles speech" only when E holds no phone step |
+| Advanced row "Models on this phone" (`speechModels`) | `use_local`, `firstRunnable` | The model line when `phoneRuns` is true, so a phone that is the backup reads as in use. The needs a model words when E holds a phone step that cannot run. "Not in use · (name) handles speech" only when E holds no phone step and E is not empty. When E is empty (rows 16, 19b, 21a, 21b, 22) it shows the words of the Speech choice for that state: "Not set up", or "Needs your OK" in row 21a. Amended 2026-12-10 (decided on 2026-12-10, the owner delegated the decision): before, the empty case read "Not in use · a speech connection handles speech" although nothing handled speech. |
 | Advanced row "Connections" (`providers`) | `use_local`, `firstRunnable` | The same line, fed by `runs` |
 
 Not changed: the share sheet and Transcribe again, which already read `SpeechFlows.effective` and `resolve`, the missing model markers of the language switch, and the "In use" marker of the Models screen, which still reads `use_local` (see Follow ups).
@@ -859,7 +859,7 @@ A new route `advanced`: parent Settings, the bottom bar shown with Settings lit,
 | Group, a heading | Row | Summary line | Opens |
 |---|---|---|---|
 | reused `routes_title_speech` "Speech" | reused `settings_speech_flow_title` "Speech flow" | `flowSummary`, for example "Flow · OpenRouter, then this phone" | `flow` |
-| | reused `settings_speech_models_title` "Models on this phone" | "Parakeet 110M · on this phone", "No model chosen yet", or reused `settings_speech_not_in_use` "Not in use · %1$s handles speech" | `models` |
+| | reused `settings_speech_models_title` "Models on this phone" | "Parakeet 110M · on this phone", "No model chosen yet", reused `settings_speech_not_in_use` "Not in use · %1$s handles speech", or, when nothing runs, reused `settings_writing_not_set` "Not set up" or `settings_speech_choice_needs_ok` "Needs your OK" | `models` |
 | | reused `settings_speech_speakers_title` "Speaker labels" | `speakerFlowSummary`, for example "Speakers · Not set up yet" | `speaker-flow` |
 | | switch reused `settings_more_speed_title` "Speed up on-phone processing" | reused `settings_more_speed_summary` | nothing. It writes `speed_on_phone`, as today |
 | | switch reused `flowscr_phone_only_title` "Phone and my server only" | reused `flowscr_phone_only_body`, with today's two notes under it (`FlowScreen.kt:231-244`) | nothing. It calls `SpeechFlows.setCloudAllowed` |
@@ -1314,7 +1314,7 @@ The two journey tests of S5 pin the "after" taps as ceilings: 9 and 7.
 
 ## Slices
 
-Eight slices, nine pull requests. Each is small enough to review in one sitting.
+Eight slices, twelve pull requests: S3 is two and S8 is four. Each is small enough to review in one sitting. Amended 2026-12-10 (decided on 2026-12-10, the owner delegated the decision): the line read "nine pull requests" with S8 as one.
 
 | Slice | What | Role | Needs |
 |---|---|---|---|
@@ -1328,7 +1328,9 @@ Eight slices, nine pull requests. Each is small enough to review in one sitting.
 | S7 | The plain key form | flows, security review | S5 |
 | S8 | Model defaults: the asset, the strict refusal check and the one tap, the weekly job | flows and CI, security review | this design merged |
 
-**The order.** The slices merge one at a time: S1, S2, S3a, S3b, S4, S5, S6, S7. The Needs column is the least a slice needs to build. It does not mean that two slices may be open against the same base: S2 and S3a both edit `SettingsScreen.kt` and `SpeechSettingsScreen.kt`, and S3b and S4 edit the same lines of `Routes.kt`, `BabbleFlowApp.kt`, `RoutesTableTest`, `SettingsFinishedLookTest` and `AuditApp`. S8 is separate work. It merges after S3b, because it also edits `FlowScreen.kt`, `OverlayErrors.kt` and `Routes.kt`.
+S8 is built as four pull requests: the bundled defaults file with its reader and the weekly check; the strict refusal check carried to the take's failure; the polishing path; the notice with its one tap. The fourth merges after S3b. Amended 2026-12-10 (decided on 2026-12-10, the owner delegated the decision): S8 was one pull request.
+
+**The order.** The slices merge one at a time: S1, S3a, S2, S3b, S4, S5, S6, S7. Amended 2026-12-10 (decided on 2026-12-10, the owner delegated the decision): the order was S1, S2, S3a. Neither S2 nor S3a needs the other, and S2 is built on a `main` that already has S3a, so the two never sit open against the same base. The rest of the order stands. The Needs column is the least a slice needs to build. It does not mean that two slices may be open against the same base: S2 and S3a both edit `SettingsScreen.kt` and `SpeechSettingsScreen.kt`, and S3b and S4 edit the same lines of `Routes.kt`, `BabbleFlowApp.kt`, `RoutesTableTest`, `SettingsFinishedLookTest` and `AuditApp`. S8 is separate work, built as four pull requests (see the sentence under the table). Its fourth merges after S3b, because it also edits `FlowScreen.kt`, `OverlayErrors.kt` and `Routes.kt`.
 
 **Releases.** After every slice `main` can ship, with one exception: nothing is released between S3b and S5. In that window a tap on My cloud key still does what the chooser does today, so the tapped card is not the marked card. S4 merges inside the window.
 

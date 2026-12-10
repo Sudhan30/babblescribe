@@ -119,6 +119,17 @@ internal fun recordingTime(ms: Long): String =
     if (ms >= 3_600_000) "%d:%02d:%02d".format(ms / 3_600_000, (ms / 60_000) % 60, (ms / 1000) % 60)
     else "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
 
+/**
+ * The Recorder's status line: the name of the step the next take starts on and whether it is this phone, or null when nothing can be read. It reads
+ * [SpeechFlows.choice] with [privateSession], the flag the route badge reads with, so the two agree while the Private session switch is on (a step
+ * that sits out private sessions is passed over). When no step can run it names the first step of the flow, as it always has.
+ */
+internal fun recorderStatusRoute(c: Context, language: String?, privateSession: Boolean): Pair<String, Boolean>? =
+    runCatching { SpeechFlows.choice(c, language, privateSession) }.getOrNull()?.let { choice ->
+        val named = choice.runs ?: choice.first
+        (choice.runsName.ifBlank { choice.firstName }) to (named?.isPhone == true)
+    }
+
 /** The one line that says what the recorder is doing. */
 internal fun studioHeadline(c: Context, state: StudioState, microphone: Boolean): String = c.getString(when (state.phase) {
     StudioPhase.IDLE -> if (microphone) R.string.studio_head_ready_record else R.string.home_head_mic
@@ -198,14 +209,9 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
         }
     }
 
-    // The header names the step the next take starts on: one function says it, the same name as the Home chip.
-    val route = remember(state.phase, state.sessionId) {
-        val pair = LanguagePair.current(c)
-        runCatching { SpeechFlows.choice(c, pair?.last) }.getOrNull()?.let { choice ->
-            val named = choice.runs ?: choice.first
-            (choice.runsName.ifBlank { choice.firstName }) to (named?.isPhone == true)
-        }
-    }
+    // The header names the step the next take starts on: one function says it, the same name as the Home chip. It follows the Private session switch,
+    // as the badge below does, so the name and the badge agree; every other screen describes an ordinary dictation.
+    val route = remember(state.phase, state.sessionId, state.privateSession) { recorderStatusRoute(c, LanguagePair.current(c)?.last, state.privateSession) }
     val local = route?.second == true
     val model = route?.first?.ifBlank { null } ?: if (local) stringResource(R.string.l10n_st_choose_offline_model) else stringResource(R.string.l10n_st_choose_speech_connection)
 
