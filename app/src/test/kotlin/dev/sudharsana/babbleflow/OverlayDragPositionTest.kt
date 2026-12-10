@@ -116,6 +116,15 @@ class OverlayDragPositionTest {
         assertEquals(BubbleSize.positionFor(prefs.getInt(BubbleSize.POSITION_PERCENT_KEY, -1), prefs.getBoolean(BubbleSize.ON_LEFT_KEY, false), screenW, screenH, ring, margin).x, params.x)
     }
 
+    @Test fun `a drag to the bottom while the wide progress pill shows saves the bottom, not the height the pill's width would allow`() {
+        // The pill row is wider than it is tall (248 dp wide); the width must not cap how low the bubble can go.
+        params.width = (248 * dp).toInt()
+        assertTrue("the pill is wider than the ring is tall", params.width > ring)
+        drag(0f, screenH.toFloat())
+        assertEquals("the bottom edge, as the ring reaches it", screenH - ring - margin, params.y)
+        assertEquals(100, prefs.getInt(BubbleSize.POSITION_PERCENT_KEY, -1))
+    }
+
     @Test fun `a tap and a cancelled drag save nothing`() {
         drag(2f, 2f)
         assertFalse("a tap", prefs.contains(BubbleSize.ON_LEFT_KEY) || prefs.contains(BubbleSize.POSITION_PERCENT_KEY))

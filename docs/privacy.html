@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="policy-sha256" content="6a6e17e5e1cee88aaab14209a6392f46d3351f9867e30d6de9165444a917997d">
+<meta name="policy-sha256" content="387a5c4c2a2d20ad2243572d4c4b1ed191e1355c26c534c758a49dfdac1ac1c2">
 <title>BabbleScribe privacy policy</title>
 <style>
 :root{color-scheme:light dark;--bg:#fbfaf8;--fg:#1f1d1a;--muted:#5d5951;--link:#2b5fb3;--rule:#dcd8d0;--code:#efece6}
@@ -88,7 +88,7 @@ code{background:var(--code);padding:.1em .3em;border-radius:4px;font-size:.9em;o
 <h2>Accessibility service</h2>
 <p>The optional floating microphone needs BabbleScribe's Accessibility service, which you must enable yourself in Android Settings. BabbleScribe is not an accessibility tool: the service exists only to place the floating mic and insert your dictated text, and the app works without it.</p>
 <ul>
-<li><strong>Why:</strong> to show the floating mic over other apps when a keyboard is open, to find the focused text field, and to insert your dictated text into that field.</li>
+<li><strong>Why:</strong> to show the floating mic over other apps when a keyboard is open (and, with the keyboard closed, until a dictation you started with it is done), to find the focused text field, and to insert your dictated text into that field.</li>
 <li><strong>What it reads:</strong> window and focus information, and the focused field's node so that text can be inserted into the field that was focused when you started recording. Voice commands, when you turn them on, also read the current text of that field to send to your writing connection, or to your paired server when none is chosen. Just before and just after each paste it reads the focused field to check that your words landed (only once you have agreed to the current explanation of the floating mic), and if you then tap Undo it reads the field once more to confirm they are still there before removing exactly those words. For this the app keeps, in memory for six seconds, only the words it inserted and a one way hash of what the field should hold, never the field's text, and drops them as soon as you change field or app, start another dictation or switch the mic off. Undo works in most plain text fields; in rich text editors, web views and fields that change pasted text it is not offered.  Undo itself never touches the clipboard; Copy text copies the words only when you tap it.</li>
 <li><strong>Pasting at the cursor:</strong> to place your dictated words at the cursor, the app reads the focused field on the phone. This happens whether or not you have agreed to the current explanation, and the text read never leaves the phone and is not kept.</li>
 <li><strong>Voice command replacement:</strong> after you agree to the current floating mic explanation, the app keeps a one way hash of the focused field while a voice command runs and checks the same field again immediately before replacement. If its text changed, the result is copied to the sensitive clipboard instead of overwriting your edits. The hash stays in memory only and is dropped when the request ends.</li>

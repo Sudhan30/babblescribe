@@ -134,6 +134,17 @@ class BubbleSizeTest {
     }
 
     @Test
+    fun `the height limit comes from the window height, the width limit from the window width`() {
+        // A 744 px wide pill row on a 1080 by 2000 screen with a 168 px tall window.
+        val low = BubbleSize.clampPosition(0, 5000, 1080, 2000, 744, 8, 168)
+        assertEquals(2000 - 168 - 8, low.y)
+        assertEquals("the width limit is unchanged", 8, low.x)
+        assertEquals(1080 - 744 - 8, BubbleSize.clampPosition(5000, 0, 1080, 2000, 744, 8, 168).x)
+        // Without a height the window is square, as before.
+        assertEquals(2000 - 168 - 8, BubbleSize.clampPosition(0, 5000, 1080, 2000, 168, 8).y)
+    }
+
+    @Test
     fun `selection is described in relative terms`() {
         assertEquals("85% · standard", BubbleSize.valueLabel(85))
         assertEquals("70% · smaller", BubbleSize.valueLabel(70))

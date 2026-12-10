@@ -43,6 +43,8 @@ class OverlayOwnTakeVisibleTest {
     private lateinit var service: DictationOverlayService
     private var gate = CountDownLatch(0)
     private var screen: Activity? = null
+    /** What the speech step does: waits for [gate] and answers, unless a test makes it fail. */
+    private var speech: () -> StudioText = { gate.await(10, TimeUnit.SECONDS); StudioText("Meet me at noon") }
     private var clock = 1_000_000L
 
     private val mic = object : StudioAudioSource {
@@ -57,18 +59,23 @@ class OverlayOwnTakeVisibleTest {
         app.appPrefs().edit().clear().putBoolean("use_local", false).putInt(Prefs.A11Y_DISCLOSURE_VERSION, AccessibilityDisclosure.VERSION).commit()
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "overlay-own-take-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
-        controller = StudioController(app, repo, { mic }, StudioSpeechProcessor { _, _ -> gate.await(10, TimeUnit.SECONDS); StudioText("Meet me at noon") },
+        controller = StudioController(app, repo, { mic }, StudioSpeechProcessor { _, _ -> speech() },
             { StudioRoute(false, "whisper-large-v3", "Fixture", ServerConfig("https://speech.example", allowNoKey = true)) }, { true })
         runtimeField.set(null, controller)
+        connect()
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
+        keyboard(true); advance(450)
+    }
+    /** A service as the system binds it: the accessibility switch turned on. */
+    private fun connect() {
         service = Robolectric.buildService(DictationOverlayService::class.java).create().get().also {
             it.elapsed = { clock }
             DictationOverlayService::class.java.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(it)
         }
-        shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
-        keyboard(true); advance(450)
     }
     @After fun cleanup() {
         gate.countDown(); screen?.let { AppVisibility.visible(it, false) }; VoiceKeyboardPresence.show(false)
+        shadowOf(app.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(true)
         shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
         runCatching { service.onDestroy() }; controller.close(); runtimeField.set(null, null)
     }
@@ -181,6 +188,119 @@ class OverlayOwnTakeVisibleTest {
         assertEquals("the failure and its kept audio are not touched", StudioPhase.ERROR, controller.state.value.phase)
         keyboard(true); advance(450)
         assertTrue("the chip comes back with the next open keyboard", shown())
+    }
+
+    private fun lock(on: Boolean) = shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(on)
+    private fun screenOff() {
+        shadowOf(app.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(false)
+        app.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_SCREEN_OFF)); idleNow()
+    }
+    private val offline get() = SpeechFailed(FailureKind.OFFLINE, Delivery.NOT_SENT, "No connection")
+    private val someError = OverlayError(ErrorClass.TEMPORARY, "x", listOf(ErrorAction.RETRY, ErrorAction.DISMISS))
+
+    @Test fun `an error that happened over the lock screen has used its minute when the phone is unlocked`() {
+        record("overlay")
+        closeKeyboard()
+        lock(true); advance(600)
+        assertTrue(hidden())
+        mic.fail!!.invoke("Microphone interrupted; the captured audio has been kept.")
+        until("the failure") { controller.state.value.phase == StudioPhase.ERROR }
+        advance(DictationOverlayService.ERROR_KEEP_MS + 5_000)
+        lock(false); advance(900)
+        assertTrue("the minute ran while the phone was locked, so no chip over the next app", hidden())
+        assertEquals("the error and its audio stay pending", StudioPhase.ERROR, controller.state.value.phase)
+        keyboard(true); advance(450)
+        assertTrue("it comes back with the next open keyboard", shown())
+    }
+
+    @Test fun `an error that happened inside BabbleScribe has used its minute when the app is left`() {
+        record("overlay")
+        closeKeyboard()
+        val own = Robolectric.buildActivity(Activity::class.java).create().start().resume().get(); screen = own
+        AppVisibility.visible(own, true); advance(450)
+        assertTrue(hidden())
+        mic.fail!!.invoke("Microphone interrupted; the captured audio has been kept.")
+        until("the failure") { controller.state.value.phase == StudioPhase.ERROR }
+        advance(DictationOverlayService.ERROR_KEEP_MS + 5_000)
+        AppVisibility.visible(own, false); advance(900)
+        assertTrue("the minute ran while BabbleScribe was in front, so no chip over the next app", hidden())
+    }
+
+    @Test fun `a retry that fails again with the same message is shown, with its own minute`() {
+        speech = { throw offline }
+        record("overlay"); controller.stop()
+        until("the failure") { controller.state.value.phase == StudioPhase.ERROR }
+        val first = controller.state.value
+        closeKeyboard()
+        advance(DictationOverlayService.ERROR_KEEP_MS + 5_000)
+        assertTrue("the first chip timed out", hidden())
+        keyboard(true); advance(450)
+        assertTrue(shown())
+        gate = CountDownLatch(1)
+        speech = { gate.await(10, TimeUnit.SECONDS); throw offline }
+        // The field the take started in is still the focused one, so Retry is offered.
+        val target = AccessibilityNodeInfo.obtain().apply { isFocused = true; isEditable = true }
+        field("recordingTarget").set(service, target); field("focusProvider").set(service, { target })
+        service.performErrorAction(ErrorAction.RETRY, first.sessionId, someError)
+        assertEquals(StudioPhase.PROCESSING, controller.state.value.phase)
+        closeKeyboard()
+        assertTrue("processing keeps it", shown())
+        gate.countDown()
+        until("the second failure") { controller.state.value.phase == StudioPhase.ERROR }
+        advance(450)
+        assertEquals("the same message, the same session", first.message, controller.state.value.message)
+        assertEquals(first.sessionId, controller.state.value.sessionId)
+        assertTrue("the person who tapped Retry sees the new failure", shown())
+        advance(DictationOverlayService.ERROR_KEEP_MS - 5_000)
+        assertTrue("and it has a minute of its own", shown())
+        advance(6_000)
+        assertTrue(hidden())
+    }
+
+    @Test fun `an error panel the person is reading keeps the bubble past the minute, and closing it lets the bubble go`() {
+        failTake()
+        closeKeyboard()
+        advance(DictationOverlayService.ERROR_KEEP_MS - 5_000)
+        call("showErrorPanel")
+        assertTrue("the panel is open", field("errorPanel").get(service) != null)
+        advance(30_000)
+        assertTrue("past the minute with the panel open", shown())
+        assertTrue(field("errorPanel").get(service) != null)
+        call("hideErrorPanel"); advance(600)
+        assertTrue("panel closed, time is up", hidden())
+    }
+
+    @Test fun `a service connected while an error is pending does not count it as new`() {
+        failTake()
+        closeKeyboard()
+        assertTrue(shown())
+        runCatching { service.onDestroy() }
+        connect()
+        keyboard(true); advance(450)
+        assertTrue(shown())
+        closeKeyboard()
+        assertTrue("an error from before the service connected does not keep the bubble", hidden())
+    }
+
+    @Test fun `a dark screen hides the bubble at once, before the keyguard has caught up, and the wake brings back a take that still needs it`() {
+        keyboard(true); advance(450)
+        assertTrue(shown())
+        screenOff()
+        assertTrue("screen off hides it with no wait for the poll or the keyguard", hidden())
+        shadowOf(app.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(true); advance(900)
+        assertTrue("awake and unlocked with the keyboard still open", shown())
+    }
+
+    @Test fun `a take the screen off stop moves to processing keeps no bubble over a dark screen and comes back at wake`() {
+        record("overlay")
+        gate = CountDownLatch(1)
+        closeKeyboard()
+        assertTrue(shown())
+        screenOff()
+        until("processing") { controller.state.value.phase == StudioPhase.PROCESSING }
+        assertTrue(hidden())
+        shadowOf(app.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(true); advance(900)
+        assertTrue("awake, unlocked, still processing", shown())
     }
 
     @Test fun `the lock screen hides it, found by the focus poll, and it returns after unlock`() {

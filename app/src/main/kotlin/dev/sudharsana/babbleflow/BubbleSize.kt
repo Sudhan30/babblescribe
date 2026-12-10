@@ -106,10 +106,12 @@ object BubbleSize {
         screenWidth: Int,
         screenHeight: Int,
         ringSize: Int,
-        margin: Int
+        margin: Int,
+        /** The window's height, when it is not the ring's: a wide progress or error pill is wider than it is tall, so the width must not cap how low the bubble can go. */
+        ringHeight: Int = ringSize
     ): Position {
         val maxX = maxOf(margin, screenWidth - ringSize - margin)
-        val maxY = maxOf(margin, screenHeight - ringSize - margin)
+        val maxY = maxOf(margin, screenHeight - ringHeight - margin)
         return Position(x.coerceIn(margin, maxX), y.coerceIn(margin, maxY))
     }
 

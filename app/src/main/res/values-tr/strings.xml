@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">BabbleScribe için yüzen mikrofon. Klavyeniz açıkken diğer uygulamaların üzerinde bir mikrofon gösterir ve dikte ettiğiniz sözcükleri bulunduğunuz alana yazar. Bir erişilebilirlik aracı değildir. Uygulamaların parola olarak işaretlediği alanları atlar.</string>
+    <string name="accessibility_description">BabbleScribe için yüzen mikrofon. Klavyeniz açıkken veya onunla başlattığınız bir dikte sürerken diğer uygulamaların üzerinde bir mikrofon gösterir ve dikte ettiğiniz sözcükleri bulunduğunuz alana yazar. Bir erişilebilirlik aracı değildir. Uygulamaların parola olarak işaretlediği alanları atlar.</string>
     <string name="cancel">İptal</string>
 
 
@@ -160,7 +160,7 @@
     <string name="settings_typing_bubble_summary">Boyut %1$d%% · %2$d%% saydam · %3$s</string>
     <string name="settings_typing_side_left">sol taraf</string>
     <string name="settings_typing_side_right">sağ taraf</string>
-    <string name="settings_typing_floating_learn">Yüzen mikrofon başka bir uygulamada klavye açıkken görünür. Klavye kapandığında, kilit ekranında ve BabbleScribe içinde gizlenir. Onunla başlattığınız bir dikte hâlâ kaydediliyor veya tamamlanıyorsa, klavye kapansa bile ekranda kalır. Kayıt denetimleri bildirimde kalır.</string>
+    <string name="settings_typing_floating_learn">Yüzen mikrofon başka bir uygulamada klavye açıkken görünür. Klavye kapandığında, kilit ekranında ve BabbleScribe içinde gizlenir. Onunla başlattığınız bir dikte hâlâ kaydediliyor veya tamamlanıyorsa, klavye kapansa bile ekranda kalır. Henüz işlem yapmadığınız bir hatayı göstermek için en fazla bir dakika da ekranda kalır. Kayıt denetimleri bildirimde kalır.</string>
     <string name="settings_typing_dictionary_title">Kişisel sözlük</string>
     <string name="settings_typing_dictionary_summary">Sözcükler ve adlar: %1$d · bu telefonda kayıtlı</string>
     <string name="settings_typing_commands_title">Sesli komutlar</string>
