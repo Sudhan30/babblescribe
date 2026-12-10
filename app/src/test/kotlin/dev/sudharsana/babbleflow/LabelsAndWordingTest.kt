@@ -146,6 +146,8 @@ class LabelsAndWordingTest {
         val readme = File("../README.md").readText()
         assertTrue("README names $seconds seconds of silence", readme.contains("$seconds seconds of silence"))
         assertTrue("README names $minutes minutes without a touch", readme.contains("$minutes minutes"))
+        // Home's Record a thought locks without the rule, so the sentence must say the take starts on the bottom bar.
+        assertTrue("README ties the rule to the bottom bar button", readme.contains("quick tap on the bottom bar's record button stops by itself after $seconds seconds of silence"))
         listOf("values") .plus(locales.map { "values-$it" }).forEach { dir ->
             val strings = readStrings(dir)
             assertFalse("$dir has no second locked cue", strings.containsKey("bar_mic_panel_locked_silence"))

@@ -1931,7 +1931,7 @@
     <string name="l10n_st_recording_continues">Запись продолжается при переключении на другие приложения.</string>
     <string name="l10n_st_recording_continues_body">Приостановить или остановить запись можно в уведомлении. Если кнопок нет, включите уведомления о записи в настройках Android.</string>
     <string name="l10n_st_discard_title">Удалить эту запись?</string>
-    <string name="l10n_st_discard_body">Текущая запись будет удалена. Чтобы сохранить звук и текст, выберите «Стоп».</string>
+    <string name="l10n_st_discard_body">Текущая запись будет удалена. Чтобы сохранить звук и текст, выберите «Остановить».</string>
     <string name="l10n_st_discard_confirm">Удалить</string>
     <string name="l10n_st_keep_recording">Продолжить запись</string>
     <string name="l10n_st_tap_to_start">Нажмите, чтобы начать. Запись идёт, пока вы её не остановите.</string>
