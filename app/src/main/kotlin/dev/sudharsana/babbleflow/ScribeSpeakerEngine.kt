@@ -83,7 +83,7 @@ internal class ScribeSpeakerEngine(
             if (code in 300..399 || code == 202 || response.isSuccessful) {
                 return failed(FailureKind.DEADLINE_OR_BAD_RESPONSE, NOTE_UNEXPECTED, Delivery.MAYBE_PROCESSED)
             }
-            val f = ElevenLabsSpeechEngine.classify(code, response.headers, SpeechHttp.errorSnippet(response))
+            val f = ElevenLabsSpeechEngine.classify(code, response.headers, SpeechHttp.errorSnippet(response), model = server.model)
             // No Retry After is passed on: the executor would ask this step a second time, and a meeting goes to ElevenLabs once.
             return SpeakerOutcome.Failed(f.kind, f.delivery, noteFor(f.kind), retryAfterMs = null)
         }

@@ -108,7 +108,7 @@ class SarvamSpeechEngine(
     private fun delivery(reached: Boolean) = if (reached) Delivery.MAYBE_PROCESSED else Delivery.NOT_SENT
 
     private fun read(response: Response): SpeechOutcome {
-        if (!response.isSuccessful) return classify(response.code, response.headers, SpeechHttp.errorSnippet(response))
+        if (!response.isSuccessful) return classify(response.code, response.headers, SpeechHttp.errorSnippet(response), model = server.model)
         val body = SpeechHttp.cappedBody(response)
             ?: return Failed(FailureKind.DEADLINE_OR_BAD_RESPONSE, Delivery.MAYBE_PROCESSED, note = SpeechHttp.TOO_LARGE)
         val json = try {
@@ -204,8 +204,8 @@ class SarvamSpeechEngine(
          * Same kinds as the OpenAI engine, with Sarvam wording. Never echoes a raw body. Sarvam answers a bad key with 403 (not 401), an empty
          * wallet with 402, and keeps a seat budget that only a top up clears behind a 429 with its own code.
          */
-        fun classify(status: Int, headers: Headers, bodySnippet: String, nowMs: Long = System.currentTimeMillis()): Failed {
-            val base = OpenAiTranscriptionEngine.classify(status, headers, bodySnippet, nowMs)
+        fun classify(status: Int, headers: Headers, bodySnippet: String, nowMs: Long = System.currentTimeMillis(), model: String = ""): Failed {
+            val base = OpenAiTranscriptionEngine.classify(status, headers, bodySnippet, nowMs, model = model)
             val code = errorCode(bodySnippet)
             val message = errorMessage(bodySnippet)
             val tooLong = status == 413 || (status == 400 && message?.contains(Regex("duration|too long|30 seconds", RegexOption.IGNORE_CASE)) == true)

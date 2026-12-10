@@ -5,8 +5,8 @@ import org.json.JSONObject
 /**
  * The one strict rule for calling a failed call "the service refused the model the step asked for" (ADR-0017 section 4).
  *
- * A call counts only when one of these holds, for a failed answer of status 400, 404 or 422 (the statuses a model problem has always
- * been read at; any other status keeps its own meaning, such as a rejected key or a busy service):
+ * A failed call counts only when one of these holds. Signals 2 and 3 carry no status of their own: the service's own code or param is the
+ * proof, whatever the status. (A rejected key, an empty balance and a busy service keep their own words: FlowNotice reads them first.)
  *
  * | # | Signal |
  * |---|---|
@@ -16,7 +16,8 @@ import org.json.JSONObject
  * | 4 | a Gemini call answers 404 and its error message names the step's model id (signal 1: Gemini's error has no code or param) |
  * | 5 | a Deepgram call answers 400 or 404 and its `err_msg` names the step's model id |
  *
- * Never a refusal: a plain text or HTML body; any body that says "maximum context length", whatever its other fields say; a language error;
+ * Never a refusal: a plain text or HTML body; any body that says "maximum context length", whatever its other fields say; a body about the
+ * account's data policy, guardrails or allowed providers (a privacy setting, not the model, even when it names the model); a language error;
  * a 404 that says "model" and does not name the step's model (an answer about the account's data policy); any 422 that meets neither
  * signal 2 nor 3; every other failure.
  *
@@ -34,7 +35,8 @@ internal object ModelRefusal {
     private const val MODEL_NOT_FOUND = "model_not_found"
     private const val CONTEXT_LENGTH = "maximum context length"
     private const val GEMINI_PREFIX = "models/"
-    private val STATUSES = setOf(400, 404, 422)
+    /** Words of an answer about the account's own settings. Such an answer is never a refused model, even when it names the model. */
+    private val ACCOUNT_SETTINGS = listOf("data policy", "guardrail", "allowed providers")
     private val JOINERS = "-_/:."
 
     fun strict(status: Int, body: String, model: String, service: Service = Service.OPENAI_STYLE): Boolean = try {
@@ -44,8 +46,8 @@ internal object ModelRefusal {
     }
 
     private fun decide(status: Int, body: String, model: String, service: Service): Boolean {
-        if (status !in STATUSES) return false
         if (body.contains(CONTEXT_LENGTH, ignoreCase = true)) return false
+        if (ACCOUNT_SETTINGS.any { body.contains(it, ignoreCase = true) }) return false
         val json = JsonGuard.objectValue(body)
         val error = json.optJSONObject("error")
         val message = text(error?.opt("message"))
@@ -59,7 +61,7 @@ internal object ModelRefusal {
         if (param == "model") return true
         val id = model.trim().removePrefix(GEMINI_PREFIX)
         if (status == 404 && listOf(message, code, param, detail).any { names(it, id) }) return true
-        return service == Service.DEEPGRAM && status != 422 && names(errMsg, id)
+        return service == Service.DEEPGRAM && (status == 400 || status == 404) && names(errMsg, id)
     }
 
     /** A value of the body as text, or null when it is missing or JSON null. */
