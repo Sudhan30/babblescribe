@@ -30,7 +30,7 @@ class PlayHttpsOnlyLineTest {
         compose.onNodeWithText(app.getString(R.string.l10n_srv_paste_button)).performScrollTo().performClick()
         compose.onNodeWithText(app.getString(R.string.l10n_srv_paste_field)).performTextInput("""{"base_url":"http://192.168.1.20:8000","api_key":"k"}""")
         compose.onNodeWithText(app.getString(R.string.l10n_srv_import_code)).performClick()
-        assertNotEquals(Distribution.HTTPS_ONLY, app.getString(R.string.srv_https_only))
-        compose.onNodeWithText(app.getString(R.string.srv_https_only)).assertIsDisplayed()
+        assertNotEquals(Distribution.HTTPS_ONLY, app.getString(R.string.cm_https_only))
+        compose.onNodeWithText(app.getString(R.string.cm_https_only)).assertIsDisplayed()
     }
 }

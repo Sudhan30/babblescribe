@@ -278,17 +278,17 @@ object DownloadMessages {
     private val exact: Map<String, Int> = mapOf(
         CANCELLED to R.string.download_cancelled,
         FAILED to R.string.download_failed,
-        NO_SPACE to R.string.dl_no_space,
+        NO_SPACE to R.string.phone_model_notice_storage,
         FILES_INCOMPLETE to R.string.dl_files_incomplete,
         COULD_NOT_REPLACE to R.string.dl_could_not_install,
         COULD_NOT_INSTALL to R.string.dl_could_not_install,
-        CHECKSUM to R.string.dl_checksum,
+        CHECKSUM to R.string.l10n_su_g_fail_checksum,
         INCOMPLETE to R.string.dl_incomplete,
         CANNOT_RESUME to R.string.dl_cannot_resume,
         ALREADY_RUNNING to R.string.dl_already_running,
-        POLISH_STORAGE to R.string.dl_polish_storage,
+        POLISH_STORAGE to R.string.phone_model_notice_storage,
         POLISH_CHECKSUM to R.string.dl_polish_checksum,
-        POLISH_NETWORK to R.string.dl_polish_network,
+        POLISH_NETWORK to R.string.phone_model_failed_network,
         POLISH_OTHER to R.string.dl_polish_other,
     )
 
@@ -306,7 +306,7 @@ object DownloadMessages {
         return c.getString(when (e.kind) {
             DownloadFailure.CANCELLED -> R.string.download_cancelled
             DownloadFailure.STORAGE -> R.string.phone_model_notice_storage
-            DownloadFailure.CHECKSUM -> R.string.dl_checksum
+            DownloadFailure.CHECKSUM -> R.string.l10n_su_g_fail_checksum
             DownloadFailure.NETWORK -> R.string.phone_model_failed_network
             DownloadFailure.OTHER -> R.string.download_failed
         })

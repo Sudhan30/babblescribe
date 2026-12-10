@@ -2651,17 +2651,12 @@
     <string name="phone_only_commands_paused">I comandi vocali sono in pausa mentre Solo su questo telefono è attivo</string>
     <string name="phone_only_sync_paused">La sincronizzazione è in pausa mentre Solo su questo telefono è attivo</string>
     <string name="phone_only_refused">Non è stato inviato nulla. Solo su questo telefono è attivo.</string>
-    <string name="srv_https_only">Questa versione di BabbleScribe si connette solo tramite HTTPS. Usa un indirizzo https://, oppure installa la versione GitHub per un server di rete domestica in HTTP semplice.</string>
-    <string name="dl_no_space">Libera più spazio prima di scaricare questo modello.</string>
     <string name="dl_files_incomplete">I file del modello sono incompleti. Riprova.</string>
     <string name="dl_could_not_install">Impossibile installare il modello. Riprova.</string>
-    <string name="dl_checksum">Il modello scaricato non ha superato il controllo di integrità ed è stato eliminato. Riprova su una rete affidabile.</string>
     <string name="dl_incomplete">Il download è incompleto. Riprova.</string>
     <string name="dl_cannot_resume">Il server non è riuscito a riprendere il download. Riprova.</string>
     <string name="dl_already_running">Questo modello è già in fase di download.</string>
-    <string name="dl_polish_storage">Spazio libero insufficiente per scaricare il modello di rifinitura.</string>
     <string name="dl_polish_checksum">Il modello scaricato non ha superato il controllo di integrità ed è stato eliminato.</string>
-    <string name="dl_polish_network">Impossibile scaricare il modello di rifinitura. Controlla la connessione e riprova.</string>
     <string name="dl_polish_other">Impossibile scaricare il modello di rifinitura.</string>
     <string name="themes_provenance_join">", "</string>
     <string name="themes_provenance_server">%1$d sul tuo server</string>

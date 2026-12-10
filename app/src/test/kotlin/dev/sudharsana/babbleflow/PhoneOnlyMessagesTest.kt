@@ -73,11 +73,12 @@ class PhoneOnlyMessagesTest {
 
     @Test @Config(qualifiers = "tr") fun `the HTTPS only line maps to a resource`() {
         assertNotEquals(Distribution.HTTPS_ONLY, userText(c, Distribution.HTTPS_ONLY))
-        assertEquals(c.getString(R.string.srv_https_only), userText(c, Distribution.HTTPS_ONLY))
+        assertEquals(c.getString(R.string.cm_https_only), userText(c, Distribution.HTTPS_ONLY))
     }
 
-    @Test fun `in English the HTTPS only line reads as it always did`() {
-        assertEquals(Distribution.HTTPS_ONLY, c.getString(R.string.srv_https_only))
+    /** One rule, one sentence: the screens and the connection note both read cm_https_only, so the frozen English constant is not the text a person sees. */
+    @Test @Config(qualifiers = "tr") fun `the HTTPS only resource is the phone's language and not the English constant`() {
+        assertNotEquals(Distribution.HTTPS_ONLY, c.getString(R.string.cm_https_only))
     }
 
     // Downloads
@@ -104,10 +105,19 @@ class PhoneOnlyMessagesTest {
         val raw = "Unable to resolve host secret.example"
         assertEquals(c.getString(R.string.phone_model_failed_network), DownloadMessages.text(c, DownloadState.Error(raw, DownloadFailure.NETWORK)))
         assertEquals(c.getString(R.string.phone_model_notice_storage), DownloadMessages.text(c, DownloadState.Error(raw, DownloadFailure.STORAGE)))
-        assertEquals(c.getString(R.string.dl_checksum), DownloadMessages.text(c, DownloadState.Error(raw, DownloadFailure.CHECKSUM)))
+        assertEquals(c.getString(R.string.l10n_su_g_fail_checksum), DownloadMessages.text(c, DownloadState.Error(raw, DownloadFailure.CHECKSUM)))
         assertEquals(c.getString(R.string.download_failed), DownloadMessages.text(c, DownloadState.Error(raw, DownloadFailure.OTHER)))
         assertEquals(c.getString(R.string.download_cancelled), DownloadMessages.text(c, DownloadState.Error(raw, DownloadFailure.CANCELLED)))
         assertEquals(c.getString(R.string.download_failed), DownloadMessages.text(c, DownloadState.Error("HTTP 404")))
+    }
+
+    /** One sentence for one meaning: a fixed download message that says what an older string already says reads through that string. */
+    @Test fun `a download message that repeats an older sentence reads through the older string`() {
+        fun shown(message: String) = DownloadMessages.text(c, DownloadState.Error(message))
+        assertEquals(c.getString(R.string.phone_model_notice_storage), shown(DownloadMessages.NO_SPACE))
+        assertEquals(c.getString(R.string.phone_model_notice_storage), shown(DownloadMessages.POLISH_STORAGE))
+        assertEquals(c.getString(R.string.phone_model_failed_network), shown(DownloadMessages.POLISH_NETWORK))
+        assertEquals(c.getString(R.string.l10n_su_g_fail_checksum), shown(DownloadMessages.CHECKSUM))
     }
 
     @Test fun `an HTTP status line is shown from its failure kind, as ADR-018 rule 1 says`() {

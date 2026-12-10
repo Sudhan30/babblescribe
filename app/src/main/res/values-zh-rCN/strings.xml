@@ -2651,17 +2651,12 @@
     <string name="phone_only_commands_paused">“仅在此手机上”开启期间，语音命令已暂停</string>
     <string name="phone_only_sync_paused">“仅在此手机上”开启期间，同步已暂停</string>
     <string name="phone_only_refused">未发送任何内容。“仅在此手机上”已开启。</string>
-    <string name="srv_https_only">此版本的 BabbleScribe 仅通过 HTTPS 连接。请使用 https:// 地址，或为家庭网络中的普通 HTTP 服务器安装 GitHub 版本。</string>
-    <string name="dl_no_space">下载此模型前请先释放更多存储空间。</string>
     <string name="dl_files_incomplete">模型文件不完整。请重试。</string>
     <string name="dl_could_not_install">无法安装模型。请重试。</string>
-    <string name="dl_checksum">下载的模型未通过完整性检查，已被删除。请在可信的网络上重试。</string>
     <string name="dl_incomplete">下载不完整。请重试。</string>
     <string name="dl_cannot_resume">服务器无法继续下载。请重试。</string>
     <string name="dl_already_running">此模型已在下载中。</string>
-    <string name="dl_polish_storage">可用存储空间不足，无法下载润色模型。</string>
     <string name="dl_polish_checksum">下载的模型未通过完整性检查，已被删除。</string>
-    <string name="dl_polish_network">无法下载润色模型。请检查网络连接后重试。</string>
     <string name="dl_polish_other">无法下载润色模型。</string>
     <string name="themes_provenance_join">，</string>
     <string name="themes_provenance_server">%1$d 条在你的服务器上</string>

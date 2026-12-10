@@ -27,7 +27,7 @@ internal object UserText {
         PhoneOnly.REFUSED to R.string.phone_only_refused,
         PhoneOnly.ROUTE_PAUSED to R.string.lo_route_refused_phone_only,
         PhoneOnly.POLISH_PAUSED_NOTICE to R.string.tdy_polish_paused_notice,
-        Distribution.HTTPS_ONLY to R.string.srv_https_only,
+        Distribution.HTTPS_ONLY to R.string.cm_https_only,
         TitleButtonRoute.NOTHING_CHOSEN to R.string.tdy_title_nothing_chosen,
         TitleButtonRoute.CLOUD_OFF to R.string.tdy_title_cloud_off,
         PolishSample.PHONE_ONLY_SAMPLE to R.string.tdy_phone_only_sample,
