@@ -164,7 +164,7 @@ class SpeechConnectionSetupTest {
     }
 
     @Test fun `Phone and my server only blocks a cloud sample before anything is sent`() {
-        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)), OnEmpty.STOP)); SpeechFlows.setCloudAllowed(app, false)
+        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)), OnEmpty.STOP)); assertTrue(SpeechFlows.setCloudAllowed(app, false))
         val sink = RecordingSink()
         val cloud = Connection("cloud-1", "Cloudy", ConnectionKind.OPENAI_COMPATIBLE, "https://api.example.invalid/v1")
         val r = runBlocking { SpeechSample.run(app, cloud, "m", "auto", key, sink, { null }) }

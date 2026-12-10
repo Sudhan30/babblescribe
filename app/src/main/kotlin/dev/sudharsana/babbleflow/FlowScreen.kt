@@ -504,7 +504,8 @@ private const val NEW_CONNECTION = "new-connection"
 
 /**
  * The consent sentence: a connection on your own network gets no "Their terms apply", since nobody else receives the audio.
- * A step that lands [first] has no step above it, so it reads "When you dictate" and not "When the steps above can't take a dictation".
+ * A step that lands [first] (the first active step of the flow: no step above it is switched on and not held) gets every dictation, so it reads
+ * "When you dictate" and not "When the steps above can't take a dictation".
  */
 @androidx.annotation.StringRes internal fun joinBodyRes(connection: Connection, first: Boolean): Int = when {
     connection.isPrivate() -> if (first) R.string.flowscr_join_body_first_private else R.string.flowscr_join_body_private
@@ -515,6 +516,7 @@ private const val NEW_CONNECTION = "new-connection"
 /** The consent sheet (ADR-002 section 8). Nothing joins the flow without the primary tap. The number is the position the step really gets ([SpeechFlows.joinPosition]). */
 @Composable internal fun AddToFlowDialog(c: Context, connection: Connection, model: String, language: String = "auto", savedNow: Boolean = true, onDone: () -> Unit) {
     val step = remember(connection.id, model, language) { SpeechFlows.joinPosition(c, connection.id, model, language) }
+    val first = remember(connection.id, model, language) { SpeechFlows.joinsAsFirstActive(c, connection.id, model, language) }
     val skipsPrivate = remember(connection.id, model, language) { SpeechFlows.addedSkipInPrivate(SpeechFlows.load(c), connection, connection.id, model, language) }
     var error by remember { mutableStateOf("") }
     EditorialDialog(
@@ -524,7 +526,7 @@ private const val NEW_CONNECTION = "new-connection"
             runCatching { SpeechFlows.addToFlow(c, connection.id, model, language) }.onSuccess { onDone() }.onFailure { error = it.message ?: c.getString(R.string.flowscr_err_add) }
         },
     ) {
-        DialogText(c.getString(joinBodyRes(connection, first = step == 1), connection.name, connectionHost(connection.baseUrl)))
+        DialogText(c.getString(joinBodyRes(connection, first = first), connection.name, connectionHost(connection.baseUrl)))
         DataUse.chip(c, connection)?.let { chip ->
             Surface(
                 shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh,

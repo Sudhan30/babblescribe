@@ -44,7 +44,7 @@ class VoiceCommandPairedServerTest : PolishStylesFixture() {
     }
     private fun cloudAllowed(allowed: Boolean) {
         c.saveConnection(ProviderProfile("sp", "Speech", "speech", "transcription", "https://nas.local/v1", "w", allowNoKey = true), "")
-        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")))); SpeechFlows.setCloudAllowed(c, allowed)
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")))); assertTrue(SpeechFlows.setCloudAllowed(c, allowed))
     }
     private fun command(privateTake: Boolean = false): CommandProcessor.Result {
         val target = WritingChoices.resolve(c) as WritingChoices.Target.Paired

@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -173,6 +174,72 @@ class FlowScreenTest {
         compose.onNodeWithText("steps above", substring = true).assertDoesNotExist()
     }
 
+    /** One way to join: a connection and the two bodies the consent sheet can show for it. */
+    private class Joiner(val connection: Connection, val model: String, val first: String, val later: String)
+
+    /** The three first body variants: a cloud service, your own server and Google Gemini. */
+    private fun joiners(): List<Joiner> {
+        val gamma = c.saveConnection(speech("gamma", "Gamma"), "")
+        val nas = c.saveConnection(speech("nas", "NAS", "nas.local"), "")
+        val gemini = Connection("gemini1", "Google Gemini", ConnectionKind.GEMINI, GeminiSpeechEngine.DEFAULT_URL, preset = "Google Gemini")
+        return listOf(
+            Joiner(gamma, "model-gamma", "When you dictate, your audio goes to Gamma (gamma.example.com). Their terms apply.",
+                "When the steps above can't take a dictation, your audio goes to Gamma (gamma.example.com). Their terms apply."),
+            Joiner(nas, "model-nas", "When you dictate, your audio goes to NAS (nas.local), your own server.",
+                "When the steps above can't take a dictation, your audio goes to NAS (nas.local), your own server."),
+            Joiner(gemini, "gemini-2.5-flash", "When you dictate, your audio goes to Google Gemini (generativelanguage.googleapis.com) with your own Google key. Their terms apply.",
+                "When the steps above can't take a dictation, your audio goes to Google Gemini (generativelanguage.googleapis.com) with your own Google key. Their terms apply."),
+        )
+    }
+
+    /** Opens the consent sheet for each of the three variants in turn and checks its step number and which body it shows. */
+    private fun assertSheets(number: Int, first: Boolean) {
+        val all = joiners()
+        val which = mutableIntStateOf(0)
+        compose.setContent { AddToFlowDialog(c, all[which.intValue].connection, all[which.intValue].model) {} }
+        all.forEachIndexed { i, joiner ->
+            compose.runOnIdle { which.intValue = i }
+            compose.waitForIdle()
+            compose.onNodeWithText("${joiner.connection.name} joins your flow as step $number").assertExists()
+            compose.onNodeWithText(if (first) joiner.first else joiner.later).assertExists()
+            compose.onNodeWithText(if (first) joiner.later else joiner.first).assertDoesNotExist()
+        }
+    }
+
+    /** Stores a flow as it sits in storage with a step switched off or held, which [SpeechFlows.save] would refuse when no step is left switched on. */
+    private fun storeRaw(vararg steps: FlowStep) {
+        c.appPrefs().edit().putString(SpeechFlows.KEY, SpeechFlow(2, steps.toList()).json(2).toString()).commit()
+    }
+
+    @Test fun aStepBehindOnlyAHeldStepIsNumberTwoAndReadsWhenYouDictate() {
+        storeRaw(st("alpha").copy(held = true))
+        assertSheets(number = 2, first = true)
+    }
+
+    @Test fun aStepBehindOnlyASwitchedOffStepIsNumberTwoAndReadsWhenYouDictate() {
+        storeRaw(st("alpha").copy(enabled = false))
+        assertSheets(number = 2, first = true)
+    }
+
+    @Test fun aStepBehindAnActiveStepWithAMissingKeyIsNumberTwoAndKeepsTheStepsAboveWords() {
+        FakeAndroidKeyStore.install()
+        try {
+            c.saveConnection(speech("alpha", "Alpha").copy(allowNoKey = false), "key")
+            SecureKeyStorage.saveProfileApiKey(c, "alpha", "") // the key is gone
+            storeRaw(st("alpha"))
+            assertSheets(number = 2, first = false)
+        } finally { FakeAndroidKeyStore.remove() }
+    }
+
+    @Test fun aStepBehindTwoActiveStepsIsNumberThreeAndKeepsTheStepsAboveWords() {
+        assertSheets(number = 3, first = false)
+    }
+
+    @Test fun aStepBehindPhoneStepsThatCannotRunIsNumberOneAndReadsWhenYouDictate() {
+        storeRaw(FlowStep(PHONE_TARGET, addedAt = 0))
+        assertSheets(number = 1, first = true)
+    }
+
     @Test fun holdingTheOnlyCloudStepDoesNotCollapseTheFlow() {
         SpeechFlows.save(c, SpeechFlow(steps = listOf(st("alpha"))))
         SpeechFlows.hold(c, "alpha")
@@ -277,7 +344,7 @@ class FlowScreenTest {
     }
 
     @Test fun theSwitchStartsOnWhenTheFlowAlreadyHasIt() {
-        SpeechFlows.setCloudAllowed(c, false)
+        assertTrue(SpeechFlows.setCloudAllowed(c, false))
         show()
         compose.onNode(hasText("Phone and my server only") and isToggleable()).assertIsOn()
     }

@@ -372,6 +372,20 @@ object SpeechFlows {
     internal fun joinPosition(c: Context, connectionId: String, model: String, language: String = "auto"): Int =
         placementIndex(c, load(c), connectionId, model, language) + 1
 
+    /**
+     * Whether the step ([connectionId], [model], [language]) would be the first ACTIVE step of the flow [addToFlow] stores: no step above its place is
+     * switched on and not held. Such a step is offered every dictation, whatever its number says, so the consent sheet reads "When you dictate" for it.
+     * A step placed behind an active step is a fallback even when that step cannot run right now (a missing key), since it runs again without a new consent.
+     * The steps above are the ones [addToFlow] leaves above the place [placementIndex] names.
+     */
+    internal fun joinsAsFirstActive(c: Context, connectionId: String, model: String, language: String = "auto"): Boolean {
+        val flow = load(c)
+        val same = { s: FlowStep -> s.target == connectionId && s.model == model && s.language == language }
+        val at = placementIndex(c, flow, connectionId, model, language)
+        val others = if (flow.steps.any { same(it) && it.held }) flow.steps else flow.steps.filterNot(same)
+        return others.take(at).none { it.active }
+    }
+
     /** The one placement rule of [addToFlow] and [joinPosition], as an index into the list the step ends up in. */
     private fun placementIndex(c: Context, flow: SpeechFlow, connectionId: String, model: String, language: String): Int {
         val same = { s: FlowStep -> s.target == connectionId && s.model == model && s.language == language }

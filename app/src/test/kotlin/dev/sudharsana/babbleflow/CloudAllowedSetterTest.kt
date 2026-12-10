@@ -129,12 +129,28 @@ class CloudAllowedSetterTest {
         assertTrue("and the old copy cannot turn it off", SpeechFlows.load(c).cloudAllowed)
     }
 
-    @Test fun `save takes the stored value even when the caller says otherwise, and a missing flow stores the default`() {
+    @Test fun `save takes the stored value even when the caller says otherwise`() {
         SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)), cloudAllowed = false))
         assertTrue("the stored value (on) is carried over, whatever the caller says", SpeechFlows.load(c).cloudAllowed)
         assertTrue(SpeechFlows.setCloudAllowed(c, false))
         SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)), cloudAllowed = true))
         assertFalse(SpeechFlows.load(c).cloudAllowed)
+    }
+
+    @Test fun `with the flow removed after a migration that worked it stores the default flow with the asked value`() {
+        SpeechFlows.load(c)
+        prefs.edit().remove(SpeechFlows.KEY).commit() // routing_version stays set: the migration is done and will not build a flow again
+        assertEquals(2, prefs.getInt("routing_version", 0))
+        assertFalse(prefs.contains(SpeechFlows.KEY))
+        assertTrue(SpeechFlows.setCloudAllowed(c, false))
+        assertFalse("the asked value is stored, not the default", SpeechFlows.load(c).cloudAllowed)
+        assertEquals("the stored steps are the one This phone step", listOf(PHONE_TARGET), SpeechFlows.load(c).steps.map { it.target })
+        assertTrue(stored()!!.contains("\"cloud_allowed\":false"))
+        // And the other direction, from a missing flow again.
+        prefs.edit().remove(SpeechFlows.KEY).commit()
+        assertTrue(SpeechFlows.setCloudAllowed(c, true))
+        assertTrue(SpeechFlows.load(c).cloudAllowed)
+        assertEquals(listOf(PHONE_TARGET), SpeechFlows.load(c).steps.map { it.target })
     }
 
     @Test fun `it never touches phone_only, the steps or the legacy mirror`() {

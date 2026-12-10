@@ -237,7 +237,7 @@ class PolishStyleScreenTest {
         enablePolishing("nas" to "m")
         app.saveConnection(ProviderProfile("or", "OpenRouter", "text", "chat", "https://openrouter.ai/api/v1", "m", allowNoKey = true), "")
         app.saveConnection(ProviderProfile("nasv", "Home box", "speech", "transcription", "https://nas.local/v1", "w", allowNoKey = true), "")
-        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep("nasv", addedAt = 1, model = "w")))); SpeechFlows.setCloudAllowed(app, false)
+        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep("nasv", addedAt = 1, model = "w")))); assertTrue(SpeechFlows.setCloudAllowed(app, false))
         val step = PolishChoice.Step("or", "m")
         assertEquals(RouteRefused.CLOUD_OFF, TranscribeAgainPlan.refusal(app, null, step))
         assertEquals(listOf("or"), TranscribeAgainPlan.needsConsent(app, null, step).map { it.id })

@@ -138,7 +138,7 @@ class SuggestTitleUiTest {
         val hosted=ProviderProfile("or","OpenRouter","text","chat","https://openrouter.ai/api/v1","m",allowNoKey=true)
         app.saveConnection(hosted,"");PolishFlows.choose(app,true,"or","m")
         app.saveConnection(ProviderProfile("sp","Speech box","speech","transcription","https://speech.local/v1","w",allowNoKey=true),"")
-        SpeechFlows.save(app, SpeechFlow(2,listOf(FlowStep("sp",addedAt=1,model="w")))); SpeechFlows.setCloudAllowed(app, false)
+        SpeechFlows.save(app, SpeechFlow(2,listOf(FlowStep("sp",addedAt=1,model="w")))); assertTrue(SpeechFlows.setCloudAllowed(app, false))
         assertEquals(TitleButtonRoute.Unavailable(TitleButtonRoute.CLOUD_OFF),TitleButtonRoute.capture(app))
         show();assertNoButtonAndNoReason()
         compose.onAllNodesWithText(app.getString(R.string.tdy_title_cloud_off)).assertCountEquals(0)
