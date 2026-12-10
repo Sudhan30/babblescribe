@@ -7,6 +7,7 @@ import android.os.PowerManager
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -53,7 +54,11 @@ class OverlayHapticsServiceTest {
         override fun cancel() {}
     }
 
-    private fun connect() = Robolectric.buildService(DictationOverlayService::class.java).create().get().also {
+    /** [keyboardOpen] reports a keyboard open in another app before the connection's first emission, so the bubble is wanted and only the silent first emission holds a cue back. */
+    private fun connect(keyboardOpen: Boolean = false) = Robolectric.buildService(DictationOverlayService::class.java).create().get().also {
+        if (keyboardOpen) shadowOf(it).setWindows(listOf(
+            AccessibilityWindowInfo.obtain().apply { shadowOf(this).setType(AccessibilityWindowInfo.TYPE_APPLICATION) },
+            AccessibilityWindowInfo.obtain().apply { shadowOf(this).setType(AccessibilityWindowInfo.TYPE_INPUT_METHOD) }))
         DictationOverlayService::class.java.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(it)
     }
 
@@ -76,6 +81,7 @@ class OverlayHapticsServiceTest {
 
     private fun idleFor(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
     private fun view() = DictationOverlayService::class.java.getDeclaredField("overlayView").apply { isAccessible = true }.get(service) as FrameLayout
+    private fun wantsOverlay() = DictationOverlayService::class.java.getDeclaredMethod("wantsOverlay").apply { isAccessible = true }.invoke(service) as Boolean
     private fun last() = shadowOf(view()).lastHapticFeedbackPerformed()
     /** Puts the sentinel on the view: afterwards [last] is the sentinel unless a cue came in between. */
     private fun mark() { view().performHapticFeedback(SENTINEL); assertEquals(SENTINEL, last()) }
@@ -186,13 +192,22 @@ class OverlayHapticsServiceTest {
         } finally { server.shutdown() }
     }
 
-    @Test fun `an error that was already pending when the service connected gives no cue`() {
+    @Test fun `an error that was already pending when the service connected, with a keyboard open, gives no cue`() {
         failing = true
         startOverlayTake(); controller.stop(); until("the error") { controller.state.value.phase == StudioPhase.ERROR }
         idleFor(100)
         service.onDestroy()
-        service = connect(); idleFor(100)
+        service = connect(keyboardOpen = true); idleFor(100)
+        assertTrue("the bubble is wanted, so only the silent first emission holds the cue back", wantsOverlay())
         assertEquals("a fresh view has had no cue", -1, last())
+    }
+
+    @Test fun `a take of its own still recording when the service connected gives no listening tick`() {
+        startOverlayTake()
+        assertEquals(StudioPhase.RECORDING, controller.state.value.phase)
+        service.onDestroy()
+        service = connect(keyboardOpen = true); idleFor(100)
+        assertEquals("the take was already recording", -1, last())
     }
 
     @Test fun `an error that appears with the screen off gives no cue`() {
