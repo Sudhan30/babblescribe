@@ -735,7 +735,7 @@
     <string name="bar_mic_state_locked">Recording locked</string>
     <string name="bar_mic_state_paused">Paused</string>
     <string name="bar_mic_panel_locked">Recording locked · tap Stop to finish</string>
-    <string name="bar_mic_panel_locked_silence">Recording locked · stops after 15 s of silence, or 30 min untouched · tap Stop to finish</string>
+    <string name="bar_mic_panel_locked_silence">Locked · stops after 15 s of silence · tap Stop to finish</string>
     <string name="bar_mic_panel_paused">Paused · your recording is kept</string>
     <string name="bar_mic_panel_hold">Slide up to lock · slide left to cancel · release to transcribe</string>
     <string name="bar_mic_state_working">Working</string>
@@ -749,7 +749,6 @@
     <string name="bar_mic_action_stop">Stop</string>
     <string name="bar_mic_action_discard">Discard</string>
     <string name="bar_mic_discard_title">Discard this recording?</string>
-    <string name="bar_mic_discard_body">The audio is deleted.</string>
     <string name="bar_mic_discard_confirm">Discard</string>
     <string name="bar_mic_discard_keep">Keep recording</string>
     <string name="delete_note_body">This removes its words and its audio from this phone, unless another note still uses it. It does not remove copies you already shared or exported.</string>

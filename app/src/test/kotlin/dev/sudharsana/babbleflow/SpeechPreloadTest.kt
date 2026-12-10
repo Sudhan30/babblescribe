@@ -43,10 +43,9 @@ class SpeechPreloadTest {
     @After fun tearDown() {
         SpeedFlags.preload=true;PhoneOnly.set(c,false)
         // No test may leave a recognizer counted: a leak would turn preloading off for the rest of the process.
-        val end=System.nanoTime()+60_000_000_000L;while(TakeRecognizer.alive.get()!=0 && System.nanoTime()<end)Thread.sleep(10)
-        assertEquals("recognizers still counted after the test",0,TakeRecognizer.alive.get())
+        awaitRecognizersGone()
     }
-    private fun awaitIdle() {val end=System.nanoTime()+60_000_000_000L;while(TakeRecognizer.alive.get()!=0 && System.nanoTime()<end)Thread.sleep(10);assertEquals(0,TakeRecognizer.alive.get())}
+    private fun awaitIdle()=awaitRecognizersGone()
 
     private fun cloud()=RouteStep(FlowStep("cloud",addedAt=1),"Cloud","whisper",FakeEngine())
     private fun phone()=RouteStep(FlowStep(PHONE_TARGET,addedAt=0,id="p"),"This phone","phone-model",PhoneEngine(c,"phone-model"))
@@ -211,12 +210,16 @@ class SpeechPreloadTest {
         val ctl=controller(route(phone()),Mic());ctl.start();awaitLoaded(1)
         ctl.startRefused(ForegroundStartRefused(SecurityException("no")));awaitClosed(made.single());ctl.close()
     }
-    @Test fun `a speech failure closes it, and a retry loads its own as before`()=runTest(dispatcher) {
-        val mic=Mic();var calls=0
-        val ctl=controller(route(phone()),mic,{a,_->if(calls++==0)error("busy");assertNull("a retry has no preloaded recognizer",a.recognizer);StudioText("hello world")})
+    @Test fun `a speech failure closes it, and a retry loads one for its own run`()=runTest(dispatcher) {
+        val mic=Mic();var calls=0;var seenByRetry:TakeRecognizer?=null
+        val ctl=controller(route(phone()),mic,{a,_->if(calls++==0)error("busy");seenByRetry=a.recognizer
+            // The run's load starts on its own thread: the take is not over until that load has finished, or the take could end before the load ever began.
+            runBlocking {assertTrue("the run's load finished",a.recognizer!!.awaitLoaded())}
+            StudioText("hello world")})
         ctl.start();awaitLoaded(1);ctl.stop();mic.finish(CapturedAudio(TestPcm.speech1s()));settle(ctl)
-        assertEquals(StudioPhase.ERROR,ctl.state.value.phase);awaitClosed(made.single())
-        ctl.retry();settle(ctl);assertEquals(StudioPhase.READY,ctl.state.value.phase);assertEquals(1,made.size);ctl.close()
+        assertEquals(StudioPhase.ERROR,ctl.state.value.phase);awaitClosed(made.first());awaitRecognizersGone({made.first().closed})    // a run's load is refused until the failed run's model is closed
+        ctl.retry();settle(ctl);assertEquals(StudioPhase.READY,ctl.state.value.phase)
+        assertNotNull("the retry's run holds its own recognizer",seenByRetry);assertEquals(2,made.size);awaitClosed(made[1]);assertNotSame(made[0],made[1]);ctl.close()
     }
     @Test fun `starting the next take closes the last one and the controller close closes it`()=runTest(dispatcher) {
         val ctl=controller(route(phone()),Mic());ctl.start();awaitLoaded(1)
