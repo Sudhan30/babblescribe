@@ -166,12 +166,21 @@ class FlowNoticeTest {
 
     @Test fun `the floating mic shows the switch first and the cleanup warning after it`() {
         val ready=StudioState(phase=StudioPhase.READY,source="overlay",text=StudioText("hello",warning="Polishing unavailable",cleanupOutcome="raw_fallback"),flowNotice=notice)
-        val first=OverlayPill.forSession(ready,"Inserted")
-        assertEquals("Using Groq for this one, ElevenLabs is unavailable",first.text);assertEquals(OverlayPill.FLOW_NOTICE_MS,first.holdMs)
+        val first=OverlayPill.forSession(ready,overlayTestWords,PillDone.INSERTED)
+        assertEquals(overlayTestWords.flow(notice),first.text);assertEquals(OverlayPill.FLOW_NOTICE_MS,first.holdMs);assertEquals(notice,first.flow)
         val second=first.then!!
-        assertEquals(PillState(PillKind.NOTICE,"Polishing unavailable",holdMs=OverlayPill.NOTICE_MS),second)
+        assertEquals(PillState(PillKind.NOTICE,overlayTestWords.stored("Polishing unavailable"),holdMs=OverlayPill.NOTICE_MS),second)
         assertNull(second.then)
-        assertEquals(PillState(PillKind.NOTICE,"Polishing unavailable",holdMs=OverlayPill.NOTICE_MS),OverlayPill.forSession(ready.copy(flowNotice=null),"Inserted"))
+        assertEquals(PillState(PillKind.NOTICE,overlayTestWords.stored("Polishing unavailable"),holdMs=OverlayPill.NOTICE_MS),OverlayPill.forSession(ready.copy(flowNotice=null),overlayTestWords,PillDone.INSERTED))
+    }
+    @Test fun `a provider notice reads from the same resources as the keyboard panel, with this phone in the phone's language`() {
+        val words={id:Int,args:Array<out Any>->"[$id${args.joinToString(",","(",")")}]"}
+        assertEquals("[${R.string.flow_back}([${R.string.flow_this_phone}()])]",FlowNoticeWords.render(FlowNotice(FlowNotice.Kind.BACK,FlowNotice.PHONE_NAME),words))
+        val n=FlowNotice(FlowNotice.Kind.SWITCHED,"Groq","ElevenLabs",FlowNotice.Reason.KEY)
+        assertEquals("[${R.string.flow_switched}(Groq,[${R.string.flow_reason_key}(ElevenLabs)])]",FlowNoticeWords.render(n,words))
+        // Every reason has its own resource.
+        val reasons=FlowNotice.Reason.values().map {FlowNoticeWords.render(n.copy(reason=it),words)}
+        assertEquals(FlowNotice.Reason.values().size,reasons.toSet().size)
     }
     @Test fun `the keyboard panel maps the notice to its own strings`() {
         val ui=KeyboardPanel.map(PanelInput(StudioState(),null,FieldPolicy(),true,false,LocalNotice(PillKind.NOTICE,StatusId.FLOW_SWITCHED,holdMs=1,flow=notice)))

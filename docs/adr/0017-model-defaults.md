@@ -32,14 +32,16 @@ Accepted (2026-12-09). The owner chose the concept "two choices, one door" on 20
 ### 1. A bundled preference list for the four presets with a second choice
 
 * **New asset** `model-defaults.json` (working name) beside `usage-prices.json`, read the same way. It holds a version and, for each of OpenRouter speech, OpenRouter text, Groq speech and Groq text, an ordered list of exact model ids. Every other preset keeps its single fixed id and gets no list.
-* **The entries.** The second choices are checked in slice S8 against the two public model lists, which cover the OpenRouter entries. Groq has no public list, so a maintainer confirms its two entries with a key and says so in the pull request. This ADR makes no claim about a price.
+* **The entries.** The second choices are checked in slice S8 against the two public model lists, which cover the OpenRouter entries. Groq has no public list of model ids a key can use, so a maintainer confirms its entries with a key or against Groq's public documentation and says which in the pull request. This ADR makes no claim about a price.
 
 | Preset and task | First (today's default) | Second |
 |---|---|---|
 | OpenRouter speech | `openai/whisper-large-v3` | `openai/whisper-large-v3-turbo` |
 | OpenRouter text | `meta-llama/llama-3.3-70b-instruct` | `openai/gpt-oss-120b` |
 | Groq speech | `whisper-large-v3` | `whisper-large-v3-turbo` |
-| Groq text | `llama-3.3-70b-versatile` | `openai/gpt-oss-120b` |
+| Groq text | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` |
+
+Amended 2026-12-10 (decided on 2026-12-10, the owner delegated the decision): Groq shut down `llama-3.3-70b-versatile` for free and developer keys on 2026-08-16, so it can no longer be the Groq text default. Groq's public deprecations page records the shutdown, and its public models page lists both new ids as production models; both were read on 2026-12-10 without a key. A check against a service's public documentation is allowed where the service has no public list. A text request to Groq's own host for a model whose id starts with `openai/gpt-oss-` carries temperature 0, reasoning effort low and no reasoning in the answer, the settings the app's older built in Groq polishing has always sent (`CleanupProviderConfig.sendsGptOssSettings`). No other host and no other model gets them. A saved step keeps its model.
 
 * **Exact ids only.** Never "newest", never "cheapest", never a pattern across families, never an id that ends in `:free`. A new model becomes a default only when a maintainer adds its id in a release. The text list serves polishing and writing, which both read the text default.
 
