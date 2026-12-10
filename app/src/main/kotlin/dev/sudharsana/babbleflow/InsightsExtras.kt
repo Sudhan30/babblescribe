@@ -52,6 +52,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.sudharsana.babbleflow.ui.components.CardBody
+import dev.sudharsana.babbleflow.ui.components.ChoiceChip
 import dev.sudharsana.babbleflow.ui.components.GroupStyle
 import dev.sudharsana.babbleflow.ui.components.ListRow
 import dev.sudharsana.babbleflow.ui.components.QuietDialog
@@ -124,8 +125,8 @@ internal fun contrastRatio(a: Color, b: Color): Double {
             }
             if (hasEnglish && hasTamil) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                    InsightChip(stringResource(R.string.insy_tab_en), !showTamil, "insight-words-tab-en") { tab = "en" }
-                    InsightChip(stringResource(R.string.insy_tab_other), showTamil, "insight-words-tab-ta") { tab = "ta" }
+                    ChoiceChip(stringResource(R.string.insy_tab_en), !showTamil, { tab = "en" }, Modifier.testTag("insight-words-tab-en"))
+                    ChoiceChip(stringResource(R.string.insy_tab_other), showTamil, { tab = "ta" }, Modifier.testTag("insight-words-tab-ta"))
                 }
             }
             val top = list.words.firstOrNull()

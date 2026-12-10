@@ -217,6 +217,10 @@ Limits: `sample_rate` is one of 16000, 24000, 32000, 44100, 48000. A segment hol
 
 Servers may also offer optional voice generation routes (`/v1/voices`, `/v1/jobs`, `/v1/audio/speech`). They are not required and the app hides the features when `GET /v1/capabilities` does not advertise them (`speech.enabled`). Voice creation requires a spoken consent challenge and generated audio is marked as synthetic.
 
+## Polishing notices in a note
+
+A note whose polishing failed or was skipped stores a short English key in its `cleanup_warning` field (ADR 0018, rule 5). The app shows the key in the phone's language on the note page, the Studio message and the result notification, and never shows provider text. The floating mic pill and the voice keyboard still show the stored English key. Every key is a constant in `PolishNotices.kt` and ends in " · original words kept", except two that read "Polishing changed too much, so your original words were kept" and "Choose a polishing model in Connections". When several steps failed, the key follows the failing step's name and a colon, and a custom style failure in the Studio message adds an English hint after the key that the app leaves out. Several keys can read as one message. The key list is a data contract: user exports, backups and older app versions read these exact English words. "Choose a polishing model in Connections" reaches only the Studio message and is not stored. A key is never reworded or removed, and a new one is added only with its message in all nine locales.
+
 ## Versioning
 
 Additions are backward compatible: new fields and new routes only. A client must ignore unknown fields. A server must ignore request fields it does not know.
