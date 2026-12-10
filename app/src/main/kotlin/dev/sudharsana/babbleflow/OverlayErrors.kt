@@ -66,7 +66,8 @@ object OverlayErrors {
 
     /**
      * The one sentence for the problem, from string resources through [text]. It reads only the failure the take recorded, never the controller's own
-     * message, so the floating mic pill and the panel say the same words for the same problem. Resource ids stay at this Android edge (ADR 0018).
+     * message. Only the panel reads this sentence: the pill's error text still shows the controller's message, and moving it here waits for a later
+     * slice of the redesign. Resource ids stay at this Android edge (ADR 0018).
      */
     fun sentence(s: StudioState, text: (Int) -> String): String {
         val f = s.failure

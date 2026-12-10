@@ -2056,6 +2056,9 @@ class DictationOverlayService : AccessibilityService() {
         // A new attempt is a new error if it fails: a take that never began (no microphone permission, no speech engine, low storage) has no session id, so
         // two such failures would otherwise share one clock key and the second would inherit the first one's used up minute.
         errorKey=""
+        // The pill's own key is reset for the same reason: a failed start has an empty session id and a fixed message, so the second identical failure
+        // (denied microphone, tap again) would match the first one's key and never reach the pill, now that there is no toast beside it.
+        terminalKey=""
         // A take that could not start ends in ERROR and the pill says so (OverlayPill.forSession), so there is no toast on top of it.
         controller.start(copyOnReady=true,fromOverlay=true);controller.lock()
     }

@@ -100,6 +100,24 @@ class OverlayWordsServiceTest {
         assertEquals(pill.text, pillText())
     }
 
+    @Test fun `the same failed start twice in a row shows the error on the pill both times`() {
+        route = { throw ModelUnavailable(Problems.MODEL_MISSING) }
+        tapToStart()
+        assertEquals(PillKind.ERROR, service!!.pillSnapshot().kind)
+        // Dismiss from the panel, as the person does, then tap the mic again with the same problem.
+        overlay().performClick()
+        labels(panel()).first { it.isClickable && it.text.toString() == app.getString(R.string.overlay_undo_dismiss) }.performClick()
+        idleFor(100)
+        assertEquals(PillKind.HIDDEN, service!!.pillSnapshot().kind)
+        tapToStart()
+        assertEquals(StudioPhase.ERROR, controller.state.value.phase)
+        val pill = service!!.pillSnapshot()
+        assertEquals("the second identical failure reaches the pill", PillKind.ERROR, pill.kind)
+        assertTrue(pill.recoverable)
+        assertEquals(pill.text, pillText())
+        assertEquals(0, ShadowToast.shownToastCount())
+    }
+
     /** A finished take of the floating mic with a result the controller would not make on its own (it sets the polishing outcome itself). */
     @Suppress("UNCHECKED_CAST")
     private fun finish(text: StudioText) {
@@ -179,7 +197,7 @@ class OverlayWordsServiceTest {
 
     // ---- the phone's language ------------------------------------------------------------------------------------------------------
 
-    @Test @Config(qualifiers = "es") fun `under Spanish the pill and the panel read in Spanish`() {
+    @Test @Config(qualifiers = "es") fun `under Spanish the error panel reads in Spanish`() {
         failAndOpenPanel()
         val spanish = labels(panel()).map { it.text.toString() }
         assertTrue(spanish.toString(), "El servicio de voz rechazó tu clave." in spanish)
