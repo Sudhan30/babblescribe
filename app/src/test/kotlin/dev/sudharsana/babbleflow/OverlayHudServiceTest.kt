@@ -110,12 +110,12 @@ class OverlayHudServiceTest {
 
     @Test fun `arming cancel tells a screen reader to tap again, and disarming restores the label`() {
         record("overlay")
-        assertEquals("Cancel recording", cancelButton.contentDescription.toString())
+        assertEquals(app.getString(R.string.overlay_cd_cancel), cancelButton.contentDescription.toString())
         cancelButton.performClick(); idle()
-        assertEquals(OverlayPill.CONFIRM_TEXT, cancelButton.contentDescription.toString())
-        assertEquals(OverlayPill.CONFIRM_TEXT, androidx.core.view.ViewCompat.getStateDescription(cancelButton).toString())
+        assertEquals(app.getString(OverlayPill.CONFIRM_RES), cancelButton.contentDescription.toString())
+        assertEquals(app.getString(OverlayPill.CONFIRM_RES), androidx.core.view.ViewCompat.getStateDescription(cancelButton).toString())
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(OverlayPill.CONFIRM_MS + 100))
-        assertEquals("Cancel recording", cancelButton.contentDescription.toString())
+        assertEquals(app.getString(R.string.overlay_cd_cancel), cancelButton.contentDescription.toString())
     }
 
     private val timerText get() = (field("timerView") as android.widget.TextView).text.toString()

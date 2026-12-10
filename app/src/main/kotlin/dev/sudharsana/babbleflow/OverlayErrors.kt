@@ -20,17 +20,22 @@ data class ErrorFacts(
     val privateTake: Boolean = false,
 )
 
-/** [openScreen] and [settingsScreen] are [Routes] names; null means the action has no destination to open. */
+/**
+ * What the error panel shows: one [sentence] for the problem, which is the same every time for the same problem, and at most one [kept] line that says
+ * where the audio or the words are. [openScreen] and [settingsScreen] are [Routes] names; null means the action has no destination to open.
+ */
 data class OverlayError(
     val kind: ErrorClass,
-    val detail: String,
+    val sentence: String,
     val actions: List<ErrorAction>,
+    /** Where the audio is kept, or that a Private session take lives only on this phone. Empty when there is nothing to say. */
+    val kept: String = "",
     val openScreen: String? = null,
     val openLabel: String = "",
     /** With [openScreen] = history (Notes), the one take to open: a note id, or the recording id of a take without words. Null opens the list. */
     val openNoteId: String? = null,
     val settingsScreen: String? = null,
-    val settingsLabel: String = "Settings",
+    val settingsLabel: String = "",
 )
 
 /**
@@ -59,11 +64,48 @@ object OverlayErrors {
         }
     }
 
+    /**
+     * The one sentence for the problem, from string resources through [text]. It reads only the failure the take recorded, never the controller's own
+     * message. Only the panel reads this sentence: the pill's error text still shows the controller's message, and moving it here waits for a later
+     * slice of the redesign. Resource ids stay at this Android edge (ADR 0018).
+     */
+    fun sentence(s: StudioState, text: (Int) -> String): String {
+        val f = s.failure
+        val retry = s.retry && retrySafe(f)
+        return text(
+            when {
+                f?.loadFailure == ModelLoadFailure.MEMORY -> R.string.speech_model_out_of_memory
+                f?.loadFailure == ModelLoadFailure.FILES -> R.string.speech_model_files_unusable
+                f?.fault == StudioFault.MIC_PERMISSION -> R.string.overlay_err_mic_permission
+                f?.fault == StudioFault.NOT_CONFIGURED -> R.string.overlay_err_not_configured
+                f?.fault == StudioFault.NO_SPEECH -> R.string.overlay_err_no_speech
+                f?.fault == StudioFault.MIC_UNAVAILABLE -> R.string.overlay_err_mic_unavailable
+                f?.fault == StudioFault.START_REFUSED -> R.string.overlay_err_start_refused
+                f?.fault == StudioFault.DISCARDED -> R.string.overlay_err_discarded
+                f?.fault == StudioFault.INTERRUPTED -> R.string.overlay_err_interrupted
+                f?.fault == StudioFault.MODEL_MISSING -> R.string.overlay_err_model_missing
+                f?.fault == StudioFault.LOW_STORAGE -> R.string.overlay_err_low_storage
+                else -> when (f?.kind) {
+                    FailureKind.OFFLINE -> R.string.overlay_err_offline
+                    FailureKind.RATE_LIMITED -> R.string.overlay_err_rate_limited
+                    FailureKind.KEY_REJECTED -> R.string.overlay_err_key_rejected
+                    FailureKind.QUOTA_EXHAUSTED -> R.string.overlay_err_quota
+                    FailureKind.BAD_REQUEST -> R.string.overlay_err_bad_request
+                    FailureKind.TOO_LONG -> R.string.overlay_err_too_long
+                    FailureKind.NO_LANGUAGE_MODEL -> R.string.overlay_err_no_language_model
+                    FailureKind.SERVER_ERROR, FailureKind.DEADLINE_OR_BAD_RESPONSE ->
+                        if (retry) R.string.overlay_err_server_retry else R.string.overlay_err_server_maybe
+                    else -> R.string.overlay_err_generic
+                }
+            },
+        )
+    }
+
     /** [text] turns a string resource id into text in the user's language; it keeps this object free of an Android context. */
     fun classify(s: StudioState, facts: ErrorFacts, text: (Int) -> String): OverlayError {
         val f = s.failure
         val kept = when {
-            facts.privateTake -> "Private take: kept encrypted on this phone only until you dismiss this."
+            facts.privateTake -> text(R.string.overlay_err_private_kept)
             facts.audioKept -> text(R.string.notes_audio_kept)
             else -> ""
         }
@@ -79,50 +121,21 @@ object OverlayErrors {
         val stale = !facts.targetValid
         // A changed field never gets text put back into it: no Retry, because the result could only land somewhere else.
         val canRetry = retry && !stale
-        // A phone model that did not load already has its own sentence as the panel's title (memory or files); the speech service one would contradict it.
-        val phoneLoadSaid = f?.loadFailure == ModelLoadFailure.MEMORY || f?.loadFailure == ModelLoadFailure.FILES
-        val sentence = when {
-            phoneLoadSaid -> ""
-            f?.fault == StudioFault.MIC_PERMISSION -> "BabbleScribe needs the microphone to record."
-            f?.fault == StudioFault.NOT_CONFIGURED -> "Choose a speech connection to dictate."
-            f?.fault == StudioFault.NO_SPEECH -> "Nothing was heard. Try again closer to the mic."
-            f?.fault == StudioFault.MIC_UNAVAILABLE -> "The microphone is busy or unavailable."
-            f?.fault == StudioFault.START_REFUSED -> ForegroundStartRefused.MESSAGE
-            f?.fault == StudioFault.DISCARDED -> "This take was dropped because saving is off."
-            f?.fault == StudioFault.INTERRUPTED -> "Processing stopped unexpectedly."
-            f?.fault == StudioFault.MODEL_MISSING -> "The speech model on this phone is missing. Download it again in Models."
-            f?.fault == StudioFault.LOW_STORAGE -> "Your phone is almost out of storage. Free up some space, then try again."
-            else -> when (f?.kind) {
-                FailureKind.OFFLINE -> "No connection to the speech service."
-                FailureKind.RATE_LIMITED -> "The speech service is busy right now."
-                FailureKind.KEY_REJECTED -> "The speech service rejected your key."
-                FailureKind.QUOTA_EXHAUSTED -> "Your speech allowance is used up."
-                FailureKind.BAD_REQUEST -> "Your speech settings need attention."
-                FailureKind.TOO_LONG -> "This recording is too long for the chosen service."
-                FailureKind.NO_LANGUAGE_MODEL -> "No speech model for this language. Download one in Models."
-                FailureKind.SERVER_ERROR, FailureKind.DEADLINE_OR_BAD_RESPONSE ->
-                    if (retry) "The speech service had a problem." else "The speech service had a problem and may already have processed this audio."
-                else -> "Something went wrong."
-            }
-        }
+        val staleField = stale && kind == ErrorClass.TEMPORARY
+        // One sentence. A passing failure in a field that changed says the field instead, because that is what decides what the person can do next.
+        val sentence = if (staleField) text(R.string.overlay_err_stale_field) else sentence(s, text)
         val open = when {
             facts.privateTake -> null
-            facts.textSaved -> Routes.HISTORY to "Open note"
+            facts.textSaved -> Routes.HISTORY to text(R.string.overlay_error_open_note)
             facts.audioKept -> Routes.HISTORY to text(R.string.notes_open_recording)
             else -> null
         }
-        val why = when {
-            stale && f?.fault == null && f?.kind != null && kind == ErrorClass.TEMPORARY -> "The text field changed, so nothing will be typed into it."
-            !retry && kind == ErrorClass.TEMPORARY -> "Retry is off so you are not charged twice." + if (open != null) " Open it to try again yourself." else ""
-            else -> ""
-        }
-        val detail = listOf(sentence, why, kept).filter { it.isNotBlank() }.joinToString(" ")
         val settings = when {
-            f?.fault == StudioFault.MIC_PERMISSION -> null to "Allow microphone"
-            f?.fault == StudioFault.MODEL_MISSING -> Routes.MODELS to "Models"
-            f?.kind == FailureKind.NO_LANGUAGE_MODEL -> Routes.MODELS to "Models"
-            kind == ErrorClass.CONFIGURATION -> Routes.PROVIDERS to "Settings"
-            else -> null to "Settings"
+            f?.fault == StudioFault.MIC_PERMISSION -> null to text(R.string.vk_allow_mic)
+            f?.fault == StudioFault.MODEL_MISSING -> Routes.MODELS to text(R.string.overlay_error_models)
+            f?.kind == FailureKind.NO_LANGUAGE_MODEL -> Routes.MODELS to text(R.string.overlay_error_models)
+            kind == ErrorClass.CONFIGURATION -> Routes.PROVIDERS to text(R.string.overlay_error_settings)
+            else -> null to text(R.string.overlay_error_settings)
         }
         val actions = buildList {
             if (canRetry) add(ErrorAction.RETRY)
@@ -132,8 +145,8 @@ object OverlayErrors {
             add(ErrorAction.DISMISS)
         }
         return OverlayError(
-            if (stale && kind == ErrorClass.TEMPORARY) ErrorClass.STALE_FIELD else kind,
-            detail, actions, open?.first, open?.second.orEmpty(), if (open?.first == Routes.HISTORY) s.entryId ?: s.sessionId.takeIf { it.isNotBlank() } else null, settings.first, settings.second,
+            if (staleField) ErrorClass.STALE_FIELD else kind,
+            sentence, actions, kept, open?.first, open?.second.orEmpty(), if (open?.first == Routes.HISTORY) s.entryId ?: s.sessionId.takeIf { it.isNotBlank() } else null, settings.first, settings.second,
         )
     }
 

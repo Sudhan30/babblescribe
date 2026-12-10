@@ -6,65 +6,92 @@ import org.junit.Test
 class OverlayPillTest {
     private fun processing(stage:StudioStage=StudioStage.TRANSCRIBING,chunk:Int=0,chunks:Int=0,section:Int=0,sections:Int=0)=
         StudioState(phase=StudioPhase.PROCESSING,source="overlay",stage=stage,chunk=chunk,chunks=chunks,section=section,sections=sections)
+    private fun pill(s:StudioState,done:PillDone?=null,source:String="overlay")=OverlayPill.forSession(s,overlayTestWords,done,source)
 
     @Test fun `chunked transcription shows index of total and a spinner`() {
-        val pill=OverlayPill.forSession(processing(chunk=3,chunks=12))
-        assertEquals(PillKind.PROGRESS,pill.kind);assertEquals("Transcribing 3 of 12",pill.text);assertTrue(pill.spinner)
+        val pill=pill(processing(chunk=3,chunks=12))
+        assertEquals(PillKind.PROGRESS,pill.kind);assertEquals(said(R.string.vk_transcribing_progress,3,12),pill.text);assertTrue(pill.spinner)
     }
     @Test fun `single chunk and unknown progress use a plain label`() {
-        assertEquals("Transcribing…",OverlayPill.forSession(processing(chunk=1,chunks=1)).text)
-        assertEquals("Transcribing…",OverlayPill.forSession(processing()).text)
-        assertEquals("Polishing…",OverlayPill.forSession(processing(StudioStage.CLEANING,sections=1,section=1)).text)
-        assertEquals("Polishing…",OverlayPill.forSession(processing(StudioStage.CLEANING)).text)
+        assertEquals(said(R.string.vk_transcribing),pill(processing(chunk=1,chunks=1)).text)
+        assertEquals(said(R.string.vk_transcribing),pill(processing()).text)
+        assertEquals(said(R.string.vk_polishing),pill(processing(StudioStage.CLEANING,sections=1,section=1)).text)
+        assertEquals(said(R.string.vk_polishing),pill(processing(StudioStage.CLEANING)).text)
     }
     @Test fun `cleanup sections show index of total`() {
-        assertEquals("Polishing 2 of 4",OverlayPill.forSession(processing(StudioStage.CLEANING,chunk=12,chunks=12,section=2,sections=4)).text)
+        assertEquals(said(R.string.vk_polishing_progress,2,4),pill(processing(StudioStage.CLEANING,chunk=12,chunks=12,section=2,sections=4)).text)
     }
     @Test fun `progress index never exceeds the total`() {
-        assertEquals("Transcribing 3 of 3",OverlayPill.forSession(processing(chunk=9,chunks=3)).text)
+        assertEquals(said(R.string.vk_transcribing_progress,3,3),pill(processing(chunk=9,chunks=3)).text)
     }
-    @Test fun `ready text is a short check label held for one and a half seconds`() {
+    @Test fun `inserted text is a short check label held for one and a half seconds`() {
         val ready=StudioState(phase=StudioPhase.READY,source="overlay",text=StudioText("Hello","Hello"))
-        val pill=OverlayPill.forSession(ready,"Copied")
-        assertEquals(PillState(PillKind.DONE,"Copied",holdMs=1500),pill);assertEquals("Inserted",OverlayPill.forSession(ready,"Inserted").text)
+        assertEquals(PillState(PillKind.DONE,said(R.string.vk_inserted),holdMs=1500),pill(ready,PillDone.INSERTED))
+    }
+    @Test fun `words that could not be inserted say they are copied and tell the person to paste`() {
+        val ready=StudioState(phase=StudioPhase.READY,source="overlay",text=StudioText("Hello","Hello"))
+        val pill=pill(ready,PillDone.NOT_INSERTED)
+        // A notice, not the check label: nothing was typed, so the person has something to do.
+        assertEquals(PillState(PillKind.NOTICE,said(R.string.overlay_pill_copied_paste),holdMs=OverlayPill.NOTICE_MS),pill)
+        assertNull(pill.then)
     }
     @Test fun `cleanup notice replaces the plain label and is held longer`() {
         val notice="11 of 12 polished · 1 kept as spoken"
         val ready=StudioState(phase=StudioPhase.READY,source="overlay",text=StudioText("a","b",warning=notice,cleanupOutcome="partial"))
-        val pill=OverlayPill.forSession(ready,"Copied")
-        assertEquals(PillKind.NOTICE,pill.kind);assertEquals(notice,pill.text);assertEquals(2500,pill.holdMs)
+        val pill=pill(ready,PillDone.INSERTED)
+        // The stored key goes through the phone's words, so a frozen English key never reaches the screen as written.
+        assertEquals(PillKind.NOTICE,pill.kind);assertEquals(overlayTestWords.stored(notice),pill.text);assertEquals(2500,pill.holdMs)
         val fallback=ready.copy(text=StudioText("a","a",warning="Polishing unavailable",cleanupOutcome="raw_fallback"))
-        assertEquals("Polishing unavailable",OverlayPill.forSession(fallback,"Copied").text)
+        assertEquals(overlayTestWords.stored("Polishing unavailable"),pill(fallback,PillDone.INSERTED).text)
+    }
+    @Test fun `a raw fallback with no warning still says polishing did not run, once`() {
+        val ready=StudioState(phase=StudioPhase.READY,source="overlay",text=StudioText("a","a",warning=null,cleanupOutcome="raw_fallback"))
+        for (done in listOf(PillDone.INSERTED,null)) {
+            val pill=pill(ready,done)
+            assertEquals(PillState(PillKind.NOTICE,said(R.string.note_polish_unavailable),holdMs=OverlayPill.NOTICE_MS),pill)
+            assertNull(pill.then)
+        }
+        // A partial result with no words to say stays a plain label: only a raw fallback has nothing else to tell the person.
+        assertEquals(PillKind.DONE,pill(ready.copy(text=StudioText("a","a",warning=null,cleanupOutcome="partial")),PillDone.INSERTED).kind)
+    }
+    @Test fun `a copy that needs a paste says so before the polishing notice`() {
+        val ready=StudioState(phase=StudioPhase.READY,source="overlay",text=StudioText("a","a",warning="Server busy · original words kept",cleanupOutcome="raw_fallback"))
+        val first=pill(ready,PillDone.NOT_INSERTED)
+        assertEquals(said(R.string.overlay_pill_copied_paste),first.text)
+        assertEquals(PillState(PillKind.NOTICE,overlayTestWords.stored("Server busy · original words kept"),holdMs=OverlayPill.NOTICE_MS),first.then)
+        assertNull(first.then!!.then)
     }
     @Test fun `a stale recording message is not a cleanup notice`() {
         val ready=StudioState(phase=StudioPhase.READY,source="overlay",text=StudioText("a","b",warning="old",cleanupOutcome="cleaned"))
-        assertEquals(PillKind.DONE,OverlayPill.forSession(ready,"Copied").kind)
+        assertEquals(PillKind.DONE,pill(ready,PillDone.INSERTED).kind)
     }
     @Test fun `blank result explains itself and undelivered text shows nothing`() {
         val empty=StudioState(phase=StudioPhase.READY,source="overlay",text=StudioText("um","",cleanupOutcome="empty"),message="Only filler sounds · nothing to copy")
-        assertEquals("Only filler sounds · nothing to copy",OverlayPill.forSession(empty).text)
+        assertEquals(overlayTestWords.stored("Only filler sounds · nothing to copy"),pill(empty).text)
+        assertEquals(said(R.string.overlay_pill_nothing_to_copy),pill(empty.copy(message="")).text)
         val ready=StudioState(phase=StudioPhase.READY,source="overlay",text=StudioText("Hello","Hello"))
-        assertEquals(PillKind.HIDDEN,OverlayPill.forSession(ready,null).kind)
+        assertEquals(PillKind.HIDDEN,pill(ready,null).kind)
     }
     @Test fun `overlay errors show a short reason and studio sessions stay hidden`() {
         val error=StudioState(phase=StudioPhase.ERROR,source="overlay",message="x".repeat(300))
-        val pill=OverlayPill.forSession(error);assertEquals(PillKind.ERROR,pill.kind);assertEquals(90,pill.text.length);assertEquals(OverlayPill.ERROR_READ_MS,pill.holdMs)
-        assertEquals(PillKind.HIDDEN,OverlayPill.forSession(error.copy(source="studio")).kind)
-        assertEquals(PillKind.HIDDEN,OverlayPill.forSession(StudioState(phase=StudioPhase.RECORDING,source="overlay")).kind)
-        assertEquals(PillKind.HIDDEN,OverlayPill.forSession(StudioState()).kind)
+        val pill=pill(error);assertEquals(PillKind.ERROR,pill.kind);assertEquals(90,pill.text.length);assertEquals(OverlayPill.ERROR_READ_MS,pill.holdMs)
+        assertEquals(PillKind.HIDDEN,pill(error.copy(source="studio")).kind)
+        assertEquals(PillKind.HIDDEN,pill(StudioState(phase=StudioPhase.RECORDING,source="overlay")).kind)
+        assertEquals(PillKind.HIDDEN,pill(StudioState()).kind)
+        assertEquals(said(R.string.vk_error_generic),pill(error.copy(message="")).text)
     }
     @Test fun `a floating mic error is read once and then settles into a chip that never times out`() {
         val error=StudioState(phase=StudioPhase.ERROR,source="overlay",message="No connection")
-        val pill=OverlayPill.forSession(error)
+        val pill=pill(error)
         assertTrue(pill.recoverable);assertFalse(pill.collapsed);assertEquals(OverlayPill.ERROR_READ_MS,pill.holdMs)
         val chip=pill.then!!
         // The chip is still an error, still recoverable, has no hold to expire and nothing after it: only the user ends it.
         assertEquals(PillKind.ERROR,chip.kind);assertTrue(chip.collapsed);assertTrue(chip.recoverable)
-        assertEquals(0,chip.holdMs);assertNull(chip.then);assertEquals(OverlayPill.CHIP_TEXT,chip.text)
+        assertEquals(0,chip.holdMs);assertNull(chip.then);assertEquals(said(OverlayPill.CHIP_RES),chip.text)
         assertTrue(OverlayPill.terminal(chip))
     }
     @Test fun `the voice keyboard error notice keeps its short hold and has no chip`() {
-        val pill=OverlayPill.forSession(StudioState(phase=StudioPhase.ERROR,source="keyboard",message="Nope"),source="keyboard")
+        val pill=pill(StudioState(phase=StudioPhase.ERROR,source="keyboard",message="Nope"),source="keyboard")
         assertEquals(OverlayPill.ERROR_MS,pill.holdMs);assertFalse(pill.recoverable);assertNull(pill.then)
     }
     @Test fun `a second error for the same session is a new result but the same one is not`() {
@@ -79,24 +106,52 @@ class OverlayPillTest {
         assertNotEquals(OverlayPill.progressKey(a),OverlayPill.progressKey(a.copy(stage=StudioStage.CLEANING)))
     }
     @Test fun `only result pills are terminal`() {
-        assertFalse(OverlayPill.terminal(PillState()));assertFalse(OverlayPill.terminal(OverlayPill.command))
+        assertFalse(OverlayPill.terminal(PillState()));assertFalse(OverlayPill.terminal(OverlayPill.command(overlayTestWords)))
         assertTrue(OverlayPill.terminal(PillState(PillKind.DONE)));assertTrue(OverlayPill.terminal(PillState(PillKind.ERROR)))
+        assertEquals(said(R.string.overlay_pill_command),OverlayPill.command(overlayTestWords).text)
     }
     @Test fun `keyboard source maps ready and error and stays hidden for the default source`() {
         val ready=StudioState(phase=StudioPhase.READY,source="keyboard",text=StudioText("Hello","Hello"))
-        assertEquals(PillState(PillKind.DONE,"Inserted",holdMs=1500),OverlayPill.forSession(ready,"Inserted","keyboard"))
-        assertEquals(PillKind.HIDDEN,OverlayPill.forSession(ready,"Inserted").kind)
-        assertEquals(PillKind.HIDDEN,OverlayPill.forSession(ready.copy(source="overlay"),"Inserted","keyboard").kind)
+        assertEquals(PillState(PillKind.DONE,said(R.string.vk_inserted),holdMs=1500),pill(ready,PillDone.INSERTED,"keyboard"))
+        assertEquals(PillKind.HIDDEN,pill(ready,PillDone.INSERTED).kind)
+        assertEquals(PillKind.HIDDEN,pill(ready.copy(source="overlay"),PillDone.INSERTED,"keyboard").kind)
         val error=StudioState(phase=StudioPhase.ERROR,source="keyboard",message="Nope")
-        assertEquals(PillKind.ERROR,OverlayPill.forSession(error,source="keyboard").kind)
-        assertEquals(PillKind.HIDDEN,OverlayPill.forSession(error).kind)
-        assertEquals(PillKind.PROGRESS,OverlayPill.forSession(processing(chunk=3,chunks=12).copy(source="keyboard"),source="keyboard").kind)
+        assertEquals(PillKind.ERROR,pill(error,source="keyboard").kind)
+        assertEquals(PillKind.HIDDEN,pill(error).kind)
+        assertEquals(PillKind.PROGRESS,pill(processing(chunk=3,chunks=12).copy(source="keyboard"),source="keyboard").kind)
     }
     @Test fun `progress parts match the text`() {
         assertEquals(OverlayPill.PillProgress(false,3,12),OverlayPill.progress(processing(chunk=3,chunks=12)))
         assertEquals(OverlayPill.PillProgress(false,0,0),OverlayPill.progress(processing(chunk=1,chunks=1)))
         assertEquals(OverlayPill.PillProgress(true,2,4),OverlayPill.progress(processing(StudioStage.CLEANING,section=2,sections=4)))
         assertEquals(OverlayPill.PillProgress(true,0,0),OverlayPill.progress(processing(StudioStage.CLEANING)))
+    }
+
+    // ---- stall hint ---------------------------------------------------------------------------------------------------------------
+    @Test fun `the stall hint comes after one minute on one step and uses the keyboard's own wording`() {
+        // Decided on 2026-12-10 (the owner delegated the decision): 60 seconds, not 180.
+        assertEquals(60_000L,OverlayPill.STALL_MS)
+        assertEquals(R.string.vk_stalled,OverlayPill.STALLED_RES)
+        assertEquals(R.string.vk_confirm_cancel,OverlayPill.CONFIRM_RES)
+    }
+
+    // ---- provider notice, said once -----------------------------------------------------------------------------------------------
+    private val notice=FlowNotice(FlowNotice.Kind.SWITCHED,"Groq","ElevenLabs",FlowNotice.Reason.UNAVAILABLE)
+    @Test fun `a provider notice rides on its pill as a value and is found by value, never by its words`() {
+        val ready=StudioState(phase=StudioPhase.READY,source="overlay",text=StudioText("hello"),flowNotice=notice)
+        val inserted=pill(ready,PillDone.INSERTED)
+        assertEquals(notice,inserted.flow);assertTrue(OverlayPill.says(inserted,notice))
+        assertEquals(said(R.string.overlay_pill_with_notice,said(R.string.vk_inserted),overlayTestWords.flow(notice)),inserted.text)
+        assertFalse(OverlayPill.says(pill(ready.copy(flowNotice=null),PillDone.INSERTED),notice))
+        // A different notice with the same words is still not this one.
+        assertFalse(OverlayPill.says(inserted,notice.copy(producer="Other")))
+    }
+    @Test fun `a copy with a provider notice says paste first and the notice after, each once`() {
+        val ready=StudioState(phase=StudioPhase.READY,source="overlay",text=StudioText("hello"),flowNotice=notice)
+        val first=pill(ready,PillDone.NOT_INSERTED)
+        assertEquals(said(R.string.overlay_pill_copied_paste),first.text)
+        assertEquals(PillState(PillKind.NOTICE,overlayTestWords.flow(notice),holdMs=OverlayPill.FLOW_NOTICE_MS,flow=notice),first.then)
+        assertTrue(OverlayPill.says(first,notice))
     }
 
     // ---- language toggle (design language-toggle, P4) ---------------------------------------------------------------------------
@@ -118,15 +173,11 @@ class OverlayPillTest {
         assertNull(OverlayPill.languageLabel(StudioState(phase=StudioPhase.RECORDING,pair=pair,takeLanguage="fr")))
         assertEquals("ta",OverlayPill.languageLabel(StudioState(phase=StudioPhase.RECORDING,pair=pair,takeLanguage="ta")))
     }
-    @Test fun `the loading words come from the caller, so the pill stays free of Android`() {
-        val pill=OverlayPill.forSession(processing().copy(loadingLanguage="ta"),loadingText={"CARGANDO $it"})
-        assertEquals("CARGANDO ta",pill.text)
-    }
     @Test fun `the pill says which model is loading after a flip, and goes back to Transcribing once it is loaded`() {
         val loading=processing().copy(loadingLanguage="ta")
-        val pill=OverlayPill.forSession(loading)
+        val pill=pill(loading)
         assertEquals(PillKind.PROGRESS,pill.kind);assertTrue(pill.spinner)
-        assertEquals("Loading the ${TranscriptionLanguages.displayName("ta")} model",pill.text)
-        assertEquals("Transcribing…",OverlayPill.forSession(loading.copy(loadingLanguage=null)).text)
+        assertEquals(said(R.string.speech_loading_language_model,TranscriptionLanguages.displayName("ta")),pill.text)
+        assertEquals(said(R.string.vk_transcribing),pill(loading.copy(loadingLanguage=null)).text)
     }
 }
