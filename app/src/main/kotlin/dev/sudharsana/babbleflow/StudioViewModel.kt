@@ -196,6 +196,8 @@ class StudioController(
     }
     /** Test only: sets the privacy flag without the pending read check, to prove the recheck after the read. */
     internal fun setPrivateSessionForTest(enabled:Boolean) {mutable.update {it.copy(privateSession=enabled)}}
+    /** The job of the run in progress, so a test can wait for what it can see (the job ended) instead of a fixed time. */
+    internal fun processingJobForTest():Job?=processing
     fun start(copyOnReady:Boolean=false,fromOverlay:Boolean=false,source:String=if(fromOverlay)"overlay" else "studio",ephemeral:Boolean=false) {
         if(mutable.value.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING))return
         // The switch arms this take. It stays on until the take's audio is captured, so a take that never begins (see [NEVER_BEGAN]) does not spend it. A finished take's flag is already off.
@@ -387,8 +389,12 @@ class StudioController(
         if(!fromService)runCatching(processingStarted)
         source?.stop()
     }
-    /** [rerun] is set only for the first pass of Transcribe again: it keeps the note's current text, then starts a fresh pass of parts. */
-    private fun process(ticket:Long,pcm:CapturedAudio,selected:StudioRoute,resume:Boolean=false,rerun:Boolean=false,loading:String?=null) {
+    /**
+     * [rerun] is set only for the first pass of Transcribe again: it keeps the note's current text, then starts a fresh pass of parts.
+     * [loadOnce] is set only by Retry, a recovered recording and Transcribe again: the run then loads the phone speech model once for all its parts. A
+     * live take never sets it, so the end of a recording keeps loading per part when its early load was skipped, as before.
+     */
+    private fun process(ticket:Long,pcm:CapturedAudio,selected:StudioRoute,resume:Boolean=false,rerun:Boolean=false,loading:String?=null,loadOnce:Boolean=false) {
         mutable.update {it.copy(phase=StudioPhase.PROCESSING,level=0f,durationMs=pcm.durationMs,message=context.getString(R.string.l10n_fin_a_turning),retry=false,failure=null,flowNotice=null,stage=StudioStage.TRANSCRIBING,cleanupRetry=false,
             chunk=0,chunks=pcm.recording?.let {r->((r.durationMs+29_999)/30_000).toInt().coerceAtLeast(1)} ?: 1,section=0,sections=0,loadingLanguage=loading)}
         // Every take that enters PROCESSING here (the end of a recording, Retry, a recovered recording) asks for the foreground service and its wake lock.
@@ -399,11 +405,25 @@ class StudioController(
         ownsNote=false;rerunMessage=null
         var polishRan=false
         // On this phone only is read live when a chunk is sent. If the first step that can run the take is no longer This phone (or another model),
-        // the early load is not going to be used, so release it now.
-        take?.let {held->if(SpeechPreload.phoneModel(selected,PhoneOnly.isOn())!=held.model)held.close()}
-        val mine=take
+        // the early load is not going to be used, so release it now. A model that was still held is closed here on a background thread, so [stale] names it.
+        var stale:TakeRecognizer?=null
+        take?.let {held->if(SpeechPreload.phoneModel(selected,PhoneOnly.isOn())!=held.model) {if(held.started)stale=held;held.close()}}
+        // A run with no recognizer of its own (Retry after the first pass ended, a recovered recording, Transcribe again) loads the phone speech model once
+        // for all its parts, under the same guards as a live take's preload. It is the take's recognizer from here, so every end of the take closes it.
+        // A run whose parts are all saved already sends none, so it loads nothing. A holder that is already closed (Retry closed the held model of another
+        // key) counts as no holder. The model that was just closed releases its count only when its native close returns, which the job below waits for
+        // before the run's load starts, so two models are never in memory together.
+        // The limit: a Retry tapped while the failed run's model is still being closed meets the guard in [preloadFor] that never allows two models at once,
+        // so it refuses the run's load and the parts of that Retry load their own model, as before this change. It costs time, never a result.
+        var loadAfter:TakeRecognizer?=null
+        if(loadOnce && take?.started!=true && !everyPartSaved(pcm,resume)) {
+            take=null
+            if(stale!=null)loadAfter=stale else preloadFor(selected)
+        }
+        var mine=take
         processing=sessionScope.launch {
             try {
+                loadAfter?.let {it.awaitReleased();preloadFor(selected);mine=take}
                 val text=withContext(Dispatchers.IO) {
                     // Only a note this run creates may be discarded when it is cancelled; a recovered recording's note existed before.
                     val before=history.entry(id)
@@ -466,7 +486,8 @@ class StudioController(
                     val finished=StudioText(original.toString(),final.toString(),language,warning,recognition,cleanup.takeIf {it>0})
                     // A whole take trigger makes no polishing call at all; otherwise polish, and expand snippets only after it.
                     // Speech is done: the model closes before polishing starts, so the speech and polishing models are never loaded together.
-                    mine?.closeNow()
+                    // A load that is still running (no part reached the speech engine) is waited for, so its model is gone before polishing loads its own.
+                    mine?.let {it.closeNow();it.awaitReleased()}
                     val wholeTake=skipsPolishing(finished.original)
                     if((wholeTake || selected.automaticCleanup==null) && ticket==generation)cancelWarmUp()
                     // The speech done mark: the end of the piece loop, just before polishing. With no polishing it is also the READY mark.
@@ -536,6 +557,19 @@ class StudioController(
             finally {mine?.close();if(take===mine)take=null}
         }
         failIfStuck(processing,ticket)
+    }
+    /**
+     * True when this run resumes a recording whose parts are all saved, so no part is sent to a speech engine. It reads the recording as it is in memory and
+     * never the store: process() runs on the main thread, and the store decrypts under a lock that a writer holds across an fsync. A recovered recording comes
+     * fresh from Notes, so this is exact there; on Retry the snapshot may be older and answer false, which only starts a load that the wait before polishing
+     * already handles. After Transcribe again restarted the pass ([rerunSession]) the snapshot is not trusted at all: restartPass sets the stored count back
+     * to zero and the snapshot keeps the old one, so a copy that says every part is saved there would be newer than the store, and wrong.
+     */
+    private fun everyPartSaved(pcm:CapturedAudio,resume:Boolean):Boolean {
+        val record=pcm.recording
+        if(!resume || record==null || rerunSession)return false
+        val parts=((record.durationMs+29_999)/30_000).toInt().coerceAtLeast(1)
+        return record.transcriptChunks>=parts
     }
     /**
      * The work after READY (the "complete" mark was written before it). It touches only this take's own recording and audio, never the screen state, so an
@@ -793,7 +827,7 @@ class StudioController(
                 try {
                     val loading=handOver(selected,fresh,frozen)
                     if(ticket!=generation)return@launch
-                    process(ticket,pcm,fresh,resume=true,loading=loading)
+                    process(ticket,pcm,fresh,resume=true,loading=loading,loadOnce=true)
                 } catch(cancelled:CancellationException) {throw cancelled}
                 catch(_:Exception) {
                     if(ticket==generation)mutable.update {it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.studio_interrupted_kept),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED))}
@@ -811,7 +845,7 @@ class StudioController(
             awaitingPhoneModel=false
             val next=gate(fresh,selected.privateTake).copy(run=selected.run ?: fresh.run).also {route=it}
             timing=null
-            process(generation,pcm,next,resume=true)
+            process(generation,pcm,next,resume=true,loadOnce=true)
             return
         }
         val language=selected.pairLanguage
@@ -824,7 +858,7 @@ class StudioController(
             mutable.update {it.copy(message=context.getString(R.string.l10n_fin_a_settings_changed),retry=false)};return
         }
         timing=null // a retried take is not measured: its Stop to text time would include the wait
-        process(generation,pcm,selected,resume=true)
+        process(generation,pcm,selected,resume=true,loadOnce=true)
     }
     suspend fun exportText(out:java.io.OutputStream,original:Boolean=false)=withContext(Dispatchers.IO) {
         val source=document ?: error("Open a recording first")
@@ -958,7 +992,7 @@ class StudioController(
         audio=CapturedAudio(recording=record,store=VoiceRecordingStore.get(context))
         // A finished recording re-transcribes in full (a deliberate choice, often with a new model). An unfinished one continues after its saved parts, so nothing is sent twice.
         // Transcribe again never resumes: it starts a fresh pass, so a later Retry continues from this pass's parts only.
-        process(++generation,audio!!,shown,resume=override==null && record.status!="complete" && record.transcriptChunks>0,rerun=override!=null)
+        process(++generation,audio!!,shown,resume=override==null && record.status!="complete" && record.transcriptChunks>0,rerun=override!=null,loadOnce=true)
     }
     private fun resetAudio() {awaitingPhoneModel=false;audio?.dispose();audio=null;document=null;abandonTake()}
     /** A take that ends or is dropped before polishing: its speech model closes and a warm-up that is still running is stopped. */
@@ -1006,8 +1040,11 @@ class StudioController(
         val model=SpeechPreload.phoneModel(selected,PhoneOnly.isOn()) ?: return
         if(runCatching(lowMemory).getOrDefault(true))return   // fail closed: when memory cannot be read, nothing loads early
         // Never queue behind another take's load, and never put a second model in memory next to one that is still loading or closing: that take loads at Stop.
+        // For a run (Retry, a recovered recording, Transcribe again) a refusal here means its parts load their own model, as before: slower, never a different result.
         if(TakeRecognizer.alive.get()>0)return
-        val key=runCatching {RecognizerKey.of(context,model,selected.languages.singleOrNull().orEmpty())}.getOrNull() ?: return
+        // A flipped recording loads Whisper under auto, as PhoneEngine asks for it; a live take is never flipped yet, and other models ignore the language.
+        val language=if(selected.flipped)"" else selected.languages.singleOrNull().orEmpty()
+        val key=runCatching {RecognizerKey.of(context,model,language)}.getOrNull() ?: return
         val threads=runCatching(speechThreads).getOrDefault(LocalTranscriber.DEFAULT_THREADS)
         take=TakeRecognizer().also {it.preload(key,threads) {recognizerLoader(key,threads)}}
     }

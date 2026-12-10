@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">Floating mic for BabbleScribe. Shows a mic over other apps while your keyboard is open and types your dictated words into the field you were in. Not an accessibility tool. Skips fields that apps mark as passwords.</string>
+    <string name="accessibility_description">Floating mic for BabbleScribe. Shows a mic over other apps while your keyboard is open, while a dictation you started with it is running, and for up to a minute after such a dictation failed or as long as its error options are open. Types your dictated words into the field you were in. Not an accessibility tool. Skips fields that apps mark as passwords.</string>
     <string name="cancel">Cancel</string>
 
 
@@ -158,7 +158,7 @@
     <string name="settings_typing_bubble_summary">%1$d%% size · %2$d%% see-through · %3$s</string>
     <string name="settings_typing_side_left">left side</string>
     <string name="settings_typing_side_right">right side</string>
-    <string name="settings_typing_floating_learn">The floating mic appears only while a keyboard is open in another app. It hides when the keyboard closes and inside BabbleScribe. Recording controls stay in the notification.</string>
+    <string name="settings_typing_floating_learn">The floating mic appears while a keyboard is open in another app. It hides when the keyboard closes, on the lock screen and inside BabbleScribe. While a dictation you started with it is still recording or finishing, it stays on screen even if the keyboard closes. If such a dictation fails, it also stays for up to a minute, or for as long as its error options are open, so you can act on the error. Recording controls stay in the notification.</string>
     <string name="settings_typing_dictionary_title">Personal dictionary</string>
     <string name="settings_typing_dictionary_summary">Words &amp; names: %1$d · saved on this phone</string>
     <string name="settings_typing_commands_title">Voice commands</string>
@@ -735,7 +735,7 @@
     <string name="bar_mic_state_locked">Recording locked</string>
     <string name="bar_mic_state_paused">Paused</string>
     <string name="bar_mic_panel_locked">Recording locked · tap Stop to finish</string>
-    <string name="bar_mic_panel_locked_silence">Recording locked · stops after 15 s of silence, or 30 min untouched · tap Stop to finish</string>
+    <string name="bar_mic_panel_locked_silence">Locked · stops after 15 s of silence · tap Stop to finish</string>
     <string name="bar_mic_panel_paused">Paused · your recording is kept</string>
     <string name="bar_mic_panel_hold">Slide up to lock · slide left to cancel · release to transcribe</string>
     <string name="bar_mic_state_working">Working</string>
@@ -749,7 +749,6 @@
     <string name="bar_mic_action_stop">Stop</string>
     <string name="bar_mic_action_discard">Discard</string>
     <string name="bar_mic_discard_title">Discard this recording?</string>
-    <string name="bar_mic_discard_body">The audio is deleted.</string>
     <string name="bar_mic_discard_confirm">Discard</string>
     <string name="bar_mic_discard_keep">Keep recording</string>
     <string name="delete_note_body">This removes its words and its audio from this phone, unless another note still uses it. It does not remove copies you already shared or exported.</string>
@@ -833,9 +832,42 @@
     <string name="step_state_done">Done</string>
     <string name="step_state_not_done">Not done</string>
     <string name="key_check_works">Key works</string>
-    <string name="key_check_rejected">Key rejected by the provider</string>
     <string name="key_check_could_not">Could not check the key</string>
     <string name="key_check_phone_only">Not checked: On this phone only is on</string>
+    <string name="cm_name_needed">Enter a name of up to 80 characters.</string>
+    <string name="cm_name_taken">You already have a connection named %1$s. Choose a different name.</string>
+    <string name="cm_key_needed">Enter an API key, or turn on Keyless server if this server needs none.</string>
+    <string name="cm_key_needed_for">Enter the API key for %1$s.</string>
+    <string name="cm_key_characters">The key has characters a key never has. Paste it again.</string>
+    <string name="cm_address_invalid">This address cannot be used for this connection. Check that it is complete and is the one the service gives you.</string>
+    <string name="cm_address_extras">Remove any user name, password, ? part or # part from the address. The key goes in the key field.</string>
+    <string name="cm_https_only">This version of BabbleScribe connects over HTTPS only. Use an https:// address, or install the GitHub build for a plain HTTP server on your home network.</string>
+    <string name="cm_http_off">Use an https:// address, or turn on Allow private HTTP for a server on your own network.</string>
+    <string name="cm_http_not_private">Plain HTTP works only for a server on your own network: a home or office address, a VPN or Tailscale address, or a .local name. Use https:// for this one.</string>
+    <string name="cm_not_saved">Could not save the connection. Nothing was changed.</string>
+    <string name="cm_gone">This connection no longer exists.</string>
+    <string name="cm_model_needed">Type a model name first.</string>
+    <string name="cm_no_speech">This connection cannot transcribe speech.</string>
+    <string name="cm_key_not_sent_address">This address is not the service\'s own, so the key was not sent.</string>
+    <string name="cm_works">Works. The service accepted the sample.</string>
+    <string name="cm_works_silent">Works. The service accepted the sample. It heard silence and returned no words, which is right.</string>
+    <string name="cm_key_not_accepted">The key was not accepted by %1$s. Check it and try again.</string>
+    <string name="cm_token_not_accepted">My GPU server did not accept the pairing token.</string>
+    <string name="cm_out_of_credit">The account at %1$s is out of credit or over its limit.</string>
+    <string name="cm_busy">The service is busy. Try again in a moment.</string>
+    <string name="cm_wrong_address">This address does not accept speech in the usual format. The service may need its own setup in BabbleScribe.</string>
+    <string name="cm_model_not_accepted">That model name was not accepted.</string>
+    <string name="cm_cannot_reach">Could not reach the service. Check the address and your network.</string>
+    <string name="cm_took_too_long">The service took too long to answer.</string>
+    <string name="cm_service_problem">The service had a problem. Try again later.</string>
+    <string name="cm_not_accepted">The service did not accept the sample. Check the model name and the address.</string>
+    <string name="cm_unusual_answer">The service answered, but not in the usual format. It may need its own setup in BabbleScribe.</string>
+    <string name="cm_did_not_go_through">The sample did not go through. Check the address, key and model name.</string>
+    <string name="cm_not_sent_address">Nothing was sent. This address is not on your own network, and On this phone only or Phone and my server only is on.</string>
+    <string name="cm_not_sent_phone_only">Phone and my server only is on, so the sample was not sent.</string>
+    <string name="cm_not_sent_this_phone_only">On this phone only is on, so the sample was not sent.</string>
+    <string name="cm_model_list_unusual">Connected, but this service does not list models in the usual format.</string>
+    <string name="cm_model_list_empty">Connected, but this service lists no models. Type the model name from its website.</string>
     <string name="key_shape_mismatch">This does not look like a %1$s key</string>
     <string name="key_shape_looks_like">This looks like a %1$s key</string>
     <string name="delete_key_still_works">The key still works at %1$s until you delete it there.</string>
@@ -1570,9 +1602,18 @@
     <string name="studio_see_versions">See versions</string>
     <string name="studio_nothing_to_transcribe">Nothing to transcribe: no speech was heard, so nothing was sent.</string>
     <string name="tdy_choose_polish_model">Choose a polishing model or turn polishing off</string>
-    <string name="tdy_polish_setup_needed">Polishing setup needed · original words kept</string>
-    <string name="tdy_polish_settings_changed">Polishing settings changed or unavailable · original words kept</string>
-    <string name="tdy_sample_polish_failed">Could not polish the sample · original words kept</string>
+    <string name="tdy_polish_setup_needed">Polishing is not set up yet. Choose a polishing step in Settings. Your words are kept as they were.</string>
+    <string name="tdy_sample_polish_failed">Could not polish the sample. Your words are kept as they were.</string>
+    <string name="tdy_polish_changed_too_much">Polishing changed too much, so it was not used. Your words are kept as they were.</string>
+    <string name="tdy_polish_custom_trouble">Your custom style could not be used. Try another style or step. Your words are kept as they were.</string>
+    <string name="tdy_polish_phone_trouble">This phone could not polish just now. It may be busy, hot, low on battery or memory, or in battery saver. Your words are kept as they were.</string>
+    <string name="tdy_polish_phone_needs_model">Download the polishing model to polish on this phone. Your words are kept as they were.</string>
+    <string name="tdy_polish_server_trouble">My GPU server is busy or did not answer. Try again in a moment. Your words are kept as they were.</string>
+    <string name="tdy_polish_no_answer">Polishing did not get an answer in time. Try again in a moment. Your words are kept as they were.</string>
+    <string name="tdy_polish_settings_changed">Polishing stopped because its settings changed or a step was not available. Try again. Your words are kept as they were.</string>
+    <string name="tdy_polish_unconfigured">My GPU server has no polishing set up. Set it up on the server or choose another step in Settings. Your words are kept as they were.</string>
+    <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
+    <string name="tdy_step_notice">%1$s: %2$s</string>
     <string name="tdy_long_custom">Long note · your style ran on each part separately</string>
     <string name="tdy_partial_polished">%1$d of %2$d polished · %3$d kept as spoken</string>
     <string name="tdy_partial_polished_split">%1$d of %2$d polished · %3$d kept as spoken · your style ran on each part separately</string>
@@ -1877,8 +1918,7 @@
     <string name="l10n_su_g_mic_allowed">Microphone allowed.</string>
     <string name="l10n_su_g_skip_practice">Skip practice</string>
     <string name="l10n_su_g_pr_head">Try your first dictation</string>
-    <string name="l10n_su_g_pr_body">Read the sentence aloud. The words appear below. This practice is not saved and nothing leaves this phone.</string>
-    <string name="l10n_su_g_quote">“%1$s”</string>
+    <string name="l10n_su_g_pr_body">Say a short sentence. The words appear below. This practice is not saved and nothing leaves this phone.</string>
     <string name="l10n_su_g_pr_not_phone">Practice runs only on the phone route. Your speech flow uses another connection, so skip this step.</string>
     <string name="l10n_su_g_pr_busy">Another recording is open in BabbleScribe. Finish it first, or skip practice.</string>
     <string name="l10n_su_g_start_rec">Start recording</string>
@@ -2096,7 +2136,6 @@
     <string name="l10n_set_sample_use_example">Use the example</string>
     <string name="l10n_set_sample_before">Before</string>
     <string name="l10n_set_sample_after">After</string>
-    <string name="l10n_set_sample_original_kept">Original words kept</string>
     <string name="l10n_set_sample_not_saved">Nothing from a sample is saved.</string>
     <string name="l10n_set_style_title">Polishing style</string>
     <string name="l10n_set_style_default">Default</string>

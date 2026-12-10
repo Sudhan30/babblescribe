@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">Плавающий микрофон BabbleScribe. Показывает микрофон поверх других приложений, пока открыта клавиатура, и вводит надиктованные слова в поле, где вы находились. Это не инструмент специальных возможностей. Пропускает поля, которые приложения помечают как пароли.</string>
+    <string name="accessibility_description">Плавающий микрофон BabbleScribe. Показывает микрофон поверх других приложений, пока открыта клавиатура, пока идёт начатая с его помощью диктовка и до минуты после неудачи такой диктовки или пока открыты параметры ошибки. Вводит надиктованные слова в поле, где вы находились. Это не инструмент специальных возможностей. Пропускает поля, которые приложения помечают как пароли.</string>
     <string name="cancel">Отмена</string>
 
 
@@ -160,7 +160,7 @@
     <string name="settings_typing_bubble_summary">Размер %1$d%% · прозрачность %2$d%% · %3$s</string>
     <string name="settings_typing_side_left">слева</string>
     <string name="settings_typing_side_right">справа</string>
-    <string name="settings_typing_floating_learn">Плавающий микрофон появляется только пока в другом приложении открыта клавиатура. Он скрывается, когда клавиатура закрывается, и внутри BabbleScribe. Элементы управления записью остаются в уведомлении.</string>
+    <string name="settings_typing_floating_learn">Плавающий микрофон появляется, пока в другом приложении открыта клавиатура. Он скрывается, когда клавиатура закрывается, на экране блокировки и внутри BabbleScribe. Пока диктовка, начатая с его помощью, ещё записывается или завершается, он остаётся на экране, даже если клавиатура закрылась. Если такая диктовка не удалась, он также остаётся на экране до минуты или пока открыты параметры ошибки, чтобы вы могли с ней что-то сделать. Элементы управления записью остаются в уведомлении.</string>
     <string name="settings_typing_dictionary_title">Личный словарь</string>
     <string name="settings_typing_dictionary_summary">Слова и имена: %1$d · хранятся на этом телефоне</string>
     <string name="settings_typing_commands_title">Голосовые команды</string>
@@ -729,8 +729,8 @@
     <string name="bar_mic_state_recording">Идёт запись</string>
     <string name="bar_mic_state_locked">Запись зафиксирована</string>
     <string name="bar_mic_state_paused">Пауза</string>
-    <string name="bar_mic_panel_locked">Запись зафиксирована · нажмите «Стоп», чтобы завершить</string>
-    <string name="bar_mic_panel_locked_silence">Запись зафиксирована · остановится после 15 с тишины или 30 мин без касаний · нажмите «Стоп», чтобы завершить</string>
+    <string name="bar_mic_panel_locked">Запись зафиксирована · нажмите «Остановить», чтобы завершить</string>
+    <string name="bar_mic_panel_locked_silence">Зафиксировано · остановится после 15 с тишины · нажмите «Остановить», чтобы завершить</string>
     <string name="bar_mic_panel_paused">Пауза · запись сохранена</string>
     <string name="bar_mic_panel_hold">Проведите вверх, чтобы зафиксировать · влево, чтобы отменить · отпустите, чтобы расшифровать</string>
     <string name="bar_mic_state_working">Обработка</string>
@@ -741,10 +741,9 @@
     <string name="bar_mic_action_meeting">Записать встречу</string>
     <string name="bar_mic_action_pause">Пауза</string>
     <string name="bar_mic_action_resume">Продолжить</string>
-    <string name="bar_mic_action_stop">Стоп</string>
+    <string name="bar_mic_action_stop">Остановить</string>
     <string name="bar_mic_action_discard">Отбросить</string>
     <string name="bar_mic_discard_title">Отбросить эту запись?</string>
-    <string name="bar_mic_discard_body">Звук будет удалён.</string>
     <string name="bar_mic_discard_confirm">Отбросить</string>
     <string name="bar_mic_discard_keep">Продолжить запись</string>
     <string name="delete_note_body">Это удалит слова и аудио заметки с этого телефона, если их не использует другая заметка. Копии, которыми вы уже поделились или которые экспортировали, не удаляются.</string>
@@ -828,9 +827,42 @@
     <string name="step_state_done">Готово</string>
     <string name="step_state_not_done">Не готово</string>
     <string name="key_check_works">Ключ работает</string>
-    <string name="key_check_rejected">Провайдер отклонил ключ</string>
     <string name="key_check_could_not">Не удалось проверить ключ</string>
     <string name="key_check_phone_only">Не проверено: включён режим «Только на этом телефоне»</string>
+    <string name="cm_name_needed">Введите имя длиной не более 80 символов.</string>
+    <string name="cm_name_taken">Подключение с именем %1$s уже есть. Выберите другое имя.</string>
+    <string name="cm_key_needed">Введите ключ API или включите «Сервер без ключа», если этому серверу ключ не нужен.</string>
+    <string name="cm_key_needed_for">Введите ключ API: %1$s.</string>
+    <string name="cm_key_characters">В ключе есть символы, которых в ключах не бывает. Вставьте его заново.</string>
+    <string name="cm_address_invalid">Этот адрес нельзя использовать для этого подключения. Проверьте, что он полный и совпадает с тем, который указан у сервиса.</string>
+    <string name="cm_address_extras">Уберите из адреса имя пользователя, пароль, часть после ? и часть после #. Ключ вводится в поле ключа.</string>
+    <string name="cm_https_only">Эта версия BabbleScribe подключается только по HTTPS. Используйте адрес https:// или установите версию с GitHub для обычного HTTP-сервера в домашней сети.</string>
+    <string name="cm_http_off">Используйте адрес https:// или включите «Разрешить частный HTTP» для сервера в вашей сети.</string>
+    <string name="cm_http_not_private">Обычный HTTP работает только для сервера в вашей сети: домашнего или офисного адреса, адреса VPN или Tailscale либо имени .local. Для этого адреса используйте https://.</string>
+    <string name="cm_not_saved">Не удалось сохранить подключение. Ничего не изменилось.</string>
+    <string name="cm_gone">Этого подключения больше нет.</string>
+    <string name="cm_model_needed">Сначала введите название модели.</string>
+    <string name="cm_no_speech">Это подключение не может распознавать речь.</string>
+    <string name="cm_key_not_sent_address">Этот адрес не принадлежит самому сервису, поэтому ключ не отправлялся.</string>
+    <string name="cm_works">Работает. Сервис принял пробный фрагмент.</string>
+    <string name="cm_works_silent">Работает. Сервис принял пробный фрагмент. Он услышал тишину и не вернул слов, так и должно быть.</string>
+    <string name="cm_key_not_accepted">%1$s: ключ не принят. Проверьте его и попробуйте снова.</string>
+    <string name="cm_token_not_accepted">Мой сервер GPU не принял токен сопряжения.</string>
+    <string name="cm_out_of_credit">%1$s: на счёте закончились средства или превышен лимит.</string>
+    <string name="cm_busy">Сервис занят. Повторите попытку через минуту.</string>
+    <string name="cm_wrong_address">Этот адрес не принимает речь в обычном формате. Возможно, сервису нужна отдельная настройка в BabbleScribe.</string>
+    <string name="cm_model_not_accepted">Это название модели не принято.</string>
+    <string name="cm_cannot_reach">Не удалось связаться с сервисом. Проверьте адрес и сеть.</string>
+    <string name="cm_took_too_long">Сервис слишком долго не отвечал.</string>
+    <string name="cm_service_problem">У сервиса возникла проблема. Повторите попытку позже.</string>
+    <string name="cm_not_accepted">Сервис не принял пробный фрагмент. Проверьте название модели и адрес.</string>
+    <string name="cm_unusual_answer">Сервис ответил, но не в обычном формате. Возможно, ему нужна отдельная настройка в BabbleScribe.</string>
+    <string name="cm_did_not_go_through">Пробный фрагмент не прошёл. Проверьте адрес, ключ и название модели.</string>
+    <string name="cm_not_sent_address">Ничего не отправлено. Этого адреса нет в вашей сети, а включён режим «Только на этом телефоне» или «Только телефон и мой сервер».</string>
+    <string name="cm_not_sent_phone_only">Включён режим «Только телефон и мой сервер», поэтому пробный фрагмент не отправлялся.</string>
+    <string name="cm_not_sent_this_phone_only">Включён режим «Только на этом телефоне», поэтому пробный фрагмент не отправлялся.</string>
+    <string name="cm_model_list_unusual">Подключение есть, но этот сервис не показывает список моделей в обычном формате.</string>
+    <string name="cm_model_list_empty">Подключение есть, но у этого сервиса нет списка моделей. Введите название модели с его сайта.</string>
     <string name="key_shape_mismatch">Это не похоже на ключ %1$s</string>
     <string name="key_shape_looks_like">Это похоже на ключ %1$s</string>
     <string name="delete_key_still_works">Ключ продолжит работать в %1$s, пока вы не удалите его там.</string>
@@ -1565,9 +1597,18 @@
     <string name="studio_see_versions">Посмотреть версии</string>
     <string name="studio_nothing_to_transcribe">Расшифровывать нечего: речь не обнаружена, поэтому ничего не отправлено.</string>
     <string name="tdy_choose_polish_model">Выберите модель для улучшения текста или выключите улучшение</string>
-    <string name="tdy_polish_setup_needed">Нужно настроить улучшение текста · исходные слова сохранены</string>
-    <string name="tdy_polish_settings_changed">Настройки улучшения текста изменились или недоступны · исходные слова сохранены</string>
-    <string name="tdy_sample_polish_failed">Не удалось улучшить образец · исходные слова сохранены</string>
+    <string name="tdy_polish_setup_needed">Улучшение текста ещё не настроено. Выберите шаг улучшения текста в настройках. Ваши слова сохранены без изменений.</string>
+    <string name="tdy_sample_polish_failed">Не удалось улучшить пример. Ваши слова сохранены без изменений.</string>
+    <string name="tdy_polish_changed_too_much">Улучшение слишком сильно изменило текст, поэтому его не использовали. Ваши слова сохранены без изменений.</string>
+    <string name="tdy_polish_custom_trouble">Не удалось использовать ваш собственный стиль. Попробуйте другой стиль или другой шаг. Ваши слова сохранены без изменений.</string>
+    <string name="tdy_polish_phone_trouble">Этот телефон сейчас не смог улучшить текст. Возможно, он занят, перегрет, у него мало заряда или памяти, либо включена экономия заряда. Ваши слова сохранены без изменений.</string>
+    <string name="tdy_polish_phone_needs_model">Скачайте модель улучшения текста, чтобы улучшать текст на этом телефоне. Ваши слова сохранены без изменений.</string>
+    <string name="tdy_polish_server_trouble">Мой сервер GPU занят или не ответил. Повторите попытку чуть позже. Ваши слова сохранены без изменений.</string>
+    <string name="tdy_polish_no_answer">Улучшение текста не получило ответ вовремя. Повторите попытку чуть позже. Ваши слова сохранены без изменений.</string>
+    <string name="tdy_polish_settings_changed">Улучшение текста остановлено: настройки изменились или шаг был недоступен. Повторите попытку. Ваши слова сохранены без изменений.</string>
+    <string name="tdy_polish_unconfigured">На моём сервере GPU не настроено улучшение текста. Настройте его на сервере или выберите другой шаг в настройках. Ваши слова сохранены без изменений.</string>
+    <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
+    <string name="tdy_step_notice">%1$s: %2$s</string>
     <string name="tdy_long_custom">Длинная заметка · ваш стиль применён к каждой части отдельно</string>
     <string name="tdy_partial_polished">Улучшено %1$d из %2$d · %3$d оставлено как сказано</string>
     <string name="tdy_partial_polished_split">Улучшено %1$d из %2$d · %3$d оставлено как сказано · ваш стиль применён к каждой части отдельно</string>
@@ -1871,8 +1912,7 @@
     <string name="l10n_su_g_mic_allowed">Доступ к микрофону разрешён.</string>
     <string name="l10n_su_g_skip_practice">Пропустить практику</string>
     <string name="l10n_su_g_pr_head">Попробуйте первую диктовку</string>
-    <string name="l10n_su_g_pr_body">Прочитайте предложение вслух. Слова появятся ниже. Эта практика не сохраняется, и ничего не покидает телефон.</string>
-    <string name="l10n_su_g_quote">«%1$s»</string>
+    <string name="l10n_su_g_pr_body">Произнесите короткое предложение. Слова появятся ниже. Эта практика не сохраняется, и ничего не покидает телефон.</string>
     <string name="l10n_su_g_pr_not_phone">Практика работает только на телефоне. Ваша речь обрабатывается через другое подключение, поэтому пропустите этот шаг.</string>
     <string name="l10n_su_g_pr_busy">В BabbleScribe открыта другая запись. Сначала завершите её или пропустите практику.</string>
     <string name="l10n_su_g_start_rec">Начать запись</string>
@@ -2021,8 +2061,8 @@
     <string name="l10n_st_bd_length">Длительность записи</string>
     <string name="l10n_st_bd_total_time">Общее время</string>
     <string name="l10n_st_bd_total_cost">Общая стоимость</string>
-    <string name="l10n_st_bd_stop_text">От «Стоп» до текста</string>
-    <string name="l10n_st_bd_stop_polished">От «Стоп» до улучшенного текста</string>
+    <string name="l10n_st_bd_stop_text">От «Остановить» до текста</string>
+    <string name="l10n_st_bd_stop_polished">От «Остановить» до улучшенного текста</string>
     <string name="l10n_st_bd_not_known">Неизвестно</string>
     <string name="l10n_st_bd_no_link">Эта диктовка была сохранена до того, как с ней связали вызовы, поэтому стоимость неизвестна. Шаги выше взяты из её сохранённого журнала обработки.</string>
     <string name="l10n_st_bd_no_rows">Для этой диктовки нет сохранённой записи вызовов. Сведения о вызовах хранятся 90 дней, а «%1$s» или «%2$s» удаляет их.</string>
@@ -2090,7 +2130,6 @@
     <string name="l10n_set_sample_use_example">Взять пример</string>
     <string name="l10n_set_sample_before">До</string>
     <string name="l10n_set_sample_after">После</string>
-    <string name="l10n_set_sample_original_kept">Исходные слова сохранены</string>
     <string name="l10n_set_sample_not_saved">Ничего из примера не сохраняется.</string>
     <string name="l10n_set_style_title">Стиль доработки</string>
     <string name="l10n_set_style_default">По умолчанию</string>

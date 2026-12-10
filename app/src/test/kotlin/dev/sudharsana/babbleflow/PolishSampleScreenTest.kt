@@ -115,6 +115,15 @@ class PolishSampleScreenTest {
         } finally { PolishSample.cleanerFor = { AndroidDictationCleaner(it) } }
     }
 
+    @Test fun `a failed sample says the words are kept once, in the verdict, with no after row`() {
+        val failed = SampleResult(PolishSample.EXAMPLE, null, "Could not polish the sample · original words kept", false)
+        compose.setContent { BabbleFlowTheme(false) { PolishStyleContent(PolishStyles.POLISHED, emptyList(), "", "", null, false, "", {}, {}, {}, {}, {}, sample = ui(failed)) } }
+        compose.onNodeWithTag("sample-before").performScrollTo().assertTextEquals(PolishSample.EXAMPLE)
+        compose.onAllNodesWithText("Could not polish the sample. Your words are kept as they were.").assertCountEquals(1)
+        compose.onAllNodesWithTag("sample-after").assertCountEquals(0)
+        compose.onAllNodesWithText("Original words kept").assertCountEquals(0)
+    }
+
     // Screenshots
 
     private fun capture(name: String, dark: Boolean) {
