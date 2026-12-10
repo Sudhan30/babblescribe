@@ -828,7 +828,6 @@
     <string name="step_state_done">Fatto</string>
     <string name="step_state_not_done">Da fare</string>
     <string name="key_check_works">La chiave funziona</string>
-    <string name="key_check_rejected">Chiave rifiutata dal fornitore</string>
     <string name="key_check_could_not">Impossibile controllare la chiave</string>
     <string name="key_check_phone_only">Non controllata: Solo su questo telefono è attivo</string>
     <string name="cm_name_needed">Scrivi un nome di massimo 80 caratteri.</string>
@@ -836,7 +835,7 @@
     <string name="cm_key_needed">Inserisci una chiave API, oppure attiva Server senza chiave se questo server non ne richiede.</string>
     <string name="cm_key_needed_for">Inserisci la chiave API di %1$s.</string>
     <string name="cm_key_characters">La chiave contiene caratteri che una chiave non ha mai. Incollala di nuovo.</string>
-    <string name="cm_address_invalid">Questo indirizzo non può essere usato. Inseriscine uno che inizi con https://.</string>
+    <string name="cm_address_invalid">Questo indirizzo non può essere usato per questa connessione. Controlla che sia completo e che sia quello fornito dal servizio.</string>
     <string name="cm_address_extras">Togli dall’indirizzo nome utente, password, la parte con ? e la parte con #. La chiave va nel campo della chiave.</string>
     <string name="cm_https_only">Questa versione di BabbleScribe si connette solo tramite HTTPS. Usa un indirizzo https://, oppure installa la versione GitHub per un server HTTP semplice nella tua rete domestica.</string>
     <string name="cm_http_off">Usa un indirizzo https://, oppure attiva Consenti HTTP privato per un server della tua rete.</string>
@@ -849,7 +848,7 @@
     <string name="cm_works">Funziona. Il servizio ha accettato il campione.</string>
     <string name="cm_works_silent">Funziona. Il servizio ha accettato il campione. Ha sentito silenzio e non ha restituito parole, ed è corretto.</string>
     <string name="cm_key_not_accepted">La chiave non è stata accettata da %1$s. Controllala e riprova.</string>
-    <string name="cm_token_not_accepted">Il tuo server non ha accettato il token di abbinamento.</string>
+    <string name="cm_token_not_accepted">Il mio server GPU non ha accettato il token di abbinamento.</string>
     <string name="cm_out_of_credit">L’account presso %1$s ha esaurito il credito o ha superato il limite.</string>
     <string name="cm_busy">Il servizio è occupato. Riprova tra un momento.</string>
     <string name="cm_wrong_address">Questo indirizzo non accetta la voce nel formato consueto. Il servizio potrebbe richiedere una configurazione propria in BabbleScribe.</string>
@@ -860,8 +859,9 @@
     <string name="cm_not_accepted">Il servizio non ha accettato il campione. Controlla il nome del modello e l’indirizzo.</string>
     <string name="cm_unusual_answer">Il servizio ha risposto, ma non nel formato consueto. Potrebbe richiedere una configurazione propria in BabbleScribe.</string>
     <string name="cm_did_not_go_through">Il campione non è andato a buon fine. Controlla indirizzo, chiave e nome del modello.</string>
-    <string name="cm_not_sent_address">Non è stato inviato nulla. Questo indirizzo non è nella tua rete, e Solo su questo telefono o Solo telefono e mio server è attivo.</string>
-    <string name="cm_not_sent_phone_only">Solo telefono e mio server è attivo, quindi il campione non è stato inviato.</string>
+    <string name="cm_not_sent_address">Non è stato inviato nulla. Questo indirizzo non è nella tua rete, e Solo su questo telefono o Solo telefono e il mio server è attivo.</string>
+    <string name="cm_not_sent_phone_only">Solo telefono e il mio server è attivo, quindi il campione non è stato inviato.</string>
+    <string name="cm_not_sent_this_phone_only">Solo su questo telefono è attivo, quindi il campione non è stato inviato.</string>
     <string name="cm_model_list_unusual">Connesso, ma questo servizio non elenca i modelli nel formato consueto.</string>
     <string name="cm_model_list_empty">Connesso, ma questo servizio non elenca alcun modello. Scrivi il nome del modello dal suo sito web.</string>
     <string name="key_shape_mismatch">Non sembra una chiave %1$s</string>

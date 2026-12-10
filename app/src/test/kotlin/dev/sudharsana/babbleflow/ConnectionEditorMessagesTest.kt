@@ -81,11 +81,11 @@ class ConnectionEditorMessagesTest {
     }
 
     @Test fun `a key check the service rejected shows the Spanish headline with no service words`() {
-        GuidedKeyChecks.run = { _, _ -> KeyCheckResult.Rejected(ConnectionNote.KEY_CHECK_REJECTED) }
+        GuidedKeyChecks.run = { _, _ -> KeyCheckResult.Rejected(ConnectionNote.KEY_NOT_ACCEPTED) }
         show()
         typeKey(goodKey)
         tap(R.string.prv_test_connection)
-        shown(app.getString(R.string.key_check_rejected))
+        shown(app.getString(R.string.cm_key_not_accepted, "Groq"))
     }
 
     @Test fun `a key check that found the service busy says so in Spanish`() {

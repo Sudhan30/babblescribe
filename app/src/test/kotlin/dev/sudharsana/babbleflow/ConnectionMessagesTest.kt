@@ -76,7 +76,6 @@ class ConnectionMessagesTest {
             ConnectionNote.GONE to app.getString(R.string.cm_gone),
             ConnectionNote.MODEL_NEEDED to app.getString(R.string.cm_model_needed),
             ConnectionNote.NO_SPEECH to app.getString(R.string.cm_no_speech),
-            ConnectionNote.KEY_CHECK_REJECTED to app.getString(R.string.key_check_rejected),
             ConnectionNote.KEY_CHECK_INCONCLUSIVE to app.getString(R.string.key_check_could_not),
             ConnectionNote.KEY_NOT_SENT_ADDRESS to app.getString(R.string.cm_key_not_sent_address),
             ConnectionNote.WORKS to app.getString(R.string.cm_works),
@@ -95,6 +94,7 @@ class ConnectionMessagesTest {
             ConnectionNote.DID_NOT_GO_THROUGH to app.getString(R.string.cm_did_not_go_through),
             ConnectionNote.NOT_SENT_ADDRESS to app.getString(R.string.cm_not_sent_address),
             ConnectionNote.NOT_SENT_PHONE_ONLY to app.getString(R.string.cm_not_sent_phone_only),
+            ConnectionNote.NOT_SENT_THIS_PHONE_ONLY to app.getString(R.string.cm_not_sent_this_phone_only),
             ConnectionNote.NETWORK_DENIED to app.getString(R.string.l10n_fin_c_net_denied),
             ConnectionNote.NO_MODEL_LIST to app.getString(R.string.step_no_model_list),
             ConnectionNote.MODEL_LIST_UNUSUAL to app.getString(R.string.cm_model_list_unusual),
@@ -119,12 +119,32 @@ class ConnectionMessagesTest {
 
     @Test fun `new sentences keep the words the simple screens hide out of them`() {
         // flow, step, provider, Model ID, endpoint and fallback stay behind Advanced. Only sentences written new in this task are checked: the older key check ones are reused as they were.
-        val reused = setOf(ConnectionNote.KEY_CHECK_REJECTED, ConnectionNote.KEY_CHECK_INCONCLUSIVE, ConnectionNote.KEY_CLEARED, ConnectionNote.NETWORK_DENIED,
+        val reused = setOf(ConnectionNote.KEY_CHECK_INCONCLUSIVE, ConnectionNote.KEY_CLEARED, ConnectionNote.NETWORK_DENIED,
             ConnectionNote.NO_MODEL_LIST, ConnectionNote.COULD_NOT_CONNECT, ConnectionNote.CHECK_CONNECTION)
         val hidden = Regex("""\b(flow|step|provider|model id|endpoint|fallback)s?\b""", RegexOption.IGNORE_CASE)
         for (note in ConnectionNote.entries - reused) {
             val text = inLocale("en").connectionNote(note, "Acme")
             assertNull("$note: $text", hidden.find(text))
+        }
+    }
+
+    @Test fun `an address problem gives no advice that is wrong for an address that already starts with https`() {
+        // ADDRESS_INVALID also stands for a right scheme with the wrong host or port, so it must not tell the person to type https://.
+        for (tag in listOf("en", "es", "fr", "it", "ja", "pt-BR", "ru", "tr", "zh-CN"))
+            assertFalse(tag, inLocale(tag).connectionNote(ConnectionNote.ADDRESS_INVALID).contains("https"))
+    }
+
+    @Test fun `the sentences that quote a setting or the paired server use that name exactly, in every locale`() {
+        for (tag in listOf("en", "es", "fr", "it", "ja", "pt-BR", "ru", "tr", "zh-CN")) {
+            val c = inLocale(tag)
+            val phoneAndServer = c.getString(R.string.flowscr_phone_only_title)
+            val thisPhone = c.getString(R.string.vk_phone_only)
+            val gpuServer = c.getString(R.string.settings_more_server_title)
+            assertTrue("$tag not sent phone only", c.connectionNote(ConnectionNote.NOT_SENT_PHONE_ONLY).contains(phoneAndServer))
+            assertTrue("$tag not sent address, phone and server", c.connectionNote(ConnectionNote.NOT_SENT_ADDRESS).contains(phoneAndServer))
+            assertTrue("$tag not sent address, this phone", c.connectionNote(ConnectionNote.NOT_SENT_ADDRESS).contains(thisPhone))
+            assertTrue("$tag not sent this phone only", c.connectionNote(ConnectionNote.NOT_SENT_THIS_PHONE_ONLY).contains(thisPhone))
+            assertTrue("$tag pairing token names My GPU server", c.connectionNote(ConnectionNote.TOKEN_NOT_ACCEPTED).startsWith(gpuServer))
         }
     }
 
@@ -177,6 +197,22 @@ class ConnectionMessagesTest {
             assertEquals(ConnectionNote.KEY_CHARACTERS, p.note)
             assertEquals(app.getString(R.string.cm_key_characters), p.userProblem(app))
         }
+    }
+
+    @Test fun `the profile built from a connection states its key rules by note, as the model form needs`() {
+        // The model form validates the profile, not the connection. Its key rules must give the same notes, so no English words reach the screen.
+        val keyless = conn().asProfile(Task.SPEECH, "m")
+        assertEquals(ConnectionNote.KEY_NEEDED, problemOf { keyless.validate("") }.note)
+        assertEquals(ConnectionNote.KEY_CHARACTERS, problemOf { keyless.validate("bad key") }.note)
+        for (kind in listOf(ConnectionKind.ELEVENLABS, ConnectionKind.SARVAM, ConnectionKind.DEEPGRAM)) {
+            val fixed = conn(name = "Work $kind", kind = kind, url = CONNECTION_PRESETS.first { it.kind == kind }.baseUrl, allowNoKey = true)
+            val model = when (kind) { ConnectionKind.SARVAM -> SarvamSpeechEngine.DEFAULT_MODEL; ConnectionKind.DEEPGRAM -> DeepgramSpeechEngine.DEFAULT_MODEL; else -> "scribe_v1" }
+            val p = problemOf { fixed.asProfile(Task.SPEECH, model).validate("") }
+            assertEquals(kind.name, ConnectionNote.KEY_NEEDED_FOR, p.note)
+            assertEquals(kind.name, "Work $kind", p.name)
+        }
+        // The English message is kept for the paired server screen, which compares it.
+        assertEquals(NO_KEY_MESSAGE, problemOf { keyless.validate("") }.message)
     }
 
     @Test fun `a name another connection already uses is NAME_TAKEN, with the name`() {

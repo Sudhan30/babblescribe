@@ -240,18 +240,21 @@ class SpeechConnectionSetupTest {
         compose.waitUntilIdling { runCatching { compose.onNodeWithText("Model ID").assertIsFocused() }.isSuccess }
     }
 
-    private fun assertReasonNoHint(code: Int) {
+    /** A failed lookup in the model form says why in the phone's language: no HTTP code, and no word of the answer (the marker is in its body). */
+    private fun assertReasonNoHint(code: Int, expected: ConnectionNote) {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(code)); server.start(); showStep(server)
+            server.enqueue(MockResponse().setResponseCode(code).setBody("""{"error":{"message":"ZEBRAMARKER details"}}""")); server.start(); showStep(server)
             compose.onNodeWithText("Choose from latest models").performClick()
-            compose.waitUntilIdling { compose.onAllNodes(hasText("HTTP $code", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntilIdling { compose.onAllNodesWithText(app.connectionNote(expected, "My Whisper")).fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodesWithText(MODEL_LIST_HINT).assertCountEquals(0)
+            compose.onAllNodesWithText("ZEBRAMARKER", substring = true).assertCountEquals(0)
+            assertNoHttpCode()
         }
     }
 
-    @Test fun `a models request rejected with 401 shows the reason and no hint`() = assertReasonNoHint(401)
+    @Test fun `a models request rejected with 401 shows that the key was not accepted and no hint`() = assertReasonNoHint(401, ConnectionNote.KEY_NOT_ACCEPTED)
 
-    @Test fun `a models request that hits a server error shows the reason and no hint`() = assertReasonNoHint(500)
+    @Test fun `a models request that hits a server error shows that the service had a problem and no hint`() = assertReasonNoHint(500, ConnectionNote.SERVICE_PROBLEM)
 
     @Test fun `a models request answered with not found shows the hint and focuses Model ID`() {
         MockWebServer().use { server -> server.enqueue(MockResponse().setResponseCode(404)); server.start(); showStep(server); assertHintAndFocus() }

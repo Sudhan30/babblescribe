@@ -29,6 +29,7 @@ class SpeechSampleVerdictTest {
         go(Verdict.WORKS, ConnectionNote.WORKS, SpeechOutcome.Text("hi", null))
         go(Verdict.WORKS, ConnectionNote.WORKS_SILENT, failed(FailureKind.EMPTY))
         go(Verdict.BLOCKED, ConnectionNote.NOT_SENT_ADDRESS, failed(FailureKind.BAD_REQUEST, addressRefused = true))
+        go(Verdict.BLOCKED, ConnectionNote.NOT_SENT_THIS_PHONE_ONLY, failed(FailureKind.OFFLINE, note = PhoneOnly.REFUSED, addressRefused = true))
         go(Verdict.KEY_REJECTED, ConnectionNote.KEY_NOT_ACCEPTED, failed(FailureKind.KEY_REJECTED, 401))
         go(Verdict.KEY_REJECTED, ConnectionNote.TOKEN_NOT_ACCEPTED, failed(FailureKind.KEY_REJECTED, 401), paired)
         go(Verdict.OUT_OF_CREDIT, ConnectionNote.OUT_OF_CREDIT, failed(FailureKind.QUOTA_EXHAUSTED, 402))
@@ -62,6 +63,23 @@ class SpeechSampleVerdictTest {
             failed(FailureKind.RATE_LIMITED, 429), failed(FailureKind.OFFLINE), failed(FailureKind.DEADLINE_OR_BAD_RESPONSE, 200), failed(FailureKind.BAD_REQUEST, addressRefused = true),
         )
         for (o in outcomes) assertFalse(o.toString(), explain(o).toString().contains(marker))
+    }
+
+    @Test fun `a refusal by On this phone only is not blamed on the address`() {
+        // The engine stamps the same flag for two causes. A server on the person's own network refused by the switch must not be told its address is wrong.
+        val phoneOnly = failed(FailureKind.OFFLINE, note = PhoneOnly.REFUSED, addressRefused = true)
+        assertEquals(ConnectionNote.NOT_SENT_THIS_PHONE_ONLY, explain(phoneOnly).note)
+        assertNotEquals(ConnectionNote.NOT_SENT_ADDRESS, explain(phoneOnly).note)
+        assertEquals(ConnectionNote.NOT_SENT_ADDRESS, explain(failed(FailureKind.BAD_REQUEST, addressRefused = true)).note)
+    }
+
+    @Test fun `the engine's own two refusals reach the matching note`() {
+        // Tied to the producers, so a change to either refusal cannot silently fall into the other note.
+        val bySwitch = OpenAiTranscriptionEngine.classifyFailure(PhoneOnlyRefused(), bodySent = false, cancelled = false)
+        assertEquals(ConnectionNote.NOT_SENT_THIS_PHONE_ONLY, explain(bySwitch).note)
+        val byAddress = OpenAiTranscriptionEngine.addressRefused("192.0.2.1")
+        assertEquals(ConnectionNote.NOT_SENT_ADDRESS, explain(byAddress).note)
+        assertEquals(ConnectionNote.NOT_SENT_ADDRESS, explain(OpenAiTranscriptionEngine.classifyFailure(PrivateAddressRefused("x"), bodySent = false, cancelled = false)).note)
     }
 
     @Test fun `a sample that never started says why by note`() {

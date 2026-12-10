@@ -69,6 +69,9 @@ internal object SpeechSample {
         return when (outcome) {
             is SpeechOutcome.Text -> result(SpeechSampleResult.Verdict.WORKS, ConnectionNote.WORKS)
             is SpeechOutcome.Failed -> when {
+                // The engine refuses for two causes: the On this phone only switch (it stamps [PhoneOnly.REFUSED], an app constant, on any address)
+                // or an address outside the person's own network. Say which, so a server on their own network is not blamed.
+                outcome.addressRefused && outcome.note == PhoneOnly.REFUSED -> result(SpeechSampleResult.Verdict.BLOCKED, ConnectionNote.NOT_SENT_THIS_PHONE_ONLY)
                 outcome.addressRefused -> result(SpeechSampleResult.Verdict.BLOCKED, ConnectionNote.NOT_SENT_ADDRESS)
                 outcome.kind == FailureKind.EMPTY -> result(SpeechSampleResult.Verdict.WORKS, ConnectionNote.WORKS_SILENT)
                 outcome.kind == FailureKind.KEY_REJECTED ->

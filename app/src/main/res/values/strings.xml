@@ -833,7 +833,6 @@
     <string name="step_state_done">Done</string>
     <string name="step_state_not_done">Not done</string>
     <string name="key_check_works">Key works</string>
-    <string name="key_check_rejected">Key rejected by the provider</string>
     <string name="key_check_could_not">Could not check the key</string>
     <string name="key_check_phone_only">Not checked: On this phone only is on</string>
     <string name="cm_name_needed">Enter a name of up to 80 characters.</string>
@@ -841,7 +840,7 @@
     <string name="cm_key_needed">Enter an API key, or turn on Keyless server if this server needs none.</string>
     <string name="cm_key_needed_for">Enter the API key for %1$s.</string>
     <string name="cm_key_characters">The key has characters a key never has. Paste it again.</string>
-    <string name="cm_address_invalid">This address cannot be used. Enter one that starts with https://.</string>
+    <string name="cm_address_invalid">This address cannot be used for this connection. Check that it is complete and is the one the service gives you.</string>
     <string name="cm_address_extras">Remove any user name, password, ? part or # part from the address. The key goes in the key field.</string>
     <string name="cm_https_only">This version of BabbleScribe connects over HTTPS only. Use an https:// address, or install the GitHub build for a plain HTTP server on your home network.</string>
     <string name="cm_http_off">Use an https:// address, or turn on Allow private HTTP for a server on your own network.</string>
@@ -854,7 +853,7 @@
     <string name="cm_works">Works. The service accepted the sample.</string>
     <string name="cm_works_silent">Works. The service accepted the sample. It heard silence and returned no words, which is right.</string>
     <string name="cm_key_not_accepted">The key was not accepted by %1$s. Check it and try again.</string>
-    <string name="cm_token_not_accepted">Your server did not accept the pairing token.</string>
+    <string name="cm_token_not_accepted">My GPU server did not accept the pairing token.</string>
     <string name="cm_out_of_credit">The account at %1$s is out of credit or over its limit.</string>
     <string name="cm_busy">The service is busy. Try again in a moment.</string>
     <string name="cm_wrong_address">This address does not accept speech in the usual format. The service may need its own setup in BabbleScribe.</string>
@@ -867,6 +866,7 @@
     <string name="cm_did_not_go_through">The sample did not go through. Check the address, key and model name.</string>
     <string name="cm_not_sent_address">Nothing was sent. This address is not on your own network, and On this phone only or Phone and my server only is on.</string>
     <string name="cm_not_sent_phone_only">Phone and my server only is on, so the sample was not sent.</string>
+    <string name="cm_not_sent_this_phone_only">On this phone only is on, so the sample was not sent.</string>
     <string name="cm_model_list_unusual">Connected, but this service does not list models in the usual format.</string>
     <string name="cm_model_list_empty">Connected, but this service lists no models. Type the model name from its website.</string>
     <string name="key_shape_mismatch">This does not look like a %1$s key</string>

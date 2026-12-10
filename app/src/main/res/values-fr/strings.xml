@@ -831,7 +831,6 @@
     <string name="step_state_done">Terminé</string>
     <string name="step_state_not_done">Non terminé</string>
     <string name="key_check_works">La clé fonctionne</string>
-    <string name="key_check_rejected">Clé refusée par le fournisseur</string>
     <string name="key_check_could_not">Impossible de vérifier la clé</string>
     <string name="key_check_phone_only">Non vérifiée : Uniquement sur ce téléphone est activé</string>
     <string name="cm_name_needed">Saisissez un nom de 80 caractères au maximum.</string>
@@ -839,7 +838,7 @@
     <string name="cm_key_needed">Saisissez une clé d’API, ou activez Serveur sans clé si ce serveur n’en demande aucune.</string>
     <string name="cm_key_needed_for">Saisissez la clé d’API de %1$s.</string>
     <string name="cm_key_characters">La clé contient des caractères qu’une clé n’a jamais. Collez-la de nouveau.</string>
-    <string name="cm_address_invalid">Cette adresse est inutilisable. Saisissez-en une qui commence par https://.</string>
+    <string name="cm_address_invalid">Cette adresse est inutilisable pour cette connexion. Vérifiez qu’elle est complète et que c’est bien celle que le service vous indique.</string>
     <string name="cm_address_extras">Retirez de l’adresse tout nom d’utilisateur, mot de passe, partie en ? ou partie en #. La clé se met dans le champ de la clé.</string>
     <string name="cm_https_only">Cette version de BabbleScribe se connecte uniquement en HTTPS. Utilisez une adresse https://, ou installez la version GitHub pour un serveur HTTP simple sur votre réseau domestique.</string>
     <string name="cm_http_off">Utilisez une adresse https://, ou activez Autoriser le HTTP privé pour un serveur de votre propre réseau.</string>
@@ -852,7 +851,7 @@
     <string name="cm_works">Ça fonctionne. Le service a accepté l’échantillon.</string>
     <string name="cm_works_silent">Ça fonctionne. Le service a accepté l’échantillon. Il a entendu du silence et n’a renvoyé aucun mot, ce qui est normal.</string>
     <string name="cm_key_not_accepted">La clé n’a pas été acceptée par %1$s. Vérifiez-la et réessayez.</string>
-    <string name="cm_token_not_accepted">Votre serveur n’a pas accepté le jeton d’appairage.</string>
+    <string name="cm_token_not_accepted">Mon serveur GPU n’a pas accepté le jeton d’appairage.</string>
     <string name="cm_out_of_credit">Le compte chez %1$s n’a plus de crédit ou a dépassé sa limite.</string>
     <string name="cm_busy">Le service est occupé. Réessayez dans un instant.</string>
     <string name="cm_wrong_address">Cette adresse n’accepte pas la voix dans le format habituel. Le service a peut-être besoin de sa propre configuration dans BabbleScribe.</string>
@@ -865,6 +864,7 @@
     <string name="cm_did_not_go_through">L’échantillon n’est pas passé. Vérifiez l’adresse, la clé et le nom du modèle.</string>
     <string name="cm_not_sent_address">Rien n’a été envoyé. Cette adresse n’est pas sur votre propre réseau, et Uniquement sur ce téléphone ou Téléphone et mon serveur uniquement est activé.</string>
     <string name="cm_not_sent_phone_only">Téléphone et mon serveur uniquement est activé, donc l’échantillon n’a pas été envoyé.</string>
+    <string name="cm_not_sent_this_phone_only">Uniquement sur ce téléphone est activé, donc l’échantillon n’a pas été envoyé.</string>
     <string name="cm_model_list_unusual">Connecté, mais ce service ne liste pas ses modèles dans le format habituel.</string>
     <string name="cm_model_list_empty">Connecté, mais ce service ne liste aucun modèle. Saisissez le nom du modèle indiqué sur son site web.</string>
     <string name="key_shape_mismatch">Cela ne ressemble pas à une clé %1$s</string>

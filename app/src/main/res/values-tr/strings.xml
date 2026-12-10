@@ -828,7 +828,6 @@
     <string name="step_state_done">Bitti</string>
     <string name="step_state_not_done">Bitmedi</string>
     <string name="key_check_works">Anahtar çalışıyor</string>
-    <string name="key_check_rejected">Anahtar sağlayıcı tarafından reddedildi</string>
     <string name="key_check_could_not">Anahtar denetlenemedi</string>
     <string name="key_check_phone_only">Denetlenmedi: Yalnızca bu telefonda açık</string>
     <string name="cm_name_needed">En fazla 80 karakterlik bir ad girin.</string>
@@ -836,7 +835,7 @@
     <string name="cm_key_needed">Bir API anahtarı girin ya da bu sunucu anahtar istemiyorsa Anahtarsız sunucu seçeneğini açın.</string>
     <string name="cm_key_needed_for">%1$s için API anahtarını girin.</string>
     <string name="cm_key_characters">Anahtarda bir anahtarda hiç bulunmayan karakterler var. Yeniden yapıştırın.</string>
-    <string name="cm_address_invalid">Bu adres kullanılamaz. https:// ile başlayan bir adres girin.</string>
+    <string name="cm_address_invalid">Bu adres bu bağlantı için kullanılamaz. Eksiksiz olduğundan ve hizmetin verdiği adres olduğundan emin olun.</string>
     <string name="cm_address_extras">Adresten kullanıcı adını, parolayı, ? ile başlayan kısmı ve # ile başlayan kısmı çıkarın. Anahtar, anahtar alanına yazılır.</string>
     <string name="cm_https_only">BabbleScribe\'ın bu sürümü yalnızca HTTPS ile bağlanır. https:// adresi kullanın ya da ev ağınızdaki düz HTTP sunucusu için GitHub sürümünü yükleyin.</string>
     <string name="cm_http_off">https:// adresi kullanın ya da kendi ağınızdaki bir sunucu için Özel HTTP\'ye izin ver seçeneğini açın.</string>
@@ -849,7 +848,7 @@
     <string name="cm_works">Çalışıyor. Hizmet örneği kabul etti.</string>
     <string name="cm_works_silent">Çalışıyor. Hizmet örneği kabul etti. Sessizlik duydu ve hiç sözcük döndürmedi, bu doğru.</string>
     <string name="cm_key_not_accepted">Anahtar %1$s tarafından kabul edilmedi. Kontrol edip yeniden deneyin.</string>
-    <string name="cm_token_not_accepted">Sunucunuz eşleştirme belirtecini kabul etmedi.</string>
+    <string name="cm_token_not_accepted">GPU sunucum eşleştirme belirtecini kabul etmedi.</string>
     <string name="cm_out_of_credit">%1$s hesabının kredisi bitti veya sınırı aşıldı.</string>
     <string name="cm_busy">Hizmet meşgul. Biraz sonra yeniden deneyin.</string>
     <string name="cm_wrong_address">Bu adres konuşmayı olağan biçimde kabul etmiyor. Hizmetin BabbleScribe\'da kendi kurulumuna ihtiyacı olabilir.</string>
@@ -862,6 +861,7 @@
     <string name="cm_did_not_go_through">Örnek gönderilemedi. Adresi, anahtarı ve model adını kontrol edin.</string>
     <string name="cm_not_sent_address">Hiçbir şey gönderilmedi. Bu adres kendi ağınızda değil ve Yalnızca bu telefonda ya da Yalnızca telefon ve sunucum açık.</string>
     <string name="cm_not_sent_phone_only">Yalnızca telefon ve sunucum açık, bu yüzden örnek gönderilmedi.</string>
+    <string name="cm_not_sent_this_phone_only">Yalnızca bu telefonda açık, bu yüzden örnek gönderilmedi.</string>
     <string name="cm_model_list_unusual">Bağlanıldı ama bu hizmet modelleri olağan biçimde listelemiyor.</string>
     <string name="cm_model_list_empty">Bağlanıldı ama bu hizmet hiç model listelemiyor. Model adını web sitesinden yazın.</string>
     <string name="key_shape_mismatch">Bu bir %1$s anahtarına benzemiyor</string>

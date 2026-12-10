@@ -80,7 +80,7 @@ class KeyCheckTest {
     @Test fun `a wrong OpenRouter key is Rejected, never Works`() {
         respond(401, """{"error":{"code":401,"message":"No auth credentials found"}}""")
         val result = check("OpenRouter")
-        assertEquals(KeyCheckResult.Rejected(ConnectionNote.KEY_CHECK_REJECTED), result)
+        assertEquals(KeyCheckResult.Rejected(ConnectionNote.KEY_NOT_ACCEPTED), result)
         assertEquals("/v1/key", seen.single().path)
     }
 

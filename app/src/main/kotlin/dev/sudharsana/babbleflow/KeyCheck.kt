@@ -148,7 +148,7 @@ object KeyCheck {
                 if (raw != null && isJson(response) && isJsonDocument(raw)) KeyCheckResult.Works
                 else KeyCheckResult.CouldNotCheck(ConnectionNote.UNUSUAL_ANSWER, FailureKind.DEADLINE_OR_BAD_RESPONSE)
             code == 401 && spec.limitedKeyMarker != null && limited(body, spec.limitedKeyMarker) -> KeyCheckResult.Works
-            code in spec.rejected && (!spec.mustNameKey || namesKey(body)) -> KeyCheckResult.Rejected(ConnectionNote.KEY_CHECK_REJECTED)
+            code in spec.rejected && (!spec.mustNameKey || namesKey(body)) -> KeyCheckResult.Rejected(ConnectionNote.KEY_NOT_ACCEPTED)
             else -> ProviderFailures.kindOf(code, ProviderFailures.hasQuotaCode(body)).let { KeyCheckResult.CouldNotCheck(couldNotCheckNote(it), it) }
         }
     }
