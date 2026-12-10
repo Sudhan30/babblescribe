@@ -55,9 +55,20 @@ data class CleanupProviderConfig(
     }
     fun requestModel() = if (provider == Provider.GROQ) GROQ_MODEL else model.trim().ifBlank { DEFAULT_MODEL }
 
+    /**
+     * The one place that decides whether a chat completions request carries temperature 0, reasoning effort low and no reasoning in the answer
+     * (ADR 0017 section 1). True only for Groq's own host, matched exactly, and a model whose id starts with `openai/gpt-oss-`. The older built in
+     * Groq polishing and a connection made from the Groq preset both ask this, so the two cannot drift. Any other host or model is sent
+     * exactly what it was sent before, because a model that does not know a setting can refuse the request.
+     */
+    internal fun sendsGptOssSettings(): Boolean =
+        endpoint().host == GROQ_HOST && requestModel().startsWith(GPT_OSS_PREFIX)
+
     companion object {
         const val GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
         const val GROQ_MODEL = "openai/gpt-oss-120b"
+        const val GROQ_HOST = "api.groq.com"
+        const val GPT_OSS_PREFIX = "openai/gpt-oss-"
         const val DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
         const val DEFAULT_MODEL = "openai/gpt-4o-mini"
         fun fromPreferences(provider: String?, baseUrl: String?, model: String?) = CleanupProviderConfig(
@@ -100,7 +111,7 @@ internal fun textModelRequest(system: String, user: String, apiKey: String, conf
             body.put("messages", JSONArray()
                 .put(JSONObject().put("role","system").put("content",system))
                 .put(JSONObject().put("role","user").put("content",user)))
-            if(config.provider == CleanupProviderConfig.Provider.GROQ) {
+            if(config.sendsGptOssSettings()) {
                 body.put("temperature",0.0).put("reasoning_effort","low").put("include_reasoning",false)
             }
         }

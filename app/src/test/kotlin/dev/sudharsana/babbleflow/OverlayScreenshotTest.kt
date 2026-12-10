@@ -28,37 +28,40 @@ import java.io.File
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class OverlayScreenshotTest {
+    /** The words of a shot come from the service's own resources, so the picture shows what a phone shows. */
     private class Shot(val name: String, val width: Int, val prepare: (DictationOverlayService) -> Unit)
 
     private val shots = listOf(
         Shot("idle-mic", 56) {},
         Shot("recording-1m24", 248) { it.previewRecording("1:24", 0.7f) },
-        Shot("transcribing-3-of-12", 248) { it.previewPill(PillState(PillKind.PROGRESS, "Transcribing 3 of 12", spinner = true)) },
-        Shot("polishing-2-of-4", 248) { it.previewPill(PillState(PillKind.PROGRESS, "Polishing 2 of 4", spinner = true)) },
-        Shot("copied", 248) { it.previewPill(PillState(PillKind.DONE, "Copied", holdMs = OverlayPill.DONE_MS)) },
-        Shot("notice-polished-11-of-12", 248) { it.previewPill(PillState(PillKind.NOTICE, "11 of 12 polished · 1 kept as spoken", holdMs = OverlayPill.NOTICE_MS)) },
+        Shot("transcribing-3-of-12", 248) { it.previewPill(PillState(PillKind.PROGRESS, it.getString(R.string.vk_transcribing_progress, 3, 12), spinner = true)) },
+        Shot("polishing-2-of-4", 248) { it.previewPill(PillState(PillKind.PROGRESS, it.getString(R.string.vk_polishing_progress, 2, 4), spinner = true)) },
+        Shot("inserted", 248) { it.previewPill(PillState(PillKind.DONE, it.getString(R.string.vk_inserted), holdMs = OverlayPill.DONE_MS)) },
+        // Words that could not be typed into the field: a notice that tells the person to paste, not the check label.
+        Shot("copied", 248) { it.previewPill(PillState(PillKind.NOTICE, it.getString(R.string.overlay_pill_copied_paste), holdMs = OverlayPill.NOTICE_MS)) },
+        Shot("notice-polished-11-of-12", 248) { it.previewPill(PillState(PillKind.NOTICE, userText(it, "11 of 12 polished · 1 kept as spoken"), holdMs = OverlayPill.NOTICE_MS)) },
         Shot("error", 248) { it.previewPill(PillState(PillKind.ERROR, "Could not reach your server. Try again.", holdMs = OverlayPill.ERROR_READ_MS, recoverable = true)) },
-        Shot("error-chip", 168) { it.previewPill(PillState(PillKind.ERROR, OverlayPill.CHIP_TEXT, recoverable = true, collapsed = true)) },
+        Shot("error-chip", 168) { it.previewPill(PillState(PillKind.ERROR, it.getString(OverlayPill.CHIP_RES), recoverable = true, collapsed = true)) },
     )
 
     /** The recovery panel is its own window, so it is built and drawn apart from the pill: [width] is the window's 300dp. */
-    private class PanelShot(val name: String, val message: String, val state: StudioState, val facts: ErrorFacts)
+    private class PanelShot(val name: String, val state: StudioState, val facts: ErrorFacts)
 
     private fun failed(kind: FailureKind, delivery: Delivery = Delivery.NOT_SENT) =
         StudioState(phase = StudioPhase.ERROR, source = "overlay", sessionId = "s1", retry = true, failure = StudioFailure(kind, delivery))
 
     private val panels = listOf(
         // A passing failure with the audio kept: Retry leads.
-        PanelShot("panel-offline", "No connection to your server", failed(FailureKind.OFFLINE), ErrorFacts(audioKept = true)),
+        PanelShot("panel-offline", failed(FailureKind.OFFLINE), ErrorFacts(audioKept = true)),
         // A rejected key: no Retry, Settings leads to Providers.
-        PanelShot("panel-key-rejected", "The server rejected the pairing token", failed(FailureKind.KEY_REJECTED), ErrorFacts(audioKept = true)),
+        PanelShot("panel-key-rejected", failed(FailureKind.KEY_REJECTED), ErrorFacts(audioKept = true)),
         // The field changed under a take that has words: Copy and Open, never Retry.
-        PanelShot("panel-field-changed", "No connection to your server", failed(FailureKind.OFFLINE).copy(text = StudioText("Hello there")),
+        PanelShot("panel-field-changed", failed(FailureKind.OFFLINE).copy(text = StudioText("Hello there")),
             ErrorFacts(targetValid = false, hasText = true, textSaved = true)),
         // The provider may already have processed the audio: Retry is off and the panel says why.
-        PanelShot("panel-maybe-processed", "Connection dropped while waiting", failed(FailureKind.DEADLINE_OR_BAD_RESPONSE, Delivery.MAYBE_PROCESSED), ErrorFacts(audioKept = true)),
+        PanelShot("panel-maybe-processed", failed(FailureKind.DEADLINE_OR_BAD_RESPONSE, Delivery.MAYBE_PROCESSED), ErrorFacts(audioKept = true)),
         // A private take: nothing saved to open, and the panel says where the audio lives.
-        PanelShot("panel-private", "No connection to your server", failed(FailureKind.OFFLINE), ErrorFacts(privateTake = true)),
+        PanelShot("panel-private", failed(FailureKind.OFFLINE), ErrorFacts(privateTake = true)),
     )
 
     private fun buildService(night: Boolean): DictationOverlayService {
@@ -135,8 +138,8 @@ class OverlayScreenshotTest {
 
     private fun drawPanel(service: DictationOverlayService, shot: PanelShot): Pair<Bitmap, OverlayError> {
         val density = service.resources.displayMetrics.density
-        val error = OverlayErrors.classify(shot.state, shot.facts, overlayTestText)
-        val view = service.errorPanelView(shot.message, error) {}
+        val error = OverlayErrors.classify(shot.state, shot.facts) { service.getString(it) }
+        val view = service.errorPanelView(error) {}
         val w = (300 * density).toInt()
         view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         view.layout(0, 0, w, view.measuredHeight)
@@ -150,6 +153,9 @@ class OverlayScreenshotTest {
         val rows = texts(view).filter { it.isClickable }
         assertEquals(error.actions.size, rows.size)
         rows.forEach { assertTrue("48dp tap target: ${it.text}", it.minHeight >= (48 * density).toInt()) }
+        // One sentence, then at most the one line about where the audio is: no second headline, no reason line.
+        val lines = texts(view).filter { !it.isClickable }.map { it.text.toString() }
+        assertEquals(listOf(error.sentence) + listOfNotNull(error.kept.takeIf { it.isNotBlank() }), lines)
         return bitmap to error
     }
 
@@ -178,11 +184,12 @@ class OverlayScreenshotTest {
                 texts(overlay(service)).firstOrNull { it.text.isNotBlank() }?.let { label ->
                     when (shot.name) {
                         "recording-1m24" -> assertEquals("1:24", label.text.toString())
-                        "transcribing-3-of-12" -> assertEquals("Transcribing 3 of 12", label.text.toString())
-                        "polishing-2-of-4" -> assertEquals("Polishing 2 of 4", label.text.toString())
-                        "copied" -> assertEquals("Copied", label.text.toString())
-                        "notice-polished-11-of-12" -> assertEquals("11 of 12 polished · 1 kept as spoken", label.text.toString())
-                        "error-chip" -> assertEquals(OverlayPill.CHIP_TEXT, label.text.toString())
+                        "transcribing-3-of-12" -> assertEquals(service.getString(R.string.vk_transcribing_progress, 3, 12), label.text.toString())
+                        "polishing-2-of-4" -> assertEquals(service.getString(R.string.vk_polishing_progress, 2, 4), label.text.toString())
+                        "inserted" -> assertEquals(service.getString(R.string.vk_inserted), label.text.toString())
+                        "copied" -> assertEquals(service.getString(R.string.overlay_pill_copied_paste), label.text.toString())
+                        "notice-polished-11-of-12" -> assertEquals(userText(service, "11 of 12 polished · 1 kept as spoken"), label.text.toString())
+                        "error-chip" -> assertEquals(service.getString(OverlayPill.CHIP_RES), label.text.toString())
                     }
                     assertEquals(style.ink, label.currentTextColor)
                 }

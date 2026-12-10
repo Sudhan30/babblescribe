@@ -85,8 +85,15 @@ class VoiceKeyboardSessionTest {
         override fun keyguardLocked(): Boolean { keyguardReads++; return locked }
         override fun autoReturn() = auto
         val undoRequests = mutableListOf<String>()
+        var storedMarker = ""
         var undoOutcome = UndoOutcome.DELETED
         override fun undoInsert(inserted: String): UndoOutcome { undoRequests += inserted; return undoOutcome }
+        override fun pillWords(): PillWords = object : PillWords {
+            override fun text(id: Int, vararg args: Any): String = overlayTestWords.text(id, *args)
+            // The keyboard's notices here are checked by their text, so a stored key comes back as written unless a test sets a marker.
+            override fun stored(key: String): String = storedMarker + key
+            override fun flow(notice: FlowNotice): String = overlayTestWords.flow(notice)
+        }
     }
     private val host = FakeHost()
 
@@ -812,6 +819,17 @@ class VoiceKeyboardSessionTest {
         session.onSelection(5 + committed.length, 5 + committed.length, -1, -1); runCurrent()
         assertTrue(session.ui.value.undo); assertEquals(StatusId.INSERTED, session.ui.value.status); assertEquals(PillKind.DONE, session.ui.value.icon)
     }
+    @Test fun `an inserted raw fallback with no warning shows the polishing notice and offers no Undo`() = runTest(dispatcher) {
+        // The route carries a polishing setup problem, so the controller marks the take a raw fallback and leaves the warning empty.
+        host.auto = false; route = route.copy(cleanupWarning = "Polishing setup needed"); spoken = { StudioText("Hello there") }
+        focus(undoInfo()); fullTake()
+        session.onSelection(5 + 11, 5 + 11, -1, -1); runCurrent()
+        assertEquals(listOf("Hello there"), host.committed.map { it.trim() })
+        assertEquals(PillKind.NOTICE, session.ui.value.icon)
+        assertEquals(StatusId.LITERAL, session.ui.value.status)
+        assertEquals(overlayTestWords.text(R.string.note_polish_unavailable), session.ui.value.literal)
+        assertFalse("the notice is read first, so Undo is not armed", session.ui.value.undo)
+    }
     @Test fun `with auto return on no Undo is offered`() = runTest(dispatcher) {
         host.auto = true; spoken = { StudioText("Hello there") }
         focus(undoInfo()); fullTake()
@@ -958,6 +976,14 @@ class VoiceKeyboardSessionTest {
         focus(undoInfo()); fullTake()
         session.onSelection(5 + 11, 5 + 11, -1, -1); runCurrent()
         assertEquals("Polishing unavailable", session.ui.value.literal); assertFalse(session.ui.value.undo)
+    }
+    @Test fun `a cleanup warning reaches the panel through the phone's words and never as the stored key`() = runTest(dispatcher) {
+        host.storedMarker = "phone-language:"
+        route = route.copy(cleanupWarning = "Polishing setup needed")
+        spoken = { StudioText("Hello there", warning = "Polishing unavailable", cleanupOutcome = "raw_fallback") }
+        focus(); fullTake()
+        assertEquals(StatusId.LITERAL, session.ui.value.status)
+        assertEquals("phone-language:Polishing unavailable", session.ui.value.literal)
     }
     @Test fun `a caret that does not come back after the delete is reported, not dropped silently`() = runTest(dispatcher) {
         insert(); session.undo(); runCurrent()
