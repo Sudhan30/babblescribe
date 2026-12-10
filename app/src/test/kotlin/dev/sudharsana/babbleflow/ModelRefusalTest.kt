@@ -52,6 +52,19 @@ class ModelRefusalTest {
         Case("code that only starts with model_not_found", 404, groq, """{"error":{"code":"model_not_found_yet"}}""", false),
         Case("param models is not model", 400, groq, """{"error":{"param":"models"}}""", false),
         Case("param as a number", 400, groq, """{"error":{"param":5}}""", false),
+        // A refusal is a client error: a busy or failing service is not a service that refused the model, whatever its body says.
+        Case("429 with param model", 429, groq, """{"error":{"param":"model"}}""", false),
+        Case("429 with model_not_found", 429, groq, """{"error":{"code":"model_not_found"}}""", false),
+        Case("429 naming the model", 429, groq, """{"error":{"message":"Rate limit for $groq"}}""", false),
+        Case("500 with model_not_found", 500, groq, """{"error":{"code":"model_not_found"}}""", false),
+        Case("500 with param model", 500, groq, """{"error":{"param":"model"}}""", false),
+        Case("502 with model_not_found", 502, groq, """{"error":{"code":"model_not_found"}}""", false),
+        Case("503 with param model", 503, groq, """{"error":{"param":"model"}}""", false),
+        Case("599 with model_not_found", 599, groq, """{"error":{"code":"model_not_found"}}""", false),
+        Case("200 with model_not_found is not a failed call", 200, groq, """{"error":{"code":"model_not_found"}}""", false),
+        Case("302 with param model", 302, groq, """{"error":{"param":"model"}}""", false),
+        Case("Gemini 429 with model_not_found", 429, "gemini-3.5-flash-lite", """{"error":{"code":"model_not_found"}}""", false, GEMINI),
+        Case("Deepgram 503 that names the model", 503, "nova-3", """{"err_code":"X","err_msg":"Model nova-3 not found"}""", false, DEEPGRAM),
         Case("500 mentioning the model", 500, groq, """{"error":{"message":"model $groq crashed"}}""", false),
         Case("a blank model id names nothing", 404, "", """{"error":{"message":"anything"}}""", false),
         Case("a spaces only model id names nothing", 404, "   ", """{"error":{"message":"anything at all"}}""", false),
@@ -76,8 +89,10 @@ class ModelRefusalTest {
         Case("422 with param model", 422, groq, """{"error":{"param":"model"}}""", true),
         Case("401 with model_not_found: a project without access to the model", 401, groq, """{"error":{"code":"model_not_found"}}""", true),
         Case("403 with model_not_found: a project without access to the model", 403, groq, """{"error":{"code":"model_not_found"}}""", true),
-        Case("429 with param model", 429, groq, """{"error":{"param":"model"}}""", true),
-        Case("500 with model_not_found", 500, groq, """{"error":{"code":"model_not_found"}}""", true),
+        Case("409 with model_not_found: any other 4xx counts", 409, groq, """{"error":{"code":"model_not_found"}}""", true),
+        Case("404 with param model", 404, groq, """{"error":{"param":"model"}}""", true),
+        Case("401 with param model", 401, groq, """{"error":{"param":"model"}}""", true),
+        Case("403 with param model", 403, groq, """{"error":{"param":"model"}}""", true),
         Case("model_not_found with a blank model id", 404, "", """{"error":{"code":"model_not_found"}}""", true),
         // Signal 4: Gemini.
         Case("Gemini 404 names the model", 404, "gemini-3.5-flash-lite", """{"error":{"code":404,"message":"models/gemini-3.5-flash-lite is not found for API version v1beta, or is not supported for generateContent. Call ListModels to see the list of available models and their supported methods.","status":"NOT_FOUND"}}""", true, GEMINI),
@@ -104,7 +119,7 @@ class ModelRefusalTest {
     }
 
     @Test fun `the table covers refused and not refused rows of every signal`() {
-        assertTrue(cases.count { it.refused } >= 15 && cases.count { !it.refused } >= 30)
+        assertTrue(cases.count { it.refused } >= 15 && cases.count { !it.refused } >= 40)
         assertEquals("every case name is unique", cases.size, cases.map { it.name }.toSet().size)
     }
 
@@ -126,5 +141,28 @@ class ModelRefusalTest {
             }
         }
         assertFalse(ModelRefusal.strict(404, """{"error":"model_not_found"}""", "m"))
+    }
+
+    @Test fun `signals 2 and 3 count at any 4xx status except 429 and never at another status`() {
+        val code = """{"error":{"code":"model_not_found"}}"""
+        val param = """{"error":{"param":"model"}}"""
+        for (status in 400..499) for (body in listOf(code, param)) {
+            assertEquals("$status $body", status != 429, ModelRefusal.strict(status, body, groq))
+        }
+        for (status in listOf(100, 200, 204, 301, 302, 399, 500, 501, 502, 503, 504, 599, 600, 0, -1)) for (body in listOf(code, param)) {
+            assertFalse("$status $body", ModelRefusal.strict(status, body, groq))
+        }
+    }
+
+    @Test fun `jsonError is a yes or no about the shape of the answer`() {
+        assertTrue(ModelRefusal.jsonError("""{"error":{"message":"x"}}"""))
+        assertTrue(ModelRefusal.jsonError("""{"error":"x"}"""))
+        assertTrue(ModelRefusal.jsonError("""{"detail":"x"}"""))
+        assertTrue(ModelRefusal.jsonError("""{"detail":[{"msg":"x"}]}"""))
+        assertTrue(ModelRefusal.jsonError("""{"err_code":"X","err_msg":"y"}"""))
+        assertTrue(ModelRefusal.jsonError("""{"category":"c","message":"m"}"""))
+        for (body in listOf("", "<html>{\"error\":1}</html>", "Not Found", "null", "[]", """[{"error":{}}]""", """{"status":"not found"}""", """{"error":null}""", "{".repeat(4000), "[".repeat(5000))) {
+            assertFalse(body.take(40), ModelRefusal.jsonError(body))
+        }
     }
 }

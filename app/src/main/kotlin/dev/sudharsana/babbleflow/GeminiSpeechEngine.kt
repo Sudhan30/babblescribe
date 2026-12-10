@@ -331,7 +331,7 @@ class GeminiSpeechEngine(
                 else -> "Gemini returned HTTP $status"
             }
             val delivery = if (kind == FailureKind.SERVER_ERROR) Delivery.MAYBE_PROCESSED else Delivery.NOT_SENT
-            return Failed(kind, delivery, wait, status, note, modelHint = !keyInvalid && ModelRefusal.strict(status, bodySnippet, model, ModelRefusal.Service.GEMINI))
+            return Failed(kind, delivery, wait, status, note, modelHint = !keyInvalid && ModelRefusal.strict(status, bodySnippet, model, ModelRefusal.Service.GEMINI), jsonAnswer = ModelRefusal.jsonError(bodySnippet))
         }
 
         /** `error.details[].retryDelay` of a RetryInfo entry (`"37s"` or `"37.5s"`), in milliseconds. */

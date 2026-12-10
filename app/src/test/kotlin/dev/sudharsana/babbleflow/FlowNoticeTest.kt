@@ -76,6 +76,24 @@ class FlowNoticeTest {
         val real=FakeEngine {OpenAiTranscriptionEngine.classify(404,okhttp3.Headers.headersOf(),"""{"error":{"code":"model_not_found"}}""",model="m")}
         assertEquals("Using B for this one, A needs setup",FlowNotice.of(take(listOf(step("A",real),step("B",ok()))),"A",null)!!.text())
     }
+    @Test fun `a busy or failing service never reads needs setup, whatever its body says`() {
+        // The real classifier: a refusal is a client error, so a 429 or a 5xx with the refusal's own code or param stays "unavailable".
+        val bodies=listOf("""{"error":{"code":"model_not_found"}}""","""{"error":{"param":"model","message":"Invalid model"}}""","""{"error":{"message":"model m not found"}}""")
+        for(status in listOf(429,500,502,503,504)) for(body in bodies) {
+            val engine=FakeEngine {OpenAiTranscriptionEngine.classify(status,okhttp3.Headers.headersOf(),body,model="m")}
+            assertEquals("$status $body","Using B for this one, A is unavailable",FlowNotice.of(take(listOf(step("A",engine),step("B",ok()))),"A",null)!!.text())
+        }
+        // The same bodies at a 400 or a 404 are a refused model.
+        for(status in listOf(400,404)) {
+            val engine=FakeEngine {OpenAiTranscriptionEngine.classify(status,okhttp3.Headers.headersOf(),bodies[0],model="m")}
+            assertEquals("Using B for this one, A needs setup",FlowNotice.of(take(listOf(step("A",engine),step("B",ok()))),"A",null)!!.text())
+        }
+        // A 401 or 403 with the code reads as the key, as built: the key reason comes first.
+        for(status in listOf(401,403)) {
+            val engine=FakeEngine {OpenAiTranscriptionEngine.classify(status,okhttp3.Headers.headersOf(),bodies[0],model="m")}
+            assertEquals("$status","Using B for this one, A key rejected",FlowNotice.of(take(listOf(step("A",engine),step("B",ok()))),"A",null)!!.text())
+        }
+    }
     @Test fun `reasonOf answers SETUP only for the strict flag and after every other cause`() {
         fun f(kind:FailureKind,hint:Boolean,address:Boolean=false)=SpeechOutcome.Failed(kind,Delivery.NOT_SENT,status=404,note="",modelHint=hint,addressRefused=address)
         assertEquals(FlowNotice.Reason.SETUP,FlowNotice.reasonOf(f(FailureKind.BAD_REQUEST,true)))

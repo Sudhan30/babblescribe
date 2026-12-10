@@ -84,6 +84,11 @@ sealed interface SpeechOutcome {
         val formatRefused: Boolean = false,
         /** The service refused the model the step asked for, by the strict rule of [ModelRefusal]. A flag only: the body itself is never kept. */
         val modelHint: Boolean = false,
+        /**
+         * The failed answer was a JSON error from the service itself ([ModelRefusal.jsonError]): the request reached the service's API. A yes or no
+         * about the shape of the answer, never a part of it. The sample test reads a 404 or 405 as a wrong address only when this is false.
+         */
+        val jsonAnswer: Boolean = false,
         /** The id of the step that failed ([FlowStep.id]). Set by the flow executor, for the surface that shows the failure. Held in memory only. */
         val stepId: String? = null,
         /** Set only by This phone, when its model did not load: why. A reason value, never words; the screen turns it into text. */

@@ -5,14 +5,15 @@ import org.json.JSONObject
 /**
  * The one strict rule for calling a failed call "the service refused the model the step asked for" (ADR-0017 section 4).
  *
- * A failed call counts only when one of these holds. Signals 2 and 3 carry no status of their own: the service's own code or param is the
- * proof, whatever the status. (A rejected key, an empty balance and a busy service keep their own words: FlowNotice reads them first.)
+ * A failed call counts only when one of these holds. A refusal is a client error: signals 2 and 3 carry no status of their own, but they count
+ * at any 4xx status except 429. A 429 and every 5xx answer is never a refusal, whatever its body says: a busy or failing service is not a
+ * service that refused the model. (A rejected key, an empty balance and a busy service keep their own words: FlowNotice reads them first.)
  *
  * | # | Signal |
  * |---|---|
  * | 1 | 404, and `error.message`, `error.code`, `error.param` or `detail` contains the step's exact model id |
- * | 2 | `error.code` is exactly `model_not_found` |
- * | 3 | `error.param` is exactly `model` |
+ * | 2 | `error.code` is exactly `model_not_found`, at a 4xx status other than 429 |
+ * | 3 | `error.param` is exactly `model`, at a 4xx status other than 429 |
  * | 4 | a Gemini call answers 404 and its error message names the step's model id (signal 1: Gemini's error has no code or param) |
  * | 5 | a Deepgram call answers 400 or 404 and its `err_msg` names the step's model id |
  *
@@ -46,6 +47,7 @@ internal object ModelRefusal {
     }
 
     private fun decide(status: Int, body: String, model: String, service: Service): Boolean {
+        if (status !in 400..499 || status == 429) return false
         if (body.contains(CONTEXT_LENGTH, ignoreCase = true)) return false
         if (ACCOUNT_SETTINGS.any { body.contains(it, ignoreCase = true) }) return false
         val json = JsonGuard.objectValue(body)
@@ -62,6 +64,18 @@ internal object ModelRefusal {
         val id = model.trim().removePrefix(GEMINI_PREFIX)
         if (status == 404 && listOf(message, code, param, detail).any { names(it, id) }) return true
         return service == Service.DEEPGRAM && (status == 400 || status == 404) && names(errMsg, id)
+    }
+
+    /**
+     * Whether [body] is a JSON error from the service: a JSON object with an `error`, `detail`, `err_msg`, `err_code` or `category` field.
+     * A yes or no about the shape of the answer, nothing from the body. It proves the request reached the service's own API, so a 404 with
+     * such a body is not a wrong address. It never throws.
+     */
+    fun jsonError(body: String): Boolean = try {
+        val json = JsonGuard.objectValue(body)
+        listOf("error", "detail", "err_msg", "err_code", "category").any { json.has(it) && !json.isNull(it) }
+    } catch (_: Exception) {
+        false
     }
 
     /** A value of the body as text, or null when it is missing or JSON null. */

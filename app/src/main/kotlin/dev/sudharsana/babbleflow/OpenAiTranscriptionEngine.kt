@@ -119,7 +119,7 @@ class OpenAiTranscriptionEngine(
                 else -> "Transcription server returned HTTP $status"
             }
             val delivery = if (kind == FailureKind.SERVER_ERROR) Delivery.MAYBE_PROCESSED else Delivery.NOT_SENT
-            return Failed(kind, delivery, retryAfter, status, note, modelHint = ModelRefusal.strict(status, bodySnippet, model))
+            return Failed(kind, delivery, retryAfter, status, note, modelHint = ModelRefusal.strict(status, bodySnippet, model), jsonAnswer = ModelRefusal.jsonError(bodySnippet))
         }
 
         /** Nothing was sent: the address is not on the user's own network, which is a setup problem, not an outage. */
