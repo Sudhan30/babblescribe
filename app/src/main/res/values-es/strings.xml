@@ -1039,6 +1039,9 @@
     <string name="flowscr_join_body">Cuando los pasos anteriores no pueden procesar un dictado, tu audio va a %1$s (%2$s). Se aplican sus condiciones.</string>
     <string name="flowscr_join_body_private">Cuando los pasos anteriores no pueden procesar un dictado, tu audio va a %1$s (%2$s), tu propio servidor.</string>
     <string name="flowscr_join_body_gemini">Cuando los pasos anteriores no pueden procesar un dictado, tu audio va a %1$s (%2$s) con tu propia clave de Google. Se aplican sus condiciones.</string>
+    <string name="flowscr_join_body_first">Cuando dictas, tu audio va a %1$s (%2$s). Se aplican sus condiciones.</string>
+    <string name="flowscr_join_body_first_private">Cuando dictas, tu audio va a %1$s (%2$s), tu propio servidor.</string>
+    <string name="flowscr_join_body_first_gemini">Cuando dictas, tu audio va a %1$s (%2$s) con tu propia clave de Google. Se aplican sus condiciones.</string>
     <string name="flowscr_join_private_skip">Las sesiones privadas omiten este paso, a menos que lo actives desde el menú del paso.</string>
     <string name="flowscr_join_private_use">Las sesiones privadas pueden usar este paso. Desactívalo desde el menú del paso.</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->

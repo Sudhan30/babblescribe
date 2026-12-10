@@ -163,6 +163,16 @@ class FlowScreenTest {
         assertEquals("Your speech flow needs your OK. Open Speech flow.", e.message)
     }
 
+    @Test fun aStepThatLandsFirstReadsStepOneAndWhenYouDictateAndALaterOneKeepsTheStepsAboveWords() {
+        // Behind a phone step with no model nothing can answer, so the step really lands first.
+        SpeechFlows.save(c, SpeechFlow(steps = listOf(FlowStep(PHONE_TARGET, addedAt = 0))))
+        val gamma = c.saveConnection(speech("gamma", "Gamma"), "")
+        compose.setContent { AddToFlowDialog(c, gamma, "model-gamma") {} }
+        compose.onNodeWithText("Gamma joins your flow as step 1").assertExists()
+        compose.onNodeWithText("When you dictate, your audio goes to Gamma (gamma.example.com). Their terms apply.").assertExists()
+        compose.onNodeWithText("steps above", substring = true).assertDoesNotExist()
+    }
+
     @Test fun holdingTheOnlyCloudStepDoesNotCollapseTheFlow() {
         SpeechFlows.save(c, SpeechFlow(steps = listOf(st("alpha"))))
         SpeechFlows.hold(c, "alpha")
@@ -239,8 +249,35 @@ class FlowScreenTest {
         assertEquals(listOf("alpha", "beta"), targets())
     }
 
+    @Test fun theSwitchStoresWhileTheFirstCloudStepHasNoKeyAndBothWays() {
+        FakeAndroidKeyStore.install()
+        try {
+            c.saveConnection(ProviderProfile("keyed", "Keyed", "speech", "transcription", "https://keyed.example.com/v1", "model-keyed"), "k")
+            SpeechFlows.save(c, SpeechFlow(steps = listOf(st("keyed"), st("alpha"))))
+            SecureKeyStorage.saveProfileApiKey(c, "keyed", "") // the first step can no longer pass save's key check
+            assertThrows(IllegalArgumentException::class.java) { SpeechFlows.save(c, SpeechFlows.load(c)) }
+            show()
+            compose.onNodeWithText("Phone and my server only").performClick()
+            assertFalse(SpeechFlows.load(c).cloudAllowed)
+            compose.onNode(hasText("Phone and my server only") and isToggleable()).assertIsOn()
+            compose.onNodeWithText("Phone and my server only").performClick()
+            assertTrue(SpeechFlows.load(c).cloudAllowed)
+            assertEquals(listOf("keyed", "alpha"), targets())
+        } finally { FakeAndroidKeyStore.remove() }
+    }
+
+    @Test fun aSwitchThatCannotBeStoredShowsTheLineAndStaysWhereItWas() {
+        val unreadable = "{\"version\":3,\"steps\":[],\"cloud_allowed\":true}"
+        c.appPrefs().edit().putString(SpeechFlows.KEY, unreadable).commit()
+        show()
+        compose.onNodeWithText("Phone and my server only").performClick()
+        compose.onNodeWithText("Could not save the change on this phone. Try again.").assertExists()
+        compose.onNode(hasText("Phone and my server only") and isToggleable()).assertIsOff()
+        assertEquals(unreadable, c.appPrefs().getString(SpeechFlows.KEY, null))
+    }
+
     @Test fun theSwitchStartsOnWhenTheFlowAlreadyHasIt() {
-        SpeechFlows.save(c, SpeechFlows.load(c).copy(cloudAllowed = false))
+        SpeechFlows.setCloudAllowed(c, false)
         show()
         compose.onNode(hasText("Phone and my server only") and isToggleable()).assertIsOn()
     }

@@ -63,7 +63,7 @@ class PolishedInTabsScreenTest {
 
     private fun gate(allowed: Boolean) {
         app.saveConnection(ProviderProfile("sp", "Speech", "speech", "transcription", "https://nas.local/v1", "w", allowNoKey = true), "")
-        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")), cloudAllowed = allowed))
+        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")))); SpeechFlows.setCloudAllowed(app, allowed)
     }
     private fun open(dark: Boolean = false, fontScale: Float = 1f) {
         compose.setContent {

@@ -118,6 +118,9 @@ internal fun newStepId(prefix: String) = prefix + "-" + java.util.UUID.randomUUI
 internal fun speechProfile(connection: Connection, step: FlowStep): ProviderProfile =
     connection.asProfile(Task.SPEECH, step.model.ifBlank { if (connection.kind == ConnectionKind.PAIRED) PAIRED_DEFAULT_MODEL else "" }, step.language)
 
+/** [SpeechFlows.useFirst] chose a connection whose step is not valid with its stored key: it needs setup before it can be first. Carries no key. */
+class StepNotReady(val connectionName: String, cause: Throwable) : IllegalArgumentException("$connectionName needs setup", cause)
+
 object SpeechFlows {
     const val KEY = "speech_flow_v2"
     /** The version 1 flow older builds wrote. Read once by the migration planner, never written again. */
@@ -185,7 +188,23 @@ object SpeechFlows {
         })
     }
 
-    fun save(c: Context, requested: SpeechFlow) {
+    /** Guards `speech_flow_v2`: [save] and [setCloudAllowed] run under it, so a save can never write over a switch turned on a moment before. */
+    private val flowLock = Any()
+
+    /**
+     * Stores [requested]. `cloud_allowed` is the one field it never takes from the caller: it reads the stored value again inside its own write
+     * and keeps that, so a writer that read the flow before the switch changed cannot turn it back ([setCloudAllowed] is the only writer).
+     */
+    fun save(c: Context, requested: SpeechFlow) = write(c, requested, checked = false)
+
+    /**
+     * [save] for a caller that must know the flow is stored when it returns: the same validation, one checked `commit()`, and the legacy mirror as
+     * best effort. A refused commit writes the previous text back and throws, so a throw always means "not stored". A mirror that fails is
+     * written again by the next save.
+     */
+    internal fun saveChecked(c: Context, requested: SpeechFlow) = write(c, requested, checked = true)
+
+    private fun write(c: Context, requested: SpeechFlow, checked: Boolean) {
         val connections = Connections.all(c)
         // A step on a speech kind whose address no longer qualifies (a Gemini address moved off Google) can never run: drop it rather than fail every later write.
         // A connection that never speaks, or a missing one, still fails loudly below.
@@ -203,8 +222,51 @@ object SpeechFlows {
         val primary = flow.primary // null when every enabled step is held: legacy readers then use the phone, never the held host
         val mirrored = if (primary == null || primary.isPhone) null else speechProfile(connections.first { it.id == primary.target }, primary)
         if (mirrored != null) mirrored.validate(SecureKeyStorage.profileApiKey(c, mirrored.id)) // fail before anything is written
-        c.appPrefs().edit().putString(KEY, flow.json(2).toString()).apply()
-        mirrorSpeech(c, mirrored)
+        val p = c.appPrefs()
+        synchronized(flowLock) {
+            val before = p.getString(KEY, null)
+            val text = flow.copy(cloudAllowed = storedCloudAllowed(before)).json(2).toString()
+            if (checked) {
+                val stored = runCatching { p.edit().putString(KEY, text).commit() }.getOrDefault(false)
+                if (!stored) {
+                    restore(p, before)
+                    throw IllegalStateException("Could not save the speech flow. Nothing was changed.")
+                }
+            } else p.edit().putString(KEY, text).apply()
+        }
+        if (checked) runCatching { mirrorSpeech(c, mirrored) } else mirrorSpeech(c, mirrored)
+    }
+
+    /** The stored `cloud_allowed`. A flow that is missing or cannot be read allows the cloud, as [read] does. */
+    private fun storedCloudAllowed(stored: String?): Boolean =
+        stored?.let { runCatching { SpeechFlow.fromJson(JsonGuard.objectValue(it)) }.getOrNull() }?.takeIf { it.version == 2 }?.cloudAllowed ?: true
+
+    /** Puts [before] back after a refused commit: a refused commit has still changed what the running app reads. */
+    private fun restore(p: SharedPreferences, before: String?) {
+        runCatching { p.edit().apply { if (before == null) remove(KEY) else putString(KEY, before) }.commit() }
+    }
+
+    /**
+     * The one writer of `cloud_allowed` ("Phone and my server only", inverted). It changes that one field inside the stored `speech_flow_v2`, leaves every other
+     * field as it is and validates no step, so a step with a missing key, a held step or a removed connection can never block it, in either direction.
+     * Answers true when the value is stored. Answers false, having changed nothing the app reads, when the routing migration fails, when the stored value
+     * cannot be read, or when the commit is refused (the previous text is written back first). It never returns quietly without a write.
+     */
+    fun setCloudAllowed(c: Context, allowed: Boolean): Boolean {
+        if (!RoutingMigration.ensure(c)) return false // never write the default flow over legacy keys the migration has not turned into a flow
+        val p = c.appPrefs()
+        return synchronized(flowLock) {
+            val before = p.getString(KEY, null)
+            val text = if (before == null) SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)), cloudAllowed = allowed).json(2).toString()
+            else runCatching {
+                val json = JsonGuard.objectValue(before)
+                require(SpeechFlow.fromJson(json).version == 2)
+                json.put("cloud_allowed", allowed).toString()
+            }.getOrNull() ?: return@synchronized false
+            val stored = runCatching { p.edit().putString(KEY, text).commit() }.getOrDefault(false)
+            if (!stored) restore(p, before)
+            stored
+        }
     }
 
     /** Writes the legacy single selection prefs from the flow's first step so every older reader, and a downgraded build, keeps working. */
@@ -287,6 +349,7 @@ object SpeechFlows {
      * The consent tap: puts the step (connection [connectionId], [model], [language]) at the end of the flow and stamps `addedAt`.
      * Nothing else may add a cloud step. The held step it names comes back in place with a fresh stamp, which is what
      * re-consenting after a host change means (each held step is confirmed on its own). A step already in the flow moves to the end with a fresh stamp.
+     * The place it gets is [joinPosition]: the same function, so the number the consent sheet shows is the place the step lands.
      */
     fun addToFlow(c: Context, connectionId: String, model: String, language: String = "auto", now: Long = System.currentTimeMillis()) {
         val flow = load(c)
@@ -296,13 +359,80 @@ object SpeechFlows {
         val skip = addedSkipInPrivate(flow, Connections.get(c, connectionId), connectionId, model, language)
         val unheld = flow.steps.map { if (same(it) && it.held) it.copy(held = false, addedAt = now, skipInPrivate = skip) else it }
         val fresh = freshStep(Connections.get(c, connectionId), connectionId, model, language, now).copy(skipInPrivate = skip)
-        val steps = if (flow.steps.any { same(it) && it.held }) unheld
-        else {
-            val rest = unheld.filterNot { same(it) }
-            // Phone steps with no installed model cannot answer, so a step added behind only those goes first and Home can be ready.
-            if (rest.all { it.isPhone && !stepCanRun(c, it, emptyList()) }) listOf(fresh) + rest else rest + fresh
-        }
+        val at = placementIndex(c, flow, connectionId, model, language)
+        val steps = if (flow.steps.any { same(it) && it.held }) unheld else unheld.filterNot { same(it) }.toMutableList().apply { add(at, fresh) }
         save(c, flow.copy(steps = steps))
+    }
+
+    /**
+     * The position, counted from 1, that [addToFlow] gives the step ([connectionId], [model], [language]): the place of the held step it would
+     * release, else 1 when every other step is a phone step that cannot run, else the count of the other steps plus 1.
+     */
+    internal fun joinPosition(c: Context, connectionId: String, model: String, language: String = "auto"): Int =
+        placementIndex(c, load(c), connectionId, model, language) + 1
+
+    /** The one placement rule of [addToFlow] and [joinPosition], as an index into the list the step ends up in. */
+    private fun placementIndex(c: Context, flow: SpeechFlow, connectionId: String, model: String, language: String): Int {
+        val same = { s: FlowStep -> s.target == connectionId && s.model == model && s.language == language }
+        flow.steps.indexOfFirst { same(it) && it.held }.takeIf { it >= 0 }?.let { return it }
+        val rest = flow.steps.filterNot(same)
+        // Phone steps with no installed model cannot answer, so a step added behind only those goes first and Home can be ready.
+        return if (rest.all { it.isPhone && !stepCanRun(c, it, emptyList()) }) 0 else rest.size
+    }
+
+    /**
+     * The one way a simple choice places a step, for the three cards ([target] is a connection id, or [PHONE_TARGET]). Puts the chosen way first and
+     * switches every other service off. Nothing is deleted except a step whose connection is gone: it can never run and [write] refuses a flow that holds one.
+     * A switched off step keeps its held flag, consent stamp, model and language; a second step of the chosen connection is one of them.
+     * For a connection, the chosen step is its first stored step (moved first, switched on, released, stamped [now], keeping its id, model and language)
+     * or a new one from [model] and [language]; the stored This phone steps follow it, and one is added when none is stored and the automatic last
+     * resort applied. For the phone, the stored This phone steps go first and the first is switched on and released; one is added when none is stored.
+     * Throws, with nothing written, when the connection is gone, cannot transcribe, has no model to start from, or [StepNotReady] when its step is not
+     * valid with its stored key. The write is [saveChecked]: when this returns the flow is stored, and after a throw it is what it was.
+     * Never touches `cloud_allowed`, `on_empty`, `phone_only`, `model_name`, a connection or a key.
+     */
+    fun useFirst(c: Context, target: String, model: String = "", language: String = "auto", now: Long = System.currentTimeMillis()) {
+        val flow = load(c)
+        val connections = Connections.all(c)
+        val kept = flow.steps.filter { it.isPhone || connections.any { x -> x.id == it.target } }
+        val phones = kept.filter { it.isPhone }
+        val steps = if (target == PHONE_TARGET) {
+            val first = phones.firstOrNull()?.copy(enabled = true, held = false) ?: FlowStep(PHONE_TARGET, addedAt = 0)
+            listOf(first) + phones.drop(1) + kept.filterNot { it.isPhone }.map { it.copy(enabled = false) }
+        } else {
+            val connection = connections.firstOrNull { it.id == target } ?: throw IllegalArgumentException("This connection no longer exists")
+            require(connection.supports(Task.SPEECH)) { "${connection.name} is not a speech connection" }
+            val existing = kept.firstOrNull { it.target == target }
+            require(existing != null || model.isNotBlank() || connection.kind == ConnectionKind.PAIRED) { "Choose a model for ${connection.name}" }
+            val chosen = existing?.copy(
+                enabled = true, held = false, addedAt = now, skipInPrivate = addedSkipInPrivate(flow, connection, target, existing.model, existing.language),
+            ) ?: freshStep(connection, target, model, language.ifBlank { "auto" }, now)
+            try {
+                speechProfile(connection, chosen).validate(SecureKeyStorage.profileApiKey(c, connection.id))
+            } catch (e: Exception) {
+                throw StepNotReady(connection.name, e)
+            }
+            val net = if (phones.isEmpty() && withLastResort(flow, lastResortReady(c)).steps.size > flow.steps.size) listOf(FlowStep(PHONE_TARGET, addedAt = 0)) else phones
+            listOf(chosen) + net + kept.filter { !it.isPhone && it.id != chosen.id }.map { it.copy(enabled = false) }
+        }
+        saveChecked(c, flow.copy(steps = steps))
+    }
+
+    /** Whether a phone model is ready for the automatic last resort. Asks the ABI and never waits for the engine to load, so a tap never blocks. */
+    private fun lastResortReady(c: Context): Boolean {
+        val model = MODEL_CATALOG.firstOrNull { it.archive == c.appPrefs().getString("model_name", "") } ?: return false
+        return ModelDownloader.isInstalled(c, model) && NativeEngine.abiSupported()
+    }
+
+    /**
+     * The names of the saved connections, other than [target], that have a step whose switch is on: the steps [useFirst] switches off. A step whose
+     * connection is gone is not named (it is dropped, and could never run). Reads only.
+     */
+    fun switchedOffBy(c: Context, target: String): List<String> {
+        val connections = Connections.all(c)
+        return load(c).steps.filter { it.enabled && !it.isPhone && it.target != target }
+            .mapNotNull { step -> connections.firstOrNull { it.id == step.target }?.takeIf { it.id != target } }
+            .distinctBy { it.id }.map { it.name }
     }
 
     /**

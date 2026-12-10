@@ -1039,6 +1039,9 @@
     <string name="flowscr_join_body">Quando i passaggi precedenti non riescono a gestire una dettatura, il tuo audio va a %1$s (%2$s). Si applicano le loro condizioni.</string>
     <string name="flowscr_join_body_private">Quando i passaggi precedenti non riescono a gestire una dettatura, il tuo audio va a %1$s (%2$s), il tuo server.</string>
     <string name="flowscr_join_body_gemini">Quando i passaggi precedenti non riescono a gestire una dettatura, il tuo audio va a %1$s (%2$s) con la tua chiave Google. Si applicano le loro condizioni.</string>
+    <string name="flowscr_join_body_first">Quando detti, il tuo audio va a %1$s (%2$s). Si applicano le loro condizioni.</string>
+    <string name="flowscr_join_body_first_private">Quando detti, il tuo audio va a %1$s (%2$s), il tuo server.</string>
+    <string name="flowscr_join_body_first_gemini">Quando detti, il tuo audio va a %1$s (%2$s) con la tua chiave Google. Si applicano le loro condizioni.</string>
     <string name="flowscr_join_private_skip">Le sessioni private saltano questo passaggio, a meno che tu non lo attivi dal menu del passaggio.</string>
     <string name="flowscr_join_private_use">Le sessioni private possono usare questo passaggio. Disattivalo dal menu del passaggio.</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->

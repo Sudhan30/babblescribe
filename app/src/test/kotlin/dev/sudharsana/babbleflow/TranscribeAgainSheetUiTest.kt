@@ -119,7 +119,7 @@ class TranscribeAgainSheetUiTest {
         assertNull(ran!!.consentAt);assertEquals("groq",ran!!.speech?.target)
     }
     @Test fun `with Phone and my server only on the sheet refuses a cloud choice`() {
-        SpeechFlows.save(app,SpeechFlow(2,listOf(FlowStep("nas",addedAt=10,id="s-nas",model="whisper-large-v3")),cloudAllowed=false))
+        SpeechFlows.save(app, SpeechFlow(2,listOf(FlowStep("nas",addedAt=10,id="s-nas",model="whisper-large-v3")))); SpeechFlows.setCloudAllowed(app, false)
         show();pickGroq()
         compose.onNodeWithText(RouteRefused.CLOUD_OFF).assertExists()
         compose.onAllNodesWithText("Send to Groq").filterToOne(hasClickAction()).assertIsNotEnabled()
@@ -327,7 +327,7 @@ class TranscribeAgainSheetUiTest {
     }
 
     @Test fun `with Phone and my server only on every page shows the refusal and Send stays disabled`() {
-        SpeechFlows.save(app,SpeechFlow(2,listOf(FlowStep("nas",addedAt=10,id="s-nas",model="whisper-large-v3")),cloudAllowed=false))
+        SpeechFlows.save(app, SpeechFlow(2,listOf(FlowStep("nas",addedAt=10,id="s-nas",model="whisper-large-v3")))); SpeechFlows.setCloudAllowed(app, false)
         show()
         chooseModel()
         compose.onNodeWithTag("rerun-speech").performClick()

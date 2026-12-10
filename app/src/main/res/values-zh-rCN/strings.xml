@@ -1039,6 +1039,9 @@
     <string name="flowscr_join_body">当上面的步骤无法处理听写时,你的音频会发送到 %1$s(%2$s)。适用其条款。</string>
     <string name="flowscr_join_body_private">当上面的步骤无法处理听写时,你的音频会发送到 %1$s(%2$s),也就是你自己的服务器。</string>
     <string name="flowscr_join_body_gemini">当上面的步骤无法处理听写时,你的音频会使用你自己的 Google 密钥发送到 %1$s(%2$s)。适用其条款。</string>
+    <string name="flowscr_join_body_first">当你听写时,你的音频会发送到 %1$s(%2$s)。适用其条款。</string>
+    <string name="flowscr_join_body_first_private">当你听写时,你的音频会发送到 %1$s(%2$s),也就是你自己的服务器。</string>
+    <string name="flowscr_join_body_first_gemini">当你听写时,你的音频会使用你自己的 Google 密钥发送到 %1$s(%2$s)。适用其条款。</string>
     <string name="flowscr_join_private_skip">私密会话会跳过此步骤,除非你在该步骤的菜单中开启。</string>
     <string name="flowscr_join_private_use">私密会话可以使用此步骤。可在该步骤的菜单中关闭。</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->

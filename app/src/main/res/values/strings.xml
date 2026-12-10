@@ -1044,6 +1044,9 @@
     <string name="flowscr_join_body">When the steps above can\'t take a dictation, your audio goes to %1$s (%2$s). Their terms apply.</string>
     <string name="flowscr_join_body_private">When the steps above can\'t take a dictation, your audio goes to %1$s (%2$s), your own server.</string>
     <string name="flowscr_join_body_gemini">When the steps above can\'t take a dictation, your audio goes to %1$s (%2$s) with your own Google key. Their terms apply.</string>
+    <string name="flowscr_join_body_first">When you dictate, your audio goes to %1$s (%2$s). Their terms apply.</string>
+    <string name="flowscr_join_body_first_private">When you dictate, your audio goes to %1$s (%2$s), your own server.</string>
+    <string name="flowscr_join_body_first_gemini">When you dictate, your audio goes to %1$s (%2$s) with your own Google key. Their terms apply.</string>
     <string name="flowscr_join_private_skip">Private sessions skip this step unless you turn that on from the step\'s menu.</string>
     <string name="flowscr_join_private_use">Private sessions can use this step. Turn that off from the step\'s menu.</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->

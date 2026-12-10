@@ -1039,6 +1039,9 @@
     <string name="flowscr_join_body">Yukarıdaki adımlar bir dikteyi işleyemediğinde sesiniz %1$s (%2$s) hizmetine gider. Onların koşulları geçerlidir.</string>
     <string name="flowscr_join_body_private">Yukarıdaki adımlar bir dikteyi işleyemediğinde sesiniz %1$s (%2$s) adresine, yani kendi sunucunuza gider.</string>
     <string name="flowscr_join_body_gemini">Yukarıdaki adımlar bir dikteyi işleyemediğinde sesiniz kendi Google anahtarınızla %1$s (%2$s) hizmetine gider. Onların koşulları geçerlidir.</string>
+    <string name="flowscr_join_body_first">Dikte ettiğinizde sesiniz %1$s (%2$s) hizmetine gider. Onların koşulları geçerlidir.</string>
+    <string name="flowscr_join_body_first_private">Dikte ettiğinizde sesiniz %1$s (%2$s) adresine, yani kendi sunucunuza gider.</string>
+    <string name="flowscr_join_body_first_gemini">Dikte ettiğinizde sesiniz kendi Google anahtarınızla %1$s (%2$s) hizmetine gider. Onların koşulları geçerlidir.</string>
     <string name="flowscr_join_private_skip">Özel oturumlar, adımın menüsünden açmadığınız sürece bu adımı atlar.</string>
     <string name="flowscr_join_private_use">Özel oturumlar bu adımı kullanabilir. Bunu adımın menüsünden kapatabilirsiniz.</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->

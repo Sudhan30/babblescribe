@@ -157,7 +157,7 @@ class ThemesRunUiTest {
 
     // Phone and my server only (E-008): an internet hosted paired server is neither probed nor sent notes ---------
 
-    private fun cloudOff() {val c=compose.activity;SpeechFlows.save(c,SpeechFlows.load(c).copy(cloudAllowed=false))}
+    private fun cloudOff() {val c=compose.activity;SpeechFlows.setCloudAllowed(c, false)}
 
     @Test fun `with Phone and my server only an internet hosted paired server is still the Themes route, not held to the own network`() {
         val c=compose.activity;c.appPrefs().edit().putBoolean("provider_profiles_migrated",true).commit()

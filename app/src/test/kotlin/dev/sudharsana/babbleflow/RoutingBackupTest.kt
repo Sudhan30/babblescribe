@@ -165,7 +165,7 @@ class RoutingBackupTest {
 
     @Test fun `restoring adds connections without keys, every step held, and changes nothing about how audio is routed`() {
         // The phone already routes to the phone only, and has chosen "Phone and my server only".
-        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)), OnEmpty.STOP, cloudAllowed = false))
+        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)), OnEmpty.STOP)); SpeechFlows.setCloudAllowed(app, false)
         PolishFlows.save(app, PolishFlow(1, false, emptyList()))
         val before = app.appPrefs().all.filterKeys { it in setOf("speech_flow_v2", "polish_flow", "use_local", "selected_speech_profile", "use_post_processing") }
         val result = RoutingBackup.apply(app, RoutingBackup.parse(encode()))

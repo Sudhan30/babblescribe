@@ -1039,6 +1039,9 @@
     <string name="flowscr_join_body">上のステップで音声入力を処理できないとき、音声は %1$s(%2$s)に送られます。先方の利用条件が適用されます。</string>
     <string name="flowscr_join_body_private">上のステップで音声入力を処理できないとき、音声は %1$s(%2$s)に送られます。これはご自身のサーバーです。</string>
     <string name="flowscr_join_body_gemini">上のステップで音声入力を処理できないとき、音声はご自身のGoogleキーを使って %1$s(%2$s)に送られます。先方の利用条件が適用されます。</string>
+    <string name="flowscr_join_body_first">音声入力するとき、音声は %1$s(%2$s)に送られます。先方の利用条件が適用されます。</string>
+    <string name="flowscr_join_body_first_private">音声入力するとき、音声は %1$s(%2$s)に送られます。これはご自身のサーバーです。</string>
+    <string name="flowscr_join_body_first_gemini">音声入力するとき、音声はご自身のGoogleキーを使って %1$s(%2$s)に送られます。先方の利用条件が適用されます。</string>
     <string name="flowscr_join_private_skip">プライベートセッションではこのステップをスキップします。ステップのメニューからオンにすると使われます。</string>
     <string name="flowscr_join_private_use">プライベートセッションでもこのステップを使えます。ステップのメニューからオフにできます。</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->
