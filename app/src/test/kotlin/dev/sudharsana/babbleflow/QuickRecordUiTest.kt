@@ -59,7 +59,7 @@ class QuickRecordUiTest {
             assertEquals(StudioPhase.RECORDING, studio.state.value.phase)
             assertTrue(studio.state.value.locked); assertTrue(studio.state.value.lockedByTap); assertEquals(0, stops)
         }
-        compose.onNodeWithText(compose.activity.getString(R.string.bar_mic_panel_locked_silence)).assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.bar_mic_panel_locked)).assertIsDisplayed()
         button().assertIsDisplayed()
         compose.runOnIdle { studio.cancel() }
     }
@@ -84,7 +84,7 @@ class QuickRecordUiTest {
         button().performTouchInput { down(center); advanceEventTime(100); up() }
         compose.onNodeWithTag("bar-discard").performClick()
         compose.onNodeWithText("Discard this recording?").assertIsDisplayed()
-        compose.onNodeWithText("The audio is deleted.").assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.l10n_st_discard_body)).assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, cancels); assertEquals(StudioPhase.RECORDING, studio.state.value.phase) }
         compose.onNodeWithText("Keep recording").performClick()
         compose.onNodeWithText("Discard this recording?").assertDoesNotExist()

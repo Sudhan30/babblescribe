@@ -52,11 +52,13 @@ class CaptureSurfacesTest {
     private fun home() = compose.setContent { BabbleFlowApp(c, repository = history, studioController = studio) }
 
     // 1 bar ------------------------------------------------------------------------------------------------------
-    @Test fun `a take locked by a tap says it stops after 15 seconds of silence`() {
+    @Test fun `a take locked by a tap shows the short locked cue and no stop rule`() {
         home()
         button().performTouchInput { down(center); advanceEventTime(100); up() }
         compose.waitUntilIdling { compose.onAllNodesWithTag("bar-panel-cue").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("bar-panel-cue").assertTextEquals(c.getString(R.string.bar_mic_panel_locked_silence))
+        compose.onNodeWithTag("bar-panel-cue").assertTextEquals(c.getString(R.string.bar_mic_panel_locked))
+        // The automatic stop rule lives in the README, not in the cue: the cue keeps the lock and the Stop hint only.
+        assertEquals("Recording locked · tap Stop to finish", c.getString(R.string.bar_mic_panel_locked))
         compose.runOnIdle { studio.cancel() }
     }
 

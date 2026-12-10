@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -335,6 +336,20 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
 }
 
 /**
+ * The visible name of the Stop action under the orb while a take records. The orb already names itself to a screen reader ("Stop and transcribe"), so the label
+ * is cleared of semantics and Stop is never read twice. When it is not shown the label keeps its room, drawn invisible (no semantics, no tag), so the orb and
+ * the controls under it sit where they do while recording and nothing jumps when the phase changes.
+ */
+@Composable private fun StopLabel(shown: Boolean) {
+    Box(if (shown) Modifier.clearAndSetSemantics {} else Modifier.alpha(0f).clearAndSetSemantics {}) {
+        Text(
+            stringResource(R.string.bar_mic_action_stop), if (shown) Modifier.testTag("stop-label") else Modifier,
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/**
  * One column in portrait. In landscape the title, status and messages sit on the left and the recorder control on the right, so the timer and the orb
  * stay in view above the bottom bar without scrolling. Only the containers differ: both sides draw the same content.
  */
@@ -406,19 +421,25 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             StudioPhase.IDLE -> {
                 // Without the microphone, "Allow microphone" above is the one primary action: the orb is dimmed, cannot be tapped and says why,
                 // and the line below points at the button instead of promising a start.
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 MicOrb(
                     if (microphone) MicOrbState.READY else MicOrbState.BLOCKED, stringResource(R.string.l10n_st_orb_start),
                     stringResource(if (microphone) R.string.l10n_st_orb_ready else R.string.studio_orb_needs_mic), Modifier.testTag("record-button"), size = 96.dp,
                     onClick = if (microphone) onStart else null, enabled = microphone,
                 )
+                StopLabel(shown = false)
+                }
                 Text(stringResource(if (microphone) R.string.l10n_st_tap_to_start else R.string.studio_mic_blocked_line), Modifier.testTag("record-hint"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextAction(onMeeting, Modifier.testTag("studio-meeting")) { Text(stringResource(R.string.bar_mic_action_meeting)) }
             }
             StudioPhase.RECORDING -> {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 MicOrb(
                     MicOrbState.LISTENING, stringResource(R.string.l10n_st_orb_stop), if (state.paused) stringResource(R.string.l10n_st_orb_paused) else stringResource(R.string.l10n_st_orb_recording), Modifier.testTag("stop-button"), size = 96.dp,
                     level = readLevel, onClick = onStop,
                 )
+                StopLabel(shown = true)
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s24), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                     TextAction(onPauseResume) { Text(if (state.paused) stringResource(R.string.l10n_st_resume_recording) else stringResource(R.string.l10n_st_pause_recording)) }
                     TextAction(onDiscard) { Text(stringResource(R.string.l10n_st_discard_recording)) }
@@ -430,10 +451,13 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                     state.chunks > 0 -> state.chunk.toFloat() / state.chunks
                     else -> 0f
                 }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 MicOrb(
                     MicOrbState.PROCESSING, stringResource(R.string.lo_rec_transcribing), stringResource(R.string.bar_mic_state_working), Modifier.testTag("working-orb"), size = 96.dp,
                     progress = if (fraction > 0f) { { fraction.coerceIn(0f, 1f) } } else null, enabled = false,
                 )
+                StopLabel(shown = false)
+                }
                 state.loadingLanguage?.let { language ->
                     Text(
                         stringResource(R.string.speech_loading_language_model, TranscriptionLanguages.displayName(language)),

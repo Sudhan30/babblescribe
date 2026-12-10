@@ -730,7 +730,6 @@
     <string name="bar_mic_state_locked">Registrazione bloccata</string>
     <string name="bar_mic_state_paused">In pausa</string>
     <string name="bar_mic_panel_locked">Registrazione bloccata · tocca Interrompi per finire</string>
-    <string name="bar_mic_panel_locked_silence">Registrazione bloccata · si ferma dopo 15 s di silenzio, o 30 min senza tocchi · tocca Interrompi per finire</string>
     <string name="bar_mic_panel_paused">In pausa · la registrazione è conservata</string>
     <string name="bar_mic_panel_hold">Scorri su per bloccare · a sinistra per annullare · rilascia per trascrivere</string>
     <string name="bar_mic_state_working">Elaborazione</string>
@@ -744,7 +743,6 @@
     <string name="bar_mic_action_stop">Interrompi</string>
     <string name="bar_mic_action_discard">Scarta</string>
     <string name="bar_mic_discard_title">Scartare questa registrazione?</string>
-    <string name="bar_mic_discard_body">L\'audio viene eliminato.</string>
     <string name="bar_mic_discard_confirm">Scarta</string>
     <string name="bar_mic_discard_keep">Continua a registrare</string>
     <string name="delete_note_body">Questo rimuove le sue parole e il suo audio da questo telefono, a meno che un’altra nota li usi ancora. Non rimuove le copie già condivise o esportate.</string>

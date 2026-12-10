@@ -730,7 +730,6 @@
     <string name="bar_mic_state_locked">録音をロック中</string>
     <string name="bar_mic_state_paused">一時停止中</string>
     <string name="bar_mic_panel_locked">録音をロック中 · 停止をタップして終了</string>
-    <string name="bar_mic_panel_locked_silence">録音をロック中 · 15秒無音、または30分操作なしで停止します · 停止をタップして終了</string>
     <string name="bar_mic_panel_paused">一時停止中 · 録音は保存されています</string>
     <string name="bar_mic_panel_hold">上にスライドしてロック · 左にスライドして取り消し · 離すと文字起こし</string>
     <string name="bar_mic_state_working">処理中</string>
@@ -744,7 +743,6 @@
     <string name="bar_mic_action_stop">停止</string>
     <string name="bar_mic_action_discard">破棄</string>
     <string name="bar_mic_discard_title">この録音を破棄しますか？</string>
-    <string name="bar_mic_discard_body">音声は削除されます。</string>
     <string name="bar_mic_discard_confirm">破棄</string>
     <string name="bar_mic_discard_keep">録音を続ける</string>
     <string name="delete_note_body">このスマートフォンから、ノートの文字と音声を削除します。別のノートがまだ使っている音声は残ります。すでに共有またはエクスポートしたコピーは削除されません。</string>

@@ -730,7 +730,6 @@
     <string name="bar_mic_state_locked">Kayıt kilitli</string>
     <string name="bar_mic_state_paused">Duraklatıldı</string>
     <string name="bar_mic_panel_locked">Kayıt kilitli · bitirmek için Durdur\'a dokun</string>
-    <string name="bar_mic_panel_locked_silence">Kayıt kilitli · 15 sn sessizlikten veya 30 dk dokunulmamasından sonra durur · bitirmek için Durdur\'a dokun</string>
     <string name="bar_mic_panel_paused">Duraklatıldı · kaydınız saklanıyor</string>
     <string name="bar_mic_panel_hold">Kilitlemek için yukarı, iptal için sola kaydırın · yazıya dökmek için bırakın</string>
     <string name="bar_mic_state_working">İşleniyor</string>
@@ -744,7 +743,6 @@
     <string name="bar_mic_action_stop">Durdur</string>
     <string name="bar_mic_action_discard">At</string>
     <string name="bar_mic_discard_title">Bu kayıt atılsın mı?</string>
-    <string name="bar_mic_discard_body">Ses silinir.</string>
     <string name="bar_mic_discard_confirm">At</string>
     <string name="bar_mic_discard_keep">Kayda devam et</string>
     <string name="delete_note_body">Bu, notun sözcüklerini ve sesini bu telefondan kaldırır; başka bir not hâlâ kullanıyorsa ses kalır. Zaten paylaştığınız veya dışa aktardığınız kopyalar kaldırılmaz.</string>
