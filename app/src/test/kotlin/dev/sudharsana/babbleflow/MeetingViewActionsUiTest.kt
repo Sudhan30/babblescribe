@@ -55,20 +55,20 @@ class MeetingViewActionsUiTest {
     private fun open(id: String) {
         val app = compose.activity
         compose.setContent { BabbleFlowTheme(false) { MeetingViewScreen(app, id) { sent += it } } }
-        compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-delete").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-title").fetchSemanticsNodes().isNotEmpty() }
     }
     private fun clip() = (compose.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip!!.getItemAt(0).text.toString()
     private val expected = "Priya · 00:00:00\nHello all.\n\nSpeaker B · 00:00:06\nHi Priya."
 
     @Test fun `Copy puts the whole meeting with speaker names on the clipboard`() {
         open(seed(MeetingStatus.READY, withPass = true))
-        compose.onNodeWithTag("meeting-view-copy").performScrollTo().performClick()
+        compose.onNodeWithTag("meeting-view-copy").performClick()
         assertEquals(expected, clip())
     }
 
     @Test fun `Share offers the same text through the share sheet and nothing else`() {
         open(seed(MeetingStatus.READY, withPass = true))
-        compose.onNodeWithTag("meeting-view-share").performScrollTo().performClick()
+        compose.onNodeWithTag("meeting-view-share").performClick()
         val chooser = shadowOf(compose.activity).nextStartedActivity
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         val send = chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
@@ -79,13 +79,13 @@ class MeetingViewActionsUiTest {
     @Test fun `Open as note navigates to the note route that stays a note`() {
         val id = seed(MeetingStatus.READY, withPass = true)
         open(id)
-        compose.onNodeWithTag("meeting-view-open-note").performScrollTo().performClick()
+        compose.onNodeWithTag("meeting-view-open-note").performClick()
         assertEquals(listOf(Routes.meetingNote(id)), sent)
     }
 
     @Test fun `a meeting without speaker labels copies its plain transcript`() {
         open(seed(MeetingStatus.READY, withPass = false))
-        compose.onNodeWithTag("meeting-view-copy").performScrollTo().performClick()
+        compose.onNodeWithTag("meeting-view-copy").performClick()
         assertEquals("Plain meeting words", clip())
         compose.onNodeWithTag("meeting-view-open-note").assertExists()
     }
@@ -150,14 +150,14 @@ class MeetingViewActionsUiTest {
         compose.awaitTag("swipe-take:$id")
         compose.onNodeWithTag("transcript-$id").performClick()
         try {
-            compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-delete").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-title").fetchSemanticsNodes().isNotEmpty() }
         } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
             // Say which step did not happen: the joined row was there and was tapped, and the Meeting view did not open.
             throw AssertionError("tapped the joined meeting row, the Meeting view did not open; the row is still in Notes: ${compose.onAllNodesWithTag("transcript-$id").fetchSemanticsNodes().isNotEmpty()}", timeout)
         }
         compose.waitForIdle()
         // Still there after the navigation settles: it did not bounce to Home.
-        compose.onNodeWithTag("meeting-view-delete").assertExists()
+        compose.onNodeWithTag("meeting-view-title").assertExists()
         assertEquals(0, compose.onAllNodesWithTag("transcript-$id").fetchSemanticsNodes().size)
     }
 }
