@@ -1877,8 +1877,7 @@
     <string name="l10n_su_g_mic_allowed">Доступ к микрофону разрешён.</string>
     <string name="l10n_su_g_skip_practice">Пропустить практику</string>
     <string name="l10n_su_g_pr_head">Попробуйте первую диктовку</string>
-    <string name="l10n_su_g_pr_body">Прочитайте предложение вслух. Слова появятся ниже. Эта практика не сохраняется, и ничего не покидает телефон.</string>
-    <string name="l10n_su_g_quote">«%1$s»</string>
+    <string name="l10n_su_g_pr_body">Произнесите короткое предложение. Слова появятся ниже. Эта практика не сохраняется, и ничего не покидает телефон.</string>
     <string name="l10n_su_g_pr_not_phone">Практика работает только на телефоне. Ваша речь обрабатывается через другое подключение, поэтому пропустите этот шаг.</string>
     <string name="l10n_su_g_pr_busy">В BabbleScribe открыта другая запись. Сначала завершите её или пропустите практику.</string>
     <string name="l10n_su_g_start_rec">Начать запись</string>

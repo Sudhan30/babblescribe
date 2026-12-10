@@ -1877,8 +1877,7 @@
     <string name="l10n_su_g_mic_allowed">Micrófono permitido.</string>
     <string name="l10n_su_g_skip_practice">Omitir la práctica</string>
     <string name="l10n_su_g_pr_head">Prueba tu primer dictado</string>
-    <string name="l10n_su_g_pr_body">Lee la frase en voz alta. Las palabras aparecen debajo. Esta práctica no se guarda y nada sale de este teléfono.</string>
-    <string name="l10n_su_g_quote">“%1$s”</string>
+    <string name="l10n_su_g_pr_body">Di una frase corta. Las palabras aparecen debajo. Esta práctica no se guarda y nada sale de este teléfono.</string>
     <string name="l10n_su_g_pr_not_phone">La práctica solo funciona en la ruta del teléfono. Tu flujo de voz usa otra conexión, así que omite este paso.</string>
     <string name="l10n_su_g_pr_busy">Hay otra grabación abierta en BabbleScribe. Termínala primero u omite la práctica.</string>
     <string name="l10n_su_g_start_rec">Empezar a grabar</string>

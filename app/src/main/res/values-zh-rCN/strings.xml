@@ -1877,8 +1877,7 @@
     <string name="l10n_su_g_mic_allowed">已允许使用麦克风。</string>
     <string name="l10n_su_g_skip_practice">跳过练习</string>
     <string name="l10n_su_g_pr_head">试试你的第一次听写</string>
-    <string name="l10n_su_g_pr_body">请大声朗读这句话，文字会显示在下方。此练习不会保存，也不会有任何内容离开本机。</string>
-    <string name="l10n_su_g_quote">“%1$s”</string>
+    <string name="l10n_su_g_pr_body">请说一句简短的话，文字会显示在下方。此练习不会保存，也不会有任何内容离开本机。</string>
     <string name="l10n_su_g_pr_not_phone">练习只能在本机处理路径上进行。你的语音流程使用其他连接，请跳过此步骤。</string>
     <string name="l10n_su_g_pr_busy">BabbleScribe 中还有另一段录音未结束。请先结束它，或跳过练习。</string>
     <string name="l10n_su_g_start_rec">开始录音</string>
