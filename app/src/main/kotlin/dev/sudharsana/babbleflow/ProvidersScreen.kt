@@ -244,7 +244,7 @@ import kotlinx.coroutines.launch
      * storage (not one typed or pasted in this editor) is never used for any origin but its connection's own.
      */
     fun requestKey(): String? = keyForRequest(existing, storedKey, key, url)
-    fun requestKeyOrThrow(): String = requestKey() ?: throw IllegalArgumentException(c.getString(R.string.connection_key_cleared_note))
+    fun requestKeyOrThrow(): String = requestKey() ?: throw ConnectionProblem(ConnectionNote.KEY_CLEARED, "The saved key was cleared because the address changed")
     val panelAvailable = remember { BrowserPanel.available(c) }
     // The guided buttons are for a provider with a key page, while there is no stored key or the field is being edited.
     val guided = keyPreset != null && keyPreset.keyPage.isNotBlank() && (storedKey.isEmpty() || key != storedKey)
@@ -254,8 +254,8 @@ import kotlinx.coroutines.launch
     fun showResult(result: KeyCheckResult) {
         when (result) {
             KeyCheckResult.Works -> { messageKind = StatusKind.Success; message = c.getString(R.string.key_check_works) }
-            is KeyCheckResult.Rejected -> { SetupTrouble.record(c, SetupTrouble.KEY_CHECK_REJECTED); messageKind = StatusKind.Problem; message = keyCheckLine(c, R.string.key_check_rejected, result.message) }
-            is KeyCheckResult.CouldNotCheck -> { messageKind = StatusKind.Neutral; message = keyCheckLine(c, R.string.key_check_could_not, result.message) }
+            is KeyCheckResult.Rejected -> { SetupTrouble.record(c, SetupTrouble.KEY_CHECK_REJECTED); messageKind = StatusKind.Problem; message = c.connectionNote(result.note, name) }
+            is KeyCheckResult.CouldNotCheck -> { messageKind = StatusKind.Neutral; message = c.connectionNote(result.note, name) }
             KeyCheckResult.NotCheckedPhoneOnly -> { messageKind = StatusKind.Neutral; message = c.getString(R.string.key_check_phone_only) }
         }
     }
@@ -284,7 +284,7 @@ import kotlinx.coroutines.launch
                 message = c.getString(R.string.prv_connecting)
                 GuidedKeyChecks.run(connection, asked)
             }.onSuccess { result -> if (key.trim() == asked) showResult(result) }
-                .onFailure { if (key.trim() == asked) { messageKind = StatusKind.Problem; message = it.message ?: c.getString(R.string.prv_could_not_connect) } }
+                .onFailure { if (key.trim() == asked) { messageKind = StatusKind.Problem; message = it.connectionProblem(c, name) } }
             loading = false
         }
     }
@@ -424,13 +424,13 @@ import kotlinx.coroutines.launch
                 val task = if (connection.supports(Task.SPEECH)) Task.SPEECH else Task.POLISH
                 val found = discoverModelListFor(connection, task, sendKey)
                 when {
-                    !found.recognized -> { messageKind = StatusKind.Neutral; message = MODEL_LIST_UNUSUAL }
-                    found.models.isEmpty() -> { messageKind = StatusKind.Neutral; message = MODEL_LIST_EMPTY }
+                    !found.recognized -> { messageKind = StatusKind.Neutral; message = c.connectionNote(ConnectionNote.MODEL_LIST_UNUSUAL) }
+                    found.models.isEmpty() -> { messageKind = StatusKind.Neutral; message = c.connectionNote(ConnectionNote.MODEL_LIST_EMPTY) }
                     else -> { messageKind = StatusKind.Success; message = c.resources.getQuantityString(R.plurals.prv_connected_models, found.models.size, found.models.size) }
                 }
             }.onFailure {
                 messageKind = StatusKind.Problem
-                message = it.message ?: c.getString(R.string.prv_could_not_connect)
+                message = it.connectionProblem(c, name)
             }
             loading = false
         }
@@ -459,7 +459,7 @@ import kotlinx.coroutines.launch
             save(connection, held)
         }.onFailure {
             messageKind = StatusKind.Problem
-            message = it.message ?: c.getString(R.string.prv_check_connection)
+            message = it.connectionProblem(c, name, R.string.prv_check_connection)
         }
     }
     fun saveConnection() = localNetworkGate(url) { runSave() }
@@ -572,10 +572,6 @@ internal tailrec fun Context.hostActivity(): Activity? = when (this) {
     is ContextWrapper -> baseContext.hostActivity()
     else -> null
 }
-
-/** A key check result line: our words, then the provider's own words when it gave any. */
-internal fun keyCheckLine(c: Context, headline: Int, providerMessage: String): String =
-    c.getString(headline).let { if (providerMessage.isBlank()) it else "$it ($providerMessage)" }
 
 /** The "Will it work?" line of the custom connection editor. [address] is what the user typed so far. */
 internal fun willItWorkHelp(c: Context, address: String): String {

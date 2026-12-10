@@ -47,12 +47,10 @@ internal suspend fun discoverModelListFor(connection: Connection, task: Task, ke
 }
 
 /** HTTP answers that mean "this address has no model list". */
-private val NO_LIST_CODES = setOf(404, 405, 501)
+internal val NO_LIST_CODES = setOf(404, 405, 501)
 
 /** Said when a service has no model list we can read. The Model ID field takes the name instead. */
 internal const val MODEL_LIST_HINT = "This service does not list its models. Type the model name from its website."
-internal const val MODEL_LIST_UNUSUAL = "Connected, but this service does not list models in the usual format"
-internal const val MODEL_LIST_EMPTY = "Connected, but this service lists no models. Type the model name from its website."
 
 /**
  * The state of one step's model form: the model, the speech language, the lookup of the connection's model list and the problem line.
@@ -84,7 +82,11 @@ internal class ModelStepState(
                 }
                 // A failed lookup (key rejected, no network, a server error) says why and nothing more. The "this service does not list its models" hint
                 // is only true when the address answers that it has no such list (404, 405, 501) or the answer was readable but empty.
-                .onFailure { error = it.message ?: c.getString(R.string.l10n_dr_ss_load_failed); if ((it as? ModelListHttpException)?.code in NO_LIST_CODES) noList = true }
+                // The words come from the resource files by the kind of failure, never from the answer or the exception. A "no list here" answer shows the hint alone.
+                .onFailure {
+                    noList = (it as? ModelListHttpException)?.code in NO_LIST_CODES
+                    error = if (noList) "" else it.connectionProblem(c, connection.name, R.string.l10n_dr_ss_load_failed)
+                }
             loading = false
         }
     }

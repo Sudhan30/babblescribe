@@ -68,15 +68,26 @@ data class Connection(
     }
 
     fun validate(key: String) {
-        require(name.isNotBlank() && name.length <= 80) { "Enter a connection name" }
+        if (name.isBlank() || name.length > 80) throw ConnectionProblem(ConnectionNote.NAME_NEEDED, "Enter a connection name")
         // A placeholder model: the address must be valid whatever model a step picks later.
-        if (supports(Task.SPEECH)) asProfile(Task.SPEECH, PLACEHOLDER_MODEL).endpoint()
-        if (kind.text) asProfile(Task.POLISH, PLACEHOLDER_MODEL).endpoint()
-        if (kind == ConnectionKind.ELEVENLABS) require(key.isNotBlank()) { "Enter an ElevenLabs API key" }
-        if (kind == ConnectionKind.SARVAM) require(key.isNotBlank()) { "Enter a Sarvam API key" }
-        if (kind == ConnectionKind.DEEPGRAM) require(key.isNotBlank()) { "Enter a Deepgram API key" }
-        require(key.isNotBlank() || allowNoKey) { NO_KEY_MESSAGE }
-        require(key.all { it in '!'..'~' }) { "Invalid API key characters" }
+        try {
+            if (supports(Task.SPEECH)) asProfile(Task.SPEECH, PLACEHOLDER_MODEL).endpoint()
+            if (kind.text) asProfile(Task.POLISH, PLACEHOLDER_MODEL).endpoint()
+        } catch (e: ConnectionProblem) {
+            throw e
+        } catch (e: IllegalArgumentException) {
+            // Any other address rule an engine states in its own English. The screen gets the note, picked from the shape of the address, never from that text.
+            throw ConnectionProblem(addressNote(baseUrl), e.message.orEmpty(), cause = e)
+        }
+        val fixedKeyMessage = when (kind) {
+            ConnectionKind.ELEVENLABS -> "Enter an ElevenLabs API key"
+            ConnectionKind.SARVAM -> "Enter a Sarvam API key"
+            ConnectionKind.DEEPGRAM -> "Enter a Deepgram API key"
+            else -> null
+        }
+        if (fixedKeyMessage != null && key.isBlank()) throw ConnectionProblem(ConnectionNote.KEY_NEEDED_FOR, fixedKeyMessage, name = name.trim())
+        if (key.isBlank() && !allowNoKey) throw ConnectionProblem(ConnectionNote.KEY_NEEDED, NO_KEY_MESSAGE)
+        if (!key.all { it in '!'..'~' }) throw ConnectionProblem(ConnectionNote.KEY_CHARACTERS, "Invalid API key characters")
     }
 
     fun json() = JSONObject().put("id", id).put("name", name).put("kind", kind.wire).put("base_url", baseUrl)
@@ -84,6 +95,11 @@ data class Connection(
 
     companion object {
         private const val PLACEHOLDER_MODEL = "model"
+
+        /** Which address note fits [baseUrl]: a user name, password, query or fragment is the one fixable detail; anything else is an address that cannot be used. */
+        internal fun addressNote(baseUrl: String): ConnectionNote = baseUrl.trim().toHttpUrlOrNull()
+            ?.takeIf { it.username.isNotEmpty() || it.password.isNotEmpty() || it.query != null || it.fragment != null }
+            ?.let { ConnectionNote.ADDRESS_EXTRAS } ?: ConnectionNote.ADDRESS_INVALID
 
         fun fromJson(j: JSONObject) = Connection(
             j.getString("id"), j.getString("name"), ConnectionKind.parse(j.getString("kind")) ?: throw IllegalArgumentException("Unknown connection kind"),
@@ -290,8 +306,8 @@ object Connections {
     fun requireName(c: Context, connection: Connection) {
         val all = all(c)
         if (all.any { it.id == connection.id && it.name == connection.name }) return
-        require(all.none { it.id != connection.id && sameName(it.name, connection.name) }) {
-            "You already have a connection named ${connection.name.trim()}. Choose a different name."
+        if (all.any { it.id != connection.id && sameName(it.name, connection.name) }) {
+            throw ConnectionProblem(ConnectionNote.NAME_TAKEN, "You already have a connection named ${connection.name.trim()}. Choose a different name.", name = connection.name.trim())
         }
     }
 
@@ -327,7 +343,7 @@ object Connections {
         // The legacy single selection copied this connection's address and key: forget them with the steps, so nothing keeps pointing at the old address.
         if (removed && mirroredHere) edit.remove("selected_speech_profile").putBoolean("use_local", true).putBoolean("server_enabled", false).remove("server_url")
         edit.putString(KEY, Connection.encode(list.filterNot { it.id == connection.id } + connection))
-        check(edit.commit()) { "Could not save the connection. Nothing was changed." }
+        if (!edit.commit()) throw ConnectionProblem(ConnectionNote.NOT_SAVED, "Could not save the connection. Nothing was changed.")
         SecureKeyStorage.saveProfileApiKey(c, connection.id, key)
         // Best effort: the legacy mirror follows the flow's first usable step. A failure here cannot undo or skip a hold.
         if (removed && mirroredHere) runCatching { SecureKeyStorage.saveServerApiKey(c, "") }
@@ -337,9 +353,9 @@ object Connections {
 
     /** Throws when [newName] is blank, too long or taken, without changing anything. */
     fun rename(c: Context, id: String, newName: String): Connection {
-        val existing = get(c, id) ?: error("This connection no longer exists")
+        val existing = get(c, id) ?: throw ConnectionProblem(ConnectionNote.GONE, "This connection no longer exists")
         val renamed = existing.copy(name = newName.trim())
-        require(renamed.name.isNotBlank() && renamed.name.length <= 80) { "Enter a name of up to 80 characters" }
+        if (renamed.name.isBlank() || renamed.name.length > 80) throw ConnectionProblem(ConnectionNote.NAME_NEEDED, "Enter a name of up to 80 characters")
         requireName(c, renamed)
         write(c, all(c).map { if (it.id == id) renamed else it })
         return renamed

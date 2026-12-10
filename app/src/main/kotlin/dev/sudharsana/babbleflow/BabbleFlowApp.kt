@@ -195,7 +195,8 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
             topBar={
                 if(screen==Routes.HOME) AppTopBar(stringResource(R.string.app_name),
                     leading={Icon(painterResource(R.drawable.ic_brand_mark),null,Modifier.size(28.dp),tint=MaterialTheme.colorScheme.primary)})
-                else if(screen !in Routes.tabs && screen!=Routes.NOTE && screen!=Routes.MEETING_NOTE) AppTopBar(Routes.title(activity,screen),onBack={nav.popBackStack()},
+                // The note page and the Meeting view draw their own top bar: each holds a More menu.
+                else if(screen !in Routes.tabs && screen!=Routes.NOTE && screen!=Routes.MEETING_NOTE && screen!=Routes.MEETING_VIEW) AppTopBar(Routes.title(activity,screen),onBack={nav.popBackStack()},
                     backDescription=activity.getString(R.string.routes_back_to,Routes.backLabel(activity,nav.previousBackStackEntry?.destination?.route)))
             },
             bottomBar={ if(screen in Routes.withBottomBar && !(firstRunShown && screen==Routes.HOME))BottomBar(screen,studioState,::navigate,
@@ -243,7 +244,9 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                     }
                     composable(Routes.MEETING) {MeetingScreen(activity,studio,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
                     composable(Routes.MEETING_VIEW,arguments=listOf(navArgument(Routes.NOTE_ARG) {type=NavType.StringType})) {entry->
-                        MeetingViewScreen(activity,entry.arguments?.getString(Routes.NOTE_ARG).orEmpty(),navigate=::navigate)
+                        // The screen draws its own top bar, so it gets the back action and its description the shell's bar would have had.
+                        val backTo=remember(entry.id) {activity.getString(R.string.routes_back_to,Routes.backLabel(activity,nav.previousBackStackEntry?.destination?.route))}
+                        MeetingViewScreen(activity,entry.arguments?.getString(Routes.NOTE_ARG).orEmpty(),onBack={nav.popBackStack()},backDescription=backTo,navigate=::navigate)
                     }
                     composable(Routes.STUDIO) {StudioScreen(activity,prefs,history,studio,micGranted(activity),{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
                     composable(Routes.PERSONAL_VOICE) {PersonalVoiceScreen(activity)}

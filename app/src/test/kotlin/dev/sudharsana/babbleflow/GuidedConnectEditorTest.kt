@@ -473,12 +473,12 @@ class GuidedConnectEditorTest {
     }
 
     @Test fun `a Deepgram key the check rejects is reported as rejected`() {
-        answer = KeyCheckResult.Rejected("")
+        answer = KeyCheckResult.Rejected(ConnectionNote.KEY_NOT_ACCEPTED)
         show(deepgram)
         compose.onNodeWithText("API key").performTextInput(deepgramKey)
         compose.onNodeWithText("Test connection").performScrollTo().performClick()
         compose.waitUntilIdling { asked.isNotEmpty() }
-        compose.onNodeWithText(app.getString(R.string.key_check_rejected)).assertExists()
+        compose.onNodeWithText(app.getString(R.string.cm_key_not_accepted, "Deepgram")).assertExists()
     }
 
     @Test fun `a restore with an address of another origin starts with no key and sends nothing`() {
