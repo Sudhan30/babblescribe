@@ -30,6 +30,7 @@ import javax.crypto.KeyGenerator
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PolishedInScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val freshPageRead = FreshNotePageReadMemory()
     private val app get() = compose.activity
     private val oldCall = RewriteRun.polishedCall
     private val source = "Treffen morgen um 11 Uhr. Bitte bringt die Zahlen mit, aber nicht am Freitag um 3 Uhr."

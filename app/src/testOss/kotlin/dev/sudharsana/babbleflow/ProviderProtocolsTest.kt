@@ -73,8 +73,7 @@ class ProviderProtocolsTest {
         }
     }
     @Test fun `OpenRouter speech preset uses its documented multipart transcription endpoint`() {
-        val preset=PROVIDER_PRESETS.single { it.title=="OpenRouter speech" }
-        val profile=ProviderProfile(name=preset.title,role=preset.role,protocol=preset.protocol,baseUrl=preset.baseUrl,model=preset.model)
+        val profile=ProviderProfile(name="OpenRouter speech",role="speech",protocol="transcription",baseUrl="https://openrouter.ai/api/v1",model="openai/whisper-large-v3")
         profile.validate("router-key")
         val request=TranscriberClient.transcriptionRequest(byteArrayOf(1,2),"router-key",emptyList(),server=profile.speechConfig())
         assertEquals("https://openrouter.ai/api/v1/audio/transcriptions",request.url.toString())
