@@ -417,6 +417,8 @@ class FetchGuardsTest(unittest.TestCase):
         with mock.patch.object(check, "TOTAL_SECONDS", 1):
             with self.assertRaises(check.FetchError):
                 check.fetch_json(self.URL, (stalled,))
+            # The abandoned fetch is still running. A daemon thread does not hold the process open at exit, so a run by hand ends at once.
+            self.assertTrue(all(t.daemon for t in threading.enumerate() if t is not threading.main_thread()))
             self.assertEqual({"data": []}, fetch_with(self.URL, {self.URL: (200, {}, self.BODY)})[1])
 
     def test_an_error_of_the_http_library_gives_only_a_fixed_phrase(self):
