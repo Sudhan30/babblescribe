@@ -139,10 +139,10 @@ class LabelsAndWordingTest {
 
     // W-026
 
-    @Test fun `the README says both limits of a take locked by a tap and no locale cue repeats them or claims there is no limit`() {
+    @Test fun `the README says both limits of a take locked by a tap, every locale cue names the silence limit and none claims there is no limit`() {
         val minutes = (SilenceStop.IDLE_CAP_MS / 60_000).toString()
         val seconds = (SilenceStop.LIMIT_MS / 1000).toString()
-        // The rule left the cue (it is long for a one line hint). It is written once, where the tap and the lock are explained.
+        // The 30 minute part lives in the README. The cue is a one line hint: it names the silence stop only.
         val readme = File("../README.md").readText()
         assertTrue("README names $seconds seconds of silence", readme.contains("$seconds seconds of silence"))
         assertTrue("README names $minutes minutes without a touch", readme.contains("$minutes minutes"))
@@ -150,9 +150,11 @@ class LabelsAndWordingTest {
         assertTrue("README ties the rule to the bottom bar button", readme.contains("quick tap on the bottom bar's record button stops by itself after $seconds seconds of silence"))
         listOf("values") .plus(locales.map { "values-$it" }).forEach { dir ->
             val strings = readStrings(dir)
-            assertFalse("$dir has no second locked cue", strings.containsKey("bar_mic_panel_locked_silence"))
+            val silence = strings.getValue("bar_mic_panel_locked_silence")
+            assertTrue("$dir silence cue names $seconds s: $silence", Regex("(^|\\D)$seconds(\\D|$)").containsMatchIn(silence))
+            assertFalse("$dir silence cue stays short and drops the $minutes minute part: $silence", silence.contains(minutes))
             val cue = strings.getValue("bar_mic_panel_locked")
-            assertFalse("$dir cue stays short: $cue", cue.any { it.isDigit() })
+            assertFalse("$dir plain locked cue has no number: $cue", cue.any { it.isDigit() })
         }
         assertFalse(readStrings("values").getValue("l10n_st_tap_to_start").contains("no time limit", ignoreCase = true))
         assertNotEquals(readStrings("values").getValue("l10n_st_tap_to_start"), "Tap to start. There is no time limit.")

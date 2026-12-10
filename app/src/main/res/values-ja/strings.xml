@@ -730,6 +730,7 @@
     <string name="bar_mic_state_locked">録音をロック中</string>
     <string name="bar_mic_state_paused">一時停止中</string>
     <string name="bar_mic_panel_locked">録音をロック中 · 停止をタップして終了</string>
+    <string name="bar_mic_panel_locked_silence">ロック中 · 15秒無音で停止します · 停止をタップして終了</string>
     <string name="bar_mic_panel_paused">一時停止中 · 録音は保存されています</string>
     <string name="bar_mic_panel_hold">上にスライドしてロック · 左にスライドして取り消し · 離すと文字起こし</string>
     <string name="bar_mic_state_working">処理中</string>

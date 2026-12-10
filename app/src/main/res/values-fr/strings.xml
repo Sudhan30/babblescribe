@@ -733,6 +733,7 @@
     <string name="bar_mic_state_locked">Enregistrement verrouillé</string>
     <string name="bar_mic_state_paused">En pause</string>
     <string name="bar_mic_panel_locked">Enregistrement verrouillé · touchez Arrêter pour terminer</string>
+    <string name="bar_mic_panel_locked_silence">Verrouillé · s\'arrête après 15 s de silence · touchez Arrêter pour terminer</string>
     <string name="bar_mic_panel_paused">En pause · votre enregistrement est conservé</string>
     <string name="bar_mic_panel_hold">Glissez vers le haut pour verrouiller · vers la gauche pour annuler · relâchez pour transcrire</string>
     <string name="bar_mic_state_working">Traitement en cours</string>

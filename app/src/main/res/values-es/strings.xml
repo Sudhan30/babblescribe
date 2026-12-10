@@ -730,6 +730,7 @@
     <string name="bar_mic_state_locked">Grabación bloqueada</string>
     <string name="bar_mic_state_paused">En pausa</string>
     <string name="bar_mic_panel_locked">Grabación bloqueada · toca Detener para terminar</string>
+    <string name="bar_mic_panel_locked_silence">Bloqueada · se detiene tras 15 s de silencio · toca Detener para terminar</string>
     <string name="bar_mic_panel_paused">En pausa · tu grabación se conserva</string>
     <string name="bar_mic_panel_hold">Desliza hacia arriba para bloquear · hacia la izquierda para cancelar · suelta para transcribir</string>
     <string name="bar_mic_state_working">Procesando</string>

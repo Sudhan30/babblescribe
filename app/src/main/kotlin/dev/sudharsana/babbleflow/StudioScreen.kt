@@ -336,11 +336,12 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
 
 /**
  * The visible name of the Stop action under the orb while a take records. The orb already names itself to a screen reader ("Stop and transcribe"), so the label
- * is cleared of semantics and Stop is never read twice. When it is not shown the label keeps its room, drawn invisible (no semantics, no tag), so the orb and
- * the controls under it sit where they do while recording and nothing jumps when the phase changes.
+ * is cleared of semantics and Stop is never read twice. When it is not shown the label keeps its room, drawn invisible and carrying only the tag
+ * "stop-label-room" (a test finds the room by it and checks that it draws nothing), so the orb and the controls under it sit where they do while recording
+ * and nothing jumps when the phase changes.
  */
 @Composable private fun StopLabel(shown: Boolean) {
-    Box(if (shown) Modifier.clearAndSetSemantics {} else Modifier.alpha(0f).clearAndSetSemantics {}) {
+    Box(if (shown) Modifier.clearAndSetSemantics {} else Modifier.testTag("stop-label-room").alpha(0f).clearAndSetSemantics {}) {
         Text(
             stringResource(R.string.bar_mic_action_stop), if (shown) Modifier.testTag("stop-label") else Modifier,
             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface,

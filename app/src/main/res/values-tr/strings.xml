@@ -730,6 +730,7 @@
     <string name="bar_mic_state_locked">Kayıt kilitli</string>
     <string name="bar_mic_state_paused">Duraklatıldı</string>
     <string name="bar_mic_panel_locked">Kayıt kilitli · bitirmek için Durdur\'a dokun</string>
+    <string name="bar_mic_panel_locked_silence">Kilitli · 15 sn sessizlikten sonra durur · bitirmek için Durdur\'a dokun</string>
     <string name="bar_mic_panel_paused">Duraklatıldı · kaydınız saklanıyor</string>
     <string name="bar_mic_panel_hold">Kilitlemek için yukarı, iptal için sola kaydırın · yazıya dökmek için bırakın</string>
     <string name="bar_mic_state_working">İşleniyor</string>

@@ -104,7 +104,7 @@ import kotlin.math.sin
                         }
                         // The text cue stays in compact height; only the waveform goes.
                         Text(
-                            stringResource(if(state.paused)R.string.bar_mic_panel_paused else if(state.locked)R.string.bar_mic_panel_locked else R.string.bar_mic_panel_hold),
+                            stringResource(if(state.paused)R.string.bar_mic_panel_paused else if(state.locked && state.lockedByTap)R.string.bar_mic_panel_locked_silence else if(state.locked)R.string.bar_mic_panel_locked else R.string.bar_mic_panel_hold),
                             style=MaterialTheme.typography.bodySmall,
                             color=MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines=if(compactHeight)1 else Int.MAX_VALUE,

@@ -730,6 +730,7 @@
     <string name="bar_mic_state_locked">Запись зафиксирована</string>
     <string name="bar_mic_state_paused">Пауза</string>
     <string name="bar_mic_panel_locked">Запись зафиксирована · нажмите «Остановить», чтобы завершить</string>
+    <string name="bar_mic_panel_locked_silence">Зафиксировано · остановится после 15 с тишины · нажмите «Остановить», чтобы завершить</string>
     <string name="bar_mic_panel_paused">Пауза · запись сохранена</string>
     <string name="bar_mic_panel_hold">Проведите вверх, чтобы зафиксировать · влево, чтобы отменить · отпустите, чтобы расшифровать</string>
     <string name="bar_mic_state_working">Обработка</string>
@@ -2025,8 +2026,8 @@
     <string name="l10n_st_bd_length">Длительность записи</string>
     <string name="l10n_st_bd_total_time">Общее время</string>
     <string name="l10n_st_bd_total_cost">Общая стоимость</string>
-    <string name="l10n_st_bd_stop_text">От «Стоп» до текста</string>
-    <string name="l10n_st_bd_stop_polished">От «Стоп» до улучшенного текста</string>
+    <string name="l10n_st_bd_stop_text">От «Остановить» до текста</string>
+    <string name="l10n_st_bd_stop_polished">От «Остановить» до улучшенного текста</string>
     <string name="l10n_st_bd_not_known">Неизвестно</string>
     <string name="l10n_st_bd_no_link">Эта диктовка была сохранена до того, как с ней связали вызовы, поэтому стоимость неизвестна. Шаги выше взяты из её сохранённого журнала обработки.</string>
     <string name="l10n_st_bd_no_rows">Для этой диктовки нет сохранённой записи вызовов. Сведения о вызовах хранятся 90 дней, а «%1$s» или «%2$s» удаляет их.</string>

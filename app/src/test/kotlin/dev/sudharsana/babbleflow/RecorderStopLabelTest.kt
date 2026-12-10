@@ -3,6 +3,7 @@ package dev.sudharsana.babbleflow
 import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
 import org.junit.After
@@ -69,18 +70,34 @@ class RecorderStopLabelTest {
         assertEquals("the label is centred under the orb", orb.center.x, text.center.x, 1f)
     }
 
-    @Test fun `the label shows while paused and not in idle or working`() {
+    @Test fun `the label shows while paused`() {
         control(StudioPhase.RECORDING, paused = true)
         label().assertIsDisplayed()
     }
 
-    @Test fun `idle and working draw no Stop label`() {
-        val phase = androidx.compose.runtime.mutableStateOf(StudioPhase.IDLE)
-        compose.setContent { BabbleFlowTheme(false) { RecorderControl(StudioState(phase.value), true, {}, {}, {}, {}, {}, {}) } }
-        label().assertDoesNotExist()
-        compose.runOnIdle { phase.value = StudioPhase.PROCESSING }
+    private fun room() = compose.onNodeWithTag("stop-label-room", useUnmergedTree = true)
+
+    private fun colours(node: SemanticsNodeInteraction): Set<Int> {
+        val image = node.captureToImage().asAndroidBitmap()
+        val pixels = IntArray(image.width * image.height)
+        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        return pixels.toSet()
+    }
+
+    @Test fun `idle and working draw no Stop label and leave an empty room`() {
+        val phase = androidx.compose.runtime.mutableStateOf(StudioPhase.RECORDING)
+        compose.setContent { BabbleFlowTheme(false) { RecorderControl(StudioState(phase.value, level = .5f), true, {}, {}, {}, {}, {}, {}) } }
         compose.waitForIdle()
-        label().assertDoesNotExist()
+        // Control: while recording the label area holds the drawn word, so the picture can tell a drawn label from an empty room.
+        room().assertDoesNotExist()
+        assertTrue("the shown label draws more than one colour", colours(label()).size > 1)
+        listOf(StudioPhase.IDLE, StudioPhase.PROCESSING).forEach { next ->
+            compose.runOnIdle { phase.value = next }
+            compose.waitForIdle()
+            label().assertDoesNotExist()
+            room().assertExists()
+            assertEquals("the room under the orb in $next draws only background", 1, colours(room()).size)
+        }
     }
 
     @Test fun `a screen reader hears Stop once`() {

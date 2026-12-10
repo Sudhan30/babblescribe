@@ -730,6 +730,7 @@
     <string name="bar_mic_state_locked">Gravação travada</string>
     <string name="bar_mic_state_paused">Em pausa</string>
     <string name="bar_mic_panel_locked">Gravação travada · toque em Parar para terminar</string>
+    <string name="bar_mic_panel_locked_silence">Travada · para após 15 s de silêncio · toque em Parar para terminar</string>
     <string name="bar_mic_panel_paused">Em pausa · sua gravação foi mantida</string>
     <string name="bar_mic_panel_hold">Deslize para cima para travar · para a esquerda para cancelar · solte para transcrever</string>
     <string name="bar_mic_state_working">Processando</string>

@@ -59,7 +59,7 @@ class QuickRecordUiTest {
             assertEquals(StudioPhase.RECORDING, studio.state.value.phase)
             assertTrue(studio.state.value.locked); assertTrue(studio.state.value.lockedByTap); assertEquals(0, stops)
         }
-        compose.onNodeWithText(compose.activity.getString(R.string.bar_mic_panel_locked)).assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.bar_mic_panel_locked_silence)).assertIsDisplayed()
         button().assertIsDisplayed()
         compose.runOnIdle { studio.cancel() }
     }
