@@ -222,7 +222,7 @@ class ModelDiscoveryTest {
         val saved = Connection("o", "Mine", ConnectionKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1/", preset = "OpenRouter")
         assertEquals("openai/whisper-large-v3", defaultModel(saved, Task.SPEECH))
         // A connection without a recorded preset still finds it by address.
-        assertEquals("llama-3.3-70b-versatile", defaultModel(Connection("g", "Fast", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1"), Task.POLISH))
+        assertEquals("openai/gpt-oss-120b", defaultModel(Connection("g", "Fast", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1"), Task.POLISH))
         assertEquals("", defaultModel(Connection("c", "Custom", ConnectionKind.OPENAI_COMPATIBLE, "https://llm.example.com/v1"), Task.SPEECH))
         assertEquals(1, CONNECTION_PRESETS.count { it.title == "OpenRouter" })
     }
