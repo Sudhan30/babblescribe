@@ -118,6 +118,22 @@ class RunRecognizerTest {
         assertEquals(3,shared.single().decodes.get());awaitClosed(shared.single())
         ctl.close()
     }
+    @Test fun `a Retry of a failed Transcribe again pass loads the phone model once, whatever the copy of the recording says`()=runTest(dispatcher) {
+        // A finished recording keeps transcriptChunks=3 in the copy the take holds, while Transcribe again sets the stored count back to zero for its fresh pass.
+        // Part 2 fails: the Retry must not read the old copy as "every part is saved" and send its parts to engines that each load their own model.
+        val pcm=take(3);val id=pcm.recording!!.id
+        repeat(3) {store.text(id,it,StudioText("part"))}
+        store.modify(id) {it.copy(status="complete")}
+        runLoader={Fake().also {f->if(shared.isEmpty())f.onDecode={if(f.decodes.get()==2)error("busy")};shared+=f}}
+        val ctl=controller()
+        ctl.recover(store.get(id),RouteOverride(null));untilPhase(ctl,StudioPhase.ERROR)
+        assertTrue(ctl.state.value.retry);assertEquals(1,runLoads.get())
+        ctl.retry();untilPhase(ctl,StudioPhase.READY)
+        assertEquals("the retry loaded the model once for its own run",2,runLoads.get());assertEquals("no part loaded its own",0,ownLoads.get())
+        assertEquals("the retry sent the parts the pass had not saved",2,shared[1].decodes.get())
+        awaitClosed(shared[1])
+        ctl.close()
+    }
     @Test fun `a flipped recording on multilingual Whisper loads one model under auto and every part uses it`()=runTest(dispatcher) {
         val whisper=ModelFixtures.WHISPER_BASE
         val ctl=controller(steps=listOf(phoneStep(whisper)),languages=setOf("ta"),flipped=true)
@@ -198,16 +214,18 @@ class RunRecognizerTest {
     @Test fun `a cancel after the first part closes the recognizer and sends no further part`()=runTest(dispatcher) {
         val second=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)
         runLoader={Fake().also {f->f.onDecode={if(f.decodes.get()==2) {second.countDown();release.await(120,java.util.concurrent.TimeUnit.SECONDS)};Unit};shared+=f}}
-        val ctl=controller()
+        val ctl=controller();var job:Job?=null
         try {
             ctl.recover(take(4).recording!!)
             var waited=0;while(second.count>0L && waited++<500) {runCurrent();Thread.sleep(10)}
             assertEquals("the second part is being decoded",0L,second.count)
+            job=ctl.processingJobForTest();assertNotNull("a processing job was running",job)
             ctl.cancel()
             awaitClosed(shared.single())
         } finally {release.countDown()}
-        // The blocked decode ends after the close; the run is cancelled, so no third part is sent.
-        repeat(30) {runCurrent();Thread.sleep(10)}
+        // The blocked decode ends after the close; the run is cancelled, so no third part is sent. Wait for what can be seen: the processing job is over.
+        val end=System.nanoTime()+60_000_000_000L;while(!job!!.isCompleted && System.nanoTime()<end) {runCurrent();Thread.sleep(1)}
+        assertTrue("the processing job ended",job.isCompleted)
         assertEquals(2,shared.single().decodes.get());assertEquals(1,runLoads.get());assertEquals(0,ownLoads.get())
         ctl.close()
     }

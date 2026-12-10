@@ -123,6 +123,11 @@ class StudioLanguageTest {
     })
 
     private val recorder = StudioSpeechProcessor { _, route -> processed += route; events += "transcribe"; StudioText("hello world", language = null) }
+    /** Like [recorder], but only once the run's own load has finished, so the events are ordered by what happened and not by thread timing. */
+    private val afterRunLoad = StudioSpeechProcessor { a, route ->
+        runBlocking { assertTrue("the run holds a recognizer and its load finished", a.recognizer?.awaitLoaded() == true) }
+        processed += route; events += "transcribe"; StudioText("hello world", language = null)
+    }
 
     private fun controller(
         mic: Mic = Mic(), speech: StudioSpeechProcessor = recorder, useFakeRoutes: Boolean = true,
@@ -297,7 +302,7 @@ class StudioLanguageTest {
 
     @Test fun `Retry after a failed capture loads the new model once for the run, after the held one is gone`() = runTest(dispatcher) {
         val mic = Mic()
-        val c = controller(mic, lowMemory = false,
+        val c = controller(mic, speech = afterRunLoad, lowMemory = false,
             languageRoute = { language, run -> calls += language to run; if (calls.size == 2) error("The connection was removed") else routeFor(language, run) },
             loader = { key, _ -> events += "load:${key.model}"; AutoCloseable { events += "close:${key.model}" } })
         c.start(); waitUntil("preload") { events.contains("load:${ModelFixtures.PARAKEET_110M}") }
@@ -317,7 +322,7 @@ class StudioLanguageTest {
         var modelInstalled = false
         val first = StudioRoute(false, ModelFixtures.INDIC_TA, "This phone", run = FlowRun(), steps = listOf(
             phoneStep(ModelFixtures.INDIC_TA), RouteStep(FlowStep("cloud", addedAt = 1, id = "c"), "Cloud", "whisper", cloudEngine)))
-        val mic = Mic(); val c = controller(mic, lowMemory = false, provider = {
+        val mic = Mic(); val c = controller(mic, speech = afterRunLoad, lowMemory = false, provider = {
             if (PhoneOnly.isOn()) { if (!modelInstalled) throw ModelUnavailable(PhoneOnly.NO_MODEL); plainRoute() } else first
         }, loader = { key, _ -> events += "load:${key.model}"; AutoCloseable { events += "close:${key.model}" } })
         c.start(); waitUntil("preload") { events.contains("load:${ModelFixtures.INDIC_TA}") }

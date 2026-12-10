@@ -196,6 +196,8 @@ class StudioController(
     }
     /** Test only: sets the privacy flag without the pending read check, to prove the recheck after the read. */
     internal fun setPrivateSessionForTest(enabled:Boolean) {mutable.update {it.copy(privateSession=enabled)}}
+    /** The job of the run in progress, so a test can wait for what it can see (the job ended) instead of a fixed time. */
+    internal fun processingJobForTest():Job?=processing
     fun start(copyOnReady:Boolean=false,fromOverlay:Boolean=false,source:String=if(fromOverlay)"overlay" else "studio",ephemeral:Boolean=false) {
         if(mutable.value.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING))return
         // The switch arms this take. It stays on until the take's audio is captured, so a take that never begins (see [NEVER_BEGAN]) does not spend it. A finished take's flag is already off.
@@ -558,11 +560,12 @@ class StudioController(
      * True when this run resumes a recording whose parts are all saved, so no part is sent to a speech engine. It reads the recording as it is in memory and
      * never the store: process() runs on the main thread, and the store decrypts under a lock that a writer holds across an fsync. A recovered recording comes
      * fresh from Notes, so this is exact there; on Retry the snapshot may be older and answer false, which only starts a load that the wait before polishing
-     * already handles.
+     * already handles. After Transcribe again restarted the pass ([rerunSession]) the snapshot is not trusted at all: restartPass sets the stored count back
+     * to zero and the snapshot keeps the old one, so a copy that says every part is saved there would be newer than the store, and wrong.
      */
     private fun everyPartSaved(pcm:CapturedAudio,resume:Boolean):Boolean {
         val record=pcm.recording
-        if(!resume || record==null)return false
+        if(!resume || record==null || rerunSession)return false
         val parts=((record.durationMs+29_999)/30_000).toInt().coerceAtLeast(1)
         return record.transcriptChunks>=parts
     }

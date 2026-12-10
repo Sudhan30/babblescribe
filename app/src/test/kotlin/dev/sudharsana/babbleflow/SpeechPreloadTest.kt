@@ -213,7 +213,10 @@ class SpeechPreloadTest {
     }
     @Test fun `a speech failure closes it, and a retry loads one for its own run`()=runTest(dispatcher) {
         val mic=Mic();var calls=0;var seenByRetry:TakeRecognizer?=null
-        val ctl=controller(route(phone()),mic,{a,_->if(calls++==0)error("busy");seenByRetry=a.recognizer;StudioText("hello world")})
+        val ctl=controller(route(phone()),mic,{a,_->if(calls++==0)error("busy");seenByRetry=a.recognizer
+            // The run's load starts on its own thread: the take is not over until that load has finished, or the take could end before the load ever began.
+            runBlocking {assertTrue("the run's load finished",a.recognizer!!.awaitLoaded())}
+            StudioText("hello world")})
         ctl.start();awaitLoaded(1);ctl.stop();mic.finish(CapturedAudio(TestPcm.speech1s()));settle(ctl)
         assertEquals(StudioPhase.ERROR,ctl.state.value.phase);awaitClosed(made.first());awaitIdle()    // the retry preloads only once the last recognizer is gone
         ctl.retry();settle(ctl);assertEquals(StudioPhase.READY,ctl.state.value.phase)
