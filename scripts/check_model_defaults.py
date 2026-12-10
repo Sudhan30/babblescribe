@@ -16,18 +16,21 @@ ElevenLabs and Sarvam have no list, so those six are covered only by the table. 
 upstream date is known, so the table covers those too. scripts/check_key_pages.py is not part of this check.
 
 THE DOWNLOADED LISTS ARE INPUT THE PROJECT DOES NOT CONTROL. This script runs as python3 -I, uses the standard library only, asks over HTTPS
-only, refuses a redirect to another address, sets a time limit and a size limit on every answer, and reads an answer as JSON and as nothing
-else. It prints only text that comes from this repository (model ids of the bundled asset, preset names, the table, numbers it counted
-itself), never a string from a downloaded list: GitHub reads a log line that starts with two colons as a workflow command. That holds for an
-error too: every failure of a download becomes one of this script's own phrases, and main() prints no traceback. It writes nothing.
-Exit status is 1 on any failure.
+only, refuses every redirect without reading its body, ends every fetch within one wall clock limit of 60 seconds (connect, handshake,
+headers and body together), refuses an answer over 5 MiB, and reads an answer as JSON and as nothing else. It prints only text that comes
+from this repository (model ids of the bundled asset, preset names, the table, numbers it counted itself), never a string from a downloaded
+list: GitHub reads a log line that starts with two colons as a workflow command. That holds for an error too: every failure of a download
+becomes one of this script's own phrases, and main() prints no traceback. It writes nothing and runs nothing it downloaded.
+
+WHAT THIS DOES NOT DEFEND AGAINST, BY CHOICE. A server that is slow but stays inside the limits can use the whole 60 seconds of each of the
+three fetches, and a list that is well formed but wrong can make a check pass or fail wrongly. The weekly job's own timeout of five minutes
+is the last backstop for anything else a hostile list server could do to make a run slow. Exit status is 1 on any failure.
 """
 import datetime
-import http.client
 import json
 import re
 import sys
-import time
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -49,7 +52,7 @@ DEEPGRAM_URL = "https://api.deepgram.com/v1/models"
 
 MAX_BYTES = 5 * 1024 * 1024  # the OpenRouter text list is about 0.9 MB today
 SOCKET_SECONDS = 20  # per read
-TOTAL_SECONDS = 60  # for the whole answer, however slowly it arrives
+TOTAL_SECONDS = 60  # wall clock for one whole fetch: connect, handshake, headers and body together
 WARN_DAYS = 30
 PRICE_DAYS = 120
 HEADERS = {"User-Agent": "model-defaults-check", "Accept": "application/json"}
@@ -70,58 +73,72 @@ class FetchError(Exception):
         self.reason = reason
 
 
-class _SameAddressRedirect(urllib.request.HTTPRedirectHandler):
-    """Follow a redirect only when it stays on the same host and port over HTTPS."""
+class _RefuseRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse every redirect, and close the answer without reading a byte of its body. Neither public list redirects today."""
 
-    max_redirections = 4
+    def _refuse(self, req, fp, code, msg, headers):
+        fp.close()
+        raise FetchError("redirect refused")
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        old, new = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
-        try:
-            same = (new.scheme == "https" and (new.hostname or "").lower() == (old.hostname or "").lower() and (new.port or 443) == (old.port or 443))
-        except ValueError:
-            same = False
-        if not same:
-            fp.close()
-            raise FetchError("redirect to another address refused")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+    http_error_301 = http_error_302 = http_error_303 = http_error_307 = http_error_308 = _refuse
 
 
-def fetch_json(url, handlers=()):
-    """Return the JSON object at [url]. HTTPS only, same address redirects only, at most MAX_BYTES, at most TOTAL_SECONDS. Raises FetchError."""
-    if urllib.parse.urlsplit(url).scheme != "https":
-        raise FetchError("address is not https")
-    opener = urllib.request.build_opener(_SameAddressRedirect(), *handlers)
-    deadline = time.monotonic() + TOTAL_SECONDS
+def _download(url, handlers, abandoned):
+    """Return the bytes of the answer at [url]. Runs in a worker thread that fetch_json abandons when the wall clock limit passes."""
+    opener = urllib.request.build_opener(_RefuseRedirect(), *handlers)
     try:
         with opener.open(urllib.request.Request(url, headers=HEADERS), timeout=SOCKET_SECONDS) as r:
             declared = r.headers.get("Content-Length", "")
             if declared.isdigit() and int(declared) > MAX_BYTES:
                 raise FetchError("answer over the size limit")
             chunks, total = [], 0
-            while True:
-                # read1 returns after one raw read of the socket. read(n) would keep reading until it had n bytes, and every byte restarts
-                # the per read socket timeout, so a trickle of bytes would never reach the deadline check below.
+            while not abandoned.is_set():
+                # read1 returns after one raw read of the socket, so an answer that is over the size limit stops at once and an abandoned
+                # fetch stops at its next chunk.
                 chunk = r.read1(65536)
                 if not chunk:
                     break
                 total += len(chunk)
                 if total > MAX_BYTES:
                     raise FetchError("answer over the size limit")
-                if time.monotonic() > deadline:
-                    raise FetchError("answer over the time limit")
                 chunks.append(chunk)
     except urllib.error.HTTPError as e:
         e.close()
         raise FetchError(f"HTTP status {int(e.code)}") from None
     except FetchError:
         raise
-    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException):
-        raise FetchError("network error") from None
     except Exception:  # an error raised by the http library can carry the other side's text: never let it reach a traceback
         raise FetchError("network error") from None
+    return b"".join(chunks)
+
+
+def fetch_json(url, handlers=()):
+    """Return the JSON object at [url]. HTTPS only, no redirect, at most MAX_BYTES, and the whole fetch (connect, handshake, status line,
+    headers and body) ends within TOTAL_SECONDS of wall clock time. Raises FetchError."""
+    if urllib.parse.urlsplit(url).scheme != "https":
+        raise FetchError("address is not https")
+    abandoned, done = threading.Event(), {}
+
+    def work():
+        try:
+            done["body"] = _download(url, handlers, abandoned)
+        except FetchError as e:
+            done["error"] = e
+        except BaseException:  # a thread's own traceback would print the text of an error
+            done["error"] = FetchError("network error")
+
+    # A worker thread, not a signal: signal.setitimer exists only on some systems and only on the main thread, and this also runs by hand.
+    # A fetch that overruns is left to finish on its own (the thread is a daemon, and every read has its own 20 second limit).
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    worker.join(TOTAL_SECONDS)
+    if worker.is_alive():
+        abandoned.set()
+        raise FetchError("answer over the time limit")
+    if "error" in done:
+        raise done["error"]
     try:
-        value = json.loads(b"".join(chunks).decode("utf-8"))
+        value = json.loads(done["body"].decode("utf-8"))
     except (UnicodeDecodeError, ValueError, RecursionError):
         raise FetchError("answer is not JSON") from None
     if not isinstance(value, dict):

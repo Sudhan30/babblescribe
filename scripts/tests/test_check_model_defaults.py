@@ -87,7 +87,7 @@ class Fake(urllib.request.BaseHandler):
         message = email.message.Message()
         for key, value in headers.items():
             message[key] = value
-        response = urllib.response.addinfourl(io.BytesIO(body), message, req.full_url, status)
+        response = urllib.response.addinfourl(body if hasattr(body, "read") else io.BytesIO(body), message, req.full_url, status)
         response.msg = "::error::boom"  # a hostile status line must never be printed
         return response
 
@@ -105,34 +105,64 @@ class Raising(urllib.request.BaseHandler):
 
 
 class Trickle(urllib.request.BaseHandler):
-    """Stands in for HTTPS with a real socket and the real http.client reader. The other side declares [count] bytes and sends one byte
-    every [gap] seconds, each one inside the per read socket timeout."""
+    """Stands in for HTTPS with a real socket and the real http.client reader. The other side sends one piece every [gap] seconds, each one
+    inside the per read socket timeout. With [headers] False it declares [count] bytes and trickles the body. With [headers] True it trickles
+    [count] header lines and only then sends a short body, so https_open (the connect and header phase) is what takes the time."""
 
     handler_order = 100
 
-    def __init__(self, count, gap):
-        self.count, self.gap = count, gap
+    def __init__(self, count, gap, headers=False):
+        self.count, self.gap, self.headers = count, gap, headers
+        self.stop = threading.Event()
 
     def https_open(self, req):
         mine, theirs = socket.socketpair()
 
         def serve():
             try:
-                theirs.sendall(f"HTTP/1.1 200 OK\r\nContent-Length: {self.count}\r\n\r\n".encode())
-                for _ in range(self.count):
-                    time.sleep(self.gap)
-                    theirs.sendall(b" ")
+                if self.headers:
+                    theirs.sendall(b"HTTP/1.1 200 OK\r\n")
+                    for n in range(self.count):
+                        if self.stop.wait(self.gap):
+                            return
+                        theirs.sendall(f"X-Line-{n}: x\r\n".encode())
+                    theirs.sendall(b"Content-Length: 2\r\n\r\n{}")
+                else:
+                    theirs.sendall(f"HTTP/1.1 200 OK\r\nContent-Length: {self.count}\r\n\r\n".encode())
+                    for _ in range(self.count):
+                        if self.stop.wait(self.gap):
+                            return
+                        theirs.sendall(b" ")
             except OSError:
                 pass
             finally:
                 theirs.close()
-        threading.Thread(target=serve, daemon=True).start()
+        server = threading.Thread(target=serve, daemon=True)
+        server.start()
         mine.settimeout(check.SOCKET_SECONDS)
-        response = http.client.HTTPResponse(mine, method="GET")
-        response.begin()
+        try:
+            response = http.client.HTTPResponse(mine, method="GET")
+            response.begin()
+        except BaseException:
+            mine.close()
+            raise
         mine.close()  # the response keeps its own reference through makefile
         response.url, response.msg = req.full_url, response.reason
         return response
+
+
+class Unread(io.BytesIO):
+    """A body that counts every read of it."""
+
+    reads = 0
+
+    def read(self, *args):
+        type(self).reads += 1
+        return super().read(*args)
+
+    def read1(self, *args):
+        type(self).reads += 1
+        return super().read1(*args)
 
 
 def fetch_with(url, answers_by_url):
@@ -277,6 +307,13 @@ class RetirementTableTest(unittest.TestCase):
             self.assertEqual(1, status, model)
             self.assertTrue(any(l.startswith("FAIL") and f"the default {model} shuts down on 2026-12-20" in l for l in lines), model)
 
+    def test_a_default_whose_shutdown_date_has_passed_fails(self):
+        for preset, model, date in (("Groq", "openai/gpt-oss-120b", "2026-08-16"), ("Groq", "whisper-large-v3", "2026-12-09"),
+                                    ("Deepgram", "nova-3", "2025-01-01")):
+            status, lines = self.hit(preset, model, date)
+            self.assertEqual(1, status, model)
+            self.assertTrue(any(l.startswith("FAIL") and f"the default {model} shuts down on {date}" in l for l in lines), model)
+
     def test_a_date_beyond_30_days_or_a_model_that_is_no_default_is_quiet(self):
         self.assertEqual(0, self.hit("Groq", "openai/gpt-oss-120b", "2027-01-10")[0])
         self.assertEqual(0, self.hit("Groq", "llama-3.3-70b-versatile", "2026-08-16")[0])
@@ -325,26 +362,19 @@ class FetchGuardsTest(unittest.TestCase):
                 check.fetch_json(url, (Fake({}),))
             self.assertIn("not https", caught.exception.reason)
 
-    def test_a_redirect_to_another_host_is_refused_and_never_followed(self):
-        redirect = {self.URL: (302, {"Location": self.OTHER}, b""), self.OTHER: (200, {}, self.BODY)}
-        fake = Fake(redirect)
-        with self.assertRaises(check.FetchError) as caught:
-            check.fetch_json(self.URL, (fake,))
-        self.assertIn("another address", caught.exception.reason)
-        self.assertEqual([self.URL], fake.seen, "the other host must never be asked")
-
-    def test_a_redirect_that_drops_https_or_changes_the_port_is_refused(self):
-        for target in ("http://api.example.test/models", "https://api.example.test:8443/models", "https://api.example.test.evil.test/models"):
-            fake = Fake({self.URL: (301, {"Location": target}, b""), target: (200, {}, self.BODY)})
-            with self.assertRaises(check.FetchError, msg=target):
-                check.fetch_json(self.URL, (fake,))
-            self.assertEqual([self.URL], fake.seen, target)
-
-    def test_a_redirect_on_the_same_host_is_followed(self):
-        moved = "https://api.example.test/v2/models"
-        fake, value = fetch_with(self.URL, {self.URL: (308, {"Location": "/v2/models"}, b""), moved: (200, {}, self.BODY)})
-        self.assertEqual({"data": []}, value)
-        self.assertEqual([self.URL, moved], fake.seen)
+    def test_every_redirect_is_refused_never_followed_and_its_body_never_read(self):
+        targets = (self.URL + "/v2", "/v2/models", self.OTHER, "http://api.example.test/models", "https://api.example.test:8443/models",
+                   "https://api.example.test.evil.test/models")
+        for code in (301, 302, 303, 307, 308):
+            for target in targets:
+                Unread.reads = 0
+                with mock.patch.object(check, "MAX_BYTES", 100):
+                    fake = Fake({self.URL: (code, {"Location": target}, Unread(b"x" * 5000)), target: (200, {}, self.BODY)})
+                    with self.assertRaises(check.FetchError, msg=f"{code} {target}") as caught:
+                        check.fetch_json(self.URL, (fake,))
+                self.assertEqual("redirect refused", caught.exception.reason, f"{code} {target}")
+                self.assertEqual([self.URL], fake.seen, f"{code} {target}: the target must never be asked")
+                self.assertEqual(0, Unread.reads, f"{code} {target}: the body of a redirect must not be read")
 
     def test_an_answer_over_the_size_limit_is_refused(self):
         with mock.patch.object(check, "MAX_BYTES", 100):
@@ -356,21 +386,38 @@ class FetchGuardsTest(unittest.TestCase):
                     fetch_with(self.URL, {self.URL: (200, headers, body)})
                 self.assertIn("size limit", caught.exception.reason)
 
-    def test_a_slow_answer_is_refused(self):
-        clock = itertools.chain([0.0], itertools.repeat(10_000.0))
-        with mock.patch.object(check.time, "monotonic", lambda: next(clock)):
-            with self.assertRaises(check.FetchError) as caught:
-                fetch_with(self.URL, {self.URL: (200, {}, self.BODY)})
-        self.assertIn("time limit", caught.exception.reason)
-
-    def test_a_trickled_answer_reaches_the_time_limit_while_it_is_still_arriving(self):
-        # 40 bytes, one every 0.25 s, would take 10 s. With the limit at 1 s the error must come at about 1 s, not after the last byte.
+    def trickled(self, handler, seconds):
+        """Fetch through [handler] with the whole fetch limit at [seconds]. Returns the error and the time it took."""
+        self.addCleanup(handler.stop.set)
         started = time.monotonic()
-        with mock.patch.object(check, "TOTAL_SECONDS", 1):
+        with mock.patch.object(check, "TOTAL_SECONDS", seconds):
             with self.assertRaises(check.FetchError) as caught:
-                check.fetch_json(self.URL, (Trickle(40, 0.25),))
-        self.assertIn("time limit", caught.exception.reason)
-        self.assertLess(time.monotonic() - started, 4)
+                check.fetch_json(self.URL, (handler,))
+        return caught.exception, time.monotonic() - started
+
+    def test_a_trickled_body_reaches_the_time_limit_while_it_is_still_arriving(self):
+        # 40 bytes, one every 0.25 s, would take 10 s. With the limit at 1 s the error must come at about 1 s, not after the last byte.
+        error, took = self.trickled(Trickle(40, 0.25), 1)
+        self.assertEqual("answer over the time limit", error.reason)
+        self.assertLess(took, 4)
+
+    def test_trickled_headers_reach_the_time_limit_before_the_body_starts(self):
+        # 40 header lines, one every 0.25 s, would take 10 s before the first body byte. The limit must hold while open() is still waiting.
+        error, took = self.trickled(Trickle(40, 0.25, headers=True), 1)
+        self.assertEqual("answer over the time limit", error.reason)
+        self.assertLess(took, 4)
+
+    def test_headers_inside_the_limit_are_read(self):
+        with mock.patch.object(check, "TOTAL_SECONDS", 20):
+            self.assertEqual({}, check.fetch_json(self.URL, (Trickle(3, 0.05, headers=True),)))
+
+    def test_the_next_fetch_goes_on_after_a_fetch_over_the_time_limit(self):
+        stalled = Trickle(40, 0.25, headers=True)
+        self.addCleanup(stalled.stop.set)
+        with mock.patch.object(check, "TOTAL_SECONDS", 1):
+            with self.assertRaises(check.FetchError):
+                check.fetch_json(self.URL, (stalled,))
+            self.assertEqual({"data": []}, fetch_with(self.URL, {self.URL: (200, {}, self.BODY)})[1])
 
     def test_an_error_of_the_http_library_gives_only_a_fixed_phrase(self):
         hostile = "X\r::error::pwned\r\n"
