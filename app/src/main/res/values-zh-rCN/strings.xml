@@ -2693,7 +2693,6 @@
     <string name="phone_only_refused">未发送任何内容。“仅在此手机上”已开启。</string>
     <string name="dl_files_incomplete">模型文件不完整。请重试。</string>
     <string name="dl_could_not_install">无法安装模型。请重试。</string>
-    <string name="dl_incomplete">下载不完整。请重试。</string>
     <string name="dl_cannot_resume">服务器无法继续下载。请重试。</string>
     <string name="dl_already_running">此模型已在下载中。</string>
     <string name="dl_polish_checksum">下载的模型未通过完整性检查，已被删除。</string>

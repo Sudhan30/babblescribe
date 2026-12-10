@@ -283,7 +283,7 @@ object DownloadMessages {
         COULD_NOT_REPLACE to R.string.dl_could_not_install,
         COULD_NOT_INSTALL to R.string.dl_could_not_install,
         CHECKSUM to R.string.l10n_su_g_fail_checksum,
-        INCOMPLETE to R.string.dl_incomplete,
+        INCOMPLETE to R.string.meeting_find_pack_failed,
         CANNOT_RESUME to R.string.dl_cannot_resume,
         ALREADY_RUNNING to R.string.dl_already_running,
         POLISH_STORAGE to R.string.phone_model_notice_storage,

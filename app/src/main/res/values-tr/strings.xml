@@ -2693,7 +2693,6 @@
     <string name="phone_only_refused">Hiçbir şey gönderilmedi. Yalnızca bu telefonda açık.</string>
     <string name="dl_files_incomplete">Model dosyaları eksik. Yeniden deneyin.</string>
     <string name="dl_could_not_install">Model yüklenemedi. Yeniden deneyin.</string>
-    <string name="dl_incomplete">İndirme tamamlanmadı. Yeniden deneyin.</string>
     <string name="dl_cannot_resume">Sunucu indirmeyi sürdüremedi. Yeniden deneyin.</string>
     <string name="dl_already_running">Bu model zaten indiriliyor.</string>
     <string name="dl_polish_checksum">İndirilen model bütünlük denetiminden geçemedi ve silindi.</string>

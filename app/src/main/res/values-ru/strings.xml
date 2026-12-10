@@ -2693,7 +2693,6 @@
     <string name="phone_only_refused">Ничего не отправлено. Включено «Только на этом телефоне».</string>
     <string name="dl_files_incomplete">Файлы модели неполные. Повторите попытку.</string>
     <string name="dl_could_not_install">Не удалось установить модель. Повторите попытку.</string>
-    <string name="dl_incomplete">Загрузка неполная. Повторите попытку.</string>
     <string name="dl_cannot_resume">Сервер не смог продолжить загрузку. Повторите попытку.</string>
     <string name="dl_already_running">Эта модель уже скачивается.</string>
     <string name="dl_polish_checksum">Скачанная модель не прошла проверку целостности и была удалена.</string>

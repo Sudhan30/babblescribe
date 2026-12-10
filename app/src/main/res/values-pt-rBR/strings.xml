@@ -2693,7 +2693,6 @@
     <string name="phone_only_refused">Nada foi enviado. Somente neste celular está ativado.</string>
     <string name="dl_files_incomplete">Os arquivos do modelo estão incompletos. Tente de novo.</string>
     <string name="dl_could_not_install">Não foi possível instalar o modelo. Tente de novo.</string>
-    <string name="dl_incomplete">O download está incompleto. Tente de novo.</string>
     <string name="dl_cannot_resume">O servidor não conseguiu retomar o download. Tente de novo.</string>
     <string name="dl_already_running">Este modelo já está sendo baixado.</string>
     <string name="dl_polish_checksum">O modelo baixado falhou na verificação de integridade e foi excluído.</string>

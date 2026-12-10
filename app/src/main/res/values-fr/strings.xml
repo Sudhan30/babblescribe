@@ -2696,7 +2696,6 @@
     <string name="phone_only_refused">Rien n’a été envoyé. Uniquement sur ce téléphone est activé.</string>
     <string name="dl_files_incomplete">Les fichiers du modèle sont incomplets. Réessayez.</string>
     <string name="dl_could_not_install">Impossible d’installer le modèle. Réessayez.</string>
-    <string name="dl_incomplete">Le téléchargement est incomplet. Réessayez.</string>
     <string name="dl_cannot_resume">Le serveur n’a pas pu reprendre le téléchargement. Réessayez.</string>
     <string name="dl_already_running">Ce modèle est déjà en cours de téléchargement.</string>
     <string name="dl_polish_checksum">Le modèle téléchargé a échoué à la vérification d’intégrité et a été supprimé.</string>

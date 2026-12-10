@@ -118,6 +118,7 @@ class PhoneOnlyMessagesTest {
         assertEquals(c.getString(R.string.phone_model_notice_storage), shown(DownloadMessages.POLISH_STORAGE))
         assertEquals(c.getString(R.string.phone_model_failed_network), shown(DownloadMessages.POLISH_NETWORK))
         assertEquals(c.getString(R.string.l10n_su_g_fail_checksum), shown(DownloadMessages.CHECKSUM))
+        assertEquals(c.getString(R.string.meeting_find_pack_failed), shown(DownloadMessages.INCOMPLETE))
     }
 
     @Test fun `an HTTP status line is shown from its failure kind, as ADR-018 rule 1 says`() {
