@@ -84,6 +84,15 @@ class SpeechChoiceReadersFollowUpTest {
         assertNull(recorderStatusRoute(c, null, privateSession = true))
     }
 
+    @Test fun `a phone only flow with no model installed names the phone with a blank name for a private session, as for an ordinary one`() {
+        PhoneOnly.set(c, true)
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0, id = "p"))))
+        assertNull(SpeechFlows.choice(c, null, true).runs)
+        // The phone never sits out a private session: the line says "Choose an offline model" and opens Models, as with the switch off.
+        assertEquals("" to true, recorderStatusRoute(c, null, privateSession = false))
+        assertEquals("" to true, recorderStatusRoute(c, null, privateSession = true))
+    }
+
     @Test fun `the status line reads the language it is given as the badge does, before and after a flip`() {
         ModelFixtures.install(c, ModelFixtures.INDIC_TA)
         SpeechFlows.nativeAvailable = { true }

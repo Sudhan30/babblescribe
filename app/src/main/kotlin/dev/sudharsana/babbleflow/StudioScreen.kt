@@ -123,12 +123,13 @@ internal fun recordingTime(ms: Long): String =
  * The Recorder's status line: the name of the step the next take starts on and whether it is this phone, or null when nothing can be read. It reads
  * [SpeechFlows.choice] with [language] (the one the toggle shows) and [privateSession], the two inputs the route badge reads with, so the two agree
  * while the Private session switch is on (a step that sits out private sessions is passed over). When no step can run it names the first step of
- * the flow, as it always has, except for a private session: that reading names no step (null), because the first step may be a service that sits
- * out private sessions, and the Recorder then shows the words it has for nothing being ready.
+ * the flow, as it always has, except for a private session: that reading names no service, because the first step may be one that sits out
+ * private sessions. The Recorder then shows the words it has for nothing being ready: null gives "Choose a speech connection", and a first
+ * step that is the phone (which never sits out a private session) gives a blank name with the phone route, "Choose an offline model".
  */
 internal fun recorderStatusRoute(c: Context, language: String?, privateSession: Boolean): Pair<String, Boolean>? =
     runCatching { SpeechFlows.choice(c, language, privateSession) }.getOrNull()?.let { choice ->
-        if (privateSession && choice.runs == null) return@let null
+        if (privateSession && choice.runs == null) return@let if (choice.first?.isPhone == true) "" to true else null
         val named = choice.runs ?: choice.first
         (choice.runsName.ifBlank { choice.firstName }) to (named?.isPhone == true)
     }
