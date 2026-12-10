@@ -66,7 +66,7 @@ internal object RoutingMigration {
         edit.commit()
     }
 
-    private val GENERIC_NAMES = PROVIDER_PRESETS.map { it.title } + listOf("Existing text provider", "Groq speech")
+    private val GENERIC_NAMES = LEGACY_PRESET_TITLES + listOf("Existing text provider", "Groq speech")
     private val HOST_NAMES = mapOf(
         "openrouter.ai" to "OpenRouter", "api.groq.com" to "Groq", "api.openai.com" to "OpenAI", "api.elevenlabs.io" to "ElevenLabs", "api.sarvam.ai" to "Sarvam", "api.deepgram.com" to "Deepgram",
         "generativelanguage.googleapis.com" to "Gemini", "api.anthropic.com" to "Anthropic",

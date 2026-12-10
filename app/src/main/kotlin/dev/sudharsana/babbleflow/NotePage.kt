@@ -199,8 +199,8 @@ import java.util.UUID
     var titleNote by remember(entry.id) { mutableStateOf("") }
     // The route reads the key store, so it is read off the main thread.
     var titleRoute by remember(entry.id) { mutableStateOf<TitleButtonRoute?>(null) }
-    // Decided once per open, from the last read (kept across starts of the app), so the reserved row cannot come and go while this read is still out.
-    val holdTitleRow = remember(entry.id) { TitleButtonRoute.lastPageReadWasReady(c) != true }
+    // Decided once per open, from the last read (kept across starts of the app), so the title row cannot come and go while this read is still out.
+    val lastReadReady = remember(entry.id) { TitleButtonRoute.lastPageReadWasReady(c) }
     val titleConfirm = rememberSendConfirm(entry.id)
     val privateNowForTitle = controller?.state?.value?.let { it.gatesPrivate } ?: false
     // Read again at the tap and just before the send, so a Private session started after the last composition still counts.
@@ -429,7 +429,20 @@ import java.util.UUID
                                         Modifier.testTag("transcript-title").semantics { contentDescription = titleLabel },
                                         textStyle = MaterialTheme.typography.headlineSmall, placeholder = stringResource(R.string.note_title_hint),
                                     )
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                                    // Suggest title is drawn only when a title can be written (ADR-006 section 3, amended 2026-12-09), or while a suggestion runs, a chip is shown or a
+                                    // note from a tap is up. With no route nothing is drawn: no greyed button and no reason line under every note.
+                                    // The row keeps its room, drawn invisible (no semantics, no tag), so nothing under the title moves when the route turns ready or stops being ready
+                                    // while the page is open. Room is held while the read is out and the last read was ready or never kept, while the page was opened in a Private session (it
+                                    // ends and the route may be ready again; a session that starts later holds nothing, a route that was ready had already drawn the row), and for the rest of the open once the row has been drawn or held.
+                                    // The one rise: where the last read found none, nothing is held, so a setup that turns ready under an open page (and the title then changes, which reads again) inserts the row once.
+                                    val titleLive = suggesting || suggestion != null || titleNote.isNotBlank()
+                                    val titleReady = titleRoute is TitleButtonRoute.Ready || (titleRoute == null && lastReadReady == true)
+                                    val buttonDrawn = titleReady || titleLive
+                                    val privateAtOpen = remember(entry.id) { privateNowForTitle }
+                                    val roomWanted = buttonDrawn || privateAtOpen || (titleRoute == null && lastReadReady == null)
+                                    val roomSeen = remember(entry.id) { booleanArrayOf(false) }
+                                    SideEffect { if (roomWanted) roomSeen[0] = true }
+                                    if (roomWanted || roomSeen[0]) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                                         TextAction(
                                             {
                                                 // On a note kept off the cloud, a title call to a cloud connection asks first (design share-audio-in, Q5).
@@ -469,7 +482,7 @@ import java.util.UUID
                                                 }
                                                 }
                                             },
-                                            Modifier.testTag("suggest-title"), enabled = !suggesting && titleRoute is TitleButtonRoute.Ready && text.isNotBlank(),
+                                            if (buttonDrawn) Modifier.testTag("suggest-title") else Modifier.alpha(0f).clearAndSetSemantics {}, enabled = !suggesting && titleRoute is TitleButtonRoute.Ready && text.isNotBlank(),
                                         ) { Text(stringResource(if (suggesting) R.string.note_suggesting else R.string.note_suggest_title)) }
                                         suggestion?.let { s ->
                                             ActionChip(
@@ -483,20 +496,9 @@ import java.util.UUID
                                             )
                                         }
                                     }
-                                    val titleLine = titleNote.ifBlank { (titleRoute as? TitleButtonRoute.Unavailable)?.reason.orEmpty() }
-                                    if (titleLine.isNotBlank()) {
-                                        Text(userText(c, titleLine), Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    } else if (titleRoute == null && holdTitleRow) {
-                                        // The route is still being read. Hold the line's room from the first frame (invisible, no tag, nothing for the screen reader)
-                                        // so the text and Save do not drop by the line when it lands. The page guesses from the last read (kept in the preferences, so it survives a start of the app): when that
-                                        // read found a route ready there is no line to hold room for, so nothing is reserved and nothing moves; when it found none, or
-                                        // nothing was ever kept, the room is held. Only the first open after an install or a change of setup can rise by the row once.
-                                        // The words are the ones the read gives most often: "paused" when On this phone only is on (a setting, known now), else the
-                                        // one an unset connection gives. A rarer reason of another length (cloud off) moves the page by the difference only.
-                                        Text(
-                                            userText(c, if (PhoneOnly.isOn(c)) TitleButtonRoute.PHONE_ONLY else TitleButtonRoute.NOTHING_CHOSEN), Modifier.alpha(0f).clearAndSetSemantics {},
-                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                    // Only what a tap left (a note it wrote) is a line here. The reason the route is unavailable is not drawn: with no route there is no button to explain.
+                                    if (titleNote.isNotBlank()) {
+                                        Text(userText(c, titleNote), Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     SendConfirmLine(titleConfirm)
                                 }

@@ -76,26 +76,29 @@ data class ProviderProfile(
     }
 }
 
-data class ProviderPreset(val title:String,val role:String,val protocol:String,val baseUrl:String,val model:String,val note:String="")
-val PROVIDER_PRESETS = listOf(
-    ProviderPreset("Google Gemini","text","gemini","https://generativelanguage.googleapis.com/v1beta","gemini-2.5-flash","Use a Google AI Studio API key. Excellent for removing fillers and natural dictation polish."),
-    ProviderPreset("Groq Llama (Ultra fast)","text","chat","https://api.groq.com/openai/v1","llama-3.3-70b-versatile","Ultra-low latency dictation polish with Llama-3.3 on Groq."),
-    ProviderPreset("Ollama / Local Llama","text","chat","http://localhost:11434/v1","llama3.2","Local Llama via Ollama. Check 'Allow private HTTP' and 'Keyless server'."),
-    ProviderPreset("OpenRouter Llama","text","chat","https://openrouter.ai/api/v1","meta-llama/llama-3.3-70b-instruct","Llama-3.3 via OpenRouter API key."),
-    ProviderPreset("My GPU / compatible speech server","speech","transcription","","whisper-large-v3"),
-    ProviderPreset("OpenAI speech","speech","transcription","https://api.openai.com/v1","whisper-1"),
-    ProviderPreset("Groq speech","speech","transcription","https://api.groq.com/openai/v1","whisper-large-v3"),
-    ProviderPreset("ElevenLabs speech to text","speech","elevenlabs","https://api.elevenlabs.io/v1","scribe_v2","Use an ElevenLabs API key with speech to text access. The free plan includes about 30 minutes a month. Dictionary words are not sent, since ElevenLabs charges 20% more for them."),
-    ProviderPreset("OpenRouter speech","speech","transcription","https://openrouter.ai/api/v1","openai/whisper-large-v3","Tap Choose from latest models to pick from OpenRouter's current speech models. Prices differ a lot; Whisper Large V3 Turbo is the cheapest."),
-    ProviderPreset("Custom speech API","speech","transcription","","","Requires the audio/transcriptions protocol. A text-model key alone does not provide speech recognition."),
-    ProviderPreset("Anthropic / Claude","text","anthropic","https://api.anthropic.com/v1","","Use an Anthropic API key. Load models or enter a model available to your account."),
-    ProviderPreset("OpenAI / Codex API models","text","responses","https://api.openai.com/v1","","Use an OpenAI API key and a Responses-capable model. ChatGPT/Codex subscription sign-in is separate from API-key billing."),
-    ProviderPreset("OpenRouter","text","chat","https://openrouter.ai/api/v1","","Use an OpenRouter key. Choose a text model, including supported open models."),
-    ProviderPreset("Groq text","text","chat","https://api.groq.com/openai/v1","openai/gpt-oss-120b"),
-    ProviderPreset("Local / open-source text server","text","chat","","","Use an OpenAI-compatible server such as Ollama's /v1 API. Only allow HTTP on a trusted private connection."),
-    ProviderPreset("Custom Chat Completions API","text","chat","",""),
-    ProviderPreset("Custom Responses API","text","responses","",""),
-    ProviderPreset("Custom Anthropic Messages API","text","anthropic","",""),
+/**
+ * Titles the old profile screen gave new profiles. Kept only so the routing migration can tell a generic legacy
+ * profile name from one the user typed. Nothing else reads it.
+ */
+internal val LEGACY_PRESET_TITLES: List<String> = listOf(
+    "Google Gemini",
+    "Groq Llama (Ultra fast)",
+    "Ollama / Local Llama",
+    "OpenRouter Llama",
+    "My GPU / compatible speech server",
+    "OpenAI speech",
+    "Groq speech",
+    "ElevenLabs speech to text",
+    "OpenRouter speech",
+    "Custom speech API",
+    "Anthropic / Claude",
+    "OpenAI / Codex API models",
+    "OpenRouter",
+    "Groq text",
+    "Local / open-source text server",
+    "Custom Chat Completions API",
+    "Custom Responses API",
+    "Custom Anthropic Messages API",
 )
 
 /** The pairing screen always writes the paired GPU server under this id. */
