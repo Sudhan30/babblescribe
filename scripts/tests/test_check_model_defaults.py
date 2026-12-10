@@ -2,10 +2,14 @@
 guards run through a fake HTTPS handler. Run: python3 -I -m unittest discover -s scripts/tests"""
 import datetime
 import email.message
+import http.client
 import io
 import itertools
 import json
+import socket
 import sys
+import threading
+import time
 import unittest
 import urllib.request
 import urllib.response
@@ -85,6 +89,49 @@ class Fake(urllib.request.BaseHandler):
             message[key] = value
         response = urllib.response.addinfourl(io.BytesIO(body), message, req.full_url, status)
         response.msg = "::error::boom"  # a hostile status line must never be printed
+        return response
+
+
+class Raising(urllib.request.BaseHandler):
+    """Stands in for HTTPS and fails the way the http library does when the other side sends a bad status line."""
+
+    handler_order = 100
+
+    def __init__(self, error):
+        self.error = error
+
+    def https_open(self, req):
+        raise self.error
+
+
+class Trickle(urllib.request.BaseHandler):
+    """Stands in for HTTPS with a real socket and the real http.client reader. The other side declares [count] bytes and sends one byte
+    every [gap] seconds, each one inside the per read socket timeout."""
+
+    handler_order = 100
+
+    def __init__(self, count, gap):
+        self.count, self.gap = count, gap
+
+    def https_open(self, req):
+        mine, theirs = socket.socketpair()
+
+        def serve():
+            try:
+                theirs.sendall(f"HTTP/1.1 200 OK\r\nContent-Length: {self.count}\r\n\r\n".encode())
+                for _ in range(self.count):
+                    time.sleep(self.gap)
+                    theirs.sendall(b" ")
+            except OSError:
+                pass
+            finally:
+                theirs.close()
+        threading.Thread(target=serve, daemon=True).start()
+        mine.settimeout(check.SOCKET_SECONDS)
+        response = http.client.HTTPResponse(mine, method="GET")
+        response.begin()
+        mine.close()  # the response keeps its own reference through makefile
+        response.url, response.msg = req.full_url, response.reason
         return response
 
 
@@ -316,6 +363,23 @@ class FetchGuardsTest(unittest.TestCase):
                 fetch_with(self.URL, {self.URL: (200, {}, self.BODY)})
         self.assertIn("time limit", caught.exception.reason)
 
+    def test_a_trickled_answer_reaches_the_time_limit_while_it_is_still_arriving(self):
+        # 40 bytes, one every 0.25 s, would take 10 s. With the limit at 1 s the error must come at about 1 s, not after the last byte.
+        started = time.monotonic()
+        with mock.patch.object(check, "TOTAL_SECONDS", 1):
+            with self.assertRaises(check.FetchError) as caught:
+                check.fetch_json(self.URL, (Trickle(40, 0.25),))
+        self.assertIn("time limit", caught.exception.reason)
+        self.assertLess(time.monotonic() - started, 4)
+
+    def test_an_error_of_the_http_library_gives_only_a_fixed_phrase(self):
+        hostile = "X\r::error::pwned\r\n"
+        for error in (http.client.BadStatusLine(hostile), http.client.LineTooLong(hostile), http.client.IncompleteRead(hostile.encode()),
+                      http.client.HTTPException(hostile), KeyError(hostile)):
+            with self.assertRaises(check.FetchError, msg=type(error).__name__) as caught:
+                check.fetch_json(self.URL, (Raising(error),))
+            self.assertEqual("network error", caught.exception.reason, type(error).__name__)
+
     def test_an_answer_that_is_not_a_json_object_is_refused(self):
         for body in (b"<html>Not found</html>", b"", b"[1, 2]", b'"text"', b"\xff\xfe", b"{'a': 1}", b"[" * 200_000, b'{"a": NaN, "a": '):
             with self.assertRaises(check.FetchError, msg=body[:20]) as caught:
@@ -360,6 +424,26 @@ class PrintRuleTest(unittest.TestCase):
         status, lines = run(answers(speech=speech_error))
         self.assertEqual(1, status)
         self.assertNotIn("::", "\n".join(lines))
+
+    def test_an_unexpected_error_in_main_prints_one_fixed_line_and_no_traceback(self):
+        hostile = RuntimeError("X\r::error::pwned\r\n")
+        printed = io.StringIO()
+        with mock.patch.object(check, "run", side_effect=hostile), mock.patch("sys.stdout", printed):
+            self.assertEqual(1, check.main())
+        self.assertNotIn("::", printed.getvalue())
+        self.assertNotIn("pwned", printed.getvalue())
+        self.assertRegex(printed.getvalue(), r"^FAIL the check stopped on an unexpected error \(RuntimeError\)\n$")
+
+    def test_a_bad_status_line_from_the_other_side_never_reaches_the_output(self):
+        error = http.client.BadStatusLine("X\r::error::pwned\r\n")
+        out = io.StringIO()
+        real = urllib.request.build_opener
+        with mock.patch.object(check.urllib.request, "build_opener", lambda *h: real(Raising(error))):
+            with mock.patch("sys.stdout", out):
+                self.assertEqual(1, check.run(ASSET, TABLE, PRICES, FIXTURE_CONNECTIONS, kotlin, today=TODAY))
+        self.assertNotIn("::", out.getvalue())
+        self.assertNotIn("pwned", out.getvalue())
+        self.assertIn("network error", out.getvalue())
 
     def test_the_sink_refuses_an_unsafe_line(self):
         lines = []

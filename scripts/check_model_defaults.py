@@ -18,10 +18,12 @@ upstream date is known, so the table covers those too. scripts/check_key_pages.p
 THE DOWNLOADED LISTS ARE INPUT THE PROJECT DOES NOT CONTROL. This script runs as python3 -I, uses the standard library only, asks over HTTPS
 only, refuses a redirect to another address, sets a time limit and a size limit on every answer, and reads an answer as JSON and as nothing
 else. It prints only text that comes from this repository (model ids of the bundled asset, preset names, the table, numbers it counted
-itself), never a string from a downloaded list: GitHub reads a log line that starts with two colons as a workflow command. It writes nothing.
+itself), never a string from a downloaded list: GitHub reads a log line that starts with two colons as a workflow command. That holds for an
+error too: every failure of a download becomes one of this script's own phrases, and main() prints no traceback. It writes nothing.
 Exit status is 1 on any failure.
 """
 import datetime
+import http.client
 import json
 import re
 import sys
@@ -98,7 +100,9 @@ def fetch_json(url, handlers=()):
                 raise FetchError("answer over the size limit")
             chunks, total = [], 0
             while True:
-                chunk = r.read(65536)
+                # read1 returns after one raw read of the socket. read(n) would keep reading until it had n bytes, and every byte restarts
+                # the per read socket timeout, so a trickle of bytes would never reach the deadline check below.
+                chunk = r.read1(65536)
                 if not chunk:
                     break
                 total += len(chunk)
@@ -110,7 +114,11 @@ def fetch_json(url, handlers=()):
     except urllib.error.HTTPError as e:
         e.close()
         raise FetchError(f"HTTP status {int(e.code)}") from None
-    except (urllib.error.URLError, OSError, ValueError):
+    except FetchError:
+        raise
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException):
+        raise FetchError("network error") from None
+    except Exception:  # an error raised by the http library can carry the other side's text: never let it reach a traceback
         raise FetchError("network error") from None
     try:
         value = json.loads(b"".join(chunks).decode("utf-8"))
@@ -309,7 +317,11 @@ def read_kotlin(name):
 
 def main():
     read = lambda p: p.read_text(encoding="utf-8")  # noqa: E731
-    return run(read(ASSET), read(TABLE), read(PRICES), read(CONNECTIONS), read_kotlin)
+    try:
+        return run(read(ASSET), read(TABLE), read(PRICES), read(CONNECTIONS), read_kotlin)
+    except Exception as e:  # no traceback: a traceback prints the text of an error, and that text may come from a download
+        print(f"FAIL the check stopped on an unexpected error ({type(e).__name__ if ID.fullmatch(type(e).__name__) else 'unknown'})")
+        return 1
 
 
 if __name__ == "__main__":

@@ -53,7 +53,7 @@ It prints one line per file and ends with `N files checked, 0 failed`. A failure
 
 **Who hears about it.** A failed scheduled run emails whoever last changed the cron line in the workflow file. Change that line (for example the minute) to move the notice to yourself.
 
-**The 60 day rule.** GitHub turns scheduled workflows off after 60 days with no repository activity, and no email says so. If the weekly run is missing from the Actions tab, open "Model freshness" and press "Enable workflow", or push any commit.
+**The 60 day rule.** GitHub turns scheduled workflows off after 60 days with no repository activity. If the weekly run is missing from the Actions tab, open "Model freshness" and press "Enable workflow".
 
 When it fails, the first thing to do is read the line that starts with `FAIL`. A new default goes into the asset and into `Connections.kt` together (the `speechModel` or `textModel` of the preset equals the first entry of its list, and `ModelDefaultsTest` checks it), in a release.
 
