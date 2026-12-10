@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.heading
 import dev.sudharsana.babbleflow.ui.components.AppTopBar
 import dev.sudharsana.babbleflow.ui.components.DockItem
 import dev.sudharsana.babbleflow.ui.components.DockRows
+import dev.sudharsana.babbleflow.ui.components.GroupStyle
 import dev.sudharsana.babbleflow.ui.components.ListRow
 import dev.sudharsana.babbleflow.ui.components.Section
 import dev.sudharsana.babbleflow.ui.theme.BabbleScribe
@@ -360,12 +361,13 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
             val rename: ((String) -> Unit)? = if (view.edited) null else { key -> renaming = key }
             // A speaker row that can be renamed shows a pencil and opens the rename dialog: a button for TalkBack with the action "Rename Speaker A".
             item {
-                Section(stringResource(R.string.meeting_view_speakers)) {
+                // Rows that open the rename dialog are tappable, so the group keeps the card; a read only list stays quiet.
+                Section(stringResource(R.string.meeting_view_speakers), style = if (rename != null) GroupStyle.Primary else GroupStyle.Quiet) {
                     for (row in MeetingViewModel.speakers(pass)) {
                         val name = label(row.key)
                         ListRow(
                             talkLine(c, name, row.talkMs, row.percent), Modifier.testTag("speaker-${row.key}"),
-                            trailing = rename?.let { { Icon(Icons.Rounded.Edit, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                            trailing = rename?.let { { Icon(Icons.Rounded.Edit, null, Modifier.size(24.dp).testTag("speaker-edit-${row.key}"), tint = MaterialTheme.colorScheme.onSurfaceVariant) } },
                             onClick = rename?.let { { it(row.key) } },
                             onClickLabel = rename?.let { stringResource(R.string.meeting_rename_action, name) },
                         )

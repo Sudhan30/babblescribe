@@ -82,12 +82,16 @@ class MeetingViewPageUiTest {
         assertEquals(Role.Button, row.config.getOrNull(SemanticsProperties.Role))
         assertEquals("Rename Speaker A", row.config.getOrNull(SemanticsActions.OnClick)?.label)
         assertEquals("Rename Speaker B", compose.onNodeWithTag("speaker-B").fetchSemanticsNode().config.getOrNull(SemanticsActions.OnClick)?.label)
+        // The pencil is what makes the rename visible.
+        compose.onNodeWithTag("speaker-edit-A", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("speaker-edit-B", useUnmergedTree = true).assertExists()
     }
 
     @Test fun `a meeting whose note was edited offers no rename`() {
         open(seed(edited = true))
         compose.onNodeWithTag("speaker-A").assertExists()
         assertNull(compose.onNodeWithTag("speaker-A").fetchSemanticsNode().config.getOrNull(SemanticsActions.OnClick))
+        compose.onAllNodesWithTag("speaker-edit-A", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test fun `Copy, Share and Open as note are in the bottom bar and Delete meeting is in the More menu`() {
