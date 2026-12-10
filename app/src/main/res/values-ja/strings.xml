@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">BabbleScribe のフローティングマイク。キーボードが開いている間、他のアプリの上にマイクを表示し、音声入力した言葉を入力中の欄に入力します。ユーザー補助ツールではありません。アプリがパスワードとして指定した欄は読み取りません。</string>
+    <string name="accessibility_description">BabbleScribe のフローティングマイク。キーボードが開いている間、これで始めた音声入力が続いている間、その音声入力が失敗してから最長1分間、またはエラーの選択肢が開いている間、他のアプリの上にマイクを表示します。音声入力した言葉を入力中の欄に入力します。ユーザー補助ツールではありません。アプリがパスワードとして指定した欄は読み取りません。</string>
     <string name="cancel">キャンセル</string>
 
 
@@ -160,7 +160,7 @@
     <string name="settings_typing_bubble_summary">サイズ%1$d%% · 透明度%2$d%% · %3$s</string>
     <string name="settings_typing_side_left">左側</string>
     <string name="settings_typing_side_right">右側</string>
-    <string name="settings_typing_floating_learn">フローティングマイクは、ほかのアプリでキーボードが開いている間だけ表示されます。キーボードを閉じたときと、BabbleScribeの中では非表示になります。録音の操作は通知に残ります。</string>
+    <string name="settings_typing_floating_learn">フローティングマイクは、ほかのアプリでキーボードが開いている間に表示されます。キーボードを閉じたとき、ロック画面、BabbleScribeの中では非表示になります。フローティングマイクで始めた音声入力の録音中や処理中は、キーボードを閉じても画面に残ります。その音声入力が失敗したときは、エラーに対応できるよう、最長1分間、またはエラーの選択肢が開いている間も画面に残ります。録音の操作は通知に残ります。</string>
     <string name="settings_typing_dictionary_title">個人辞書</string>
     <string name="settings_typing_dictionary_summary">単語と名前：%1$d · この端末に保存</string>
     <string name="settings_typing_commands_title">音声コマンド</string>
@@ -828,9 +828,42 @@
     <string name="step_state_done">完了</string>
     <string name="step_state_not_done">未完了</string>
     <string name="key_check_works">キーは有効です</string>
-    <string name="key_check_rejected">プロバイダーにキーを拒否されました</string>
     <string name="key_check_could_not">キーを確認できませんでした</string>
     <string name="key_check_phone_only">未確認：「このスマートフォンのみ」がオンです</string>
+    <string name="cm_name_needed">80文字以内の名前を入力してください。</string>
+    <string name="cm_name_taken">「%1$s」という名前の接続はすでにあります。別の名前を付けてください。</string>
+    <string name="cm_key_needed">APIキーを入力するか、このサーバーにキーが不要な場合は「キー不要のサーバー」をオンにしてください。</string>
+    <string name="cm_key_needed_for">%1$sのAPIキーを入力してください。</string>
+    <string name="cm_key_characters">キーに、キーでは使われない文字が含まれています。もう一度貼り付けてください。</string>
+    <string name="cm_address_invalid">このアドレスはこの接続では使えません。アドレスが最後まで入力されていて、サービスが示すものと同じか確認してください。</string>
+    <string name="cm_address_extras">アドレスからユーザー名、パスワード、「?」以降と「#」以降を取り除いてください。キーはキーの欄に入力します。</string>
+    <string name="cm_https_only">このバージョンの BabbleScribe は HTTPS でのみ接続します。https:// のアドレスを使うか、自宅ネットワークの通常の HTTP サーバーには GitHub 版をインストールしてください。</string>
+    <string name="cm_http_off">https:// のアドレスを使うか、自分のネットワーク上のサーバーには「プライベートHTTPを許可」をオンにしてください。</string>
+    <string name="cm_http_not_private">通常の HTTP は、自宅や職場のアドレス、VPN や Tailscale のアドレス、.local の名前など、自分のネットワーク上のサーバーでのみ使えます。このアドレスには https:// を使ってください。</string>
+    <string name="cm_not_saved">接続を保存できませんでした。何も変更されていません。</string>
+    <string name="cm_gone">この接続はもう存在しません。</string>
+    <string name="cm_model_needed">先にモデル名を入力してください。</string>
+    <string name="cm_no_speech">この接続では音声を文字にできません。</string>
+    <string name="cm_key_not_sent_address">このアドレスはサービス本来のものではないため、キーは送信されませんでした。</string>
+    <string name="cm_works">問題ありません。サービスがサンプルを受け付けました。</string>
+    <string name="cm_works_silent">問題ありません。サービスがサンプルを受け付けました。無音を受け取り、文字は返されませんでした。これで正常です。</string>
+    <string name="cm_key_not_accepted">%1$sにキーを受け付けてもらえませんでした。確認してもう一度お試しください。</string>
+    <string name="cm_token_not_accepted">自分のGPUサーバーがペアリングトークンを受け付けませんでした。</string>
+    <string name="cm_out_of_credit">%1$sのアカウントはクレジットが尽きたか、上限を超えています。</string>
+    <string name="cm_busy">サービスが混み合っています。しばらくしてからもう一度お試しください。</string>
+    <string name="cm_wrong_address">このアドレスは通常の形式の音声を受け付けません。BabbleScribe で、このサービス専用の設定が必要な場合があります。</string>
+    <string name="cm_model_not_accepted">そのモデル名は受け付けられませんでした。</string>
+    <string name="cm_cannot_reach">サービスに接続できませんでした。アドレスとネットワークを確認してください。</string>
+    <string name="cm_took_too_long">サービスの応答に時間がかかりすぎました。</string>
+    <string name="cm_service_problem">サービスで問題が発生しました。しばらくしてからもう一度お試しください。</string>
+    <string name="cm_not_accepted">サービスがサンプルを受け付けませんでした。モデル名とアドレスを確認してください。</string>
+    <string name="cm_unusual_answer">サービスは応答しましたが、通常の形式ではありませんでした。BabbleScribe で専用の設定が必要な場合があります。</string>
+    <string name="cm_did_not_go_through">サンプルが送信できませんでした。アドレス、キー、モデル名を確認してください。</string>
+    <string name="cm_not_sent_address">何も送信されませんでした。このアドレスは自分のネットワーク上になく、「このスマートフォンのみ」または「このスマートフォンと自分のサーバーのみ」がオンです。</string>
+    <string name="cm_not_sent_phone_only">「このスマートフォンと自分のサーバーのみ」がオンのため、サンプルは送信されませんでした。</string>
+    <string name="cm_not_sent_this_phone_only">「このスマートフォンのみ」がオンのため、サンプルは送信されませんでした。</string>
+    <string name="cm_model_list_unusual">接続できましたが、このサービスは通常の形式でモデルを一覧表示しません。</string>
+    <string name="cm_model_list_empty">接続できましたが、このサービスには一覧表示されるモデルがありません。ウェブサイトに記載のモデル名を入力してください。</string>
     <string name="key_shape_mismatch">%1$s のキーではないようです</string>
     <string name="key_shape_looks_like">%1$s のキーのようです</string>
     <string name="delete_key_still_works">このキーは、%1$s 側で削除するまで引き続き使えます。</string>
@@ -1877,8 +1910,7 @@
     <string name="l10n_su_g_mic_allowed">マイクが許可されました。</string>
     <string name="l10n_su_g_skip_practice">練習をスキップ</string>
     <string name="l10n_su_g_pr_head">最初の音声入力を試す</string>
-    <string name="l10n_su_g_pr_body">文を声に出して読んでください。言葉が下に表示されます。この練習は保存されず、何もこの端末の外には出ません。</string>
-    <string name="l10n_su_g_quote">「%1$s」</string>
+    <string name="l10n_su_g_pr_body">短い文を話してください。言葉が下に表示されます。この練習は保存されず、何もこの端末の外には出ません。</string>
     <string name="l10n_su_g_pr_not_phone">練習は端末内の処理でのみ行えます。音声の経路が別の接続を使っているため、このステップはスキップしてください。</string>
     <string name="l10n_su_g_pr_busy">BabbleScribe で別の録音が開いています。先にそれを終えるか、練習をスキップしてください。</string>
     <string name="l10n_su_g_start_rec">録音を開始</string>

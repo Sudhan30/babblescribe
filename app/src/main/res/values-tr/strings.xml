@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">BabbleScribe için yüzen mikrofon. Klavyeniz açıkken diğer uygulamaların üzerinde bir mikrofon gösterir ve dikte ettiğiniz sözcükleri bulunduğunuz alana yazar. Bir erişilebilirlik aracı değildir. Uygulamaların parola olarak işaretlediği alanları atlar.</string>
+    <string name="accessibility_description">BabbleScribe için yüzen mikrofon. Klavyeniz açıkken, onunla başlattığınız bir dikte sürerken ve böyle bir dikte başarısız olduktan sonra en fazla bir dakika boyunca ya da hata seçenekleri açık kaldığı sürece diğer uygulamaların üzerinde bir mikrofon gösterir. Dikte ettiğiniz sözcükleri bulunduğunuz alana yazar. Bir erişilebilirlik aracı değildir. Uygulamaların parola olarak işaretlediği alanları atlar.</string>
     <string name="cancel">İptal</string>
 
 
@@ -160,7 +160,7 @@
     <string name="settings_typing_bubble_summary">Boyut %1$d%% · %2$d%% saydam · %3$s</string>
     <string name="settings_typing_side_left">sol taraf</string>
     <string name="settings_typing_side_right">sağ taraf</string>
-    <string name="settings_typing_floating_learn">Yüzen mikrofon yalnızca başka bir uygulamada klavye açıkken görünür. Klavye kapandığında ve BabbleScribe içinde gizlenir. Kayıt denetimleri bildirimde kalır.</string>
+    <string name="settings_typing_floating_learn">Yüzen mikrofon başka bir uygulamada klavye açıkken görünür. Klavye kapandığında, kilit ekranında ve BabbleScribe içinde gizlenir. Onunla başlattığınız bir dikte hâlâ kaydediliyor veya tamamlanıyorsa, klavye kapansa bile ekranda kalır. Böyle bir dikte başarısız olursa, hata üzerinde işlem yapabilmeniz için en fazla bir dakika ya da hata seçenekleri açık kaldığı sürece de ekranda kalır. Kayıt denetimleri bildirimde kalır.</string>
     <string name="settings_typing_dictionary_title">Kişisel sözlük</string>
     <string name="settings_typing_dictionary_summary">Sözcükler ve adlar: %1$d · bu telefonda kayıtlı</string>
     <string name="settings_typing_commands_title">Sesli komutlar</string>
@@ -828,9 +828,42 @@
     <string name="step_state_done">Bitti</string>
     <string name="step_state_not_done">Bitmedi</string>
     <string name="key_check_works">Anahtar çalışıyor</string>
-    <string name="key_check_rejected">Anahtar sağlayıcı tarafından reddedildi</string>
     <string name="key_check_could_not">Anahtar denetlenemedi</string>
     <string name="key_check_phone_only">Denetlenmedi: Yalnızca bu telefonda açık</string>
+    <string name="cm_name_needed">En fazla 80 karakterlik bir ad girin.</string>
+    <string name="cm_name_taken">%1$s adında bir bağlantınız zaten var. Başka bir ad seçin.</string>
+    <string name="cm_key_needed">Bir API anahtarı girin ya da bu sunucu anahtar istemiyorsa Anahtarsız sunucu seçeneğini açın.</string>
+    <string name="cm_key_needed_for">%1$s için API anahtarını girin.</string>
+    <string name="cm_key_characters">Anahtarda bir anahtarda hiç bulunmayan karakterler var. Yeniden yapıştırın.</string>
+    <string name="cm_address_invalid">Bu adres bu bağlantı için kullanılamaz. Eksiksiz olduğundan ve hizmetin verdiği adres olduğundan emin olun.</string>
+    <string name="cm_address_extras">Adresten kullanıcı adını, parolayı, ? ile başlayan kısmı ve # ile başlayan kısmı çıkarın. Anahtar, anahtar alanına yazılır.</string>
+    <string name="cm_https_only">BabbleScribe\'ın bu sürümü yalnızca HTTPS ile bağlanır. https:// adresi kullanın ya da ev ağınızdaki düz HTTP sunucusu için GitHub sürümünü yükleyin.</string>
+    <string name="cm_http_off">https:// adresi kullanın ya da kendi ağınızdaki bir sunucu için Özel HTTP\'ye izin ver seçeneğini açın.</string>
+    <string name="cm_http_not_private">Düz HTTP yalnızca kendi ağınızdaki bir sunucuyla çalışır: ev veya ofis adresi, VPN ya da Tailscale adresi veya .local adı. Bu adres için https:// kullanın.</string>
+    <string name="cm_not_saved">Bağlantı kaydedilemedi. Hiçbir şey değişmedi.</string>
+    <string name="cm_gone">Bu bağlantı artık yok.</string>
+    <string name="cm_model_needed">Önce bir model adı yazın.</string>
+    <string name="cm_no_speech">Bu bağlantı konuşmayı yazıya dökemez.</string>
+    <string name="cm_key_not_sent_address">Bu adres hizmetin kendi adresi değil, bu yüzden anahtar gönderilmedi.</string>
+    <string name="cm_works">Çalışıyor. Hizmet örneği kabul etti.</string>
+    <string name="cm_works_silent">Çalışıyor. Hizmet örneği kabul etti. Sessizlik duydu ve hiç sözcük döndürmedi, bu doğru.</string>
+    <string name="cm_key_not_accepted">Anahtar %1$s tarafından kabul edilmedi. Kontrol edip yeniden deneyin.</string>
+    <string name="cm_token_not_accepted">GPU sunucum eşleştirme belirtecini kabul etmedi.</string>
+    <string name="cm_out_of_credit">%1$s hesabının kredisi bitti veya sınırı aşıldı.</string>
+    <string name="cm_busy">Hizmet meşgul. Biraz sonra yeniden deneyin.</string>
+    <string name="cm_wrong_address">Bu adres konuşmayı olağan biçimde kabul etmiyor. Hizmetin BabbleScribe\'da kendi kurulumuna ihtiyacı olabilir.</string>
+    <string name="cm_model_not_accepted">Bu model adı kabul edilmedi.</string>
+    <string name="cm_cannot_reach">Hizmete ulaşılamadı. Adresi ve ağınızı kontrol edin.</string>
+    <string name="cm_took_too_long">Hizmet yanıt vermekte çok uzun sürdü.</string>
+    <string name="cm_service_problem">Hizmette bir sorun oluştu. Daha sonra yeniden deneyin.</string>
+    <string name="cm_not_accepted">Hizmet örneği kabul etmedi. Model adını ve adresi kontrol edin.</string>
+    <string name="cm_unusual_answer">Hizmet yanıt verdi ama olağan biçimde değil. BabbleScribe\'da kendi kurulumuna ihtiyacı olabilir.</string>
+    <string name="cm_did_not_go_through">Örnek gönderilemedi. Adresi, anahtarı ve model adını kontrol edin.</string>
+    <string name="cm_not_sent_address">Hiçbir şey gönderilmedi. Bu adres kendi ağınızda değil ve Yalnızca bu telefonda ya da Yalnızca telefon ve sunucum açık.</string>
+    <string name="cm_not_sent_phone_only">Yalnızca telefon ve sunucum açık, bu yüzden örnek gönderilmedi.</string>
+    <string name="cm_not_sent_this_phone_only">Yalnızca bu telefonda açık, bu yüzden örnek gönderilmedi.</string>
+    <string name="cm_model_list_unusual">Bağlanıldı ama bu hizmet modelleri olağan biçimde listelemiyor.</string>
+    <string name="cm_model_list_empty">Bağlanıldı ama bu hizmet hiç model listelemiyor. Model adını web sitesinden yazın.</string>
     <string name="key_shape_mismatch">Bu bir %1$s anahtarına benzemiyor</string>
     <string name="key_shape_looks_like">Bu bir %1$s anahtarına benziyor</string>
     <string name="delete_key_still_works">Anahtar, siz orada silene kadar %1$s tarafında çalışmaya devam eder.</string>
@@ -1877,8 +1910,7 @@
     <string name="l10n_su_g_mic_allowed">Mikrofona izin verildi.</string>
     <string name="l10n_su_g_skip_practice">Alıştırmayı atla</string>
     <string name="l10n_su_g_pr_head">İlk diktenizi deneyin</string>
-    <string name="l10n_su_g_pr_body">Cümleyi sesli okuyun. Sözcükler aşağıda görünür. Bu alıştırma kaydedilmez ve hiçbir şey bu telefondan çıkmaz.</string>
-    <string name="l10n_su_g_quote">“%1$s”</string>
+    <string name="l10n_su_g_pr_body">Kısa bir cümle söyleyin. Sözcükler aşağıda görünür. Bu alıştırma kaydedilmez ve hiçbir şey bu telefondan çıkmaz.</string>
     <string name="l10n_su_g_pr_not_phone">Alıştırma yalnızca telefon yolunda çalışır. Konuşma akışınız başka bir bağlantı kullanıyor, bu yüzden bu adımı atlayın.</string>
     <string name="l10n_su_g_pr_busy">BabbleScribe\'de başka bir kayıt açık. Önce onu bitirin veya alıştırmayı atlayın.</string>
     <string name="l10n_su_g_start_rec">Kaydı başlat</string>

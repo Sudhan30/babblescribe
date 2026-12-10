@@ -55,7 +55,7 @@ class MeetingViewEditedUiTest {
     private fun open(id: String) {
         val app = compose.activity
         compose.setContent { BabbleFlowTheme(false) { MeetingViewScreen(app, id) { sent += it } } }
-        compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-delete").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-title").fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun edit(id: String, text: String) {
@@ -67,7 +67,7 @@ class MeetingViewEditedUiTest {
     @Test fun `an unedited meeting shows no banner and copies its speaker turns`() {
         open(seed())
         compose.onAllNodesWithTag("meeting-view-edited").assertCountEquals(0)
-        compose.onNodeWithTag("meeting-view-copy").performScrollTo().performClick()
+        compose.onNodeWithTag("meeting-view-copy").performClick()
         assertTrue(clip().contains("Hello all."))
     }
 
@@ -77,7 +77,7 @@ class MeetingViewEditedUiTest {
         edit(id, "Edited words")
         compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-edited").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithTag("line").assertCountEquals(1)
-        compose.onNodeWithTag("meeting-view-copy").performScrollTo().performClick()
+        compose.onNodeWithTag("meeting-view-copy").performClick()
         assertEquals("Edited words", clip())
         compose.onNodeWithTag("meeting-view-edited-open").performScrollTo().performClick()
         assertEquals(listOf(Routes.meetingNote(id)), sent)
