@@ -37,6 +37,8 @@ internal interface KeyboardHost {
      * only off the main thread.
      */
     fun audioKept(sessionId: String): Boolean = false
+    /** The phone's words for the notice a finished take leaves ([OverlayPill.forSession]). */
+    fun pillWords(): PillWords
 }
 
 /**
@@ -415,7 +417,7 @@ internal class VoiceKeyboardSession(
         val text = controller.consumeClipboardText()
         val wasEphemeral = ephemeral
         if (text == null) {
-            val pill = OverlayPill.forSession(s, null, "keyboard")
+            val pill = OverlayPill.forSession(s, host.pillWords(), null, "keyboard")
             showNotice(LocalNotice(PillKind.NOTICE, if (pill.text.isBlank()) StatusId.NOTHING_TO_INSERT else StatusId.LITERAL, pill.text, OverlayPill.NOTICE_MS))
             if (wasEphemeral) controller.cancel()
             return
@@ -431,10 +433,10 @@ internal class VoiceKeyboardSession(
         // Undo shows only when the panel stays: with auto return the panel is gone before the button could be tapped.
         val armable = toCommit != null && KeyboardUndoRules.mayArm(startCaret, field, toCommit.length) && host.panelVisible() && !host.autoReturn()
         val ok = toCommit != null && host.commit(toCommit)
-        val pill = OverlayPill.forSession(s, if (ok) "Inserted" else null, "keyboard")
+        val pill = OverlayPill.forSession(s, host.pillWords(), if (ok) PillDone.INSERTED else null, "keyboard")
         controller.keyboardDelivered(ok)
         val kept = controller.state.value
-        val flow = s.flowNotice?.takeIf { ok && pill.kind == PillKind.NOTICE && pill.text.endsWith(it.text()) }
+        val flow = s.flowNotice?.takeIf { ok && pill.kind == PillKind.NOTICE && pill.flow == it }
         when {
             flow != null -> showNotice(
                 LocalNotice(PillKind.NOTICE, if (flow.kind == FlowNotice.Kind.BACK) StatusId.FLOW_BACK else StatusId.FLOW_SWITCHED, holdMs = pill.holdMs, flow = flow, session = s.sessionId),

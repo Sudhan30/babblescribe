@@ -379,6 +379,10 @@ class LanguageNeutralWordingTest {
      */
     private val sentenceCeiling = mapOf(
         "PolishStyleScreen.kt" to 0,
+        // The floating mic: every word on the pill, the HUD, the toasts and the error panel is a string resource. Log lines carry `language-neutral-ok`.
+        "OverlayErrors.kt" to 0,
+        "OverlayPill.kt" to 0,
+        "DictationOverlayService.kt" to 0,
         "TranscribeAgainSheet.kt" to 0,
         "Connections.kt" to 39,
         "MeetingScreen.kt" to 2,

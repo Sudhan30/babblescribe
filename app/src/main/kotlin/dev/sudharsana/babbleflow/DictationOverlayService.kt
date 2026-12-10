@@ -261,7 +261,7 @@ class DictationOverlayService : AccessibilityService() {
         val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         if ((params.flags and flag != 0) == want) return
         params.flags = if (want) params.flags or flag else params.flags and flag.inv()
-        try { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, params) } catch (e: Exception) { Log.e(TAG, "keep screen on update failed", e) }
+        try { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, params) } catch (e: Exception) { Log.e(TAG, "keep screen on update failed", e) } // language-neutral-ok: log line, never shown
     }
     /** The take is no longer the floating mic's own recording, or the window is gone: no call may stay pending and the next take counts afresh. */
     private fun cancelHold() {
@@ -376,7 +376,7 @@ class DictationOverlayService : AccessibilityService() {
         if (overlayView == null || styleDark == null || wantsDark == styleDark) return
         if (state != State.IDLE || pill.kind != PillKind.HIDDEN || touching || isExpanded) return
         try { removeOverlay(); overlayShown = false; showOverlay(); applyOverlayVisibility() }
-        catch (e: Exception) { Log.e(TAG, "Overlay restyle failed", e) }
+        catch (e: Exception) { Log.e(TAG, "Overlay restyle failed", e) } // language-neutral-ok: log line, never shown
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -397,8 +397,8 @@ class DictationOverlayService : AccessibilityService() {
         appPrefs().registerOnSharedPreferenceChangeListener(appearanceListener)
         instance = this
         try {showOverlay()}catch(e:Exception) {
-            Log.e(TAG,"Could not create floating microphone",e)
-            toast("Android could not show the floating mic. Open BabbleScribe → Permissions & setup → Show floating mic now.")
+            Log.e(TAG,"Could not create floating microphone",e) // language-neutral-ok: log line, never shown
+            toast(getString(R.string.overlay_toast_show_failed,getString(R.string.routes_title_setup),getString(R.string.l10n_su_refresh_kbd)))
         }
         removeLegacyChannel()
         updateOverlayVisibility()
@@ -432,7 +432,7 @@ class DictationOverlayService : AccessibilityService() {
                 // Level ticks arrive on every emission and cannot change whether the overlay shows: skip the window and keyguard reads for them.
                 val visibilityKey=VisibilityKey(session.phase,session.source,session.paused,session.sessionId)
                 if(visibilityKey!=lastVisibilityKey) {updateOverlayVisibility();lastVisibilityKey=visibilityKey}
-                var doneLabel:String?=null
+                var done:PillDone?=null
                 if(session.phase==StudioPhase.READY && session.source=="overlay" && deliveredSession!=session.sessionId) {
                     deliveredSession=session.sessionId
                     // Unseen (keyguard up, or screen off): nothing is pasted and no command runs. A saved take has its words in Notes and the "Transcript
@@ -444,24 +444,24 @@ class DictationOverlayService : AccessibilityService() {
                         val words=held.consumeClipboardText()
                         if(words!=null && session.entryId==null) {copyToClipboard(sanitizeInsertedText(words));held.clipboardFinished(true)}
                     }
-                    if(!locked && session.text?.cleanupOutcome=="raw_fallback")toast("Polishing unavailable · inserting original words. Retry polishing in BabbleScribe.")
+                    // A polishing notice reaches the person once, on the pill (OverlayPill.forSession), never as a toast as well.
                     val controller=RecordingRuntime.get(this@DictationOverlayService)
                     if(!locked && !AppVisibility.isVisible)controller.consumeClipboardText()?.let {text->
                         val trigger=session.commandPhrase.orEmpty()
                         val instruction=CommandProcessor.extractCommand(text,trigger)
                         val trailing=CommandProcessor.extractTrailingCommand(text,trigger)
                         if(sessionProviders?.commands==true && session.commandPhrase!=null && originalTargetValid() && (instruction!=null || trailing!=null)) {
-                            state=State.TRANSCRIBING;commandRunning=true;applyPill(OverlayPill.command)
+                            state=State.TRANSCRIBING;commandRunning=true;applyPill(OverlayPill.command(pillWords))
                             val privateTake=session.privateResult
                             if(instruction!=null)handleVoiceCommand(instruction,privateTake=privateTake) else handleVoiceCommand(trailing!!.instruction,trailing.content,privateTake)
-                        } else {doneLabel=if(injectText(text,feedback=null,arm=true))"Inserted" else "Copied";controller.clipboardFinished(true)}
+                        } else {done=if(injectText(text,feedback=null,arm=true))PillDone.INSERTED else PillDone.NOT_INSERTED;controller.clipboardFinished(true)}
                     }
                 }
-                updatePill(session,doneLabel)
-                offerUndo(session,doneLabel)
+                updatePill(session,done)
+                offerUndo(session,done)
                 setOpacity(state!=State.IDLE || pill.kind!=PillKind.HIDDEN)
               } catch(e:Exception) {
-                Log.e(TAG,"Overlay state update failed",e)
+                Log.e(TAG,"Overlay state update failed",e) // language-neutral-ok: log line, never shown
                 recoverFromStateFailure()
               }
             }
@@ -469,7 +469,6 @@ class DictationOverlayService : AccessibilityService() {
     }
 
     private val NO_LEVEL=-1f
-    private val CANCEL_DESCRIPTION="Cancel recording"
     /** Feeds the live level to the level ring and waveform. A separate narrow flow: the main collector above does far more per emission. */
     private fun collectAudioLevel() {
         sessionScope.launch {
@@ -492,7 +491,7 @@ class DictationOverlayService : AccessibilityService() {
             refreshKeyboardSignal()
             checkUndoStillHere()
         } catch (e: Exception) {
-            Log.e(TAG, "onAccessibilityEvent handling failed", e)
+            Log.e(TAG, "onAccessibilityEvent handling failed", e) // language-neutral-ok: log line, never shown
         }
     }
 
@@ -526,7 +525,7 @@ class DictationOverlayService : AccessibilityService() {
         try {
             getSystemService(NotificationManager::class.java).deleteNotificationChannel(LEGACY_CHANNEL_ID)
         } catch (e: Exception) {
-            Log.w(TAG, "Could not delete the legacy notification channel", e)
+            Log.w(TAG, "Could not delete the legacy notification channel", e) // language-neutral-ok: log line, never shown
         }
     }
 
@@ -546,7 +545,7 @@ class DictationOverlayService : AccessibilityService() {
             }
             root?.recycle()
         } catch (e: Exception) {
-            Log.e(TAG, "refreshAccessibilityFocusSignal failed", e)
+            Log.e(TAG, "refreshAccessibilityFocusSignal failed", e) // language-neutral-ok: log line, never shown
         } finally {
             updateOverlayVisibility(ownTiming=true)
         }
@@ -684,14 +683,14 @@ class DictationOverlayService : AccessibilityService() {
     /** Reattach a lost or off-screen window without changing Android's permission grant. */
     fun refreshFloatingMic() {
         handler.post {
-            if(state!=State.IDLE) {toast("Finish the current dictation first");return@post}
+            if(state!=State.IDLE) {toast(getString(R.string.overlay_toast_finish_first));return@post}
             try {
                 removeOverlay();overlayShown=false;showOverlay();applyOverlayVisibility()
                 if(pill.kind!=PillKind.HIDDEN)renderPill()
-                toast("Floating mic refreshed. Open a keyboard in another app to use it.")
+                toast(getString(R.string.overlay_toast_refreshed))
             } catch(e:Exception) {
-                Log.e(TAG,"Floating microphone refresh failed",e)
-                toast("Android could not show the mic. Switch BabbleScribe off and on in Accessibility settings.")
+                Log.e(TAG,"Floating microphone refresh failed",e) // language-neutral-ok: log line, never shown
+                toast(getString(R.string.overlay_toast_refresh_failed))
             }
         }
     }
@@ -745,7 +744,7 @@ class DictationOverlayService : AccessibilityService() {
             }
             wm.updateViewLayout(view, lp)
         } catch (e: Exception) {
-            Log.e(TAG, "setTouchable failed", e)
+            Log.e(TAG, "setTouchable failed", e) // language-neutral-ok: log line, never shown
         }
     }
 
@@ -781,7 +780,7 @@ class DictationOverlayService : AccessibilityService() {
                     feedbackView?.let { wm.updateViewLayout(it, feedbackParams) }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "refreshBubbleSize failed", e)
+                Log.e(TAG, "refreshBubbleSize failed", e) // language-neutral-ok: log line, never shown
             }
         }
     }
@@ -809,7 +808,7 @@ class DictationOverlayService : AccessibilityService() {
                     feedbackView?.let { wm.updateViewLayout(it, feedbackParams) }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "refreshPosition failed", e)
+                Log.e(TAG, "refreshPosition failed", e) // language-neutral-ok: log line, never shown
             }
         }
     }
@@ -977,7 +976,7 @@ class DictationOverlayService : AccessibilityService() {
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
                 isClickable = true
                 isFocusable = true
-                contentDescription = CANCEL_DESCRIPTION
+                contentDescription = getString(R.string.overlay_cd_cancel)
                 // A 48dp touch target around the same 26dp glyph. The negative vertical margins keep the HUD at its old 40dp slot.
                 val s = (48 * dp).toInt()
                 val inset = (11 * dp).toInt()
@@ -1046,7 +1045,7 @@ class DictationOverlayService : AccessibilityService() {
                 try {
                     onKeyboardVisibilityChanged(insets.isVisible(WindowInsets.Type.ime()))
                 } catch (e: Exception) {
-                    Log.e(TAG, "IME insets check failed", e)
+                    Log.e(TAG, "IME insets check failed", e) // language-neutral-ok: log line, never shown
                 }
                 insets
             }
@@ -1167,7 +1166,7 @@ class DictationOverlayService : AccessibilityService() {
             wm.addView(feedback, feedbackParams)
             feedbackView = feedback
             feedbackLayoutParams = feedbackParams
-        } catch(e:Exception) {Log.w(TAG,"Floating microphone feedback window unavailable",e)}
+        } catch(e:Exception) {Log.w(TAG,"Floating microphone feedback window unavailable",e)} // language-neutral-ok: log line, never shown
     }
 
     private fun removeOverlay() {
@@ -1352,8 +1351,7 @@ class DictationOverlayService : AccessibilityService() {
         if (session.phase != StudioPhase.ERROR) return
         val error = OverlayErrors.classify(session, errorFacts(session), { getString(it) })
         hideErrorPanel()
-        val message = session.message.ifBlank { "Something went wrong" }.take(90)
-        val view = errorPanelView(message, error) { performErrorAction(it, session.sessionId, error) }
+        val view = errorPanelView(error) { performErrorAction(it, session.sessionId, error) }
         val params = panelParams(view, bubble)
         view.setOnTouchListener { _, ev ->
             if (ev.action == MotionEvent.ACTION_OUTSIDE) { panelClosedByOutsideAt = SystemClock.uptimeMillis(); hideErrorPanel() }
@@ -1363,7 +1361,7 @@ class DictationOverlayService : AccessibilityService() {
             (getSystemService(WINDOW_SERVICE) as WindowManager).addView(view, params)
             errorPanel = view
         } catch (e: Exception) {
-            Log.w(TAG, "Error panel unavailable", e)
+            Log.w(TAG, "Error panel unavailable", e) // language-neutral-ok: log line, never shown
         }
     }
 
@@ -1409,10 +1407,10 @@ class DictationOverlayService : AccessibilityService() {
      * Called after the pill for a finished take is chosen. Undo is offered only when that pill is the plain "Inserted": a provider switch
      * notice or a cleanup warning must still be read first, so those insertions get no Undo.
      */
-    private fun offerUndo(session: StudioState, doneLabel: String?) {
+    private fun offerUndo(session: StudioState, done: PillDone?) {
         val candidate = lastInsertion ?: return
         lastInsertion = null
-        val plain = doneLabel != null && OverlayPill.forSession(session, doneLabel).let { it.kind == PillKind.DONE && it.then == null }
+        val plain = done == PillDone.INSERTED && OverlayPill.forSession(session, pillWords, done).let { it.kind == PillKind.DONE && it.then == null }
         if (!plain || commandRunning || instance !== this || !undoAllowed()) { candidate.node.recycle(); return }
         overlayUndo.begin(candidate.expectation, candidate.node, candidate.windowId, candidate.generation, session.privateResult)
         verifyIndex = 0
@@ -1487,7 +1485,7 @@ class DictationOverlayService : AccessibilityService() {
             (getSystemService(WINDOW_SERVICE) as WindowManager).addView(view, params)
             undoPanel = view
         } catch (e: Exception) {
-            Log.w(TAG, "Undo panel unavailable", e)
+            Log.w(TAG, "Undo panel unavailable", e) // language-neutral-ok: log line, never shown
         }
     }
 
@@ -1572,8 +1570,8 @@ class DictationOverlayService : AccessibilityService() {
         runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(view) }
     }
 
-    /** The panel's content, also used off window by the screenshot test. One row per action, each at least 48dp tall. */
-    internal fun errorPanelView(message: String, error: OverlayError, onAction: (ErrorAction) -> Unit): LinearLayout {
+    /** The panel's content, also used off window by the screenshot test. One sentence, at most one line on where the audio is, then one row per action, each at least 48dp tall. */
+    internal fun errorPanelView(error: OverlayError, onAction: (ErrorAction) -> Unit): LinearLayout {
         val style = style
         val pad = (16 * dp).toInt()
         return scrollablePanel(LinearLayout(this).apply {
@@ -1585,15 +1583,16 @@ class DictationOverlayService : AccessibilityService() {
                 setColor(style.surface)
                 setStroke((1f * dp).toInt(), style.hairline)
             }
-            accessibilityPaneTitle = "Dictation error"
+            accessibilityPaneTitle = getString(R.string.overlay_error_title)
             addView(TextView(this@DictationOverlayService).apply {
-                text = message
+                text = error.sentence
                 textSize = 14f
                 typeface = style.medium
                 setTextColor(style.ink)
+                if (error.kept.isBlank()) setPadding(0, 0, 0, (8 * dp).toInt())
             })
-            addView(TextView(this@DictationOverlayService).apply {
-                text = error.detail
+            if (error.kept.isNotBlank()) addView(TextView(this@DictationOverlayService).apply {
+                text = error.kept
                 textSize = 13f
                 typeface = style.regular
                 setTextColor(style.muted)
@@ -1601,11 +1600,11 @@ class DictationOverlayService : AccessibilityService() {
             })
             error.actions.forEach { action ->
                 val label = when (action) {
-                    ErrorAction.RETRY -> "Retry"
-                    ErrorAction.COPY -> "Copy text"
+                    ErrorAction.RETRY -> getString(R.string.overlay_error_retry)
+                    ErrorAction.COPY -> getString(R.string.overlay_undo_copy)
                     ErrorAction.OPEN -> error.openLabel
                     ErrorAction.SETTINGS -> error.settingsLabel
-                    ErrorAction.DISMISS -> "Dismiss"
+                    ErrorAction.DISMISS -> getString(R.string.overlay_undo_dismiss)
                 }
                 addView(View(this@DictationOverlayService).apply { setBackgroundColor(style.hairline) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
                 addView(TextView(this@DictationOverlayService).apply {
@@ -1636,13 +1635,13 @@ class DictationOverlayService : AccessibilityService() {
                     errorKey = ""   // a second failure of this retry, even with the same message, is a new error with its own time
                     return
                 }
-                showFeedback("Can't retry safely. Use the other options.", 3000)
+                showFeedback(getString(R.string.overlay_cant_retry), 3000)
                 if (controller.state.value.phase == StudioPhase.ERROR) showErrorPanel()
             }
             ErrorAction.COPY -> {
                 // An explicit tap, through the same sensitive-marked clipboard write dictation already uses.
                 // Only the session the panel was opened for: a newer take's words are never copied from an old error.
-                controller.state.value.takeIf { it.sessionId == sessionId }?.text?.text?.takeIf { it.isNotBlank() }?.let { copyToClipboard(sanitizeInsertedText(it)); showFeedback("Copied", 1500) }
+                controller.state.value.takeIf { it.sessionId == sessionId }?.text?.text?.takeIf { it.isNotBlank() }?.let { copyToClipboard(sanitizeInsertedText(it)); showFeedback(getString(R.string.overlay_copied), 1500) }
                 finishError(sessionId)
             }
             ErrorAction.OPEN -> { error.openScreen?.let { openApp(it, error.openNoteId) }; finishError(sessionId) }
@@ -1683,9 +1682,9 @@ class DictationOverlayService : AccessibilityService() {
         else -> style.accent
     }
 
-    internal fun updatePill(session: StudioState, doneLabel: String?) {
+    internal fun updatePill(session: StudioState, done: PillDone?) {
         if (commandRunning) return
-        val next = OverlayPill.forSession(session, doneLabel, loadingText = ::loadingText)
+        val next = OverlayPill.forSession(session, pillWords, done)
         if (next.kind == PillKind.PROGRESS) {
             val key = OverlayPill.progressKey(session)
             if (key != progressKey) {
@@ -1709,12 +1708,15 @@ class DictationOverlayService : AccessibilityService() {
         } else if (next.kind == PillKind.PROGRESS) {
             // A retry that fails again is a new result for the same session and must be shown.
             terminalKey = ""
+        } else if (next.kind == PillKind.HIDDEN && session.phase == StudioPhase.READY && terminalKey == OverlayPill.terminalKey(session)) {
+            // The take's result is already on the pill and a later emission of the same take (the clipboard message changes once the words are
+            // delivered) carries no delivery of its own. It must not take the pill down: the pill ends by its own hold.
+            return
         }
         applyPill(next)
         if (next.kind == PillKind.ERROR && errorPanel != null) showErrorPanel()
         val flow = session.flowNotice
-        if (flow != null && next.kind == PillKind.NOTICE && next.text.endsWith(flow.text())) RecordingRuntime.get(this).noticeShown(session.sessionId)
-        else if (flow != null && next.then?.text?.endsWith(flow.text()) == true) RecordingRuntime.get(this).noticeShown(session.sessionId)
+        if (flow != null && OverlayPill.says(next, flow)) RecordingRuntime.get(this).noticeShown(session.sessionId)
     }
 
     private fun applyPill(next: PillState) {
@@ -1829,8 +1831,8 @@ class DictationOverlayService : AccessibilityService() {
     /** How many times the label views were written. Read by tests. */
     @Volatile internal var labelWrites=0
     private var languageName:String?=null
-    /** The pill text while a speech model loads after a flip, from the string resource. */
-    private fun loadingText(language:String)=getString(R.string.speech_loading_language_model,TranscriptionLanguages.displayName(language))
+    /** The words of every pill, from the phone's string resources. */
+    private val pillWords:PillWords by lazy {ContextPillWords(this)}
     /** The bubble's description: its name, then Phone only, then the language of the toggle. [phoneOnly] defaults to the current setting. */
     private fun baseDescription(phoneOnly:Boolean=PhoneOnly.isOn(this)):String =
         getString(R.string.overlay_content_description)+(if(phoneOnly)". "+getString(R.string.vk_phone_only) else "")+(languageName?.let {". $it"} ?: "")
@@ -1842,12 +1844,12 @@ class DictationOverlayService : AccessibilityService() {
         val params = layoutParams ?: return
         val shown = when {
             pill.kind != PillKind.PROGRESS -> pill.text
-            cancelArmed -> OverlayPill.CONFIRM_TEXT
-            stalled -> OverlayPill.STALLED_TEXT
+            cancelArmed -> getString(OverlayPill.CONFIRM_RES)
+            stalled -> getString(OverlayPill.STALLED_RES)
             else -> pill.text
         }
         pillText?.text = shown
-        overlay.contentDescription = if (pill.recoverable) "$shown. Double tap for options" else shown
+        overlay.contentDescription = if (pill.recoverable) getString(R.string.overlay_pill_cd_options, shown) else shown
         // A switch notice is read out once, politely, without taking focus.
         overlay.accessibilityLiveRegion = if (pill.kind == PillKind.NOTICE) View.ACCESSIBILITY_LIVE_REGION_POLITE else View.ACCESSIBILITY_LIVE_REGION_NONE
         spinner?.visibility = if (pill.spinner) View.VISIBLE else View.GONE
@@ -2031,7 +2033,7 @@ class DictationOverlayService : AccessibilityService() {
         when (state) {
             State.IDLE -> startRecording()
             State.RECORDING -> stopAndTranscribe()
-            State.TRANSCRIBING -> if(RecordingRuntime.get(this).state.value.source=="keyboard")showFeedback("Finishing a voice keyboard dictation")
+            State.TRANSCRIBING -> if(RecordingRuntime.get(this).state.value.source=="keyboard")showFeedback(getString(R.string.overlay_busy_keyboard))
         }
     }
 
@@ -2040,7 +2042,7 @@ class DictationOverlayService : AccessibilityService() {
         targetGeneration++
         recordingTarget?.recycle()
         recordingTarget=focusProvider()
-        if(recordingTarget?.isPassword==true) {toast("Dictation is disabled in password fields");return}
+        if(recordingTarget?.isPassword==true) {toast(getString(R.string.vk_password_blocked));return}
         val controller=RecordingRuntime.get(this)
         if(controller.state.value.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING))return
         val commands=prefs().getBoolean("voice_commands_enabled",false)
@@ -2054,8 +2056,8 @@ class DictationOverlayService : AccessibilityService() {
         // A new attempt is a new error if it fails: a take that never began (no microphone permission, no speech engine, low storage) has no session id, so
         // two such failures would otherwise share one clock key and the second would inherit the first one's used up minute.
         errorKey=""
+        // A take that could not start ends in ERROR and the pill says so (OverlayPill.forSession), so there is no toast on top of it.
         controller.start(copyOnReady=true,fromOverlay=true);controller.lock()
-        if(controller.state.value.phase==StudioPhase.ERROR)toast(controller.state.value.message)
     }
     private fun stopAndTranscribe() {
         // The expanded HUD (and its Stop button) belongs to RECORDING only.
@@ -2076,9 +2078,10 @@ class DictationOverlayService : AccessibilityService() {
         cancelButton?.apply {
             imageTintList = ColorStateList.valueOf(if (armed) style.recording else style.muted)
             // TalkBack hears the confirm prompt on the first tap, then the normal label again after.
-            contentDescription = if (armed) OverlayPill.CONFIRM_TEXT else CANCEL_DESCRIPTION
-            androidx.core.view.ViewCompat.setStateDescription(this, if (armed) OverlayPill.CONFIRM_TEXT else null)
-            if (armed) announceForAccessibility(OverlayPill.CONFIRM_TEXT)
+            val confirm = getString(OverlayPill.CONFIRM_RES)
+            contentDescription = if (armed) confirm else getString(R.string.overlay_cd_cancel)
+            androidx.core.view.ViewCompat.setStateDescription(this, if (armed) confirm else null)
+            if (armed) announceForAccessibility(confirm)
         }
     }
 
@@ -2088,7 +2091,7 @@ class DictationOverlayService : AccessibilityService() {
         if (controller.state.value.source == "meeting") {setHudCancelArmed(false);showMeetingNotice();return}
         if (!hudCancelArmed) {
             setHudCancelArmed(true)
-            showFeedback(OverlayPill.CONFIRM_TEXT, OverlayPill.CONFIRM_MS)
+            showFeedback(getString(OverlayPill.CONFIRM_RES), OverlayPill.CONFIRM_MS)
             return
         }
         setHudCancelArmed(false)
@@ -2103,7 +2106,7 @@ class DictationOverlayService : AccessibilityService() {
      * before the trigger phrase) the command runs on that text instead, and
      * the result is inserted like normal dictation. */
     private fun handleVoiceCommand(instruction: String, dictated: String? = null, privateTake: Boolean = true) {
-        if(PhoneOnly.isOn()) {handler.post {toast(PhoneOnly.COMMAND_PAUSED);goIdle()};return}
+        if(PhoneOnly.isOn()) {handler.post {toast(userText(this,PhoneOnly.COMMAND_PAUSED));goIdle()};return}
         val route=sessionProviders ?: return
         // Read now, not when recording started: the user may have turned Phone and my server only on since.
         val cloudAllowed = SpeechFlows.load(this).cloudAllowed
@@ -2205,7 +2208,7 @@ class DictationOverlayService : AccessibilityService() {
         // [privacy] Replacement uses ACTION_SET_TEXT (no clipboard), so the
         // clipboard is only used as the fallback when it fails.
         if (!replaced) copyToClipboard(text)
-        Log.i(TAG, if (replaced) "Command replace succeeded" else "Command replace failed; clipboard fallback only")
+        Log.i(TAG, if (replaced) "Command replace succeeded" else "Command replace failed; clipboard fallback only") // language-neutral-ok: log line, never shown
         showFeedback(
             getString(if (replaced) R.string.command_applied else R.string.replace_failed_clipboard),
             if (replaced) 2000 else 3000
@@ -2213,7 +2216,7 @@ class DictationOverlayService : AccessibilityService() {
     }
 
     private fun tryReplaceEntireNode(node: AccessibilityNodeInfo, text: String, expectedHash: ByteArray): Boolean {
-        logNode("Trying full replace on node", node)
+        logNode("Trying full replace on node", node) // language-neutral-ok: log line, never shown
         // Do not refocus an old field or replace text edited during a slow provider request.
         if (!node.refresh() || !node.isFocused || node.isPassword || node.isShowingHintText ||
             !java.security.MessageDigest.isEqual(OverlayUndoRules.sha256(node.text?.toString().orEmpty()), expectedHash)) return false
@@ -2223,7 +2226,7 @@ class DictationOverlayService : AccessibilityService() {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
             }
             val setTextOk = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-            Log.i(TAG, "Full-replace ACTION_SET_TEXT => $setTextOk")
+            Log.i(TAG, "Full-replace ACTION_SET_TEXT => $setTextOk") // language-neutral-ok: log line, never shown
             if (setTextOk) return true
         }
         return false
@@ -2282,7 +2285,7 @@ class DictationOverlayService : AccessibilityService() {
         val valid = target != null && target.refresh() && target.isFocused && !target.isPassword && target == focused
         focused?.recycle()
         val candidates = if (valid) listOf(AccessibilityNodeInfo.obtain(target!!)) else emptyList()
-        Log.i(TAG, "Inserting into original dictation field: $valid")
+        Log.i(TAG, "Inserting into original dictation field: $valid") // language-neutral-ok: log line, never shown
         // Undo is decided here, from the field as it is before the paste. Only a plain dictation arms it: a voice command passes arm = false.
         val before = if (valid && arm && undoAllowed()) AccessibilityUndoNode(target!!) else null
         val expectation = before?.let { OverlayUndoRules.prepare(it.view(), text) }
@@ -2299,7 +2302,7 @@ class DictationOverlayService : AccessibilityService() {
             candidates.forEach { it.recycle() }
         }
 
-        Log.i(TAG, if (injected) "Text injection action reported success" else "No injection action succeeded; clipboard fallback only")
+        Log.i(TAG, if (injected) "Text injection action reported success" else "No injection action succeeded; clipboard fallback only") // language-neutral-ok: log line, never shown
         if (!injected) feedback?.let { showFeedback(it, feedbackDurationMs) }
         if (injected && expectation != null) lastInsertion = PreparedInsertion(expectation, before!!.copy(), target!!.windowId, targetGeneration)
         return injected
@@ -2321,7 +2324,7 @@ class DictationOverlayService : AccessibilityService() {
     }
 
     private fun tryInjectIntoNode(node: AccessibilityNodeInfo, text: String): Boolean {
-        logNode("Trying node", node)
+        logNode("Trying node", node) // language-neutral-ok: log line, never shown
 
         node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
 
@@ -2332,7 +2335,7 @@ class DictationOverlayService : AccessibilityService() {
                 PasteStep.SetText -> trySetText(node, text)
                 is PasteStep.Custom -> node.performAction(step.id)
             }
-            Log.i(TAG, "Paste step $step => $ok")
+            Log.i(TAG, "Paste step $step => $ok") // language-neutral-ok: log line, never shown
             if (ok) return true
         }
 
