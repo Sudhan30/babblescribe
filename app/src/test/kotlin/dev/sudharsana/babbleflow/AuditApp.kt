@@ -210,10 +210,14 @@ internal class AuditApp(
         FIRST_RUN -> listOf("first-run-model" to { compose.onNodeWithTag("first-run-card-phone").performScrollTo().performClick(); compose.waitForIdle() })
         // The nine detail sections of Insights sit behind one closed row. Open it, once at its own edge and once at the bottom of the page, so they stay audited.
         Routes.INSIGHTS -> {
-            fun openDetails() { compose.awaitTag("insight-more-details"); compose.onNodeWithTag("insight-more-details").performScrollTo().performClick(); compose.waitForIdle() }
+            fun openDetails() {
+                compose.awaitTag("insight-more-details"); compose.onNodeWithTag("insight-more-details").performScrollTo().performClick(); compose.waitForIdle()
+                // The Rhythm section is the first detail section that is always there (also with no notes), so a row that did not open fails the walk here.
+                compose.awaitTag("insight-days")
+            }
             listOf(
-                "insights-details" to { openDetails() },
-                "insights-details-bottom" to {
+                INSIGHTS_DETAILS to { openDetails() },
+                INSIGHTS_DETAILS_BOTTOM to {
                     openDetails()
                     compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true).fetchSemanticsNodes()
                         .firstOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0 }?.let { node ->
@@ -331,9 +335,11 @@ internal class AuditApp(
         private const val FIRST_RUN = "first-run"
         private const val MEETING_SAVED = "meeting-saved"
         private const val MEETING_INTERRUPTED = "meeting-interrupted"
+        private const val INSIGHTS_DETAILS = "insights-details"
+        private const val INSIGHTS_DETAILS_BOTTOM = "insights-details-bottom"
 
         /** The newest screens. A walk that never reached one of them has silently stopped auditing it, so both tests assert these were visited. */
         fun newScreens(populated: Boolean): Set<String> =
-            setOf(FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED) + (if (populated) setOf(AUDIO_ONLY) else emptySet())
+            setOf(FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED, INSIGHTS_DETAILS, INSIGHTS_DETAILS_BOTTOM) + (if (populated) setOf(AUDIO_ONLY) else emptySet())
     }
 }

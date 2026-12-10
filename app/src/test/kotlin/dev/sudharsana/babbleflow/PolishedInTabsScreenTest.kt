@@ -32,6 +32,7 @@ class PolishedInTabsScreenTest {
     // UnconfinedTestDispatcher, which resumed a recomposition on whichever thread finished the work (here the IO thread of a repository save), so
     // a frame was measured on that thread while the test thread was laying out too ("DepthSortedSet.add called on an unattached node"), now and then, under load.
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val freshPageRead = FreshNotePageReadMemory()
     private val app get() = compose.activity
     private val prefs get() = app.appPrefs()
     private val oldCall = RewriteRun.polishedCall
@@ -74,9 +75,8 @@ class PolishedInTabsScreenTest {
             }
         }
         compose.waitForIdle()
-        // The writing route is read off the main thread, and when it lands the page changes above the tab row: the Suggest title button turns on, or a
-        // line saying why it is off is inserted and moves the tabs down. A tap pressed before that move and released after it ends outside the tab and is
-        // dropped. Wait for the route so the layout is settled before any tap.
+        // The writing route is read off the main thread. The rule above starts the page with nothing remembered, so it holds the title row's room from the
+        // first frame and the tab row stays put when the read lands (see notePageSettled); wait for the page before any tap.
         compose.awaitNotePageSettled()
     }
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()

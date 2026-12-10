@@ -50,6 +50,16 @@ Keep Inter, the established type scale, 24dp page gutters, 48dp action targets a
 
 **Empty states (amended).** An empty state may show a 48dp tonal icon medallion above its words, using existing container colours. The earlier rule was plain words with no illustration. Text must wrap, and content must scroll at large font sizes. Do not force headings or status lines into fixed heights. In code `EmptyState` shows the medallion by default; an error passes `icon = null` and stays plain words.
 
+**Chips and badges.** Three parts in `ui/components` are the vocabulary for new screens, one for each job:
+
+| Job | Part | Use it for |
+| --- | --- | --- |
+| Pick one | `ChoiceChip(label, selected, onClick, modifier)` | A short set of choices or filters: Settings choosers, the Insights and Notes filters. The tinted fill and primary border mark the selected chip, and the screen reader hears it as selected. |
+| Do something | `ActionChip(onClick, label, modifier, enabled)` | A chip that runs one action. |
+| Show a state | `StatusBadge(text, modifier, icon, tone)` | A read only pill with words and an optional icon. `tone` is `BadgeTone.NEUTRAL`, `ACCENT` or `PROBLEM` and only sets colours, so the words and icon always carry the meaning. It takes no tap. |
+
+A caller tags a chip or badge through `modifier` (`Modifier.testTag(...)`). Do not build a `FilterChip` or copy `filterChipBorder` on a new screen: `SharedChipsTest` fails on it. That test lists the held screens that still keep their own copy (Models, Server, Speech jobs, Personal voice). The list may only shrink as the Settings redesign moves them onto these parts. The Recorder's private session chip also keeps its own look for now (a small rounded rectangle with the larger label type), so adopting `StatusBadge` there is a visible change and needs an owner decision.
+
 Dark mode uses the same roles with deep green surfaces and lighter accents. It never reuses a light pastel as a large dark background. System, Light and Dark appearance preferences continue to work. Wallpaper colours do not override the palette.
 
 ## Delivery and acceptance
@@ -60,7 +70,7 @@ Dark mode uses the same roles with deep green surfaces and lighter accents. It n
 4. Check text and icon contrast, including secondary and tertiary pairs and status text on the Home panel. Run the repository's full local gate for both flavors before pushing.
 5. Review narrow layouts, large fonts and recording states. A phone check remains necessary for real keyboard and floating mic appearance and interaction.
 
-This change concerns presentation. Backup activation, provider routing, permissions, accessibility behaviour, privacy disclosures and the paired server are outside its implementation scope. Existing owner device gates in `docs/HANDOFF.md` still apply.
+This change concerns presentation. Backup activation, provider routing, permissions, accessibility behaviour, privacy disclosures and the paired server are outside its implementation scope. Existing owner device checks still apply.
 
 ## App renders
 

@@ -39,8 +39,6 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -74,6 +72,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.sudharsana.babbleflow.ui.components.ChoiceChip
 import dev.sudharsana.babbleflow.ui.components.DisclosureRow
 import dev.sudharsana.babbleflow.ui.components.EmptyState
 import dev.sudharsana.babbleflow.ui.components.ChartBar
@@ -417,7 +416,7 @@ internal fun filtersWorthShowing(options: InsightOptions, filter: InsightFilter)
             ChipGroup(stringResource(R.string.insx_filter_polishing), values(options.cleanups, filter.cleanup), filter.cleanup, { ctx.getString(it.res) }) { onChange(filter.copy(cleanup = it)) }
             if (options.hasPinned || filter.pinnedOnly) {
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    InsightChip(stringResource(R.string.insx_filter_pinned), filter.pinnedOnly, "insight-filter-pinned") { onChange(filter.copy(pinnedOnly = !filter.pinnedOnly)) }
+                    ChoiceChip(stringResource(R.string.insx_filter_pinned), filter.pinnedOnly, { onChange(filter.copy(pinnedOnly = !filter.pinnedOnly)) }, Modifier.testTag("insight-filter-pinned"))
                 }
             }
         }
@@ -431,28 +430,10 @@ internal fun filtersWorthShowing(options: InsightOptions, filter: InsightFilter)
         Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
             values.forEach { value ->
-                InsightChip(label(value), value == chosen, "insight-filter-$title-${label(value)}") { onChoose(if (value == chosen) null else value) }
+                ChoiceChip(label(value), value == chosen, { onChoose(if (value == chosen) null else value) }, Modifier.testTag("insight-filter-$title-${label(value)}"))
             }
         }
     }
-}
-
-@Composable internal fun InsightChip(label: String, selected: Boolean, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier.testTag(tag),
-        label = { Text(label, style = MaterialTheme.typography.labelLarge) },
-        shape = MaterialTheme.shapes.small,
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true, selected = selected,
-            borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.primary,
-        ),
-    )
 }
 
 /** Keeps the filter across rotation and process recreation. Empty text stands for "any". */
@@ -610,8 +591,8 @@ private val InsightFilterSaver = listSaver<InsightFilter, Any>(
         }
         if (calendarAvailable) {
             Row(Modifier.padding(top = Spacing.s8).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                InsightChip(stringResource(R.string.insx_bars), !calendar, "insight-view-bars") { calendar = false }
-                InsightChip(stringResource(R.string.insx_calendar), calendar, "insight-view-calendar") { calendar = true }
+                ChoiceChip(stringResource(R.string.insx_bars), !calendar, { calendar = false }, Modifier.testTag("insight-view-bars"))
+                ChoiceChip(stringResource(R.string.insx_calendar), calendar, { calendar = true }, Modifier.testTag("insight-view-calendar"))
             }
         }
         when {

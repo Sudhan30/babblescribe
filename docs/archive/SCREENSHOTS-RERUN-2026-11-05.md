@@ -1,5 +1,7 @@
 # Screenshots and rerun model choice, 5 November 2026
 
+> Archived history. This report records the state of the app on its date and is not guidance for new work. See [docs/maintainers/README.md](../maintainers/README.md) for current notes.
+
 The owner requested screenshots throughout BabbleScribe and a model picker for Transcribe again. This supersedes the screenshot policy recorded in the 4 November audits. The app activity and selected text dictionary activity clear FLAG_SECURE. App dialogs explicitly allow capture, including the API connection and recovery dialogs. The obsolete secure route set is removed. Existing secret field masking, storage encryption and private take behavior are unchanged. PRIVACY.md describes captures and recent app previews, and the published HTML was regenerated.
 
 Transcribe again starts with Choose a model. Use current setup is an explicit alternative that preserves the full saved flow. The model path offers all installed phone speech models and all configured speech compatible connections, including the paired server. Users may type an arbitrary model ID supported by that endpoint or browse its models. Add speech API saves a compatible connection without adding it to a flow. Speech and polishing choices affect one run only. A local archive now survives route capture and reaches the phone engine. A missing explicit model fails rather than falling back to a different model. Existing backend checks still enforce destination consent and Phone and my server only.

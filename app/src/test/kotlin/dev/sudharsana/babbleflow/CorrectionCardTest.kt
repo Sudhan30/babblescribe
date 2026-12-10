@@ -25,6 +25,7 @@ import javax.crypto.KeyGenerator
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CorrectionCardTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val freshPageRead = FreshNotePageReadMemory()
     private val app get() = compose.activity
     private val prefs get() = app.appPrefs()
     private val fix = CorrectionFinder.Correction("Sudarsana", "Sudharsana")
@@ -197,7 +198,7 @@ class CorrectionCardTest {
      */
     private fun typeFixAndTapSave(fixed: String, waitForSavedLine: Boolean = false) {
         waitStep("the editor to be enabled") { compose.onAllNodes(hasTestTag("transcript-text") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        waitStep("the note page to settle (the title line, or Suggest title turned on)") { compose.notePageSettled() }
+        waitStep("the note page to settle (see notePageSettled)") { compose.notePageSettled() }
         compose.onNodeWithTag("transcript-text").performTextReplacement(fixed)
         waitStep("the field to hold the new text") { input("transcript-text") == fixed }
         waitStep("Save changes to be enabled") { compose.onAllNodes(hasText("Save changes") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
