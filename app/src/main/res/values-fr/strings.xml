@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">Micro flottant de BabbleScribe. Affiche un micro au-dessus des autres applications tant que votre clavier est ouvert, tant qu’une dictée lancée avec lui est en cours et jusqu’à une minute après l’échec d’une telle dictée, ou tant que ses options restent ouvertes. Saisit vos mots dictés dans le champ où vous étiez. Ce n’est pas un outil d’accessibilité. Ignore les champs que les applications marquent comme mots de passe.</string>
+    <string name="accessibility_description">Micro flottant de BabbleScribe. Affiche un micro au-dessus des autres applications tant que votre clavier est ouvert, tant qu’une dictée lancée avec lui est en cours et jusqu’à une minute après l’échec d’une telle dictée, ou tant que les options de l’erreur restent ouvertes. Saisit vos mots dictés dans le champ où vous étiez. Ce n’est pas un outil d’accessibilité. Ignore les champs que les applications marquent comme mots de passe.</string>
     <string name="cancel">Annuler</string>
 
 

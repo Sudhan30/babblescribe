@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">BabbleScribe のフローティングマイク。キーボードが開いている間、これで始めた音声入力が続いている間、その音声入力が失敗してから最長1分間、またはその選択肢が開いている間、他のアプリの上にマイクを表示します。音声入力した言葉を入力中の欄に入力します。ユーザー補助ツールではありません。アプリがパスワードとして指定した欄は読み取りません。</string>
+    <string name="accessibility_description">BabbleScribe のフローティングマイク。キーボードが開いている間、これで始めた音声入力が続いている間、その音声入力が失敗してから最長1分間、またはエラーの選択肢が開いている間、他のアプリの上にマイクを表示します。音声入力した言葉を入力中の欄に入力します。ユーザー補助ツールではありません。アプリがパスワードとして指定した欄は読み取りません。</string>
     <string name="cancel">キャンセル</string>
 
 

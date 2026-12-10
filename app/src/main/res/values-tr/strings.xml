@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">BabbleScribe için yüzen mikrofon. Klavyeniz açıkken, onunla başlattığınız bir dikte sürerken ve böyle bir dikte başarısız olduktan sonra en fazla bir dakika boyunca ya da seçenekleri açık kaldığı sürece diğer uygulamaların üzerinde bir mikrofon gösterir. Dikte ettiğiniz sözcükleri bulunduğunuz alana yazar. Bir erişilebilirlik aracı değildir. Uygulamaların parola olarak işaretlediği alanları atlar.</string>
+    <string name="accessibility_description">BabbleScribe için yüzen mikrofon. Klavyeniz açıkken, onunla başlattığınız bir dikte sürerken ve böyle bir dikte başarısız olduktan sonra en fazla bir dakika boyunca ya da hata seçenekleri açık kaldığı sürece diğer uygulamaların üzerinde bir mikrofon gösterir. Dikte ettiğiniz sözcükleri bulunduğunuz alana yazar. Bir erişilebilirlik aracı değildir. Uygulamaların parola olarak işaretlediği alanları atlar.</string>
     <string name="cancel">İptal</string>
 
 

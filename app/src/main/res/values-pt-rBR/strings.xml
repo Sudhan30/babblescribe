@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">Microfone flutuante do BabbleScribe. Mostra um microfone sobre outros apps enquanto o teclado está aberto, enquanto um ditado iniciado por ele está em andamento e por até um minuto depois que esse ditado falhar, ou enquanto as opções dele estiverem abertas. Digita as palavras ditadas no campo em que você estava. Não é uma ferramenta de acessibilidade. Ignora campos que os apps marcam como senhas.</string>
+    <string name="accessibility_description">Microfone flutuante do BabbleScribe. Mostra um microfone sobre outros apps enquanto o teclado está aberto, enquanto um ditado iniciado por ele está em andamento e por até um minuto depois que esse ditado falhar, ou enquanto as opções do erro estiverem abertas. Digita as palavras ditadas no campo em que você estava. Não é uma ferramenta de acessibilidade. Ignora campos que os apps marcam como senhas.</string>
     <string name="cancel">Cancelar</string>
 
 

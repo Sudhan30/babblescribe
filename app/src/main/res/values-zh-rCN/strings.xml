@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">BabbleScribe 的悬浮麦克风。键盘打开时、用它开始的听写仍在进行时，以及这样的听写失败后最多一分钟内（或其选项保持打开时），在其他应用上方显示麦克风。会将听写的文字输入到您所在的输入框。这不是无障碍工具。会跳过应用标记为密码的输入框。</string>
+    <string name="accessibility_description">BabbleScribe 的悬浮麦克风。键盘打开时、用它开始的听写仍在进行时，以及这样的听写失败后最多一分钟内（或错误选项保持打开时），在其他应用上方显示麦克风。会将听写的文字输入到您所在的输入框。这不是无障碍工具。会跳过应用标记为密码的输入框。</string>
     <string name="cancel">取消</string>
 
 

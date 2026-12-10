@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">Floating mic for BabbleScribe. Shows a mic over other apps while your keyboard is open, while a dictation you started with it is running, and for up to a minute after such a dictation failed or as long as its options are open. Types your dictated words into the field you were in. Not an accessibility tool. Skips fields that apps mark as passwords.</string>
+    <string name="accessibility_description">Floating mic for BabbleScribe. Shows a mic over other apps while your keyboard is open, while a dictation you started with it is running, and for up to a minute after such a dictation failed or as long as its error options are open. Types your dictated words into the field you were in. Not an accessibility tool. Skips fields that apps mark as passwords.</string>
     <string name="cancel">Cancel</string>
 
 
