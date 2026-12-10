@@ -215,7 +215,7 @@ Nothing here touches the dictation path. The executor (`FlowExecutor`, `SpeechFl
 | Test | Pins today | Change |
 |---|---|---|
 | `FirstRunTest` | "Not chosen yet" for a fresh install, from `FirstRun.summary` | no screen reads `FirstRun.summary` for the Speech line; a fresh install reads On my phone with NEEDS_MODEL |
-| `FlowScreenTest`, `DeepgramConsentTest`, `GeminiConsentTest`, `SarvamConsentTest` | the sheet title counted from the end | the number is the real position, and a step that lands first gets the first wording; cases that really append keep their text |
+| `FlowScreenTest`, `DeepgramConsentTest`, `GeminiConsentTest`, `SarvamConsentTest` | the sheet title counted from the end | the number is the real position, and a step that will be the first active step (no step above its place is switched on and not held) gets the first wording; cases behind an active step keep their text |
 | `SpeechFlowWipeTest` | `SpeechFlows.addToFlow` placement; the phone choice names every step that is not the phone, and `selectPhone` leaves only the phone step | unchanged for `addToFlow` ("a server added behind an installed phone model stays second" stays true in Advanced); the new cases for `useFirst` are in a new class, `SpeechFlowUseFirstTest`; the phone choice case is rewritten for `SpeechFlows.switchedOffBy` and `useFirst` |
 | `FirstRunUiTest`, `SpeechFlowTest` (oss) | after "Use only this phone" only the phone step is left; `FirstRun.choose` collapses a stored flow | the other steps stay stored, switched off; `FirstRun.choose` leaves the flow alone |
 | Every test that turns Phone and my server only on by saving a flow | `SpeechFlows.save` writes `cloud_allowed` | the test calls `SpeechFlows.setCloudAllowed` |
