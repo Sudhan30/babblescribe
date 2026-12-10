@@ -29,6 +29,7 @@ import javax.crypto.KeyGenerator
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StudioUiTest {
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val freshPageRead=FreshNotePageReadMemory()
     private lateinit var history:TranscriptRepository
     private lateinit var studio:StudioViewModel
     private val words="Hello world. வணக்கம் உலகம்."
