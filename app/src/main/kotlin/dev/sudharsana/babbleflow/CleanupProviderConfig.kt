@@ -32,10 +32,10 @@ data class CleanupProviderConfig(
     fun chatCompletionsUrl(): HttpUrl = endpoint()
     fun endpoint(): HttpUrl {
         val configured = if (provider == Provider.GROQ) GROQ_CHAT_COMPLETIONS_URL else baseUrl
-        val url = configured.trim().toHttpUrlOrNull() ?: throw IllegalArgumentException("Enter a valid HTTPS base URL")
+        val url = configured.trim().toHttpUrlOrNull() ?: throw ConnectionProblem(ConnectionNote.ADDRESS_INVALID, "Enter a valid HTTPS base URL")
         url.requireTransport(allowHttp, "Use HTTPS or explicitly allow private-network HTTP")
-        require(url.username.isEmpty() && url.password.isEmpty() && url.query == null && url.fragment == null) {
-            "Keep credentials in the key field; remove URL queries and fragments"
+        if (!(url.username.isEmpty() && url.password.isEmpty() && url.query == null && url.fragment == null)) {
+            throw ConnectionProblem(ConnectionNote.ADDRESS_EXTRAS, "Keep credentials in the key field; remove URL queries and fragments")
         }
         val encodedPath = url.encodedPath.trimEnd('/')
         if (provider == Provider.GEMINI || url.host.contains("generativelanguage.googleapis.com")) {
@@ -73,7 +73,7 @@ data class CleanupProviderConfig(
 }
 
 internal fun textModelRequest(system: String, user: String, apiKey: String, config: CleanupProviderConfig, maxOutputTokens:Int=2048): Request {
-    require(apiKey.isNotBlank() || config.allowNoKey) { "An API key is required for this profile" }
+    if (!(apiKey.isNotBlank() || config.allowNoKey)) throw ConnectionProblem(ConnectionNote.KEY_NEEDED, "An API key is required for this profile")
     require(config.requestModel().isNotBlank()) { "Choose a model" }
     require(maxOutputTokens in 256..8192) {"Invalid text output budget"}
     val body = JSONObject()

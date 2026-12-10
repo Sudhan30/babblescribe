@@ -55,11 +55,16 @@ internal class AuditApp(
     private var meetingShown by mutableStateOf<MeetingResult?>(null)
     /** The "stopped early" text the phone shows with Continue and Finish while a meeting waits in the sweep; null for every other state. */
     private var meetingInterrupted by mutableStateOf<String?>(null)
+    /** The note id of the Meeting view being shown alone; null for every other state. */
+    private var meetingViewShown by mutableStateOf<String?>(null)
+    /** The cipher of this walk's stores, so the Meeting view's own stores (it reads the shared ones) can be made on demand. */
+    private var cipher: AesHistoryCipher? = null
+    private var meetingStoresMade = false
 
     /** The name of this configuration, for the output folder. */
     val name: String get() = "${if (dark) "dark" else "light"}-${c.resources.configuration.screenWidthDp}x${c.resources.configuration.screenHeightDp}-$scale-${if (populated) "populated" else "empty"}"
 
-    fun restore() { VoiceRecordingStore.resetForTest(); UsageSinks.resetForTest(); BrowserPanel.resetForTest() }
+    fun restore() { VoiceRecordingStore.resetForTest(); UsageSinks.resetForTest(); BrowserPanel.resetForTest(); if (meetingStoresMade) { MeetingRuntime.resetForTest(); TranscriptRepository.resetForTest(); meetingStoresMade = false } }
 
     fun start() {
         // The editor shows Get a key only when a browser panel exists; Robolectric has none, so name one (nothing is ever opened).
@@ -71,6 +76,7 @@ internal class AuditApp(
         c.appPrefs().edit().clear().putString(FirstRun.KEY, "phone").putString("appearance", if (dark) "Dark" else "Light").commit()
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val cipher = AesHistoryCipher { key }
+        this.cipher = cipher
         val history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "audit-${UUID.randomUUID()}.db"), cipher))
         val recordings = VoiceRecordingStore.createForTest(File(c.cacheDir, "audit-recordings-${UUID.randomUUID()}"), cipher)
         if (populated) populate(history, recordings)
@@ -85,6 +91,12 @@ internal class AuditApp(
             if (done != null) BabbleFlowTheme(dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     MeetingContent(MeetingUi(spaceLine = "About 3 h 40 min of space", finished = done, note = done.message, interrupted = meetingInterrupted))
+                }
+            }
+            else if (meetingViewShown != null) BabbleFlowTheme(dark) {
+                // The Meeting view is reached by tapping a meeting row, which the walk's own history cannot hold (the view reads the shared stores), so it stands alone on the page background.
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    MeetingViewScreen(c, checkNotNull(meetingViewShown), onBack = {}, backDescription = "Back to notes", navigate = {})
                 }
             }
             else if (!shareSheet) key(route, generation) { BabbleFlowApp(c, route, history) }
@@ -151,11 +163,34 @@ internal class AuditApp(
 
     private fun open(visit: Visit) {
         visit.prepare()
-        compose.runOnIdle { route = visit.start; generation++; shareSheet = false; meetingShown = null; meetingInterrupted = null }
+        compose.runOnIdle { route = visit.start; generation++; shareSheet = false; meetingShown = null; meetingInterrupted = null; meetingViewShown = null }
         compose.waitForIdle()
         visit.taps.forEach { compose.onNodeWithText(it).performScrollTo().performClick(); compose.waitForIdle() }
         visit.then()
     }
+
+    /**
+     * A finished meeting with two speakers and a few turns, for the Meeting view. That screen reads the shared stores, not the walk's own, so they are made here.
+     */
+    private fun seedMeetingView() {
+        // Each pop-up of the visit opens on a fresh copy of the screen and runs this again; the stores are made once per walk.
+        if (meetingStoresMade) return
+        val cipher = checkNotNull(cipher)
+        val repo = TranscriptRepository.createForTest(c, cipher)
+        meetingStoresMade = true
+        val meetings = MeetingRuntime.createForTest(c, cipher)
+        val recordings = VoiceRecordingStore.get(c)
+        recordings.create(MEETING_VIEW_ID, 16000); recordings.append(MEETING_VIEW_ID, ByteArray(9600)); recordings.modify(MEETING_VIEW_ID) { it.copy(status = "complete") }
+        val epoch = runBlocking {
+            repo.save(TranscriptEntry(id = MEETING_VIEW_ID, text = "Plain meeting words", recordingId = MEETING_VIEW_ID, source = "meeting", title = "Planning the quarter with the whole team"), repo.policy())
+            repo.policy().epoch
+        }
+        meetings.putMeeting(MeetingRecord(MEETING_VIEW_ID, MeetingStatus.READY, updatedAt = 5, names = mapOf("p1" to mapOf("A" to "Priya"))), epoch)
+        meetings.putPass(MEETING_VIEW_ID, SpeakerPass("p1", 1, speakers = listOf(SpeakerInfo("A", "s0", 50_000), SpeakerInfo("B", "s1", 30_000)),
+            segments = List(14) { SpeakerSegment(if (it % 2 == 0) "A" else "B", it * 6_000L, it * 6_000L + 5_000, "This is a synthetic turn number $it with enough words to wrap onto a second line on a narrow phone.") }), epoch, emptySet())
+    }
+
+    private fun showMeetingView() { compose.runOnIdle { meetingViewShown = MEETING_VIEW_ID }; compose.awaitTag("meeting-view-dock") }
 
     /** What a new install sees: no model, no connection, no stored speech choice, so Home opens the First Run flow. */
     private fun unconfigure() {
@@ -178,7 +213,7 @@ internal class AuditApp(
         compose.waitForIdle()
         compose.onNodeWithTag("take-audit-take-only").performScrollTo().performClick()
         compose.awaitTag("audio-only-detail")
-    })) else emptyList()) + listOf(
+    }), Visit(MEETING_VIEW, Routes.HOME, prepare = ::seedMeetingView, then = { showMeetingView() })) else emptyList()) + listOf(
         // Last: it removes the connection and the stored choice the other visits need.
         Visit(FIRST_RUN, Routes.HOME, prepare = ::unconfigure, then = { compose.awaitTag("first-run-card-phone") }),
     )
@@ -229,6 +264,12 @@ internal class AuditApp(
                 },
             )
         }
+        // The More menu is a window over the page; it holds Delete meeting.
+        MEETING_VIEW -> listOf(MEETING_VIEW_MORE to {
+            showMeetingView()
+            compose.onNodeWithTag("meeting-view-more").performClick()
+            compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-delete").fetchSemanticsNodes().isNotEmpty() }
+        })
         Routes.HOME -> listOf(
             MEETING_SAVED to { compose.runOnIdle { meetingShown = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.RECORDED, "Meeting saved on this phone · 60 min", true) }; compose.awaitTag("meeting-open") },
             MEETING_INTERRUPTED to { compose.runOnIdle { meetingShown = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.INTERRUPTED, "Microphone interrupted; the captured audio has been kept.", true); meetingInterrupted = "42 min kept" }; compose.awaitTag("meeting-finish") },
@@ -333,6 +374,9 @@ internal class AuditApp(
         private val POPUP_ROOTS = mapOf("licences-third-party-notice" to "legal-text-dialog")
         private const val AUDIO_ONLY = "audio-only-note"
         private const val FIRST_RUN = "first-run"
+        private const val MEETING_VIEW = "meeting-view"
+        private const val MEETING_VIEW_MORE = "meeting-view-more-menu"
+        private const val MEETING_VIEW_ID = "audit-meeting-view"
         private const val MEETING_SAVED = "meeting-saved"
         private const val MEETING_INTERRUPTED = "meeting-interrupted"
         private const val INSIGHTS_DETAILS = "insights-details"
@@ -340,6 +384,6 @@ internal class AuditApp(
 
         /** The newest screens. A walk that never reached one of them has silently stopped auditing it, so both tests assert these were visited. */
         fun newScreens(populated: Boolean): Set<String> =
-            setOf(FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED, INSIGHTS_DETAILS, INSIGHTS_DETAILS_BOTTOM) + (if (populated) setOf(AUDIO_ONLY) else emptySet())
+            setOf(FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED, INSIGHTS_DETAILS, INSIGHTS_DETAILS_BOTTOM) + (if (populated) setOf(AUDIO_ONLY, MEETING_VIEW, MEETING_VIEW_MORE) else emptySet())
     }
 }

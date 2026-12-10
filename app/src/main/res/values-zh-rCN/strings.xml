@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">BabbleScribe 的悬浮麦克风。键盘打开时在其他应用上方显示麦克风，并将听写的文字输入到您所在的输入框。这不是无障碍工具。会跳过应用标记为密码的输入框。</string>
+    <string name="accessibility_description">BabbleScribe 的悬浮麦克风。键盘打开时、用它开始的听写仍在进行时，以及这样的听写失败后最多一分钟内（或错误选项保持打开时），在其他应用上方显示麦克风。会将听写的文字输入到您所在的输入框。这不是无障碍工具。会跳过应用标记为密码的输入框。</string>
     <string name="cancel">取消</string>
 
 
@@ -159,7 +159,7 @@
     <string name="settings_typing_bubble_summary">大小 %1$d%% · 透明度 %2$d%% · %3$s</string>
     <string name="settings_typing_side_left">左侧</string>
     <string name="settings_typing_side_right">右侧</string>
-    <string name="settings_typing_floating_learn">悬浮麦克风只会在其他应用中打开键盘时出现。键盘关闭时以及在 BabbleScribe 内部会隐藏。录音控制仍保留在通知中。</string>
+    <string name="settings_typing_floating_learn">悬浮麦克风会在其他应用中打开键盘时出现。键盘关闭时、在锁屏界面以及 BabbleScribe 内部会隐藏。用它开始的听写仍在录音或处理时，即使键盘关闭，它也会留在屏幕上。如果这样的听写失败，它还会在屏幕上最多停留一分钟，或在错误选项保持打开时一直停留，以便您处理该错误。录音控制仍保留在通知中。</string>
     <string name="settings_typing_dictionary_title">个人词典</string>
     <string name="settings_typing_dictionary_summary">词语和名称：%1$d · 保存在此手机上</string>
     <string name="settings_typing_commands_title">语音命令</string>
@@ -826,9 +826,42 @@
     <string name="step_state_done">完成</string>
     <string name="step_state_not_done">未完成</string>
     <string name="key_check_works">密钥有效</string>
-    <string name="key_check_rejected">服务商拒绝了该密钥</string>
     <string name="key_check_could_not">无法检查该密钥</string>
     <string name="key_check_phone_only">未检查：“仅在此手机上”已开启</string>
+    <string name="cm_name_needed">请输入不超过 80 个字符的名称。</string>
+    <string name="cm_name_taken">你已经有一个名为 %1$s 的连接。请换一个名称。</string>
+    <string name="cm_key_needed">请输入 API 密钥；如果此服务器不需要密钥，请打开“无需密钥的服务器”。</string>
+    <string name="cm_key_needed_for">请输入 %1$s 的 API 密钥。</string>
+    <string name="cm_key_characters">密钥中含有密钥不会出现的字符。请重新粘贴。</string>
+    <string name="cm_address_invalid">此地址无法用于该连接。请检查它是否完整，并且是服务提供的地址。</string>
+    <string name="cm_address_extras">请从地址中去掉用户名、密码、以 ? 开头的部分和以 # 开头的部分。密钥应填在密钥栏中。</string>
+    <string name="cm_https_only">此版本的 BabbleScribe 只通过 HTTPS 连接。请使用 https:// 地址，或为家庭网络中的普通 HTTP 服务器安装 GitHub 版本。</string>
+    <string name="cm_http_off">请使用 https:// 地址，或为你自己网络中的服务器打开“允许私有 HTTP”。</string>
+    <string name="cm_http_not_private">普通 HTTP 只适用于你自己网络中的服务器：家庭或办公室地址、VPN 或 Tailscale 地址，或 .local 名称。此地址请使用 https://。</string>
+    <string name="cm_not_saved">无法保存此连接。没有任何更改。</string>
+    <string name="cm_gone">此连接已不存在。</string>
+    <string name="cm_model_needed">请先输入模型名称。</string>
+    <string name="cm_no_speech">此连接无法转写语音。</string>
+    <string name="cm_key_not_sent_address">此地址不是该服务自己的地址，所以没有发送密钥。</string>
+    <string name="cm_works">正常。服务已接受示例。</string>
+    <string name="cm_works_silent">正常。服务已接受示例。它听到的是静音，没有返回文字，这是正确的。</string>
+    <string name="cm_key_not_accepted">%1$s 不接受此密钥。请检查后重试。</string>
+    <string name="cm_token_not_accepted">我的 GPU 服务器不接受此配对令牌。</string>
+    <string name="cm_out_of_credit">%1$s 的账户额度已用完或已超出限制。</string>
+    <string name="cm_busy">服务正忙。请稍后重试。</string>
+    <string name="cm_wrong_address">此地址不接受常规格式的语音。该服务可能需要在 BabbleScribe 中单独设置。</string>
+    <string name="cm_model_not_accepted">此模型名称不被接受。</string>
+    <string name="cm_cannot_reach">无法连接到该服务。请检查地址和网络。</string>
+    <string name="cm_took_too_long">服务响应时间过长。</string>
+    <string name="cm_service_problem">服务出现问题。请稍后重试。</string>
+    <string name="cm_not_accepted">服务不接受示例。请检查模型名称和地址。</string>
+    <string name="cm_unusual_answer">服务有响应，但不是常规格式。可能需要在 BabbleScribe 中单独设置。</string>
+    <string name="cm_did_not_go_through">示例未能发送。请检查地址、密钥和模型名称。</string>
+    <string name="cm_not_sent_address">没有发送任何内容。此地址不在你自己的网络中，并且“仅在此手机上”或“仅限手机和我的服务器”已开启。</string>
+    <string name="cm_not_sent_phone_only">“仅限手机和我的服务器”已开启，所以没有发送示例。</string>
+    <string name="cm_not_sent_this_phone_only">“仅在此手机上”已开启，所以没有发送示例。</string>
+    <string name="cm_model_list_unusual">已连接，但此服务没有按常规格式列出模型。</string>
+    <string name="cm_model_list_empty">已连接，但此服务没有列出任何模型。请输入其网站上的模型名称。</string>
     <string name="key_shape_mismatch">这看起来不像 %1$s 的密钥</string>
     <string name="key_shape_looks_like">这看起来像 %1$s 的密钥</string>
     <string name="delete_key_still_works">在你到 %1$s 删除它之前，该密钥仍然有效。</string>
@@ -1875,8 +1908,7 @@
     <string name="l10n_su_g_mic_allowed">已允许使用麦克风。</string>
     <string name="l10n_su_g_skip_practice">跳过练习</string>
     <string name="l10n_su_g_pr_head">试试你的第一次听写</string>
-    <string name="l10n_su_g_pr_body">请大声朗读这句话，文字会显示在下方。此练习不会保存，也不会有任何内容离开本机。</string>
-    <string name="l10n_su_g_quote">“%1$s”</string>
+    <string name="l10n_su_g_pr_body">请说一句简短的话，文字会显示在下方。此练习不会保存，也不会有任何内容离开本机。</string>
     <string name="l10n_su_g_pr_not_phone">练习只能在本机处理路径上进行。你的语音流程使用其他连接，请跳过此步骤。</string>
     <string name="l10n_su_g_pr_busy">BabbleScribe 中还有另一段录音未结束。请先结束它，或跳过练习。</string>
     <string name="l10n_su_g_start_rec">开始录音</string>
