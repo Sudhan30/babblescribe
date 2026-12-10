@@ -40,6 +40,23 @@ python3 -I scripts/check_model_pins.py
 
 It prints one line per file and ends with `N files checked, 0 failed`. A failure means a pin and its commit disagree; fix the pin before you release. Run it again whenever a model pin changes.
 
+## The weekly model check
+
+`.github/workflows/model-freshness.yml` runs `scripts/check_model_defaults.py` every Monday and on demand (Actions, "Model freshness", Run workflow). You can run the same script by hand: `python3 -I scripts/check_model_defaults.py`. It reads `app/src/main/assets/model-defaults.json` (the ordered model ids of the four presets that have a second choice, see [ADR 0017](adr/0017-model-defaults.md)) and writes nothing: no file, no pull request, no pin. It uses no secret and its token is read only.
+
+**What it covers, plainly.** Live checks for 2 of the 8 cloud services: OpenRouter and Deepgram, which publish a model list without a key.
+* OpenRouter: it fails when an id in either OpenRouter list is missing from OpenRouter's public list, or when the first id (the default) has an expiration date within 30 days.
+* Deepgram: it fails when no Nova 3 name is listed.
+* The other six are covered only by `scripts/model-retirements.json`, a table you keep by hand: Groq, OpenAI, Gemini and Together need a key to list, and ElevenLabs and Sarvam have no list. OpenRouter also shows no shutdown date for some models whose upstream date is known, so the table covers those too. It fails when a preset default shuts down within 30 days and warns when a second choice does. Add a row only from a public page you read yourself, and put that page in the row's `source`. Rows whose date has passed stay, so the check keeps a case to prove itself on.
+* It warns when `usage-prices.json` is more than 120 days old.
+* The Groq entries of the asset were checked against Groq's public documentation, not with a key. When you change one, say in the pull request which check you made.
+
+**Who hears about it.** A failed scheduled run emails whoever last changed the cron line in the workflow file. Change that line (for example the minute) to move the notice to yourself.
+
+**The 60 day rule.** GitHub turns scheduled workflows off after 60 days with no repository activity, and no email says so. If the weekly run is missing from the Actions tab, open "Model freshness" and press "Enable workflow", or push any commit.
+
+When it fails, the first thing to do is read the line that starts with `FAIL`. A new default goes into the asset and into `Connections.kt` together (the `speechModel` or `textModel` of the preset equals the first entry of its list, and `ModelDefaultsTest` checks it), in a release.
+
 ## GitHub release (oss APK)
 
 A GitHub release is a full release, not a pre-release: do not pass `--prerelease`. The README and the website link to the Latest release, so the new APK reaches users the moment you publish. That is why you create the release as a draft first, check the files you uploaded, and publish only when every check passes. A maintainer of the repository can download the assets of a draft.

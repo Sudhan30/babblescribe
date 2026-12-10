@@ -1,0 +1,11 @@
+{
+  "version": "2026-12-10",
+  "note": "Kept by hand from each service's own notice. Read by scripts/check_model_defaults.py. Add a row only from a public page you read yourself, and put that page in source. shutdown is the date the service stops answering for that model id.",
+  "rows": [
+    {"preset": "Groq", "model": "llama-3.3-70b-versatile", "shutdown": "2026-08-16", "source": "https://console.groq.com/docs/deprecations", "checked": "2026-12-10"},
+    {"preset": "Groq", "model": "llama-3.1-8b-instant", "shutdown": "2026-08-16", "source": "https://console.groq.com/docs/deprecations", "checked": "2026-12-10"},
+    {"preset": "OpenAI", "model": "whisper-1", "shutdown": "2027-02-26", "source": "https://platform.openai.com/docs/deprecations", "checked": "2026-12-10"},
+    {"preset": "OpenAI", "model": "gpt-4o-transcribe", "shutdown": "2027-02-26", "source": "https://platform.openai.com/docs/deprecations", "checked": "2026-12-10"},
+    {"preset": "OpenAI", "model": "gpt-4o-mini-transcribe", "shutdown": "2027-02-26", "source": "https://platform.openai.com/docs/deprecations", "checked": "2026-12-10"}
+  ]
+}
