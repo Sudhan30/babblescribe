@@ -729,7 +729,7 @@
     <string name="bar_mic_state_recording">Registrazione in corso</string>
     <string name="bar_mic_state_locked">Registrazione bloccata</string>
     <string name="bar_mic_state_paused">In pausa</string>
-    <string name="bar_mic_panel_locked">Registrazione bloccata · tocca Interrompi per finire</string>
+    <string name="bar_mic_panel_locked">Registrazione bloccata · tocca Ferma per finire</string>
     <string name="bar_mic_panel_paused">In pausa · la registrazione è conservata</string>
     <string name="bar_mic_panel_hold">Scorri su per bloccare · a sinistra per annullare · rilascia per trascrivere</string>
     <string name="bar_mic_state_working">Elaborazione</string>
@@ -740,7 +740,7 @@
     <string name="bar_mic_action_meeting">Registra una riunione</string>
     <string name="bar_mic_action_pause">Pausa</string>
     <string name="bar_mic_action_resume">Riprendi</string>
-    <string name="bar_mic_action_stop">Interrompi</string>
+    <string name="bar_mic_action_stop">Ferma</string>
     <string name="bar_mic_action_discard">Scarta</string>
     <string name="bar_mic_discard_title">Scartare questa registrazione?</string>
     <string name="bar_mic_discard_confirm">Scarta</string>
@@ -1931,7 +1931,7 @@
     <string name="l10n_st_recording_continues">La registrazione continua quando passi a un\'altra app.</string>
     <string name="l10n_st_recording_continues_body">Usa la notifica per mettere in pausa o fermare. Attiva le notifiche di registrazione nelle impostazioni di Android se i controlli non compaiono.</string>
     <string name="l10n_st_discard_title">Scartare questa registrazione?</string>
-    <string name="l10n_st_discard_body">La registrazione attuale verrà rimossa. Scegli Interrompi per conservarne audio e testo.</string>
+    <string name="l10n_st_discard_body">La registrazione attuale verrà rimossa. Scegli Ferma per conservarne audio e testo.</string>
     <string name="l10n_st_discard_confirm">Scarta</string>
     <string name="l10n_st_keep_recording">Continua a registrare</string>
     <string name="l10n_st_tap_to_start">Tocca per iniziare. La registrazione continua finché non la fermi.</string>

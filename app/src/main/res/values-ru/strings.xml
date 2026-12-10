@@ -729,7 +729,7 @@
     <string name="bar_mic_state_recording">Идёт запись</string>
     <string name="bar_mic_state_locked">Запись зафиксирована</string>
     <string name="bar_mic_state_paused">Пауза</string>
-    <string name="bar_mic_panel_locked">Запись зафиксирована · нажмите «Стоп», чтобы завершить</string>
+    <string name="bar_mic_panel_locked">Запись зафиксирована · нажмите «Остановить», чтобы завершить</string>
     <string name="bar_mic_panel_paused">Пауза · запись сохранена</string>
     <string name="bar_mic_panel_hold">Проведите вверх, чтобы зафиксировать · влево, чтобы отменить · отпустите, чтобы расшифровать</string>
     <string name="bar_mic_state_working">Обработка</string>
@@ -740,7 +740,7 @@
     <string name="bar_mic_action_meeting">Записать встречу</string>
     <string name="bar_mic_action_pause">Пауза</string>
     <string name="bar_mic_action_resume">Продолжить</string>
-    <string name="bar_mic_action_stop">Стоп</string>
+    <string name="bar_mic_action_stop">Остановить</string>
     <string name="bar_mic_action_discard">Отбросить</string>
     <string name="bar_mic_discard_title">Отбросить эту запись?</string>
     <string name="bar_mic_discard_confirm">Отбросить</string>
