@@ -193,6 +193,15 @@ class NoteVersions(private val db:NoteVersionDatabase,private val cipher:History
         }
         return result
     }
+    /** One version of the note in [epoch], or null when it is gone, oversize, will not decrypt or breaks the contract. Reads a single row. */
+    @Synchronized fun get(noteId:String,id:String,epoch:Long):NoteVersion? {
+        if(!NoteLabels.ID.matches(noteId))return null
+        return db.readableDatabase.query("versions",arrayOf(BOUNDED),"note_id=? AND id=? AND epoch=?",
+            arrayOf(noteId,id,epoch.toString()),null,null,null).use {cursor->
+            if(!cursor.moveToFirst() || cursor.isNull(0))null
+            else runCatching {VersionValidator.payload(noteId,id,JsonGuard.objectValue(String(cipher.decrypt(cursor.getBlob(0),aadFor(noteId,id,epoch)),Charsets.UTF_8)))}.getOrNull()
+        }
+    }
     /** How many rows the note has in [epoch], readable or not. Eviction counts rows this way, so room is checked with it. */
     @Synchronized fun rowCount(noteId:String,epoch:Long):Int=
         DatabaseUtils.queryNumEntries(db.readableDatabase,"versions","note_id=? AND epoch=?",arrayOf(noteId,epoch.toString())).toInt()

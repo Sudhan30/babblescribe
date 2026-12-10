@@ -67,6 +67,8 @@ import kotlinx.coroutines.launch
  * picked a language has no row at all (this composable then draws nothing, so nothing under the title takes room). The way in is the Tools sheet's
  * "Polish and write in a language you choose" row: it opens [LanguageSheet] on the note page and hands the pick here as [picked]. A pick only saves
  * the tab and opens the "no version yet" panel; the panel's button is the one thing that sends, as before.
+ * Whether the row is drawn is known on the first frame: a note that shows a language version is read as one row from the repository ([TranscriptRepository.activeVersionNow]) before the page's own
+ * load lands, so opening a note never makes the row appear later and push the text down, and the page saves no tab for it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun PolishedInTabs(
@@ -108,7 +110,10 @@ import kotlinx.coroutines.launch
     val byId = remember(versions) { versions.associateBy { it.id } }
     val active = byId[saved?.activeVersionId]
     fun codeOf(v: NoteVersion?) = v?.takeIf { it.kind == VersionKind.REWRITE }?.let { PolishedIn.codeOf(it.style) }
-    val activeCode = codeOf(active)
+    // Before the first load, the language of the shown version is read directly (one row), so the row is there on the first frame when it belongs
+    // there and a note that is merely opened never moves its text. Only read when no tab is saved: with a saved tab the row is shown anyway.
+    val firstCode = remember(noteId) { if (tabs.isEmpty()) codeOf(runCatching { history.activeVersionNow(noteId) }.getOrNull()) else null }
+    val activeCode = if (saved == null) firstCode else codeOf(active)
     /** The version a language version was made from: its parent chain up to the first version that is not a language version. */
     fun originOf(v: NoteVersion?): NoteVersion? {
         var now = v

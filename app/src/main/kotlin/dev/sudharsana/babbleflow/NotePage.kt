@@ -620,7 +620,7 @@ import java.util.UUID
                 // Polish in a chosen language: the row only opens the language list. Picking one saves its tab; the panel under the tabs holds the one button that sends.
                 ListRow(
                     stringResource(R.string.polish_add_language),
-                    Modifier.testTag("tools-polish-language").semantics { if (busy) disabled() },
+                    Modifier.testTag("tools-polish-language").alpha(if (busy) 0.38f else 1f).semantics { if (busy) disabled() },
                     leadingIcon = Icons.Rounded.Language,
                     onClick = { if (!busy) { toolsOpen = false; languageOpen = true } },
                     trailing = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },

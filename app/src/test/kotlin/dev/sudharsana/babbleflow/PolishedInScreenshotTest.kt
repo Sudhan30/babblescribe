@@ -102,6 +102,14 @@ class PolishedInScreenshotTest {
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithTag("tools-polish-language").assertExists(); shot("tools-light-10")
     }
+    @Test fun `the Tools sheet with the language row at large text`() {
+        app.appPrefs().edit().remove("polished_in_tabs").commit()
+        open(false, 2.0f)
+        compose.onNodeWithTag("dock-tools").performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("note-tools-sheet").fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag("tools-polish-language").performScrollTo().assertExists(); shot("tools-light-20")
+    }
     @Test fun `the language list`() {
         open(false, 1.0f)
         openLanguageList()

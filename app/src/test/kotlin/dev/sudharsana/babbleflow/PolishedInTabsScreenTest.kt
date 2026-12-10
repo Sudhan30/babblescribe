@@ -205,15 +205,36 @@ class PolishedInTabsScreenTest {
         compose.onNodeWithTag("tools-polish-language").performClick(); compose.waitForIdle()
         assertFalse("a disabled row opens nothing", exists("polish-sheet"))
     }
-    @Test fun `a note that shows a language version still has its row when no tab is saved`() {
+    @Test fun `a note that shows a language version has its row on the first frame when no tab is saved, and nothing moves or is saved`() {
         runBlocking { repo.keepRewrite("n", answer, PolishedIn.styleId("en"), "m", NoteLabels.hash(source), NoteLabels.hash(source), prefs.getLong("history_epoch", 0)) }
         val polished = runBlocking { repo.entry("n")!! }
         withNoLanguageSaved()
+        // No frame is advanced after the first composition, so nothing the page loads later (the versions, the writing route) has landed yet.
+        compose.mainClock.autoAdvance = false
         compose.setContent { BabbleFlowTheme { NotePage(app, repo, listOf(polished), polished.id, {}, {}) } }
+        assertTrue("the row is drawn on the first frame", exists("polish-tabs") && exists("tab-lang-en"))
+        val title = compose.onNodeWithTag("transcript-title").fetchSemanticsNode().boundsInRoot
+        val first = compose.onNodeWithTag("polish-tabs").fetchSemanticsNode().boundsInRoot
+        compose.mainClock.autoAdvance = true
         compose.awaitNotePageSettled()
         idle { exists("polish-tabs") && exists("tab-lang-en") }
         compose.onNodeWithTag("tab-lang-en").assertIsSelected(); assertEquals(0, calls)
+        // The line under the row that names where Polish again sends the note arrives when the writing route is read, as it always did; the row itself stays.
+        val settled = compose.onNodeWithTag("polish-tabs").fetchSemanticsNode().boundsInRoot
+        assertEquals("opening the note did not move the row", first, settled)
+        assertEquals("nothing moved above the row", title.bottom, compose.onNodeWithTag("transcript-title").fetchSemanticsNode().boundsInRoot.bottom, 0.5f)
         assertEquals("the page never saved a tab it did not need", emptyList<String>(), PolishedIn.tabs(prefs))
+    }
+    @Test fun `a note on its original has no row on the first frame or after the page settles when no tab is saved`() {
+        withNoLanguageSaved()
+        compose.mainClock.autoAdvance = false
+        compose.setContent { BabbleFlowTheme { NotePage(app, repo, listOf(note), note.id, {}, {}) } }
+        assertFalse(exists("polish-tabs"))
+        val first = compose.onNodeWithTag("transcript-text").fetchSemanticsNode().boundsInRoot.top
+        compose.mainClock.autoAdvance = true
+        compose.awaitNotePageSettled()
+        assertFalse(exists("polish-tabs"))
+        assertEquals(first, compose.onNodeWithTag("transcript-text").fetchSemanticsNode().boundsInRoot.top, 0.5f)
     }
     @Test fun `a long press on a tab closes its panel, and on the last tab it takes the row away`() {
         prefs.edit().putString("polished_in_tabs", "hi,en").commit()
