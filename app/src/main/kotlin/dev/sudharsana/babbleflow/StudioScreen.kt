@@ -60,8 +60,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -72,7 +70,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -105,6 +102,8 @@ import dev.sudharsana.babbleflow.ui.components.PrimaryButton
 import dev.sudharsana.babbleflow.ui.components.SecondaryButton
 import dev.sudharsana.babbleflow.ui.components.Section
 import dev.sudharsana.babbleflow.ui.components.SectionTone
+import dev.sudharsana.babbleflow.ui.components.BadgeTone
+import dev.sudharsana.babbleflow.ui.components.StatusBadge
 import dev.sudharsana.babbleflow.ui.components.TextAction
 import dev.sudharsana.babbleflow.ui.components.StatusLine
 import dev.sudharsana.babbleflow.ui.components.StatusSegment
@@ -537,17 +536,11 @@ internal data class PreviewRead(val preview: SpeechPreview?)
     val goesTo = stringResource(R.string.l10n_st_route_goes_to, text)
     val identity = if (preview != null) Modifier.testTag("route-badge") else Modifier.alpha(0f)
     val semantics = if (preview != null) Modifier.semantics(mergeDescendants = true) { contentDescription = goesTo } else Modifier.clearAndSetSemantics {}
-    Row(
-        identity.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primaryContainer)
-            .padding(horizontal = 12.dp, vertical = 6.dp).then(semantics),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(
-            when (preview?.route) { PreviewRoute.PHONE, null -> Icons.Rounded.PhoneAndroid; PreviewRoute.CLOUD -> Icons.Rounded.Cloud; else -> Icons.Rounded.Dns }, null, Modifier.size(16.dp),
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
-        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-    }
+    StatusBadge(
+        text, identity.then(semantics),
+        when (preview?.route) { PreviewRoute.PHONE, null -> Icons.Rounded.PhoneAndroid; PreviewRoute.CLOUD -> Icons.Rounded.Cloud; else -> Icons.Rounded.Dns },
+        BadgeTone.ACCENT,
+    )
 }
 
 /** The level the waveform is fed: the live microphone level only while recording and not paused, else 0 so the bars settle to dots. */
