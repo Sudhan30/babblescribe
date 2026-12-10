@@ -59,7 +59,7 @@ class OverlayWordsServiceTest {
 
     private fun waitFor(phase: StudioPhase) {
         val deadline = System.currentTimeMillis() + 10_000
-        while (controller.state.value.phase != phase && System.currentTimeMillis() < deadline) { idleFor(50); Thread.sleep(10) }
+        while (controller.state.value.phase != phase && System.currentTimeMillis() < deadline) { idleFor(50) }
         idleFor(50)
         assertEquals(phase, controller.state.value.phase)
     }
