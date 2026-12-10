@@ -111,9 +111,10 @@ internal object PrivateNetwork {
 /** Shared HTTP opt-in rule: HTTPS always works, HTTP needs the user's opt-in and a private host. */
 internal fun HttpUrl.requireTransport(allowHttp: Boolean, needOptIn: String) {
     if (isHttps) return
-    require(Distribution.allowPlainHttp) { Distribution.HTTPS_ONLY }
-    require(allowHttp) { needOptIn }
-    require(PrivateNetwork.isPrivateHost(host)) { PrivateNetwork.HTTP_REFUSED }
+    // Typed, so an editor shows the note in the phone's language. The messages stay English for tests and debugging.
+    if (!Distribution.allowPlainHttp) throw ConnectionProblem(ConnectionNote.HTTPS_ONLY, Distribution.HTTPS_ONLY)
+    if (!allowHttp) throw ConnectionProblem(ConnectionNote.HTTP_OFF, needOptIn)
+    if (!PrivateNetwork.isPrivateHost(host)) throw ConnectionProblem(ConnectionNote.HTTP_NOT_PRIVATE, PrivateNetwork.HTTP_REFUSED)
 }
 
 /**

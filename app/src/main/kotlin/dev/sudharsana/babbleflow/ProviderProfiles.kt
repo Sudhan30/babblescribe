@@ -59,12 +59,13 @@ data class ProviderProfile(
         require(protocol in if(role=="speech") setOf("transcription","elevenlabs","sarvam","deepgram",GeminiSpeechEngine.PROTOCOL) else setOf("chat","anthropic","responses","gemini")) { "Unsupported task/protocol combination" }
         require(model.isNotBlank()) { "Choose a model" }
         endpoint()
-        if(protocol=="elevenlabs") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(model.length<=200) { "Enter a model name" }; require(key.isNotBlank()) { "Enter an ElevenLabs API key" } }
-        if(protocol=="sarvam") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(SarvamSpeechEngine.validModel(model)) { "Choose a Sarvam model such as ${SarvamSpeechEngine.DEFAULT_MODEL}" }; require(key.isNotBlank()) { "Enter a Sarvam API key" } }
-        if(protocol=="deepgram") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(DeepgramSpeechEngine.validModel(model)) { "Choose a Deepgram model such as ${DeepgramSpeechEngine.DEFAULT_MODEL}" }; require(key.isNotBlank()) { "Enter a Deepgram API key" } }
-        if(protocol==GeminiSpeechEngine.PROTOCOL) { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(GeminiSpeechEngine.validModel(model)) { "Choose a Gemini model such as ${GeminiSpeechEngine.DEFAULT_MODEL}" }; require(key.isNotBlank()) { "Enter a Google AI Studio API key" } }
-        require(key.isNotBlank() || allowNoKey) { NO_KEY_MESSAGE }
-        require(key.all { it in '!'..'~' }) { "Invalid API key characters" }
+        if(protocol=="elevenlabs") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(model.length<=200) { "Enter a model name" }; if(key.isBlank()) throw ConnectionProblem(ConnectionNote.KEY_NEEDED_FOR,"Enter an ElevenLabs API key",name=name.trim()) }
+        if(protocol=="sarvam") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(SarvamSpeechEngine.validModel(model)) { "Choose a Sarvam model such as ${SarvamSpeechEngine.DEFAULT_MODEL}" }; if(key.isBlank()) throw ConnectionProblem(ConnectionNote.KEY_NEEDED_FOR,"Enter a Sarvam API key",name=name.trim()) }
+        if(protocol=="deepgram") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(DeepgramSpeechEngine.validModel(model)) { "Choose a Deepgram model such as ${DeepgramSpeechEngine.DEFAULT_MODEL}" }; if(key.isBlank()) throw ConnectionProblem(ConnectionNote.KEY_NEEDED_FOR,"Enter a Deepgram API key",name=name.trim()) }
+        if(protocol==GeminiSpeechEngine.PROTOCOL) { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(GeminiSpeechEngine.validModel(model)) { "Choose a Gemini model such as ${GeminiSpeechEngine.DEFAULT_MODEL}" }; if(key.isBlank()) throw ConnectionProblem(ConnectionNote.KEY_NEEDED_FOR,"Enter a Google AI Studio API key",name=name.trim()) }
+        // The key rules are typed, so a screen renders them in the phone's language (ADR 0018). The English message stays for tests and the paired server screen.
+        if(key.isBlank() && !allowNoKey) throw ConnectionProblem(ConnectionNote.KEY_NEEDED,NO_KEY_MESSAGE)
+        if(!key.all { it in '!'..'~' }) throw ConnectionProblem(ConnectionNote.KEY_CHARACTERS,"Invalid API key characters")
     }
     fun json() = JSONObject().put("id",id).put("name",name).put("role",role).put("protocol",protocol)
         .put("base_url",baseUrl).put("model",model).put("language",language).put("allow_http",allowHttp).put("allow_no_key",allowNoKey)
