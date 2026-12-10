@@ -331,13 +331,19 @@ object LabelRunController {
     fun reset() {mutable.value=LabelRunState()}
 }
 
-/** "Read 142 of 160 notes · 120 on your server · 27 Oct". */
-fun labelProvenance(labelled:List<NoteLabel>,eligible:Int,zone:ZoneId=ZoneId.systemDefault()):String {
+/** "Read 142 of 160 notes · 120 on your server, 22 on this phone · 27 Oct", in the phone's language. */
+fun labelProvenance(c:Context,labelled:List<NoteLabel>,eligible:Int,zone:ZoneId=ZoneId.systemDefault()):String {
     val ok=labelled.filter {it.ok}
     if(ok.isEmpty())return ""
-    val parts=ok.groupingBy {when(it.route) {"server"->"on your server";"phone"->"on this phone";else->"with ${it.host}"}}.eachCount().entries.sortedByDescending {it.value}
+    // A route is a closed word ("server", "phone"); any other route is a cloud connection, named by its host.
+    val parts=ok.groupingBy {when(it.route) {"server"->Pair("server","");"phone"->Pair("phone","");else->Pair("cloud",it.host)}}.eachCount().entries.sortedByDescending {it.value}
+    val where=parts.joinToString(c.getString(R.string.themes_provenance_join)) {(route,count)->when(route.first) {
+        "server"->c.getString(R.string.themes_provenance_server,count)
+        "phone"->c.getString(R.string.themes_provenance_phone,count)
+        else->c.getString(R.string.themes_provenance_host,count,route.second)
+    }}
     val date=Instant.ofEpochMilli(ok.maxOf {it.labelledAt}).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM",Locale.getDefault()))
-    return "Read ${ok.size} of $eligible notes · ${parts.joinToString(", ") {"${it.value} ${it.key}"}} · $date"
+    return c.resources.getQuantityString(R.plurals.themes_provenance_read,eligible,ok.size,eligible,where,date)
 }
 
 /**

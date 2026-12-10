@@ -2616,4 +2616,25 @@
     <string name="l10n_dr_us_not_checked">Ещё не проверено</string>
     <string name="l10n_dr_us_balance_na">Баланс недоступен для этого ключа</string>
     <string name="l10n_dr_us_balance_failed">Не удалось проверить баланс</string>
+    <string name="phone_only_no_model">Включено «Только на этом телефоне», но на нём не установлена речевая модель. Скачайте рекомендуемую модель, чтобы диктовать.</string>
+    <string name="phone_only_commands_paused">Пока включено «Только на этом телефоне», голосовые команды приостановлены</string>
+    <string name="phone_only_sync_paused">Пока включено «Только на этом телефоне», синхронизация приостановлена</string>
+    <string name="phone_only_refused">Ничего не отправлено. Включено «Только на этом телефоне».</string>
+    <string name="srv_https_only">Эта версия BabbleScribe подключается только по HTTPS. Используйте адрес https:// или установите сборку с GitHub, чтобы подключиться к серверу в домашней сети по обычному HTTP.</string>
+    <string name="dl_no_space">Освободите память, прежде чем скачивать эту модель.</string>
+    <string name="dl_files_incomplete">Файлы модели неполные. Повторите попытку.</string>
+    <string name="dl_could_not_install">Не удалось установить модель. Повторите попытку.</string>
+    <string name="dl_checksum">Скачанная модель не прошла проверку целостности и была удалена. Повторите попытку в надёжной сети.</string>
+    <string name="dl_http">Загрузка вернула HTTP %1$d</string>
+    <string name="dl_incomplete">Загрузка неполная. Повторите попытку.</string>
+    <string name="dl_cannot_resume">Сервер не смог продолжить загрузку. Повторите попытку.</string>
+    <string name="dl_already_running">Эта модель уже скачивается.</string>
+    <string name="dl_polish_storage">Недостаточно свободной памяти для загрузки модели улучшения текста.</string>
+    <string name="dl_polish_checksum">Скачанная модель не прошла проверку целостности и была удалена.</string>
+    <string name="dl_polish_network">Не удалось скачать модель улучшения текста. Проверьте соединение и повторите попытку.</string>
+    <string name="dl_polish_other">Не удалось скачать модель улучшения текста.</string>
+    <string name="themes_provenance_join">", "</string>
+    <string name="themes_provenance_server">%1$d на вашем сервере</string>
+    <string name="themes_provenance_phone">%1$d на этом телефоне</string>
+    <string name="themes_provenance_host">%1$d через %2$s</string>
 </resources>

@@ -2619,4 +2619,25 @@
     <string name="l10n_dr_us_not_checked">Pas encore vérifié</string>
     <string name="l10n_dr_us_balance_na">Solde indisponible avec cette clé</string>
     <string name="l10n_dr_us_balance_failed">Impossible de vérifier le solde</string>
+    <string name="phone_only_no_model">Uniquement sur ce téléphone est activé, mais aucun modèle vocal n’est installé ici. Téléchargez le modèle recommandé pour dicter.</string>
+    <string name="phone_only_commands_paused">Les commandes vocales sont en pause tant que Uniquement sur ce téléphone est activé</string>
+    <string name="phone_only_sync_paused">La synchronisation est en pause tant que Uniquement sur ce téléphone est activé</string>
+    <string name="phone_only_refused">Rien n’a été envoyé. Uniquement sur ce téléphone est activé.</string>
+    <string name="srv_https_only">Cette version de BabbleScribe se connecte uniquement en HTTPS. Utilisez une adresse https://, ou installez la version GitHub pour un serveur de réseau domestique en HTTP simple.</string>
+    <string name="dl_no_space">Libérez de l’espace avant de télécharger ce modèle.</string>
+    <string name="dl_files_incomplete">Les fichiers du modèle sont incomplets. Réessayez.</string>
+    <string name="dl_could_not_install">Impossible d’installer le modèle. Réessayez.</string>
+    <string name="dl_checksum">Le modèle téléchargé a échoué à la vérification d’intégrité et a été supprimé. Réessayez sur un réseau de confiance.</string>
+    <string name="dl_http">Le téléchargement a renvoyé HTTP %1$d</string>
+    <string name="dl_incomplete">Le téléchargement est incomplet. Réessayez.</string>
+    <string name="dl_cannot_resume">Le serveur n’a pas pu reprendre le téléchargement. Réessayez.</string>
+    <string name="dl_already_running">Ce modèle est déjà en cours de téléchargement.</string>
+    <string name="dl_polish_storage">Espace libre insuffisant pour télécharger le modèle de retouche.</string>
+    <string name="dl_polish_checksum">Le modèle téléchargé a échoué à la vérification d’intégrité et a été supprimé.</string>
+    <string name="dl_polish_network">Impossible de télécharger le modèle de retouche. Vérifiez votre connexion et réessayez.</string>
+    <string name="dl_polish_other">Impossible de télécharger le modèle de retouche.</string>
+    <string name="themes_provenance_join">", "</string>
+    <string name="themes_provenance_server">%1$d sur votre serveur</string>
+    <string name="themes_provenance_phone">%1$d sur ce téléphone</string>
+    <string name="themes_provenance_host">%1$d avec %2$s</string>
 </resources>

@@ -2616,4 +2616,25 @@
     <string name="l10n_dr_us_not_checked">Aún sin comprobar</string>
     <string name="l10n_dr_us_balance_na">Saldo no disponible con esta clave</string>
     <string name="l10n_dr_us_balance_failed">No se pudo comprobar el saldo</string>
+    <string name="phone_only_no_model">Solo en este teléfono está activado, pero aquí no hay ningún modelo de voz instalado. Descarga el modelo recomendado para dictar.</string>
+    <string name="phone_only_commands_paused">Los comandos de voz están en pausa mientras Solo en este teléfono está activado</string>
+    <string name="phone_only_sync_paused">La sincronización está en pausa mientras Solo en este teléfono está activado</string>
+    <string name="phone_only_refused">No se envió nada. Solo en este teléfono está activado.</string>
+    <string name="srv_https_only">Esta versión de BabbleScribe solo se conecta por HTTPS. Usa una dirección https://, o instala la versión de GitHub para un servidor de red doméstica con HTTP simple.</string>
+    <string name="dl_no_space">Libera más espacio antes de descargar este modelo.</string>
+    <string name="dl_files_incomplete">Los archivos del modelo están incompletos. Inténtalo de nuevo.</string>
+    <string name="dl_could_not_install">No se pudo instalar el modelo. Inténtalo de nuevo.</string>
+    <string name="dl_checksum">El modelo descargado no superó la comprobación de integridad y se eliminó. Inténtalo de nuevo en una red de confianza.</string>
+    <string name="dl_http">La descarga devolvió HTTP %1$d</string>
+    <string name="dl_incomplete">La descarga está incompleta. Inténtalo de nuevo.</string>
+    <string name="dl_cannot_resume">El servidor no pudo reanudar la descarga. Inténtalo de nuevo.</string>
+    <string name="dl_already_running">Este modelo ya se está descargando.</string>
+    <string name="dl_polish_storage">No hay espacio libre suficiente para descargar el modelo de pulido.</string>
+    <string name="dl_polish_checksum">El modelo descargado no superó la comprobación de integridad y se eliminó.</string>
+    <string name="dl_polish_network">No se pudo descargar el modelo de pulido. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="dl_polish_other">No se pudo descargar el modelo de pulido.</string>
+    <string name="themes_provenance_join">", "</string>
+    <string name="themes_provenance_server">%1$d en tu servidor</string>
+    <string name="themes_provenance_phone">%1$d en este teléfono</string>
+    <string name="themes_provenance_host">%1$d con %2$s</string>
 </resources>

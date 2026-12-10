@@ -254,16 +254,62 @@ sealed class DownloadState {
 }
 
 /**
- * The two messages the downloaders write themselves. They stay English in [DownloadState.Error.message] (a stored, compared value that has no
- * Context), and [text] turns them into the user's language where a screen or notification shows them. Any other message is a system one and is shown as is.
+ * The messages the downloaders write themselves. They stay English in [DownloadState.Error.message] (an in memory, compared value that has no
+ * Context), and [text] turns them into the user's language where a screen or notification shows them. A message this table does not know
+ * (an exception's own words, a system message) is never shown: the failure [DownloadState.Error.kind] says what to tell the person instead.
+ * A new message a downloader writes goes in [known] with a resource, or a test fails.
  */
 object DownloadMessages {
     const val CANCELLED = "Download cancelled"
     const val FAILED = "Download failed"
-    fun text(c: android.content.Context, e: DownloadState.Error): String = when (e.message) {
-        CANCELLED -> c.getString(R.string.download_cancelled)
-        FAILED -> c.getString(R.string.download_failed)
-        else -> e.message
+    const val NO_SPACE = "Free more space before downloading this model"
+    const val FILES_INCOMPLETE = "Model files are incomplete. Please retry."
+    const val COULD_NOT_REPLACE = "Could not replace incomplete model"
+    const val COULD_NOT_INSTALL = "Could not install model"
+    const val CHECKSUM = "The downloaded model failed its integrity check and was deleted. Please retry on a trusted network."
+    const val INCOMPLETE = "Incomplete download. Please retry."
+    const val CANNOT_RESUME = "The server could not resume the download. Please retry."
+    const val ALREADY_RUNNING = "Already downloading"
+    const val POLISH_STORAGE = "Not enough free storage to download the polishing model."
+    const val POLISH_CHECKSUM = "The downloaded model failed its integrity check and was deleted."
+    const val POLISH_NETWORK = "Could not download the polishing model. Check your connection and try again."
+    const val POLISH_OTHER = "Could not download the polishing model."
+
+    private val exact: Map<String, Int> = mapOf(
+        CANCELLED to R.string.download_cancelled,
+        FAILED to R.string.download_failed,
+        NO_SPACE to R.string.dl_no_space,
+        FILES_INCOMPLETE to R.string.dl_files_incomplete,
+        COULD_NOT_REPLACE to R.string.dl_could_not_install,
+        COULD_NOT_INSTALL to R.string.dl_could_not_install,
+        CHECKSUM to R.string.dl_checksum,
+        INCOMPLETE to R.string.dl_incomplete,
+        CANNOT_RESUME to R.string.dl_cannot_resume,
+        ALREADY_RUNNING to R.string.dl_already_running,
+        POLISH_STORAGE to R.string.dl_polish_storage,
+        POLISH_CHECKSUM to R.string.dl_polish_checksum,
+        POLISH_NETWORK to R.string.dl_polish_network,
+        POLISH_OTHER to R.string.dl_polish_other,
+    )
+
+    /** The words in front of the status in a [HttpFailure] message. */
+    internal const val HTTP_PREFIX = "Download returned HTTP "
+
+    /** Every fixed message the downloaders write, as the frozen English text. The one with a status in it is [HTTP_PREFIX] plus the code. */
+    internal val known: Set<String> get() = exact.keys
+
+    private val http = Regex("^" + Regex.escape(HTTP_PREFIX) + "(\\d{3})$")
+
+    fun text(c: android.content.Context, e: DownloadState.Error): String {
+        exact[e.message]?.let { return c.getString(it) }
+        http.matchEntire(e.message)?.let { return c.getString(R.string.dl_http, it.groupValues[1].toInt()) }
+        return c.getString(when (e.kind) {
+            DownloadFailure.CANCELLED -> R.string.download_cancelled
+            DownloadFailure.STORAGE -> R.string.phone_model_notice_storage
+            DownloadFailure.CHECKSUM -> R.string.dl_checksum
+            DownloadFailure.NETWORK -> R.string.phone_model_failed_network
+            DownloadFailure.OTHER -> R.string.download_failed
+        })
     }
 }
 
@@ -273,7 +319,7 @@ enum class DownloadFailure { CANCELLED, STORAGE, CHECKSUM, NETWORK, OTHER }
 internal class NotEnoughSpace(message: String) : IOException(message)
 internal class ChecksumMismatch(message: String) : IOException(message)
 
-internal class HttpFailure(val code: Int) : IOException("Download returned HTTP $code") {
+internal class HttpFailure(val code: Int) : IOException(DownloadMessages.HTTP_PREFIX + code) {
     /** Server side hiccups and throttling are worth another try; a missing or forbidden file is not. */
     val retryable get() = code >= 500 || code == 429 || code == 408
 }
@@ -287,7 +333,7 @@ internal class DownloadJob {
     @Volatile var call: okhttp3.Call? = null
     @Volatile var thread: Thread? = null
     fun check() {
-        if (cancelled) throw IOException("Download cancelled")
+        if (cancelled) throw IOException(DownloadMessages.CANCELLED)
         if (paused) throw DownloadPaused()
     }
 }
@@ -546,7 +592,7 @@ object ModelDownloader {
                 }
                 // Only bytes this run will reuse count as free (leftovers it never reads are deleted first): the rest has to fit.
                 pruneLeftovers(dl, model, files)
-                if (!hasSpace(app.filesDir.usableSpace + reusableBytes(dl, model, files), model)) throw NotEnoughSpace("Free more space before downloading this model")
+                if (!hasSpace(app.filesDir.usableSpace + reusableBytes(dl, model, files), model)) throw NotEnoughSpace(DownloadMessages.NO_SPACE)
                 stage.deleteRecursively()
                 val extracted = File(dl, model.archive)
                 var attempt = 0
@@ -574,10 +620,10 @@ object ModelDownloader {
                 // A partial folder from an older run may hold a file this list no longer names (an update renamed it). It was checked only against an
                 // old pin, and the loader picks files by name pattern, so it must never be installed next to the verified ones.
                 if (files.isNotEmpty()) { val keep = files.mapTo(HashSet()) { it.name }; ready.listFiles()?.forEach { if (it.name !in keep) it.deleteRecursively() } }
-                require(modelComplete(model, ready)) { "Model files are incomplete. Please retry." }
+                require(modelComplete(model, ready)) { DownloadMessages.FILES_INCOMPLETE }
                 val target = modelDir(app, model)
-                check(!target.exists() || target.deleteRecursively()) { "Could not replace incomplete model" }
-                check(ready.renameTo(target)) { "Could not install model" }
+                check(!target.exists() || target.deleteRecursively()) { DownloadMessages.COULD_NOT_REPLACE }
+                check(ready.renameTo(target)) { DownloadMessages.COULD_NOT_INSTALL }
                 emit(DownloadState.Done)
                 startQueuedAfter(app, model)
             } catch (e: Exception) {
@@ -665,7 +711,7 @@ object ModelDownloader {
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
         if (!actual.equals(expected.trim(), ignoreCase = true)) {
             file.delete()
-            throw ChecksumMismatch("The downloaded model failed its integrity check and was deleted. Please retry on a trusted network.")
+            throw ChecksumMismatch(DownloadMessages.CHECKSUM)
         }
     }
 
@@ -754,13 +800,13 @@ object ModelDownloader {
                         }
                     }
                 }
-                if (total >= 0 && total != downloaded) throw IOException("Incomplete download. Please retry.")
+                if (total >= 0 && total != downloaded) throw IOException(DownloadMessages.INCOMPLETE)
                 // A body that ends early with no length to compare against: keep the partial file and let the caller resume it.
-                if (total < 0 && expectedBytes > 0 && downloaded < expectedBytes) throw IOException("Incomplete download. Please retry.")
+                if (total < 0 && expectedBytes > 0 && downloaded < expectedBytes) throw IOException(DownloadMessages.INCOMPLETE)
                 false
             }
             if (again) {
-                if (++restarts > 2) throw IOException("The server could not resume the download. Please retry.")
+                if (++restarts > 2) throw IOException(DownloadMessages.CANNOT_RESUME)
                 continue
             }
             finishPart(part, dest)
