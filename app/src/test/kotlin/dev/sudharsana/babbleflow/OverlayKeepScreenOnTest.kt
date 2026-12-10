@@ -92,6 +92,12 @@ class OverlayKeepScreenOnTest {
     /** The window's root, hidden from the SDK; null once the window is removed. */
     private fun rootOf(view: View): Any? = View::class.java.getMethod("getViewRootImpl").invoke(view)
     private fun hasKeep() = managerFlags() and keep != 0
+    /**
+     * The flags without the touchable bit. The floating mic's own take keeps its window on screen even with the keyboard closed, so while the take is
+     * recording, processing or failed the window is also touchable; this test is about the keep screen on bit and that nothing else of ours changes.
+     * Whether the window is touchable follows its visibility, which has its own tests ([OverlayOwnTakeVisibleTest]).
+     */
+    private fun flagsBesidesTouchable(view: View = overlayView) = managerFlags(view) and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
     /** Waits on a condition, letting work done on another thread reach the paused main looper, for as long as a starved machine needs. */
     private fun until(what: String, done: () -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MILLIS)
@@ -137,7 +143,7 @@ class OverlayKeepScreenOnTest {
         record("overlay"); assertTrue(hasKeep())
         gate = CountDownLatch(1)
         controller.stop(); idleFor(50)
-        assertEquals(base, managerFlags())
+        assertEquals(notFocusable, flagsBesidesTouchable())
     }
 
     @Test fun `Cancel clears the bit`() {
@@ -151,7 +157,7 @@ class OverlayKeepScreenOnTest {
         record("overlay"); assertTrue(hasKeep())
         mic.fail!!.invoke("Microphone interrupted; the captured audio has been kept.")
         until("the failure") { controller.state.value.phase == StudioPhase.ERROR }
-        assertEquals(base, managerFlags())
+        assertEquals(notFocusable, flagsBesidesTouchable())
     }
 
     @Test fun `the screen off stop clears the bit`() {
@@ -159,7 +165,7 @@ class OverlayKeepScreenOnTest {
         gate = CountDownLatch(1)
         service.stopOwnTakeOnScreenOff(); idleFor(50)
         assertEquals(StudioPhase.PROCESSING, controller.state.value.phase)
-        assertEquals(base, managerFlags())
+        assertEquals(notFocusable, flagsBesidesTouchable())
     }
 
     @Test fun `a service that goes away takes its window and the bit with it`() {
@@ -173,7 +179,7 @@ class OverlayKeepScreenOnTest {
     @Test fun `a window rebuilt during a take starts with the bit and loses it when the take ends`() {
         record("overlay"); assertTrue(hasKeep())
         call("removeOverlay"); call("showOverlay"); idleFor(50)
-        assertEquals(base or keep, managerFlags())
+        assertEquals(notFocusable or keep, flagsBesidesTouchable())
         controller.cancel(); idleFor(50)
         assertEquals(base, managerFlags())
     }
@@ -184,7 +190,7 @@ class OverlayKeepScreenOnTest {
     @Test fun `toggling touchable keeps the bit, and the bit makes the window neither touchable nor focusable`() {
         assertEquals("starts not touchable and not focusable", base, managerFlags())
         record("overlay")
-        assertEquals("the bit changes nothing else", base or keep, managerFlags())
+        assertEquals("the bit changes nothing else", notFocusable or keep, flagsBesidesTouchable())
         call("setTouchable", true)
         assertEquals("touchable now, the bit kept", notFocusable or keep, managerFlags())
         call("setTouchable", false)
@@ -229,7 +235,7 @@ class OverlayKeepScreenOnTest {
         advance(cap)
         assertEquals("the take goes on", StudioPhase.RECORDING, controller.state.value.phase)
         assertFalse("the time is up", hasKeep())
-        assertEquals("nothing else in the flags changed", base, managerFlags())
+        assertEquals("nothing else in the flags changed", notFocusable, flagsBesidesTouchable())
         assertEquals("nothing ended the take", 0, mic.stops)
         advance(cap)
         assertEquals("still recording long after", StudioPhase.RECORDING, controller.state.value.phase)
@@ -292,7 +298,7 @@ class OverlayKeepScreenOnTest {
             idleFor(50)
             assertFalse("$how: the call was cancelled", holdPending())
             advance(cap + 1_000)
-            assertEquals("$how: the window flags stay as the end left them", base, managerFlags(view))
+            assertEquals("$how: the window flags stay as the end left them", notFocusable, flagsBesidesTouchable(view))
             assertTrue("$how: the same window is still there", view.isAttachedToWindow)
             gate.countDown()
             until("$how: finished") { controller.state.value.phase != StudioPhase.PROCESSING }
@@ -321,6 +327,6 @@ class OverlayKeepScreenOnTest {
         service.stopOwnTakeOnScreenOff(); idleFor(50)
         assertEquals(StudioPhase.PROCESSING, controller.state.value.phase)
         assertEquals(1, mic.stops)
-        assertEquals(base, managerFlags())
+        assertEquals(notFocusable, flagsBesidesTouchable())
     }
 }

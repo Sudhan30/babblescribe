@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">Microfono flottante di BabbleScribe. Mostra un microfono sopra le altre app mentre la tastiera è aperta e scrive le parole dettate nel campo in cui eri. Non è uno strumento di accessibilità. Salta i campi che le app segnalano come password.</string>
+    <string name="accessibility_description">Microfono flottante di BabbleScribe. Mostra un microfono sopra le altre app mentre la tastiera è aperta, mentre una dettatura avviata dal microfono è in corso e fino a un minuto dopo che una tale dettatura è fallita, o finché le opzioni dell’errore restano aperte. Scrive le parole dettate nel campo in cui eri. Non è uno strumento di accessibilità. Salta i campi che le app segnalano come password.</string>
     <string name="cancel">Annulla</string>
 
 
@@ -160,7 +160,7 @@
     <string name="settings_typing_bubble_summary">Dimensione %1$d%% · %2$d%% trasparente · %3$s</string>
     <string name="settings_typing_side_left">lato sinistro</string>
     <string name="settings_typing_side_right">lato destro</string>
-    <string name="settings_typing_floating_learn">Il microfono mobile compare solo quando una tastiera è aperta in un’altra app. Si nasconde quando la tastiera si chiude e dentro BabbleScribe. I controlli di registrazione restano nella notifica.</string>
+    <string name="settings_typing_floating_learn">Il microfono mobile compare quando una tastiera è aperta in un’altra app. Si nasconde quando la tastiera si chiude, nella schermata di blocco e dentro BabbleScribe. Finché una dettatura avviata dal microfono è ancora in registrazione o in elaborazione, resta sullo schermo anche se la tastiera si chiude. Se una tale dettatura fallisce, resta anche fino a un minuto, o finché le opzioni dell’errore restano aperte, così puoi agire sull’errore. I controlli di registrazione restano nella notifica.</string>
     <string name="settings_typing_dictionary_title">Dizionario personale</string>
     <string name="settings_typing_dictionary_summary">Parole e nomi: %1$d · salvati su questo telefono</string>
     <string name="settings_typing_commands_title">Comandi vocali</string>
