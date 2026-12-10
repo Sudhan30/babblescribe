@@ -78,14 +78,14 @@ internal fun friendlyModelName(id: String): String =
 
 /**
  * The name of what a step runs, for [SpeechFlows.choice]: the model a phone step names, installed or not (empty when none is chosen, and with a
- * captured [language] a step that names no model follows the model the pick rule gives for it), or a connection step's connection name.
+ * captured [language] a step that names no model follows the model the pick rule gives for it, the one to download when none installed serves it), or a connection step's connection name.
  * Null when it cannot be named, so a caller falls back to its own words.
  */
 internal fun speechStepName(c: Context, step: FlowStep, language: String? = null): String? = when {
-    step.isPhone -> {
-        val picked = if (language != null && step.model.isBlank()) ModelForLanguage.pickInstalled(c, language)?.name else null
-        picked ?: MODEL_CATALOG.firstOrNull { it.archive == step.model.ifBlank { c.appPrefs().getString("model_name", "").orEmpty() } }?.name
-    }
+    // With a captured language a step that names no model follows the pick rule alone: the model to download when none installed serves the
+    // language, never `model_name`, which may be installed and still not serve it.
+    step.isPhone && language != null && step.model.isBlank() -> (ModelForLanguage.pickInstalled(c, language) ?: ModelForLanguage.toDownload(c, language))?.name
+    step.isPhone -> MODEL_CATALOG.firstOrNull { it.archive == step.model.ifBlank { c.appPrefs().getString("model_name", "").orEmpty() } }?.name
     else -> Connections.get(c, step.target)?.let { speechProfile(it, step).name }
 }
 

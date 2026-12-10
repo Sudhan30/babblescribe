@@ -73,11 +73,11 @@ class SpeechChoiceAgreementTest {
     }
 
     /** What a take does with the flow now: the steps [SpeechFlows.resolve] gives for [SpeechFlows.effective] that [StepFilters] lets through. */
-    private fun take(privateTake: Boolean): Pair<List<RouteStep>, Boolean> {
+    private fun take(privateTake: Boolean, languages: Set<String> = TranscriptionLanguages.saved(prefs)): Pair<List<RouteStep>, Boolean> {
         val resolved = runCatching { SpeechFlows.resolve(c, SpeechFlows.effective(c)) }
         // The take's route carries the stored switch, as the recorder does.
         val route = StudioRoute(false, "", "", cloudAllowed = SpeechFlows.load(c).cloudAllowed, privateTake = privateTake)
-        val passing = resolved.getOrDefault(emptyList()).filter { StepFilters.skip(it, route, emptySet(), PhoneOnly.isOn()) == null }
+        val passing = resolved.getOrDefault(emptyList()).filter { StepFilters.skip(it, route, languages, PhoneOnly.isOn()) == null }
         return passing to resolved.isFailure
     }
 
@@ -143,5 +143,46 @@ class SpeechChoiceAgreementTest {
         assertEquals(plain, SpeechFlows.choice(c))
         prefs.edit().remove(FirstRun.KEY).remove(FirstRun.PENDING_KEY).remove("use_local").remove("selected_speech_profile").commit()
         assertEquals(plain, SpeechFlows.choice(c))
+    }
+
+    /** A phone model on the phone and a flow of [steps] as stored, on an arm phone. */
+    private fun phoneAndFlow(vararg steps: FlowStep, model: String = ModelFixtures.WHISPER_BASE, connections: List<Connection> = emptyList()) {
+        NativeEngine.deviceAbis = { listOf("arm64-v8a", "armeabi-v7a") }
+        SpeechFlows.nativeAvailable = { NativeEngine.abiSupported() }
+        ModelFixtures.install(c, model); prefs.edit().putString("model_name", model).commit()
+        prefs.edit().putString(Connections.KEY, Connection.encode(connections)).putString(SpeechFlows.KEY, SpeechFlow(2, steps.toList()).json(2).toString()).commit()
+    }
+
+    @Test fun `a step's own language list is read as a take reads it when no pair language is captured`() {
+        val service = connection(Kind.C, true)
+        phoneAndFlow(
+            FlowStep(PHONE_TARGET, addedAt = 0, languages = setOf("ta"), id = "p"),
+            FlowStep(service.id, addedAt = 1, id = "c", model = "m"),
+            connections = listOf(service),
+        )
+        for ((saved, expected) in listOf(emptySet<String>() to "c", setOf("en") to "c", setOf("ta") to "p", setOf("en", "ta") to "p")) {
+            prefs.edit().putStringSet(TranscriptionLanguages.PREF_KEY, saved).commit()
+            val out = SpeechFlows.choice(c)
+            assertEquals("saved $saved: a take uses", expected, take(privateTake = false).first.first().step.id)
+            assertEquals("saved $saved: runs", expected, out.runs?.id)
+            assertEquals("saved $saved: the steps of E are not changed by a language list", listOf("p", "c"), out.effective.map { it.step.id })
+        }
+    }
+
+    @Test fun `with a captured pair language the step's list is read against that language alone`() {
+        phoneAndFlow(FlowStep(PHONE_TARGET, addedAt = 0, languages = setOf("ta"), id = "p"))
+        prefs.edit().putStringSet(TranscriptionLanguages.PREF_KEY, setOf("en")).commit()
+        assertEquals("p", SpeechFlows.choice(c, "ta").runs?.id)
+        assertEquals(null, SpeechFlows.choice(c, "en").runs)
+    }
+
+    @Test fun `a phone step with no model of its own names the model to download for the language, never the installed one that does not serve it`() {
+        phoneAndFlow(FlowStep(PHONE_TARGET, addedAt = 0, id = "p"), model = ModelFixtures.PARAKEET_110M)
+        val english = SpeechFlows.choice(c, "en")
+        assertEquals(SpeechStatus.READY, english.status)
+        assertEquals(ModelFixtures.model(ModelFixtures.PARAKEET_110M).name, english.firstName)
+        val tamil = SpeechFlows.choice(c, "ta")
+        assertEquals(SpeechStatus.NEEDS_MODEL, tamil.status)
+        assertEquals(ModelFixtures.model(ModelFixtures.INDIC_TA).name, tamil.firstName)
     }
 }
