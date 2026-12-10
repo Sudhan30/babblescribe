@@ -279,7 +279,7 @@ object DownloadMessages {
         CANCELLED to R.string.download_cancelled,
         FAILED to R.string.download_failed,
         NO_SPACE to R.string.phone_model_notice_storage,
-        FILES_INCOMPLETE to R.string.dl_files_incomplete,
+        FILES_INCOMPLETE to R.string.meeting_find_pack_failed,
         COULD_NOT_REPLACE to R.string.dl_could_not_install,
         COULD_NOT_INSTALL to R.string.dl_could_not_install,
         CHECKSUM to R.string.l10n_su_g_fail_checksum,
@@ -287,9 +287,9 @@ object DownloadMessages {
         CANNOT_RESUME to R.string.dl_cannot_resume,
         ALREADY_RUNNING to R.string.dl_already_running,
         POLISH_STORAGE to R.string.phone_model_notice_storage,
-        POLISH_CHECKSUM to R.string.dl_polish_checksum,
+        POLISH_CHECKSUM to R.string.l10n_su_g_fail_checksum,
         POLISH_NETWORK to R.string.phone_model_failed_network,
-        POLISH_OTHER to R.string.dl_polish_other,
+        POLISH_OTHER to R.string.download_failed,
     )
 
     /** The words in front of the status in a [HttpFailure] message. The line is developer text: it is shown from its failure kind, never as written. */

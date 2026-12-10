@@ -2694,12 +2694,9 @@
     <string name="phone_only_commands_paused">Les commandes vocales sont en pause tant que Uniquement sur ce téléphone est activé</string>
     <string name="phone_only_sync_paused">La synchronisation est en pause tant que Uniquement sur ce téléphone est activé</string>
     <string name="phone_only_refused">Rien n’a été envoyé. Uniquement sur ce téléphone est activé.</string>
-    <string name="dl_files_incomplete">Les fichiers du modèle sont incomplets. Réessayez.</string>
     <string name="dl_could_not_install">Impossible d’installer le modèle. Réessayez.</string>
     <string name="dl_cannot_resume">Le serveur n’a pas pu reprendre le téléchargement. Réessayez.</string>
     <string name="dl_already_running">Ce modèle est déjà en cours de téléchargement.</string>
-    <string name="dl_polish_checksum">Le modèle téléchargé a échoué à la vérification d’intégrité et a été supprimé.</string>
-    <string name="dl_polish_other">Impossible de télécharger le modèle de retouche.</string>
     <string name="themes_provenance_join">", "</string>
     <string name="themes_provenance_server">%1$d sur votre serveur</string>
     <string name="themes_provenance_phone">%1$d sur ce téléphone</string>

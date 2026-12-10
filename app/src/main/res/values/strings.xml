@@ -2697,12 +2697,9 @@
     <string name="phone_only_commands_paused">Voice commands are paused while On this phone only is on</string>
     <string name="phone_only_sync_paused">Sync is paused while On this phone only is on</string>
     <string name="phone_only_refused">Nothing was sent. On this phone only is on.</string>
-    <string name="dl_files_incomplete">The model files are incomplete. Try again.</string>
     <string name="dl_could_not_install">The model could not be installed. Try again.</string>
     <string name="dl_cannot_resume">The server could not resume the download. Try again.</string>
     <string name="dl_already_running">This model is already downloading.</string>
-    <string name="dl_polish_checksum">The downloaded model failed its integrity check and was deleted.</string>
-    <string name="dl_polish_other">Could not download the polishing model.</string>
     <string name="themes_provenance_join">", "</string>
     <string name="themes_provenance_server">%1$d on your server</string>
     <string name="themes_provenance_phone">%1$d on this phone</string>

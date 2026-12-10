@@ -2691,12 +2691,9 @@
     <string name="phone_only_commands_paused">“仅在此手机上”开启期间，语音命令已暂停</string>
     <string name="phone_only_sync_paused">“仅在此手机上”开启期间，同步已暂停</string>
     <string name="phone_only_refused">未发送任何内容。“仅在此手机上”已开启。</string>
-    <string name="dl_files_incomplete">模型文件不完整。请重试。</string>
     <string name="dl_could_not_install">无法安装模型。请重试。</string>
     <string name="dl_cannot_resume">服务器无法继续下载。请重试。</string>
     <string name="dl_already_running">此模型已在下载中。</string>
-    <string name="dl_polish_checksum">下载的模型未通过完整性检查，已被删除。</string>
-    <string name="dl_polish_other">无法下载润色模型。</string>
     <string name="themes_provenance_join">，</string>
     <string name="themes_provenance_server">%1$d 条在你的服务器上</string>
     <string name="themes_provenance_phone">%1$d 条在此手机上</string>

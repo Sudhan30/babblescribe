@@ -2691,12 +2691,9 @@
     <string name="phone_only_commands_paused">「このスマートフォンのみ」がオンの間は、音声コマンドは一時停止中です</string>
     <string name="phone_only_sync_paused">「このスマートフォンのみ」がオンの間は、同期は一時停止中です</string>
     <string name="phone_only_refused">何も送信されませんでした。「このスマートフォンのみ」がオンです。</string>
-    <string name="dl_files_incomplete">モデルのファイルが不完全です。もう一度お試しください。</string>
     <string name="dl_could_not_install">モデルをインストールできませんでした。もう一度お試しください。</string>
     <string name="dl_cannot_resume">サーバーがダウンロードを再開できませんでした。もう一度お試しください。</string>
     <string name="dl_already_running">このモデルはすでにダウンロード中です。</string>
-    <string name="dl_polish_checksum">ダウンロードしたモデルが整合性チェックに失敗したため削除されました。</string>
-    <string name="dl_polish_other">整形モデルをダウンロードできませんでした。</string>
     <string name="themes_provenance_join">、</string>
     <string name="themes_provenance_server">サーバー %1$d 件</string>
     <string name="themes_provenance_phone">このスマートフォン %1$d 件</string>
