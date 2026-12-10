@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -73,14 +74,34 @@ class SpeechChoiceReadersFollowUpTest {
         assertFalse("Service" == private?.first)
     }
 
-    @Test fun `row 31a no step takes a private session so the badge draws none and the line names no step that runs`() {
+    @Test fun `row 31a no step takes a private session so the badge draws none and the line names no step`() {
         build("31a")
+        // With the switch off the first step of the flow is named, as the design has it.
         assertEquals("Service" to false, recorderStatusRoute(c, null, privateSession = false))
         assertNull(SpeechPreview.read(c, null, true))
-        val private = recorderStatusRoute(c, null, privateSession = true)
-        // Nothing runs for a private session, so the line names the first step of the flow, which is not the phone.
         assertEquals(null, SpeechFlows.choice(c, null, true).runs)
-        assertEquals("Service" to false, private)
+        // With the switch on, no step can take the dictation: the line names none (the Recorder then shows "Choose a speech connection").
+        assertNull(recorderStatusRoute(c, null, privateSession = true))
+    }
+
+    @Test fun `the status line reads the language it is given as the badge does, before and after a flip`() {
+        ModelFixtures.install(c, ModelFixtures.INDIC_TA)
+        SpeechFlows.nativeAvailable = { true }
+        NativeEngine.deviceAbis = { listOf("arm64-v8a") }
+        val connection = c.saveConnection(ProviderProfile("cloud-flip", "Fixture cloud", "speech", "transcription", "https://api.example-flip.com/v1", "whisper-1", allowNoKey = true))
+        SpeechFlows.save(c, SpeechFlow(2, listOf(
+            FlowStep(PHONE_TARGET, languages = setOf("ta"), addedAt = 0, id = "p"),
+            FlowStep(connection.id, addedAt = 5, id = "c", model = "whisper-1"),
+        )))
+        val tamil = recorderStatusRoute(c, "ta", privateSession = false)
+        val english = recorderStatusRoute(c, "en", privateSession = false)
+        // In Tamil the phone runs, in English it cannot and the cloud step does; the badge says the same for the same language.
+        assertEquals(true, tamil?.second)
+        assertEquals(PreviewRoute.PHONE, SpeechPreview.read(c, "ta", false)?.route)
+        assertEquals(false, english?.second)
+        assertNotEquals(PreviewRoute.PHONE, SpeechPreview.read(c, "en", false)?.route)
+        assertEquals(SpeechFlows.choice(c, "en").runsName, english?.first)
+        assertNotEquals(tamil?.first, english?.first)
     }
 
     @Test fun `with the switch off the status line is the ordinary read for every row`() {

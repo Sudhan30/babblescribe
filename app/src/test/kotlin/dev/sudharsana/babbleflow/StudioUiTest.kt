@@ -238,4 +238,30 @@ class StudioUiTest {
         compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
         ModelFixtures.clear(c)
     }
+    /** The reviewer's steps: a phone step limited to one language, a cloud step behind it, the toggle flipped. The line names the step the badge describes. */
+    @Test fun theStatusLineFollowsTheShownLanguageAsTheBadgeDoes()=withPair {
+        val c=compose.activity
+        ModelFixtures.install(c,ModelFixtures.INDIC_TA);c.appPrefs().edit().putString("model_name",ModelFixtures.INDIC_TA).commit()
+        val connection=c.saveConnection(ProviderProfile("cloud-line","Fixture cloud","speech","transcription","https://api.example-line.com/v1","whisper-1",allowNoKey=true))
+        SpeechFlows.save(c,SpeechFlow(2,listOf(FlowStep(PHONE_TARGET,languages=setOf("ta"),addedAt=0,id="p"),FlowStep(connection.id,addedAt=5,id="c",model="whisper-1"))))
+        fun lineName(language:String)=SpeechFlows.choice(c,language).runsName.substringBefore(" (")
+        fun lineShows(name:String)=compose.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()
+        val phoneName=lineName("ta");val cloudName=lineName("en")
+        assertTrue("a name for the phone step",phoneName.isNotBlank());assertTrue("a name for the cloud step",cloudName.isNotBlank());assertNotEquals(phoneName,cloudName)
+        // The language used last is Tamil, so the toggle opens on it and the line and the badge start on the phone step.
+        c.appPrefs().edit().putString(LanguagePair.LAST_KEY,"ta").commit()
+        showStudio();compose.runOnIdle {LanguagePair.setPair(c,"en","ta")}
+        compose.waitUntilIdling {toggleShown()}
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
+        assertTrue("before the flip the line names the phone step the badge describes",lineShows(phoneName));assertFalse(lineShows(cloudName))
+        compose.onNodeWithTag("lang-toggle-en").performClick()
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: Cloud").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {lineShows(cloudName)}
+        assertFalse("after the flip the line no longer names the phone",lineShows(phoneName))
+        compose.onNodeWithTag("lang-toggle-ta").performClick()
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {lineShows(phoneName)}
+        assertFalse(lineShows(cloudName))
+        ModelFixtures.clear(c)
+    }
 }
