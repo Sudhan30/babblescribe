@@ -161,7 +161,9 @@ class AutomaticCleanupTest {
         MockWebServer().use {server->
             val route=route(server);server.enqueue(MockResponse().setResponseCode(503))
             val r=AndroidDictationCleaner(c).clean(CleanupDocument({sequenceOf("hello there")}),route,"en",emptyList()) {}
-            assertEquals("raw_fallback",r.outcome);assertEquals("hello there",r.text);assertEquals("BabbleScribe server unavailable · original words kept",r.warning)
+            assertEquals("raw_fallback",r.outcome);assertEquals("hello there",r.text)
+            // A connection step (not the paired server) that answers with a server error no longer reads as trouble with My GPU server.
+            assertEquals("Polishing service unavailable · original words kept",r.warning)
         }
     }
     @Test fun budgetDerivesCallTimeoutsAndFallsBackForOlderServers() {
