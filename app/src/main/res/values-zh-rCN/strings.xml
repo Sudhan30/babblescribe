@@ -31,7 +31,7 @@
     <string name="no_command_after_trigger">触发短语之后未检测到命令。</string>
     <string name="command_failed">命令失败：%1$s</string>
     <string name="command_choose_writing_connection">在“连接”中选择写作连接及其 API 密钥</string>
-    <string name="empty_response">服务返回了空响应。</string>
+    <string name="empty_response">服务没有返回任何内容。请重试。</string>
     <string name="command_not_recognized">无法识别命令。请尝试：总结、改善流畅度、更改语气或生成列表。</string>
     <string name="overlay_undo_pill">已插入 · 点按可撤销</string>
     <string name="overlay_undo_unavailable">已插入 · 此输入框无法撤销</string>
@@ -424,7 +424,7 @@
     <string name="phone_add_supporting">%1$s · 下载 %2$s</string>
     <string name="phone_add_supporting_ready">%1$s · 就绪</string>
     <string name="phone_unavailable_memory">需要约 %1$s 内存</string>
-    <string name="phone_unavailable_abi">需要 64 位 ARM 手机</string>
+    <string name="phone_unavailable_abi">这部手机无法运行此模型</string>
     <string name="phone_dialog_title">在这部手机上润色</string>
     <string name="phone_dialog_body">%1$s 会在这部手机上润色你的文字。不会发送到任何地方，所以在“仅限这部手机”和私密录音中也能使用。</string>
     <string name="phone_dialog_light">始终只做轻度润色：去掉语气词和口头更正，保留你自己的措辞。</string>
@@ -659,7 +659,7 @@
     <string name="notes_audio_delete_title">删除这段录音？</string>
     <string name="notes_audio_delete_body">这会从此手机删除其音频，不会删除您已导出的副本。</string>
     <string name="notes_audio_delete_keep">保留录音</string>
-    <string name="recordings_action_failed">无法完成此操作</string>
+    <string name="recordings_action_failed">无法完成此操作。请重试。</string>
     <string name="usage_load_failed">无法读取此手机上的用量记录，下方的合计可能不完整。</string>
     <string name="notes_deleting">正在删除…</string>
     <string name="diagnostics_preparing">正在准备报告…</string>
@@ -1010,7 +1010,7 @@
     <string name="note_switch_versions_failed">无法切换版本</string>
     <string name="note_now_using_recognised">当前使用识别原文</string>
     <string name="note_nothing_back">没有可返回的内容</string>
-    <string name="note_switch_failed">无法切换</string>
+    <string name="note_switch_failed">无法切换到识别原文。请重试。</string>
     <string name="note_tool_wait">请等待另一项更改完成。</string>
     <string name="note_keep_changed">运行期间笔记发生了变化。请重试。</string>
     <string name="note_keep_failed">无法保留草稿</string>
@@ -1327,7 +1327,6 @@
     <string name="na_kept">已保存为新版本。你之前的文本仍在“版本”中。</string>
     <string name="na_note_changed">运行期间笔记发生了变化。请重试。</string>
     <string name="na_keep_failed">无法保留结果</string>
-    <string name="na_action_failed">无法完成此操作</string>
     <string name="na_keep">保留</string>
     <string name="na_discard">放弃</string>
     <string name="na_close">关闭</string>
@@ -1341,7 +1340,7 @@
     <string name="tdy_nothing_changed">没有任何变化</string>
     <string name="tdy_already_tidy">已经很整洁 · 无需更改</string>
     <string name="tdy_too_slow">耗时过长 · 你的笔记没有改动</string>
-    <string name="tdy_plan_failed">无法确认内容会发送到哪里</string>
+    <string name="tdy_plan_failed">无法确认内容会发送到哪里。请重试。</string>
     <string name="tdy_needs_route">请选择写作连接</string>
     <string name="tdy_needs_server">请配对 GPU 服务器,或选择写作连接</string>
     <string name="tdy_server_cannot_polish">你的服务器暂时还做不到这一点。请改选一个写作连接。</string>
@@ -1820,7 +1819,7 @@
     <string name="l10n_srv_saved">已保存。</string>
     <string name="l10n_srv_check_details">请检查你的连接信息</string>
     <string name="l10n_srv_imported">已导入。请检查地址，然后测试并保存。</string>
-    <string name="l10n_srv_invalid_code">设置代码无效。请检查 JSON 字段。</string>
+    <string name="l10n_srv_invalid_code">设置代码无效。请重新复制完整的代码。</string>
     <string name="l10n_srv_paired_title">你的服务器已配对。</string>
     <string name="l10n_srv_pair_title">配对一台 GPU 服务器。</string>
     <string name="l10n_srv_pair_sub">配对一次，之后即可在你掌控的 GPU 上转写。</string>
@@ -1846,7 +1845,7 @@
     <string name="l10n_srv_forget_button">忘记此服务器</string>
     <string name="l10n_srv_manage">管理所有连接</string>
     <string name="l10n_srv_manage_sub">语音和文本，分别选择</string>
-    <string name="l10n_srv_manage_learn">你的私密配对代码与浏览器登录相互独立。音频会发送到此端点；可选的润色则遵循你的润色设置。</string>
+    <string name="l10n_srv_manage_learn">你的私密配对代码与浏览器登录相互独立。音频会发送到此服务器；可选的润色则遵循你的润色设置。</string>
     <string name="l10n_srv_forget_title">忘记此服务器？</string>
     <string name="l10n_srv_forget_confirm">忘记服务器</string>
     <string name="l10n_srv_keep">保留服务器</string>
@@ -1866,7 +1865,7 @@
     <string name="l10n_srv_vs_repair">请重新与你的私有服务器配对</string>
     <string name="l10n_srv_vs_needs_update">此服务器需要录音库和语音功能的更新</string>
     <string name="l10n_srv_vs_deleted">此录音已从服务器删除</string>
-    <string name="l10n_srv_vs_http">私有服务器返回了 HTTP %1$d</string>
+    <string name="l10n_srv_vs_http">我的 GPU 服务器出现问题。请稍后重试。</string>
     <string name="l10n_su_intro">在 BabbleScribe 中录音需要麦克风和语音模型。若要在其他应用中听写，请开启语音键盘或悬浮麦克风。</string>
     <string name="l10n_su_headline_done">已全部设置完成。</string>
     <string name="l10n_su_headline_count">已完成 %1$d/%2$d 个步骤。</string>
@@ -2337,7 +2336,7 @@
     <string name="l10n_fin_b_model_loaded">模型已加载</string>
     <string name="l10n_fin_b_model_starting">模型正在启动</string>
     <string name="l10n_fin_b_polish_request">润色请求，%1$s · 中位数 %2$s · %3$s</string>
-    <string name="l10n_fin_b_latency_stat">中位数 %1$s · p95 %2$s · %3$s</string>
+    <string name="l10n_fin_b_latency_stat">中位数 %1$s · 大多数在 %2$s 内 · %3$s</string>
     <string name="l10n_fin_b_cost_both">%1$s 加约 %2$s</string>
     <string name="l10n_fin_b_about">约 %1$s</string>
     <string name="l10n_fin_b_not_reported">未报告</string>
@@ -2446,7 +2445,7 @@
     <string name="l10n_fin_c_bk_started_over">已重新开始。旧备份已删除，其他手机将要求输入新密码。</string>
     <string name="l10n_fin_c_bk_deleted">你的备份已从 Google 中删除。此手机上的笔记会保留。备份已关闭。</string>
     <string name="l10n_fin_c_bk_delete_failed">无法删除你的备份（部分可能已被删除），因此仍与 Google 保持连接。在你重试之前，备份会保持暂停。</string>
-    <string name="l10n_fin_c_bk_something_wrong">出了点问题。</string>
+    <string name="l10n_fin_c_bk_something_wrong">更改没有完成。请重试。</string>
     <string name="l10n_fin_c_bk_paused_suffix">在你重试之前，备份会保持暂停。</string>
     <string name="l10n_fin_c_bk_settings_restored">设置已恢复。</string>
     <string name="l10n_fin_c_bk_settings_not_restored">无法恢复设置。</string>
@@ -2572,7 +2571,6 @@
     <string name="lo_pit_history_off">开启“将笔记保存到历史记录”以保留此版本</string>
     <string name="lo_pit_note_changed">运行期间笔记发生了变化。请重试。</string>
     <string name="lo_pit_stopped">已停止。你的笔记保持原样。</string>
-    <string name="lo_pit_failed">无法完成此操作</string>
     <string name="home_step_pair_server">配对 GPU 服务器</string>
     <string name="home_step_download_model">下载推荐的模型</string>
     <string name="home_head_ready">已准备好聆听。</string>
@@ -2590,7 +2588,7 @@
     <string name="studio_head_paused">已暂停。</string>
     <string name="studio_head_listening">正在聆听…</string>
     <string name="studio_head_ready">就绪</string>
-    <string name="studio_head_error">操作没有成功。</string>
+    <string name="studio_head_error">没有完成。请在下方重试。</string>
     <string name="day_today">今天</string>
     <string name="day_yesterday">昨天</string>
     <string name="day_today_at">今天 %1$s</string>
@@ -2614,7 +2612,7 @@
     <string name="trace_skip_language">语言不匹配</string>
     <string name="trace_skip_model_language">该模型不支持此语言</string>
     <string name="trace_skip_too_long">此部分对它来说太长</string>
-    <string name="trace_skip_other">不符合条件</string>
+    <string name="trace_skip_other">此处无法使用</string>
     <string name="trace_fail_offline">无法连接</string>
     <string name="trace_fail_key_rejected">密钥被拒绝</string>
     <string name="trace_fail_quota">免费额度已用完</string>
@@ -2622,11 +2620,11 @@
     <string name="trace_fail_too_long">太长</string>
     <string name="trace_fail_bad_request">设置问题</string>
     <string name="trace_fail_server_error">服务器错误</string>
-    <string name="trace_fail_no_answer">没有可用的回复</string>
+    <string name="trace_fail_no_answer">耗时过长，或没有返回可用的内容</string>
     <string name="trace_fail_empty">没有文字</string>
     <string name="trace_fail_cancelled">已取消</string>
     <string name="trace_fail_no_language_model">没有适用于此语言的语音模型</string>
-    <string name="trace_fail_unknown">未知</string>
+    <string name="trace_fail_unknown">因未知原因而停止</string>
     <string name="polish_style_line">润色风格：%1$s</string>
     <string name="untitled_dictation">未命名听写</string>
     <string name="version_first_saved">首次保存</string>

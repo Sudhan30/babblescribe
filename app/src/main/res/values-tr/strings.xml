@@ -31,7 +31,7 @@
     <string name="no_command_after_trigger">Tetikleyici ifadeden sonra komut algılanmadı.</string>
     <string name="command_failed">Komut başarısız: %1$s</string>
     <string name="command_choose_writing_connection">Bağlantılar bölümünde bir yazma bağlantısı ve API anahtarını seçin</string>
-    <string name="empty_response">Hizmet boş bir yanıt döndürdü.</string>
+    <string name="empty_response">Hizmet hiçbir şey döndürmedi. Yeniden deneyin.</string>
     <string name="command_not_recognized">Komut tanınmadı. Özetle, akışı iyileştir, tonu değiştir veya liste yap komutlarını deneyin.</string>
     <string name="overlay_undo_pill">Eklendi · geri almak için dokunun</string>
     <string name="overlay_undo_unavailable">Eklendi · bu alanda geri alınamaz</string>
@@ -424,7 +424,7 @@
     <string name="phone_add_supporting">%1$s · %2$s indirme</string>
     <string name="phone_add_supporting_ready">%1$s · hazır</string>
     <string name="phone_unavailable_memory">Yaklaşık %1$s bellek gerekir</string>
-    <string name="phone_unavailable_abi">64 bit ARM telefon gerekir</string>
+    <string name="phone_unavailable_abi">Bu telefon bu modeli çalıştıramıyor</string>
     <string name="phone_dialog_title">Bu telefonda düzenle</string>
     <string name="phone_dialog_body">%1$s sözlerinizi bu telefonda düzenler. Hiçbir yere hiçbir şey gönderilmez; bu yüzden Yalnızca bu telefon modunda ve özel kayıtlarda da çalışır.</string>
     <string name="phone_dialog_light">Her zaman hafif düzenleme yapar: dolgu sesleri ve konuşma içi düzeltmeler gider, kendi ifadeleriniz kalır.</string>
@@ -659,7 +659,7 @@
     <string name="notes_audio_delete_title">Bu kayıt silinsin mi?</string>
     <string name="notes_audio_delete_body">Bu işlem sesi bu telefondan kaldırır. Daha önce dışa aktardığınız kopyaları kaldırmaz.</string>
     <string name="notes_audio_delete_keep">Kaydı sakla</string>
-    <string name="recordings_action_failed">Bu işlem tamamlanamadı</string>
+    <string name="recordings_action_failed">Bu işlem tamamlanamadı. Yeniden deneyin.</string>
     <string name="usage_load_failed">Bu telefondaki kullanım kaydı okunamadı; aşağıdaki toplamlar eksik olabilir.</string>
     <string name="notes_deleting">Siliniyor…</string>
     <string name="diagnostics_preparing">Rapor hazırlanıyor…</string>
@@ -1010,7 +1010,7 @@
     <string name="note_switch_versions_failed">Sürüm değiştirilemedi</string>
     <string name="note_now_using_recognised">Şu an tanındığı gibi metin kullanılıyor</string>
     <string name="note_nothing_back">Geri dönülecek bir şey yok</string>
-    <string name="note_switch_failed">Değiştirilemedi</string>
+    <string name="note_switch_failed">Tanındığı gibi metne geçilemedi. Yeniden deneyin.</string>
     <string name="note_tool_wait">Diğer değişikliğin bitmesini bekleyin.</string>
     <string name="note_keep_changed">Not, işlem sürerken değişti. Yeniden deneyin.</string>
     <string name="note_keep_failed">Taslak saklanamadı</string>
@@ -1327,7 +1327,6 @@
     <string name="na_kept">Yeni bir sürüm olarak saklandı. Önceki metniniz hâlâ Sürümler\'de.</string>
     <string name="na_note_changed">Bu çalışırken not değişti. Yeniden deneyin.</string>
     <string name="na_keep_failed">Sonuç saklanamadı</string>
-    <string name="na_action_failed">Bu eylem tamamlanamadı</string>
     <string name="na_keep">Sakla</string>
     <string name="na_discard">Vazgeç</string>
     <string name="na_close">Kapat</string>
@@ -1341,7 +1340,7 @@
     <string name="tdy_nothing_changed">Hiçbir şey değişmedi</string>
     <string name="tdy_already_tidy">Zaten düzenli · değiştirilecek bir şey yok</string>
     <string name="tdy_too_slow">Çok uzun sürdü · notunuz değişmedi</string>
-    <string name="tdy_plan_failed">Bunun nereye gideceği denetlenemedi</string>
+    <string name="tdy_plan_failed">Bunun nereye gideceği denetlenemedi. Yeniden deneyin.</string>
     <string name="tdy_needs_route">Bir yazma bağlantısı seçin</string>
     <string name="tdy_needs_server">Bir GPU sunucusu eşleştirin veya bir yazma bağlantısı seçin</string>
     <string name="tdy_server_cannot_polish">Sunucunuz bunu henüz yapamıyor. Bunun yerine bir yazma bağlantısı seçin.</string>
@@ -1820,7 +1819,7 @@
     <string name="l10n_srv_saved">Kaydedildi.</string>
     <string name="l10n_srv_check_details">Bağlantı bilgilerinizi kontrol edin</string>
     <string name="l10n_srv_imported">İçe aktarıldı. Adresi gözden geçirin, ardından test edip kaydedin.</string>
-    <string name="l10n_srv_invalid_code">Geçersiz kurulum kodu. JSON alanlarını kontrol edin.</string>
+    <string name="l10n_srv_invalid_code">Geçersiz kurulum kodu. Kodun tamamını yeniden kopyalayın.</string>
     <string name="l10n_srv_paired_title">Sunucunuz eşleştirildi.</string>
     <string name="l10n_srv_pair_title">Bir GPU sunucusu eşleştirin.</string>
     <string name="l10n_srv_pair_sub">Bir kez eşleştirin, sonra kontrol ettiğiniz GPU’da yazıya dökün.</string>
@@ -1846,7 +1845,7 @@
     <string name="l10n_srv_forget_button">Bu sunucuyu unut</string>
     <string name="l10n_srv_manage">Tüm bağlantıları yönet</string>
     <string name="l10n_srv_manage_sub">Konuşma ve metin, ayrı ayrı seçilir</string>
-    <string name="l10n_srv_manage_learn">Özel eşleştirme kodunuz tarayıcıda oturum açmaktan ayrıdır. Ses bu uç noktaya gider; isteğe bağlı metin düzenleme, Metni düzenleme ayarlarınızı izler.</string>
+    <string name="l10n_srv_manage_learn">Özel eşleştirme kodunuz tarayıcıda oturum açmaktan ayrıdır. Ses bu sunucuya gider; isteğe bağlı metin düzenleme, Metni düzenleme ayarlarınızı izler.</string>
     <string name="l10n_srv_forget_title">Bu sunucu unutulsun mu?</string>
     <string name="l10n_srv_forget_confirm">Sunucuyu unut</string>
     <string name="l10n_srv_keep">Sunucuyu koru</string>
@@ -1866,7 +1865,7 @@
     <string name="l10n_srv_vs_repair">Özel sunucunuzla yeniden eşleştirin</string>
     <string name="l10n_srv_vs_needs_update">Bu sunucunun kayıt kitaplığı ve ses güncellemesine ihtiyacı var</string>
     <string name="l10n_srv_vs_deleted">Bu kayıt sunucudan silindi</string>
-    <string name="l10n_srv_vs_http">Özel sunucu HTTP %1$d döndürdü</string>
+    <string name="l10n_srv_vs_http">GPU sunucumda bir sorun oluştu. Daha sonra yeniden deneyin.</string>
     <string name="l10n_su_intro">BabbleScribe\'de kayıt yapmak için mikrofon ve bir konuşma modeli gerekir. Diğer uygulamalarda dikte etmek için sesli klavyeyi veya yüzen mikrofonu açın.</string>
     <string name="l10n_su_headline_done">Her şey hazır.</string>
     <string name="l10n_su_headline_count">%2$d adımdan %1$d tanesi tamamlandı.</string>
@@ -2337,7 +2336,7 @@
     <string name="l10n_fin_b_model_loaded">model zaten yüklü</string>
     <string name="l10n_fin_b_model_starting">model başlatılıyor</string>
     <string name="l10n_fin_b_polish_request">Metin düzenleme isteği, %1$s · medyan %2$s · %3$s</string>
-    <string name="l10n_fin_b_latency_stat">medyan %1$s · p95 %2$s · %3$s</string>
+    <string name="l10n_fin_b_latency_stat">medyan %1$s · çoğu %2$s içinde · %3$s</string>
     <string name="l10n_fin_b_cost_both">%1$s artı yaklaşık %2$s</string>
     <string name="l10n_fin_b_about">yaklaşık %1$s</string>
     <string name="l10n_fin_b_not_reported">bildirilmedi</string>
@@ -2446,7 +2445,7 @@
     <string name="l10n_fin_c_bk_started_over">Baştan başlandı. Eski yedekleriniz silindi; diğer telefonlar yeni parolayı isteyecek.</string>
     <string name="l10n_fin_c_bk_deleted">Yedekleriniz Google’dan silindi. Bu telefondaki notlar kalır. Yedekleme kapalı.</string>
     <string name="l10n_fin_c_bk_delete_failed">Yedekleriniz silinemedi (bazıları silinmiş olabilir), bu yüzden Google hâlâ bağlı. Yeniden deneyene kadar yedekleme duraklatıldı.</string>
-    <string name="l10n_fin_c_bk_something_wrong">Bir sorun oluştu.</string>
+    <string name="l10n_fin_c_bk_something_wrong">Değişiklik tamamlanamadı. Yeniden deneyin.</string>
     <string name="l10n_fin_c_bk_paused_suffix">Yeniden deneyene kadar yedekleme duraklatıldı.</string>
     <string name="l10n_fin_c_bk_settings_restored">Ayarlar geri yüklendi.</string>
     <string name="l10n_fin_c_bk_settings_not_restored">Ayarlar geri yüklenemedi.</string>
@@ -2572,7 +2571,6 @@
     <string name="lo_pit_history_off">Bu sürümü saklamak için Notları geçmişe kaydet seçeneğini açın</string>
     <string name="lo_pit_note_changed">Not, bu çalışırken değişti. Yeniden deneyin.</string>
     <string name="lo_pit_stopped">Durduruldu. Notunuz eskisi gibi.</string>
-    <string name="lo_pit_failed">Bu işlem tamamlanamadı</string>
     <string name="home_step_pair_server">GPU sunucusu eşleştir</string>
     <string name="home_step_download_model">Önerilen modeli indir</string>
     <string name="home_head_ready">Dinlemeye hazır.</string>
@@ -2590,7 +2588,7 @@
     <string name="studio_head_paused">Duraklatıldı.</string>
     <string name="studio_head_listening">Dinleniyor…</string>
     <string name="studio_head_ready">Hazır</string>
-    <string name="studio_head_error">Bu işe yaramadı.</string>
+    <string name="studio_head_error">Bu tamamlanmadı. Aşağıdan yeniden deneyin.</string>
     <string name="day_today">Bugün</string>
     <string name="day_yesterday">Dün</string>
     <string name="day_today_at">bugün %1$s</string>
@@ -2614,7 +2612,7 @@
     <string name="trace_skip_language">dil uyuşmuyor</string>
     <string name="trace_skip_model_language">model bu dili kapsamıyor</string>
     <string name="trace_skip_too_long">bölüm onun için çok uzun</string>
-    <string name="trace_skip_other">uygun değil</string>
+    <string name="trace_skip_other">burada kullanılamadı</string>
     <string name="trace_fail_offline">erişilemiyor</string>
     <string name="trace_fail_key_rejected">anahtar reddedildi</string>
     <string name="trace_fail_quota">ücretsiz hak bitti</string>
@@ -2622,11 +2620,11 @@
     <string name="trace_fail_too_long">çok uzun</string>
     <string name="trace_fail_bad_request">kurulum sorunu</string>
     <string name="trace_fail_server_error">sunucu hatası</string>
-    <string name="trace_fail_no_answer">kullanılabilir yanıt yok</string>
+    <string name="trace_fail_no_answer">çok uzun sürdü veya kullanılabilir bir şey göndermedi</string>
     <string name="trace_fail_empty">metin yok</string>
     <string name="trace_fail_cancelled">iptal edildi</string>
     <string name="trace_fail_no_language_model">bu dil için konuşma modeli yok</string>
-    <string name="trace_fail_unknown">bilinmiyor</string>
+    <string name="trace_fail_unknown">bilinmeyen bir nedenle durdu</string>
     <string name="polish_style_line">Metin düzenleme stili: %1$s</string>
     <string name="untitled_dictation">Başlıksız dikte</string>
     <string name="version_first_saved">İlk kaydedilen</string>

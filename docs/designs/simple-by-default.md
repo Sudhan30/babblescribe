@@ -722,7 +722,7 @@ BabbleScribe will stop using Groq for speech. You can turn it back on in Advance
 
 | Step | Shows | String |
 |---|---|---|
-| 1, only when no server is paired | A dialog with one hidden field and one text button under it | reused `l10n_srv_paste_title` "Private setup code", `l10n_srv_paste_hidden` "The code is hidden as you paste it.", `l10n_srv_paste_field` "Paste complete setup JSON", `l10n_srv_import_code` "Import code". A bad code: reused `l10n_srv_invalid_code` "Invalid setup code. Check the JSON fields." A code with a plain HTTP address in the Play build: new `server_code_https_only` "This version of BabbleScribe connects over HTTPS only. Use a setup code with an https:// address." The text button: new `server_code_by_hand` "Enter the address by hand" |
+| 1, only when no server is paired | A dialog with one hidden field and one text button under it | reused `l10n_srv_paste_title` "Private setup code", `l10n_srv_paste_hidden` "The code is hidden as you paste it.", `l10n_srv_paste_field` "Paste complete setup JSON", `l10n_srv_import_code` "Import code". A bad code: reused `l10n_srv_invalid_code` "Invalid setup code. Copy the whole code again." A code with a plain HTTP address in the Play build: new `server_code_https_only` "This version of BabbleScribe connects over HTTPS only. Use a setup code with an https:// address." The text button: new `server_code_by_hand` "Enter the address by hand" |
 | 2 | The confirm above, with the server's name and host and the own server body | "Use My GPU server for dictation?" |
 
 *   **"Import code" reads the code into memory** (`ServerConfig.fromJson`) and saves nothing. The address, the token, the model and the language all come from the code. The name is "My GPU server", as on the My GPU server screen.

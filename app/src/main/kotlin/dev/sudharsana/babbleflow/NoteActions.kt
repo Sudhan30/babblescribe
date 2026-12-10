@@ -116,7 +116,7 @@ internal fun wordCountLine(c:Context,before:String,after:String)=c.getString(R.s
                 currentCoroutineContext().ensureActive()
                 lane.preview=TidyReview(result,base)
             } catch(e:CancellationException) {throw e}
-            catch(e:Exception) {lane.message=c.applicationContext.getString(R.string.na_action_failed)}
+            catch(e:Exception) {lane.message=c.applicationContext.getString(R.string.recordings_action_failed)}
         }
     }
     // The job outlives this composable, so it gets the application context, never the Activity.

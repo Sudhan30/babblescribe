@@ -31,7 +31,7 @@
     <string name="no_command_after_trigger">No command was detected after the trigger phrase.</string>
     <string name="command_failed">Command failed: %1$s</string>
     <string name="command_choose_writing_connection">Choose a writing connection and its API key in Connections</string>
-    <string name="empty_response">The service returned an empty response.</string>
+    <string name="empty_response">The service sent back nothing. Try again.</string>
     <string name="command_not_recognized">Command not recognized. Try summarize, improve the flow, change the tone, or make a list.</string>
     <string name="overlay_undo_pill">Inserted · tap for Undo</string>
     <string name="overlay_undo_unavailable">Inserted · Undo is not available in this field</string>
@@ -429,7 +429,7 @@
     <string name="phone_add_supporting">%1$s · %2$s download</string>
     <string name="phone_add_supporting_ready">%1$s · ready</string>
     <string name="phone_unavailable_memory">Needs about %1$s of memory</string>
-    <string name="phone_unavailable_abi">Needs a 64-bit ARM phone</string>
+    <string name="phone_unavailable_abi">This phone cannot run this model</string>
     <string name="phone_dialog_title">Polish on this phone</string>
     <string name="phone_dialog_body">%1$s polishes your words on this phone. Nothing is sent anywhere, so it also works with On this phone only and in private takes.</string>
     <string name="phone_dialog_light">It always uses light polishing: filler sounds and spoken corrections go, and your own wording stays.</string>
@@ -664,7 +664,7 @@
     <string name="notes_audio_delete_title">Delete this recording?</string>
     <string name="notes_audio_delete_body">This removes its audio from this phone. It does not remove copies you already exported.</string>
     <string name="notes_audio_delete_keep">Keep recording</string>
-    <string name="recordings_action_failed">Could not finish this action</string>
+    <string name="recordings_action_failed">Could not finish this action. Try again.</string>
     <string name="usage_load_failed">Could not read the usage record on this phone, so the totals below may be missing.</string>
     <string name="notes_deleting">Deleting…</string>
     <string name="diagnostics_preparing">Preparing the report…</string>
@@ -1015,7 +1015,7 @@
     <string name="note_switch_versions_failed">Could not switch versions</string>
     <string name="note_now_using_recognised">Now using as recognised</string>
     <string name="note_nothing_back">Nothing to go back to</string>
-    <string name="note_switch_failed">Could not switch</string>
+    <string name="note_switch_failed">Could not switch to the text as recognised. Try again.</string>
     <string name="note_tool_wait">Wait for the other change to finish.</string>
     <string name="note_keep_changed">The note changed while this ran. Try again.</string>
     <string name="note_keep_failed">Could not keep the draft</string>
@@ -1332,7 +1332,6 @@
     <string name="na_kept">Kept as a new version. Your earlier text is still in Versions.</string>
     <string name="na_note_changed">The note changed while this ran. Try again.</string>
     <string name="na_keep_failed">Could not keep the result</string>
-    <string name="na_action_failed">Could not finish this action</string>
     <string name="na_keep">Keep</string>
     <string name="na_discard">Discard</string>
     <string name="na_close">Close</string>
@@ -1346,7 +1345,7 @@
     <string name="tdy_nothing_changed">Nothing changed</string>
     <string name="tdy_already_tidy">Already tidy · nothing to change</string>
     <string name="tdy_too_slow">This took too long · your note is unchanged</string>
-    <string name="tdy_plan_failed">Could not check where this goes</string>
+    <string name="tdy_plan_failed">Could not check where this goes. Try again.</string>
     <string name="tdy_needs_route">Choose a writing connection</string>
     <string name="tdy_needs_server">Pair a GPU server or choose a writing connection</string>
     <string name="tdy_server_cannot_polish">Your server cannot do this yet. Choose a writing connection to use instead.</string>
@@ -1826,7 +1825,7 @@
     <string name="l10n_srv_saved">Saved.</string>
     <string name="l10n_srv_check_details">Check your connection details</string>
     <string name="l10n_srv_imported">Imported. Review the address, then test and save.</string>
-    <string name="l10n_srv_invalid_code">Invalid setup code. Check the JSON fields.</string>
+    <string name="l10n_srv_invalid_code">Invalid setup code. Copy the whole code again.</string>
     <string name="l10n_srv_paired_title">Your server is paired.</string>
     <string name="l10n_srv_pair_title">Pair a GPU server.</string>
     <string name="l10n_srv_pair_sub">Pair once, then transcribe on the GPU you control.</string>
@@ -1852,7 +1851,7 @@
     <string name="l10n_srv_forget_button">Forget this server</string>
     <string name="l10n_srv_manage">Manage all connections</string>
     <string name="l10n_srv_manage_sub">Speech and text, chosen independently</string>
-    <string name="l10n_srv_manage_learn">Your private pairing code is separate from browser sign-in. Audio goes to this endpoint; optional polishing follows your Polishing settings.</string>
+    <string name="l10n_srv_manage_learn">Your private pairing code is separate from browser sign-in. Audio goes to this server; optional polishing follows your Polishing settings.</string>
     <string name="l10n_srv_forget_title">Forget this server?</string>
     <string name="l10n_srv_forget_confirm">Forget server</string>
     <string name="l10n_srv_keep">Keep server</string>
@@ -1872,7 +1871,7 @@
     <string name="l10n_srv_vs_repair">Pair with your private server again</string>
     <string name="l10n_srv_vs_needs_update">This server needs the recording-library / voice update</string>
     <string name="l10n_srv_vs_deleted">This recording was deleted from the server</string>
-    <string name="l10n_srv_vs_http">Private server returned HTTP %1$d</string>
+    <string name="l10n_srv_vs_http">My GPU server had a problem. Try again later.</string>
     <string name="l10n_su_intro">Recording in BabbleScribe needs the microphone and a speech model. To dictate in other apps, turn on the voice keyboard or the floating mic.</string>
     <string name="l10n_su_headline_done">Everything is set.</string>
     <string name="l10n_su_headline_count">%1$d of %2$d steps done.</string>
@@ -2343,7 +2342,7 @@
     <string name="l10n_fin_b_model_loaded">model already loaded</string>
     <string name="l10n_fin_b_model_starting">model starting</string>
     <string name="l10n_fin_b_polish_request">Polishing request, %1$s · median %2$s · %3$s</string>
-    <string name="l10n_fin_b_latency_stat">median %1$s · p95 %2$s · %3$s</string>
+    <string name="l10n_fin_b_latency_stat">median %1$s · most within %2$s · %3$s</string>
     <string name="l10n_fin_b_cost_both">%1$s plus about %2$s</string>
     <string name="l10n_fin_b_about">about %1$s</string>
     <string name="l10n_fin_b_not_reported">not reported</string>
@@ -2452,7 +2451,7 @@
     <string name="l10n_fin_c_bk_started_over">Started over. Your old backups were deleted; other phones will ask for the new password.</string>
     <string name="l10n_fin_c_bk_deleted">Your backups were deleted from Google. Notes on this phone stay. Backing up is off.</string>
     <string name="l10n_fin_c_bk_delete_failed">Your backups could not be deleted (some may be gone), so Google is still connected. Backing up is paused until you try again.</string>
-    <string name="l10n_fin_c_bk_something_wrong">Something went wrong.</string>
+    <string name="l10n_fin_c_bk_something_wrong">The change did not finish. Try again.</string>
     <string name="l10n_fin_c_bk_paused_suffix">Backing up is paused until you try again.</string>
     <string name="l10n_fin_c_bk_settings_restored">Settings restored.</string>
     <string name="l10n_fin_c_bk_settings_not_restored">Settings could not be restored.</string>
@@ -2578,7 +2577,6 @@
     <string name="lo_pit_history_off">Turn on Save notes in history to keep this version</string>
     <string name="lo_pit_note_changed">The note changed while this ran. Try again.</string>
     <string name="lo_pit_stopped">Stopped. Your note is as it was.</string>
-    <string name="lo_pit_failed">Could not finish this action</string>
     <string name="home_step_pair_server">Pair a GPU server</string>
     <string name="home_step_download_model">Download the recommended model</string>
     <string name="home_head_ready">Ready to listen.</string>
@@ -2596,7 +2594,7 @@
     <string name="studio_head_paused">Paused.</string>
     <string name="studio_head_listening">Listening…</string>
     <string name="studio_head_ready">Ready</string>
-    <string name="studio_head_error">That did not work.</string>
+    <string name="studio_head_error">That did not finish. Try again below.</string>
     <string name="day_today">Today</string>
     <string name="day_yesterday">Yesterday</string>
     <string name="day_today_at">today %1$s</string>
@@ -2620,7 +2618,7 @@
     <string name="trace_skip_language">language does not match</string>
     <string name="trace_skip_model_language">the model does not cover this language</string>
     <string name="trace_skip_too_long">part is too long for it</string>
-    <string name="trace_skip_other">not eligible</string>
+    <string name="trace_skip_other">could not be used here</string>
     <string name="trace_fail_offline">unreachable</string>
     <string name="trace_fail_key_rejected">key rejected</string>
     <string name="trace_fail_quota">free allowance used up</string>
@@ -2628,11 +2626,11 @@
     <string name="trace_fail_too_long">too long</string>
     <string name="trace_fail_bad_request">setup problem</string>
     <string name="trace_fail_server_error">server error</string>
-    <string name="trace_fail_no_answer">no usable answer</string>
+    <string name="trace_fail_no_answer">took too long or sent nothing usable</string>
     <string name="trace_fail_empty">no text</string>
     <string name="trace_fail_cancelled">cancelled</string>
     <string name="trace_fail_no_language_model">no speech model for this language</string>
-    <string name="trace_fail_unknown">unknown</string>
+    <string name="trace_fail_unknown">stopped for an unknown reason</string>
     <string name="polish_style_line">Polishing style: %1$s</string>
     <string name="untitled_dictation">Untitled dictation</string>
     <string name="version_first_saved">First saved</string>

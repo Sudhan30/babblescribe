@@ -26,7 +26,7 @@ object TidyRun {
     const val NOTHING_CHANGED="Nothing changed"
     const val UNCHANGED="Already tidy · nothing to change"
     const val TOO_SLOW="This took too long · your note is unchanged"
-    const val PLAN_FAILED="Could not check where this goes"
+    const val PLAN_FAILED="Could not check where this goes. Try again."
     /** The time one section may take when the server does not say: its own request limit (20 s) plus a margin. */
     private const val SECTION_MS=25_000L
     private const val MAX_RUN_MS=600_000L
