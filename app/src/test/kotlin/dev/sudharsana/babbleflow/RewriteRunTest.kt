@@ -20,7 +20,7 @@ class RewriteRunTest : PolishStylesFixture() {
     private fun gate(allowed: Boolean) {
         val speech = ProviderProfile("sp", "Speech", "speech", "transcription", "https://nas.local/v1", "w", allowNoKey = true)
         c.saveConnection(speech, "")
-        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")), cloudAllowed = allowed))
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")))); assertTrue(SpeechFlows.setCloudAllowed(c, allowed))
     }
     private fun useHosted() { c.saveConnection(hosted, ""); c.activateText(hosted, true) }
     private fun plan(format: String, private: Boolean = false) = runBlocking { RewriteRun.plan(c, format, private) }

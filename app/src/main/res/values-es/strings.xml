@@ -479,7 +479,7 @@
     <string name="quick_tile_label">Nota de voz</string>
     <string name="quick_tile_subtitle_idle">Toca para grabar</string>
     <string name="quick_tile_subtitle_recording">Grabando</string>
-    <string name="quick_tile_subtitle_open">Toca para abrir</string>
+    <string name="quick_tile_subtitle_open">Abre para seguir</string>
     <string name="quick_widget_description">Graba una nota de voz y mira el título de tu última nota.</string>
     <string name="quick_widget_record">Grabar</string>
     <string name="quick_widget_record_description">Grabar una nota de voz</string>
@@ -1109,6 +1109,9 @@
     <string name="flowscr_join_body">Cuando los pasos anteriores no pueden procesar un dictado, tu audio va a %1$s (%2$s). Se aplican sus condiciones.</string>
     <string name="flowscr_join_body_private">Cuando los pasos anteriores no pueden procesar un dictado, tu audio va a %1$s (%2$s), tu propio servidor.</string>
     <string name="flowscr_join_body_gemini">Cuando los pasos anteriores no pueden procesar un dictado, tu audio va a %1$s (%2$s) con tu propia clave de Google. Se aplican sus condiciones.</string>
+    <string name="flowscr_join_body_first">Cuando dictas, tu audio va a %1$s (%2$s). Se aplican sus condiciones.</string>
+    <string name="flowscr_join_body_first_private">Cuando dictas, tu audio va a %1$s (%2$s), tu propio servidor.</string>
+    <string name="flowscr_join_body_first_gemini">Cuando dictas, tu audio va a %1$s (%2$s) con tu propia clave de Google. Se aplican sus condiciones.</string>
     <string name="flowscr_join_private_skip">Las sesiones privadas omiten este paso, a menos que lo actives desde el menú del paso.</string>
     <string name="flowscr_join_private_use">Las sesiones privadas pueden usar este paso. Desactívalo desde el menú del paso.</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->

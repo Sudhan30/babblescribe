@@ -479,7 +479,7 @@
     <string name="quick_tile_label">Sesli not</string>
     <string name="quick_tile_subtitle_idle">Kaydetmek için dokunun</string>
     <string name="quick_tile_subtitle_recording">Kaydediliyor</string>
-    <string name="quick_tile_subtitle_open">Açmak için dokunun</string>
+    <string name="quick_tile_subtitle_open">Devam etmek için açın</string>
     <string name="quick_widget_description">Sesli not kaydedin ve son notunuzun başlığını görün.</string>
     <string name="quick_widget_record">Kaydet</string>
     <string name="quick_widget_record_description">Sesli not kaydet</string>
@@ -1109,6 +1109,9 @@
     <string name="flowscr_join_body">Yukarıdaki adımlar bir dikteyi işleyemediğinde sesiniz %1$s (%2$s) hizmetine gider. Onların koşulları geçerlidir.</string>
     <string name="flowscr_join_body_private">Yukarıdaki adımlar bir dikteyi işleyemediğinde sesiniz %1$s (%2$s) adresine, yani kendi sunucunuza gider.</string>
     <string name="flowscr_join_body_gemini">Yukarıdaki adımlar bir dikteyi işleyemediğinde sesiniz kendi Google anahtarınızla %1$s (%2$s) hizmetine gider. Onların koşulları geçerlidir.</string>
+    <string name="flowscr_join_body_first">Dikte ettiğinizde sesiniz %1$s (%2$s) hizmetine gider. Onların koşulları geçerlidir.</string>
+    <string name="flowscr_join_body_first_private">Dikte ettiğinizde sesiniz %1$s (%2$s) adresine, yani kendi sunucunuza gider.</string>
+    <string name="flowscr_join_body_first_gemini">Dikte ettiğinizde sesiniz kendi Google anahtarınızla %1$s (%2$s) hizmetine gider. Onların koşulları geçerlidir.</string>
     <string name="flowscr_join_private_skip">Özel oturumlar, adımın menüsünden açmadığınız sürece bu adımı atlar.</string>
     <string name="flowscr_join_private_use">Özel oturumlar bu adımı kullanabilir. Bunu adımın menüsünden kapatabilirsiniz.</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->

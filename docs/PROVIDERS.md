@@ -36,7 +36,7 @@ Supported text protocols:
 
 - [Anthropic Messages](https://platform.claude.com/docs/en/api/messages/create): `/v1/messages`, `x-api-key`, version header, system prompt and user message.
 - [OpenAI Responses](https://developers.openai.com/api/docs/guides/text): `/v1/responses`, bearer API key, instructions/input, output text, `store: false`.
-- [OpenRouter](https://openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion) and other compatible Chat Completions servers: `/chat/completions` under the configured base URL, bearer key and messages.
+- [OpenRouter](https://openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion) and other compatible Chat Completions servers: `/chat/completions` under the configured base URL, bearer key and messages. A text request to Groq's own host (`api.groq.com`) for a model whose id starts with `openai/gpt-oss-` also carries `temperature` 0, `reasoning_effort` `low` and `include_reasoning` `false`. No other host and no other model gets those three settings.
 
 OpenAI/Codex API models require an OpenAI API key and an account-supported Responses-capable model. [ChatGPT subscription authentication and API-key authentication are distinct](https://developers.openai.com/codex/auth/). BabbleScribe does not import CLI credentials or implement ChatGPT/Codex subscription OAuth. Anthropic and OpenRouter keys similarly belong to their own provider. The app does not promise every key can call every model or perform speech recognition.
 

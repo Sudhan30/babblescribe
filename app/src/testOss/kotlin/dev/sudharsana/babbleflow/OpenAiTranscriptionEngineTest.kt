@@ -60,6 +60,15 @@ class OpenAiTranscriptionEngineTest {
         assertEquals(401,outcome.status);assertEquals("Server rejected the pairing token",outcome.note)
     }
 
+    @Test fun `a 404 counts as a refused model only when it names the engine's own model`() {
+        // The engine of this test asks for whisper-large-v3 and passes that id to the check.
+        assertTrue(failed(MockResponse().setResponseCode(404).setBody("""{"error":{"message":"No endpoints found for whisper-large-v3."}}""")).modelHint)
+        assertFalse(failed(MockResponse().setResponseCode(404).setBody("""{"error":{"message":"No endpoints found for whisper-large-v3-turbo."}}""")).modelHint)
+        assertFalse(failed(MockResponse().setResponseCode(404).setBody("""{"error":{"message":"No endpoints found matching your data policy for this model"}}""")).modelHint)
+        assertFalse(failed(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"This model's maximum context length is 1000 tokens","param":"model"}}""")).modelHint)
+        assertTrue(failed(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"bad","param":"model"}}""")).modelHint)
+    }
+
     @Test fun `402 is QUOTA_EXHAUSTED`() {
         val outcome=failed(MockResponse().setResponseCode(402))
         assertEquals(FailureKind.QUOTA_EXHAUSTED,outcome.kind);assertEquals(402,outcome.status)

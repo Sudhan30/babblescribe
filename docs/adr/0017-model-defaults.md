@@ -32,14 +32,16 @@ Accepted (2026-12-09). The owner chose the concept "two choices, one door" on 20
 ### 1. A bundled preference list for the four presets with a second choice
 
 * **New asset** `model-defaults.json` (working name) beside `usage-prices.json`, read the same way. It holds a version and, for each of OpenRouter speech, OpenRouter text, Groq speech and Groq text, an ordered list of exact model ids. Every other preset keeps its single fixed id and gets no list.
-* **The entries.** The second choices are checked in slice S8 against the two public model lists, which cover the OpenRouter entries. Groq has no public list, so a maintainer confirms its two entries with a key and says so in the pull request. This ADR makes no claim about a price.
+* **The entries.** The second choices are checked in slice S8 against the two public model lists, which cover the OpenRouter entries. Groq has no public list of model ids a key can use, so a maintainer confirms its entries with a key or against Groq's public documentation and says which in the pull request. This ADR makes no claim about a price.
 
 | Preset and task | First (today's default) | Second |
 |---|---|---|
 | OpenRouter speech | `openai/whisper-large-v3` | `openai/whisper-large-v3-turbo` |
 | OpenRouter text | `meta-llama/llama-3.3-70b-instruct` | `openai/gpt-oss-120b` |
 | Groq speech | `whisper-large-v3` | `whisper-large-v3-turbo` |
-| Groq text | `llama-3.3-70b-versatile` | `openai/gpt-oss-120b` |
+| Groq text | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` |
+
+Amended 2026-12-10 (decided on 2026-12-10, the owner delegated the decision): Groq shut down `llama-3.3-70b-versatile` for free and developer keys on 2026-08-16, so it can no longer be the Groq text default. Groq's public deprecations page records the shutdown, and its public models page lists both new ids as production models; both were read on 2026-12-10 without a key. A check against a service's public documentation is allowed where the service has no public list. A text request to Groq's own host for a model whose id starts with `openai/gpt-oss-` carries temperature 0, reasoning effort low and no reasoning in the answer, the settings the app's older built in Groq polishing has always sent (`CleanupProviderConfig.sendsGptOssSettings`). No other host and no other model gets them. A saved step keeps its model.
 
 * **Exact ids only.** Never "newest", never "cheapest", never a pattern across families, never an id that ends in `:free`. A new model becomes a default only when a maintainer adds its id in a release. The text list serves polishing and writing, which both read the text default.
 
@@ -61,15 +63,19 @@ A failed call counts as a refused model only when one of these holds:
 | # | Signal |
 |---|---|
 | 1 | HTTP 404, and the JSON error names the model the step asked for: `error.message`, `error.code`, `error.param` or `detail` contains that step's exact model id |
-| 2 | the JSON `error.code` is exactly `model_not_found` |
-| 3 | the JSON `error.param` is exactly `model` |
+| 2 | the JSON `error.code` is exactly `model_not_found`, at a 4xx status other than 429 |
+| 3 | the JSON `error.param` is exactly `model`, at a 4xx status other than 429 |
 | 4 | a Gemini call answers 404 and its error message names the step's model id |
 | 5 | a Deepgram call answers 400 or 404 and its `err_msg` names the step's model id |
 
-* **Never a refusal:** a plain text or HTML body; any body that says "maximum context length", whatever its other fields say; a language error; a 404 that says "model" and does not name the step's model, such as an answer about the account's data policy; any 422 that meets neither signal 2 nor 3; every other failure. These keep today's generic text, and the step's health does not change.
+* **Never a refusal:** a plain text or HTML body; any body that says "maximum context length", whatever its other fields say; a language error; a body about the account's data policy, guardrails or allowed providers, even when it names the model (checked first, added in the S8 review); a 404 that says "model" and does not name the step's model, such as an answer about the account's data policy; any 422 that meets neither signal 2 nor 3; every other failure. These keep today's generic text, and the step's health does not change.
+* **Amended 2026-12-10 (decided on 2026-12-10, the owner delegated the decision): a refusal is a client error.** Signals 2 and 3 count at any 4xx status except 429. A 429 answer and every 5xx answer is never a refusal, whatever its body says: a busy or failing service is not a service that refused the model. Signals 1, 4 and 5 keep the statuses given in the table. There is no new failure kind: the kind is what the status gives today. The switch notice answers "needs setup" for a refused model only after the key and used up reasons.
+* **Amended 2026-12-10 (decided on 2026-12-10, the owner delegated the decision): an answer about the account is never a refusal.** A body that speaks of a data policy, a guardrail or allowed providers is not a refused model, also when it names the step's model or carries one of the signals. The fix for it is in the account, not in the choice of model.
+* **Amended 2026-12-10 (decided on 2026-12-10, the owner delegated the decision): every engine hands the step's model to the check.** The ElevenLabs and Sarvam engines pass the step's model id to the shared check, so signal 1 can hold for them too. The speaker label engine does not: its outcome carries no flag.
+* **Amended 2026-12-10 (decided on 2026-12-10, the owner delegated the decision): the sample test tells an address problem from an answer of the service.** A 404 or 405 reads as "this address does not accept speech" only when the answer was not a JSON error from the service. A JSON 404 or 405 that is not a refusal reads as the general "the service did not accept the sample" words. Only a yes or no about the shape of the answer (`jsonAnswer` on `SpeechOutcome.Failed`, in memory) leaves the check for this, never a part of the body.
 * **Only a yes or no leaves the check.** The body of the error is read for the signals above and is never kept, shown or used to pick a model.
 * **One shared function holds the rule** (working name `ModelRefusal`). `OpenAiTranscriptionEngine.classify`, `GeminiSpeechEngine`, `DeepgramSpeechEngine` and the polishing path's `httpFailure` all call it. It replaces `mentionsModel`.
-* **No new failure kind.** The flag stays `modelHint` on `SpeechOutcome.Failed`, now strict, and the kind stays `BAD_REQUEST`. No new trace code, so History and Export diagnostics need no change. The sample test (`SpeechSample`) gets the same strict answer.
+* **No new failure kind.** The flag stays `modelHint` on `SpeechOutcome.Failed`, now strict, and the kind is what the status gives today (no new kind is added). No new trace code, so History and Export diagnostics need no change. The sample test (`SpeechSample`) gets the same strict answer.
 * **The flag and the step travel in memory.** `SpeechOutcome.Failed` also carries the id of the step that failed, and `SpeechFailed` and `StudioFailure` carry both on to the surface that shows the failure. Nothing about a refusal is stored.
 * **Polishing.** A strict refusal marks the step as never working again for the run (`PolishExecutor.neverWorksAgain`), and nothing else does. A 422 from a cloud polishing step that is not a refusal reads as a setup problem, no longer "Polishing changed too much". A 422 from the paired server keeps its meaning: the server's own guard refused the words.
 

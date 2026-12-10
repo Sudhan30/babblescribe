@@ -211,8 +211,14 @@ class GeminiSpeechEngineTest {
     @Test fun `403, 404, other 400 and 5xx map to their kinds without echoing a body`() {
         val forbidden = failed(MockResponse().setResponseCode(403).setBody("""{"error":{"message":"secret-body-text"}}"""))
         assertEquals(FailureKind.KEY_REJECTED, forbidden.kind); assertFalse(forbidden.note.contains("secret-body-text"))
-        val missing = failed(MockResponse().setResponseCode(404).setBody("""{"error":{"message":"models/x is not found"}}"""))
+        val missing = failed(MockResponse().setResponseCode(404).setBody("""{"error":{"message":"models/$model is not found"}}"""))
         assertTrue(missing.modelHint); assertEquals(FailureKind.BAD_REQUEST, missing.kind)
+        // A 404 about another model, and a 400 that only says "model", are not a refusal of this step's model.
+        assertFalse(failed(MockResponse().setResponseCode(404).setBody("""{"error":{"message":"models/x is not found"}}""")).modelHint)
+        assertFalse(failed(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Invalid model $model"}}""")).modelHint)
+        assertFalse(failed(MockResponse().setResponseCode(404).setBody("""{"error":{"message":"No endpoint for this model"}}""")).modelHint)
+        assertFalse(failed(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"This model's maximum context length is 1000 tokens"}}""")).modelHint)
+        assertTrue(failed(MockResponse().setResponseCode(400).setBody("""{"error":{"param":"model"}}""")).modelHint)
         assertEquals(FailureKind.BAD_REQUEST, failed(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"bad"}}""")).kind)
         val server500 = failed(MockResponse().setResponseCode(500).setBody("oops"))
         assertEquals(FailureKind.SERVER_ERROR, server500.kind); assertEquals(Delivery.MAYBE_PROCESSED, server500.delivery); assertEquals("Gemini returned HTTP 500", server500.note)

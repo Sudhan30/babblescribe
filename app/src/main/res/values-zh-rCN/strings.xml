@@ -479,7 +479,7 @@
     <string name="quick_tile_label">语音笔记</string>
     <string name="quick_tile_subtitle_idle">点按开始录音</string>
     <string name="quick_tile_subtitle_recording">正在录音</string>
-    <string name="quick_tile_subtitle_open">点按打开</string>
+    <string name="quick_tile_subtitle_open">打开以继续</string>
     <string name="quick_widget_description">录制语音笔记，并查看最新笔记的标题。</string>
     <string name="quick_widget_record">录音</string>
     <string name="quick_widget_record_description">录制语音笔记</string>
@@ -1109,6 +1109,9 @@
     <string name="flowscr_join_body">当上面的步骤无法处理听写时,你的音频会发送到 %1$s(%2$s)。适用其条款。</string>
     <string name="flowscr_join_body_private">当上面的步骤无法处理听写时,你的音频会发送到 %1$s(%2$s),也就是你自己的服务器。</string>
     <string name="flowscr_join_body_gemini">当上面的步骤无法处理听写时,你的音频会使用你自己的 Google 密钥发送到 %1$s(%2$s)。适用其条款。</string>
+    <string name="flowscr_join_body_first">当你听写时,你的音频会发送到 %1$s(%2$s)。适用其条款。</string>
+    <string name="flowscr_join_body_first_private">当你听写时,你的音频会发送到 %1$s(%2$s),也就是你自己的服务器。</string>
+    <string name="flowscr_join_body_first_gemini">当你听写时,你的音频会使用你自己的 Google 密钥发送到 %1$s(%2$s)。适用其条款。</string>
     <string name="flowscr_join_private_skip">私密会话会跳过此步骤,除非你在该步骤的菜单中开启。</string>
     <string name="flowscr_join_private_use">私密会话可以使用此步骤。可在该步骤的菜单中关闭。</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->

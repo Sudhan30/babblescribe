@@ -67,16 +67,29 @@ class SpeechConnectionSetupTest {
         }
     }
 
-    @Test fun `a 400, 404 or 422 that names the model says the model was not accepted`() {
+    @Test fun `a refusal the strict rule proves says the model was not accepted`() {
+        val bodies = listOf(
+            400 to """{"error":{"message":"Invalid model","param":"model"}}""",
+            404 to """{"error":{"message":"model not found","code":"model_not_found"}}""",
+            404 to """{"error":{"message":"No such model: whisper-test"}}""",
+            422 to """{"error":{"message":"bad","param":"model"}}""",
+        )
+        for ((code, body) in bodies) {
+            val r = answered(MockResponse().setResponseCode(code).setBody(body))
+            assertEquals("$code $body", SpeechSampleResult.Verdict.MODEL_REJECTED, r.verdict)
+            assertEquals(ConnectionNote.MODEL_NOT_ACCEPTED, r.note)
+        }
+    }
+
+    @Test fun `a 400 or 422 that only talks about a model is not called a refused model`() {
         val bodies = listOf(
             400 to """{"error":{"message":"The model `nope` does not exist","type":"invalid_request_error"}}""",
-            404 to """{"error":{"message":"model not found","code":"model_not_found"}}""",
             422 to """{"detail":"Model 'nope' is not installed locally"}""",
         )
         for ((code, body) in bodies) {
             val r = answered(MockResponse().setResponseCode(code).setBody(body))
-            assertEquals("$code", SpeechSampleResult.Verdict.MODEL_REJECTED, r.verdict)
-            assertEquals(ConnectionNote.MODEL_NOT_ACCEPTED, r.note)
+            assertEquals("$code", SpeechSampleResult.Verdict.OTHER, r.verdict)
+            assertEquals(ConnectionNote.NOT_ACCEPTED, r.note)
         }
     }
 
@@ -164,7 +177,7 @@ class SpeechConnectionSetupTest {
     }
 
     @Test fun `Phone and my server only blocks a cloud sample before anything is sent`() {
-        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)), OnEmpty.STOP, false))
+        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)), OnEmpty.STOP)); assertTrue(SpeechFlows.setCloudAllowed(app, false))
         val sink = RecordingSink()
         val cloud = Connection("cloud-1", "Cloudy", ConnectionKind.OPENAI_COMPATIBLE, "https://api.example.invalid/v1")
         val r = runBlocking { SpeechSample.run(app, cloud, "m", "auto", key, sink, { null }) }
