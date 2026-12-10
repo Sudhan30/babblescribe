@@ -2,7 +2,7 @@
 
 ## Direction
 
-Warm cream and teal, chosen by the owner on 3 November 2026. equiSplit is the reference for warmth, soft accent panels and clear hierarchy. BabbleScribe keeps its speech bubble mark, Inter typeface and familiar navigation.
+Warm cream and teal, chosen by the owner on 3 November 2026. equiSplit is the reference for warmth, soft accent panels and clear hierarchy. BabbleScribe keeps its speech bubble mark, Inter typeface and familiar navigation. The floating mic is the one exception to the mark: its idle bubble shows a microphone icon, because over other apps a microphone says what a tap does.
 
 The feeling is a comfortable writing studio. Most of each screen is warm paper with readable ink. Colour identifies a task or highlights the next action. It does not rotate by list index, note title, language or provider.
 
