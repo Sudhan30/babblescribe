@@ -47,7 +47,29 @@ import androidx.compose.ui.semantics.semantics
 import dev.sudharsana.babbleflow.ui.components.AppSheet
 import dev.sudharsana.babbleflow.ui.components.PrimaryButton
 import dev.sudharsana.babbleflow.ui.components.SecondaryButton
-import dev.sudharsana.babbleflow.ui.components.TextAction
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.heading
+import dev.sudharsana.babbleflow.ui.components.AppTopBar
+import dev.sudharsana.babbleflow.ui.components.DockItem
+import dev.sudharsana.babbleflow.ui.components.DockRows
+import dev.sudharsana.babbleflow.ui.components.GroupStyle
+import dev.sudharsana.babbleflow.ui.components.ListRow
+import dev.sudharsana.babbleflow.ui.components.Section
 import dev.sudharsana.babbleflow.ui.theme.BabbleScribe
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
@@ -237,7 +259,12 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
  * pass here comes from a tap on a visible screen, after the line that names where the audio goes.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
-@Composable internal fun MeetingViewScreen(c: Context, noteId: String, load: suspend (Context, String) -> MeetingViewData = ::loadMeetingView, navigate: (String) -> Unit) {
+@Composable internal fun MeetingViewScreen(
+    c: Context, noteId: String, load: suspend (Context, String) -> MeetingViewData = ::loadMeetingView,
+    /** The back arrow of this page's own top bar and what a screen reader says it does; no arrow when [onBack] is null. */
+    onBack: (() -> Unit)? = null, backDescription: String? = null,
+    navigate: (String) -> Unit,
+) {
     val run by MeetingPassRuntime.state.collectAsState()
     var data by remember(noteId) { mutableStateOf<MeetingViewData?>(null) }
     var sheet by remember(noteId) { mutableStateOf(false) }
@@ -261,7 +288,9 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
     }
     val view = data ?: run {
         // Until the first read lands there is nothing to show: a bar says the screen is working, where an empty page looks broken.
-        LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.s16).testTag("meeting-view-loading"), color = MaterialTheme.colorScheme.primary, trackColor = BabbleScribe.colors.hairline)
+        MeetingViewFrame(onBack, backDescription, onDelete = null, actions = null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.s16).testTag("meeting-view-loading"), color = MaterialTheme.colorScheme.primary, trackColor = BabbleScribe.colors.hairline)
+        }
         return
     }
     val mode = viewMode(view.record, view.recording, running)
@@ -274,9 +303,22 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
     val provider = billed?.first ?: stringResource(R.string.meeting_view_provider_unknown)
     val charged = billed?.second?.let { stringResource(R.string.meeting_view_charged_cost, provider, UsageFormat().usd(it)) } ?: stringResource(R.string.meeting_view_charged, provider)
     val listState = rememberLazyListState()
-    LazyColumn(Modifier.topBarLift(listState).fillMaxSize().testTag("meeting-view"), state = listState, contentPadding = PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+    // Copy, Share and Open as note sit in a bottom bar like the note page's, once the transcript exists.
+    val dockActions = if (mode == ViewMode.READY && view.entry != null) {
+        val shownPass = view.pass
+        val text = shownPass?.takeIf { !view.edited }?.let { p -> MeetingViewModel.text(p) { key -> MeetingViewModel.name(view.record, p, key) ?: defaultLabel(c, key) } } ?: view.entry.text
+        val title = view.entry.displayTitle.takeIf { view.entry.title.isNotBlank() }
+        listOf(
+            DockItem(Icons.Rounded.ContentCopy, stringResource(R.string.note_copy), { TranscriptActions.copy(c, text) }, "meeting-view-copy", enabled = text.isNotBlank()),
+            DockItem(Icons.Rounded.Share, stringResource(R.string.note_share), { TranscriptActions.share(c, text, subject = title) }, "meeting-view-share", enabled = text.isNotBlank()),
+            DockItem(Icons.Rounded.EditNote, stringResource(R.string.meeting_view_open_note), { navigate(Routes.meetingNote(noteId)) }, "meeting-view-open-note"),
+        )
+    } else null
+    val canDelete = view.entry != null || view.record != null || view.recording != null
+    MeetingViewFrame(onBack, backDescription, onDelete = if (canDelete) ({ deleting = true }) else null, actions = dockActions) {
+    LazyColumn(Modifier.topBarLift(listState).fillMaxSize().testTag("meeting-view"), state = listState, contentPadding = PaddingValues(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.s16, bottom = Spacing.s24), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
         item {
-            Text(view.entry?.displayTitle?.takeIf { view.entry.title.isNotBlank() } ?: stringResource(R.string.meeting_view_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("meeting-view-title"))
+            Text(view.entry?.displayTitle?.takeIf { view.entry.title.isNotBlank() } ?: stringResource(R.string.meeting_view_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() }.testTag("meeting-view-title"))
         }
         item {
             val status = when (mode) {
@@ -306,40 +348,34 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
                 if (mode == ViewMode.FIND || mode == ViewMode.FAILED || mode == ViewMode.CONFIRM) SecondaryButton(stringResource(R.string.meeting_find_plain), { confirm = ConfirmKind.PLAIN }, Modifier.fillMaxWidth().testTag("meeting-view-plain"))
             }
         }
-        if (mode == ViewMode.READY && view.entry != null) item {
-            val shownPass = view.pass
-            val text = shownPass?.takeIf { !view.edited }?.let { p -> MeetingViewModel.text(p) { key -> MeetingViewModel.name(view.record, p, key) ?: defaultLabel(c, key) } } ?: view.entry.text
-            val title = view.entry.displayTitle.takeIf { view.entry.title.isNotBlank() }
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                    SecondaryButton(stringResource(R.string.note_copy), { TranscriptActions.copy(c, text) }, Modifier.testTag("meeting-view-copy"), enabled = text.isNotBlank())
-                    SecondaryButton(stringResource(R.string.note_share), { TranscriptActions.share(c, text, subject = title) }, Modifier.testTag("meeting-view-share"), enabled = text.isNotBlank())
-                    SecondaryButton(stringResource(R.string.meeting_view_open_note), { navigate(Routes.meetingNote(noteId)) }, Modifier.testTag("meeting-view-open-note"))
-                }
-            }
-        }
         if (mode == ViewMode.READY && view.edited) item {
             Column(Modifier.testTag("meeting-view-edited"), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 Text(stringResource(R.string.meeting_view_edited), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SecondaryButton(stringResource(R.string.meeting_view_edited_open), { navigate(Routes.meetingNote(noteId)) }, Modifier.testTag("meeting-view-edited-open"))
             }
         }
-        if (view.entry != null || view.record != null || view.recording != null) item {
-            TextAction({ deleting = true }, Modifier.testTag("meeting-view-delete")) {
-                Text(stringResource(R.string.meeting_view_delete), color = MaterialTheme.colorScheme.error)
-            }
-        }
         val pass = view.pass
         if (mode == ViewMode.READY && pass != null) {
-            item { Text(stringResource(R.string.meeting_view_speakers), style = MaterialTheme.typography.titleMedium) }
             val label = { key: String -> MeetingViewModel.name(view.record, pass, key) ?: defaultLabel(c, key) }
             // A note the user edited keeps their text, so its labels are not renamed from here.
             val rename: ((String) -> Unit)? = if (view.edited) null else { key -> renaming = key }
-            items(MeetingViewModel.speakers(pass), key = { it.key }) { row ->
-                Text(talkLine(c, label(row.key), row.talkMs, row.percent), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.renameTap(label(row.key), rename?.let { { it(row.key) } }).testTag("speaker-${row.key}"))
+            // A speaker row that can be renamed shows a pencil and opens the rename dialog: a button for TalkBack with the action "Rename Speaker A".
+            item {
+                // Rows that open the rename dialog are tappable, so the group keeps the card; a read only list stays quiet.
+                Section(stringResource(R.string.meeting_view_speakers), style = if (rename != null) GroupStyle.Primary else GroupStyle.Quiet) {
+                    for (row in MeetingViewModel.speakers(pass)) {
+                        val name = label(row.key)
+                        ListRow(
+                            talkLine(c, name, row.talkMs, row.percent), Modifier.testTag("speaker-${row.key}"),
+                            trailing = rename?.let { { Icon(Icons.Rounded.Edit, null, Modifier.size(24.dp).testTag("speaker-edit-${row.key}"), tint = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                            onClick = rename?.let { { it(row.key) } },
+                            onClickLabel = rename?.let { stringResource(R.string.meeting_rename_action, name) },
+                        )
+                    }
+                }
             }
             if (pass.truncated) item { Text(stringResource(R.string.meeting_view_cut, MeetingNoteText.clock(MeetingPassBuilder.cutAtMs(pass))), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("meeting-view-cut")) }
-            item { Text(stringResource(R.string.meeting_view_transcript), style = MaterialTheme.typography.titleMedium) }
+            item { Section(stringResource(R.string.meeting_view_transcript)) {} }
             items(MeetingViewModel.lines(pass)) { line ->
                 Column(Modifier.testTag("line")) {
                     Text(stringResource(R.string.l10n_fin_a_clock_label, line.clock, label(line.key)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.renameTap(label(line.key), rename?.let { { it(line.key) } }).testTag("line-label"))
@@ -348,13 +384,14 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
             }
         } else if (mode == ViewMode.READY && view.entry != null) {
             // The plain transcript: no pass, just the note's words.
-            item { Text(stringResource(R.string.meeting_view_plain), style = MaterialTheme.typography.titleMedium) }
+            item { Section(stringResource(R.string.meeting_view_plain)) {} }
             item { Text(view.entry.text.take(PLAIN_TEXT_LIMIT), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("meeting-view-plain-text")) }
             // The cut is said, as the speaker view says its own: the note still holds every word.
             if (plainTextCut(view.entry.text)) item {
                 Text(stringResource(R.string.meeting_view_text_cut, java.text.NumberFormat.getIntegerInstance().format(PLAIN_TEXT_LIMIT)), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("meeting-view-text-cut"))
             }
         }
+    }
     }
     val audioMs = view.recording?.durationMs ?: 0
     if (sheet && view.recording != null) FindSpeakersHost(c, noteId, audioMs, allowCharging = mode == ViewMode.FIND || mode == ViewMode.FAILED, onStarted = { sheet = false }, onClose = { sheet = false })
@@ -379,6 +416,46 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
     confirm?.let { kind ->
         ConfirmSendHost(c, noteId, audioMs, kind, resume = view.record?.status == MeetingStatus.FINDING, chargedProvider = provider, onClose = { confirm = null })
     }
+}
+
+/**
+ * The Meeting view's page: its own top bar (back arrow, and a More menu that holds Delete meeting when [onDelete] is set) and, when [actions] is set, a bottom
+ * bar of those actions like the note page's. The body sits between them, so the bar never covers the last lines of the transcript.
+ */
+@Composable private fun MeetingViewFrame(onBack: (() -> Unit)?, backDescription: String?, onDelete: (() -> Unit)?, actions: List<DockItem>?, content: @Composable () -> Unit) {
+    var moreOpen by remember { mutableStateOf(false) }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            AppTopBar(
+                stringResource(R.string.routes_title_meeting), onBack = onBack, backDescription = backDescription,
+                actions = {
+                    if (onDelete != null) Box {
+                        IconButton({ moreOpen = true }, Modifier.testTag("meeting-view-more")) {
+                            Icon(Icons.Rounded.MoreVert, stringResource(R.string.note_more_options))
+                        }
+                        DropdownMenu(moreOpen, { moreOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.meeting_view_delete), color = MaterialTheme.colorScheme.error) },
+                                // Only opens the confirmation; nothing is deleted from the menu.
+                                onClick = { moreOpen = false; onDelete() },
+                                modifier = Modifier.testTag("meeting-view-delete"),
+                            )
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (actions != null) Surface(color = MaterialTheme.colorScheme.surface) {
+                Column(Modifier.fillMaxWidth().testTag("meeting-view-dock")) {
+                    HorizontalDivider(color = BabbleScribe.colors.hairline)
+                    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.s8, vertical = Spacing.s4)) { DockRows(actions, compact = false) }
+                }
+            }
+        },
+    ) { padding -> Box(Modifier.padding(padding)) { content() } }
 }
 
 /** The label a speaker has until the user names them, in the phone's language. */

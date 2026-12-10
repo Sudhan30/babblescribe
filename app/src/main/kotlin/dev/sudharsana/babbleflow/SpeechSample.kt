@@ -20,11 +20,21 @@ import dev.sudharsana.babbleflow.ui.components.StatusKind
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
-/** How a sample test ended, in the words the user reads. [message] never holds a key, an address query or a provider body. */
-internal data class SpeechSampleResult(val verdict: Verdict, val message: String) {
+/**
+ * How a sample test ended, as a value. [note] is the sentence the screen renders in the phone's language (`connectionNote`); [name] is the connection's
+ * own name where the sentence names the service. Nothing from the service (an HTTP code, a body, an error text) is kept here: the usage row that
+ * [SpeechSample.run] writes already holds the closed failure kind and status for diagnostics.
+ */
+internal data class SpeechSampleResult(val verdict: Verdict, val note: ConnectionNote, val name: String = "") {
     enum class Verdict { WORKS, WRONG_ADDRESS, KEY_REJECTED, MODEL_REJECTED, OUT_OF_CREDIT, BUSY, OFFLINE, TIMEOUT, BLOCKED, SERVICE_PROBLEM, OTHER }
 
     val ok get() = verdict == Verdict.WORKS
+
+    companion object {
+        /** A sample that never started: the typed problem says why, and any other failure gets the plain "check this connection". */
+        fun refused(e: Throwable): SpeechSampleResult =
+            if (e is ConnectionProblem) SpeechSampleResult(Verdict.OTHER, e.note, e.name) else SpeechSampleResult(Verdict.OTHER, ConnectionNote.CHECK_CONNECTION)
+    }
 }
 
 /**
@@ -32,12 +42,6 @@ internal data class SpeechSampleResult(val verdict: Verdict, val message: String
  * wrong address, key or model shows up before a dictation depends on it. Silence that comes back empty is a pass.
  */
 internal object SpeechSample {
-    const val WRONG_ADDRESS = "This address does not accept speech in the usual format. The service may need its own setup in BabbleScribe."
-    const val MODEL_REJECTED = "That model name was not accepted"
-    const val NO_NETWORK = "Could not reach the service. Check the address and your network."
-    const val TIMED_OUT = "The service took too long to answer."
-    const val UNUSUAL_ANSWER = "The service answered, but not in the usual speech format. It may need its own setup in BabbleScribe."
-    const val WORKS = "Works. The service accepted the sample."
     private const val SAMPLE_MS = 1_000
     private const val SAMPLE_RATE = 16_000
 
@@ -58,28 +62,30 @@ internal object SpeechSample {
         return SpeechFlows.load(c).steps.none { it.target == connection.id && it.active }
     }
 
-    /** Plain words for what [outcome] means for [connection]. Pure. */
+    /** What [outcome] means for [connection], as a verdict and a note. Pure. */
     fun explain(outcome: SpeechOutcome, connection: Connection): SpeechSampleResult {
+        val name = connection.name.trim().take(40)
+        fun result(verdict: SpeechSampleResult.Verdict, note: ConnectionNote) = SpeechSampleResult(verdict, note, name)
         return when (outcome) {
-            is SpeechOutcome.Text -> SpeechSampleResult(SpeechSampleResult.Verdict.WORKS, WORKS)
+            is SpeechOutcome.Text -> result(SpeechSampleResult.Verdict.WORKS, ConnectionNote.WORKS)
             is SpeechOutcome.Failed -> when {
-                outcome.addressRefused -> SpeechSampleResult(SpeechSampleResult.Verdict.BLOCKED, outcome.note)
-                outcome.kind == FailureKind.EMPTY -> SpeechSampleResult(SpeechSampleResult.Verdict.WORKS, "$WORKS It heard silence and returned no words, which is right.")
+                // The engine refuses for two causes: the On this phone only switch (it stamps [PhoneOnly.REFUSED], an app constant, on any address)
+                // or an address outside the person's own network. Say which, so a server on their own network is not blamed.
+                outcome.addressRefused && outcome.note == PhoneOnly.REFUSED -> result(SpeechSampleResult.Verdict.BLOCKED, ConnectionNote.NOT_SENT_THIS_PHONE_ONLY)
+                outcome.addressRefused -> result(SpeechSampleResult.Verdict.BLOCKED, ConnectionNote.NOT_SENT_ADDRESS)
+                outcome.kind == FailureKind.EMPTY -> result(SpeechSampleResult.Verdict.WORKS, ConnectionNote.WORKS_SILENT)
                 outcome.kind == FailureKind.KEY_REJECTED ->
-                    SpeechSampleResult(SpeechSampleResult.Verdict.KEY_REJECTED, if (connection.kind == ConnectionKind.PAIRED) OpenAiTranscriptionEngine.PAIRED_REJECTED else OpenAiTranscriptionEngine.keyRejectedBy(connection.name))
-                outcome.kind == FailureKind.QUOTA_EXHAUSTED ->
-                    SpeechSampleResult(SpeechSampleResult.Verdict.OUT_OF_CREDIT, "${connection.name.trim().take(40)} says the account is out of credit or over its limit.")
-                outcome.kind == FailureKind.RATE_LIMITED -> SpeechSampleResult(SpeechSampleResult.Verdict.BUSY, "The service is busy. Try again in a moment.")
-                outcome.status in setOf(400, 404, 422) && outcome.modelHint -> SpeechSampleResult(SpeechSampleResult.Verdict.MODEL_REJECTED, MODEL_REJECTED)
-                outcome.status == 404 || outcome.status == 405 -> SpeechSampleResult(SpeechSampleResult.Verdict.WRONG_ADDRESS, WRONG_ADDRESS)
-                outcome.status == 400 || outcome.status == 422 ->
-                    SpeechSampleResult(SpeechSampleResult.Verdict.OTHER, "The service did not accept the sample (HTTP ${outcome.status}). Check the model name and the address.")
-                outcome.kind == FailureKind.SERVER_ERROR && outcome.status != null ->
-                    SpeechSampleResult(SpeechSampleResult.Verdict.SERVICE_PROBLEM, "The service had a problem (HTTP ${outcome.status}). Try again later.")
-                isTimeout(outcome) -> SpeechSampleResult(SpeechSampleResult.Verdict.TIMEOUT, TIMED_OUT)
-                outcome.kind == FailureKind.OFFLINE -> SpeechSampleResult(SpeechSampleResult.Verdict.OFFLINE, NO_NETWORK)
-                outcome.kind == FailureKind.DEADLINE_OR_BAD_RESPONSE && outcome.status != null -> SpeechSampleResult(SpeechSampleResult.Verdict.OTHER, UNUSUAL_ANSWER)
-                else -> SpeechSampleResult(SpeechSampleResult.Verdict.OTHER, "The sample did not go through. Check the address, key and model name.")
+                    result(SpeechSampleResult.Verdict.KEY_REJECTED, if (connection.kind == ConnectionKind.PAIRED) ConnectionNote.TOKEN_NOT_ACCEPTED else ConnectionNote.KEY_NOT_ACCEPTED)
+                outcome.kind == FailureKind.QUOTA_EXHAUSTED -> result(SpeechSampleResult.Verdict.OUT_OF_CREDIT, ConnectionNote.OUT_OF_CREDIT)
+                outcome.kind == FailureKind.RATE_LIMITED -> result(SpeechSampleResult.Verdict.BUSY, ConnectionNote.BUSY)
+                outcome.status in setOf(400, 404, 422) && outcome.modelHint -> result(SpeechSampleResult.Verdict.MODEL_REJECTED, ConnectionNote.MODEL_NOT_ACCEPTED)
+                outcome.status == 404 || outcome.status == 405 -> result(SpeechSampleResult.Verdict.WRONG_ADDRESS, ConnectionNote.WRONG_ADDRESS)
+                outcome.status == 400 || outcome.status == 422 -> result(SpeechSampleResult.Verdict.OTHER, ConnectionNote.NOT_ACCEPTED)
+                outcome.kind == FailureKind.SERVER_ERROR && outcome.status != null -> result(SpeechSampleResult.Verdict.SERVICE_PROBLEM, ConnectionNote.SERVICE_PROBLEM)
+                isTimeout(outcome) -> result(SpeechSampleResult.Verdict.TIMEOUT, ConnectionNote.TOOK_TOO_LONG)
+                outcome.kind == FailureKind.OFFLINE -> result(SpeechSampleResult.Verdict.OFFLINE, ConnectionNote.CANNOT_REACH)
+                outcome.kind == FailureKind.DEADLINE_OR_BAD_RESPONSE && outcome.status != null -> result(SpeechSampleResult.Verdict.OTHER, ConnectionNote.UNUSUAL_ANSWER)
+                else -> result(SpeechSampleResult.Verdict.OTHER, ConnectionNote.DID_NOT_GO_THROUGH)
             }
         }
     }
@@ -97,17 +103,17 @@ internal object SpeechSample {
         deadline: StepDeadline? = null,
     ): SpeechSampleResult {
         val step: RouteStep = try {
-            require(connection.supports(Task.SPEECH)) { "This connection does not do speech." }
-            require(model.isNotBlank()) { "Type a model name first." }
+            if (!connection.supports(Task.SPEECH)) throw ConnectionProblem(ConnectionNote.NO_SPEECH, "This connection does not do speech.")
+            if (model.isBlank()) throw ConnectionProblem(ConnectionNote.MODEL_NEEDED, "Type a model name first.")
             connection.validate(key.trim())
             SpeechFlows.routeStepWith(FlowStep(connection.id, addedAt = 0, id = "sample", model = model.trim(), language = language.trim().ifBlank { "auto" }), connection, key.trim())
         } catch (e: Exception) {
-            return SpeechSampleResult(SpeechSampleResult.Verdict.OTHER, e.message ?: "Check this connection first.")
+            return SpeechSampleResult.refused(e)
         }
         val cloudAllowed = SpeechFlows.load(c).cloudAllowed
         val network = step.engine.caps.network
         if (!cloudAllowed && network == EngineNetwork.CLOUD) {
-            return SpeechSampleResult(SpeechSampleResult.Verdict.BLOCKED, "Phone and my server only is on, so the sample was not sent.")
+            return SpeechSampleResult(SpeechSampleResult.Verdict.BLOCKED, ConnectionNote.NOT_SENT_PHONE_ONLY)
         }
         val request = SpeechRequest(silence(), emptySet(), emptyList()).let { if (!cloudAllowed && network == EngineNetwork.PRIVATE) it.privateOnly() else it }
         val limits = deadline ?: StepDeadline(connectMs = if (network == EngineNetwork.PRIVATE) 2_500 else 5_000, callMs = 20_000)
@@ -135,7 +141,7 @@ internal object SpeechSample {
     // The target and the key are read together at the tap, so an edit during the agreement dialog cannot pair the key with another address.
     var asking by remember { mutableStateOf<Pair<Connection, String>?>(null) }
     val scope = rememberCoroutineScope()
-    val gate = rememberLocalNetworkGate(c) { result = SpeechSampleResult(SpeechSampleResult.Verdict.BLOCKED, c.getString(R.string.l10n_fin_c_net_denied)) }
+    val gate = rememberLocalNetworkGate(c) { result = SpeechSampleResult(SpeechSampleResult.Verdict.BLOCKED, ConnectionNote.NETWORK_DENIED) }
 
     fun send(target: Connection, sendKey: String) {
         scope.launch {
@@ -147,13 +153,13 @@ internal object SpeechSample {
     }
 
     fun start() {
-        val (target, sendKey) = runCatching { connection() to key() }.getOrElse { result = SpeechSampleResult(SpeechSampleResult.Verdict.OTHER, it.message ?: "Check this connection first."); return }
+        val (target, sendKey) = runCatching { connection() to key() }.getOrElse { result = SpeechSampleResult.refused(it); return }
         if (SpeechSample.needsConsent(c, target)) asking = target to sendKey else gate(target.baseUrl) { send(target, sendKey) }
     }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
         SecondaryButton(if (running) stringResource(R.string.l10n_st_ss_testing) else stringResource(R.string.l10n_st_ss_test), ::start, Modifier.fillMaxWidth(), enabled = !running)
-        result?.let { InlineStatus(it.message, kind = if (it.ok) StatusKind.Success else StatusKind.Problem) }
+        result?.let { InlineStatus(c.connectionNote(it.note, it.name), kind = if (it.ok) StatusKind.Success else StatusKind.Problem) }
     }
     asking?.let { (target, sendKey) ->
         QuietDialog(stringResource(R.string.l10n_st_ss_title, target.name.trim().ifBlank { stringResource(R.string.l10n_st_ss_this_service) }), { asking = null }, stringResource(R.string.l10n_st_ss_send), onConfirm = {

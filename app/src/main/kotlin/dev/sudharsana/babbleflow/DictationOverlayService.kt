@@ -84,6 +84,9 @@ class DictationOverlayService : AccessibilityService() {
         internal fun endsOnScreenOff(session: StudioState): Boolean = session.phase == StudioPhase.RECORDING && session.source == "overlay"
 
         private const val NO_DEADLINE = Long.MIN_VALUE
+
+        /** The longest a floating mic error chip keeps the bubble on screen after the keyboard closed, counted from when the error appeared. */
+        internal const val ERROR_KEEP_MS = 60_000L
     }
 
     // Colours and fonts from the shared tokens; rebuilt whenever the overlay is (re)created.
@@ -190,7 +193,11 @@ class DictationOverlayService : AccessibilityService() {
     private var errorPanel: View? = null
     private var screenOffRegistered = false
     private val screenOff = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) { hideErrorPanel(); dropUndo(); stopOwnTakeOnScreenOff() }
+        override fun onReceive(context: Context?, intent: Intent?) {
+            hideErrorPanel(); dropUndo(); stopOwnTakeOnScreenOff()
+            // A dark screen hides the bubble at once, whatever the keyguard has caught up with, see [wantsOverlay]. The keyguard decides again at wake.
+            updateOverlayVisibility(ownTiming = true)
+        }
     }
     /**
      * Recording never continues unseen: when the screen turns off, a floating mic take ends through the pill's own stop, so the audio is processed and
@@ -232,7 +239,7 @@ class DictationOverlayService : AccessibilityService() {
      * usual and the screen off stop ends the take with its words kept. Derived from the shared session in the state collector, and once more when the window
      * is built, never at a start or a stop: every way out of a take (Stop, Cancel, an error, the screen off stop) changes the session, so none can leave the
      * flag set or the call pending. It touches only this one bit of the window flags and asks the window manager for a layout pass only when the bit changes.
-     * The flag counts only while the window is visible, see [wantsOverlay].
+     * The flag counts only while the window is visible, and it stays visible for the whole take even when the keyboard closes, see [wantsOverlay].
      */
     private fun syncKeepScreenOn(session: StudioState) {
         val own = endsOnScreenOff(session)
@@ -384,6 +391,9 @@ class DictationOverlayService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        // Before anything below asks whether an error keeps the bubble: this connection has not seen an emission yet, so an error already pending is not new.
+        firstEmission=true
+        errorKey=""
         appPrefs().registerOnSharedPreferenceChangeListener(appearanceListener)
         instance = this
         try {showOverlay()}catch(e:Exception) {
@@ -403,7 +413,9 @@ class DictationOverlayService : AccessibilityService() {
         sessionScope.launch {
             RecordingRuntime.get(this@DictationOverlayService).state.collect {session->
               try {
-                syncKeepScreenOn(session)   // first, so a later step that throws cannot leave the screen held on
+                trackOwnError(session)      // memory only and cannot throw, and before anything that can: the clock starts where the error appears, whatever the bubble shows
+                firstEmission=false         // straight after, so a step below that throws on the first emission cannot make a later real error look like one that was pending
+                syncKeepScreenOn(session)   // first of the steps that can throw, so a later step that throws cannot leave the screen held on
                 state=when(session.phase) {StudioPhase.RECORDING->State.RECORDING;StudioPhase.PROCESSING->State.TRANSCRIBING;else->State.IDLE}
                 // Only on a change: the look resets the level ring, and level ticks arrive on every emission.
                 // A paused take keeps its HUD (with "Paused" and the time kept), so resuming never rebuilds it or restarts the timer.
@@ -559,9 +571,68 @@ class DictationOverlayService : AccessibilityService() {
         updateOverlayVisibility(ownTiming=true)
     }
 
+    /**
+     * The bubble shows while a keyboard is open in another app, and also, with the keyboard closed, for as long as the floating mic's own take needs it:
+     * recording, processing, or an error chip waiting to be acted on ([ownTakeNeedsBubble]). The master switch, the keyguard, a dark screen, BabbleScribe
+     * itself and the voice keyboard still hide it, whatever the take is doing. A hidden window holds no screen, so this is also what lets the keep screen on
+     * hold apply to a take whose keyboard closed. A dark screen is checked as well as the keyguard because the keyguard may engage only after a delay, so
+     * at the screen off stop the bubble must not wait for it.
+     */
     private fun wantsOverlay(): Boolean =
-        masterEnabled() && !AppVisibility.isVisible && !ownAppActive && !(getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked &&
-            keyboardVisible() && !VoiceKeyboardPresence.showing
+        masterEnabled() && !AppVisibility.isVisible && !ownAppActive && !unseen() &&
+            !VoiceKeyboardPresence.showing && (ownTakeNeedsBubble() || keyboardVisible())
+
+    /** The floating mic's own error the timer below counts for ([errorClockKey]), and when it appeared ([elapsed] time). Written only by [trackOwnError]. */
+    private var errorKey = ""
+    private var errorSince = 0L
+    /** True until the state collector has handled its first emission of this connection. Its own flag: the visibility gate's key stays null when that emission throws. */
+    private var firstEmission = true
+    /**
+     * What one floating mic error is, for its minute: the session in the error state. A change of message alone (the app rewrites it to "removed from history"
+     * when the note is deleted) is the same error, so it never restarts the minute. [OverlayPill.terminalKey] also keys on the message, for the pill, and is not used here.
+     */
+    private fun errorClockKey(s: StudioState) = "${s.sessionId}:${StudioPhase.ERROR}"
+    /** Starts the minute of the error [key]. An error already pending when the service connected did not appear on this service's watch, so its time is counted as used. */
+    private fun startErrorClock(key: String) {
+        errorKey = key
+        errorSince = if (firstEmission) elapsed() - ERROR_KEEP_MS else elapsed()
+    }
+    /**
+     * Starts the clock of a floating mic error when the error appears, and clears it when the session is anything else. Runs on every emission of the state
+     * collector, before the visibility checks, so the other conditions of [wantsOverlay] (the lock screen, BabbleScribe in front) cannot delay it: an error
+     * that happened while the phone was locked has already used its time when the phone is unlocked. A Retry goes through PROCESSING, which clears the key,
+     * so a second failure with the same message counts afresh, and so do the Retry action and a new floating mic start, which clear it. A new message on the same error does not. An error already pending when the service connected did not appear on this service's watch,
+     * so its time is counted as used and it never brings the bubble back by itself. Memory only; it builds the key only while the phase is ERROR.
+     */
+    private fun trackOwnError(session: StudioState) {
+        if (session.phase != StudioPhase.ERROR || session.source != "overlay") { errorKey = ""; return }
+        val key = errorClockKey(session)
+        if (key != errorKey) startErrorClock(key)
+    }
+    /**
+     * True while the live session is a floating mic take that must stay on screen with the keyboard closed. A take from another source (keyboard, Recorder,
+     * meeting) never counts. A finished result does not either: READY hides the bubble at once, as it always did. An error chip, which has no time out of its
+     * own, keeps the bubble for at most [ERROR_KEEP_MS] since the error appeared ([trackOwnError]), so the bubble cannot stay over other apps for ever, and
+     * for as long as its options panel is open, so the panel is not pulled away while the person reads it. The error itself stays pending (audio kept,
+     * options on the chip) and the bubble returns with the next open keyboard. What ends it: Retry, Copy text, Open, Settings or Dismiss on the chip, a new
+     * take, the time (found by the focus poll), the keyguard or a dark screen, BabbleScribe coming to the front, the voice keyboard, or the master switch.
+     * Cheap, memory only: it runs on the focus poll too.
+     */
+    private fun ownTakeNeedsBubble(): Boolean {
+        val s = RecordingRuntime.peek()?.state?.value ?: return false
+        if (s.source != "overlay") return false
+        return when (s.phase) {
+            StudioPhase.RECORDING, StudioPhase.PROCESSING -> true
+            StudioPhase.ERROR -> {
+                // Normally the collector counted the error when it appeared. If it did not (a Retry that failed again before the collector saw it, so the state looked
+                // unchanged to it), the clock starts here, so an error can never keep the bubble without a time limit.
+                val key = errorClockKey(s)
+                if (key != errorKey) startErrorClock(key)
+                errorPanel != null || elapsed() - errorSince < ERROR_KEEP_MS
+            }
+            else -> false
+        }
+    }
 
     private var pendingOverlayVisibility:Boolean?=null
     /** What the state collector last ran [updateOverlayVisibility] for. Null until the first emission of a collector. */
@@ -1013,7 +1084,9 @@ class DictationOverlayService : AccessibilityService() {
                         screenW,
                         screenH,
                         params.width,
-                        margin
+                        margin,
+                        // The height, not the width: while a progress or error pill shows, the window is wider than it is tall, and the width would cap the height the bubble can reach.
+                        params.height
                     )
                     params.x = position.x
                     params.y = position.y
@@ -1037,11 +1110,18 @@ class DictationOverlayService : AccessibilityService() {
                         // A tap that started and ended on the chip corner flips the language; every other tap is the normal tap.
                         if (flipDownInZone && inFlipZone(v, ev)) flipLanguage() else v.performClick()
                     } else {
+                        val onLeft = BubbleSize.snapsLeft(params.x, params.width, screenW)
                         params.x = BubbleSize.snappedX(params.x, params.width, screenW, margin)
                         params.y = BubbleSize.clampPosition(
-                            params.x, params.y, screenW, screenH, params.width, margin
+                            params.x, params.y, screenW, screenH, params.width, margin, params.height
                         ).y
                         wm.updateViewLayout(v, params)
+                        // The drag sticks: the same two settings the Settings slider and side switch write, so a rebuilt window (a theme change, Refresh
+                        // keyboard mic) and a restart put the bubble back where it was left. Once, at the end of a drag; apply() writes off the main thread.
+                        prefs().edit()
+                            .putBoolean(BubbleSize.ON_LEFT_KEY, onLeft)
+                            .putInt(BubbleSize.POSITION_PERCENT_KEY, BubbleSize.percentFor(params.y, screenH, (BubbleSize.dimensions(currentBubbleSizePercent()).ringDp * dp).toInt(), margin))
+                            .apply()
                         feedbackLayoutParams?.let {
                             positionFeedback(it, params)
                             wm.updateViewLayout(feedbackView, it)
@@ -1552,7 +1632,10 @@ class DictationOverlayService : AccessibilityService() {
                 val now = controller.state.value
                 val fresh = OverlayErrors.classify(now, errorFacts(now), { getString(it) })
                 hideErrorPanel()
-                if (ErrorAction.RETRY in fresh.actions && controller.retrySafely(sessionId)) return
+                if (ErrorAction.RETRY in fresh.actions && controller.retrySafely(sessionId)) {
+                    errorKey = ""   // a second failure of this retry, even with the same message, is a new error with its own time
+                    return
+                }
                 showFeedback("Can't retry safely. Use the other options.", 3000)
                 if (controller.state.value.phase == StudioPhase.ERROR) showErrorPanel()
             }
@@ -1968,6 +2051,9 @@ class DictationOverlayService : AccessibilityService() {
             is WritingChoices.Target.Paired->SessionProviders(CleanupProviderConfig.load(this),"",commands,paired=writing.config to writing.key)
             null->SessionProviders(CleanupProviderConfig.load(this),"",commands)
         }
+        // A new attempt is a new error if it fails: a take that never began (no microphone permission, no speech engine, low storage) has no session id, so
+        // two such failures would otherwise share one clock key and the second would inherit the first one's used up minute.
+        errorKey=""
         controller.start(copyOnReady=true,fromOverlay=true);controller.lock()
         if(controller.state.value.phase==StudioPhase.ERROR)toast(controller.state.value.message)
     }

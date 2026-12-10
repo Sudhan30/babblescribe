@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -93,10 +94,54 @@ class BubbleSizeTest {
     }
 
     @Test
+    fun `percentFor is the inverse of positionFor within half a percent of the free height`() {
+        // The setting is a whole percent, so the round trip is exact to half a step of the free range (a few pixels), not to one pixel.
+        for ((height, ring, margin) in listOf(Triple(2400, 84, 8), Triple(1920, 120, 12), Triple(800, 48, 8), Triple(3200, 168, 16))) {
+            val span = maxOf(margin, height - ring - margin) - margin
+            for (y in margin..(margin + span) step 7) {
+                val back = BubbleSize.positionFor(BubbleSize.percentFor(y, height, ring, margin), false, 1080, height, ring, margin).y
+                assertTrue("y=$y back=$back on $height/$ring", kotlin.math.abs(back - y) <= span / 200 + 1)
+            }
+            assertEquals(0, BubbleSize.percentFor(margin, height, ring, margin))
+            assertEquals(100, BubbleSize.percentFor(margin + span, height, ring, margin))
+        }
+    }
+
+    @Test
+    fun `a percent saved from a drag is a position the sheet can read back`() {
+        // 2400 px screen, 84 px ring, 8 px margin: free range is y 8..2308.
+        assertEquals(50, BubbleSize.percentFor(1158, 2400, 84, 8))
+        assertEquals(0, BubbleSize.percentFor(-300, 2400, 84, 8))
+        assertEquals(100, BubbleSize.percentFor(9000, 2400, 84, 8))
+        assertEquals(BubbleSize.DEFAULT_POSITION_PERCENT, BubbleSize.percentFor(40, 90, 84, 8))
+    }
+
+    @Test
+    fun `the saved side and the snapped edge come from one rule`() {
+        assertTrue(BubbleSize.snapsLeft(300, 84, 1080))
+        assertFalse(BubbleSize.snapsLeft(900, 84, 1080))
+        for (x in 0..1000 step 13) {
+            val left = BubbleSize.snapsLeft(x, 84, 1080)
+            assertEquals(if (left) 8 else 988, BubbleSize.snappedX(x, 84, 1080, 8))
+        }
+    }
+
+    @Test
     fun `a screen shorter than the ring never gives a negative position`() {
         val position = BubbleSize.positionFor(100, false, 1080, 90, 84, 8)
         assertTrue(position.y >= 8)
         assertTrue(position.x >= 8)
+    }
+
+    @Test
+    fun `the height limit comes from the window height, the width limit from the window width`() {
+        // A 744 px wide pill row on a 1080 by 2000 screen with a 168 px tall window.
+        val low = BubbleSize.clampPosition(0, 5000, 1080, 2000, 744, 8, 168)
+        assertEquals(2000 - 168 - 8, low.y)
+        assertEquals("the width limit is unchanged", 8, low.x)
+        assertEquals(1080 - 744 - 8, BubbleSize.clampPosition(5000, 0, 1080, 2000, 744, 8, 168).x)
+        // Without a height the window is square, as before.
+        assertEquals(2000 - 168 - 8, BubbleSize.clampPosition(0, 5000, 1080, 2000, 168, 8).y)
     }
 
     @Test

@@ -52,11 +52,24 @@ class CaptureSurfacesTest {
     private fun home() = compose.setContent { BabbleFlowApp(c, repository = history, studioController = studio) }
 
     // 1 bar ------------------------------------------------------------------------------------------------------
-    @Test fun `a take locked by a tap says it stops after 15 seconds of silence`() {
+    @Test fun `a take locked by a tap shows the silence cue`() {
         home()
         button().performTouchInput { down(center); advanceEventTime(100); up() }
         compose.waitUntilIdling { compose.onAllNodesWithTag("bar-panel-cue").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("bar-panel-cue").assertTextEquals(c.getString(R.string.bar_mic_panel_locked_silence))
+        compose.runOnIdle { assertTrue(studio.state.value.lockedByTap) }
+        assertEquals("Locked · stops after 15 s of silence · tap Stop to finish", c.getString(R.string.bar_mic_panel_locked_silence))
+        compose.runOnIdle { studio.cancel() }
+    }
+
+    @Test fun `a take locked by a slide shows the plain locked cue, which has no silence stop`() {
+        home()
+        button().performTouchInput { down(center); advanceEventTime(1200); moveBy(Offset(0f, -400f)); up() }
+        compose.waitUntilIdling { studio.state.value.locked }
+        compose.runOnIdle { assertFalse(studio.state.value.lockedByTap) }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("bar-panel-cue").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bar-panel-cue").assertTextEquals(c.getString(R.string.bar_mic_panel_locked))
+        assertEquals("Recording locked · tap Stop to finish", c.getString(R.string.bar_mic_panel_locked))
         compose.runOnIdle { studio.cancel() }
     }
 
