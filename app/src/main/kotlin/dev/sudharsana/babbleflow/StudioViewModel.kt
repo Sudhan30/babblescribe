@@ -402,16 +402,24 @@ class StudioController(
         val permit=active
         ownsNote=false;rerunMessage=null
         var polishRan=false
+        // On this phone only is read live when a chunk is sent. If the first step that can run the take is no longer This phone (or another model),
+        // the early load is not going to be used, so release it now. A model that was still held is closed here on a background thread, so [stale] names it.
+        var stale:TakeRecognizer?=null
+        take?.let {held->if(SpeechPreload.phoneModel(selected,PhoneOnly.isOn())!=held.model) {if(held.started)stale=held;held.close()}}
         // A run with no recognizer of its own (Retry after the first pass ended, a recovered recording, Transcribe again) loads the phone speech model once
         // for all its parts, under the same guards as a live take's preload. It is the take's recognizer from here, so every end of the take closes it.
-        // A run whose parts are all saved already sends none, so it loads nothing.
-        if(loadOnce && take==null && !everyPartSaved(pcm,resume))preloadFor(selected)
-        // On this phone only is read live when a chunk is sent. If the first step that can run the take is no longer This phone (or another model),
-        // the early load is not going to be used, so release it now.
-        take?.let {held->if(SpeechPreload.phoneModel(selected,PhoneOnly.isOn())!=held.model)held.close()}
-        val mine=take
+        // A run whose parts are all saved already sends none, so it loads nothing. A holder that is already closed (Retry closed the held model of another
+        // key) counts as no holder. The model that was just closed releases its count only when its native close returns, which the job below waits for
+        // before the run's load starts, so two models are never in memory together.
+        var loadAfter:TakeRecognizer?=null
+        if(loadOnce && take?.started!=true && !everyPartSaved(pcm,resume)) {
+            take=null
+            if(stale!=null)loadAfter=stale else preloadFor(selected)
+        }
+        var mine=take
         processing=sessionScope.launch {
             try {
+                loadAfter?.let {it.awaitReleased();preloadFor(selected);mine=take}
                 val text=withContext(Dispatchers.IO) {
                     // Only a note this run creates may be discarded when it is cancelled; a recovered recording's note existed before.
                     val before=history.entry(id)
@@ -546,12 +554,17 @@ class StudioController(
         }
         failIfStuck(processing,ticket)
     }
-    /** True when this run resumes a recording whose parts are all in the store, so no part is sent to a speech engine. A manifest that cannot be read is false. */
+    /**
+     * True when this run resumes a recording whose parts are all saved, so no part is sent to a speech engine. It reads the recording as it is in memory and
+     * never the store: process() runs on the main thread, and the store decrypts under a lock that a writer holds across an fsync. A recovered recording comes
+     * fresh from Notes, so this is exact there; on Retry the snapshot may be older and answer false, which only starts a load that the wait before polishing
+     * already handles.
+     */
     private fun everyPartSaved(pcm:CapturedAudio,resume:Boolean):Boolean {
-        val record=pcm.recording;val store=pcm.store
-        if(!resume || record==null || store==null)return false
+        val record=pcm.recording
+        if(!resume || record==null)return false
         val parts=((record.durationMs+29_999)/30_000).toInt().coerceAtLeast(1)
-        return (runCatching {store.get(record.id).transcriptChunks}.getOrNull() ?: 0)>=parts
+        return record.transcriptChunks>=parts
     }
     /**
      * The work after READY (the "complete" mark was written before it). It touches only this take's own recording and audio, never the screen state, so an

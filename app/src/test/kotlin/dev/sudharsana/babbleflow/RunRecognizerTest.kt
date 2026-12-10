@@ -179,6 +179,38 @@ class RunRecognizerTest {
         } finally {release.countDown()}
         ctl.close()
     }
+    @Test fun `a cancel while the run's load is still running closes its result when it ends`()=runTest(dispatcher) {
+        val entered=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)
+        runLoader={entered.countDown();release.await(120,java.util.concurrent.TimeUnit.SECONDS);Fake().also {shared+=it}}
+        val ctl=controller()
+        try {
+            ctl.recover(take(3).recording!!)
+            var waited=0;while(entered.count>0L && waited++<500) {runCurrent();Thread.sleep(10)}
+            assertEquals("the run's load started",0L,entered.count)
+            ctl.cancel()
+        } finally {release.countDown()}
+        // The load ends after the cancel: it must close what it loaded, and no part may ever reach it. tearDown checks that the count returns to 0.
+        val end=System.nanoTime()+60_000_000_000L;while(shared.isEmpty() && System.nanoTime()<end)Thread.sleep(10)
+        awaitClosed(shared.single())
+        assertEquals(0,shared.single().decodes.get());assertEquals(1,runLoads.get());assertEquals(0,ownLoads.get())
+        ctl.close()
+    }
+    @Test fun `a cancel after the first part closes the recognizer and sends no further part`()=runTest(dispatcher) {
+        val second=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)
+        runLoader={Fake().also {f->f.onDecode={if(f.decodes.get()==2) {second.countDown();release.await(120,java.util.concurrent.TimeUnit.SECONDS)};Unit};shared+=f}}
+        val ctl=controller()
+        try {
+            ctl.recover(take(4).recording!!)
+            var waited=0;while(second.count>0L && waited++<500) {runCurrent();Thread.sleep(10)}
+            assertEquals("the second part is being decoded",0L,second.count)
+            ctl.cancel()
+            awaitClosed(shared.single())
+        } finally {release.countDown()}
+        // The blocked decode ends after the close; the run is cancelled, so no third part is sent.
+        repeat(30) {runCurrent();Thread.sleep(10)}
+        assertEquals(2,shared.single().decodes.get());assertEquals(1,runLoads.get());assertEquals(0,ownLoads.get())
+        ctl.close()
+    }
     @Test fun `a run whose parts are all saved loads no model, and polishing starts with nothing loaded`()=runTest(dispatcher) {
         // The app was ended during phone polishing: the recording is left transcribing with every part saved. The recovery sends no part.
         val pcm=take(3);val id=pcm.recording!!.id
@@ -188,6 +220,49 @@ class RunRecognizerTest {
         val ctl=controller(cleaner=DictationCleaner {_,_,_,_,_->loadsAtPolish=runLoads.get()+ownLoads.get();DictationCleanupResult("Hello world.","cleaned",style=PolishStyles.LIGHT,cleanedSections=1,totalSections=1)})
         ctl.recover(store.get(id));untilPhase(ctl,StudioPhase.READY)
         assertEquals("polishing ran",0,loadsAtPolish);assertEquals(0,runLoads.get());assertEquals(0,ownLoads.get())
+        ctl.close()
+    }
+    @Test fun `starting a run reads no recording from the store on the main thread`()=runTest(dispatcher) {
+        // The store decrypts under a lock that a writer holds across an fsync: process() runs on the main thread and must not wait for it.
+        val mainThread=Thread.currentThread();var watching=false
+        val reads=java.util.Collections.synchronizedList(mutableListOf<String>())
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey();val inner=AesHistoryCipher {key}
+        val cipher=object:HistoryCipher {
+            override fun encrypt(bytes:ByteArray,aad:ByteArray)=inner.encrypt(bytes,aad)
+            override fun decrypt(bytes:ByteArray,aad:ByteArray):ByteArray {if(watching && Thread.currentThread()===mainThread)reads+=String(aad);return inner.decrypt(bytes,aad)}
+        }
+        store=VoiceRecordingStore.createForTest(File(c.cacheDir,"run-recognizer-main-${UUID.randomUUID()}"),cipher)
+        val ctl=controller()
+        // A recovered recording that still has parts to send, and one whose parts are all saved.
+        val partial=take(3)
+        watching=true;ctl.recover(partial.recording!!);watching=false
+        assertEquals("recover read the store on the main thread: $reads",emptyList<String>(),reads.toList())
+        untilPhase(ctl,StudioPhase.READY)
+        val saved=take(2);repeat(2) {store.text(saved.recording!!.id,it,StudioText("part"))};store.modify(saved.recording!!.id) {it.copy(status="transcribing")}
+        val recovered=store.get(saved.recording!!.id)
+        watching=true;ctl.recover(recovered);watching=false
+        assertEquals("recover read the store on the main thread: $reads",emptyList<String>(),reads.toList())
+        untilPhase(ctl,StudioPhase.READY)
+        ctl.close()
+    }
+    @Test fun `Retry reads no recording from the store on the main thread`()=runTest(dispatcher) {
+        val mainThread=Thread.currentThread();var watching=false
+        val reads=java.util.Collections.synchronizedList(mutableListOf<String>())
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey();val inner=AesHistoryCipher {key}
+        val cipher=object:HistoryCipher {
+            override fun encrypt(bytes:ByteArray,aad:ByteArray)=inner.encrypt(bytes,aad)
+            override fun decrypt(bytes:ByteArray,aad:ByteArray):ByteArray {if(watching && Thread.currentThread()===mainThread)reads+=String(aad);return inner.decrypt(bytes,aad)}
+        }
+        store=VoiceRecordingStore.createForTest(File(c.cacheDir,"run-recognizer-main-${UUID.randomUUID()}"),cipher)
+        low=true;ownLoader={throw ModelLoadException(ModelLoadFailure.MEMORY)}
+        val mic=Mic();val ctl=controller(mic)
+        ctl.start();mic.done(take(3));settle(ctl)
+        assertEquals(StudioPhase.ERROR,ctl.state.value.phase);assertTrue(ctl.state.value.retry)
+        low=false;ownLoader={Fake().also {owned+=it}}
+        watching=true;ctl.retry();watching=false
+        assertEquals("Retry read the store on the main thread: $reads",emptyList<String>(),reads.toList())
+        untilPhase(ctl,StudioPhase.READY)
+        assertEquals(1,runLoads.get())
         ctl.close()
     }
     @Test fun `polishing waits for a run load that no part used, so the two models are never loaded together`()=runTest(dispatcher) {
@@ -237,6 +312,18 @@ class RunRecognizerTest {
         assertEquals(c.getString(R.string.speech_model_files_unusable),ctl.state.value.message)
         assertEquals(ModelLoadFailure.FILES,ctl.state.value.failure?.loadFailure)
         assertEquals(1,runLoads.get());assertEquals(1,ownLoads.get())
+        ctl.close()
+    }
+    @Test fun `a run recognizer that cannot start the speech library reports the generic failure once`()=runTest(dispatcher) {
+        runLoader={throw ModelLoadException(ModelLoadFailure.RUNTIME)};ownLoader={throw ModelLoadException(ModelLoadFailure.RUNTIME)}
+        val ctl=controller()
+        ctl.recover(take(3).recording!!);untilPhase(ctl,StudioPhase.ERROR)
+        assertEquals(ModelLoadFailure.RUNTIME,ctl.state.value.failure?.loadFailure)
+        assertEquals(1,runLoads.get());assertEquals("the first part reported it and the run stopped: no load per part",1,ownLoads.get())
+        // No reason of its own: downloading the model again would not help, so the take shows the generic speech failure.
+        val shown=ctl.state.value.message
+        assertNotEquals(c.getString(R.string.speech_model_out_of_memory),shown);assertNotEquals(c.getString(R.string.speech_model_files_unusable),shown)
+        assertEquals(Problems.speech(ctl.state.value.failure?.kind),shown)
         ctl.close()
     }
     @Test fun `when only the run recognizer fails to load, the first part's own load carries the run`()=runTest(dispatcher) {
