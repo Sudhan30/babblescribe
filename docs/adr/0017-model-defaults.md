@@ -12,7 +12,7 @@ Accepted (2026-12-09). The owner chose the concept "two choices, one door" on 20
 * **The refusal signal is loose.** `OpenAiTranscriptionEngine.mentionsModel` counts any JSON error whose message, code, param or detail contains "model". That includes the common 400 "This model's maximum context length is ...". `GeminiSpeechEngine` flags a 400 or 404 whose message says "model". Only the sample test (`SpeechSample`) reads the flag (`modelHint`) today. A message, a step status or a dropped step that hangs on this signal would drop working polishing steps.
 * **A wrong polishing message.** A cloud polishing 422 becomes "rejected" in `AndroidDictationCleaner.classify` and reads "Polishing changed too much, so your original words were kept", which is wrong for a refused model.
 * **Owner decisions (2026-12-08).** Model lists come only from each service. No list file is hosted by the developer. The simple path never shows a model id ([ADR-0016](0016-simple-by-default.md)). `docs/designs/custom-models.md` already rejects a remote catalog the owner hosts, and PRIVACY.md says there is no developer operated server.
-* **Service lists are not a safe source for a default.** Their shape and completeness differ: Anthropic pages 20 models, Gemini text asks for no page size, Deepgram never lists the bare name `nova-3`, Ollama lists tags with a suffix. A resolver that needs a match in a list would show model names to a new user on any of these.
+* **Service lists are not a safe source for a default.** Their shape and completeness differ: Anthropic and Gemini page their lists unless asked for more, Deepgram never lists the bare name `nova-3`, Ollama lists tags with a suffix. A resolver that needs a match in a list would show model names to a new user on any of these.
 * **Few presets have a second choice.** Only OpenRouter and Groq have a sensible second model today, for speech and for text: four lists. Only the OpenRouter and Deepgram model lists are public; the other services need a key to list, or have no list at all.
 * **Save sends nothing today.** A list request after Save would send the key, and up to about 935 KB (the OpenRouter text list on 2026-12-08) on mobile data during first run.
 
@@ -52,7 +52,7 @@ Accepted (2026-12-09). The owner chose the concept "two choices, one door" on 20
 ### 3. No list request on the simple path
 
 * The simple path always uses the first entry. It never asks a service for its list and never shows a model id. Save stays free of network requests.
-* The full list stays where it is today: behind Advanced, in the step sheet's "Choose from latest models", requested only on that tap. Hiding OpenRouter rows whose retirement date has passed, in that Advanced model picker, is decided and ships with the model list fixes.
+* The full list stays where it is today: behind Advanced, in the step sheet's "Choose from latest models", requested only on that tap. The retired OpenRouter rows (those whose retirement date has passed) are hidden in that Advanced model picker since the model list fixes.
 
 ### 4. The strict rule for calling a failure a refused model
 
