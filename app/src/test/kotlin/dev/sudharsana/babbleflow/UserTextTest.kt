@@ -81,4 +81,18 @@ class UserTextTest {
         assertNotEquals(TidyRun.TOO_BIG, tidyBlock(c, "x".repeat(TidyRun.MAX_CHARS + 5), "x".repeat(TidyRun.MAX_CHARS + 5), ready))
         assertNotEquals(PolishSample.CLOUD_OFF_GATE, tidyBlock(c, "Saved", "Saved", SamplePlan.Refused(PolishSample.CLOUD_OFF_GATE)))
     }
+
+    @Test fun `in English the phone model load notes read as they always did`() {
+        listOf(PhoneEngine.NOT_ENOUGH_MEMORY, PhoneEngine.COULD_NOT_LOAD).forEach { assertEquals(it, userText(c, it)) }
+        assertEquals(c.getString(R.string.speech_model_out_of_memory), PhoneEngine.NOT_ENOUGH_MEMORY)
+        assertEquals(c.getString(R.string.speech_model_files_unusable), PhoneEngine.COULD_NOT_LOAD)
+    }
+
+    @Test @Config(qualifiers = "es") fun `in Spanish the phone model load notes of a meeting pass are localised`() {
+        listOf(PhoneEngine.NOT_ENOUGH_MEMORY, PhoneEngine.COULD_NOT_LOAD).forEach { assertNotEquals(it, userText(c, it)) }
+    }
+
+    @Test @Config(qualifiers = "es") fun `in Spanish the note a meeting keeps for a speech library that did not start is localised`() {
+        assertNotEquals(RecordingMessages.TRANSCRIPTION_FAILED_KEPT, userText(c, RecordingMessages.TRANSCRIPTION_FAILED_KEPT))
+    }
 }

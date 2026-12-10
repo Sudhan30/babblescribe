@@ -37,6 +37,18 @@ class OverlayErrorsTest {
         assertFalse(OverlayErrors.retrySafe(StudioFailure(delivery = Delivery.NOT_SENT)))
         for (fault in StudioFault.values()) assertFalse("$fault", OverlayErrors.retrySafe(StudioFailure(FailureKind.OFFLINE, Delivery.NOT_SENT, fault)))
     }
+    @Test fun `a phone model that did not load keeps the speech service sentence out of the panel, and other server errors keep it`() {
+        val speechService = "speech service"
+        for (why in listOf(ModelLoadFailure.MEMORY, ModelLoadFailure.FILES)) {
+            val s = failed(FailureKind.SERVER_ERROR).let { it.copy(failure = it.failure!!.copy(loadFailure = why)) }
+            val e = OverlayErrors.classify(s, facts, overlayTestText)
+            assertFalse("$why: ${e.detail}", e.detail.contains(speechService))
+            assertTrue(ErrorAction.RETRY in e.actions)
+        }
+        assertTrue(OverlayErrors.classify(failed(FailureKind.SERVER_ERROR), facts, overlayTestText).detail.contains(speechService))
+        val runtime = failed(FailureKind.SERVER_ERROR).let { it.copy(failure = it.failure!!.copy(loadFailure = ModelLoadFailure.RUNTIME)) }
+        assertTrue(OverlayErrors.classify(runtime, facts, overlayTestText).detail.contains(speechService))
+    }
     @Test fun `retry also needs the session to offer one`() {
         assertFalse(ErrorAction.RETRY in actions(failed(FailureKind.OFFLINE, retry = false)))
     }
