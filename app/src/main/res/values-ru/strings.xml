@@ -1111,6 +1111,9 @@
     <string name="flowscr_join_body">Если шаги выше не смогут обработать диктовку, ваше аудио будет отправлено в %1$s (%2$s). Действуют их условия.</string>
     <string name="flowscr_join_body_private">Если шаги выше не смогут обработать диктовку, ваше аудио будет отправлено в %1$s (%2$s), ваш собственный сервер.</string>
     <string name="flowscr_join_body_gemini">Если шаги выше не смогут обработать диктовку, ваше аудио будет отправлено в %1$s (%2$s) с вашим ключом Google. Действуют их условия.</string>
+    <string name="flowscr_join_body_first">Когда вы диктуете, ваше аудио будет отправлено в %1$s (%2$s). Действуют их условия.</string>
+    <string name="flowscr_join_body_first_private">Когда вы диктуете, ваше аудио будет отправлено в %1$s (%2$s), ваш собственный сервер.</string>
+    <string name="flowscr_join_body_first_gemini">Когда вы диктуете, ваше аудио будет отправлено в %1$s (%2$s) с вашим ключом Google. Действуют их условия.</string>
     <string name="flowscr_join_private_skip">Приватные сеансы пропускают этот шаг, пока вы не включите его в меню шага.</string>
     <string name="flowscr_join_private_use">Приватные сеансы могут использовать этот шаг. Отключить это можно в меню шага.</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->

@@ -88,6 +88,8 @@ data class StudioFailure(
     val kind:FailureKind?=null,val delivery:Delivery?=null,val fault:StudioFault?=null,
     /** Why This phone's model did not load, when that ended the take. A reason value: a surface that shows its own sentence for it must not add the speech service one. */
     val loadFailure:ModelLoadFailure?=null,
+    /** The service refused the step's model, and which step it was. Memory only: no surface stores either, and no trace code carries them. */
+    val modelHint:Boolean=false,val stepId:String?=null,
 )
 
 /**
@@ -552,7 +554,7 @@ class StudioController(
                 val spoke=failure as? SpeechFailed
                 val shown=if(spoke?.kind==FailureKind.NO_LANGUAGE_MODEL)noLanguageModelMessage(selected) else modelLoadMessage(spoke?.loadFailure) ?: Problems.speech(spoke?.kind,(failure as? UserFacing)?.message)
                 mutable.update {it.copy(phase=StudioPhase.ERROR,message=shown,retry=audio!=null,loadingLanguage=null,
-                    failure=StudioFailure(spoke?.kind,spoke?.delivery,loadFailure=spoke?.loadFailure))}
+                    failure=StudioFailure(spoke?.kind,spoke?.delivery,loadFailure=spoke?.loadFailure,modelHint=spoke?.modelHint==true,stepId=spoke?.stepId))}
             }}
             finally {mine?.close();if(take===mine)take=null}
         }

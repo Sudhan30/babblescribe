@@ -40,7 +40,7 @@ class DeepgramSpeechEngine(
     }
 
     private fun read(response: Response): SpeechOutcome {
-        if (!response.isSuccessful) return classify(response.code, response.headers, SpeechHttp.errorSnippet(response))
+        if (!response.isSuccessful) return classify(response.code, response.headers, SpeechHttp.errorSnippet(response), model = server.model)
         val body = SpeechHttp.cappedBody(response)
             ?: return Failed(FailureKind.DEADLINE_OR_BAD_RESPONSE, Delivery.MAYBE_PROCESSED, note = SpeechHttp.TOO_LARGE)
         val json = try {
@@ -168,7 +168,7 @@ class DeepgramSpeechEngine(
          * Same kinds as the OpenAI engine, with Deepgram wording. Never echoes a raw body. Deepgram answers a bad key with 401, a key without access
          * to the model with 403, and an empty balance with 402. Its error bodies carry `err_code` and `err_msg`, or `category` and `message`.
          */
-        fun classify(status: Int, headers: Headers, bodySnippet: String, nowMs: Long = System.currentTimeMillis()): Failed {
+        fun classify(status: Int, headers: Headers, bodySnippet: String, nowMs: Long = System.currentTimeMillis(), model: String = ""): Failed {
             val base = OpenAiTranscriptionEngine.classify(status, headers, bodySnippet, nowMs)
             val json = try {
                 JsonGuard.objectValue(bodySnippet)
@@ -186,7 +186,7 @@ class DeepgramSpeechEngine(
                 status == 400 || status == 422 -> if (code == "ASR_UNPROCESSABLE_ENTITY") "The upload was cut short. Try again" else message?.let(::serverSays) ?: "Check the selected model and language"
                 else -> "Deepgram returned HTTP $status"
             }
-            return base.copy(note = note)
+            return base.copy(note = note, modelHint = ModelRefusal.strict(status, bodySnippet, model, ModelRefusal.Service.DEEPGRAM))
         }
     }
 }

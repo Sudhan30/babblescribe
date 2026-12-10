@@ -24,8 +24,8 @@ class DeepgramConsentTest {
     @Test fun `the consent sheet names Deepgram, its address and its retention terms before the first use`() {
         c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
         compose.setContent { AddToFlowDialog(c, deepgram, "nova-3") {} }
-        compose.onNodeWithText("Deepgram joins your flow as step", substring = true).assertExists()
-        compose.onNodeWithText("When the steps above can't take a dictation, your audio goes to Deepgram (api.deepgram.com). Their terms apply.").assertExists()
+        compose.onNodeWithText("Deepgram joins your flow as step 1").assertExists()
+        compose.onNodeWithText("When you dictate, your audio goes to Deepgram (api.deepgram.com). Their terms apply.").assertExists()
         compose.onNodeWithText("Opted out of Deepgram's model training and storage on every request. This may change Deepgram's price").assertExists()
         compose.onNodeWithText("Add to flow").assertExists()
     }

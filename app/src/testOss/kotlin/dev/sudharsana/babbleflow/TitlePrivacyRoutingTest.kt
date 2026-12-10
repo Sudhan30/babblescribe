@@ -96,7 +96,7 @@ class TitlePrivacyRoutingTest : PolishStylesFixture() {
             server.start()
             c.saveConnection(ProviderProfile(PAIRED_SERVER_ID, "Paired", "speech", "transcription", server.url("/v1").toString(), "whisper-large-v3", allowHttp = true, allowNoKey = true), "")
             PolishFlows.choose(c, true, PAIRED_SERVER_ID, "")
-            SpeechFlows.save(c, SpeechFlows.load(c).copy(cloudAllowed = false))
+            assertTrue(SpeechFlows.setCloudAllowed(c, false))
             val under = (TitleButtonRoute.capture(c) as TitleButtonRoute.Ready).route
             assertNotNull(under.paired); assertFalse("the switch does not pin the paired polish route", under.ownNetworkOnly)
             val private = (TitleButtonRoute.capture(c, true) as TitleButtonRoute.Ready).route
@@ -108,7 +108,7 @@ class TitlePrivacyRoutingTest : PolishStylesFixture() {
             server.start()
             c.saveConnection(ProviderProfile(PAIRED_SERVER_ID, "Paired", "speech", "transcription", server.url("/v1").toString(), "whisper-large-v3", allowHttp = true, allowNoKey = true), "")
             assertTrue((TitleButtonRoute.capture(c, true) as TitleButtonRoute.Ready).route.ownNetworkOnly)
-            SpeechFlows.save(c, SpeechFlows.load(c).copy(cloudAllowed = false))
+            assertTrue(SpeechFlows.setCloudAllowed(c, false))
             val route = (TitleButtonRoute.capture(c) as TitleButtonRoute.Ready).route
             // The user's own paired server is trusted at any address under the switch, so a name that resolves publicly is not refused.
             assertFalse(route.ownNetworkOnly)

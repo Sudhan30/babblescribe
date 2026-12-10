@@ -56,6 +56,8 @@ data class FlowNotice(val kind: Kind, val producer: String, val trouble: String 
             o.kind == FailureKind.KEY_REJECTED -> Reason.KEY
             o.kind == FailureKind.QUOTA_EXHAUSTED -> Reason.USED_UP
             o.kind == FailureKind.CANCELLED || o.kind == FailureKind.EMPTY -> null
+            // The service refused the step's model (the strict rule of ModelRefusal): the step needs setup, it is not down.
+            o.modelHint -> Reason.SETUP
             o.kind == FailureKind.NO_LANGUAGE_MODEL -> Reason.UNAVAILABLE
             else -> Reason.UNAVAILABLE
         }
