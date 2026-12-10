@@ -1345,7 +1345,7 @@
     <string name="tdy_nothing_changed">Nothing changed</string>
     <string name="tdy_already_tidy">Already tidy · nothing to change</string>
     <string name="tdy_too_slow">This took too long · your note is unchanged</string>
-    <string name="tdy_plan_failed">Could not check where this goes. Try again.</string>
+    <string name="tdy_plan_failed">Could not check where this goes. Open the note again.</string>
     <string name="tdy_needs_route">Choose a writing connection</string>
     <string name="tdy_needs_server">Pair a GPU server or choose a writing connection</string>
     <string name="tdy_server_cannot_polish">Your server cannot do this yet. Choose a writing connection to use instead.</string>

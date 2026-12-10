@@ -1343,7 +1343,7 @@
     <string name="tdy_nothing_changed">Rien n\'a changé</string>
     <string name="tdy_already_tidy">Déjà propre · rien à changer</string>
     <string name="tdy_too_slow">Cela a pris trop de temps · votre note est inchangée</string>
-    <string name="tdy_plan_failed">Impossible de vérifier où cela est envoyé. Réessayez.</string>
+    <string name="tdy_plan_failed">Impossible de vérifier où cela est envoyé. Rouvrez la note.</string>
     <string name="tdy_needs_route">Choisissez une connexion de rédaction</string>
     <string name="tdy_needs_server">Associez un serveur GPU ou choisissez une connexion de rédaction</string>
     <string name="tdy_server_cannot_polish">Votre serveur ne sait pas encore faire cela. Choisissez plutôt une connexion de rédaction.</string>

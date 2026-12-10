@@ -1340,7 +1340,7 @@
     <string name="tdy_nothing_changed">Non è cambiato nulla</string>
     <string name="tdy_already_tidy">Già in ordine · niente da cambiare</string>
     <string name="tdy_too_slow">Ci ha messo troppo · la nota non è cambiata</string>
-    <string name="tdy_plan_failed">Impossibile verificare dove viene inviato. Riprova.</string>
+    <string name="tdy_plan_failed">Impossibile verificare dove viene inviato. Riapri la nota.</string>
     <string name="tdy_needs_route">Scegli una connessione di scrittura</string>
     <string name="tdy_needs_server">Abbina un server GPU o scegli una connessione di scrittura</string>
     <string name="tdy_server_cannot_polish">Il tuo server non può ancora farlo. Scegli invece una connessione di scrittura.</string>

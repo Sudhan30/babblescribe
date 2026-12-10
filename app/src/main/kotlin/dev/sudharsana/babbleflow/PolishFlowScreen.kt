@@ -222,7 +222,7 @@ internal fun polishTraceLine(c: Context, entry: TranscriptEntry): String {
                         PhoneModelState.Ready -> stringResource(R.string.phone_add_supporting_ready, phone.model?.displayName.orEmpty())
                         else -> stringResource(R.string.phone_add_supporting, phone.model?.displayName.orEmpty(), sizeText(c, phone.model?.bytes ?: 0L))
                     },
-                    leadingIcon = Icons.Rounded.PhoneAndroid, onClick = { addingPhone = true }, divider = waiting.isNotEmpty(),
+                    leadingIcon = Icons.Rounded.PhoneAndroid, supportingMaxLines = Int.MAX_VALUE, onClick = { addingPhone = true }, divider = waiting.isNotEmpty(),
                 )
             }
             waiting.forEachIndexed { i, connection ->

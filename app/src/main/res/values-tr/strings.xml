@@ -1340,7 +1340,7 @@
     <string name="tdy_nothing_changed">Hiçbir şey değişmedi</string>
     <string name="tdy_already_tidy">Zaten düzenli · değiştirilecek bir şey yok</string>
     <string name="tdy_too_slow">Çok uzun sürdü · notunuz değişmedi</string>
-    <string name="tdy_plan_failed">Bunun nereye gideceği denetlenemedi. Yeniden deneyin.</string>
+    <string name="tdy_plan_failed">Bunun nereye gideceği denetlenemedi. Notu yeniden açın.</string>
     <string name="tdy_needs_route">Bir yazma bağlantısı seçin</string>
     <string name="tdy_needs_server">Bir GPU sunucusu eşleştirin veya bir yazma bağlantısı seçin</string>
     <string name="tdy_server_cannot_polish">Sunucunuz bunu henüz yapamıyor. Bunun yerine bir yazma bağlantısı seçin.</string>

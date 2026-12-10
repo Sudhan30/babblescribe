@@ -1340,7 +1340,7 @@
     <string name="tdy_nothing_changed">Ничего не изменилось</string>
     <string name="tdy_already_tidy">Уже в порядке · менять нечего</string>
     <string name="tdy_too_slow">Это заняло слишком много времени · заметка не изменена</string>
-    <string name="tdy_plan_failed">Не удалось проверить, куда это отправляется. Попробуйте ещё раз.</string>
+    <string name="tdy_plan_failed">Не удалось проверить, куда это отправляется. Откройте заметку снова.</string>
     <string name="tdy_needs_route">Выберите подключение для написания текста</string>
     <string name="tdy_needs_server">Подключите сервер GPU или выберите подключение для написания</string>
     <string name="tdy_server_cannot_polish">Ваш сервер пока не умеет этого. Выберите вместо него подключение для написания текста.</string>

@@ -22,7 +22,7 @@ class PlainWordsErrorLinesTest {
     private fun notEnglish(label: String, text: String) = assertTrue("$label is still English: $text", text.any { it.code > 0x2FF })
     private val stat = LatencyStat("g1", "speech", 10, 1200, 3400)
     private val errorLines = listOf(
-        R.string.note_switch_failed, R.string.studio_head_error, R.string.l10n_fin_c_bk_something_wrong, R.string.empty_response, R.string.tdy_plan_failed,
+        R.string.note_switch_failed, R.string.studio_head_error, R.string.l10n_fin_c_bk_something_wrong, R.string.empty_response,
         R.string.recordings_action_failed,
     )
 
@@ -32,6 +32,14 @@ class PlainWordsErrorLinesTest {
             assertTrue("$text has no next step", text.endsWith("Try again.") || text.endsWith("Try again below."))
         }
         assertEquals("The service sent back nothing. Try again.", c.getString(R.string.empty_response))
+    }
+
+    @Test fun `the plan failed line names the action that retries and both constants match it`() {
+        val text = c.getString(R.string.tdy_plan_failed)
+        assertEquals("Could not check where this goes. Open the note again.", text)
+        assertEquals(text, TidyRun.PLAN_FAILED)
+        assertEquals(text, RewriteRun.PLAN_FAILED)
+        assertEquals(text, TidyRun.PLAN_FAILED.let { userText(c, it) })
     }
 
     @Test fun `in English the status lines use plain words`() {
@@ -55,10 +63,11 @@ class PlainWordsErrorLinesTest {
     }
 
     @Test @Config(qualifiers = "ja") fun `in Japanese the error and status lines are in Japanese`() {
-        (errorLines + listOf(R.string.phone_unavailable_abi, R.string.l10n_srv_invalid_code, R.string.l10n_srv_manage_learn, R.string.l10n_srv_vs_http))
+        (errorLines + listOf(R.string.tdy_plan_failed, R.string.phone_unavailable_abi, R.string.l10n_srv_invalid_code, R.string.l10n_srv_manage_learn, R.string.l10n_srv_vs_http))
             .forEach { notEnglish("string $it", c.getString(it)) }
         listOf("BAD_REQUEST", "DEADLINE_OR_BAD_RESPONSE", "something else").forEach { notEnglish("the trace word $it", failureLabel(c, it)) }
         notEnglish("the skip word", skipLabel(c, "something else"))
+        notEnglish("the stored plan failed line", userText(c, TidyRun.PLAN_FAILED))
         notEnglish("the fallback problem", RuntimeException("x").userProblem(c))
     }
 

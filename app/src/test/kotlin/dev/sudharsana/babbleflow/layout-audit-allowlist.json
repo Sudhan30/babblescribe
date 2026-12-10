@@ -171,12 +171,6 @@
   {
    "route": "polish-flow",
    "kind": "cutoff",
-   "text": "Needs a #-bit ARM phone",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
-  },
-  {
-   "route": "polish-flow",
-   "kind": "cutoff",
    "text": "Not in your flow · Add",
    "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
   },

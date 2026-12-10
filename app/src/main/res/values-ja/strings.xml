@@ -1340,7 +1340,7 @@
     <string name="tdy_nothing_changed">変更はありませんでした</string>
     <string name="tdy_already_tidy">すでに整っています · 変更はありません</string>
     <string name="tdy_too_slow">時間がかかりすぎました · ノートは変更されていません</string>
-    <string name="tdy_plan_failed">送信先を確認できませんでした。もう一度お試しください。</string>
+    <string name="tdy_plan_failed">送信先を確認できませんでした。ノートを開き直してください。</string>
     <string name="tdy_needs_route">文章作成の接続を選んでください</string>
     <string name="tdy_needs_server">GPUサーバーをペアリングするか、文章作成の接続を選んでください</string>
     <string name="tdy_server_cannot_polish">お使いのサーバーはまだこれに対応していません。代わりに文章作成の接続を選んでください。</string>

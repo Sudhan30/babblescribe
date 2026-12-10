@@ -1340,7 +1340,7 @@
     <string name="tdy_nothing_changed">No cambió nada</string>
     <string name="tdy_already_tidy">Ya está ordenado · nada que cambiar</string>
     <string name="tdy_too_slow">Tardó demasiado · tu nota no ha cambiado</string>
-    <string name="tdy_plan_failed">No se pudo comprobar adónde va esto. Inténtalo de nuevo.</string>
+    <string name="tdy_plan_failed">No se pudo comprobar adónde va esto. Abre la nota de nuevo.</string>
     <string name="tdy_needs_route">Elige una conexión de escritura</string>
     <string name="tdy_needs_server">Empareja un servidor GPU o elige una conexión de redacción</string>
     <string name="tdy_server_cannot_polish">Tu servidor aún no puede hacerlo. Elige una conexión de escritura para usar en su lugar.</string>

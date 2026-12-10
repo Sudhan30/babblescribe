@@ -1340,7 +1340,7 @@
     <string name="tdy_nothing_changed">没有任何变化</string>
     <string name="tdy_already_tidy">已经很整洁 · 无需更改</string>
     <string name="tdy_too_slow">耗时过长 · 你的笔记没有改动</string>
-    <string name="tdy_plan_failed">无法确认内容会发送到哪里。请重试。</string>
+    <string name="tdy_plan_failed">无法确认内容会发送到哪里。请重新打开笔记。</string>
     <string name="tdy_needs_route">请选择写作连接</string>
     <string name="tdy_needs_server">请配对 GPU 服务器,或选择写作连接</string>
     <string name="tdy_server_cannot_polish">你的服务器暂时还做不到这一点。请改选一个写作连接。</string>
