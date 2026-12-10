@@ -46,7 +46,7 @@ class PolishSampleScreenTest {
     }
     private fun gate(allowed: Boolean) {
         app.saveConnection(ProviderProfile("sp", "Speech", "speech", "transcription", "https://nas.local/v1", "w", allowNoKey = true), "")
-        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")), cloudAllowed = allowed))
+        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")))); assertTrue(SpeechFlows.setCloudAllowed(app, allowed))
     }
 
     @Test fun `the panel names the destination before the tap and the example is prefilled`() {

@@ -60,6 +60,18 @@ class SpeechJobsLocaleTest {
         compose.onAllNodesWithText("Generate speech").assertCountEquals(0)
     }
 
+    @Test fun `the speech screen shows a refused request in Spanish while On this phone only is on`() {
+        c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        Connections.pairServer(c, "My GPU", "https://gpu.example.com", "", false, "whisper-large-v3", "auto", allowNoKey = true)
+        PhoneOnly.set(c, true)
+        try {
+            compose.setContent { SpeakButton(c, "hola") }
+            compose.waitUntilIdling { compose.onAllNodesWithText(c.getString(R.string.phone_only_refused)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodesWithText(PhoneOnly.REFUSED).assertCountEquals(0)
+            assertNotEquals(PhoneOnly.REFUSED, c.getString(R.string.phone_only_refused))
+        } finally { PhoneOnly.set(c, false) }
+    }
+
     @Test fun `the button labels follow their state`() {
         assertEquals("Poniendo la voz en cola…", c.getString(speakButtonLabel(true)))
         assertEquals("Generar voz", c.getString(speakButtonLabel(false)))

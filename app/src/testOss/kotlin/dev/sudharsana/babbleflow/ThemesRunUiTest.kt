@@ -96,11 +96,11 @@ class ThemesRunUiTest {
         fun e(i:Int,words:Int)=TranscriptEntry(id="e$i",createdAt=i*1000L,text=(1..words).joinToString(" ") {"w$it"})
         val notes=listOf(e(1,20),e(2,20),e(3,20),e(4,5),e(5,20))
         fun l(n:TranscriptEntry,ok:Boolean=true)=NoteLabel(n.id,NoteLabels.hash(n.text),ok=ok,themes=if(ok)listOf(LabelTheme("work","sprint planning")) else emptyList(),tone="calm",labelledAt=1_761_600_000_000L)
-        val data=themesData(notes,listOf(l(notes[0]),l(notes[1]),l(notes[2],ok=false)),ZoneId.of("UTC"))
+        val data=themesData(ctx,notes,listOf(l(notes[0]),l(notes[1]),l(notes[2],ok=false)),ZoneId.of("UTC"))
         assertEquals(1,data.model!!.themes.rows.size);assertEquals(2,data.model.themes.rows.single().noteIds.size)
         assertEquals(1,data.model.tooShort);assertEquals(1,data.failedRows);assertEquals(1,data.pending)       // e5 is still unread, e4 is too short
         assertTrue(data.model.provenance.startsWith("Read 2 of 4 notes · 2 on your server"))
-        assertNull(themesData(notes,emptyList(),ZoneId.of("UTC")).model)
+        assertNull(themesData(ctx,notes,emptyList(),ZoneId.of("UTC")).model)
     }
 
     // The real card: appears only when the paired server advertises the capability ------------------------------
@@ -157,7 +157,7 @@ class ThemesRunUiTest {
 
     // Phone and my server only (E-008): an internet hosted paired server is neither probed nor sent notes ---------
 
-    private fun cloudOff() {val c=compose.activity;SpeechFlows.save(c,SpeechFlows.load(c).copy(cloudAllowed=false))}
+    private fun cloudOff() {val c=compose.activity;assertTrue(SpeechFlows.setCloudAllowed(c, false))}
 
     @Test fun `with Phone and my server only an internet hosted paired server is still the Themes route, not held to the own network`() {
         val c=compose.activity;c.appPrefs().edit().putBoolean("provider_profiles_migrated",true).commit()

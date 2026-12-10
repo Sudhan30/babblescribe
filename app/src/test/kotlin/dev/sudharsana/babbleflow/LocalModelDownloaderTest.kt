@@ -267,6 +267,17 @@ class LocalModelDownloaderTest {
         assertEquals(DownloadState.Done, d.download(m)); assertTrue(d.isReady(m)); assertArrayEquals(payload, d.file(m).readBytes())
     }
 
+    @Test fun `every error message the downloader writes is one the table turns into words`() {
+        val errors = mutableListOf<DownloadState.Error>()
+        errors += downloader().download(model(serve(failing(500)), serve(failing(500)))) as DownloadState.Error
+        errors += downloader().download(model(serve(FileServer(ByteArray(payload.size) { 3 })), pin = sha(payload))) as DownloadState.Error
+        free = payload.size + LocalPolishGate.SPARE_STORAGE_BYTES - 1
+        errors += downloader().download(model(serve(FileServer(payload)))) as DownloadState.Error
+        errors += downloader().download(model(serve(FileServer(payload))), DownloadJob().also { it.cancelled = true }) as DownloadState.Error
+        assertEquals(setOf(DownloadFailure.NETWORK, DownloadFailure.CHECKSUM, DownloadFailure.STORAGE, DownloadFailure.CANCELLED), errors.map { it.kind }.toSet())
+        errors.forEach { assertTrue("not in the table: ${it.message}", it.message in DownloadMessages.known) }
+    }
+
     @Test fun `a second host with a wrong hash fails the download and deletes the file`() {
         val m = model(serve(failing(500)), serve(FileServer(ByteArray(payload.size) { 3 })), pin = sha(payload)); val d = downloader()
         val r = d.download(m) as DownloadState.Error

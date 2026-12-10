@@ -79,8 +79,9 @@ internal object SpeechSample {
                 outcome.kind == FailureKind.QUOTA_EXHAUSTED -> result(SpeechSampleResult.Verdict.OUT_OF_CREDIT, ConnectionNote.OUT_OF_CREDIT)
                 outcome.kind == FailureKind.RATE_LIMITED -> result(SpeechSampleResult.Verdict.BUSY, ConnectionNote.BUSY)
                 outcome.status in setOf(400, 404, 422) && outcome.modelHint -> result(SpeechSampleResult.Verdict.MODEL_REJECTED, ConnectionNote.MODEL_NOT_ACCEPTED)
-                outcome.status == 404 || outcome.status == 405 -> result(SpeechSampleResult.Verdict.WRONG_ADDRESS, ConnectionNote.WRONG_ADDRESS)
-                outcome.status == 400 || outcome.status == 422 -> result(SpeechSampleResult.Verdict.OTHER, ConnectionNote.NOT_ACCEPTED)
+                // A JSON error from the service proves the request reached its API, so a 404 or 405 is not a wrong address then. Only that yes or no is read.
+                (outcome.status == 404 || outcome.status == 405) && !outcome.jsonAnswer -> result(SpeechSampleResult.Verdict.WRONG_ADDRESS, ConnectionNote.WRONG_ADDRESS)
+                outcome.status == 400 || outcome.status == 404 || outcome.status == 405 || outcome.status == 422 -> result(SpeechSampleResult.Verdict.OTHER, ConnectionNote.NOT_ACCEPTED)
                 outcome.kind == FailureKind.SERVER_ERROR && outcome.status != null -> result(SpeechSampleResult.Verdict.SERVICE_PROBLEM, ConnectionNote.SERVICE_PROBLEM)
                 isTimeout(outcome) -> result(SpeechSampleResult.Verdict.TIMEOUT, ConnectionNote.TOOK_TOO_LONG)
                 outcome.kind == FailureKind.OFFLINE -> result(SpeechSampleResult.Verdict.OFFLINE, ConnectionNote.CANNOT_REACH)

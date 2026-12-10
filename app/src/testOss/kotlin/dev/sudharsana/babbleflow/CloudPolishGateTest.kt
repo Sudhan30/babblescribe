@@ -39,7 +39,7 @@ class CloudPolishGateTest {
         c.saveConnection(cloud(),"");PolishFlows.choose(c,true,"or","m")
         val nas=ProviderProfile("nas","NAS","speech","transcription","https://nas.local/v1","w",allowNoKey=true)
         c.saveConnection(nas,"")
-        SpeechFlows.save(c,SpeechFlow(2,listOf(FlowStep("nas",addedAt=1,model="w")),cloudAllowed=false))
+        SpeechFlows.save(c, SpeechFlow(2,listOf(FlowStep("nas",addedAt=1,model="w")))); assertTrue(SpeechFlows.setCloudAllowed(c, false))
         val route=StudioRoute.capture(c)
         assertNull(route.automaticCleanup);assertEquals(CleanupRouting.CLOUD_OFF_NOTICE,route.cleanupWarning)
         assertEquals("Not polished · cloud polishing is off here · original words kept",CleanupRouting.CLOUD_OFF_NOTICE)

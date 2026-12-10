@@ -6,8 +6,8 @@ import org.junit.Test
 
 class OpenAiTranscriptionClassifyTest {
     private val now=1_700_000_000_000L
-    private fun classify(status:Int,body:String="",headers:Headers=Headers.headersOf())=
-        OpenAiTranscriptionEngine.classify(status,headers,body,now)
+    private fun classify(status:Int,body:String="",headers:Headers=Headers.headersOf(),model:String="")=
+        OpenAiTranscriptionEngine.classify(status,headers,body,now,model=model)
 
     private data class Row(val status:Int,val body:String,val kind:FailureKind,val delivery:Delivery)
 
@@ -41,14 +41,31 @@ class OpenAiTranscriptionClassifyTest {
         assertEquals(40+"Key rejected by ".length,OpenAiTranscriptionEngine.keyRejectedBy("x".repeat(90)).length)
     }
 
-    @Test fun `modelHint needs a JSON error that names the model on a 400, 404 or 422`() {
-        assertTrue(classify(400,"""{"error":{"message":"Invalid model"}}""").modelHint)
-        assertTrue(classify(404,"""{"detail":"Model x not found"}""").modelHint)
+    @Test fun `modelHint is the strict refusal rule, not any error that says model`() {
+        // The loose rule counted each of these. None is a refused model.
+        assertFalse("maximum context length",classify(400,"""{"error":{"message":"This model's maximum context length is 4097 tokens","param":"messages","code":"context_length_exceeded"}}""",model="llama-3.3-70b-versatile").modelHint)
+        assertFalse("data policy",classify(404,"""{"error":{"message":"No endpoints found matching your data policy for this model","code":404}}""",model="openai/whisper-large-v3").modelHint)
+        assertFalse("language",classify(400,"""{"error":{"message":"Unsupported language xx for model whisper-1","param":"language"}}""",model="whisper-1").modelHint)
+        assertFalse("says model, no code or param",classify(400,"""{"error":{"message":"Invalid model"}}""",model="m").modelHint)
+        assertFalse("a 404 that names none",classify(404,"""{"detail":"Model x not found"}""",model="y").modelHint)
+        assertFalse("a 422 with no signal",classify(422,"""{"error":{"message":"Check the model"}}""",model="m").modelHint)
+        assertFalse("html",classify(404,"<html>model</html>",model="m").modelHint)
+        assertFalse("401 is never a model problem",classify(401,"""{"error":{"message":"model"}}""",model="model").modelHint)
+        assertFalse(classify(500,"""{"error":{"message":"model crashed"}}""",model="model").modelHint)
+        assertFalse("no step model given: only the code and param signals can count",classify(404,"""{"detail":"Model x not found"}""").modelHint)
+        // The five signals that do count, on the OpenAI style engine.
+        assertTrue(classify(404,"""{"detail":"Model x not found"}""",model="x").modelHint)
+        assertTrue(classify(404,"""{"error":{"code":"model_not_found"}}""",model="x").modelHint)
+        assertTrue(classify(400,"""{"error":{"message":"Invalid model","param":"model"}}""",model="x").modelHint)
         assertTrue(classify(422,"""{"error":{"param":"model"}}""").modelHint)
-        assertFalse(classify(404,"<html>model</html>").modelHint)
-        assertFalse(classify(400,"""{"error":{"message":"bad audio"}}""").modelHint)
-        assertFalse("401 is never a model problem",classify(401,"""{"error":{"message":"model"}}""").modelHint)
-        assertFalse(classify(500,"""{"error":{"message":"model crashed"}}""").modelHint)
+    }
+
+    @Test fun `a refused model keeps the kind, the delivery and the words of any other 4xx`() {
+        val refused=classify(404,"""{"error":{"code":"model_not_found"}}""",model="x")
+        val plain=classify(404,"""{"error":{"message":"Not found"}}""",model="x")
+        assertEquals(plain.copy(modelHint=true),refused)
+        assertEquals(FailureKind.BAD_REQUEST,refused.kind);assertEquals("Transcription server returned HTTP 404",refused.note)
+        assertNull("only the flow executor names a step",refused.stepId)
     }
 
     @Test fun `legacy user messages are unchanged`() {

@@ -481,7 +481,7 @@
     <string name="quick_tile_label">音声メモ</string>
     <string name="quick_tile_subtitle_idle">タップして録音</string>
     <string name="quick_tile_subtitle_recording">録音中</string>
-    <string name="quick_tile_subtitle_open">タップして開く</string>
+    <string name="quick_tile_subtitle_open">開いて続ける</string>
     <string name="quick_widget_description">音声メモを録音し、最新のメモのタイトルを表示します。</string>
     <string name="quick_widget_record">録音</string>
     <string name="quick_widget_record_description">音声メモを録音</string>
@@ -1111,6 +1111,9 @@
     <string name="flowscr_join_body">上のステップで音声入力を処理できないとき、音声は %1$s(%2$s)に送られます。先方の利用条件が適用されます。</string>
     <string name="flowscr_join_body_private">上のステップで音声入力を処理できないとき、音声は %1$s(%2$s)に送られます。これはご自身のサーバーです。</string>
     <string name="flowscr_join_body_gemini">上のステップで音声入力を処理できないとき、音声はご自身のGoogleキーを使って %1$s(%2$s)に送られます。先方の利用条件が適用されます。</string>
+    <string name="flowscr_join_body_first">音声入力するとき、音声は %1$s(%2$s)に送られます。先方の利用条件が適用されます。</string>
+    <string name="flowscr_join_body_first_private">音声入力するとき、音声は %1$s(%2$s)に送られます。これはご自身のサーバーです。</string>
+    <string name="flowscr_join_body_first_gemini">音声入力するとき、音声はご自身のGoogleキーを使って %1$s(%2$s)に送られます。先方の利用条件が適用されます。</string>
     <string name="flowscr_join_private_skip">プライベートセッションではこのステップをスキップします。ステップのメニューからオンにすると使われます。</string>
     <string name="flowscr_join_private_use">プライベートセッションでもこのステップを使えます。ステップのメニューからオフにできます。</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->
@@ -2687,4 +2690,15 @@
     <string name="l10n_dr_us_not_checked">まだ確認していません</string>
     <string name="l10n_dr_us_balance_na">このキーでは残高を取得できません</string>
     <string name="l10n_dr_us_balance_failed">残高を確認できませんでした</string>
+    <string name="phone_only_no_model">「このスマートフォンのみ」がオンですが、このスマートフォンには音声モデルがインストールされていません。音声入力するには、推奨モデルをダウンロードしてください。</string>
+    <string name="phone_only_commands_paused">「このスマートフォンのみ」がオンの間は、音声コマンドは一時停止中です</string>
+    <string name="phone_only_sync_paused">「このスマートフォンのみ」がオンの間は、同期は一時停止中です</string>
+    <string name="phone_only_refused">何も送信されませんでした。「このスマートフォンのみ」がオンです。</string>
+    <string name="dl_could_not_install">モデルをインストールできませんでした。もう一度お試しください。</string>
+    <string name="dl_cannot_resume">サーバーがダウンロードを再開できませんでした。もう一度お試しください。</string>
+    <string name="dl_already_running">このモデルはすでにダウンロード中です。</string>
+    <string name="themes_provenance_join">、</string>
+    <string name="themes_provenance_server">サーバー %1$d 件</string>
+    <string name="themes_provenance_phone">このスマートフォン %1$d 件</string>
+    <string name="themes_provenance_host">%2$s %1$d 件</string>
 </resources>

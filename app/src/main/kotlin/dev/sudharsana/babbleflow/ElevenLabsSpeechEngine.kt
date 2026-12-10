@@ -37,7 +37,7 @@ class ElevenLabsSpeechEngine(
 
     private fun read(response: Response, wantTimes: Boolean = false, chunkMs: Long = 0): SpeechOutcome {
         if (response.code != 200) {
-            if (!response.isSuccessful) return classify(response.code, response.headers, SpeechHttp.errorSnippet(response))
+            if (!response.isSuccessful) return classify(response.code, response.headers, SpeechHttp.errorSnippet(response), model = server.model)
             // 202 means a webhook run, which this app never asks for.
             return Failed(FailureKind.DEADLINE_OR_BAD_RESPONSE, Delivery.MAYBE_PROCESSED, status = response.code, note = "ElevenLabs sent an unexpected reply")
         }
@@ -130,8 +130,8 @@ class ElevenLabsSpeechEngine(
         }
 
         /** Same kinds as the OpenAI engine, with ElevenLabs wording. Never echoes a raw body. */
-        fun classify(status: Int, headers: Headers, bodySnippet: String, nowMs: Long = System.currentTimeMillis()): Failed {
-            val base = OpenAiTranscriptionEngine.classify(status, headers, bodySnippet, nowMs)
+        fun classify(status: Int, headers: Headers, bodySnippet: String, nowMs: Long = System.currentTimeMillis(), model: String = ""): Failed {
+            val base = OpenAiTranscriptionEngine.classify(status, headers, bodySnippet, nowMs, model = model)
             val note = when {
                 base.kind == FailureKind.QUOTA_EXHAUSTED -> "ElevenLabs free allowance is used up"
                 base.kind == FailureKind.KEY_REJECTED -> "ElevenLabs rejected the API key"

@@ -12,7 +12,8 @@ class SpeechSampleVerdictTest {
 
     private fun failed(
         kind: FailureKind, status: Int? = null, note: String = "$marker engine words", modelHint: Boolean = false, addressRefused: Boolean = false,
-    ) = SpeechOutcome.Failed(kind, Delivery.MAYBE_PROCESSED, status = status, note = note, modelHint = modelHint, addressRefused = addressRefused)
+        jsonAnswer: Boolean = false,
+    ) = SpeechOutcome.Failed(kind, Delivery.MAYBE_PROCESSED, status = status, note = note, modelHint = modelHint, addressRefused = addressRefused, jsonAnswer = jsonAnswer)
 
     private fun explain(o: SpeechOutcome, c: Connection = connection) = SpeechSample.explain(o, c)
 
@@ -21,6 +22,51 @@ class SpeechSampleVerdictTest {
         assertEquals(o.toString(), expectedVerdict, r.verdict)
         assertEquals(o.toString(), expectedNote, r.note)
         assertEquals("the name is the connection's own", c.name.trim(), r.name)
+    }
+
+    @Test fun `the sample reads the strict refusal and a look alike is not a rejected model`() {
+        fun outcome(status: Int, body: String, model: String = "whisper-large-v3") =
+            OpenAiTranscriptionEngine.classify(status, okhttp3.Headers.headersOf(), body, model = model)
+        // Refused: the model_not_found code, the param model, and a 404 that names the model the sample asked for.
+        check(Verdict.MODEL_REJECTED, ConnectionNote.MODEL_NOT_ACCEPTED, outcome(404, """{"error":{"code":"model_not_found"}}"""))
+        check(Verdict.MODEL_REJECTED, ConnectionNote.MODEL_NOT_ACCEPTED, outcome(400, """{"error":{"message":"Invalid model","param":"model"}}"""))
+        check(Verdict.MODEL_REJECTED, ConnectionNote.MODEL_NOT_ACCEPTED, outcome(404, """{"detail":"Model whisper-large-v3 not found"}"""))
+        // Not refused: these said "model" and the loose rule called them a rejected model.
+        check(Verdict.OTHER, ConnectionNote.NOT_ACCEPTED, outcome(400, """{"error":{"message":"This model's maximum context length is 4097 tokens","code":"context_length_exceeded"}}"""))
+        check(Verdict.OTHER, ConnectionNote.NOT_ACCEPTED, outcome(400, """{"error":{"message":"Unsupported language xx for model whisper-large-v3","param":"language"}}"""))
+        check(Verdict.OTHER, ConnectionNote.NOT_ACCEPTED, outcome(422, """{"error":{"message":"Check the model, language and WAV format"}}"""))
+        // A JSON 404 that is not a refusal proves the request reached the service's API: the general words, never the address words.
+        check(Verdict.OTHER, ConnectionNote.NOT_ACCEPTED, outcome(404, """{"error":{"message":"No endpoints found matching your data policy for this model"}}"""))
+        check(Verdict.OTHER, ConnectionNote.NOT_ACCEPTED, outcome(404, """{"detail":"Model whisper-large-v3-turbo not found"}"""))
+        check(Verdict.OTHER, ConnectionNote.NOT_ACCEPTED, outcome(405, """{"error":{"message":"Method not allowed"}}"""))
+        // A 404 that is HTML, plain text or empty is an address problem, also when it says "model" and the step's model id.
+        check(Verdict.WRONG_ADDRESS, ConnectionNote.WRONG_ADDRESS, outcome(404, "<html>model whisper-large-v3</html>"))
+        check(Verdict.WRONG_ADDRESS, ConnectionNote.WRONG_ADDRESS, outcome(404, ""))
+        check(Verdict.WRONG_ADDRESS, ConnectionNote.WRONG_ADDRESS, outcome(404, "Not Found"))
+        check(Verdict.WRONG_ADDRESS, ConnectionNote.WRONG_ADDRESS, outcome(405, "<html>Method Not Allowed</html>"))
+        // A JSON that is not an error object (a list, a bare string, a page that happens to be JSON) is not an answer of the service's API.
+        check(Verdict.WRONG_ADDRESS, ConnectionNote.WRONG_ADDRESS, outcome(404, "[]"))
+        check(Verdict.WRONG_ADDRESS, ConnectionNote.WRONG_ADDRESS, outcome(404, """{"status":"not found"}"""))
+    }
+
+    @Test fun `nothing from the body reaches the verdict, only whether it was a JSON error`() {
+        fun outcome(status: Int, body: String) = OpenAiTranscriptionEngine.classify(status, okhttp3.Headers.headersOf(), body, model = "whisper-large-v3")
+        val secret = "ZEBRAWORDS-in-the-body"
+        for (body in listOf("""{"error":{"message":"$secret"}}""", """{"detail":"$secret"}""", "<html>$secret</html>", secret)) {
+            val o = outcome(404, body)
+            assertFalse(body, o.note.contains(secret))
+            assertFalse(body, o.toString().contains(secret))
+            val r = explain(o)
+            assertFalse(body, r.toString().contains(secret))
+            assertEquals(connection.name, r.name)
+        }
+        // The same status with a different body text gives the same answer whenever the shape is the same.
+        assertEquals(explain(outcome(404, """{"error":{"message":"one"}}""")), explain(outcome(404, """{"error":{"message":"two two two"}}""")))
+        assertEquals(explain(outcome(404, "one")), explain(outcome(404, "<b>two</b>")))
+        // The flag is that yes or no, and only that.
+        assertTrue(outcome(404, """{"error":{"message":"x"}}""").jsonAnswer)
+        assertFalse(outcome(404, "<html>x</html>").jsonAnswer)
+        assertFalse(outcome(404, "").jsonAnswer)
     }
 
     @Test fun `every verdict is reachable and each outcome picks its note`() {
@@ -36,6 +82,7 @@ class SpeechSampleVerdictTest {
         go(Verdict.BUSY, ConnectionNote.BUSY, failed(FailureKind.RATE_LIMITED, 429))
         for (code in listOf(400, 404, 422)) go(Verdict.MODEL_REJECTED, ConnectionNote.MODEL_NOT_ACCEPTED, failed(FailureKind.BAD_REQUEST, code, modelHint = true))
         for (code in listOf(404, 405)) go(Verdict.WRONG_ADDRESS, ConnectionNote.WRONG_ADDRESS, failed(FailureKind.BAD_REQUEST, code))
+        for (code in listOf(404, 405)) go(Verdict.OTHER, ConnectionNote.NOT_ACCEPTED, failed(FailureKind.BAD_REQUEST, code, jsonAnswer = true))
         for (code in listOf(400, 422)) go(Verdict.OTHER, ConnectionNote.NOT_ACCEPTED, failed(FailureKind.BAD_REQUEST, code))
         for (code in listOf(500, 502, 503)) go(Verdict.SERVICE_PROBLEM, ConnectionNote.SERVICE_PROBLEM, failed(FailureKind.SERVER_ERROR, code))
         go(Verdict.TIMEOUT, ConnectionNote.TOOK_TOO_LONG, failed(FailureKind.OFFLINE, note = "timeout"))

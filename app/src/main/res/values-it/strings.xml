@@ -481,7 +481,7 @@
     <string name="quick_tile_label">Nota vocale</string>
     <string name="quick_tile_subtitle_idle">Tocca per registrare</string>
     <string name="quick_tile_subtitle_recording">Registrazione in corso</string>
-    <string name="quick_tile_subtitle_open">Tocca per aprire</string>
+    <string name="quick_tile_subtitle_open">Apri per continuare</string>
     <string name="quick_widget_description">Registra una nota vocale e vedi il titolo dell\'ultima nota.</string>
     <string name="quick_widget_record">Registra</string>
     <string name="quick_widget_record_description">Registra una nota vocale</string>
@@ -1111,6 +1111,9 @@
     <string name="flowscr_join_body">Quando i passaggi precedenti non riescono a gestire una dettatura, il tuo audio va a %1$s (%2$s). Si applicano le loro condizioni.</string>
     <string name="flowscr_join_body_private">Quando i passaggi precedenti non riescono a gestire una dettatura, il tuo audio va a %1$s (%2$s), il tuo server.</string>
     <string name="flowscr_join_body_gemini">Quando i passaggi precedenti non riescono a gestire una dettatura, il tuo audio va a %1$s (%2$s) con la tua chiave Google. Si applicano le loro condizioni.</string>
+    <string name="flowscr_join_body_first">Quando detti, il tuo audio va a %1$s (%2$s). Si applicano le loro condizioni.</string>
+    <string name="flowscr_join_body_first_private">Quando detti, il tuo audio va a %1$s (%2$s), il tuo server.</string>
+    <string name="flowscr_join_body_first_gemini">Quando detti, il tuo audio va a %1$s (%2$s) con la tua chiave Google. Si applicano le loro condizioni.</string>
     <string name="flowscr_join_private_skip">Le sessioni private saltano questo passaggio, a meno che tu non lo attivi dal menu del passaggio.</string>
     <string name="flowscr_join_private_use">Le sessioni private possono usare questo passaggio. Disattivalo dal menu del passaggio.</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->
@@ -2687,4 +2690,15 @@
     <string name="l10n_dr_us_not_checked">Non ancora controllato</string>
     <string name="l10n_dr_us_balance_na">Saldo non disponibile con questa chiave</string>
     <string name="l10n_dr_us_balance_failed">Impossibile controllare il saldo</string>
+    <string name="phone_only_no_model">Solo su questo telefono è attivo, ma qui non è installato alcun modello vocale. Scarica il modello consigliato per dettare.</string>
+    <string name="phone_only_commands_paused">I comandi vocali sono in pausa mentre Solo su questo telefono è attivo</string>
+    <string name="phone_only_sync_paused">La sincronizzazione è in pausa mentre Solo su questo telefono è attivo</string>
+    <string name="phone_only_refused">Non è stato inviato nulla. Solo su questo telefono è attivo.</string>
+    <string name="dl_could_not_install">Impossibile installare il modello. Riprova.</string>
+    <string name="dl_cannot_resume">Il server non è riuscito a riprendere il download. Riprova.</string>
+    <string name="dl_already_running">Questo modello è già in fase di download.</string>
+    <string name="themes_provenance_join">", "</string>
+    <string name="themes_provenance_server">%1$d sul tuo server</string>
+    <string name="themes_provenance_phone">%1$d su questo telefono</string>
+    <string name="themes_provenance_host">%1$d con %2$s</string>
 </resources>

@@ -481,7 +481,7 @@
     <string name="quick_tile_label">语音笔记</string>
     <string name="quick_tile_subtitle_idle">点按开始录音</string>
     <string name="quick_tile_subtitle_recording">正在录音</string>
-    <string name="quick_tile_subtitle_open">点按打开</string>
+    <string name="quick_tile_subtitle_open">打开以继续</string>
     <string name="quick_widget_description">录制语音笔记，并查看最新笔记的标题。</string>
     <string name="quick_widget_record">录音</string>
     <string name="quick_widget_record_description">录制语音笔记</string>
@@ -1111,6 +1111,9 @@
     <string name="flowscr_join_body">当上面的步骤无法处理听写时,你的音频会发送到 %1$s(%2$s)。适用其条款。</string>
     <string name="flowscr_join_body_private">当上面的步骤无法处理听写时,你的音频会发送到 %1$s(%2$s),也就是你自己的服务器。</string>
     <string name="flowscr_join_body_gemini">当上面的步骤无法处理听写时,你的音频会使用你自己的 Google 密钥发送到 %1$s(%2$s)。适用其条款。</string>
+    <string name="flowscr_join_body_first">当你听写时,你的音频会发送到 %1$s(%2$s)。适用其条款。</string>
+    <string name="flowscr_join_body_first_private">当你听写时,你的音频会发送到 %1$s(%2$s),也就是你自己的服务器。</string>
+    <string name="flowscr_join_body_first_gemini">当你听写时,你的音频会使用你自己的 Google 密钥发送到 %1$s(%2$s)。适用其条款。</string>
     <string name="flowscr_join_private_skip">私密会话会跳过此步骤,除非你在该步骤的菜单中开启。</string>
     <string name="flowscr_join_private_use">私密会话可以使用此步骤。可在该步骤的菜单中关闭。</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->
@@ -2687,4 +2690,15 @@
     <string name="l10n_dr_us_not_checked">尚未检查</string>
     <string name="l10n_dr_us_balance_na">此密钥无法查询余额</string>
     <string name="l10n_dr_us_balance_failed">无法检查余额</string>
+    <string name="phone_only_no_model">“仅在此手机上”已开启，但此手机上未安装语音模型。请下载推荐的模型以进行听写。</string>
+    <string name="phone_only_commands_paused">“仅在此手机上”开启期间，语音命令已暂停</string>
+    <string name="phone_only_sync_paused">“仅在此手机上”开启期间，同步已暂停</string>
+    <string name="phone_only_refused">未发送任何内容。“仅在此手机上”已开启。</string>
+    <string name="dl_could_not_install">无法安装模型。请重试。</string>
+    <string name="dl_cannot_resume">服务器无法继续下载。请重试。</string>
+    <string name="dl_already_running">此模型已在下载中。</string>
+    <string name="themes_provenance_join">，</string>
+    <string name="themes_provenance_server">%1$d 条在你的服务器上</string>
+    <string name="themes_provenance_phone">%1$d 条在此手机上</string>
+    <string name="themes_provenance_host">%1$d 条通过 %2$s</string>
 </resources>

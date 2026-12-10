@@ -57,6 +57,53 @@ class FlowNoticeTest {
         assertEquals("Using B for this one, A is not on your private network",
             text(FakeEngine {OpenAiTranscriptionEngine.addressRefused("A")}))
     }
+    private fun refused(kind:FailureKind=FailureKind.BAD_REQUEST,status:Int=404)=FakeEngine {SpeechOutcome.Failed(kind,Delivery.NOT_SENT,status=status,note="raw note",modelHint=true)}
+    private val contextLengthBody="""{"error":{"message":"This model's maximum context length is 4097 tokens","param":"messages","code":"context_length_exceeded"}}"""
+
+    @Test fun `a refused model reads needs setup in the switch notice, and a look alike reads unavailable`() {
+        assertEquals("Using B for this one, A needs setup",FlowNotice.of(take(listOf(step("A",refused()),step("B",ok()))),"A",null)!!.text())
+        // The real classifier on the loose cases: not a refusal, so the words stay as on main.
+        val lookAlike=listOf(
+            contextLengthBody to 400,
+            """{"error":{"message":"No endpoints found matching your data policy for this model"}}""" to 404,
+            """{"error":{"message":"Unsupported language xx for model m","param":"language"}}""" to 400,
+        )
+        for((body,status) in lookAlike) {
+            val engine=FakeEngine {OpenAiTranscriptionEngine.classify(status,okhttp3.Headers.headersOf(),body,model="m")}
+            assertEquals(body,"Using B for this one, A is unavailable",FlowNotice.of(take(listOf(step("A",engine),step("B",ok()))),"A",null)!!.text())
+        }
+        // The real classifier on a refusal.
+        val real=FakeEngine {OpenAiTranscriptionEngine.classify(404,okhttp3.Headers.headersOf(),"""{"error":{"code":"model_not_found"}}""",model="m")}
+        assertEquals("Using B for this one, A needs setup",FlowNotice.of(take(listOf(step("A",real),step("B",ok()))),"A",null)!!.text())
+    }
+    @Test fun `a busy or failing service never reads needs setup, whatever its body says`() {
+        // The real classifier: a refusal is a client error, so a 429 or a 5xx with the refusal's own code or param stays "unavailable".
+        val bodies=listOf("""{"error":{"code":"model_not_found"}}""","""{"error":{"param":"model","message":"Invalid model"}}""","""{"error":{"message":"model m not found"}}""")
+        for(status in listOf(429,500,502,503,504)) for(body in bodies) {
+            val engine=FakeEngine {OpenAiTranscriptionEngine.classify(status,okhttp3.Headers.headersOf(),body,model="m")}
+            assertEquals("$status $body","Using B for this one, A is unavailable",FlowNotice.of(take(listOf(step("A",engine),step("B",ok()))),"A",null)!!.text())
+        }
+        // The same bodies at a 400 or a 404 are a refused model.
+        for(status in listOf(400,404)) {
+            val engine=FakeEngine {OpenAiTranscriptionEngine.classify(status,okhttp3.Headers.headersOf(),bodies[0],model="m")}
+            assertEquals("Using B for this one, A needs setup",FlowNotice.of(take(listOf(step("A",engine),step("B",ok()))),"A",null)!!.text())
+        }
+        // A 401 or 403 with the code reads as the key, as built: the key reason comes first.
+        for(status in listOf(401,403)) {
+            val engine=FakeEngine {OpenAiTranscriptionEngine.classify(status,okhttp3.Headers.headersOf(),bodies[0],model="m")}
+            assertEquals("$status","Using B for this one, A key rejected",FlowNotice.of(take(listOf(step("A",engine),step("B",ok()))),"A",null)!!.text())
+        }
+    }
+    @Test fun `reasonOf answers SETUP only for the strict flag and after every other cause`() {
+        fun f(kind:FailureKind,hint:Boolean,address:Boolean=false)=SpeechOutcome.Failed(kind,Delivery.NOT_SENT,status=404,note="",modelHint=hint,addressRefused=address)
+        assertEquals(FlowNotice.Reason.SETUP,FlowNotice.reasonOf(f(FailureKind.BAD_REQUEST,true)))
+        assertEquals("a look alike stays unavailable",FlowNotice.Reason.UNAVAILABLE,FlowNotice.reasonOf(f(FailureKind.BAD_REQUEST,false)))
+        assertEquals(FlowNotice.Reason.KEY,FlowNotice.reasonOf(f(FailureKind.KEY_REJECTED,true)))
+        assertEquals(FlowNotice.Reason.USED_UP,FlowNotice.reasonOf(f(FailureKind.QUOTA_EXHAUSTED,true)))
+        assertEquals(FlowNotice.Reason.NETWORK,FlowNotice.reasonOf(f(FailureKind.BAD_REQUEST,true,address=true)))
+        assertNull(FlowNotice.reasonOf(f(FailureKind.CANCELLED,true)))
+        assertNull(FlowNotice.reasonOf(f(FailureKind.EMPTY,true)))
+    }
     @Test fun `a step that cannot be set up is named`() {
         val run=FlowRun()
         SpeechFlows.save(app,SpeechFlow(steps=listOf(FlowStep(PHONE_TARGET,addedAt=0))))
@@ -127,6 +174,22 @@ class FlowNoticeTest {
         while(vm.state.value.phase==StudioPhase.PROCESSING) {delay(10);yield()}
         vmOut?.invoke(vm)
         return vm.state.value.also {vm.cancel()}
+    }
+    @Test fun `a refused model reaches the failed take with its step and stores nothing, and the message is unchanged`()=runTest(dispatcher) {
+        val refusedTake=runTake(listOf(step("A",refused())))
+        val plainTake=runTake(listOf(step("A",down(FailureKind.BAD_REQUEST))))
+        assertEquals(StudioPhase.ERROR,refusedTake.phase)
+        assertEquals(FailureKind.BAD_REQUEST,refusedTake.failure?.kind)
+        assertTrue(refusedTake.failure!!.modelHint);assertEquals("s-A",refusedTake.failure?.stepId)
+        assertFalse("a failure that is not a refusal carries no flag",plainTake.failure!!.modelHint)
+        assertEquals("the sentence is today's",plainTake.message,refusedTake.message)
+        assertTrue("nothing of a refusal is saved",app.appPrefs().all.values.none {it.toString().contains("s-A")})
+    }
+    @Test fun `the step that failed is the one the take reports, not a lower ranked one`()=runTest(dispatcher) {
+        val s=runTake(listOf(step("A",refused()),step("B",down(FailureKind.OFFLINE))))
+        assertTrue(s.failure!!.modelHint);assertEquals("s-A",s.failure?.stepId)
+        val keyWins=runTake(listOf(step("A",refused()),step("B",down(FailureKind.KEY_REJECTED))))
+        assertFalse(keyWins.failure!!.modelHint);assertEquals("s-B",keyWins.failure?.stepId)
     }
     private val last get()=app.appPrefs().getString(FlowNotice.LAST_PRODUCER,null)
     private fun switched()=listOf(step("ElevenLabs",down()),step("Groq",ok()))

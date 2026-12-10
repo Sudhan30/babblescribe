@@ -152,4 +152,8 @@
         <item quantity="one">%1$d fragmento añadido</item>
         <item quantity="other">%1$d fragmentos añadidos</item>
     </plurals>
+    <plurals name="themes_provenance_read">
+        <item quantity="one">%1$d de %2$d nota leída · %3$s · %4$s</item>
+        <item quantity="other">%1$d de %2$d notas leídas · %3$s · %4$s</item>
+    </plurals>
 </resources>

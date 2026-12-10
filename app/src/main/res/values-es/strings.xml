@@ -481,7 +481,7 @@
     <string name="quick_tile_label">Nota de voz</string>
     <string name="quick_tile_subtitle_idle">Toca para grabar</string>
     <string name="quick_tile_subtitle_recording">Grabando</string>
-    <string name="quick_tile_subtitle_open">Toca para abrir</string>
+    <string name="quick_tile_subtitle_open">Abre para seguir</string>
     <string name="quick_widget_description">Graba una nota de voz y mira el título de tu última nota.</string>
     <string name="quick_widget_record">Grabar</string>
     <string name="quick_widget_record_description">Grabar una nota de voz</string>
@@ -1111,6 +1111,9 @@
     <string name="flowscr_join_body">Cuando los pasos anteriores no pueden procesar un dictado, tu audio va a %1$s (%2$s). Se aplican sus condiciones.</string>
     <string name="flowscr_join_body_private">Cuando los pasos anteriores no pueden procesar un dictado, tu audio va a %1$s (%2$s), tu propio servidor.</string>
     <string name="flowscr_join_body_gemini">Cuando los pasos anteriores no pueden procesar un dictado, tu audio va a %1$s (%2$s) con tu propia clave de Google. Se aplican sus condiciones.</string>
+    <string name="flowscr_join_body_first">Cuando dictas, tu audio va a %1$s (%2$s). Se aplican sus condiciones.</string>
+    <string name="flowscr_join_body_first_private">Cuando dictas, tu audio va a %1$s (%2$s), tu propio servidor.</string>
+    <string name="flowscr_join_body_first_gemini">Cuando dictas, tu audio va a %1$s (%2$s) con tu propia clave de Google. Se aplican sus condiciones.</string>
     <string name="flowscr_join_private_skip">Las sesiones privadas omiten este paso, a menos que lo actives desde el menú del paso.</string>
     <string name="flowscr_join_private_use">Las sesiones privadas pueden usar este paso. Desactívalo desde el menú del paso.</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->
@@ -2687,4 +2690,15 @@
     <string name="l10n_dr_us_not_checked">Aún sin comprobar</string>
     <string name="l10n_dr_us_balance_na">Saldo no disponible con esta clave</string>
     <string name="l10n_dr_us_balance_failed">No se pudo comprobar el saldo</string>
+    <string name="phone_only_no_model">Solo en este teléfono está activado, pero aquí no hay ningún modelo de voz instalado. Descarga el modelo recomendado para dictar.</string>
+    <string name="phone_only_commands_paused">Los comandos de voz están en pausa mientras Solo en este teléfono está activado</string>
+    <string name="phone_only_sync_paused">La sincronización está en pausa mientras Solo en este teléfono está activado</string>
+    <string name="phone_only_refused">No se envió nada. Solo en este teléfono está activado.</string>
+    <string name="dl_could_not_install">No se pudo instalar el modelo. Inténtalo de nuevo.</string>
+    <string name="dl_cannot_resume">El servidor no pudo reanudar la descarga. Inténtalo de nuevo.</string>
+    <string name="dl_already_running">Este modelo ya se está descargando.</string>
+    <string name="themes_provenance_join">", "</string>
+    <string name="themes_provenance_server">%1$d en tu servidor</string>
+    <string name="themes_provenance_phone">%1$d en este teléfono</string>
+    <string name="themes_provenance_host">%1$d con %2$s</string>
 </resources>

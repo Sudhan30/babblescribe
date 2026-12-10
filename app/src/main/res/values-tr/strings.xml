@@ -481,7 +481,7 @@
     <string name="quick_tile_label">Sesli not</string>
     <string name="quick_tile_subtitle_idle">Kaydetmek için dokunun</string>
     <string name="quick_tile_subtitle_recording">Kaydediliyor</string>
-    <string name="quick_tile_subtitle_open">Açmak için dokunun</string>
+    <string name="quick_tile_subtitle_open">Devam etmek için açın</string>
     <string name="quick_widget_description">Sesli not kaydedin ve son notunuzun başlığını görün.</string>
     <string name="quick_widget_record">Kaydet</string>
     <string name="quick_widget_record_description">Sesli not kaydet</string>
@@ -1111,6 +1111,9 @@
     <string name="flowscr_join_body">Yukarıdaki adımlar bir dikteyi işleyemediğinde sesiniz %1$s (%2$s) hizmetine gider. Onların koşulları geçerlidir.</string>
     <string name="flowscr_join_body_private">Yukarıdaki adımlar bir dikteyi işleyemediğinde sesiniz %1$s (%2$s) adresine, yani kendi sunucunuza gider.</string>
     <string name="flowscr_join_body_gemini">Yukarıdaki adımlar bir dikteyi işleyemediğinde sesiniz kendi Google anahtarınızla %1$s (%2$s) hizmetine gider. Onların koşulları geçerlidir.</string>
+    <string name="flowscr_join_body_first">Dikte ettiğinizde sesiniz %1$s (%2$s) hizmetine gider. Onların koşulları geçerlidir.</string>
+    <string name="flowscr_join_body_first_private">Dikte ettiğinizde sesiniz %1$s (%2$s) adresine, yani kendi sunucunuza gider.</string>
+    <string name="flowscr_join_body_first_gemini">Dikte ettiğinizde sesiniz kendi Google anahtarınızla %1$s (%2$s) hizmetine gider. Onların koşulları geçerlidir.</string>
     <string name="flowscr_join_private_skip">Özel oturumlar, adımın menüsünden açmadığınız sürece bu adımı atlar.</string>
     <string name="flowscr_join_private_use">Özel oturumlar bu adımı kullanabilir. Bunu adımın menüsünden kapatabilirsiniz.</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->
@@ -2687,4 +2690,15 @@
     <string name="l10n_dr_us_not_checked">Henüz kontrol edilmedi</string>
     <string name="l10n_dr_us_balance_na">Bu anahtarla bakiye alınamıyor</string>
     <string name="l10n_dr_us_balance_failed">Bakiye kontrol edilemedi</string>
+    <string name="phone_only_no_model">Yalnızca bu telefonda açık, ancak burada kurulu bir konuşma modeli yok. Dikte etmek için önerilen modeli indirin.</string>
+    <string name="phone_only_commands_paused">Yalnızca bu telefonda açıkken sesli komutlar duraklatılır</string>
+    <string name="phone_only_sync_paused">Yalnızca bu telefonda açıkken eşitleme duraklatılır</string>
+    <string name="phone_only_refused">Hiçbir şey gönderilmedi. Yalnızca bu telefonda açık.</string>
+    <string name="dl_could_not_install">Model yüklenemedi. Yeniden deneyin.</string>
+    <string name="dl_cannot_resume">Sunucu indirmeyi sürdüremedi. Yeniden deneyin.</string>
+    <string name="dl_already_running">Bu model zaten indiriliyor.</string>
+    <string name="themes_provenance_join">", "</string>
+    <string name="themes_provenance_server">%1$d sunucunuzda</string>
+    <string name="themes_provenance_phone">%1$d bu telefonda</string>
+    <string name="themes_provenance_host">%1$d %2$s ile</string>
 </resources>
