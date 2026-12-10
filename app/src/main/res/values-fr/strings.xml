@@ -1650,6 +1650,9 @@
     <string name="tdy_polish_no_answer">La retouche n\'a pas obtenu de réponse à temps. Réessayez dans un instant. Vos mots sont conservés sans changement.</string>
     <string name="tdy_polish_settings_changed">La retouche s\'est arrêtée parce que ses réglages ont changé ou qu\'une étape n\'était pas disponible. Réessayez. Vos mots sont conservés sans changement.</string>
     <string name="tdy_polish_unconfigured">Mon serveur GPU n\'a pas la retouche configurée. Configurez-la sur le serveur ou choisissez une autre étape dans Réglages. Vos mots sont conservés sans changement.</string>
+    <string name="tdy_polish_model_refused">Le service n\'a pas accepté le modèle choisi pour la retouche. Choisissez un autre modèle pour cette étape dans Réglages. Vos mots sont conservés sans changement.</string>
+    <string name="tdy_polish_service_setup">Le service n\'a pas accepté la demande de retouche. Vérifiez sa connexion et son modèle dans Réglages. Vos mots sont conservés sans changement.</string>
+    <string name="tdy_polish_service_trouble">Le service n\'a pas répondu ou a rencontré un problème. Réessayez dans un instant. Vos mots sont conservés sans changement.</string>
     <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
     <string name="tdy_step_notice">%1$s : %2$s</string>
     <string name="tdy_long_custom">Note longue · votre style a été appliqué à chaque partie séparément</string>

@@ -30,7 +30,10 @@ class PolishNoticesTest {
     /** Every notice the cleaner can build: each kind and reason it counts, in every style that changes the words. */
     private fun everyNotice(): Set<String> {
         val cleaner = AndroidDictationCleaner(c)
-        val kinds = listOf("unconfigured", "custom_unsupported", "timeout", "busy", "unavailable", "rejected", "something_else")
+        val kinds = listOf(
+            "unconfigured", "custom_unsupported", "timeout", "busy", "unavailable", "rejected", "something_else",
+            AndroidDictationCleaner.KIND_MODEL_REFUSED, AndroidDictationCleaner.KIND_SETUP, AndroidDictationCleaner.KIND_SERVICE,
+        )
         val customReasons = listOf("empty", "too_long", "assistant", "script", "overflow", "prompt", "something_else")
         val phoneReasons = listOf("needs_model", "timeout", "busy", "unavailable", "custom_unsupported") + LocalPolishPlan.Skip.values().map { it.name }
         val styles = listOf(PolishStyles.CUSTOM, PolishStyles.POLISHED, PolishStyles.LIGHT, PolishStyles.FILLERS)
@@ -55,7 +58,8 @@ class PolishNoticesTest {
 
     @Test fun `every notice the cleaner builds is a stored key`() {
         val built = everyNotice()
-        assertTrue(built.toString(), built.size >= 18)
+        assertTrue(built.toString(), built.size >= 21)
+        listOf(PolishNotices.MODEL_REFUSED, PolishNotices.SERVICE_SETUP, PolishNotices.SERVICE_UNAVAILABLE).forEach { assertTrue("never built: $it", it in built) }
         built.forEach { assertTrue("not a key: $it", it in keys) }
     }
 
@@ -67,8 +71,8 @@ class PolishNoticesTest {
             assertFalse(shown, shown.contains("BabbleScribe server"))
             assertFalse(shown, shown.contains("original words"))
         }
-        // The keys collapse to nine messages for a failed run, plus the one for a failed sample.
-        assertEquals(10, notices.map { userText(c, it) }.toSet().size)
+        // The keys collapse to twelve messages for a failed run (three of them for a connection step), plus the one for a failed sample.
+        assertEquals(13, notices.map { userText(c, it) }.toSet().size)
     }
 
     @Test fun `the server that has no polishing set up is named My GPU server and does not send the user to Settings alone`() {
@@ -82,6 +86,29 @@ class PolishNoticesTest {
         assertTrue(userText(c, PolishNotices.UNAVAILABLE).startsWith("My GPU server"))
         assertNotEquals(userText(c, PolishNotices.SETUP_NEEDED), userText(c, PolishNotices.SETTINGS_CHANGED))
         assertFalse(userText(c, PolishNotices.SETTINGS_CHANGED).contains("not set up"))
+    }
+
+    @Test fun `the notices of a connection step say service, never My GPU server, and name no model`() {
+        val refused = userText(c, PolishNotices.MODEL_REFUSED)
+        val setup = userText(c, PolishNotices.SERVICE_SETUP)
+        val trouble = userText(c, PolishNotices.SERVICE_UNAVAILABLE)
+        assertEquals("The service did not accept the model chosen for polishing. Choose another model for that step in Settings. $ending", refused)
+        assertEquals("The service did not accept the polishing request. Check its connection and model in Settings. $ending", setup)
+        assertEquals("The service did not answer or had a problem. Try again in a moment. $ending", trouble)
+        listOf(refused, setup, trouble).forEach { assertFalse(it, it.contains("GPU")); assertFalse(it, it.contains("BabbleScribe server")) }
+        assertEquals(5, setOf(refused, setup, trouble, userText(c, PolishNotices.UNAVAILABLE), userText(c, PolishNotices.CHANGED_TOO_MUCH)).size)
+        // The stored keys are frozen words of their own, and none of them says a model id.
+        assertEquals("Polishing model not accepted · original words kept", PolishNotices.MODEL_REFUSED)
+        assertEquals("Polishing service needs setup · original words kept", PolishNotices.SERVICE_SETUP)
+        assertEquals("Polishing service unavailable · original words kept", PolishNotices.SERVICE_UNAVAILABLE)
+    }
+
+    @Test @Config(qualifiers = "fr") fun `in French a connection step's notices are in the phone's language and keep their step name`() {
+        listOf(PolishNotices.MODEL_REFUSED, PolishNotices.SERVICE_SETUP, PolishNotices.SERVICE_UNAVAILABLE).forEach { key ->
+            val shown = userText(c, key)
+            assertNotEquals(key, shown); assertFalse(shown, shown.contains("kept")); assertFalse(shown, shown.contains("service did"))
+            assertEquals(c.getString(R.string.tdy_step_notice, "Groq", shown), userText(c, PolishNotices.named("Groq", key)))
+        }
     }
 
     @Test @Config(qualifiers = "ja") fun `in Japanese every key is in the phone's language`() {

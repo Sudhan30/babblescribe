@@ -224,7 +224,9 @@ open class CleanupFailure(val kind:String,message:String?=null):Exception(messag
 class CustomRejected(val reason:String):IllegalArgumentException("Custom style answer rejected")
 class CleanupHttpException(val code:Int,val outcome:String,val reason:String,val retryAfterMs:Long?=null,val quota:Boolean=false,
     /** The server's `kind` of a 422: empty, too_long, assistant, overflow or prompt. Empty on older servers. */
-    val kind:String=""):java.io.IOException("HTTP $code $outcome")
+    val kind:String="",
+    /** The service refused the model the step asked for, by the strict rule of [ModelRefusal] (ADR-0017 section 4). A yes or no, in memory only: nothing from the body is kept. Never set for the paired server. */
+    val modelRefused:Boolean=false):java.io.IOException("HTTP $code $outcome")
 /** Server-advertised time budgets; every field falls back to a sane default for older servers. */
 data class CleanupBudget(val startupS:Double=45.0,val baseS:Double=8.0,val perKcharS:Double=6.0,val maxS:Double=30.0) {
     fun generationS(chars:Int)=minOf(maxS,baseS+perKcharS*chars/1000)
@@ -375,6 +377,8 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         val executor=PolishExecutor(infos,route.gated || route.ownNetworkOnly,wait) {currentCoroutineContext().ensureActive();check(CleanupRouting.current(context,route))}
         // The report belongs to every step: each billed call of a fallback step writes its own usage row.
         val usages=chain.map {usageSpec(it.copy(report=route.report))}
+        // A step that is a connection (a service or a server on the user's own network): not this phone and not the paired server. Its failures never read as trouble with My GPU server.
+        val connections=chain.map {!it.onPhone && !it.phoneModel && it.paired==null}
         var namedFailure:String?=null;val firstKinds=mutableMapOf<String,Int>();val firstReasons=mutableMapOf<String,Int>()
         var style=route.style;val unconfirmed=mutableMapOf<Int,String>();val okTexts=mutableMapOf<Int,String>()
         try {
@@ -417,12 +421,12 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                                 val e=outcome.error
                                 if(e==null) {skipped=true;failure=kinds.maxByOrNull {it.value}?.key ?: "unavailable"}
                                 else {
-                                    failure=if(e is kotlinx.coroutines.TimeoutCancellationException)"timeout" else classify(e);failures+=TextFailure.of(e)
+                                    failure=if(e is kotlinx.coroutines.TimeoutCancellationException)"timeout" else classify(e,connections.getOrElse(outcome.step) {false});failures+=TextFailure.of(e)
                                     reasonOf(e)?.let {reasons[it]=(reasons[it] ?: 0)+1}
                                     // Several steps failed: the notice names the earliest one and its reason, not the last or the best ranked.
                                     if(outcome.failedSteps>1 && outcome.firstError!=null) {
                                         namedFailure=infos[outcome.firstStep].name
-                                        classify(outcome.firstError).let {firstKinds[it]=(firstKinds[it] ?: 0)+1}
+                                        classify(outcome.firstError,connections.getOrElse(outcome.firstStep) {false}).let {firstKinds[it]=(firstKinds[it] ?: 0)+1}
                                         reasonOf(outcome.firstError)?.let {firstReasons[it]=(firstReasons[it] ?: 0)+1}
                                     }
                                 }
@@ -434,7 +438,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                 if(failure!=null) {
                     failed++;kinds[failure]=(kinds[failure] ?: 0)+1
                     // The executor decides which steps stop being asked (a refused prompt, an overflow, a step that is not set up); the streak only marks a cold start.
-                    streak=if(skipped)streak else if(failure=="rejected")0 else streak+1
+                    streak=if(skipped)streak else if(failure=="rejected" || failure==KIND_SETUP)0 else streak+1
                     text=section.target
                 } else {
                     ok++;streak=0;okTexts[index]=text!!
@@ -545,7 +549,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
     }
     internal fun notice(kinds:Map<String,Int>,reasons:Map<String,Int>,style:PolishStyle):String {
         phoneNotice(reasons)?.let {return it}
-        val kind=listOf("unconfigured",CUSTOM_UNSUPPORTED,"timeout","busy","unavailable","rejected").maxByOrNull {kinds[it] ?: 0}
+        val kind=listOf("unconfigured",CUSTOM_UNSUPPORTED,KIND_MODEL_REFUSED,KIND_SETUP,"timeout","busy",KIND_SERVICE,"unavailable","rejected").maxByOrNull {kinds[it] ?: 0}
         if(kind=="rejected" && style.id==PolishStyles.CUSTOM) {
             return when(reasons.maxByOrNull {it.value}?.key) {
                 "empty"->PolishNotices.CUSTOM_EMPTY
@@ -562,16 +566,30 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
             CUSTOM_UNSUPPORTED->PolishNotices.CUSTOM_UNSUPPORTED
             "timeout"->PolishNotices.TIMEOUT
             "busy"->PolishNotices.BUSY
+            KIND_MODEL_REFUSED->PolishNotices.MODEL_REFUSED
+            KIND_SETUP->PolishNotices.SERVICE_SETUP
+            KIND_SERVICE->PolishNotices.SERVICE_UNAVAILABLE
             "rejected"->if(style.id==PolishStyles.FILLERS)PolishNotices.FILLERS_FAILED else PolishNotices.CHANGED_TOO_MUCH
             else->PolishNotices.UNAVAILABLE
         }
     }
-    private fun classify(e:Throwable):String = when(e) {
+    /**
+     * The kind of a failure, for the notice. [connection] is true when the step is a connection and not the paired server or the phone:
+     * a refused model, a 422 that is not a refusal and every failure that is only "unavailable" then get their own kinds, so a service never
+     * reads as trouble with My GPU server. The paired server's 422 keeps its meaning: its own guard refused the words.
+     */
+    private fun classify(e:Throwable,connection:Boolean=false):String = when(e) {
         is CleanupFailure->e.kind
-        is CleanupHttpException->when {e.code==422->"rejected";e.code==429->"busy";e.code==504->"timeout";e.code==503 && e.outcome=="unconfigured"->"unconfigured";else->"unavailable"}
+        is CleanupHttpException->when {
+            // A rejected key or an empty balance is not a refused model: those statuses keep the generic words.
+            connection && e.modelRefused && e.code !in KEY_OR_CREDIT_STATUSES->KIND_MODEL_REFUSED
+            e.code==422->if(connection)KIND_SETUP else "rejected"
+            e.code==429->"busy";e.code==504->"timeout";e.code==503 && e.outcome=="unconfigured"->"unconfigured"
+            else->if(connection)KIND_SERVICE else "unavailable"
+        }
         is IllegalArgumentException->"rejected"
         is java.io.InterruptedIOException->"timeout"
-        else->"unavailable"
+        else->if(connection)KIND_SERVICE else "unavailable"
     }
     /** One spec per cleanup; each section request writes its own row from it (feature "polish"). Null when the caller reports nothing, nothing is sent (Remove fillers only) or the spec cannot be built. */
     private fun usageSpec(route:DictationCleanupRoute):TextUsageSpec? {
@@ -611,7 +629,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         val checkNegation=!route.skipsNegationCheck()
         var answer=Answer("",style.id)
         // The guard runs inside the call, so a refused section is logged as rejected with the tokens it used.
-        execute(client,request,usage) {response->
+        execute(client,request,usage,if(paired==null)route.profile!!.cleanupConfig().requestModel() else null) {response->
             var echo:String?=null
             val output=if(paired!=null) {
                 val j=JsonGuard.objectValue(response);echo=j.optString("style").ifEmpty {null}
@@ -648,19 +666,24 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         return capability
     }
     /** Sends through [TextCall] and turns every outcome back into the exception this class always threw. Probes pass no [usage] and are not logged. */
-    private suspend fun execute(client:OkHttpClient,request:Request,usage:TextUsageSpec?=null,accept:((String)->Unit)?=null):String =
+    private suspend fun execute(client:OkHttpClient,request:Request,usage:TextUsageSpec?=null,model:String?=null,accept:((String)->Unit)?=null):String =
         when(val r=TextCall.send(client,request,usage,TextCall.MAX_BODY,TextCall.MAX_BODY,accept)) {
             is TextResult.Ok->r.body
-            is TextResult.Http->throw if(r.bodyLost)IllegalStateException("Check failed.") else httpFailure(r.status,r.headers,r.body)
+            is TextResult.Http->throw if(r.bodyLost)IllegalStateException("Check failed.") else httpFailure(r.status,r.headers,r.body,model)
             is TextResult.TooLarge->throw IllegalStateException("Check failed.")
             is TextResult.Failed->throw r.error
         }
     /** The server answers cleanup problems as {"error":{"message":{"outcome":"...","reason":"..."}}}; older servers use a plain string. */
-    private fun httpFailure(code:Int,headers:okhttp3.Headers,body:String):CleanupHttpException {
+    /**
+     * [model] is the model id a connection step asked for, null for the paired server and for a capability probe. With it, only the yes or no of
+     * [ModelRefusal.strict] is kept: the exception carries no word of a refusal's body.
+     */
+    private fun httpFailure(code:Int,headers:okhttp3.Headers,body:String,model:String?=null):CleanupHttpException {
+        val refused=model!=null && ModelRefusal.strict(code,body,model)
         val message=runCatching {JsonGuard.objectValue(body).optJSONObject("error")?.opt("message")}.getOrNull()
         val detail=message as? JSONObject
-        return CleanupHttpException(code,detail?.optString("outcome").orEmpty(),detail?.optString("reason") ?: (message as? String).orEmpty(),
-            ProviderFailures.retryAfterMs(headers,System.currentTimeMillis()),ProviderFailures.hasQuotaCode(body.take(4096)),detail?.optString("kind").orEmpty())
+        return CleanupHttpException(code,detail?.optString("outcome").orEmpty(),if(refused)"" else detail?.optString("reason") ?: (message as? String).orEmpty(),
+            ProviderFailures.retryAfterMs(headers,System.currentTimeMillis()),ProviderFailures.hasQuotaCode(body.take(4096)),detail?.optString("kind").orEmpty(),refused)
     }
     companion object {
         private val capabilities=mutableMapOf<String,Pair<Long,CleanupCapability>>()
@@ -670,6 +693,12 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         const val CUSTOM_MAX_OUTPUT=4096
         const val LONG_CUSTOM_NOTICE="Long note · your style ran on each part separately"
         internal const val CUSTOM_UNSUPPORTED="custom_unsupported"
+        /** Kinds of a failed connection step, kept in memory for one run. A refused model; a 422 or other answer that needs the connection set up; a service that did not answer. */
+        internal const val KIND_MODEL_REFUSED="model_refused"
+        internal const val KIND_SETUP="setup"
+        internal const val KIND_SERVICE="service"
+        /** 401, 402 and 403: a key or a balance, never a refused model, whatever the body says. */
+        private val KEY_OR_CREDIT_STATUSES=setOf(401,402,403)
         internal fun parseCapability(block:JSONObject?):CleanupCapability {
             val budget=CleanupBudget.parse(block)
             val styles=block?.optJSONArray("styles")?.let {a->(0 until a.length()).mapNotNull {i->a.optString(i).takeIf {s->s in PolishStyles.IDS}}.toSet()}.orEmpty()
