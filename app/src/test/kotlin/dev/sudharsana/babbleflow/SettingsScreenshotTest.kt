@@ -141,7 +141,7 @@ class SettingsScreenshotTest {
         capture("settings-2b-voice-keyboard", appearance)
         compose.onNodeWithText("Size and position").performScrollTo()
         compose.onNodeWithText("FLOATING MIC").assertIsDisplayed()
-        compose.onNodeWithText("85% size · 60% see-through · right side").assertIsDisplayed()
+        compose.onNodeWithText("85% size · 40% see-through · right side").assertIsDisplayed()
         capture("settings-2-floating-mic", appearance)
         compose.onNodeWithText("Words & names: 3 · saved on this phone").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Back to settings").performClick()

@@ -4,7 +4,7 @@ package dev.sudharsana.babbleflow
 object BubbleOpacity {
     const val PREFERENCE_KEY = "bubble_idle_opacity_percent"
     const val MIN_PERCENT = 20
-    const val DEFAULT_PERCENT = 40
+    const val DEFAULT_PERCENT = 60
     const val MAX_PERCENT = 100
     const val STEP_PERCENT = 10
 

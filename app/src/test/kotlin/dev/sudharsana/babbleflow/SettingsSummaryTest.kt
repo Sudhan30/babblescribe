@@ -84,7 +84,7 @@ class SettingsSummaryTest {
             summary.backup,
         )
         assertEquals("On · appears while a keyboard is open", summary.floatingMic)
-        assertEquals("85% size · 60% see-through · right side", summary.bubble)
+        assertEquals("85% size · 40% see-through · right side", summary.bubble)
     }
 
     @Test fun aCloudFirstSpeechStepNeverReadsAsAPairedServer() {
@@ -122,7 +122,7 @@ class SettingsSummaryTest {
         assertEquals("Paused everywhere", summary.floatingMic)
         assertEquals("On · uses your writing connection, or your GPU server", summary.commands)
         assertEquals("On this phone · Polishing on", summary.providers)
-        assertEquals("85% size · 60% see-through · left side", summary.bubble)
+        assertEquals("85% size · 40% see-through · left side", summary.bubble)
     }
 
     @Test fun modelLanguageSummaryForTheIndicAndTurboModels() {
