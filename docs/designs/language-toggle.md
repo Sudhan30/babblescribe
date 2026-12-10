@@ -36,7 +36,7 @@ The feature is off by default. With it off, the app behaves exactly as it does t
 | D2 | The toggle shows even for a pair one model covers (for example English and Spanish on Parakeet 0.6B) | 2026-11-19 | owner |
 | D3 | The two languages have an order: Language 1 starts the very first recording and downloads first | 2026-11-19 | owner |
 | D4 | Missing models download when the pair is set, on an explicit tap, never when a recording ends | 2026-11-19 | owner |
-| D5 | First-run setup offers one optional, skippable row "I dictate in two languages" | 2026-11-19 | owner |
+| D5 | First-run setup offers one optional, skippable row "I dictate in two languages". Amended 2026-12-09 by [simple-by-default.md](simple-by-default.md): the row leaves the first run chooser. It stays on the phone model stage and in Settings, Speech, Languages | 2026-11-19, amended 2026-12-09 | owner |
 | D6 | The floating mic follows the toggle's current language and shows a label. Amended 2026-11-23 (owner): the label can be tapped to flip the pair, exactly like the keyboard toggle | 2026-11-19, amended 2026-11-23 | owner |
 | D7 | A flow step's own fixed language wins over the toggle; a step's own chosen model is never replaced by `pick` (it is skipped when it does not list the recording's language) | 2026-11-15, kept 2026-11-19 | owner |
 | D8 | Every surface, with or without a toggle (including quick take), starts on the same language: the one chosen for the next recording, else the last used | 2026-11-19 | owner |
