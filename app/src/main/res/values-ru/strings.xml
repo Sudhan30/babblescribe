@@ -481,7 +481,7 @@
     <string name="quick_tile_label">Голосовая заметка</string>
     <string name="quick_tile_subtitle_idle">Нажмите, чтобы записать</string>
     <string name="quick_tile_subtitle_recording">Идёт запись</string>
-    <string name="quick_tile_subtitle_open">Нажмите, чтобы открыть</string>
+    <string name="quick_tile_subtitle_open">Откройте и продолжите</string>
     <string name="quick_widget_description">Запишите голосовую заметку и увидьте название последней заметки.</string>
     <string name="quick_widget_record">Запись</string>
     <string name="quick_widget_record_description">Записать голосовую заметку</string>

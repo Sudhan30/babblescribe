@@ -486,7 +486,7 @@
     <string name="quick_tile_label">Voice note</string>
     <string name="quick_tile_subtitle_idle">Tap to record</string>
     <string name="quick_tile_subtitle_recording">Recording</string>
-    <string name="quick_tile_subtitle_open">Tap to open</string>
+    <string name="quick_tile_subtitle_open">Open to continue</string>
     <string name="quick_widget_description">Record a voice note and see the title of your latest note.</string>
     <string name="quick_widget_record">Record</string>
     <string name="quick_widget_record_description">Record a voice note</string>
