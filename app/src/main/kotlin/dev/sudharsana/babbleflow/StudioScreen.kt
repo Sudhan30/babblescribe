@@ -420,7 +420,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             StudioPhase.IDLE -> {
                 // Without the microphone, "Allow microphone" above is the one primary action: the orb is dimmed, cannot be tapped and says why,
                 // and the line below points at the button instead of promising a start.
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
                 MicOrb(
                     if (microphone) MicOrbState.READY else MicOrbState.BLOCKED, stringResource(R.string.l10n_st_orb_start),
                     stringResource(if (microphone) R.string.l10n_st_orb_ready else R.string.studio_orb_needs_mic), Modifier.testTag("record-button"), size = 96.dp,
@@ -432,7 +432,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 TextAction(onMeeting, Modifier.testTag("studio-meeting")) { Text(stringResource(R.string.bar_mic_action_meeting)) }
             }
             StudioPhase.RECORDING -> {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
                 MicOrb(
                     MicOrbState.LISTENING, stringResource(R.string.l10n_st_orb_stop), if (state.paused) stringResource(R.string.l10n_st_orb_paused) else stringResource(R.string.l10n_st_orb_recording), Modifier.testTag("stop-button"), size = 96.dp,
                     level = readLevel, onClick = onStop,
@@ -450,7 +450,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                     state.chunks > 0 -> state.chunk.toFloat() / state.chunks
                     else -> 0f
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
                 MicOrb(
                     MicOrbState.PROCESSING, stringResource(R.string.lo_rec_transcribing), stringResource(R.string.bar_mic_state_working), Modifier.testTag("working-orb"), size = 96.dp,
                     progress = if (fraction > 0f) { { fraction.coerceIn(0f, 1f) } } else null, enabled = false,
