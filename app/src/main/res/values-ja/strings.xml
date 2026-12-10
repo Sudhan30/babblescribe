@@ -2686,4 +2686,15 @@
     <string name="l10n_dr_us_not_checked">まだ確認していません</string>
     <string name="l10n_dr_us_balance_na">このキーでは残高を取得できません</string>
     <string name="l10n_dr_us_balance_failed">残高を確認できませんでした</string>
+    <string name="phone_only_no_model">「このスマートフォンのみ」がオンですが、このスマートフォンには音声モデルがインストールされていません。音声入力するには、推奨モデルをダウンロードしてください。</string>
+    <string name="phone_only_commands_paused">「このスマートフォンのみ」がオンの間は、音声コマンドは一時停止中です</string>
+    <string name="phone_only_sync_paused">「このスマートフォンのみ」がオンの間は、同期は一時停止中です</string>
+    <string name="phone_only_refused">何も送信されませんでした。「このスマートフォンのみ」がオンです。</string>
+    <string name="dl_could_not_install">モデルをインストールできませんでした。もう一度お試しください。</string>
+    <string name="dl_cannot_resume">サーバーがダウンロードを再開できませんでした。もう一度お試しください。</string>
+    <string name="dl_already_running">このモデルはすでにダウンロード中です。</string>
+    <string name="themes_provenance_join">、</string>
+    <string name="themes_provenance_server">サーバー %1$d 件</string>
+    <string name="themes_provenance_phone">このスマートフォン %1$d 件</string>
+    <string name="themes_provenance_host">%2$s %1$d 件</string>
 </resources>

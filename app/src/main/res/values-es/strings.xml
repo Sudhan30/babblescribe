@@ -2686,4 +2686,15 @@
     <string name="l10n_dr_us_not_checked">Aún sin comprobar</string>
     <string name="l10n_dr_us_balance_na">Saldo no disponible con esta clave</string>
     <string name="l10n_dr_us_balance_failed">No se pudo comprobar el saldo</string>
+    <string name="phone_only_no_model">Solo en este teléfono está activado, pero aquí no hay ningún modelo de voz instalado. Descarga el modelo recomendado para dictar.</string>
+    <string name="phone_only_commands_paused">Los comandos de voz están en pausa mientras Solo en este teléfono está activado</string>
+    <string name="phone_only_sync_paused">La sincronización está en pausa mientras Solo en este teléfono está activado</string>
+    <string name="phone_only_refused">No se envió nada. Solo en este teléfono está activado.</string>
+    <string name="dl_could_not_install">No se pudo instalar el modelo. Inténtalo de nuevo.</string>
+    <string name="dl_cannot_resume">El servidor no pudo reanudar la descarga. Inténtalo de nuevo.</string>
+    <string name="dl_already_running">Este modelo ya se está descargando.</string>
+    <string name="themes_provenance_join">", "</string>
+    <string name="themes_provenance_server">%1$d en tu servidor</string>
+    <string name="themes_provenance_phone">%1$d en este teléfono</string>
+    <string name="themes_provenance_host">%1$d con %2$s</string>
 </resources>
