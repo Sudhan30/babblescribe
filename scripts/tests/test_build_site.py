@@ -273,12 +273,23 @@ class BuildSiteTest(unittest.TestCase):
     def test_faq_is_expanded_and_covers_current_features(self):
         faq = next(n for n in self.ld_graph() if n["@type"] == "FAQPage")["mainEntity"]
         self.assertGreaterEqual(len(faq), 18)
-        self.assertLessEqual(len(faq), 22)
+        self.assertLessEqual(len(faq), 23)
         names = " ".join(q["name"] for q in faq).lower()
         for topic in ("two languages", "meetings", "everything on the phone", "undo", "quick settings", "polishing", "delete", "own server"):
             self.assertIn(topic, names)
         for q in faq:
             self.assertGreater(len(q["acceptedAnswer"]["text"]), 40)
+
+    def test_updates_question_is_on_the_page_in_the_data_and_in_llms_txt(self):
+        releases = "https://github.com/Sudhan30/babblescribe/releases"
+        faq = next(n for n in self.ld_graph() if n["@type"] == "FAQPage")["mainEntity"]
+        entry = next((q for q in faq if q["name"] == "How do I get updates?"), None)
+        self.assertIsNotNone(entry)
+        self.assertIn("does not check for updates by itself", entry["acceptedAnswer"]["text"])
+        self.assertIn(f'href="{releases}"', self.files["/"][1].decode())
+        llms = self.files["/llms.txt"][1].decode()
+        self.assertIn("does not check for updates by itself", llms)
+        self.assertIn(releases, llms)
 
     def test_feature_cards_cover_0_31(self):
         text = visible(self.files["/"][1].decode())
