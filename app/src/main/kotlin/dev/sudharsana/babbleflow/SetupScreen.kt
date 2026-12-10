@@ -46,7 +46,7 @@ internal data class SetupProgress(
     val modelName: String,
     /** The voice keyboard is switched on in Android settings. */
     val voiceKeyboard: Boolean = false,
-    /** Speech runs on this phone. False when the flow is Cloud or Server, which is set up on the Speech screen, not on Models. */
+    /** The step speech runs on, or would run on, is this phone. False for Cloud or Server, which is set up on the Speech screen, not on Models. */
     val localSpeech: Boolean = true,
 ) {
     /** The required steps only: the optional "Dictate in other apps" step is neither counted as done nor in the total. */
@@ -59,15 +59,12 @@ internal fun setupProgress(c: Context, prefs: SharedPreferences, microphone: Boo
     val needsNotifications = Build.VERSION.SDK_INT >= 33
     val notifications = !needsNotifications ||
         ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    val local = prefs.getBoolean("use_local", true)
-    val selected = MODEL_CATALOG.firstOrNull { it.archive == prefs.getString("model_name", "") }
-    val remote = SpeechFlows.primaryProfile(c)
-    val ready = if (local) {
-        selected?.let { ModelDownloader.isInstalled(c, it) } == true
-    } else {
-        remote?.let { runCatching { it.validate(SecureKeyStorage.profileApiKey(c, it.id)) }.isSuccess } == true
-    }
-    val name = (if (local) selected?.name else remote?.name).orEmpty().substringBefore(" (")
+    // Speech is done when the function names a step the next dictation can start on, for the language used last when the pair is on.
+    val speech = SpeechFlows.choice(c, LanguagePair.current(c)?.last)
+    val named = speech.runs ?: speech.first
+    val ready = speech.runs != null
+    val name = speech.runsName.ifBlank { speech.firstName }.substringBefore(" (")
+    val local = named?.isPhone == true
     return SetupProgress(microphone, notifications, needsNotifications, FloatingMicSetup.enabled(c), ready, name, ImeSetup.status(c) != ImeStatus.OFF, localSpeech = local)
 }
 

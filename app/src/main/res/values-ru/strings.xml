@@ -100,7 +100,6 @@
     <string name="settings_polishing_state_paused">Улучшение текста приостановлено</string>
     <string name="settings_speech_on_phone">%1$s · на этом телефоне</string>
     <string name="settings_speech_on_phone_only">%1$s · только на этом телефоне</string>
-    <string name="settings_speech_connection">%1$s · подключение для речи</string>
     <string name="polish_flow_phone_only_note">Сейчас действует исключение: включено «Только на этом телефоне», поэтому текст улучшает только шаг «Этот телефон». Остальные шаги пропускаются, включая ваш собственный сервер.</string>
     <string name="polishing_switch_summary">Выключите, чтобы слова остались такими, как вы их сказали</string>
     <string name="settings_writing_not_set">Не настроено</string>
@@ -221,7 +220,6 @@
     <string name="settings_speech_speakers_prefix">Говорящие · %1$s</string>
     <string name="settings_speech_speakers_needs_ok">Говорящие · нужно ваше подтверждение</string>
     <string name="settings_speech_speakers_not_set">Говорящие · ещё не настроено</string>
-    <string name="settings_speech_choice_none">Ещё не выбрано</string>
     <string name="settings_speech_choice_needs_ok">Нужно ваше подтверждение</string>
     <string name="settings_speech_choice_phone">На моём телефоне</string>
     <string name="settings_speech_choice_cloud">Мой облачный ключ</string>
@@ -2491,12 +2489,10 @@
     <string name="lo_pit_note_changed">Заметка изменилась во время выполнения. Повторите попытку.</string>
     <string name="lo_pit_stopped">Остановлено. Ваша заметка осталась как была.</string>
     <string name="lo_pit_failed">Не удалось завершить это действие</string>
-    <string name="home_step_pair_server">Подключить сервер GPU</string>
     <string name="home_step_download_model">Скачать рекомендуемую модель</string>
     <string name="home_head_ready">Готово слушать.</string>
     <string name="home_head_mic">Чтобы начать, разрешите микрофон.</string>
     <string name="home_head_connection">Чтобы начать, выберите подключение для речи.</string>
-    <string name="home_head_pair">Чтобы начать, подключите сервер.</string>
     <string name="home_head_model">Чтобы начать, выберите речевую модель.</string>
     <string name="home_head_download">Скачайте речевую модель, чтобы диктовать на этом телефоне.</string>
     <string name="home_chip_no_model">Нет речевой модели</string>

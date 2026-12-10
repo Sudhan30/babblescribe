@@ -100,7 +100,6 @@
     <string name="settings_polishing_state_paused">润色已暂停</string>
     <string name="settings_speech_on_phone">%1$s · 在这部手机上</string>
     <string name="settings_speech_on_phone_only">%1$s · 仅在这部手机上</string>
-    <string name="settings_speech_connection">%1$s · 语音连接</string>
     <string name="polish_flow_phone_only_note">当前已被覆盖：“仅在此手机上”已开启，因此只有“这部手机”步骤会润色。其他步骤会被跳过，包括你自己的服务器。</string>
     <string name="polishing_switch_summary">关闭后，保留你说的原话</string>
     <string name="settings_writing_not_set">未设置</string>
@@ -221,7 +220,6 @@
     <string name="settings_speech_speakers_prefix">说话人 · %1$s</string>
     <string name="settings_speech_speakers_needs_ok">说话人 · 需要你的确认</string>
     <string name="settings_speech_speakers_not_set">说话人 · 尚未设置</string>
-    <string name="settings_speech_choice_none">尚未选择</string>
     <string name="settings_speech_choice_needs_ok">需要你的确认</string>
     <string name="settings_speech_choice_phone">在我的手机上</string>
     <string name="settings_speech_choice_cloud">我的云端密钥</string>
@@ -2491,12 +2489,10 @@
     <string name="lo_pit_note_changed">运行期间笔记发生了变化。请重试。</string>
     <string name="lo_pit_stopped">已停止。你的笔记保持原样。</string>
     <string name="lo_pit_failed">无法完成此操作</string>
-    <string name="home_step_pair_server">配对 GPU 服务器</string>
     <string name="home_step_download_model">下载推荐的模型</string>
     <string name="home_head_ready">已准备好聆听。</string>
     <string name="home_head_mic">请先允许使用麦克风。</string>
     <string name="home_head_connection">请先选择语音连接。</string>
-    <string name="home_head_pair">请先配对一台服务器。</string>
     <string name="home_head_model">请先选择语音模型。</string>
     <string name="home_head_download">请下载语音模型，以便在这部手机上听写。</string>
     <string name="home_chip_no_model">没有语音模型</string>

@@ -23,6 +23,7 @@ import java.io.File
 @Config(sdk=[35],qualifiers="w412dp-h892dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AppUiTest {
+    @get:org.junit.Rule val arm = ArmDeviceRule()
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
     @Before fun reset() {
         compose.activity.appPrefs().edit().clear().putString(FirstRun.KEY, "phone").commit()

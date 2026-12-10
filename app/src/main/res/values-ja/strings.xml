@@ -100,7 +100,6 @@
     <string name="settings_polishing_state_paused">整形は停止中</string>
     <string name="settings_speech_on_phone">%1$s · このスマートフォン上</string>
     <string name="settings_speech_on_phone_only">%1$s · このスマートフォン上のみ</string>
-    <string name="settings_speech_connection">%1$s · 音声の接続</string>
     <string name="polish_flow_phone_only_note">現在は上書きされています。「このスマートフォンのみ」がオンのため、整形するのは「このスマートフォン」のステップだけです。ご自身のサーバーを含め、ほかのステップはスキップされます。</string>
     <string name="polishing_switch_summary">オフにすると、話した言葉のまま残ります</string>
     <string name="settings_writing_not_set">未設定</string>
@@ -221,7 +220,6 @@
     <string name="settings_speech_speakers_prefix">話者 · %1$s</string>
     <string name="settings_speech_speakers_needs_ok">話者 · 確認が必要です</string>
     <string name="settings_speech_speakers_not_set">話者 · まだ設定されていません</string>
-    <string name="settings_speech_choice_none">まだ選ばれていません</string>
     <string name="settings_speech_choice_needs_ok">確認が必要です</string>
     <string name="settings_speech_choice_phone">自分の端末で</string>
     <string name="settings_speech_choice_cloud">自分のクラウドキー</string>
@@ -2491,12 +2489,10 @@
     <string name="lo_pit_note_changed">実行中にノートが変更されました。もう一度お試しください。</string>
     <string name="lo_pit_stopped">停止しました。ノートは元のままです。</string>
     <string name="lo_pit_failed">この操作を完了できませんでした</string>
-    <string name="home_step_pair_server">GPUサーバーをペアリング</string>
     <string name="home_step_download_model">おすすめのモデルをダウンロード</string>
     <string name="home_head_ready">聞き取りの準備ができました。</string>
     <string name="home_head_mic">始めるにはマイクを許可してください。</string>
     <string name="home_head_connection">始めるには音声認識の接続を選んでください。</string>
-    <string name="home_head_pair">始めるにはサーバーをペアリングしてください。</string>
     <string name="home_head_model">始めるには音声モデルを選んでください。</string>
     <string name="home_head_download">このスマートフォンで音声入力するには、音声モデルをダウンロードしてください。</string>
     <string name="home_chip_no_model">音声モデルなし</string>

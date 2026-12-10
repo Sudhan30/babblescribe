@@ -197,19 +197,16 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
         }
     }
 
-    // The header names the route the badge below reads: the flow's first runnable step. The old use_local mirror only answers when none can run.
+    // The header names the step the next take starts on: one function says it, the same name as the Home chip.
     val route = remember(state.phase, state.sessionId) {
         val pair = LanguagePair.current(c)
-        runCatching { if (pair != null) SpeechFlows.firstRunnable(c, pair.last) else SpeechFlows.firstRunnable(c) }.getOrNull()?.let { step ->
-            speechStepName(c, step, pair)?.let { it to step.isPhone }
+        runCatching { SpeechFlows.choice(c, pair?.last) }.getOrNull()?.let { choice ->
+            val named = choice.runs ?: choice.first
+            (choice.runsName.ifBlank { choice.firstName }) to (named?.isPhone == true)
         }
     }
-    val local = route?.second ?: prefs.getBoolean("use_local", true)
-    val model = route?.first ?: if (local) {
-        MODEL_CATALOG.firstOrNull { it.archive == prefs.getString("model_name", "") }?.name ?: stringResource(R.string.l10n_st_choose_offline_model)
-    } else {
-        SpeechFlows.primaryProfile(c)?.name ?: stringResource(R.string.l10n_st_choose_speech_connection)
-    }
+    val local = route?.second == true
+    val model = route?.first?.ifBlank { null } ?: if (local) stringResource(R.string.l10n_st_choose_offline_model) else stringResource(R.string.l10n_st_choose_speech_connection)
 
     val landscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
     NotesPage(lifts = true) {
@@ -233,7 +230,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             // With the pair on, the badge follows the language the toggle shows, so it is read again on a flip.
             val shown = LanguageToggleRules.shown(state)
             // Null until the first read lands, so the badge row can hold its place from the first frame; the read itself stays off the main thread.
-            val read by produceState<PreviewRead?>(null, state.sessionId, shown) { value = PreviewRead(withContext(Dispatchers.IO) { SpeechPreview.recorderRead(c, shown) }) }
+            val read by produceState<PreviewRead?>(null, state.sessionId, shown, state.privateSession) { value = PreviewRead(withContext(Dispatchers.IO) { SpeechPreview.recorderRead(c, shown, state.privateSession) }) }
             val toggle = LanguageToggleRules.toggle(state, keyguardLocked = false)
             val missing by produceState(emptySet<String>(), state.pair, state.sessionId, state.phase) {
                 value = state.pair?.let { withContext(Dispatchers.IO) { LanguageToggleRules.missing(c, it) } } ?: emptySet()

@@ -28,6 +28,7 @@ import javax.crypto.KeyGenerator
 @Config(sdk=[35],qualifiers="w412dp-h892dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StudioUiTest {
+    @get:org.junit.Rule val arm = ArmDeviceRule()
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
     @get:Rule val freshPageRead=FreshNotePageReadMemory()
     private lateinit var history:TranscriptRepository

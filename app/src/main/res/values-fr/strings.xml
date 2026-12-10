@@ -103,7 +103,6 @@
     <string name="settings_polishing_state_paused">Retouche en pause</string>
     <string name="settings_speech_on_phone">%1$s · sur ce téléphone</string>
     <string name="settings_speech_on_phone_only">%1$s · uniquement sur ce téléphone</string>
-    <string name="settings_speech_connection">%1$s · connexion vocale</string>
     <string name="polish_flow_phone_only_note">Remplacé pour le moment : Uniquement sur ce téléphone est activé, donc seule une étape Ce téléphone retouche. Les autres étapes sont ignorées, votre propre serveur compris.</string>
     <string name="polishing_switch_summary">Désactivez pour garder vos mots tels que vous les avez dits</string>
     <string name="settings_writing_not_set">Non configuré</string>
@@ -224,7 +223,6 @@
     <string name="settings_speech_speakers_prefix">Interlocuteurs · %1$s</string>
     <string name="settings_speech_speakers_needs_ok">Interlocuteurs · Nécessite votre accord</string>
     <string name="settings_speech_speakers_not_set">Interlocuteurs · Pas encore configuré</string>
-    <string name="settings_speech_choice_none">Pas encore choisi</string>
     <string name="settings_speech_choice_needs_ok">Nécessite votre accord</string>
     <string name="settings_speech_choice_phone">Sur mon téléphone</string>
     <string name="settings_speech_choice_cloud">Ma clé cloud</string>
@@ -2494,12 +2492,10 @@
     <string name="lo_pit_note_changed">La note a changé pendant l’exécution. Réessayez.</string>
     <string name="lo_pit_stopped">Arrêté. Votre note est restée telle quelle.</string>
     <string name="lo_pit_failed">Impossible de terminer cette action</string>
-    <string name="home_step_pair_server">Associer un serveur GPU</string>
     <string name="home_step_download_model">Télécharger le modèle recommandé</string>
     <string name="home_head_ready">Prêt à écouter.</string>
     <string name="home_head_mic">Autorisez le microphone pour commencer.</string>
     <string name="home_head_connection">Choisissez une connexion vocale pour commencer.</string>
-    <string name="home_head_pair">Associez un serveur pour commencer.</string>
     <string name="home_head_model">Choisissez un modèle vocal pour commencer.</string>
     <string name="home_head_download">Téléchargez un modèle vocal pour dicter sur ce téléphone.</string>
     <string name="home_chip_no_model">Aucun modèle vocal</string>

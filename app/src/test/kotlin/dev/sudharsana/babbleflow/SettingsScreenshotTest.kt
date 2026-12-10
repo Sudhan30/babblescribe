@@ -45,6 +45,7 @@ import javax.crypto.KeyGenerator
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SettingsScreenshotTest {
+    @get:org.junit.Rule val arm = ArmDeviceRule()
     @get:org.junit.Rule val nightModeReset = NightModeReset()
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private lateinit var history: TranscriptRepository

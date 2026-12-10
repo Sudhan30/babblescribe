@@ -7,6 +7,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,6 +20,7 @@ import java.io.File
 class SpeechFlowWipeTest {
     private val c: Context = ApplicationProvider.getApplicationContext()
     private val prefs get() = c.appPrefs()
+    @get:Rule val arm = ArmDeviceRule()
     private val base = MODEL_CATALOG.first { it.archive == "sherpa-onnx-whisper-base" }
 
     @Before fun reset() {
@@ -95,9 +97,10 @@ class SpeechFlowWipeTest {
         c.saveConnection(speech("server"))
         prefs.edit().putString(FirstRun.KEY, FirstRunChoice.CLOUD.key).commit()
         saveFlow(step("server"), FlowStep(PHONE_TARGET, addedAt = 0))
-        assertEquals("Connection server and 1 more", FirstRun.summary(c, prefs))
+        // Table row 4 or 11 shapes: a service first, then the phone, is the cloud card; the phone alone is the phone card.
+        assertEquals("My cloud key · Connection server", speechChoiceLine(c, SpeechFlows.choice(c)))
         saveFlow(FlowStep(PHONE_TARGET, addedAt = 0))
-        assertEquals("On my phone", FirstRun.summary(c, prefs))
+        assertEquals("On my phone", speechChoiceTitle(c, SpeechFlows.choice(c)))
     }
 
     // Bug B
