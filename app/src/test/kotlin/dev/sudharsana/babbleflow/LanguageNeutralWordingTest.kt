@@ -383,7 +383,7 @@ class LanguageNeutralWordingTest {
         "Connections.kt" to 39,
         "MeetingScreen.kt" to 2,
         "SnippetBackup.kt" to 0,
-        "AutomaticCleanup.kt" to 59,
+        "AutomaticCleanup.kt" to 34,
         "RecordingRows.kt" to 4,
         "VoicePlayback.kt" to 3,
         "NotePage.kt" to 0,
