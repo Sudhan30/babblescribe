@@ -431,6 +431,15 @@ class RecordingServiceTest {
         return shadowOf(posted.contentIntent).savedIntent.getStringExtra("screen")
     }
 
+    @Test @Config(qualifiers="ja") fun `a result notification shows a polishing notice in the phone's language`() {
+        val manager=app.getSystemService(android.app.NotificationManager::class.java)
+        postResultNotification(app,StudioState(phase=StudioPhase.READY,entryId="n2",text=StudioText("a",warning=PolishNotices.BUSY)))
+        val body=noticeText(shadowOf(manager).allNotifications.single(),android.app.Notification.EXTRA_TEXT)
+        manager.cancelAll()
+        assertEquals(userText(app,PolishNotices.BUSY),body)
+        assertFalse(body,body.orEmpty().contains("Server busy"))
+    }
+
     @Test fun `a meeting result notification opens the Meeting screen and a take opens the Recorder`() {
         assertEquals(Routes.MEETING,resultScreen(StudioState(phase=StudioPhase.READY,source="meeting")))
         assertEquals("studio",resultScreen(StudioState(phase=StudioPhase.READY,source="studio")))

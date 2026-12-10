@@ -145,6 +145,7 @@ def llms_txt() -> str:
 - Platform: Android 11 or newer, ARM64 phone. For people aged 18 and over.
 - Price: free, with no ads. A cloud service you add yourself may charge under its own terms.
 - Availability: free and open source (Apache 2.0). Download the APK from GitHub Releases: https://github.com/Sudhan30/babblescribe/releases/latest. Not on Google Play yet.
+- Updates: BabbleScribe does not check for updates by itself. New versions appear only on GitHub Releases (https://github.com/Sudhan30/babblescribe/releases), and you can watch the repository for releases to hear about one. A new version installs over the old one and keeps your notes and settings.
 - Dictation: record inside the app, use the optional voice keyboard (switch to it like any other keyboard, from the keyboard switcher), or the optional floating mic that appears over other apps. A Quick Settings tile and a home screen widget can start a voice note. Both are optional.
 - Speech recognition: a model downloaded to the phone (works offline; one model covers about 100 languages), your own server, or a cloud speech service with your own key. You can put providers in the order you want. The app never uses a provider you did not add.
 - Two languages: pick two dictation languages and flip between them from the recorder or the voice keyboard. Each language uses its own speech model.

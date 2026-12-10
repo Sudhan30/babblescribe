@@ -72,7 +72,7 @@ data class StudioRoute(
             val cleanup=when(val polish=override.polish) {
                 PolishChoice.Off->null
                 PolishChoice.AsNow->runCatching {CleanupRouting.capture(c,cloudAllowed=flow.cloudAllowed)}.also {r->
-                    cleanupWarning=r.exceptionOrNull()?.let {"Polishing setup needed · original words kept"}
+                    cleanupWarning=r.exceptionOrNull()?.let {PolishNotices.SETUP_NEEDED}
                         ?: if(r.getOrNull()==null && CleanupRouting.refusedForPrivacy(c,false,flow.cloudAllowed))CleanupRouting.privacyNotice() else null
                 }.getOrNull()
                 is PolishChoice.Step->if(PhoneOnly.isOn(c) && polish.target!=PHONE_TARGET){cleanupWarning=CleanupRouting.privacyNotice();null} else CleanupRouting.captureChoice(c,polish.target,polish.model,override.consentAt,flow.cloudAllowed)
@@ -105,7 +105,7 @@ data class StudioRoute(
             val refused=cleanup.isSuccess && cleanup.getOrNull()==null && CleanupRouting.refusedForPrivacy(c,false,flow.cloudAllowed)
             return StudioRoute(first.local,first.model,first.name,first.server,first.key,
                 if(language!=null)setOf(language) else TranscriptionLanguages.saved(prefs),Dictionary.load(prefs),
-                cleanupWarning=cleanup.exceptionOrNull()?.let {"Polishing setup needed · original words kept"} ?: if(refused)CleanupRouting.privacyNotice() else null,automaticCleanup=cleanup.getOrNull(),
+                cleanupWarning=cleanup.exceptionOrNull()?.let {PolishNotices.SETUP_NEEDED} ?: if(refused)CleanupRouting.privacyNotice() else null,automaticCleanup=cleanup.getOrNull(),
                 steps=steps,run=flowRun,cloudAllowed=flow.cloudAllowed,onEmpty=flow.onEmpty,fingerprint=FlowFingerprint.of(flow,steps,FlowFingerprint.salt(prefs)),pairLanguage=language)
         }
     }
