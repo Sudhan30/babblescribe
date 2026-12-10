@@ -115,8 +115,15 @@ class SharedNotePageTest {
 
     // ---- Language tabs ----
 
+    /** The Tools sheet waits out the double tap timeout before it takes a touch. */
+    private fun pickFromTools(code: String) {
+        compose.waitUntilIdling { enabled("dock-tools") }; compose.onNodeWithTag("dock-tools").performClick()
+        compose.waitUntilIdling { exists("note-tools-sheet") }; compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag("tools-polish-language").performClick()
+        compose.waitUntilIdling { exists("polish-sheet") }; compose.onNodeWithTag("polish-lang-$code").performClick()
+    }
     @Test fun `a language tab on a shared_local note asks before the polish call and sends only after Send`() {
-        cloud(); show(note(TranscriptSource.SHARED_LOCAL))
+        PolishedIn.saveTabs(app.appPrefs(), listOf("en")); cloud(); show(note(TranscriptSource.SHARED_LOCAL))
         tap("tab-lang-en")
         compose.waitUntilIdling { exists("polish-offer") && !exists("polish-offer-checking") }
         tap("polish-offer-run")
@@ -125,8 +132,23 @@ class SharedNotePageTest {
         tap("shared-send-yes")
         compose.waitUntilIdling { polishedCalls.get() == 1 }
     }
+    @Test fun `a language picked from the Tools sheet on a shared_local note takes the same path and asks before it sends`() {
+        cloud(); show(note(TranscriptSource.SHARED_LOCAL))
+        assertFalse("no language was ever picked: no row", exists("polish-tabs"))
+        pickFromTools("en")
+        compose.waitUntilIdling { exists("polish-offer") && !exists("polish-offer-checking") }
+        assertEquals("picking sends nothing and asks nothing", 0, polishedCalls.get()); assertFalse(exists("shared-send-line"))
+        tap("polish-offer-run")
+        compose.waitUntilIdling { exists("shared-send-line") }
+        assertEquals(0, polishedCalls.get())
+        tap("shared-send-cancel"); compose.waitForIdle()
+        assertEquals("Cancel sends nothing", 0, polishedCalls.get())
+        tap("polish-offer-run"); compose.waitUntilIdling { exists("shared-send-line") }
+        tap("shared-send-yes")
+        compose.waitUntilIdling { polishedCalls.get() == 1 }
+    }
     @Test fun `a language tab on an ordinary note polishes without the question`() {
-        cloud(); show(note("studio"))
+        PolishedIn.saveTabs(app.appPrefs(), listOf("en")); cloud(); show(note("studio"))
         tap("tab-lang-en")
         compose.waitUntilIdling { exists("polish-offer") && !exists("polish-offer-checking") }
         tap("polish-offer-run")

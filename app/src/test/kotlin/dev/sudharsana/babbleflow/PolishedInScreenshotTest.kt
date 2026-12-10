@@ -39,7 +39,7 @@ class PolishedInScreenshotTest {
     private lateinit var note: TranscriptEntry
 
     @Before fun setup() {
-        app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).putString("polished_in_tabs", "en").commit()
         val p = ProviderProfile("or", "OpenRouter", "text", "chat", "https://openrouter.ai/api/v1", "m", allowNoKey = true)
         app.saveConnection(p, ""); app.activateText(p, true)
         app.saveConnection(ProviderProfile("sp", "Speech", "speech", "transcription", "https://nas.local/v1", "w", allowNoKey = true), "")
@@ -81,16 +81,35 @@ class PolishedInScreenshotTest {
     @Test fun `tabs dark and large`() { open(true, 1.3f); shot("original-dark-13") }
     @Test fun `tabs light and large`() { open(false, 1.3f); shot("original-light-13") }
     @Test fun `tabs dark`() { open(true, 1.0f); shot("original-dark-10") }
+    /** The language list is opened from the Tools sheet's row. */
+    private fun openLanguageList() {
+        compose.waitUntilIdling { compose.onAllNodesWithTag("dock-tools").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("dock-tools").performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("note-tools-sheet").fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag("tools-polish-language").performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-search").fetchSemanticsNodes().isNotEmpty() }
+    }
+    @Test fun `a note nobody polished has no tab row`() {
+        app.appPrefs().edit().remove("polished_in_tabs").commit()
+        open(false, 1.0f); compose.onAllNodesWithTag("polish-tabs").assertCountEquals(0); shot("fresh-light-10")
+    }
+    @Test fun `the Tools sheet with the language row`() {
+        app.appPrefs().edit().remove("polished_in_tabs").commit()
+        open(false, 1.0f)
+        compose.onNodeWithTag("dock-tools").performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("note-tools-sheet").fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag("tools-polish-language").assertExists(); shot("tools-light-10")
+    }
     @Test fun `the language list`() {
         open(false, 1.0f)
-        compose.onNodeWithTag("tab-add").performScrollTo().performClick()
-        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-search").fetchSemanticsNodes().isNotEmpty() }
+        openLanguageList()
         shot("sheet-light-10")
     }
     @Test fun `the language list dark`() {
         open(true, 1.0f)
-        compose.onNodeWithTag("tab-add").performScrollTo().performClick()
-        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-search").fetchSemanticsNodes().isNotEmpty() }
+        openLanguageList()
         shot("sheet-dark-10")
     }
     @Test fun `working in place with Cancel`() {

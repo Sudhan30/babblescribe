@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
@@ -83,6 +84,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -201,6 +203,9 @@ import java.util.UUID
     var moreOpen by remember { mutableStateOf(false) }
     // The Tools sheet: opening or closing it never starts work. The tools' jobs live in [tools], not in the sheet.
     var toolsOpen by rememberSaveable(entry.id) { mutableStateOf(false) }
+    // The language list opened from the Tools sheet's polish row. A pick goes to the tab row once (PolishedInTabs), which saves the tab and opens its panel: nothing is sent.
+    var languageOpen by remember(entry.id) { mutableStateOf(false) }
+    var pickedLanguage by remember(entry.id) { mutableStateOf<String?>(null) }
     // Only whether the sheet is open is saved (never the recording or anything from the sheet), so it comes back when Android closes the app behind a browser panel.
     var rerunning by rememberSaveable(entry.id) { mutableStateOf(false) }
     var switching by remember { mutableStateOf<NoteVersion?>(null) }
@@ -494,6 +499,7 @@ import java.util.UUID
                                         c, history, entry.id, text, busy, { ownBusy = it }, { shownSaved(it) }, { message = it },
                                         privateSession = controller?.state?.value?.let { it.gatesPrivate } ?: false,
                                         source = entry.source,
+                                        picked = pickedLanguage, onPickHandled = { pickedLanguage = null },
                                     )
                                     val textLabel = stringResource(R.string.note_cd_text)
                                     DocumentField(
@@ -611,6 +617,15 @@ import java.util.UUID
                         )
                     },
                 )
+                // Polish in a chosen language: the row only opens the language list. Picking one saves its tab; the panel under the tabs holds the one button that sends.
+                ListRow(
+                    stringResource(R.string.polish_add_language),
+                    Modifier.testTag("tools-polish-language").semantics { if (busy) disabled() },
+                    leadingIcon = Icons.Rounded.Language,
+                    onClick = { if (!busy) { toolsOpen = false; languageOpen = true } },
+                    trailing = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    divider = false,
+                )
                 // The rewrite also reads the Private session switch itself at call time.
                 TextTools(
                     c, text, { external(it) }, privateSession = false, originalText = entry.original, savedText = savedText,
@@ -632,6 +647,7 @@ import java.util.UUID
                 )
             }
         }
+        if (languageOpen) LanguageSheet({ languageOpen = false }, { code -> languageOpen = false; pickedLanguage = code })
         // The recording is read again after a restore, so the sheet opens once it is back.
         recording?.takeIf { rerunning }?.let { record ->
             TranscribeAgainSheetFor(c, record, entry.source, { rerunning = false }) { override ->

@@ -55,13 +55,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * The tab row directly above the note text: Original, the languages the user keeps ("English ✦"), and a plus that opens the language list.
+ * The tab row directly above the note text: Original and the languages the user keeps ("English ✦").
  * A language tab shows a polished version of the note written in that language. Tapping a tab that has no saved version only opens a panel
  * that says where the note would go and which connection and model would write it; the panel's button is what runs it, with the user's
  * writing connection ([RewriteRun], so every rewrite gate holds: Private session and Phone and my server only refuse cloud, usage is logged,
  * no text is logged). The result is kept as a `rewrite` version filed under [PolishedIn.styleId], so later taps just switch to it. Switching versions is
  * [TranscriptRepository.useVersion], with the same "Switch version?" question as the Versions list when the editor has unsaved changes.
  * The row never changes a version other than by those calls, and Original is always the version the language version was made from.
+ *
+ * The row is drawn only for a person who uses it: while a language tab is kept or the note shows a language version. A note of someone who never
+ * picked a language has no row at all (this composable then draws nothing, so nothing under the title takes room). The way in is the Tools sheet's
+ * "Polish and write in a language you choose" row: it opens [LanguageSheet] on the note page and hands the pick here as [picked]. A pick only saves
+ * the tab and opens the "no version yet" panel; the panel's button is the one thing that sends, as before.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun PolishedInTabs(
@@ -69,6 +74,8 @@ import kotlinx.coroutines.launch
     busy: Boolean, onBusy: (Boolean) -> Unit, onShown: (String) -> Unit, onMessage: (String) -> Unit, privateSession: Boolean = false,
     /** The note's source. On a `shared_local` note a send to a cloud connection asks first (design share-audio-in, Q5). */
     source: String = "studio",
+    /** The language chosen in the Tools sheet's language list, handed over once; [onPickHandled] clears it. */
+    picked: String? = null, onPickHandled: () -> Unit = {},
 ) {
     val confirm = rememberSendConfirm(noteId)
     val scope = rememberCoroutineScope()
@@ -78,7 +85,6 @@ import kotlinx.coroutines.launch
     var status by remember { mutableStateOf("") }
     // True while the status is the "Stopped" line that follows a cancelled run (a flag, so the check never depends on the language's wording).
     var stopped by remember { mutableStateOf(false) }
-    var sheet by remember { mutableStateOf(false) }
     // The language whose "no version yet" panel is open: opening it sends nothing.
     var offered by remember(noteId) { mutableStateOf<String?>(null) }
     var changing by remember { mutableStateOf(false) }
@@ -116,8 +122,17 @@ import kotlinx.coroutines.launch
         else versions.filter { codeOf(it) == code && originOf(it)?.id == original.id }.maxByOrNull { it.createdAt }
     val shownTabs = if (activeCode != null && activeCode !in tabs) tabs + activeCode else tabs
     val locked = busy || running != null
+    // Drawn only while a language tab is kept or the note shows a language version.
+    val rowShown = shownTabs.isNotEmpty()
     // The panel shows only while the language still has no saved version.
     val viewing = offered?.takeIf { it != activeCode && cached(it) == null }
+    // A language chosen in the Tools sheet: the tab is saved and, with no version yet, the panel opens. Nothing is sent here; the panel's button sends.
+    LaunchedEffect(picked) {
+        val code = picked ?: return@LaunchedEffect
+        tabs = PolishedIn.picked(tabs, code).also { PolishedIn.saveTabs(c.appPrefs(), it) }
+        if (code != activeCode && cached(code) == null) offered = code
+        onPickHandled()
+    }
     // Where the note would go, read before any tap (off the main thread), for every tab, and again at send time.
     val plans by produceState<Map<String, RewritePlan>?>(null, revision, privateSession, shownTabs, routeVersion) {
         value = null
@@ -206,7 +221,7 @@ import kotlinx.coroutines.launch
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+    if (rowShown) Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
         FlowRow(
             Modifier.fillMaxWidth().testTag("polish-tabs").selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s4),
@@ -218,11 +233,13 @@ import kotlinx.coroutines.launch
                     language.native + " ✦", if (viewing != null) viewing == code else activeCode == code, !locked, "tab-lang-$code",
                     description = stringResource(R.string.polish_tab_description, language.native), onClick = { select(code) },
                     onLongClick = {
-                        if (!locked && code != activeCode) tabs = tabs.filter { it != code }.also { PolishedIn.saveTabs(c.appPrefs(), it) }
+                        if (!locked && code != activeCode) {
+                            if (offered == code) offered = null
+                            tabs = tabs.filter { it != code }.also { PolishedIn.saveTabs(c.appPrefs(), it) }
+                        }
                     },
                 )
             }
-            PolishTab("＋", false, !locked, "tab-add", description = stringResource(R.string.polish_add_language), onClick = { sheet = true })
         }
         if (running != null) {
             LinearProgressIndicator(Modifier.fillMaxWidth().testTag("polish-progress"))
@@ -266,15 +283,6 @@ import kotlinx.coroutines.launch
 
     SendConfirmLine(confirm)
 
-    if (sheet) {
-        LanguageSheet(
-            onDismiss = { sheet = false },
-            onPick = { code ->
-                sheet = false
-                tabs = PolishedIn.picked(tabs, code).also { PolishedIn.saveTabs(c.appPrefs(), it) }
-            },
-        )
-    }
     if (changing) {
         val choice = remember { WritingChoices.load(c) }
         WritingConnectionChooser(

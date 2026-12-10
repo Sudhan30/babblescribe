@@ -115,6 +115,7 @@ class NoRawMessagesOnNoteScreensTest {
         val note = TranscriptEntry(id = "n", text = "Treffen um 11 Uhr am Freitag.", original = "Treffen um 11 Uhr am Freitag.", title = "Mine", reportedLanguage = "de")
         runBlocking { assertTrue(repo.save(note, repo.policy())) }
         val messages = mutableListOf<String>()
+        PolishedIn.saveTabs(app.appPrefs(), listOf("en"))
         compose.setContent { BabbleFlowTheme { PolishedInTabs(app, repo, note.id, note.text, false, {}, {}, { messages += it }) } }
         compose.waitUntilIdling { compose.onAllNodesWithTag("tab-lang-en").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("tab-lang-en").performClick()
