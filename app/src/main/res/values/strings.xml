@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">Floating mic for BabbleScribe. Shows a mic over other apps while your keyboard is open or a dictation you started with it is still running, and types your dictated words into the field you were in. Not an accessibility tool. Skips fields that apps mark as passwords.</string>
+    <string name="accessibility_description">Floating mic for BabbleScribe. Shows a mic over other apps while your keyboard is open, while a dictation you started with it is running, and for up to a minute after such a dictation failed or as long as its options are open. Types your dictated words into the field you were in. Not an accessibility tool. Skips fields that apps mark as passwords.</string>
     <string name="cancel">Cancel</string>
 
 
@@ -158,7 +158,7 @@
     <string name="settings_typing_bubble_summary">%1$d%% size · %2$d%% see-through · %3$s</string>
     <string name="settings_typing_side_left">left side</string>
     <string name="settings_typing_side_right">right side</string>
-    <string name="settings_typing_floating_learn">The floating mic appears while a keyboard is open in another app. It hides when the keyboard closes, on the lock screen and inside BabbleScribe. While a dictation you started with it is still recording or finishing, it stays on screen even if the keyboard closes. It also stays for up to a minute to show an error you have not acted on. Recording controls stay in the notification.</string>
+    <string name="settings_typing_floating_learn">The floating mic appears while a keyboard is open in another app. It hides when the keyboard closes, on the lock screen and inside BabbleScribe. While a dictation you started with it is still recording or finishing, it stays on screen even if the keyboard closes. If such a dictation fails, it also stays for up to a minute, or for as long as its error options are open, so you can act on the error. Recording controls stay in the notification.</string>
     <string name="settings_typing_dictionary_title">Personal dictionary</string>
     <string name="settings_typing_dictionary_summary">Words &amp; names: %1$d · saved on this phone</string>
     <string name="settings_typing_commands_title">Voice commands</string>

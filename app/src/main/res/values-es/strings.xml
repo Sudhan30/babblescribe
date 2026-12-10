@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BabbleScribe</string>
-    <string name="accessibility_description">Micrófono flotante de BabbleScribe. Muestra un micrófono sobre otras apps mientras tu teclado está abierto o un dictado iniciado con él sigue en curso, y escribe tus palabras dictadas en el campo donde estabas. No es una herramienta de accesibilidad. Omite los campos que las apps marcan como contraseñas.</string>
+    <string name="accessibility_description">Micrófono flotante de BabbleScribe. Muestra un micrófono sobre otras apps mientras tu teclado está abierto, mientras un dictado iniciado con él sigue en curso y hasta un minuto después de que ese dictado falle o mientras sus opciones sigan abiertas. Escribe tus palabras dictadas en el campo donde estabas. No es una herramienta de accesibilidad. Omite los campos que las apps marcan como contraseñas.</string>
     <string name="cancel">Cancelar</string>
 
 
@@ -160,7 +160,7 @@
     <string name="settings_typing_bubble_summary">Tamaño %1$d%% · %2$d%% transparente · %3$s</string>
     <string name="settings_typing_side_left">lado izquierdo</string>
     <string name="settings_typing_side_right">lado derecho</string>
-    <string name="settings_typing_floating_learn">El micrófono flotante aparece mientras hay un teclado abierto en otra app. Se oculta cuando el teclado se cierra, en la pantalla de bloqueo y dentro de BabbleScribe. Mientras un dictado iniciado con él sigue grabando o terminando, permanece en pantalla aunque el teclado se cierre. También permanece hasta un minuto para mostrar un error en el que aún no has actuado. Los controles de grabación quedan en la notificación.</string>
+    <string name="settings_typing_floating_learn">El micrófono flotante aparece mientras hay un teclado abierto en otra app. Se oculta cuando el teclado se cierra, en la pantalla de bloqueo y dentro de BabbleScribe. Mientras un dictado iniciado con él sigue grabando o terminando, permanece en pantalla aunque el teclado se cierre. Si ese dictado falla, también permanece hasta un minuto, o mientras las opciones del error sigan abiertas, para que puedas actuar sobre el error. Los controles de grabación quedan en la notificación.</string>
     <string name="settings_typing_dictionary_title">Diccionario personal</string>
     <string name="settings_typing_dictionary_summary">Palabras y nombres: %1$d · guardados en este teléfono</string>
     <string name="settings_typing_commands_title">Comandos de voz</string>

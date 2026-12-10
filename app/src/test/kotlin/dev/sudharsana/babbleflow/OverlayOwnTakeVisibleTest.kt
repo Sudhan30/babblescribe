@@ -270,6 +270,55 @@ class OverlayOwnTakeVisibleTest {
         assertTrue("panel closed, time is up", hidden())
     }
 
+    /** Writes a new message into the live session, as the app does when it reconciles History: same session, same phase, a changed message. */
+    @Suppress("UNCHECKED_CAST")
+    private fun rewriteMessage(message: String) {
+        val flow = StudioController::class.java.getDeclaredField("mutable").apply { isAccessible = true }.get(controller) as kotlinx.coroutines.flow.MutableStateFlow<StudioState>
+        flow.value = flow.value.copy(message = message)
+        idleNow()
+    }
+
+    @Test fun `a new message on the same error does not start its minute again`() {
+        failTake()
+        val failed = controller.state.value
+        closeKeyboard()
+        advance(DictationOverlayService.ERROR_KEEP_MS + 5_000)
+        assertTrue("the minute is used up", hidden())
+        rewriteMessage("This note was removed from History")
+        advance(900)
+        assertEquals("same session, same phase, a new message", failed.sessionId, controller.state.value.sessionId)
+        assertEquals(StudioPhase.ERROR, controller.state.value.phase)
+        assertFalse("the message is the new one", failed.message == controller.state.value.message)
+        assertTrue("a rewritten message is not a new error: no bubble over the next app", hidden())
+        assertEquals("nothing is lost", StudioPhase.ERROR, controller.state.value.phase)
+        keyboard(true); advance(450)
+        assertTrue("it still comes back with the next open keyboard", shown())
+    }
+
+    @Test fun `a first emission that throws does not make the next real error look like one that was pending`() {
+        record("overlay")
+        runCatching { service.onDestroy() }
+        var armed = true
+        var threw = 0
+        // Fails only when asked from the state collector's own lambda, which is where the first emission runs.
+        val fromCollector = { Throwable().stackTrace.any { it.className.contains("\$onServiceConnected\$") } }
+        service = Robolectric.buildService(DictationOverlayService::class.java).create().get().also {
+            it.elapsed = { if (armed && fromCollector()) { threw++; error("the first emission fails") } else clock }
+            DictationOverlayService::class.java.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(it)
+        }
+        armed = false
+        assertTrue("the first emission did throw", threw > 0)
+        keyboard(true); advance(450)
+        mic.fail!!.invoke("Microphone interrupted; the captured audio has been kept.")
+        until("the failure") { controller.state.value.phase == StudioPhase.ERROR }
+        closeKeyboard()
+        assertTrue("an error that appeared after the connection keeps the bubble", shown())
+        advance(DictationOverlayService.ERROR_KEEP_MS - 5_000)
+        assertTrue("for its minute", shown())
+        advance(6_000)
+        assertTrue("and no longer", hidden())
+    }
+
     @Test fun `a service connected while an error is pending does not count it as new`() {
         failTake()
         closeKeyboard()

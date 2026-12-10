@@ -391,6 +391,9 @@ class DictationOverlayService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        // Before anything below asks whether an error keeps the bubble: this connection has not seen an emission yet, so an error already pending is not new.
+        firstEmission=true
+        errorKey=""
         appPrefs().registerOnSharedPreferenceChangeListener(appearanceListener)
         instance = this
         try {showOverlay()}catch(e:Exception) {
@@ -407,12 +410,12 @@ class DictationOverlayService : AccessibilityService() {
         handler.post(focusPoller)
         collectAudioLevel()
         lastVisibilityKey=null
-        errorKey=""
         sessionScope.launch {
             RecordingRuntime.get(this@DictationOverlayService).state.collect {session->
               try {
-                syncKeepScreenOn(session)   // first, so a later step that throws cannot leave the screen held on
-                trackOwnError(session)      // memory only, and before anything that can throw: the clock starts where the error appears, whatever the bubble shows
+                trackOwnError(session)      // memory only and cannot throw, and before anything that can: the clock starts where the error appears, whatever the bubble shows
+                firstEmission=false         // straight after, so a step below that throws on the first emission cannot make a later real error look like one that was pending
+                syncKeepScreenOn(session)   // first of the steps that can throw, so a later step that throws cannot leave the screen held on
                 state=when(session.phase) {StudioPhase.RECORDING->State.RECORDING;StudioPhase.PROCESSING->State.TRANSCRIBING;else->State.IDLE}
                 // Only on a change: the look resets the level ring, and level ticks arrive on every emission.
                 // A paused take keeps its HUD (with "Paused" and the time kept), so resuming never rebuilds it or restarts the timer.
@@ -579,22 +582,32 @@ class DictationOverlayService : AccessibilityService() {
         masterEnabled() && !AppVisibility.isVisible && !ownAppActive && !unseen() &&
             !VoiceKeyboardPresence.showing && (ownTakeNeedsBubble() || keyboardVisible())
 
-    /** The floating mic's own error the timer below counts for ([OverlayPill.terminalKey]), and when it appeared ([elapsed] time). Written only by [trackOwnError]. */
+    /** The floating mic's own error the timer below counts for ([errorClockKey]), and when it appeared ([elapsed] time). Written only by [trackOwnError]. */
     private var errorKey = ""
     private var errorSince = 0L
+    /** True until the state collector has handled its first emission of this connection. Its own flag: the visibility gate's key stays null when that emission throws. */
+    private var firstEmission = true
+    /**
+     * What one floating mic error is, for its minute: the session in the error state. A change of message alone (the app rewrites it to "removed from history"
+     * when the note is deleted) is the same error, so it never restarts the minute. [OverlayPill.terminalKey] also keys on the message, for the pill, and is not used here.
+     */
+    private fun errorClockKey(s: StudioState) = "${s.sessionId}:${StudioPhase.ERROR}"
+    /** Starts the minute of the error [key]. An error already pending when the service connected did not appear on this service's watch, so its time is counted as used. */
+    private fun startErrorClock(key: String) {
+        errorKey = key
+        errorSince = if (firstEmission) elapsed() - ERROR_KEEP_MS else elapsed()
+    }
     /**
      * Starts the clock of a floating mic error when the error appears, and clears it when the session is anything else. Runs on every emission of the state
      * collector, before the visibility checks, so the other conditions of [wantsOverlay] (the lock screen, BabbleScribe in front) cannot delay it: an error
      * that happened while the phone was locked has already used its time when the phone is unlocked. A Retry goes through PROCESSING, which clears the key,
-     * so a second failure with the same message counts afresh. An error already pending when the service connected did not appear on this service's watch,
+     * so a second failure with the same message counts afresh, and so does the Retry action, which clears it. A new message on the same error does not. An error already pending when the service connected did not appear on this service's watch,
      * so its time is counted as used and it never brings the bubble back by itself. Memory only; it builds the key only while the phase is ERROR.
      */
     private fun trackOwnError(session: StudioState) {
         if (session.phase != StudioPhase.ERROR || session.source != "overlay") { errorKey = ""; return }
-        val key = OverlayPill.terminalKey(session)
-        if (key == errorKey) return
-        errorKey = key
-        errorSince = if (lastVisibilityKey == null) elapsed() - ERROR_KEEP_MS else elapsed()
+        val key = errorClockKey(session)
+        if (key != errorKey) startErrorClock(key)
     }
     /**
      * True while the live session is a floating mic take that must stay on screen with the keyboard closed. A take from another source (keyboard, Recorder,
@@ -613,8 +626,8 @@ class DictationOverlayService : AccessibilityService() {
             StudioPhase.ERROR -> {
                 // Normally the collector counted the error when it appeared. If it did not (a Retry that failed again before the collector saw it, so the state looked
                 // unchanged to it), the clock starts here, so an error can never keep the bubble without a time limit.
-                val key = OverlayPill.terminalKey(s)
-                if (key != errorKey) { errorKey = key; errorSince = elapsed() }
+                val key = errorClockKey(s)
+                if (key != errorKey) startErrorClock(key)
                 errorPanel != null || elapsed() - errorSince < ERROR_KEEP_MS
             }
             else -> false
