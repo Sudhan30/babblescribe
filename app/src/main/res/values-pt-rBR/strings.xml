@@ -728,7 +728,7 @@
     <string name="bar_mic_state_locked">Gravação travada</string>
     <string name="bar_mic_state_paused">Em pausa</string>
     <string name="bar_mic_panel_locked">Gravação travada · toque em Parar para terminar</string>
-    <string name="bar_mic_panel_locked_silence">Gravação travada · para após 15 s de silêncio, ou 30 min sem toque · toque em Parar para terminar</string>
+    <string name="bar_mic_panel_locked_silence">Travada · para após 15 s de silêncio · toque em Parar para terminar</string>
     <string name="bar_mic_panel_paused">Em pausa · sua gravação foi mantida</string>
     <string name="bar_mic_panel_hold">Deslize para cima para travar · para a esquerda para cancelar · solte para transcrever</string>
     <string name="bar_mic_state_working">Processando</string>
@@ -742,7 +742,6 @@
     <string name="bar_mic_action_stop">Parar</string>
     <string name="bar_mic_action_discard">Descartar</string>
     <string name="bar_mic_discard_title">Descartar esta gravação?</string>
-    <string name="bar_mic_discard_body">O áudio é excluído.</string>
     <string name="bar_mic_discard_confirm">Descartar</string>
     <string name="bar_mic_discard_keep">Continuar gravando</string>
     <string name="delete_note_body">Isto remove as palavras e o áudio deste telefone, a menos que outra nota ainda use o áudio. Não remove cópias que você já compartilhou ou exportou.</string>

@@ -62,7 +62,7 @@ import kotlin.math.sin
             AlertDialog(
                 onDismissRequest={confirmDiscard=false;interacted()},
                 title={Text(stringResource(R.string.bar_mic_discard_title))},
-                text={Text(stringResource(R.string.bar_mic_discard_body))},
+                text={Text(stringResource(R.string.l10n_st_discard_body))},
                 confirmButton={TextButton({confirmDiscard=false;cancel()},Modifier.testTag("bar-discard-confirm")) {Text(stringResource(R.string.bar_mic_discard_confirm))}},
                 dismissButton={TextButton({confirmDiscard=false;interacted()}) {Text(stringResource(R.string.bar_mic_discard_keep))}})
         } else if(confirmDiscard)confirmDiscard=false

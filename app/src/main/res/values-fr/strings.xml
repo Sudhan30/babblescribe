@@ -731,7 +731,7 @@
     <string name="bar_mic_state_locked">Enregistrement verrouillé</string>
     <string name="bar_mic_state_paused">En pause</string>
     <string name="bar_mic_panel_locked">Enregistrement verrouillé · touchez Arrêter pour terminer</string>
-    <string name="bar_mic_panel_locked_silence">Enregistrement verrouillé · s\'arrête après 15 s de silence, ou 30 min sans toucher · touchez Arrêter pour terminer</string>
+    <string name="bar_mic_panel_locked_silence">Verrouillé · s\'arrête après 15 s de silence · touchez Arrêter pour terminer</string>
     <string name="bar_mic_panel_paused">En pause · votre enregistrement est conservé</string>
     <string name="bar_mic_panel_hold">Glissez vers le haut pour verrouiller · vers la gauche pour annuler · relâchez pour transcrire</string>
     <string name="bar_mic_state_working">Traitement en cours</string>
@@ -745,7 +745,6 @@
     <string name="bar_mic_action_stop">Arrêter</string>
     <string name="bar_mic_action_discard">Abandonner</string>
     <string name="bar_mic_discard_title">Abandonner cet enregistrement ?</string>
-    <string name="bar_mic_discard_body">L\'audio est supprimé.</string>
     <string name="bar_mic_discard_confirm">Abandonner</string>
     <string name="bar_mic_discard_keep">Continuer l\'enregistrement</string>
     <string name="delete_note_body">Cela retire ses mots et son audio de ce téléphone, sauf si une autre note les utilise encore. Les copies déjà partagées ou exportées ne sont pas retirées.</string>

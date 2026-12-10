@@ -728,7 +728,7 @@
     <string name="bar_mic_state_locked">录音已锁定</string>
     <string name="bar_mic_state_paused">已暂停</string>
     <string name="bar_mic_panel_locked">录音已锁定 · 点按“停止”结束</string>
-    <string name="bar_mic_panel_locked_silence">录音已锁定 · 静音 15 秒或 30 分钟无操作后自动停止 · 点按“停止”结束</string>
+    <string name="bar_mic_panel_locked_silence">已锁定 · 静音 15 秒后自动停止 · 点按“停止”结束</string>
     <string name="bar_mic_panel_paused">已暂停 · 录音已保留</string>
     <string name="bar_mic_panel_hold">向上滑动锁定 · 向左滑动取消 · 松开开始转写</string>
     <string name="bar_mic_state_working">处理中</string>
@@ -742,7 +742,6 @@
     <string name="bar_mic_action_stop">停止</string>
     <string name="bar_mic_action_discard">放弃</string>
     <string name="bar_mic_discard_title">放弃这段录音？</string>
-    <string name="bar_mic_discard_body">音频将被删除。</string>
     <string name="bar_mic_discard_confirm">放弃</string>
     <string name="bar_mic_discard_keep">继续录音</string>
     <string name="delete_note_body">这会从本手机删除笔记的文字和音频;如果另一条笔记仍在使用该音频,则音频会保留。已分享或已导出的副本不会被删除。</string>
