@@ -158,6 +158,8 @@ class MeetingViewActionsUiTest {
         compose.waitForIdle()
         // Still there after the navigation settles: it did not bounce to Home.
         compose.onNodeWithTag("meeting-view-title").assertExists()
+        // The page draws its own top bar, so the shell draws none: one back arrow, which names where it goes.
+        compose.onAllNodesWithContentDescription("Back to notes").assertCountEquals(1)
         assertEquals(0, compose.onAllNodesWithTag("transcript-$id").fetchSemanticsNodes().size)
     }
 }
