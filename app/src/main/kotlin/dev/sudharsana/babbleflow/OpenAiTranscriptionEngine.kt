@@ -60,7 +60,7 @@ class OpenAiTranscriptionEngine(
     private fun read(response: Response, times: Boolean = false, chunkMs: Long = 0): SpeechOutcome {
         if (!response.isSuccessful) {
             val snippet = SpeechHttp.errorSnippet(response)
-            val failed = classify(response.code, response.headers, snippet, keyRejectedNote = keyRejectedNote)
+            val failed = classify(response.code, response.headers, snippet, keyRejectedNote = keyRejectedNote, model = model)
             return if (times && response.code == 400 && namesFormat(snippet)) failed.copy(formatRefused = true) else failed
         }
         val body = SpeechHttp.cappedBody(response)
@@ -105,16 +105,10 @@ class OpenAiTranscriptionEngine(
         /** The 401 and 403 wording for a connection that is not the paired server. */
         fun keyRejectedBy(name: String) = "Key rejected by ${name.trim().take(40)}"
 
-        /** True when a JSON error body talks about the model. Plain text and HTML never count, so a 404 page is a wrong address. */
-        internal fun mentionsModel(body: String): Boolean {
-            val json = try { JsonGuard.objectValue(body) } catch (_: Exception) { return false }
-            val error = json.optJSONObject("error")
-            val texts = listOf(error?.opt("message"), error?.opt("code"), error?.opt("param"), json.opt("detail"), json.opt("message"))
-            return texts.any { it != null && it != org.json.JSONObject.NULL && it.toString().contains("model", ignoreCase = true) }
-        }
-
+        /** [model] is the step's own model id: it is what a 404 body must name to count as a refused model ([ModelRefusal]). */
         fun classify(
             status: Int, headers: Headers, bodySnippet: String, nowMs: Long = System.currentTimeMillis(), keyRejectedNote: String = PAIRED_REJECTED,
+            model: String = "",
         ): SpeechOutcome.Failed {
             val (kind, retryAfter) = ProviderFailures.kind(status, headers, bodySnippet, nowMs)
             val note = when (status) {
@@ -125,8 +119,7 @@ class OpenAiTranscriptionEngine(
                 else -> "Transcription server returned HTTP $status"
             }
             val delivery = if (kind == FailureKind.SERVER_ERROR) Delivery.MAYBE_PROCESSED else Delivery.NOT_SENT
-            val hint = status in setOf(400, 404, 422) && mentionsModel(bodySnippet)
-            return Failed(kind, delivery, retryAfter, status, note, modelHint = hint)
+            return Failed(kind, delivery, retryAfter, status, note, modelHint = ModelRefusal.strict(status, bodySnippet, model))
         }
 
         /** Nothing was sent: the address is not on the user's own network, which is a setup problem, not an outage. */

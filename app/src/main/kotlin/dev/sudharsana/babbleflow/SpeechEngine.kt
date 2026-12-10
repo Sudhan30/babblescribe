@@ -82,8 +82,10 @@ sealed interface SpeechOutcome {
         val addressRefused: Boolean = false,
         /** The provider refused the word time fields (a 400 that names the format). Seen only inside an engine, which repeats the part once as plain JSON. */
         val formatRefused: Boolean = false,
-        /** A 400, 404 or 422 whose error text names the model. A flag only: the body itself is never kept. */
+        /** The service refused the model the step asked for, by the strict rule of [ModelRefusal]. A flag only: the body itself is never kept. */
         val modelHint: Boolean = false,
+        /** The id of the step that failed ([FlowStep.id]). Set by the flow executor, for the surface that shows the failure. Held in memory only. */
+        val stepId: String? = null,
         /** Set only by This phone, when its model did not load: why. A reason value, never words; the screen turns it into text. */
         val loadFailure: ModelLoadFailure? = null,
     ) : SpeechOutcome

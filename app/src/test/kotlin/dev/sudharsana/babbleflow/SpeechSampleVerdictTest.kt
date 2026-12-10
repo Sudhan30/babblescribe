@@ -23,6 +23,22 @@ class SpeechSampleVerdictTest {
         assertEquals("the name is the connection's own", c.name.trim(), r.name)
     }
 
+    @Test fun `the sample reads the strict refusal and a look alike is not a rejected model`() {
+        fun outcome(status: Int, body: String, model: String = "whisper-large-v3") =
+            OpenAiTranscriptionEngine.classify(status, okhttp3.Headers.headersOf(), body, model = model)
+        // Refused: the model_not_found code, the param model, and a 404 that names the model the sample asked for.
+        check(Verdict.MODEL_REJECTED, ConnectionNote.MODEL_NOT_ACCEPTED, outcome(404, """{"error":{"code":"model_not_found"}}"""))
+        check(Verdict.MODEL_REJECTED, ConnectionNote.MODEL_NOT_ACCEPTED, outcome(400, """{"error":{"message":"Invalid model","param":"model"}}"""))
+        check(Verdict.MODEL_REJECTED, ConnectionNote.MODEL_NOT_ACCEPTED, outcome(404, """{"detail":"Model whisper-large-v3 not found"}"""))
+        // Not refused: these said "model" and the loose rule called them a rejected model.
+        check(Verdict.OTHER, ConnectionNote.NOT_ACCEPTED, outcome(400, """{"error":{"message":"This model's maximum context length is 4097 tokens","code":"context_length_exceeded"}}"""))
+        check(Verdict.OTHER, ConnectionNote.NOT_ACCEPTED, outcome(400, """{"error":{"message":"Unsupported language xx for model whisper-large-v3","param":"language"}}"""))
+        check(Verdict.OTHER, ConnectionNote.NOT_ACCEPTED, outcome(422, """{"error":{"message":"Check the model, language and WAV format"}}"""))
+        check(Verdict.WRONG_ADDRESS, ConnectionNote.WRONG_ADDRESS, outcome(404, """{"error":{"message":"No endpoints found matching your data policy for this model"}}"""))
+        check(Verdict.WRONG_ADDRESS, ConnectionNote.WRONG_ADDRESS, outcome(404, """{"detail":"Model whisper-large-v3-turbo not found"}"""))
+        check(Verdict.WRONG_ADDRESS, ConnectionNote.WRONG_ADDRESS, outcome(404, "<html>model whisper-large-v3</html>"))
+    }
+
     @Test fun `every verdict is reachable and each outcome picks its note`() {
         val seen = mutableSetOf<Verdict>()
         fun go(v: Verdict, n: ConnectionNote, o: SpeechOutcome, c: Connection = connection) { check(v, n, o, c); seen += v }

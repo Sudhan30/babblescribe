@@ -184,6 +184,24 @@ class DeepgramSpeechEngineTest {
         assertNull(failed(MockResponse().setResponseCode(429)).retryAfterMs)
     }
 
+    @Test fun `a refused model is a 400 or 404 whose err_msg names the step's model, and nothing looser`() {
+        fun hint(status: Int, body: String) = failed(MockResponse().setResponseCode(status).setBody(body)).modelHint
+        assertTrue(hint(400, """{"err_code":"INVALID_QUERY_PARAMETER","err_msg":"Invalid model: nova-3","request_id":"u"}"""))
+        assertTrue(hint(404, """{"err_code":"NOT_FOUND","err_msg":"The model nova-3 was not found"}"""))
+        assertTrue("the shared signals count too", hint(404, """{"err_code":"X","err_msg":"gone","error":{"code":"model_not_found"}}"""))
+        assertFalse("another model", hint(400, """{"err_code":"X","err_msg":"Invalid model: nova-2"}"""))
+        assertFalse("a longer id that starts with the step's", hint(400, """{"err_code":"X","err_msg":"Invalid model: nova-3-medical"}"""))
+        assertFalse("says model, names none", hint(400, """{"err_code":"Bad Request","err_msg":"Bad Request: No such model/language/tier combination found."}"""))
+        assertFalse("a language error", hint(400, """{"err_code":"INVALID_QUERY_PARAMETER","err_msg":"Language xx is not supported by model nova-3"}"""))
+        assertFalse("a 422", hint(422, """{"err_code":"X","err_msg":"Invalid model: nova-3"}"""))
+        assertFalse("a key problem", hint(401, """{"err_code":"INVALID_AUTH","err_msg":"Invalid model: nova-3"}"""))
+        assertFalse("a 500", hint(500, """{"err_code":"X","err_msg":"model nova-3 crashed"}"""))
+        assertFalse("html", hint(404, "<html>model nova-3</html>"))
+        // The words and the kind a refusal reads as are the same as without the flag.
+        val refused = failed(MockResponse().setResponseCode(400).setBody("""{"err_code":"INVALID_QUERY_PARAMETER","err_msg":"Invalid model: nova-3"}"""))
+        assertEquals(FailureKind.BAD_REQUEST, refused.kind); assertEquals("Server says: Invalid model: nova-3", refused.note)
+    }
+
     @Test fun `400 shows Deepgram's short message in either error shape and 413 is TOO_LONG`() {
         val legacy = failed(MockResponse().setResponseCode(400).setBody("""{"err_code":"Bad Request","err_msg":"Bad Request: No such model/language/tier combination found.","request_id":"u"}"""))
         assertEquals(FailureKind.BAD_REQUEST, legacy.kind); assertEquals("Server says: Bad Request: No such model/language/tier combination found.", legacy.note)
