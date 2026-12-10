@@ -249,11 +249,18 @@ class GuidedSetupUiTest {
         val states = listOf(
             "idle" to StudioState(),
             "recording" to StudioState(phase = StudioPhase.RECORDING, level = 0.5f, durationMs = 3000, ephemeral = true),
-            "result" to StudioState(phase = StudioPhase.READY, ephemeral = true, text = StudioText(GuidedSetup.PRACTICE_SENTENCE)),
+            "result" to StudioState(phase = StudioPhase.READY, ephemeral = true, text = StudioText("Testing one two three")),
             "error" to StudioState(phase = StudioPhase.ERROR, ephemeral = true, message = "No speech was heard. Try again closer to the mic."),
         )
         for ((tag, state) in states) shot("15-guided-4-practice-$tag") { PracticeStepContent(state, true, false, "", {}, {}, {}, {}, {}, {}) }
         compose.onNodeWithText("Try again").assertIsDisplayed()
+    }
+
+    @Test fun practiceAsksForAShortSentenceAndShowsNoSentenceToRead() {
+        compose.setContent { BabbleFlowTheme(false) { PracticeStepContent(StudioState(), true, false, "", {}, {}, {}, {}, {}, {}) } }
+        compose.onNodeWithText(compose.activity.getString(R.string.l10n_su_g_pr_body)).assertIsDisplayed()
+        compose.onNodeWithText("Today I am trying", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Start recording").assertIsDisplayed()
     }
 
     @Test fun practiceStaysOffWhenTheFlowHasACloudStep() {

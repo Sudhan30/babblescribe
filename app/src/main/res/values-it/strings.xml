@@ -1868,8 +1868,7 @@
     <string name="l10n_su_g_mic_allowed">Microfono consentito.</string>
     <string name="l10n_su_g_skip_practice">Salta la prova</string>
     <string name="l10n_su_g_pr_head">Prova la tua prima dettatura</string>
-    <string name="l10n_su_g_pr_body">Leggi la frase ad alta voce. Le parole compaiono qui sotto. Questa prova non viene salvata e nulla lascia questo telefono.</string>
-    <string name="l10n_su_g_quote">“%1$s”</string>
+    <string name="l10n_su_g_pr_body">Pronuncia una frase breve. Le parole compaiono qui sotto. Questa prova non viene salvata e nulla lascia questo telefono.</string>
     <string name="l10n_su_g_pr_not_phone">La prova funziona solo sul percorso del telefono. Il tuo flusso vocale usa un\'altra connessione, quindi salta questo passaggio.</string>
     <string name="l10n_su_g_pr_busy">Un\'altra registrazione è aperta in BabbleScribe. Terminala prima, oppure salta la prova.</string>
     <string name="l10n_su_g_start_rec">Avvia la registrazione</string>

@@ -1874,8 +1874,7 @@
     <string name="l10n_su_g_mic_allowed">Microphone allowed.</string>
     <string name="l10n_su_g_skip_practice">Skip practice</string>
     <string name="l10n_su_g_pr_head">Try your first dictation</string>
-    <string name="l10n_su_g_pr_body">Read the sentence aloud. The words appear below. This practice is not saved and nothing leaves this phone.</string>
-    <string name="l10n_su_g_quote">“%1$s”</string>
+    <string name="l10n_su_g_pr_body">Say a short sentence. The words appear below. This practice is not saved and nothing leaves this phone.</string>
     <string name="l10n_su_g_pr_not_phone">Practice runs only on the phone route. Your speech flow uses another connection, so skip this step.</string>
     <string name="l10n_su_g_pr_busy">Another recording is open in BabbleScribe. Finish it first, or skip practice.</string>
     <string name="l10n_su_g_start_rec">Start recording</string>

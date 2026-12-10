@@ -1868,8 +1868,7 @@
     <string name="l10n_su_g_mic_allowed">Microfone permitido.</string>
     <string name="l10n_su_g_skip_practice">Pular a prática</string>
     <string name="l10n_su_g_pr_head">Experimente seu primeiro ditado</string>
-    <string name="l10n_su_g_pr_body">Leia a frase em voz alta. As palavras aparecem abaixo. Esta prática não é salva e nada sai deste celular.</string>
-    <string name="l10n_su_g_quote">“%1$s”</string>
+    <string name="l10n_su_g_pr_body">Diga uma frase curta. As palavras aparecem abaixo. Esta prática não é salva e nada sai deste celular.</string>
     <string name="l10n_su_g_pr_not_phone">A prática só funciona no caminho do celular. Seu fluxo de fala usa outra conexão, então pule esta etapa.</string>
     <string name="l10n_su_g_pr_busy">Há outra gravação aberta no BabbleScribe. Conclua-a primeiro ou pule a prática.</string>
     <string name="l10n_su_g_start_rec">Iniciar gravação</string>

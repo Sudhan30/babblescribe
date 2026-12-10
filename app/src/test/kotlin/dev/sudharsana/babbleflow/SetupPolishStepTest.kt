@@ -38,7 +38,7 @@ class SetupPolishStepTest {
         val names = SetupStage.entries.map { it.name }
         assertEquals(names.indexOf("MODEL") + 1, names.indexOf("POLISH"))
         assertEquals(names.indexOf("POLISH") + 1, names.indexOf("MIC"))
-        assertEquals("Polishing and writing", SetupStage.POLISH.title)
+        assertEquals("Polishing and writing", c.getString(SetupStage.POLISH.titleRes))
         assertEquals(3, SetupStage.POLISH.number)
     }
 

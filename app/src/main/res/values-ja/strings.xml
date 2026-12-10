@@ -1868,8 +1868,7 @@
     <string name="l10n_su_g_mic_allowed">マイクが許可されました。</string>
     <string name="l10n_su_g_skip_practice">練習をスキップ</string>
     <string name="l10n_su_g_pr_head">最初の音声入力を試す</string>
-    <string name="l10n_su_g_pr_body">文を声に出して読んでください。言葉が下に表示されます。この練習は保存されず、何もこの端末の外には出ません。</string>
-    <string name="l10n_su_g_quote">「%1$s」</string>
+    <string name="l10n_su_g_pr_body">短い文を話してください。言葉が下に表示されます。この練習は保存されず、何もこの端末の外には出ません。</string>
     <string name="l10n_su_g_pr_not_phone">練習は端末内の処理でのみ行えます。音声の経路が別の接続を使っているため、このステップはスキップしてください。</string>
     <string name="l10n_su_g_pr_busy">BabbleScribe で別の録音が開いています。先にそれを終えるか、練習をスキップしてください。</string>
     <string name="l10n_su_g_start_rec">録音を開始</string>

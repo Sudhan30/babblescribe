@@ -1871,8 +1871,7 @@
     <string name="l10n_su_g_mic_allowed">Microphone autorisé.</string>
     <string name="l10n_su_g_skip_practice">Passer l\'entraînement</string>
     <string name="l10n_su_g_pr_head">Essayez votre première dictée</string>
-    <string name="l10n_su_g_pr_body">Lisez la phrase à voix haute. Les mots apparaissent ci-dessous. Cet entraînement n\'est pas enregistré et rien ne quitte ce téléphone.</string>
-    <string name="l10n_su_g_quote">« %1$s »</string>
+    <string name="l10n_su_g_pr_body">Dites une courte phrase. Les mots apparaissent ci-dessous. Cet entraînement n\'est pas enregistré et rien ne quitte ce téléphone.</string>
     <string name="l10n_su_g_pr_not_phone">L\'entraînement ne fonctionne que sur le téléphone. Votre flux vocal utilise une autre connexion, passez donc cette étape.</string>
     <string name="l10n_su_g_pr_busy">Un autre enregistrement est ouvert dans BabbleScribe. Terminez-le d\'abord, ou passez l\'entraînement.</string>
     <string name="l10n_su_g_start_rec">Démarrer l\'enregistrement</string>

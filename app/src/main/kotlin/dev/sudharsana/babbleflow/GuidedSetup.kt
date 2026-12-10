@@ -56,10 +56,10 @@ import kotlinx.coroutines.isActive
 import java.util.Locale
 
 /** The six steps of the on-phone first run. The first is the chooser itself; the other five live here. */
-internal enum class SetupStage(val title: String, val titleRes: Int) {
-    CHOICE("Speech recognition", R.string.l10n_su_g_stage_choice), MODEL("Speech model", R.string.l10n_su_model_title),
-    POLISH("Polishing and writing", R.string.l10n_su_g_stage_polish), MIC("Microphone", R.string.l10n_su_mic_title),
-    PRACTICE("Practice", R.string.l10n_su_g_stage_practice), FLOATING("Floating mic", R.string.l10n_su_g_stage_floating);
+internal enum class SetupStage(val titleRes: Int) {
+    CHOICE(R.string.l10n_su_g_stage_choice), MODEL(R.string.l10n_su_model_title),
+    POLISH(R.string.l10n_su_g_stage_polish), MIC(R.string.l10n_su_mic_title),
+    PRACTICE(R.string.l10n_su_g_stage_practice), FLOATING(R.string.l10n_su_g_stage_floating);
 
     val number get() = ordinal + 1
 
@@ -95,8 +95,6 @@ internal sealed interface ModelPhase {
 }
 
 internal object GuidedSetup {
-    const val PRACTICE_SENTENCE = "Today I am trying BabbleScribe, and my words stay on this phone."
-
     fun micStep(granted: Boolean, asked: Boolean, canExplain: Boolean): MicStep = when {
         granted -> MicStep.GRANTED
         !asked -> MicStep.ASK
@@ -539,12 +537,6 @@ internal class ModelSetup(
             SetupStage.PRACTICE, stringResource(R.string.l10n_su_g_pr_head),
             stringResource(R.string.l10n_su_g_pr_body),
         )
-        Card {
-            Text(
-                stringResource(R.string.l10n_su_g_quote, GuidedSetup.PRACTICE_SENTENCE), Modifier.padding(vertical = Spacing.s16),
-                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
         when {
             phoneOnly == false -> InlineStatus(stringResource(R.string.l10n_su_g_pr_not_phone), kind = StatusKind.Problem)
             foreignBusy -> InlineStatus(stringResource(R.string.l10n_su_g_pr_busy), kind = StatusKind.Problem)

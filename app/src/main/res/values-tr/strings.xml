@@ -1868,8 +1868,7 @@
     <string name="l10n_su_g_mic_allowed">Mikrofona izin verildi.</string>
     <string name="l10n_su_g_skip_practice">Alıştırmayı atla</string>
     <string name="l10n_su_g_pr_head">İlk diktenizi deneyin</string>
-    <string name="l10n_su_g_pr_body">Cümleyi sesli okuyun. Sözcükler aşağıda görünür. Bu alıştırma kaydedilmez ve hiçbir şey bu telefondan çıkmaz.</string>
-    <string name="l10n_su_g_quote">“%1$s”</string>
+    <string name="l10n_su_g_pr_body">Kısa bir cümle söyleyin. Sözcükler aşağıda görünür. Bu alıştırma kaydedilmez ve hiçbir şey bu telefondan çıkmaz.</string>
     <string name="l10n_su_g_pr_not_phone">Alıştırma yalnızca telefon yolunda çalışır. Konuşma akışınız başka bir bağlantı kullanıyor, bu yüzden bu adımı atlayın.</string>
     <string name="l10n_su_g_pr_busy">BabbleScribe\'de başka bir kayıt açık. Önce onu bitirin veya alıştırmayı atlayın.</string>
     <string name="l10n_su_g_start_rec">Kaydı başlat</string>
