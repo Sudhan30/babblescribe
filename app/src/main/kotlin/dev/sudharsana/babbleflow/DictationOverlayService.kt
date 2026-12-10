@@ -41,6 +41,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import dev.sudharsana.babbleflow.ui.MicOrbState
 
 class DictationOverlayService : AccessibilityService() {
 
@@ -393,6 +394,7 @@ class DictationOverlayService : AccessibilityService() {
     override fun onServiceConnected() {
         // Before anything below asks whether an error keeps the bubble: this connection has not seen an emission yet, so an error already pending is not new.
         firstEmission=true
+        hapticOrb=MicOrbState.READY
         errorKey=""
         appPrefs().registerOnSharedPreferenceChangeListener(appearanceListener)
         instance = this
@@ -414,9 +416,11 @@ class DictationOverlayService : AccessibilityService() {
             RecordingRuntime.get(this@DictationOverlayService).state.collect {session->
               try {
                 trackOwnError(session)      // memory only and cannot throw, and before anything that can: the clock starts where the error appears, whatever the bubble shows
+                val firstOfConnection=firstEmission
                 firstEmission=false         // straight after, so a step below that throws on the first emission cannot make a later real error look like one that was pending
                 syncKeepScreenOn(session)   // first of the steps that can throw, so a later step that throws cannot leave the screen held on
                 state=when(session.phase) {StudioPhase.RECORDING->State.RECORDING;StudioPhase.PROCESSING->State.TRANSCRIBING;else->State.IDLE}
+                hapticStep(overlayHapticOrb(session.source,session.phase),silent=firstOfConnection)
                 // Only on a change: the look resets the level ring, and level ticks arrive on every emission.
                 // A paused take keeps its HUD (with "Paused" and the time kept), so resuming never rebuilds it or restarts the timer.
                 val look=state==State.RECORDING
@@ -454,7 +458,7 @@ class DictationOverlayService : AccessibilityService() {
                             state=State.TRANSCRIBING;commandRunning=true;applyPill(OverlayPill.command(pillWords))
                             val privateTake=session.privateResult
                             if(instruction!=null)handleVoiceCommand(instruction,privateTake=privateTake) else handleVoiceCommand(trailing!!.instruction,trailing.content,privateTake)
-                        } else {done=if(injectText(text,feedback=null,arm=true))PillDone.INSERTED else PillDone.NOT_INSERTED;controller.clipboardFinished(true)}
+                        } else {done=if(injectText(text,feedback=null,arm=true))PillDone.INSERTED else PillDone.NOT_INSERTED;if(done==PillDone.INSERTED)hapticStep(MicOrbState.INSERTED);controller.clipboardFinished(true)}
                     }
                 }
                 updatePill(session,done)
@@ -466,6 +470,27 @@ class DictationOverlayService : AccessibilityService() {
               }
             }
         }
+    }
+
+    /**
+     * The orb state the last haptic cue was worked out for. A cue fires on a change of it only ([hapticCueFor] gives none for the same state), so a state the
+     * collector sees twice vibrates once, an error that stays pending never vibrates again when the bubble returns with the next open keyboard, and a take from
+     * another surface (it maps to READY, see [overlayHapticOrb]) vibrates never. Memory only.
+     */
+    private var hapticOrb=MicOrbState.READY
+    /**
+     * Moves the haptic orb to [next] and performs the cue for the move on the bubble's own view, with the default flags, so the phone's touch feedback setting
+     * decides. [silent] only records the state: the first emission of a connection is a state that was already there, not an event. An error is buzzed only
+     * while the bubble is wanted on screen ([wantsOverlay]): not with the screen off, the phone locked, BabbleScribe in front (its own screen already plays the
+     * error cue) or the voice keyboard showing, because nobody sees this bubble then and a hidden view still vibrates. The state is recorded either way, so the
+     * error does not buzz later when the bubble returns. No disk, network or window manager read unless a cue is due.
+     */
+    private fun hapticStep(next:MicOrbState,silent:Boolean=false) {
+        val cue=hapticCueFor(hapticOrb,next)
+        hapticOrb=next
+        if(silent || cue==null)return
+        if(cue==HapticCue.ERROR && !wantsOverlay())return
+        overlayView?.performHapticFeedback(cue.constant)
     }
 
     private val NO_LEVEL=-1f
@@ -869,7 +894,7 @@ class DictationOverlayService : AccessibilityService() {
         pillContainer = pillRow
 
         val img = ImageView(this).apply {
-            setImageResource(R.drawable.ic_brand_mark)
+            setImageResource(R.drawable.ic_mic)
             imageTintList = ColorStateList.valueOf(style.buttonMark)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             val markPad = BubbleSize.markPaddingPx(buttonSize, ringSize)
@@ -2161,7 +2186,7 @@ class DictationOverlayService : AccessibilityService() {
                     out == CommandProcessor.UNSUPPORTED ->
                         toast(getString(R.string.command_not_recognized))
                     dictated != null ->
-                        if (injectText(out)) showFeedback(getString(R.string.command_applied), 2000)
+                        if (injectText(out)) { hapticStep(MicOrbState.INSERTED); showFeedback(getString(R.string.command_applied), 2000) }
                     else -> replaceFieldText(out, expectedHash)
                 }
                 goIdle()

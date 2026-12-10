@@ -38,6 +38,23 @@ class VoiceKeyboardOrbTest {
         assertNull(hapticCueFor(MicOrbState.INSERTED, MicOrbState.READY))
     }
 
+    @Test fun theCuesAreTheSystemConstantsThatFollowTheTouchFeedbackSetting() {
+        assertEquals(android.view.HapticFeedbackConstants.GESTURE_START, HapticCue.LISTEN.constant)
+        assertEquals(android.view.HapticFeedbackConstants.CONFIRM, HapticCue.INSERTED.constant)
+        assertEquals(android.view.HapticFeedbackConstants.REJECT, HapticCue.ERROR.constant)
+    }
+
+    @Test fun theFloatingMicOnlyFollowsATakeThatBeganOnIt() {
+        assertEquals(MicOrbState.LISTENING, overlayHapticOrb("overlay", StudioPhase.RECORDING))
+        assertEquals(MicOrbState.PROCESSING, overlayHapticOrb("overlay", StudioPhase.PROCESSING))
+        assertEquals(MicOrbState.ERROR, overlayHapticOrb("overlay", StudioPhase.ERROR))
+        assertEquals(MicOrbState.READY, overlayHapticOrb("overlay", StudioPhase.READY))
+        assertEquals(MicOrbState.READY, overlayHapticOrb("overlay", StudioPhase.IDLE))
+        for (source in listOf("keyboard", "studio", "meeting", "widget", "")) for (phase in StudioPhase.values()) {
+            assertEquals("$source $phase", MicOrbState.READY, overlayHapticOrb(source, phase))
+        }
+    }
+
     @Test fun previewTagIsUpperCaseCodeOrNullForAuto() {
         assertNull(SpeechPreview("auto", true).tag)
         assertNull(SpeechPreview("", true).tag)
