@@ -1111,6 +1111,9 @@
     <string name="flowscr_join_body">Quando as etapas acima não conseguem processar um ditado, seu áudio vai para %1$s (%2$s). Os termos deles se aplicam.</string>
     <string name="flowscr_join_body_private">Quando as etapas acima não conseguem processar um ditado, seu áudio vai para %1$s (%2$s), seu próprio servidor.</string>
     <string name="flowscr_join_body_gemini">Quando as etapas acima não conseguem processar um ditado, seu áudio vai para %1$s (%2$s) com a sua própria chave do Google. Os termos deles se aplicam.</string>
+    <string name="flowscr_join_body_first">Quando você dita, seu áudio vai para %1$s (%2$s). Os termos deles se aplicam.</string>
+    <string name="flowscr_join_body_first_private">Quando você dita, seu áudio vai para %1$s (%2$s), seu próprio servidor.</string>
+    <string name="flowscr_join_body_first_gemini">Quando você dita, seu áudio vai para %1$s (%2$s) com a sua própria chave do Google. Os termos deles se aplicam.</string>
     <string name="flowscr_join_private_skip">Sessões privadas ignoram esta etapa, a menos que você ative isso no menu da etapa.</string>
     <string name="flowscr_join_private_use">Sessões privadas podem usar esta etapa. Desative isso no menu da etapa.</string>
     <!-- Speaker and polishing flow screens (finished look PR 11) -->
