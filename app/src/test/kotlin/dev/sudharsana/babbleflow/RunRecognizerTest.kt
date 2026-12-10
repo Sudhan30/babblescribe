@@ -76,10 +76,11 @@ class RunRecognizerTest {
         return CapturedAudio(recording=store.get(id).copy(status="saved"),store=store)
     }
     private fun phoneStep(model:String="phone-model")=RouteStep(FlowStep(PHONE_TARGET,addedAt=0,id="p"),"This phone",model,PhoneEngine(c,model) {_,_,_->ownLoads.incrementAndGet();ownLoader()})
-    private fun controller(mic:Mic=Mic(),steps:List<RouteStep> = listOf(phoneStep()),memory:()->Boolean={low},languages:Set<String>?=null,flipped:Boolean=false):StudioController {
-        val base=StudioRoute(false,"m","First",steps=steps,run=FlowRun())
+    private val plainCleaner=DictationCleaner {_,_,_,_,_->DictationCleanupResult("Hello world.","cleaned",style=PolishStyles.LIGHT,cleanedSections=1,totalSections=1)}
+    private fun controller(mic:Mic=Mic(),steps:List<RouteStep> = listOf(phoneStep()),memory:()->Boolean={low},languages:Set<String>?=null,flipped:Boolean=false,cleaner:DictationCleaner?=null):StudioController {
+        val base=StudioRoute(false,"m","First",steps=steps,run=FlowRun(),automaticCleanup=if(cleaner!=null)DictationCleanupRoute(onPhone=true) else null)
         val r=base.copy(languages=languages ?: base.languages,flipped=flipped)
-        return main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},overrideRoute={r},recognizerLoader={key,_->keys+=key;runLoads.incrementAndGet();runLoader()},lowMemory=memory))
+        return main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},cleaner ?: plainCleaner,overrideRoute={r},recognizerLoader={key,_->keys+=key;runLoads.incrementAndGet();runLoader()},lowMemory=memory))
     }
     private fun TestScope.untilPhase(controller:StudioController,phase:StudioPhase) {
         repeat(500) {runCurrent();if(controller.state.value.phase==phase)return;Thread.sleep(10)}
@@ -173,8 +174,50 @@ class RunRecognizerTest {
             var waited=0;while(entered.count>0L && waited++<500) {runCurrent();Thread.sleep(10)}
             assertEquals("a decode started",0L,entered.count)
             ctl.cancel()
+            // Closed while the decode is still blocked: it is Cancel that closed it, not the run's own end.
+            awaitClosed(shared.single())
         } finally {release.countDown()}
-        awaitClosed(shared.single());ctl.close()
+        ctl.close()
+    }
+    @Test fun `a run whose parts are all saved loads no model, and polishing starts with nothing loaded`()=runTest(dispatcher) {
+        // The app was ended during phone polishing: the recording is left transcribing with every part saved. The recovery sends no part.
+        val pcm=take(3);val id=pcm.recording!!.id
+        repeat(3) {store.text(id,it,StudioText("part"))}
+        store.modify(id) {it.copy(status="transcribing")}
+        var loadsAtPolish=-1
+        val ctl=controller(cleaner=DictationCleaner {_,_,_,_,_->loadsAtPolish=runLoads.get()+ownLoads.get();DictationCleanupResult("Hello world.","cleaned",style=PolishStyles.LIGHT,cleanedSections=1,totalSections=1)})
+        ctl.recover(store.get(id));untilPhase(ctl,StudioPhase.READY)
+        assertEquals("polishing ran",0,loadsAtPolish);assertEquals(0,runLoads.get());assertEquals(0,ownLoads.get())
+        ctl.close()
+    }
+    @Test fun `polishing waits for a run load that no part used, so the two models are never loaded together`()=runTest(dispatcher) {
+        // Part 1 is saved and part 2 is silent: a part is missing from the store, so the run loads, but nothing is ever sent to the engine.
+        val id=UUID.randomUUID().toString();store.create(id,16000)
+        store.append(id,TestPcm.speechMs(5_000));store.append(id,TestPcm.silence(25_000));store.append(id,TestPcm.silence(30_000))
+        store.text(id,0,StudioText("part"));store.modify(id) {it.copy(status="transcribing")}
+        val entered=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)
+        runLoader={entered.countDown();release.await(120,java.util.concurrent.TimeUnit.SECONDS);Fake().also {shared+=it}}
+        val polishing=java.util.concurrent.CountDownLatch(1);var closedAtPolish:Boolean?=null
+        val ctl=controller(cleaner=DictationCleaner {_,_,_,_,_->closedAtPolish=shared.singleOrNull()?.closed;polishing.countDown();DictationCleanupResult("Hello world.","cleaned",style=PolishStyles.LIGHT,cleanedSections=1,totalSections=1)})
+        try {
+            ctl.recover(store.get(id))
+            var waited=0;while(entered.count>0L && waited++<500) {runCurrent();Thread.sleep(10)}
+            assertEquals("the run's load started",0L,entered.count)
+            repeat(30) {runCurrent();Thread.sleep(10)}
+            assertEquals("polishing must not start while the speech model is still loading",1L,polishing.count)
+        } finally {release.countDown()}
+        untilPhase(ctl,StudioPhase.READY)
+        assertEquals("the model was gone when polishing started",true,closedAtPolish);assertEquals(0,ownLoads.get())
+        ctl.close()
+    }
+    @Test fun `the end of a live recording whose early load was skipped still loads per part`()=runTest(dispatcher) {
+        // Only Retry, a recovered recording and Transcribe again load once for the run: a live take that could not preload at its start is unchanged.
+        low=true
+        val mic=Mic();val ctl=controller(mic)
+        ctl.start();low=false
+        mic.done(take(2));untilPhase(ctl,StudioPhase.READY)
+        assertEquals(0,runLoads.get());assertEquals(2,ownLoads.get())
+        ctl.close()
     }
 
     // ---- a failed load of the run's recognizer is reported once, with its reason ----------------------------------------------------------
