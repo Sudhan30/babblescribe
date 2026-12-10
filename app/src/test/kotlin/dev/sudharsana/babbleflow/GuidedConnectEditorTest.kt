@@ -473,7 +473,7 @@ class GuidedConnectEditorTest {
     }
 
     @Test fun `a Deepgram key the check rejects is reported as rejected`() {
-        answer = KeyCheckResult.Rejected("")
+        answer = KeyCheckResult.Rejected(ConnectionNote.KEY_CHECK_REJECTED)
         show(deepgram)
         compose.onNodeWithText("API key").performTextInput(deepgramKey)
         compose.onNodeWithText("Test connection").performScrollTo().performClick()

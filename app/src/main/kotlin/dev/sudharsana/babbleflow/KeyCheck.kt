@@ -9,7 +9,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import org.json.JSONObject
 import java.io.IOException
 import kotlin.coroutines.resume
 
@@ -37,11 +36,15 @@ data class KeyCheckSpec(
     }
 }
 
-/** What a key check found. [message] is the provider's own words when it gave any, with the key removed and the length capped. */
+/**
+ * What a key check found, as values. [Rejected.note] and [CouldNotCheck.note] say which sentence applies; the screen renders it through `connectionNote`
+ * in the phone's language. The provider's own words (an answer body, its message) are read only to decide the result and are never kept in it, so
+ * nothing of them can reach the screen, a log or a diagnostics code (ADR 0018, rule 7).
+ */
 sealed interface KeyCheckResult {
     object Works : KeyCheckResult
-    data class Rejected(val message: String) : KeyCheckResult
-    data class CouldNotCheck(val message: String, val kind: FailureKind) : KeyCheckResult
+    data class Rejected(val note: ConnectionNote) : KeyCheckResult
+    data class CouldNotCheck(val note: ConnectionNote, val kind: FailureKind) : KeyCheckResult
     /** On this phone only is on: no request was made. */
     object NotCheckedPhoneOnly : KeyCheckResult
 }
@@ -54,9 +57,6 @@ object KeyCheck {
     /** The most of an answer that is read: a model list is large, and an answer past this is never "Works". */
     const val MAX_BODY = 2L * 1024 * 1024
     private const val SNIPPET = 8 * 1024
-    const val MAX_MESSAGE = 160
-    const val NO_CHECK = "No key check is known for this connection."
-    const val BAD_KEY = "The key has characters a key never has."
 
     /** The check for a connection's preset, or null when none is known. */
     fun specFor(connection: Connection): KeyCheckSpec? = keyCheckPresetFor(connection)?.keyCheck
@@ -92,11 +92,12 @@ object KeyCheck {
     private suspend fun run(connection: Connection, key: String, client: OkHttpClient, spec: KeyCheckSpec?, pinned: Boolean): KeyCheckResult {
         // First, before anything else: On this phone only means no request of the app's own.
         if (PhoneOnly.isOn()) return KeyCheckResult.NotCheckedPhoneOnly
-        if (spec == null) return KeyCheckResult.CouldNotCheck(NO_CHECK, FailureKind.BAD_REQUEST)
+        if (spec == null) return KeyCheckResult.CouldNotCheck(ConnectionNote.KEY_CHECK_INCONCLUSIVE, FailureKind.BAD_REQUEST)
         val trimmed = key.trim()
-        if (trimmed.isEmpty() || trimmed.any { it !in '!'..'~' }) return KeyCheckResult.Rejected(BAD_KEY)
+        if (trimmed.isEmpty()) return KeyCheckResult.Rejected(ConnectionNote.KEY_NEEDED)
+        if (trimmed.any { it !in '!'..'~' }) return KeyCheckResult.Rejected(ConnectionNote.KEY_CHARACTERS)
         val target = url(connection, spec, keyCheckPresetFor(connection), pinned)
-            ?: return KeyCheckResult.CouldNotCheck("This address is not the provider's own, so the key was not sent.", FailureKind.BAD_REQUEST)
+            ?: return KeyCheckResult.CouldNotCheck(ConnectionNote.KEY_NOT_SENT_ADDRESS, FailureKind.BAD_REQUEST)
         val request = Request.Builder().url(target).get().header("User-Agent", USER_AGENT).apply {
             when (spec.auth) {
                 KeyAuth.BEARER -> header("Authorization", "Bearer $trimmed")
@@ -107,12 +108,13 @@ object KeyCheck {
             }
         }.build()
         // A client that follows redirects would carry the key to another host. Copying a client is barred by NetworkSurfaceScanTest, so refuse it.
-        if (client.followRedirects || client.followSslRedirects) return KeyCheckResult.CouldNotCheck("The key was not sent.", FailureKind.BAD_REQUEST)
+        if (client.followRedirects || client.followSslRedirects) return KeyCheckResult.CouldNotCheck(ConnectionNote.KEY_CHECK_INCONCLUSIVE, FailureKind.BAD_REQUEST)
         return try {
-            execute(client, request) { interpret(spec, it, trimmed) }
+            execute(client, request) { interpret(spec, it) }
         } catch (e: IOException) {
             if (e.isPhoneOnlyRefusal()) KeyCheckResult.NotCheckedPhoneOnly
-            else KeyCheckResult.CouldNotCheck("Could not reach the provider.", if (e is java.io.InterruptedIOException) FailureKind.DEADLINE_OR_BAD_RESPONSE else FailureKind.OFFLINE)
+            else if (e is java.io.InterruptedIOException) KeyCheckResult.CouldNotCheck(ConnectionNote.TOOK_TOO_LONG, FailureKind.DEADLINE_OR_BAD_RESPONSE)
+            else KeyCheckResult.CouldNotCheck(ConnectionNote.CANNOT_REACH, FailureKind.OFFLINE)
         }
     }
 
@@ -129,26 +131,25 @@ object KeyCheck {
                     val result = try { response.use(read) } catch (e: IOException) {
                         if (continuation.isActive) continuation.resumeWith(Result.failure(e)); return
                     } catch (_: Throwable) {
-                        KeyCheckResult.CouldNotCheck("Could not read the provider's answer.", FailureKind.DEADLINE_OR_BAD_RESPONSE)
+                        KeyCheckResult.CouldNotCheck(ConnectionNote.UNUSUAL_ANSWER, FailureKind.DEADLINE_OR_BAD_RESPONSE)
                     }
                     if (continuation.isActive) continuation.resume(result)
                 }
             })
         }
 
-    private fun interpret(spec: KeyCheckSpec, response: Response, key: String): KeyCheckResult {
+    private fun interpret(spec: KeyCheckSpec, response: Response): KeyCheckResult {
         val code = response.code
         val raw = readBody(response)
         val body = raw?.take(SNIPPET).orEmpty()
-        val message = providerMessage(body, key)
         return when {
             // Works needs a JSON answer: a site that answers 200 with a web page for any path says nothing about the key.
             code in spec.works ->
                 if (raw != null && isJson(response) && isJsonDocument(raw)) KeyCheckResult.Works
-                else KeyCheckResult.CouldNotCheck("The provider answered, but not in the usual format.", FailureKind.DEADLINE_OR_BAD_RESPONSE)
+                else KeyCheckResult.CouldNotCheck(ConnectionNote.UNUSUAL_ANSWER, FailureKind.DEADLINE_OR_BAD_RESPONSE)
             code == 401 && spec.limitedKeyMarker != null && limited(body, spec.limitedKeyMarker) -> KeyCheckResult.Works
-            code in spec.rejected && (!spec.mustNameKey || namesKey(body)) -> KeyCheckResult.Rejected(message)
-            else -> KeyCheckResult.CouldNotCheck(message, ProviderFailures.kindOf(code, ProviderFailures.hasQuotaCode(body)))
+            code in spec.rejected && (!spec.mustNameKey || namesKey(body)) -> KeyCheckResult.Rejected(ConnectionNote.KEY_CHECK_REJECTED)
+            else -> ProviderFailures.kindOf(code, ProviderFailures.hasQuotaCode(body)).let { KeyCheckResult.CouldNotCheck(couldNotCheckNote(it), it) }
         }
     }
 
@@ -174,18 +175,11 @@ object KeyCheck {
 
     private fun namesKey(body: String): Boolean = body.lowercase().let { "api key" in it || "api_key" in it || "apikey" in it }
 
-    /** The provider's `error.message`, `message` or `detail.message`, with the key removed and capped. Blank when there is none. */
-    @VisibleForTesting internal fun providerMessage(body: String, key: String): String {
-        val text = runCatching {
-            val root = JsonGuard.objectValue(body)
-            val error = root.opt("error")
-            val detail = root.opt("detail")
-            (error as? JSONObject)?.optString("message")?.takeIf { it.isNotBlank() }
-                ?: (error as? String)
-                ?: (detail as? JSONObject)?.optString("message")?.takeIf { it.isNotBlank() }
-                ?: (detail as? String)
-                ?: root.optString("message").takeIf { it.isNotBlank() }
-        }.getOrNull().orEmpty()
-        return text.replace(key, "…").replace(Regex("[\\r\\n\\t]+"), " ").trim().take(MAX_MESSAGE)
+    /** The sentence for an answer that said nothing sure about the key: what the answer's kind says, never its text. */
+    private fun couldNotCheckNote(kind: FailureKind): ConnectionNote = when (kind) {
+        FailureKind.QUOTA_EXHAUSTED -> ConnectionNote.OUT_OF_CREDIT
+        FailureKind.RATE_LIMITED -> ConnectionNote.BUSY
+        FailureKind.SERVER_ERROR -> ConnectionNote.SERVICE_PROBLEM
+        else -> ConnectionNote.KEY_CHECK_INCONCLUSIVE
     }
 }

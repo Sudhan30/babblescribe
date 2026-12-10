@@ -47,12 +47,10 @@ internal suspend fun discoverModelListFor(connection: Connection, task: Task, ke
 }
 
 /** HTTP answers that mean "this address has no model list". */
-private val NO_LIST_CODES = setOf(404, 405, 501)
+internal val NO_LIST_CODES = setOf(404, 405, 501)
 
 /** Said when a service has no model list we can read. The Model ID field takes the name instead. */
 internal const val MODEL_LIST_HINT = "This service does not list its models. Type the model name from its website."
-internal const val MODEL_LIST_UNUSUAL = "Connected, but this service does not list models in the usual format"
-internal const val MODEL_LIST_EMPTY = "Connected, but this service lists no models. Type the model name from its website."
 
 /**
  * The state of one step's model form: the model, the speech language, the lookup of the connection's model list and the problem line.

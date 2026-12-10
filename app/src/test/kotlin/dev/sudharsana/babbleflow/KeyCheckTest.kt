@@ -80,8 +80,7 @@ class KeyCheckTest {
     @Test fun `a wrong OpenRouter key is Rejected, never Works`() {
         respond(401, """{"error":{"code":401,"message":"No auth credentials found"}}""")
         val result = check("OpenRouter")
-        assertTrue(result is KeyCheckResult.Rejected)
-        assertEquals("No auth credentials found", (result as KeyCheckResult.Rejected).message)
+        assertEquals(KeyCheckResult.Rejected(ConnectionNote.KEY_CHECK_REJECTED), result)
         assertEquals("/v1/key", seen.single().path)
     }
 
@@ -163,17 +162,41 @@ class KeyCheckTest {
         assertEquals("2023-06-01", seen.single().getHeader("anthropic-version"))
     }
 
-    @Test fun `the provider message is shown without the key and capped`() {
-        respond(401, """{"error":{"message":"Incorrect key $key was used ${"x".repeat(400)}"}}""")
-        val message = (check("OpenAI") as KeyCheckResult.Rejected).message
-        assertFalse(message.contains(key))
-        assertTrue(message.length <= KeyCheck.MAX_MESSAGE)
+    @Test fun `no word of the provider's answer is kept in any result`() {
+        val marker = "ZEBRAMARKER"
+        val bodies = listOf(
+            401 to """{"error":{"message":"Incorrect key $key was used $marker"}}""",
+            403 to """{"message":"$marker"}""",
+            429 to """{"error":{"message":"$marker","code":"insufficient_quota"}}""",
+            500 to """{"detail":"$marker"}""",
+            404 to "$marker is not a page",
+        )
+        for ((code, body) in bodies) {
+            respond(code, body)
+            for (title in listOf("OpenAI", "Groq", "Google Gemini")) {
+                val text = check(title).toString()
+                assertFalse("$code $title: $text", text.contains(marker) || text.contains(key))
+            }
+        }
+    }
+
+    @Test fun `the result for each answer names the cause by a note, never by the answer's own words`() {
+        respond(429, """{"error":{"code":"insufficient_quota"}}""")
+        assertEquals(KeyCheckResult.CouldNotCheck(ConnectionNote.OUT_OF_CREDIT, FailureKind.QUOTA_EXHAUSTED), check("OpenRouter"))
+        respond(429)
+        assertEquals(KeyCheckResult.CouldNotCheck(ConnectionNote.BUSY, FailureKind.RATE_LIMITED), check("Groq"))
+        respond(503)
+        assertEquals(KeyCheckResult.CouldNotCheck(ConnectionNote.SERVICE_PROBLEM, FailureKind.SERVER_ERROR), check("Groq"))
+        respond(403)
+        assertEquals(KeyCheckResult.CouldNotCheck(ConnectionNote.KEY_CHECK_INCONCLUSIVE, FailureKind.KEY_REJECTED), check("OpenAI"))
+        respond(200, "<html>hello</html>")
+        assertEquals(KeyCheckResult.CouldNotCheck(ConnectionNote.UNUSUAL_ANSWER, FailureKind.DEADLINE_OR_BAD_RESPONSE), check("Groq"))
     }
 
     @Test fun `a key with spaces or line breaks inside is Rejected without a request`() {
-        assertTrue(check("Groq", "gsk bad").let { it is KeyCheckResult.Rejected })
-        assertTrue(check("Groq", "").let { it is KeyCheckResult.Rejected })
-        assertTrue(check("Groq", "gsk_\nabc").let { it is KeyCheckResult.Rejected })
+        assertEquals(KeyCheckResult.Rejected(ConnectionNote.KEY_CHARACTERS), check("Groq", "gsk bad"))
+        assertEquals(KeyCheckResult.Rejected(ConnectionNote.KEY_NEEDED), check("Groq", ""))
+        assertEquals(KeyCheckResult.Rejected(ConnectionNote.KEY_CHARACTERS), check("Groq", "gsk_\nabc"))
         assertEquals(0, seen.size)
     }
 
