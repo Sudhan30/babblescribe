@@ -60,8 +60,7 @@ class RunRecognizerTest {
     @After fun tearDown() {
         VoiceRecordingStore.resetForTest()
         // No test may leave a recognizer counted: a leak would turn preloading off for the rest of the process.
-        val end=System.nanoTime()+60_000_000_000L;while(TakeRecognizer.alive.get()!=0 && System.nanoTime()<end)Thread.sleep(10)
-        assertEquals("recognizers still counted after the test",0,TakeRecognizer.alive.get())
+        awaitRecognizersGone()
     }
     @Before fun setup() {
         runCatching {androidx.work.WorkManager.initialize(c,androidx.work.Configuration.Builder().build())}
@@ -90,6 +89,8 @@ class RunRecognizerTest {
         repeat(500) {runCurrent();if(controller.state.value.phase!=StudioPhase.PROCESSING && controller.state.value.phase!=StudioPhase.RECORDING)return;Thread.sleep(10)}
         fail("take did not leave PROCESSING: ${controller.state.value.phase}")
     }
+    /** Before a second run starts: every recognizer an earlier run of this test held is closed and the count is back to 0, or the second run's load is refused. */
+    private fun awaitEarlierRunsGone()=awaitRecognizersGone(*shared.toList().map {f->{f.closed}}.toTypedArray())
     private fun awaitClosed(f:Fake) {val end=System.nanoTime()+60_000_000_000L;while(!f.closed && System.nanoTime()<end)Thread.sleep(10);assertTrue("closed",f.closed)}
 
     @Test fun `a recovered recording of three parts loads the phone model once`()=runTest(dispatcher) {
@@ -113,6 +114,7 @@ class RunRecognizerTest {
         assertEquals(StudioPhase.ERROR,ctl.state.value.phase);assertTrue(ctl.state.value.retry)
         assertEquals("a low memory phone starts no run load",0,runLoads.get());assertEquals(1,ownLoads.get())
         low=false;ownLoader={Fake().also {owned+=it}}
+        awaitEarlierRunsGone()
         ctl.retry();untilPhase(ctl,StudioPhase.READY)
         assertEquals(1,runLoads.get());assertEquals("the retry's parts loaded nothing of their own",1,ownLoads.get())
         assertEquals(3,shared.single().decodes.get());awaitClosed(shared.single())
@@ -128,6 +130,7 @@ class RunRecognizerTest {
         val ctl=controller()
         ctl.recover(store.get(id),RouteOverride(null));untilPhase(ctl,StudioPhase.ERROR)
         assertTrue(ctl.state.value.retry);assertEquals(1,runLoads.get())
+        awaitEarlierRunsGone()    // the failed pass closes its model on a background thread, after it published ERROR
         ctl.retry();untilPhase(ctl,StudioPhase.READY)
         assertEquals("the retry loaded the model once for its own run",2,runLoads.get());assertEquals("no part loaded its own",0,ownLoads.get())
         assertEquals("the retry sent the parts the pass had not saved",2,shared[1].decodes.get())
@@ -256,6 +259,7 @@ class RunRecognizerTest {
         watching=true;ctl.recover(partial.recording!!);watching=false
         assertEquals("recover read the store on the main thread: $reads",emptyList<String>(),reads.toList())
         untilPhase(ctl,StudioPhase.READY)
+        awaitEarlierRunsGone()
         val saved=take(2);repeat(2) {store.text(saved.recording!!.id,it,StudioText("part"))};store.modify(saved.recording!!.id) {it.copy(status="transcribing")}
         val recovered=store.get(saved.recording!!.id)
         watching=true;ctl.recover(recovered);watching=false
@@ -277,6 +281,7 @@ class RunRecognizerTest {
         ctl.start();mic.done(take(3));settle(ctl)
         assertEquals(StudioPhase.ERROR,ctl.state.value.phase);assertTrue(ctl.state.value.retry)
         low=false;ownLoader={Fake().also {owned+=it}}
+        awaitEarlierRunsGone()
         watching=true;ctl.retry();watching=false
         assertEquals("Retry read the store on the main thread: $reads",emptyList<String>(),reads.toList())
         untilPhase(ctl,StudioPhase.READY)
@@ -285,10 +290,19 @@ class RunRecognizerTest {
     }
     @Test fun `polishing waits for a run load that no part used, so the two models are never loaded together`()=runTest(dispatcher) {
         // Part 1 is saved and part 2 is silent: a part is missing from the store, so the run loads, but nothing is ever sent to the engine.
+        // A load that has not begun when the run ends is skipped on purpose, so the run must not read a part before its load has begun: the store holds every
+        // read off the main thread until the loader was entered, and the test then waits for what it can see and not for how fast the load thread starts.
+        val entered=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)
+        val mainThread=Thread.currentThread()
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey();val inner=AesHistoryCipher {key}
+        val gated=object:HistoryCipher {
+            override fun encrypt(bytes:ByteArray,aad:ByteArray)=inner.encrypt(bytes,aad)
+            override fun decrypt(bytes:ByteArray,aad:ByteArray):ByteArray {if(Thread.currentThread()!==mainThread)entered.await(60,java.util.concurrent.TimeUnit.SECONDS);return inner.decrypt(bytes,aad)}
+        }
+        store=VoiceRecordingStore.createForTest(File(c.cacheDir,"run-recognizer-gated-${UUID.randomUUID()}"),gated)
         val id=UUID.randomUUID().toString();store.create(id,16000)
         store.append(id,TestPcm.speechMs(5_000));store.append(id,TestPcm.silence(25_000));store.append(id,TestPcm.silence(30_000))
         store.text(id,0,StudioText("part"));store.modify(id) {it.copy(status="transcribing")}
-        val entered=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)
         runLoader={entered.countDown();release.await(120,java.util.concurrent.TimeUnit.SECONDS);Fake().also {shared+=it}}
         val polishing=java.util.concurrent.CountDownLatch(1);var closedAtPolish:Boolean?=null
         val ctl=controller(cleaner=DictationCleaner {_,_,_,_,_->closedAtPolish=shared.singleOrNull()?.closed;polishing.countDown();DictationCleanupResult("Hello world.","cleaned",style=PolishStyles.LIGHT,cleanedSections=1,totalSections=1)})
@@ -296,6 +310,7 @@ class RunRecognizerTest {
             ctl.recover(store.get(id))
             var waited=0;while(entered.count>0L && waited++<500) {runCurrent();Thread.sleep(10)}
             assertEquals("the run's load started",0L,entered.count)
+            // The one bounded negative check of this file: something that must not happen has nothing to wait for, so the main thread is run for 300 ms and polishing must still be waiting.
             repeat(30) {runCurrent();Thread.sleep(10)}
             assertEquals("polishing must not start while the speech model is still loading",1L,polishing.count)
         } finally {release.countDown()}

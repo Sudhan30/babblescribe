@@ -413,6 +413,8 @@ class StudioController(
         // A run whose parts are all saved already sends none, so it loads nothing. A holder that is already closed (Retry closed the held model of another
         // key) counts as no holder. The model that was just closed releases its count only when its native close returns, which the job below waits for
         // before the run's load starts, so two models are never in memory together.
+        // The limit: a Retry tapped while the failed run's model is still being closed meets the guard in [preloadFor] that never allows two models at once,
+        // so it refuses the run's load and the parts of that Retry load their own model, as before this change. It costs time, never a result.
         var loadAfter:TakeRecognizer?=null
         if(loadOnce && take?.started!=true && !everyPartSaved(pcm,resume)) {
             take=null
@@ -1038,6 +1040,7 @@ class StudioController(
         val model=SpeechPreload.phoneModel(selected,PhoneOnly.isOn()) ?: return
         if(runCatching(lowMemory).getOrDefault(true))return   // fail closed: when memory cannot be read, nothing loads early
         // Never queue behind another take's load, and never put a second model in memory next to one that is still loading or closing: that take loads at Stop.
+        // For a run (Retry, a recovered recording, Transcribe again) a refusal here means its parts load their own model, as before: slower, never a different result.
         if(TakeRecognizer.alive.get()>0)return
         // A flipped recording loads Whisper under auto, as PhoneEngine asks for it; a live take is never flipped yet, and other models ignore the language.
         val language=if(selected.flipped)"" else selected.languages.singleOrNull().orEmpty()

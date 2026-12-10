@@ -53,7 +53,7 @@ class StudioLanguageTest {
 
     @Before fun setUp() {
         runCatching { androidx.work.WorkManager.initialize(app, androidx.work.Configuration.Builder().build()) }
-        awaitNoRecognizers()
+        awaitRecognizersGone()
         support.setUp()
         SpeedFlags.preload = true
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
@@ -68,13 +68,7 @@ class StudioLanguageTest {
         controllers.forEach { it.close() }
         VoiceRecordingStore.resetForTest(); store.root.deleteRecursively(); privateStore.root.deleteRecursively()
         support.tearDown()
-        awaitNoRecognizers()
-    }
-
-    private fun awaitNoRecognizers() {
-        val end = System.nanoTime() + 60_000_000_000L
-        while (TakeRecognizer.alive.get() != 0 && System.nanoTime() < end) Thread.sleep(10)
-        assertEquals("recognizers still counted", 0, TakeRecognizer.alive.get())
+        awaitRecognizersGone()
     }
 
     private fun waitUntil(what: String, test: () -> Boolean) {
