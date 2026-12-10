@@ -46,6 +46,8 @@ class OverlayOwnTakeVisibleTest {
     /** What the speech step does: waits for [gate] and answers, unless a test makes it fail. */
     private var speech: () -> StudioText = { gate.await(10, TimeUnit.SECONDS); StudioText("Meet me at noon") }
     private var clock = 1_000_000L
+    /** The route a take starts on. A test makes it throw to give the take a setup failure (it never began, so its session id is empty). */
+    private var route: () -> StudioRoute = { StudioRoute(false, "whisper-large-v3", "Fixture", ServerConfig("https://speech.example", allowNoKey = true)) }
 
     private val mic = object : StudioAudioSource {
         var fail: ((String) -> Unit)? = null
@@ -60,7 +62,7 @@ class OverlayOwnTakeVisibleTest {
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "overlay-own-take-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
         controller = StudioController(app, repo, { mic }, StudioSpeechProcessor { _, _ -> speech() },
-            { StudioRoute(false, "whisper-large-v3", "Fixture", ServerConfig("https://speech.example", allowNoKey = true)) }, { true })
+            { route() }, { true })
         runtimeField.set(null, controller)
         connect()
         shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
@@ -293,6 +295,35 @@ class OverlayOwnTakeVisibleTest {
         assertEquals("nothing is lost", StudioPhase.ERROR, controller.state.value.phase)
         keyboard(true); advance(450)
         assertTrue("it still comes back with the next open keyboard", shown())
+    }
+
+    @Test fun `a second floating mic start that fails at setup gets its own minute, though a setup failure has no session id`() {
+        keyboard(true); advance(450)
+        // The field a tap on the bubble dictates into; the provider is replaced because the test's accessibility tree is not sealed.
+        val target = AccessibilityNodeInfo.obtain().apply { isFocused = true; isEditable = true }
+        field("focusProvider").set(service, { target })
+        route = { error("Choose a speech engine in Settings.") }
+        call("startRecording")
+        until("the first setup failure") { controller.state.value.phase == StudioPhase.ERROR }
+        assertEquals("overlay", controller.state.value.source)
+        assertEquals("a setup failure has no session", "", controller.state.value.sessionId)
+        closeKeyboard()
+        assertTrue("the first failure keeps the bubble", shown())
+        advance(DictationOverlayService.ERROR_KEEP_MS + 5_000)
+        assertTrue("and its minute is used up", hidden())
+        keyboard(true); advance(450)
+        assertTrue(shown())
+        route = { error("Not enough free storage to record.") }
+        call("startRecording")
+        advance(450)
+        assertEquals("Not enough free storage to record.", controller.state.value.message)
+        assertEquals("", controller.state.value.sessionId)
+        closeKeyboard()
+        assertTrue("the second failure is a new error: the bubble stays", shown())
+        advance(DictationOverlayService.ERROR_KEEP_MS - 5_000)
+        assertTrue("for its own minute", shown())
+        advance(6_000)
+        assertTrue("and no longer", hidden())
     }
 
     @Test fun `a first emission that throws does not make the next real error look like one that was pending`() {

@@ -601,7 +601,7 @@ class DictationOverlayService : AccessibilityService() {
      * Starts the clock of a floating mic error when the error appears, and clears it when the session is anything else. Runs on every emission of the state
      * collector, before the visibility checks, so the other conditions of [wantsOverlay] (the lock screen, BabbleScribe in front) cannot delay it: an error
      * that happened while the phone was locked has already used its time when the phone is unlocked. A Retry goes through PROCESSING, which clears the key,
-     * so a second failure with the same message counts afresh, and so does the Retry action, which clears it. A new message on the same error does not. An error already pending when the service connected did not appear on this service's watch,
+     * so a second failure with the same message counts afresh, and so do the Retry action and a new floating mic start, which clear it. A new message on the same error does not. An error already pending when the service connected did not appear on this service's watch,
      * so its time is counted as used and it never brings the bubble back by itself. Memory only; it builds the key only while the phase is ERROR.
      */
     private fun trackOwnError(session: StudioState) {
@@ -2051,6 +2051,9 @@ class DictationOverlayService : AccessibilityService() {
             is WritingChoices.Target.Paired->SessionProviders(CleanupProviderConfig.load(this),"",commands,paired=writing.config to writing.key)
             null->SessionProviders(CleanupProviderConfig.load(this),"",commands)
         }
+        // A new attempt is a new error if it fails: a take that never began (no microphone permission, no speech engine, low storage) has no session id, so
+        // two such failures would otherwise share one clock key and the second would inherit the first one's used up minute.
+        errorKey=""
         controller.start(copyOnReady=true,fromOverlay=true);controller.lock()
         if(controller.state.value.phase==StudioPhase.ERROR)toast(controller.state.value.message)
     }
