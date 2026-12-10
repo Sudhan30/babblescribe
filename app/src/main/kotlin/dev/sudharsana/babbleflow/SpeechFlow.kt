@@ -346,10 +346,11 @@ object SpeechFlows {
     }
 
     /**
-     * The consent tap: puts the step (connection [connectionId], [model], [language]) at the end of the flow and stamps `addedAt`.
-     * Nothing else may add a cloud step. The held step it names comes back in place with a fresh stamp, which is what
-     * re-consenting after a host change means (each held step is confirmed on its own). A step already in the flow moves to the end with a fresh stamp.
-     * The place it gets is [joinPosition]: the same function, so the number the consent sheet shows is the place the step lands.
+     * The consent tap of Advanced: puts the step (connection [connectionId], [model], [language]) where [joinPosition] says and stamps `addedAt`.
+     * This and [useFirst] (a simple choice, after its own confirm) are the only two functions that add a cloud step. The held step it names
+     * comes back in place with a fresh stamp, which is what re-consenting after a host change means (each held step is confirmed on its own).
+     * A step already in the flow is placed again by the same rule, with a fresh stamp. [joinPosition] and this function share one placement
+     * rule, so the number the consent sheet shows is the place the step lands.
      */
     fun addToFlow(c: Context, connectionId: String, model: String, language: String = "auto", now: Long = System.currentTimeMillis()) {
         val flow = load(c)
