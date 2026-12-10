@@ -481,7 +481,7 @@
     <string name="quick_tile_label">Nota de voz</string>
     <string name="quick_tile_subtitle_idle">Toca para grabar</string>
     <string name="quick_tile_subtitle_recording">Grabando</string>
-    <string name="quick_tile_subtitle_open">Toca para abrir</string>
+    <string name="quick_tile_subtitle_open">Abre para seguir</string>
     <string name="quick_widget_description">Graba una nota de voz y mira el título de tu última nota.</string>
     <string name="quick_widget_record">Grabar</string>
     <string name="quick_widget_record_description">Grabar una nota de voz</string>

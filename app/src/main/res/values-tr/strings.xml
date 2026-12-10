@@ -481,7 +481,7 @@
     <string name="quick_tile_label">Sesli not</string>
     <string name="quick_tile_subtitle_idle">Kaydetmek için dokunun</string>
     <string name="quick_tile_subtitle_recording">Kaydediliyor</string>
-    <string name="quick_tile_subtitle_open">Açmak için dokunun</string>
+    <string name="quick_tile_subtitle_open">Devam etmek için açın</string>
     <string name="quick_widget_description">Sesli not kaydedin ve son notunuzun başlığını görün.</string>
     <string name="quick_widget_record">Kaydet</string>
     <string name="quick_widget_record_description">Sesli not kaydet</string>

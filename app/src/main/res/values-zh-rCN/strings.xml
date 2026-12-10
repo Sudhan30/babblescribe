@@ -481,7 +481,7 @@
     <string name="quick_tile_label">语音笔记</string>
     <string name="quick_tile_subtitle_idle">点按开始录音</string>
     <string name="quick_tile_subtitle_recording">正在录音</string>
-    <string name="quick_tile_subtitle_open">点按打开</string>
+    <string name="quick_tile_subtitle_open">打开以继续</string>
     <string name="quick_widget_description">录制语音笔记，并查看最新笔记的标题。</string>
     <string name="quick_widget_record">录音</string>
     <string name="quick_widget_record_description">录制语音笔记</string>
