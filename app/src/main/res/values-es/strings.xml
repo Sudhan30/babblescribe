@@ -1645,6 +1645,9 @@
     <string name="tdy_polish_no_answer">El pulido no obtuvo respuesta a tiempo. Inténtalo de nuevo en un momento. Se conservan tus palabras sin cambios.</string>
     <string name="tdy_polish_settings_changed">El pulido se detuvo porque cambió su configuración o un paso no estaba disponible. Inténtalo de nuevo. Se conservan tus palabras sin cambios.</string>
     <string name="tdy_polish_unconfigured">Mi servidor GPU no tiene el pulido configurado. Configúralo en el servidor o elige otro paso en Ajustes. Se conservan tus palabras sin cambios.</string>
+    <string name="tdy_polish_model_refused">El servicio no aceptó el modelo elegido para el pulido. Elige otro modelo para ese paso en Ajustes. Se conservan tus palabras sin cambios.</string>
+    <string name="tdy_polish_service_setup">El servicio no aceptó la solicitud de pulido. Revisa su conexión y su modelo en Ajustes. Se conservan tus palabras sin cambios.</string>
+    <string name="tdy_polish_service_trouble">El servicio no respondió o tuvo un problema. Inténtalo de nuevo en un momento. Se conservan tus palabras sin cambios.</string>
     <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
     <string name="tdy_step_notice">%1$s: %2$s</string>
     <string name="tdy_long_custom">Nota larga · tu estilo se aplicó a cada parte por separado</string>

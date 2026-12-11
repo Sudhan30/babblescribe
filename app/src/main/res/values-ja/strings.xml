@@ -1645,6 +1645,9 @@
     <string name="tdy_polish_no_answer">整形は時間内に応答を得られませんでした。しばらくしてからもう一度お試しください。言葉はそのまま残ります。</string>
     <string name="tdy_polish_settings_changed">設定が変わったか、ステップが使えなかったため、整形は止まりました。もう一度お試しください。言葉はそのまま残ります。</string>
     <string name="tdy_polish_unconfigured">自分のGPUサーバーには整形が設定されていません。サーバーで設定するか、設定で別のステップを選んでください。言葉はそのまま残ります。</string>
+    <string name="tdy_polish_model_refused">サービスが整形に選んだモデルを受け付けませんでした。設定でそのステップの別のモデルを選んでください。言葉はそのまま残ります。</string>
+    <string name="tdy_polish_service_setup">サービスが整形のリクエストを受け付けませんでした。設定で接続とモデルを確認してください。言葉はそのまま残ります。</string>
+    <string name="tdy_polish_service_trouble">サービスが応答しなかったか、問題が発生しました。しばらくしてからもう一度お試しください。言葉はそのまま残ります。</string>
     <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
     <string name="tdy_step_notice">%1$s：%2$s</string>
     <string name="tdy_long_custom">長いメモ · スタイルは各パートに個別に適用されました</string>

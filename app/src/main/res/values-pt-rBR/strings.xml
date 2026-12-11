@@ -1645,6 +1645,9 @@
     <string name="tdy_polish_no_answer">O refinamento não recebeu resposta a tempo. Tente de novo em instantes. Suas palavras foram mantidas sem alterações.</string>
     <string name="tdy_polish_settings_changed">O refinamento parou porque as configurações mudaram ou uma etapa não estava disponível. Tente de novo. Suas palavras foram mantidas sem alterações.</string>
     <string name="tdy_polish_unconfigured">Meu servidor GPU não tem o refinamento configurado. Configure-o no servidor ou escolha outra etapa em Configurações. Suas palavras foram mantidas sem alterações.</string>
+    <string name="tdy_polish_model_refused">O serviço não aceitou o modelo escolhido para o refinamento. Escolha outro modelo para essa etapa em Configurações. Suas palavras foram mantidas sem alterações.</string>
+    <string name="tdy_polish_service_setup">O serviço não aceitou a solicitação de refinamento. Confira a conexão e o modelo dele em Configurações. Suas palavras foram mantidas sem alterações.</string>
+    <string name="tdy_polish_service_trouble">O serviço não respondeu ou teve um problema. Tente de novo em instantes. Suas palavras foram mantidas sem alterações.</string>
     <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
     <string name="tdy_step_notice">%1$s: %2$s</string>
     <string name="tdy_long_custom">Nota longa · seu estilo foi aplicado a cada parte separadamente</string>

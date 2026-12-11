@@ -108,6 +108,8 @@ internal object UserText {
             PolishNotices.CUSTOM_SCRIPT to custom, PolishNotices.CUSTOM_OVERFLOW to custom, PolishNotices.CUSTOM_PROMPT to custom,
             PolishNotices.CUSTOM_OTHER to custom,
             PolishNotices.CHANGED_TOO_MUCH to tooMuch, PolishNotices.FILLERS_FAILED to tooMuch,
+            PolishNotices.MODEL_REFUSED to R.string.tdy_polish_model_refused, PolishNotices.SERVICE_SETUP to R.string.tdy_polish_service_setup,
+            PolishNotices.SERVICE_UNAVAILABLE to R.string.tdy_polish_service_trouble,
         ) + LocalPolishPlan.Skip.values().associate { PolishNotices.skipped(it) to phone }
     }
     internal const val POLISH_CHOICE_NEEDED = "Choose a polishing model or turn polishing off"

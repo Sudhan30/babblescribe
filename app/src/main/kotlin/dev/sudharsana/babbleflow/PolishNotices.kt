@@ -39,6 +39,13 @@ internal object PolishNotices {
     const val CHANGED_TOO_MUCH = "Polishing changed too much, so your original words were kept"
     const val UNAVAILABLE = "BabbleScribe server unavailable$KEPT" // brand-legacy: the stored key keeps its old words
 
+    /** A connection step whose service refused the model it was asked for (the strict rule of [ModelRefusal]). Names no model. */
+    const val MODEL_REFUSED = "Polishing model not accepted$KEPT"
+    /** A connection step whose service did not accept the request for another reason (a 4xx other than 429 that is not a refusal). Never said of the paired server. */
+    const val SERVICE_SETUP = "Polishing service needs setup$KEPT"
+    /** A connection step that could not be reached or answered with a server error. Never said of the paired server, which keeps [UNAVAILABLE]. */
+    const val SERVICE_UNAVAILABLE = "Polishing service unavailable$KEPT"
+
     /** The stored key for a phone skip: the plan's own note, then the shared ending. */
     fun skipped(skip: LocalPolishPlan.Skip) = skip.note + KEPT
 

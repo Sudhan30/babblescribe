@@ -1645,6 +1645,9 @@
     <string name="tdy_polish_no_answer">润色未能及时得到响应。请稍后再试。已原样保留您的文字。</string>
     <string name="tdy_polish_settings_changed">润色已停止，因为其设置已更改或某个步骤不可用。请重试。已原样保留您的文字。</string>
     <string name="tdy_polish_unconfigured">我的 GPU 服务器尚未设置润色。请在服务器上设置，或在设置中选择其他步骤。已原样保留您的文字。</string>
+    <string name="tdy_polish_model_refused">服务不接受为润色选择的模型。请在设置中为该步骤选择其他模型。已原样保留您的文字。</string>
+    <string name="tdy_polish_service_setup">服务不接受润色请求。请在设置中检查其连接和模型。已原样保留您的文字。</string>
+    <string name="tdy_polish_service_trouble">服务没有响应或出现问题。请稍后再试。已原样保留您的文字。</string>
     <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
     <string name="tdy_step_notice">%1$s：%2$s</string>
     <string name="tdy_long_custom">长笔记 · 您的风格已分别应用于每一部分</string>

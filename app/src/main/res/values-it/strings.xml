@@ -1645,6 +1645,9 @@
     <string name="tdy_polish_no_answer">La rifinitura non ha ricevuto risposta in tempo. Riprova tra un momento. Le tue parole sono conservate senza modifiche.</string>
     <string name="tdy_polish_settings_changed">La rifinitura si è fermata perché le sue impostazioni sono cambiate o un passaggio non era disponibile. Riprova. Le tue parole sono conservate senza modifiche.</string>
     <string name="tdy_polish_unconfigured">Il mio server GPU non ha la rifinitura configurata. Configurala sul server o scegli un altro passaggio in Impostazioni. Le tue parole sono conservate senza modifiche.</string>
+    <string name="tdy_polish_model_refused">Il servizio non ha accettato il modello scelto per la rifinitura. Scegli un altro modello per quel passaggio in Impostazioni. Le tue parole sono conservate senza modifiche.</string>
+    <string name="tdy_polish_service_setup">Il servizio non ha accettato la richiesta di rifinitura. Controlla la sua connessione e il suo modello in Impostazioni. Le tue parole sono conservate senza modifiche.</string>
+    <string name="tdy_polish_service_trouble">Il servizio non ha risposto o ha avuto un problema. Riprova tra un momento. Le tue parole sono conservate senza modifiche.</string>
     <string name="tdy_nothing_changed_because">%1$s · %2$s</string>
     <string name="tdy_step_notice">%1$s: %2$s</string>
     <string name="tdy_long_custom">Nota lunga · il tuo stile è stato applicato a ogni parte separatamente</string>
