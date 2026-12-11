@@ -243,6 +243,11 @@ internal class AuditApp(
                 compose.onNodeWithText("My cloud key").performScrollTo().performClick()
                 compose.awaitTag("choice-sheet")
             },
+            "plain-key-form" to {
+                compose.onNodeWithText("My cloud key").performScrollTo().performClick()
+                compose.onNodeWithText("Groq").performScrollTo().performClick()
+                compose.waitUntilIdling { compose.onAllNodesWithText("Continue").fetchSemanticsNodes().isNotEmpty() }
+            },
             "guided-speech-confirm" to {
                 compose.onNodeWithText("My cloud key").performScrollTo().performClick()
                 compose.onNodeWithText("Groq").performScrollTo().performClick()
@@ -403,6 +408,6 @@ internal class AuditApp(
 
         /** The newest screens. A walk that never reached one of them has silently stopped auditing it, so both tests assert these were visited. */
         fun newScreens(populated: Boolean): Set<String> =
-            setOf(Routes.ADVANCED, FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED, INSIGHTS_DETAILS, INSIGHTS_DETAILS_BOTTOM) + (if (populated) setOf(AUDIO_ONLY, MEETING_VIEW, MEETING_VIEW_MORE) else emptySet())
+            setOf(Routes.ADVANCED, FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED, INSIGHTS_DETAILS, INSIGHTS_DETAILS_BOTTOM) + (if (populated) setOf(AUDIO_ONLY, MEETING_VIEW, MEETING_VIEW_MORE) else setOf("plain-key-form"))
     }
 }
