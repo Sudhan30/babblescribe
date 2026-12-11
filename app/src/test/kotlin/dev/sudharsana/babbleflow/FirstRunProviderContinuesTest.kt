@@ -31,6 +31,7 @@ class FirstRunProviderContinuesTest {
     private lateinit var studio: StudioViewModel
 
     @Before fun freshInstall() {
+        FakeAndroidKeyStore.install()
         val c = compose.activity
         c.appPrefs().edit().clear().putBoolean(NotificationAsk.KEY, true).commit()
         MODEL_CATALOG.forEach { ModelDownloader.delete(c, it) }
@@ -40,27 +41,32 @@ class FirstRunProviderContinuesTest {
         studio = StudioViewModel(c, history, { error("no recording in this test") }, StudioSpeechProcessor { _, _ -> StudioText("x", language = "en") }, { StudioRoute(true, "m", "This phone") }, { true })
     }
 
+    @org.junit.After fun teardown() { FakeAndroidKeyStore.remove() }
+
     private fun onStep(n: Int) = compose.waitUntilIdling { compose.onAllNodesWithText("Step $n of ", substring = true).fetchSemanticsNodes().isNotEmpty() }
 
     private fun back() { compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
 
-    private fun saveCloud() {
-        Connections.save(compose.activity, Connection("openai", "OpenAI", ConnectionKind.OPENAI_COMPATIBLE, "https://api.openai.com/v1", allowNoKey = true, preset = "OpenAI"), "")
-        assertTrue(FirstRun.completeSaved(compose.activity.appPrefs(), FirstRunChoice.CLOUD))
+    private fun completeCloud() {
+        compose.onNodeWithText("Groq").performScrollTo().performClick()
+        compose.onNodeWithText("API key").performTextInput("gsk_test_12345")
+        compose.onNodeWithText("Continue").performScrollTo().performClick()
+        compose.onNodeWithText("Use for dictation").performClick()
     }
 
-    private fun saveServer() {
-        Connections.pairServer(compose.activity, "My GPU server", "https://gpu.example.org/v1", "", false, "whisper-large-v3", "auto", allowNoKey = true)
-        assertTrue(FirstRun.completeSaved(compose.activity.appPrefs(), FirstRunChoice.SERVER))
+    private fun completeServer() {
+        val code = """{"version":1,"base_url":"https://gpu.example.org/v1","api_key":"tok-1","model":"whisper-large-v3","language":"auto"}"""
+        compose.onNodeWithTag("guided-server-code-field").performTextInput(code)
+        compose.onNodeWithText("Import code").performClick()
+        compose.onNodeWithText("Use for dictation").performClick()
     }
 
-    private fun walk(choiceText: String, save: () -> Unit) {
+    private fun walk(choiceText: String, complete: () -> Unit) {
         val c = compose.activity
         compose.setContent { BabbleFlowApp(c, "home", history, studio) }
         compose.onNodeWithText(choiceText).performClick()
-        // The provider screen is open. Saving and leaving it must continue setup, not show Home.
-        save()
-        back()
+        // The guided path continues directly to Polishing with no manual Back.
+        complete()
         onStep(2)
         compose.onNodeWithTag("setup-polish-continue").performScrollTo().performClick()
         // Microphone, still to be allowed.
@@ -84,12 +90,12 @@ class FirstRunProviderContinuesTest {
     }
 
     @Test fun `a cloud key first run continues through polishing, the microphone and the floating mic`() {
-        walk("My cloud key", ::saveCloud)
+        walk("My cloud key", ::completeCloud)
         assertEquals(FirstRunChoice.CLOUD.key, compose.activity.appPrefs().getString(FirstRun.KEY, null))
     }
 
     @Test fun `a GPU server first run continues through the same steps`() {
-        walk("My GPU server", ::saveServer)
+        walk("My GPU server", ::completeServer)
         assertEquals(FirstRunChoice.SERVER.key, compose.activity.appPrefs().getString(FirstRun.KEY, null))
     }
 
@@ -98,7 +104,7 @@ class FirstRunProviderContinuesTest {
         shadowOf(c.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         compose.setContent { BabbleFlowApp(c, "home", history, studio) }
         compose.onNodeWithText("My cloud key").performClick()
-        saveCloud(); back(); onStep(2)
+        completeCloud(); onStep(2)
         compose.onNodeWithTag("setup-polish-continue").performScrollTo().performClick()
         onStep(3)
         compose.onNodeWithText("Microphone allowed.").assertIsDisplayed()
@@ -110,8 +116,9 @@ class FirstRunProviderContinuesTest {
         val c = compose.activity
         compose.setContent { BabbleFlowApp(c, "home", history, studio) }
         compose.onNodeWithText("My cloud key").performClick()
-        saveCloud(); back(); onStep(2)
+        completeCloud(); onStep(2)
         back()
         compose.waitUntilIdling { compose.onAllNodesWithText("How should BabbleScribe hear you?").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("first-run-card-cloud", useUnmergedTree = true).onChildren().filterToOne(isSelectable()).assertIsSelected()
     }
 }

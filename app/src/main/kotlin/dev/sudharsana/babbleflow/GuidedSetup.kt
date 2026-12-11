@@ -187,6 +187,7 @@ internal class ModelSetup(
     onRestart: () -> Unit = {},
 ) {
     var stage by rememberSaveable { mutableStateOf(SetupStage.CHOICE.name) }
+    var guidedPath by rememberSaveable { mutableStateOf("") }
     // Empty until the user picks another model: the model on offer follows the language pair, which can be set on the first screen.
     var archive by rememberSaveable { mutableStateOf("") }
     var micAsked by rememberSaveable { mutableStateOf(false) }
@@ -203,6 +204,11 @@ internal class ModelSetup(
     val model = MODEL_CATALOG.firstOrNull { it.archive == archive } ?: FirstRun.suggestedModel(prefs = prefs)
     // The chooser's own saved state comes back when the provider screen is left; in provider mode that position means "continue".
     val current = SetupStage.valueOf(stage).let { if (viaProvider && it == SetupStage.CHOICE) SetupStage.POLISH else it }
+    val isProviderPath = remember(stage, viaProvider) {
+        viaProvider || (stage != SetupStage.CHOICE.name &&
+            activity.appPrefs().contains(SpeechFlows.KEY) &&
+            SpeechFlows.choice(activity).card.let { it == SpeechCard.CLOUD || it == SpeechCard.SERVER })
+    }
 
     var pulse by remember { mutableIntStateOf(0) }
     val phase = remember(pulse, archive, stage) { setup.phase(model) }
@@ -257,10 +263,10 @@ internal class ModelSetup(
         when (current) {
             SetupStage.CHOICE -> Unit
             SetupStage.MODEL -> { if (setup.busy(model)) setup.cancel(model); go(SetupStage.CHOICE) }
-            SetupStage.POLISH -> if (viaProvider) onRestart() else go(SetupStage.MODEL)
+            SetupStage.POLISH -> if (isProviderPath) { onRestart(); go(SetupStage.CHOICE) } else go(SetupStage.MODEL)
             SetupStage.MIC -> go(SetupStage.POLISH)
             SetupStage.PRACTICE -> { discardPractice(); go(SetupStage.MIC) }
-            SetupStage.FLOATING -> go(if (viaProvider) SetupStage.MIC else SetupStage.PRACTICE)
+            SetupStage.FLOATING -> go(if (isProviderPath) SetupStage.MIC else SetupStage.PRACTICE)
         }
     }
     fun finish() { discardPractice(); onFinished() }
@@ -269,10 +275,44 @@ internal class ModelSetup(
     if (disclosure) AccessibilityDisclosureDialog(activity, afterAgree = { sentToSettings = true }, direct = true) { disclosure = false }
     BackHandler(enabled = current != SetupStage.CHOICE) { backOut() }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalSetupViaProvider provides viaProvider) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalSetupViaProvider provides isProviderPath) {
     when (current) {
         // Choosing cloud or server after the phone model was activated is consistent: the phone stays the route until a provider is added.
-        SetupStage.CHOICE -> SpeechChoiceContent({ choice -> if (choice == FirstRunChoice.PHONE) go(SetupStage.MODEL) else onOther(choice) })
+        SetupStage.CHOICE -> {
+            SpeechChoiceContent({ choice ->
+                when (choice) {
+                    FirstRunChoice.PHONE -> go(SetupStage.MODEL)
+                    FirstRunChoice.CLOUD -> {
+                        val activeCard = if (prefs.contains(SpeechFlows.KEY)) SpeechFlows.choice(activity).card else null
+                        if (activeCard == SpeechCard.CLOUD) go(SetupStage.POLISH) else guidedPath = "cloud"
+                    }
+                    FirstRunChoice.SERVER -> {
+                        val activeCard = if (prefs.contains(SpeechFlows.KEY)) SpeechFlows.choice(activity).card else null
+                        if (activeCard == SpeechCard.SERVER) go(SetupStage.POLISH) else guidedPath = "server"
+                    }
+                }
+            })
+            if (guidedPath == "cloud") {
+                GuidedCloudPath(
+                    c = activity,
+                    prefs = prefs,
+                    selectedCloudId = null,
+                    inFirstRun = true,
+                    onOther = { guidedPath = ""; onOther(FirstRunChoice.CLOUD) },
+                    onConfirmed = { guidedPath = ""; go(SetupStage.POLISH) },
+                    onClose = { guidedPath = "" },
+                )
+            }
+            if (guidedPath == "server") {
+                GuidedServerPath(
+                    c = activity,
+                    prefs = prefs,
+                    onByHand = { guidedPath = ""; onOther(FirstRunChoice.SERVER) },
+                    onConfirmed = { guidedPath = ""; go(SetupStage.POLISH) },
+                    onClose = { guidedPath = "" },
+                )
+            }
+        }
         SetupStage.MODEL -> ModelStepContent(
             model = model, phase = phase, alternatives = remember(activity) { MODEL_CATALOG.filter { ModelMemory.fits(it, ModelMemory.totalBytes(activity)) } }, recommended = FirstRun.suggestedModel(prefs = prefs),
             onPick = { archive = it.archive; pulse++ },
@@ -287,10 +327,10 @@ internal class ModelSetup(
             step = GuidedSetup.micStep(granted, micAsked, canExplain),
             onAsk = { micAsked = true; micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
             onSettings = { activity.openSystem(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appDetails = true) },
-            onContinue = { if (viaProvider) toFloating() else go(SetupStage.PRACTICE) },
+            onContinue = { if (isProviderPath) toFloating() else go(SetupStage.PRACTICE) },
             onSkip = ::toFloating,
             onBack = ::backOut,
-            practiceOnPath = !viaProvider,
+            practiceOnPath = !isProviderPath,
         )
         SetupStage.PRACTICE -> {
             val mine = ours(studioState)

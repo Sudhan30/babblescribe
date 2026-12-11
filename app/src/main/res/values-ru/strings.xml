@@ -237,6 +237,13 @@
     <string name="speech_held_line">Ожидает подтверждения: %1$s</string>
     <string name="speech_nothing_runs">Сейчас ни один путь не готов к диктовке. Выберите один из этих вариантов.</string>
     <string name="speech_use_switches_off">BabbleScribe перестанет использовать %1$s для речи. Включить обратно можно в разделе Дополнительно, Поток речи.</string>
+    <string name="speech_use_title">Использовать %1$s для диктовки?</string>
+    <string name="speech_use_confirm">Использовать для диктовки</string>
+    <string name="speech_use_private_skip">Приватные сеансы не отправляются в этот сервис. Это можно изменить в разделе Дополнительно, Поток речи.</string>
+    <string name="speech_use_private_use">Приватные сеансы отправляются в этот сервис. Это можно изменить в разделе Дополнительно, Поток речи.</string>
+    <string name="speech_other_service">Другой сервис или сервер</string>
+    <string name="server_code_https_only">Эта версия BabbleScribe подключается только по HTTPS. Используйте код настройки с адресом https://.</string>
+    <string name="server_code_by_hand">Ввести адрес вручную</string>
     <string name="settings_polishing_flow_needs_ok">Нужно ваше подтверждение</string>
     <string name="settings_polishing_flow_choose">Выберите подключение для улучшения текста</string>
     <string name="settings_polishing_flow_with_model">%1$s · %2$s</string>

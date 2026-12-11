@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -41,6 +42,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
 ) {
     var version by remember { mutableIntStateOf(0) }
     var dialog by remember { mutableStateOf("") }
+    var guidedPath by rememberSaveable { mutableStateOf("") }
     var switchOffNames by remember { mutableStateOf<List<String>?>(null) }
     var errorMessage by remember { mutableStateOf("") }
     var backupError by remember { mutableStateOf("") }
@@ -56,7 +58,6 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
 
     fun openModels() = navigate(Routes.MODELS)
     fun openFlow() = navigate(Routes.FLOW)
-    fun openProviders() = navigate(Routes.PROVIDERS)
     fun openServer() = navigate(Routes.SERVER)
 
     fun applyPhoneChoice() {
@@ -147,8 +148,8 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
             serverEnabled = !out.lockedByPhoneOnly,
             serverLine = if (out.lockedByPhoneOnly) stringResource(R.string.po_stays) else stringResource(R.string.first_run_server_line),
             onPhone = { choosePhone() },
-            onCloud = { FirstRun.choose(prefs, FirstRunChoice.CLOUD); openProviders() },
-            onServer = { FirstRun.choose(prefs, FirstRunChoice.SERVER); openServer() },
+            onCloud = { guidedPath = "cloud" },
+            onServer = { guidedPath = "server" },
             phoneContent = if (out.card == SpeechCard.PHONE && out.phoneSupported) {
                 {
                     Column {
@@ -185,7 +186,24 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
                     Column {
                         HorizontalDivider()
                         val statusText = out.first?.let { serviceStepStatus(it) }.orEmpty()
-                        ListRow(out.firstName, supporting = statusText, divider = false)
+                        ListRow(
+                            out.firstName,
+                            supporting = statusText,
+                            trailing = {
+                                TextButton({ guidedPath = "cloud" }) {
+                                    Text(stringResource(R.string.tt_change))
+                                }
+                            },
+                            divider = false,
+                        )
+                        if (out.privateSkip) {
+                            Text(
+                                stringResource(R.string.speech_use_private_skip),
+                                Modifier.padding(bottom = Spacing.s4),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         BackupBlock(out.firstName)
                     }
                 }
@@ -237,4 +255,23 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
     }
 
     if (dialog.isNotEmpty()) PreferencesDialog(c, prefs, dialog, openModels = { navigate(Routes.models(it)) }) { dialog = "" }
+    if (guidedPath == "cloud") {
+        GuidedCloudPath(
+            c = c,
+            prefs = prefs,
+            selectedCloudId = out.first?.target,
+            inFirstRun = false,
+            onConfirmed = { guidedPath = ""; version++ },
+            onClose = { guidedPath = "" },
+        )
+    }
+    if (guidedPath == "server") {
+        GuidedServerPath(
+            c = c,
+            prefs = prefs,
+            onByHand = { guidedPath = ""; openServer() },
+            onConfirmed = { guidedPath = ""; version++ },
+            onClose = { guidedPath = "" },
+        )
+    }
 }

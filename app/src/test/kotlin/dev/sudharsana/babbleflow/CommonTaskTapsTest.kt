@@ -64,6 +64,7 @@ import javax.crypto.KeyGenerator
  * | 6 Delete a note | the open note | 3 (2 to reach the confirmation; was 2 and 1, approved in the finished look design, PR 8) |
  * | 7 Copy a note | the open note | 1 |
  * | 8 Add a speech step to the flow | Settings | 5 |
+ * | 9 Add a cloud key after phone setup | Settings | 5 |
  *
  * Each test also checks that the task really happened, so a path that stops early cannot pass with a low count.
  */
@@ -94,9 +95,11 @@ class CommonTaskTapsTest {
         const val DELETE_TO_CONFIRMATION = 2
         const val COPY = 1
         const val ADD_SPEECH_STEP = 5
+        const val CLOUD_KEY_AFTER_PHONE = 5
     }
 
     @Before fun setup() {
+        FakeAndroidKeyStore.install()
         c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).putString(FirstRun.KEY, "phone").commit()
         repo = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "taps-h-${UUID.randomUUID()}.db"), cipher), null,
             NoteVersions(NoteVersionDatabase(c, "taps-v-${UUID.randomUUID()}.db"), cipher))
@@ -105,6 +108,7 @@ class CommonTaskTapsTest {
     }
 
     @After fun cleanup() {
+        FakeAndroidKeyStore.remove()
         controller.close()
         VoiceRecordingStore.resetForTest()
         store.root.deleteRecursively()
@@ -301,6 +305,21 @@ class CommonTaskTapsTest {
         val clip = (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
         assertEquals(note.text, clip?.getItemAt(0)?.text?.toString())
         assertTaps("Copying a note", Ceiling.COPY)
+    }
+
+    @Test fun `9 a cloud key after phone setup takes at most 6 taps`() {
+        taps = 0
+        compose.setContent { BabbleFlowTheme(false) { BabbleFlowApp(c, Routes.SETTINGS, repo) } }
+        compose.onNodeWithText("Speech").tap()
+        compose.onNodeWithText("My cloud key").tap()
+        compose.onNodeWithText("Groq").tap()
+        compose.onNodeWithText("API key").performTextInput("gsk_test_12345")
+        compose.onNodeWithText("Continue").tap()
+        compose.onNodeWithText("Use for dictation").tap()
+        val out = SpeechFlows.choice(c)
+        assertEquals(SpeechCard.CLOUD, out.card)
+        assertEquals("Groq", out.firstName)
+        assertTaps("Adding a cloud key after phone setup", Ceiling.CLOUD_KEY_AFTER_PHONE)
     }
 
     // ---- the counter itself --------------------------------------------------------------------------------------------------------

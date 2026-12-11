@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import kotlinx.coroutines.runBlocking
@@ -237,6 +238,23 @@ internal class AuditApp(
             compose.onNodeWithText("Groq").performClick(); compose.waitForIdle()
             compose.waitUntilIdling { compose.onAllNodesWithText("Paste key").fetchSemanticsNodes().isNotEmpty() }
         })
+        Routes.SPEECH -> if (!populated) listOf(
+            "guided-speech-list" to {
+                compose.onNodeWithText("My cloud key").performScrollTo().performClick()
+                compose.awaitTag("choice-sheet")
+            },
+            "guided-speech-confirm" to {
+                compose.onNodeWithText("My cloud key").performScrollTo().performClick()
+                compose.onNodeWithText("Groq").performScrollTo().performClick()
+                compose.onNodeWithText("API key").performTextInput("gsk_test_12345")
+                compose.onNodeWithText("Continue").performScrollTo().performClick()
+                compose.waitUntilIdling { compose.onAllNodesWithText("Use for dictation").fetchSemanticsNodes().isNotEmpty() }
+            },
+            "guided-server-code" to {
+                compose.onNodeWithText("My GPU server").performScrollTo().performClick()
+                compose.awaitTag("guided-server-code-field")
+            },
+        ) else emptyList()
         Routes.HOME -> listOf("share-sheet" to { compose.runOnIdle { shareSheet = true }; compose.awaitTag("share-sheet") })
         else -> emptyList()
     }

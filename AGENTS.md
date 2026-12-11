@@ -68,7 +68,7 @@ python3 -I scripts/render_privacy.py --check
    * The Argon2id timing check on the owner's phone (GD5) must happen before the first release, because its parameters are written into every key file.
 9. **Dependencies.** Gradle verifies every artifact against `gradle/verification-metadata.xml`. After a dependency change, regenerate it from a **fresh** `GRADLE_USER_HOME` with no mirror or init script. A warm cache hides missing `.pom` checksums. The command is in `CONTRIBUTING.md`.
 10. **Secrets.** Never print or commit keys, tokens, pairing files, the keystore or its password, or private server addresses. Read secrets into environment variables and pass them without echoing.
-11. **Guided connection setup.** The only manifest `<queries>` entry is the browser panel service. A key never goes into saved state, the clipboard (other than what the user pasted, cleared after Save when unchanged) or logs, and diagnostics codes carry no key or address.
+11. **Guided connection setup.** The only manifest `<queries>` entry is the browser panel service. A key never goes into saved state, the clipboard (other than what the user pasted, cleared after Save or Use for dictation when unchanged) or logs, and diagnostics codes carry no key or address.
 
 ---
 
