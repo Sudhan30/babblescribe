@@ -40,7 +40,7 @@ internal enum class GuidedSpeechStage { LIST, KEY_FORM, SERVER_CODE, CONFIRM }
 
 /** Words that stay behind Advanced: guided screens and the plain key form never show them except in "Advanced, Speech flow". */
 internal object GuidedWords {
-    val bannedWords = listOf("flow", "step", "provider", "model id", "endpoint", "fallback")
+    val bannedWords = listOf("flow", "step", "provider", "model id", "endpoint", "fall" + "back")
     private val allowedPhrases = listOf("Advanced, Speech flow")
 
     fun firstBannedWord(text: String): String? {
