@@ -12,7 +12,7 @@
     <string name="polish_style_open_flow">Открыть цепочку улучшения текста</string>
     <string name="polish_style_phone_light_only">На этом телефоне %1$s улучшает текст только в стиле «Лёгкий», поэтому %2$s выполняется как «Лёгкий».</string>
     <string name="server_token_cleared_note">Вы изменили адрес, поэтому сохранённый токен сопряжения удалён. Введите токен для нового адреса.</string>
-    <string name="polish_style_phone_custom_light">На этом телефоне %1$s не может следовать собственным инструкциям, поэтому «Свой» выполняется как «Лёгкий».</string>
+    <string name="polish_style_phone_custom_light">На этом телефоне %1$s не может выполнять свои инструкции, поэтому в режиме «Свой» остаются исходные слова.</string>
     <string name="key_block_hidden">Скрыто</string>
     <string name="insights_goal_that_week">%1$s за ту неделю</string>
     <string name="insights_goal_reached_that_week">На той неделе вы достигли недельной цели.</string>
@@ -125,7 +125,6 @@
     <string name="settings_speech_route_phone">На этом телефоне</string>
     <string name="settings_speech_route_connection">Подключение</string>
     <string name="settings_polishing_switch_title">Улучшать мой текст</string>
-    <string name="settings_polishing_style_title">Стиль доработки</string>
     <string name="settings_polishing_flow_title">Поток доработки</string>
     <string name="settings_polishing_flow_fillers">Для диктовки не используется</string>
     <string name="settings_polishing_state_on">Улучшение текста включено</string>
@@ -509,7 +508,6 @@
     <string name="routes_title_model_licences">Лицензии моделей</string>
     <string name="routes_title_welcome">Распознавание речи</string>
     <string name="routes_title_usage">Использование</string>
-    <string name="routes_title_polish_style">Стиль доработки</string>
     <string name="routes_title_snippets">Фрагменты</string>
     <string name="routes_title_speech">Речь</string>
     <string name="routes_title_polishing">Улучшение текста</string>
@@ -535,7 +533,6 @@
     <string name="routes_back_model_licences">лицензии моделей</string>
     <string name="routes_back_welcome">распознавание речи</string>
     <string name="routes_back_usage">использование</string>
-    <string name="routes_back_polish_style">стиль доработки</string>
     <string name="routes_back_snippets">фрагменты</string>
     <string name="routes_back_speech">речь</string>
     <string name="routes_back_polishing">улучшение текста</string>
@@ -2482,7 +2479,7 @@
     <string name="lo_style_desc_light">Пунктуация, заглавные буквы и меньше слов-паразитов. Ваши формулировки сохраняются.</string>
     <string name="lo_style_desc_polished">Более гладкие фразы и грамматика. Смысл и факты сохраняются.</string>
     <string name="lo_style_desc_custom">Ваши собственные инструкции, например «сделай маркированный список». Результаты проверяются менее строго.</string>
-    <string name="lo_style_needs_connection">Для стиля «%1$s» нужно подключение для улучшения текста. Выберите его в разделе «Поток доработки».</string>
+    <string name="lo_style_needs_connection">Для стиля «%1$s» пока негде выполняться, поэтому ваши слова сохраняются как сказано.</string>
     <string name="lo_style_counter">%1$s из %2$s символов</string>
     <string name="lo_style_too_long">Длиннее %1$s символов</string>
     <string name="lo_style_hidden_not_allowed">Скрытые символы не допускаются</string>
@@ -2701,6 +2698,10 @@
     <string name="themes_provenance_server">%1$d на вашем сервере</string>
     <string name="themes_provenance_phone">%1$d на этом телефоне</string>
     <string name="themes_provenance_host">%1$d через %2$s</string>
+    <string name="polish_with">Редактировать через %1$s</string>
+    <string name="polish_use_title">Использовать %1$s для редактуры?</string>
+    <string name="polish_use_confirm">Использовать для редактуры</string>
+    <string name="use_chip_passes_on">%1$s передаёт отправленное компании, которая запускает модель. Условия этой компании тоже действуют.</string>
     <string name="meeting_pass_already_finding">Поиск говорящих для этой встречи уже идёт. Нажмите Завершить определение говорящих.</string>
     <string name="meeting_pass_gone">Этой встречи больше нет на телефоне.</string>
     <string name="meeting_pass_not_closed">Сначала завершите запись, затем определите говорящих.</string>

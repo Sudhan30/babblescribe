@@ -12,7 +12,7 @@
     <string name="polish_style_open_flow">Metin düzenleme akışını aç</string>
     <string name="polish_style_phone_light_only">Bu telefonda %1$s yalnızca Hafif olarak düzenler, bu yüzden %2$s Hafif olarak çalışır.</string>
     <string name="server_token_cleared_note">Adresi değiştirdiniz, bu yüzden kayıtlı eşleştirme belirteci silindi. Yeni adresin belirtecini girin.</string>
-    <string name="polish_style_phone_custom_light">Bu telefonda %1$s özel talimatları izleyemez, bu yüzden Özel, Hafif olarak çalışır.</string>
+    <string name="polish_style_phone_custom_light">Bu telefonda %1$s özel yönergeleri izleyemez, bu yüzden Özel seçildiğinde özgün sözleriniz korunur.</string>
     <string name="key_block_hidden">Gizli</string>
     <string name="insights_goal_that_week">O hafta %1$s</string>
     <string name="insights_goal_reached_that_week">O hafta haftalık hedefinize ulaştınız.</string>
@@ -125,7 +125,6 @@
     <string name="settings_speech_route_phone">Bu telefonda</string>
     <string name="settings_speech_route_connection">Bağlantı</string>
     <string name="settings_polishing_switch_title">Dikte ettiğim metni düzenle</string>
-    <string name="settings_polishing_style_title">Düzeltme stili</string>
     <string name="settings_polishing_flow_title">Düzeltme akışı</string>
     <string name="settings_polishing_flow_fillers">Dikte için kullanılmaz</string>
     <string name="settings_polishing_state_on">Metni düzenleme açık</string>
@@ -509,7 +508,6 @@
     <string name="routes_title_model_licences">Model lisansları</string>
     <string name="routes_title_welcome">Konuşma tanıma</string>
     <string name="routes_title_usage">Kullanım</string>
-    <string name="routes_title_polish_style">Düzeltme stili</string>
     <string name="routes_title_snippets">Kısa metinler</string>
     <string name="routes_title_speech">Konuşma</string>
     <string name="routes_title_polishing">Metni düzenleme</string>
@@ -535,7 +533,6 @@
     <string name="routes_back_model_licences">model lisansları</string>
     <string name="routes_back_welcome">konuşma tanıma</string>
     <string name="routes_back_usage">kullanım</string>
-    <string name="routes_back_polish_style">düzeltme stili</string>
     <string name="routes_back_snippets">kısa metinler</string>
     <string name="routes_back_speech">konuşma</string>
     <string name="routes_back_polishing">metni düzenleme</string>
@@ -2482,7 +2479,7 @@
     <string name="lo_style_desc_light">Noktalama, büyük harfler ve daha az dolgu sözcüğü. Sözcük seçiminizi korur.</string>
     <string name="lo_style_desc_polished">Daha akıcı cümleler ve dil bilgisi. Anlamınızı ve olguları korur.</string>
     <string name="lo_style_desc_custom">Kendi yönergeleriniz, örneğin madde işaretlerine dönüştür gibi. Sonuçlar daha az sıkı denetlenir.</string>
-    <string name="lo_style_needs_connection">%1$s için bir metin düzenleme bağlantısı gerekir. Düzeltme akışında bir tane seçin.</string>
+    <string name="lo_style_needs_connection">%1$s henüz çalışacak bir yere sahip değil, bu yüzden sözleriniz söylediğiniz gibi korunur.</string>
     <string name="lo_style_counter">%1$s / %2$s karakter</string>
     <string name="lo_style_too_long">%1$s karakterden uzun</string>
     <string name="lo_style_hidden_not_allowed">Gizli karakterlere izin verilmez</string>
@@ -2701,6 +2698,10 @@
     <string name="themes_provenance_server">%1$d sunucunuzda</string>
     <string name="themes_provenance_phone">%1$d bu telefonda</string>
     <string name="themes_provenance_host">%1$d %2$s ile</string>
+    <string name="polish_with">%1$s ile düzelt</string>
+    <string name="polish_use_title">Düzeltme için %1$s kullanılsın mı?</string>
+    <string name="polish_use_confirm">Düzeltme için kullan</string>
+    <string name="use_chip_passes_on">%1$s, gönderdiklerinizi modeli çalıştıran şirkete iletir. O şirketin koşulları da geçerlidir.</string>
     <string name="meeting_pass_already_finding">Bu toplantıda kimin konuştuğunu bulma zaten sürüyor. Konuşmacı bulmayı bitir’i kullanın.</string>
     <string name="meeting_pass_gone">Bu toplantı artık bu telefonda değil.</string>
     <string name="meeting_pass_not_closed">Önce kaydı bitirin, ardından kimin konuştuğunu bulun.</string>

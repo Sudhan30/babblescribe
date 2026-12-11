@@ -12,7 +12,7 @@
     <string name="polish_style_open_flow">Abrir o fluxo de refinamento</string>
     <string name="polish_style_phone_light_only">Neste celular, %1$s só refina como Leve, então %2$s é executado como Leve.</string>
     <string name="server_token_cleared_note">Você mudou o endereço, então o token de pareamento salvo foi apagado. Digite o token do novo endereço.</string>
-    <string name="polish_style_phone_custom_light">Neste celular, %1$s não consegue seguir instruções personalizadas, então Personalizado é executado como Leve.</string>
+    <string name="polish_style_phone_custom_light">Neste telefone, %1$s não consegue seguir instruções personalizadas, então em Personalizado suas palavras originais são mantidas.</string>
     <string name="key_block_hidden">Oculto</string>
     <string name="insights_goal_that_week">%1$s naquela semana</string>
     <string name="insights_goal_reached_that_week">Você atingiu sua meta semanal naquela semana.</string>
@@ -125,7 +125,6 @@
     <string name="settings_speech_route_phone">Neste telefone</string>
     <string name="settings_speech_route_connection">Conexão</string>
     <string name="settings_polishing_switch_title">Refinar meu ditado</string>
-    <string name="settings_polishing_style_title">Estilo de refinamento</string>
     <string name="settings_polishing_flow_title">Fluxo de refinamento</string>
     <string name="settings_polishing_flow_fillers">Não usado no ditado</string>
     <string name="settings_polishing_state_on">Refinamento ativado</string>
@@ -509,7 +508,6 @@
     <string name="routes_title_model_licences">Licenças dos modelos</string>
     <string name="routes_title_welcome">Reconhecimento de fala</string>
     <string name="routes_title_usage">Uso</string>
-    <string name="routes_title_polish_style">Estilo de refinamento</string>
     <string name="routes_title_snippets">Trechos</string>
     <string name="routes_title_speech">Fala</string>
     <string name="routes_title_polishing">Refinamento</string>
@@ -535,7 +533,6 @@
     <string name="routes_back_model_licences">licenças dos modelos</string>
     <string name="routes_back_welcome">reconhecimento de fala</string>
     <string name="routes_back_usage">uso</string>
-    <string name="routes_back_polish_style">estilo de refinamento</string>
     <string name="routes_back_snippets">trechos</string>
     <string name="routes_back_speech">fala</string>
     <string name="routes_back_polishing">refinamento</string>
@@ -2482,7 +2479,7 @@
     <string name="lo_style_desc_light">Pontuação, maiúsculas e menos vícios de fala. Mantém suas palavras.</string>
     <string name="lo_style_desc_polished">Frases mais fluidas e gramática corrigida. Mantém seu sentido e os fatos.</string>
     <string name="lo_style_desc_custom">Suas próprias instruções, como transformar em tópicos. Os resultados são verificados com menos rigor.</string>
-    <string name="lo_style_needs_connection">%1$s precisa de uma conexão de refinamento. Escolha uma em Fluxo de refinamento.</string>
+    <string name="lo_style_needs_connection">%1$s ainda não tem onde rodar, então suas palavras são mantidas como você disse.</string>
     <string name="lo_style_counter">%1$s de %2$s caracteres</string>
     <string name="lo_style_too_long">Mais de %1$s caracteres</string>
     <string name="lo_style_hidden_not_allowed">Caracteres ocultos não são permitidos</string>
@@ -2701,6 +2698,10 @@
     <string name="themes_provenance_server">%1$d no seu servidor</string>
     <string name="themes_provenance_phone">%1$d neste celular</string>
     <string name="themes_provenance_host">%1$d com %2$s</string>
+    <string name="polish_with">Polir com %1$s</string>
+    <string name="polish_use_title">Usar %1$s para polir?</string>
+    <string name="polish_use_confirm">Usar para polir</string>
+    <string name="use_chip_passes_on">%1$s envia o que você manda para a empresa que roda o modelo. Os termos dessa empresa também se aplicam.</string>
     <string name="meeting_pass_already_finding">A busca de quem falou já está em andamento nesta reunião. Use Concluir identificação.</string>
     <string name="meeting_pass_gone">Esta reunião não está mais neste celular.</string>
     <string name="meeting_pass_not_closed">Termine a gravação primeiro e depois identifique quem falou.</string>

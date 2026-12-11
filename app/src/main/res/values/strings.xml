@@ -12,7 +12,7 @@
     <string name="polish_style_open_flow">Open Polishing flow</string>
     <string name="polish_style_phone_light_only">On this phone, %1$s only polishes as Light, so %2$s runs as Light.</string>
     <string name="server_token_cleared_note">You changed the address, so the saved pairing token was cleared. Enter the token for the new address.</string>
-    <string name="polish_style_phone_custom_light">On this phone, %1$s cannot follow custom instructions, so Custom runs as Light.</string>
+    <string name="polish_style_phone_custom_light">On this phone, %1$s cannot follow custom instructions, so with Custom your original words are kept.</string>
     <string name="key_block_hidden">Hidden</string>
     <string name="insights_goal_that_week">%1$s that week</string>
     <string name="insights_goal_reached_that_week">You reached your weekly goal that week.</string>
@@ -123,7 +123,6 @@
     <string name="settings_speech_route_phone">On this phone</string>
     <string name="settings_speech_route_connection">Connection</string>
     <string name="settings_polishing_switch_title">Polish my dictation</string>
-    <string name="settings_polishing_style_title">Polishing style</string>
     <string name="settings_polishing_flow_title">Polishing flow</string>
     <string name="settings_polishing_flow_fillers">Not used for dictation</string>
     <string name="settings_polishing_state_on">Polishing on</string>
@@ -514,7 +513,6 @@
     <string name="routes_title_model_licences">Model licences</string>
     <string name="routes_title_welcome">Speech recognition</string>
     <string name="routes_title_usage">Usage</string>
-    <string name="routes_title_polish_style">Polishing style</string>
     <string name="routes_title_snippets">Snippets</string>
     <string name="routes_title_speech">Speech</string>
     <string name="routes_title_polishing">Polishing</string>
@@ -540,7 +538,6 @@
     <string name="routes_back_model_licences">model licences</string>
     <string name="routes_back_welcome">speech recognition</string>
     <string name="routes_back_usage">usage</string>
-    <string name="routes_back_polish_style">polishing style</string>
     <string name="routes_back_snippets">snippets</string>
     <string name="routes_back_speech">speech</string>
     <string name="routes_back_polishing">polishing</string>
@@ -2488,7 +2485,7 @@
     <string name="lo_style_desc_light">Punctuation, capitals and fewer fillers. Keeps your wording.</string>
     <string name="lo_style_desc_polished">Smoother sentences and grammar. Keeps your meaning and facts.</string>
     <string name="lo_style_desc_custom">Your own instructions, such as make it bullet points. Results are checked less strictly.</string>
-    <string name="lo_style_needs_connection">%1$s needs a polishing connection. Choose one in Polishing flow.</string>
+    <string name="lo_style_needs_connection">%1$s has nowhere to run yet, so your words are kept as you said them.</string>
     <string name="lo_style_counter">%1$s of %2$s characters</string>
     <string name="lo_style_too_long">Longer than %1$s characters</string>
     <string name="lo_style_hidden_not_allowed">Hidden characters are not allowed</string>
@@ -2707,6 +2704,10 @@
     <string name="themes_provenance_server">%1$d on your server</string>
     <string name="themes_provenance_phone">%1$d on this phone</string>
     <string name="themes_provenance_host">%1$d with %2$s</string>
+    <string name="polish_with">Polish with %1$s</string>
+    <string name="polish_use_title">Use %1$s for polishing?</string>
+    <string name="polish_use_confirm">Use for polishing</string>
+    <string name="use_chip_passes_on">%1$s passes what you send to the company that runs the model. That company\'s terms apply too.</string>
     <string name="meeting_pass_already_finding">Finding who spoke is already under way for this meeting. Use Finish finding speakers.</string>
     <string name="meeting_pass_gone">This meeting is no longer on this phone.</string>
     <string name="meeting_pass_not_closed">Finish the recording first, then find who spoke.</string>

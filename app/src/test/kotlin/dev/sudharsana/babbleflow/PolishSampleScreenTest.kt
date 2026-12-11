@@ -30,7 +30,7 @@ class PolishSampleScreenTest {
 
     @Before fun setup() { app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit() }
 
-    private fun show(privateSession: Boolean = false) = compose.setContent { BabbleFlowTheme(false) { PolishStyleScreen(app, privateSession) } }
+    private fun show(privateSession: Boolean = false) = compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(app, app.appPrefs(), 0, privateSession = privateSession) {} } }
     /** The plan is read off the main thread. The line node exists with empty text until it answers, so wait for words, not for the node. */
     private fun ready() { compose.waitUntilIdling { compose.onAllNodesWithTag("sample-refusal").fetchSemanticsNodes().isNotEmpty() || lineText().isNotEmpty() } }
     private fun textOf(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull()

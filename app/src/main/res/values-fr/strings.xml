@@ -12,7 +12,7 @@
     <string name="polish_style_open_flow">Ouvrir le flux de retouche</string>
     <string name="polish_style_phone_light_only">Sur ce téléphone, %1$s ne retouche qu’en Léger, donc %2$s s’exécute en Léger.</string>
     <string name="server_token_cleared_note">Vous avez changé l’adresse, donc le jeton d’appairage enregistré a été effacé. Saisissez le jeton de la nouvelle adresse.</string>
-    <string name="polish_style_phone_custom_light">Sur ce téléphone, %1$s ne peut pas suivre des instructions personnalisées, donc Personnalisé s’exécute en Léger.</string>
+    <string name="polish_style_phone_custom_light">Sur ce téléphone, %1$s ne peut pas suivre d’instructions personnalisées ; avec Personnalisé, vos mots d’origine sont conservés.</string>
     <string name="key_block_hidden">Masqué</string>
     <string name="insights_goal_that_week">%1$s cette semaine-là</string>
     <string name="insights_goal_reached_that_week">Vous avez atteint votre objectif hebdomadaire cette semaine-là.</string>
@@ -128,7 +128,6 @@
     <string name="settings_speech_route_phone">Sur ce téléphone</string>
     <string name="settings_speech_route_connection">Connexion</string>
     <string name="settings_polishing_switch_title">Retoucher ma dictée</string>
-    <string name="settings_polishing_style_title">Style de mise en forme</string>
     <string name="settings_polishing_flow_title">Flux de mise en forme</string>
     <string name="settings_polishing_flow_fillers">Non utilisé pour la dictée</string>
     <string name="settings_polishing_state_on">Retouche activée</string>
@@ -512,7 +511,6 @@
     <string name="routes_title_model_licences">Licences des modèles</string>
     <string name="routes_title_welcome">Reconnaissance vocale</string>
     <string name="routes_title_usage">Utilisation</string>
-    <string name="routes_title_polish_style">Style de mise en forme</string>
     <string name="routes_title_snippets">Extraits</string>
     <string name="routes_title_speech">Voix</string>
     <string name="routes_title_polishing">Retouche</string>
@@ -538,7 +536,6 @@
     <string name="routes_back_model_licences">licences des modèles</string>
     <string name="routes_back_welcome">reconnaissance vocale</string>
     <string name="routes_back_usage">utilisation</string>
-    <string name="routes_back_polish_style">style de mise en forme</string>
     <string name="routes_back_snippets">extraits</string>
     <string name="routes_back_speech">voix</string>
     <string name="routes_back_polishing">retouche</string>
@@ -2485,7 +2482,7 @@
     <string name="lo_style_desc_light">Ponctuation, majuscules et moins de parasites. Garde vos mots.</string>
     <string name="lo_style_desc_polished">Phrases plus fluides et grammaire corrigée. Conserve votre sens et vos faits.</string>
     <string name="lo_style_desc_custom">Vos propres instructions, par exemple en faire une liste à puces. Les résultats sont vérifiés moins strictement.</string>
-    <string name="lo_style_needs_connection">%1$s a besoin d’une connexion de retouche. Choisissez-en une dans Flux de mise en forme.</string>
+    <string name="lo_style_needs_connection">%1$s n’a encore nulle part où s’exécuter, vos mots sont donc conservés tels quels.</string>
     <string name="lo_style_counter">%1$s sur %2$s caractères</string>
     <string name="lo_style_too_long">Plus de %1$s caractères</string>
     <string name="lo_style_hidden_not_allowed">Les caractères masqués ne sont pas autorisés</string>
@@ -2704,6 +2701,10 @@
     <string name="themes_provenance_server">%1$d sur votre serveur</string>
     <string name="themes_provenance_phone">%1$d sur ce téléphone</string>
     <string name="themes_provenance_host">%1$d avec %2$s</string>
+    <string name="polish_with">Affiner avec %1$s</string>
+    <string name="polish_use_title">Utiliser %1$s pour l’affinage ?</string>
+    <string name="polish_use_confirm">Utiliser pour l’affinage</string>
+    <string name="use_chip_passes_on">%1$s transmet ce que vous envoyez à l’entreprise qui exécute le modèle. Les conditions de cette entreprise s’appliquent aussi.</string>
     <string name="meeting_pass_already_finding">L’identification des intervenants est déjà en cours pour cette réunion. Utilisez Terminer l’identification.</string>
     <string name="meeting_pass_gone">Cette réunion n’est plus sur ce téléphone.</string>
     <string name="meeting_pass_not_closed">Terminez d’abord l’enregistrement, puis identifiez les intervenants.</string>

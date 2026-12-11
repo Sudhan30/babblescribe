@@ -38,11 +38,13 @@ class ProvidersSaveAtOnceTest {
         compose.runOnIdle { assertFalse(polishFlow().enabled) }
     }
 
-    @Test fun `the Polishing step opens the Polishing flow and the old single model picker is gone`() {
+    @Test fun `the Polishing step opens the Polishing flow from Advanced and the old single model picker is gone`() {
         connection(); PolishFlows.choose(app, true, "conn-a", "openai/gpt-x")
         var opened = ""
         compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(app, app.appPrefs(), 0) { opened = it } } }
         compose.onAllNodesWithText("Polishing model").assertCountEquals(0)
+        compose.activityRule.scenario.recreate()
+        compose.setContent { BabbleFlowTheme(false) { AdvancedSettingsScreen(app, app.appPrefs(), 0) { opened = it } } }
         compose.onNodeWithText("Custom OpenAI compatible · gpt-x").performScrollTo().assertExists()
         compose.onNodeWithText("Polishing flow").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(Routes.POLISH_FLOW, opened) }

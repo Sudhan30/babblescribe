@@ -2,68 +2,351 @@ package dev.sudharsana.babbleflow
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import dev.sudharsana.babbleflow.ui.components.ChoiceListDialog
+import dev.sudharsana.babbleflow.ui.components.DialogText
+import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.GroupStyle
 import dev.sudharsana.babbleflow.ui.components.InlineStatus
 import dev.sudharsana.babbleflow.ui.components.LearnMoreSettings
 import dev.sudharsana.babbleflow.ui.components.NavRow
+import dev.sudharsana.babbleflow.ui.components.SecondaryButton
 import dev.sudharsana.babbleflow.ui.components.Section
-import dev.sudharsana.babbleflow.ui.components.SettingsColumn
 import dev.sudharsana.babbleflow.ui.components.StatusKind
 import dev.sudharsana.babbleflow.ui.components.SwitchRow
 import dev.sudharsana.babbleflow.ui.theme.Spacing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * Settings, Polishing: what runs on every take. The "Polish my dictation" switch lives only here
- * (one copy, see PolishSwitchOnePlaceTest; owner decision 2026-11-23); this screen holds the switch, the style and the flow, each showing its current choice.
- * The Polishing flow screen keeps the steps.
+ * The "Polish my dictation" switch, its one action with the hint, and the progress line of a running download, declared together here
+ * so first run can reuse them without touching PolishStyleScreen.kt. The switch is declared once in the whole app (see PolishSwitchOnePlaceTest).
  */
-@Composable internal fun PolishingSettingsScreen(c: Context, prefs: SharedPreferences, revision: Int, navigate: (String) -> Unit) {
-    var version by remember { mutableIntStateOf(0) }
-    var message by remember { mutableStateOf("") }
-    val polish = remember(revision, version) { PolishFlows.load(c) }
-    val polishText = remember(revision, version) { polishFlowSummary(c, polish, Connections.all(c)) }
-    val style = remember(revision, version) { PolishStyles.read(c) }
-    val styleText = remember(revision, version) { PolishStyleCopy.summary(c, PolishStyles.storedId(c), style) }
-    val fillersOnly = style.id == PolishStyles.FILLERS
-    SettingsColumn {
-        // The page title already says Polishing, so the group carries no heading of its own.
+@Composable internal fun PolishingSwitchControl(
+    c: Context,
+    flow: PolishFlow,
+    selectedStyle: String,
+    phoneOnly: Boolean,
+    phoneInfo: PhoneModelInfo?,
+    downloads: Map<String, DownloadState>,
+    revision: Int,
+    version: Int,
+    onChanged: () -> Unit,
+    onOpenFlow: () -> Unit,
+    body: @Composable (switchBlock: @Composable () -> Unit, hintAndAction: @Composable () -> Unit, progressLine: @Composable () -> Unit) -> Unit = { switchBlock, hintAndAction, progressLine ->
+        switchBlock()
+        progressLine()
+        hintAndAction()
+    },
+) {
+    var declined by remember { mutableStateOf(false) }
+    var errorNotice by remember { mutableStateOf("") }
+    var joining by remember { mutableStateOf<Pair<Connection, String>?>(null) }
+    var joiningFromSwitch by remember { mutableStateOf(false) }
+    var addPhoneOpen by remember { mutableStateOf(false) }
+    var addPhoneFromSwitch by remember { mutableStateOf(false) }
+
+    val phoneStep = flow.steps.firstOrNull { it.enabled && !it.held && it.isPhone }
+    val stepModel = phoneStep?.model?.takeIf { it.isNotBlank() }?.let(LocalPolishModels::find) ?: phoneInfo?.model
+    val stepDownload = stepModel?.let { downloads[it.id] }
+    val hasStep = when (selectedStyle) {
+        PolishStyles.FILLERS -> true
+        PolishStyles.CUSTOM -> flow.steps.any { it.enabled && !it.held && !it.isPhone }
+        else -> flow.steps.any { it.enabled && !it.held }
+    }
+    val nowhereToRun = !hasStep
+
+    val caseA = selectedStyle in setOf(PolishStyles.LIGHT, PolishStyles.POLISHED) &&
+        phoneInfo != null && phoneInfo.ready && phoneInfo.model != null
+    val speechFirst = remember(revision, version, phoneOnly) { SpeechFlows.choice(c).first }
+    val cloudAllowed = remember(revision, version) { SpeechFlows.load(c).cloudAllowed }
+    val speechConnection = remember(revision, version, speechFirst) {
+        speechFirst?.takeIf { !it.isPhone }?.let { step -> Connections.all(c).firstOrNull { it.id == step.target } }
+    }
+    val caseBConnection = if (!phoneOnly && speechConnection != null && speechConnection.supports(Task.POLISH) && (cloudAllowed || speechConnection.isPrivate())) speechConnection else null
+    val caseBModel = caseBConnection?.let { if (it.kind == ConnectionKind.PAIRED) PAIRED_DEFAULT_MODEL else defaultModel(it, Task.POLISH) }?.takeIf { it.isNotBlank() }
+    val caseB = if (caseBConnection != null && caseBModel != null) caseBConnection to caseBModel else null
+    val caseC = !phoneOnly && selectedStyle in setOf(PolishStyles.LIGHT, PolishStyles.POLISHED) &&
+        phoneInfo != null && phoneInfo.model != null &&
+        phoneModelState(phoneInfo.device, phoneInfo.model, phoneInfo.ready, phoneInfo.partialBytes, null) !is PhoneModelState.Unavailable
+
+    val switchBlock: @Composable () -> Unit = {
         Section(label = "", style = GroupStyle.Quiet) {
             SwitchRow(
-                c.getString(R.string.settings_polishing_switch_title), stringResource(if (polish.enabled) R.string.polishing_switch_summary else R.string.polishing_switch_summary_off), polish.enabled,
-                { on -> message = setPolishing(c, on); version++ },
+                c.getString(R.string.settings_polishing_switch_title),
+                stringResource(if (flow.enabled) R.string.polishing_switch_summary else R.string.polishing_switch_summary_off),
+                flow.enabled,
+                { on ->
+                    errorNotice = ""
+                    if (!on) {
+                        errorNotice = setPolishing(c, false)
+                        declined = false
+                        onChanged()
+                    } else if (!nowhereToRun) {
+                        errorNotice = setPolishing(c, true)
+                        declined = false
+                        onChanged()
+                    } else if (caseA) {
+                        PolishFlows.addPhone(c, phoneInfo!!.model!!.id, enable = true)
+                        declined = false
+                        onChanged()
+                    } else if (phoneOnly) {
+                        declined = true
+                    } else if (caseB != null) {
+                        joiningFromSwitch = true
+                        joining = caseB
+                    } else if (caseC) {
+                        addPhoneFromSwitch = true
+                        addPhoneOpen = true
+                    } else {
+                        declined = true
+                        onOpenFlow()
+                    }
+                },
             )
-            if (message.isNotBlank()) InlineStatus(message, Modifier.padding(bottom = Spacing.s12), StatusKind.Problem)
-            NavRow(c.getString(R.string.settings_polishing_style_title), styleText, { navigate(Routes.POLISH_STYLE) })
-            NavRow(
-                c.getString(R.string.settings_polishing_flow_title),
-                // One line here; the full explanation for Remove fillers only sits on this page, under the rows.
-                if (fillersOnly) c.getString(R.string.settings_polishing_flow_fillers) else polishText,
-                { navigate(Routes.POLISH_FLOW) }, divider = false,
-            )
-            if (polish.steps.any { it.enabled && it.held }) {
-                Text(
-                    stringResource(R.string.settings_polishing_held),
-                    Modifier.padding(top = Spacing.s12), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
-                )
+            if (errorNotice.isNotBlank()) InlineStatus(errorNotice, Modifier.padding(bottom = Spacing.s12), StatusKind.Problem)
+        }
+    }
+
+    val progressLine: @Composable () -> Unit = {
+        if (phoneStep != null && stepModel != null) {
+            if (stepDownload is DownloadState.Downloading) {
+                val state = if (stepDownload.progress >= 0.999f) PhoneModelState.Checking else PhoneModelState.Downloading(stepDownload.progress)
+                val label = "${stepModel.displayName} · ${phoneStatusLabel(c, state).first}"
+                InlineStatus(label, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-phone-progress"))
+            } else if (phoneInfo != null && !phoneInfo.ready && phoneInfo.model != null) {
+                val label = "${stepModel.displayName} · ${stringResource(R.string.phone_status_needs_model)}"
+                InlineStatus(label, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-phone-progress"))
             }
-            if (fillersOnly) {
-                Text(
-                    PolishStyleCopy.fillersOnPhone(c), Modifier.padding(top = Spacing.s12),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        }
+    }
+
+    val hintAndAction: @Composable () -> Unit = {
+        if (nowhereToRun && (flow.enabled || declined)) {
+            if (phoneOnly && !caseA) {
+                InlineStatus(stringResource(R.string.settings_polishing_paused), kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-paused"))
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                    InlineStatus(PolishStyleCopy.needsConnection(c, selectedStyle), kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-hint"))
+                    when {
+                        caseA -> SecondaryButton(
+                            stringResource(R.string.phone_dialog_title),
+                            { PolishFlows.addPhone(c, phoneInfo!!.model!!.id, enable = true); declined = false; onChanged() },
+                            Modifier.testTag("polish-action"),
+                        )
+                        caseB != null -> SecondaryButton(
+                            stringResource(R.string.polish_with, caseB.first.name),
+                            { joiningFromSwitch = false; joining = caseB },
+                            Modifier.testTag("polish-action"),
+                        )
+                        caseC -> SecondaryButton(
+                            stringResource(R.string.phone_dialog_title),
+                            { addPhoneFromSwitch = false; addPhoneOpen = true },
+                            Modifier.testTag("polish-action"),
+                        )
+                        else -> SecondaryButton(
+                            stringResource(R.string.polish_style_open_flow),
+                            onOpenFlow,
+                            Modifier.testTag("polish-action"),
+                        )
+                    }
+                }
             }
-            LearnMoreSettings(c.getString(R.string.settings_polishing_learn_more))
+        }
+    }
+
+    body(switchBlock, hintAndAction, progressLine)
+
+    joining?.let { (connection, model) ->
+        var confirmed = false
+        AddToPolishFlowDialog(
+            c, connection, model, savedNow = false, simple = true,
+            onConfirm = {
+                confirmed = true
+                if (joiningFromSwitch) PolishFlows.setEnabled(c, true)
+                declined = false
+                onChanged()
+            },
+            onDone = {
+                if (!confirmed) declined = true
+                joining = null
+            },
+        )
+    }
+
+    if (addPhoneOpen && phoneInfo != null && phoneInfo.model != null) {
+        AddPhoneStepDialog(
+            c, phoneInfo,
+            onAdd = { download ->
+                PolishFlows.addPhone(c, phoneInfo.model.id, enable = true)
+                if (download) errorNotice = startPhoneModelDownload(c, phoneInfo.model).orEmpty()
+                declined = false
+                addPhoneOpen = false
+                onChanged()
+            },
+            onClose = {
+                declined = true
+                addPhoneOpen = false
+            },
+        )
+    }
+}
+
+/**
+ * Settings, Polishing: one page with the "Polish my dictation" switch, the four styles, one action when the chosen style has nowhere to run,
+ * Try it on a sample, and Learn more.
+ */
+@Composable internal fun PolishingSettingsScreen(
+    c: Context, prefs: SharedPreferences, revision: Int, privateSession: Boolean = false, navigate: (String) -> Unit,
+) {
+    var version by remember { mutableIntStateOf(0) }
+    val flow = remember(revision, version) { PolishFlows.load(c) }
+    var selected by remember(revision) { mutableStateOf(PolishStyles.storedId(c)) }
+    var saved by remember(revision, version) { mutableStateOf(PolishStyles.customPromptText(c)) }
+    var text by textState(privateSession, saved)
+    var notice by remember { mutableStateOf("") }
+    var presetPicker by remember { mutableStateOf(false) }
+    var pendingPreset by remember { mutableStateOf<String?>(null) }
+    var capability by remember { mutableStateOf<CleanupCapability?>(null) }
+    var phoneInfo by remember { mutableStateOf<PhoneModelInfo?>(null) }
+    var phoneModel by remember { mutableStateOf<LocalPolishModel?>(null) }
+    val phoneOnly by PhoneOnly.state.collectAsState()
+    val downloads by LocalPolishDownloads.states.collectAsState()
+
+    LaunchedEffect(revision, version) {
+        val info = withContext(Dispatchers.IO) { runCatching { PhoneModelInfo.read(c) }.getOrNull() }
+        phoneInfo = info
+        phoneModel = withContext(Dispatchers.IO) {
+            runCatching {
+                val step = flow.steps.firstOrNull { it.enabled && !it.held }
+                if (step?.isPhone == true) step.model.takeIf { it.isNotBlank() }?.let(LocalPolishModels::find) ?: info?.model else null
+            }.getOrNull()
+        }
+    }
+    LaunchedEffect(revision, version) {
+        capability = withContext(Dispatchers.IO) {
+            runCatching {
+                if (flow.steps.firstOrNull { it.enabled && !it.held }?.target != PAIRED_SERVER_ID) null
+                else CleanupRouting.captureUngated(c, PolishStyle(PolishStyles.LIGHT))?.takeIf { it.paired != null }?.let { AndroidDictationCleaner(c).knownCapability(it) }
+            }.getOrNull()
+        }
+    }
+
+    val resolved = remember(revision, version) { PolishStyles.read(c) }
+    val storedId = remember(revision, version) { PolishStyles.storedId(c) }
+    val problem = PolishStyleCopy.problem(c, text)
+    val canSave = problem == null && (CustomPrompt.normalize(text) != saved || storedId != PolishStyles.CUSTOM)
+
+    val scope = rememberCoroutineScope()
+    var sampleText by textState(privateSession, PolishSample.EXAMPLE)
+    var running by remember { mutableStateOf(false) }
+    var last by remember { mutableStateOf<Pair<String, SampleResult>?>(null) }
+    val testStyle = if (selected == PolishStyles.CUSTOM) PolishStyle(PolishStyles.CUSTOM, CustomPrompt.normalize(text)) else PolishStyle(selected)
+    val plan by produceState<SamplePlan?>(null, selected, version, revision, privateSession) {
+        value = null
+        value = withContext(Dispatchers.IO) { PolishSample.plan(c, PolishStyle(selected), privateSession) }
+    }
+    val busy = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val rawRefusal = (plan as? SamplePlan.Refused)?.reason
+    val sampleRefusal = when {
+        selected == PolishStyles.CUSTOM && problem != null -> if (problem == PolishStyleCopy.emptyPrompt(c)) c.getString(R.string.lo_style_write_to_try) else problem
+        rawRefusal == PolishStyleCopy.polishingOff(c) -> c.getString(R.string.settings_polishing_off)
+        rawRefusal == PolishStyleCopy.needsConnection(c, selected) -> ""
+        rawRefusal != null -> rawRefusal
+        else -> null
+    }
+    val sampleKey = "$selected\u0000${testStyle.customPrompt}\u0000$sampleText"
+    val openFlow = { navigate(Routes.POLISH_FLOW) }
+
+    fun applyPreset(id: String) {
+        text = PolishPrompts.presetText(id)
+        notice = PolishStyleCopy.presetNote(c)
+    }
+
+    PolishingSwitchControl(
+        c, flow, selected, phoneOnly, phoneInfo, downloads, revision, version,
+        onChanged = { version++ }, onOpenFlow = openFlow,
+    ) { switchBlock, hintAndAction, progressLine ->
+        PolishStyleContent(
+            selected, PolishStyleCopy.statuses(c, flow, selected, storedId, resolved, capability, phoneModel), text, notice, problem, canSave, saved,
+            onSelect = { id ->
+                selected = id
+                if (id != PolishStyles.CUSTOM || (saved.isNotEmpty() && CustomPrompt.problem(saved) == null)) {
+                    PolishStyles.save(c, id); version++
+                }
+            },
+            onText = { value ->
+                val stripped = CustomPrompt.strip(value)
+                text = stripped.text
+                notice = if (stripped.removed > 0) PolishStyleCopy.hiddenNotice(c, stripped.removed) else ""
+            },
+            onPreset = { presetPicker = true },
+            onSave = {
+                runCatching { PolishStyles.saveCustom(c, text) }.onSuccess { saved = it; text = it; notice = c.getString(R.string.lo_style_saved_custom); version++ }
+                    .onFailure { notice = PolishStyleCopy.problem(c, text) ?: it.message.orEmpty() }
+            },
+            onClear = { PolishStyles.clearCustomPrompt(c); saved = ""; text = ""; notice = ""; version++ },
+            sample = SampleUi(
+                sampleText, (plan as? SamplePlan.Ready)?.line.orEmpty(), sampleRefusal, running, last?.takeIf { it.first == sampleKey }?.second,
+                onText = { sampleText = PolishSample.clip(it) }, onExample = { sampleText = PolishSample.EXAMPLE },
+                onRun = {
+                    if (!busy.compareAndSet(false, true)) return@SampleUi
+                    val key = sampleKey
+                    running = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { PolishSample.run(c, testStyle, sampleText, privateSession) }
+                        last = key to result; running = false; busy.set(false)
+                    }
+                },
+            ),
+            header = {
+                switchBlock()
+                if (flow.steps.any { it.enabled && it.held }) {
+                    Section(label = "", style = GroupStyle.Quiet) {
+                        NavRow(
+                            stringResource(R.string.settings_polishing_held), supporting = null, onClick = openFlow,
+                            modifier = Modifier.testTag("polish-held"), divider = false,
+                        )
+                    }
+                }
+            },
+            afterStatuses = {
+                progressLine()
+                hintAndAction()
+            },
+            footer = {
+                LearnMoreSettings(c.getString(R.string.settings_polishing_learn_more))
+            },
+        )
+    }
+
+    if (presetPicker) {
+        ChoiceListDialog(
+            stringResource(R.string.l10n_set_style_start_preset), listOf(PolishStyles.FILLERS, PolishStyles.LIGHT, PolishStyles.POLISHED).map { it to PolishStyles.displayName(androidx.compose.ui.platform.LocalContext.current, it) }, "",
+            { id -> if (text.isBlank()) applyPreset(id) else pendingPreset = id },
+            { presetPicker = false }, plain = true,
+        )
+    }
+    pendingPreset?.let { id ->
+        EditorialDialog(stringResource(R.string.l10n_set_style_replace_title), onDismiss = { pendingPreset = null }, confirmText = stringResource(R.string.l10n_set_replace), onConfirm = { applyPreset(id); pendingPreset = null },
+            modifier = Modifier.testTag("preset-confirm")) {
+            DialogText(stringResource(R.string.l10n_set_style_replace_body, PolishStyles.displayName(androidx.compose.ui.platform.LocalContext.current, id)))
         }
     }
 }

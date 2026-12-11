@@ -167,8 +167,10 @@ internal object DataUse {
         CONNECTION_PRESETS.mapNotNull { it.baseUrl.toHttpUrlOrNull()?.host }.toSet()
     }
 
-    /** [words] is true when the connection receives text (polishing) rather than audio. */
-    fun chip(c: Context, connection: Connection, words: Boolean = false): String? = chipRes(connection, words)?.let { c.getString(it) }
+    /** [words] is true when the connection receives text (polishing) rather than audio. [simple] uses the simple-page wording when a service passes words on. */
+    fun chip(c: Context, connection: Connection, words: Boolean = false, simple: Boolean = false): String? =
+        if (simple && chipRes(connection, words) == R.string.flowscr_chip_depends) c.getString(R.string.use_chip_passes_on, connection.name)
+        else chipRes(connection, words)?.let { c.getString(it) }
 
     @androidx.annotation.StringRes fun chipRes(connection: Connection, words: Boolean = false): Int? {
         val host = connection.baseUrl.trim().toHttpUrlOrNull()?.host.orEmpty()
