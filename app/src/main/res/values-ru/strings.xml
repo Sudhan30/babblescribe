@@ -2699,4 +2699,16 @@
     <string name="themes_provenance_server">%1$d на вашем сервере</string>
     <string name="themes_provenance_phone">%1$d на этом телефоне</string>
     <string name="themes_provenance_host">%1$d через %2$s</string>
+    <string name="meeting_pass_already_finding">Поиск говорящих для этой встречи уже идёт. Нажмите Завершить определение говорящих.</string>
+    <string name="meeting_pass_gone">Этой встречи больше нет на телефоне.</string>
+    <string name="meeting_pass_not_closed">Сначала завершите запись, затем определите говорящих.</string>
+    <string name="meeting_pass_stopped">Остановлено до завершения.</string>
+    <string name="meeting_pass_unexpected">Что-то пошло не так. Ничего не потеряно: аудио сохранено.</string>
+    <string name="meeting_pass_no_speech">В этой встрече речь не распознана.</string>
+    <string name="meeting_pass_no_speakers">Говорящие не найдены. Вы всё равно можете получить расшифровку без говорящих.</string>
+    <string name="meeting_pass_no_times_billed">Шаг речи не вернул время слов, поэтому говорящих нельзя сопоставить со словами. Вы всё равно можете получить расшифровку без говорящих.</string>
+    <string name="meeting_pass_too_many_turns">В этой встрече слишком много смен говорящих для записи по репликам. Вы всё равно можете получить расшифровку без говорящих.</string>
+    <string name="meeting_pass_not_saved">Расшифровка готова, но её не удалось сохранить. Проверьте, включено ли Сохранение истории.</string>
+    <string name="meeting_pass_flow_changed">Настройка речи изменилась. Прочитайте строку снова и нажмите ещё раз.</string>
+    <string name="meeting_pass_needs_confirm">Возможно, один из шагов уже списал оплату за эту встречу. Нажмите Повторить, чтобы отправить снова.</string>
 </resources>

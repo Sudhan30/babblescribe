@@ -2699,4 +2699,16 @@
     <string name="themes_provenance_server">%1$d en tu servidor</string>
     <string name="themes_provenance_phone">%1$d en este teléfono</string>
     <string name="themes_provenance_host">%1$d con %2$s</string>
+    <string name="meeting_pass_already_finding">Ya se está buscando quién habló en esta reunión. Usa Terminar de identificar hablantes.</string>
+    <string name="meeting_pass_gone">Esta reunión ya no está en este teléfono.</string>
+    <string name="meeting_pass_not_closed">Termina primero la grabación y luego busca quién habló.</string>
+    <string name="meeting_pass_stopped">Se detuvo antes de terminar.</string>
+    <string name="meeting_pass_unexpected">Algo salió mal. No se perdió nada: el audio se conserva.</string>
+    <string name="meeting_pass_no_speech">No se reconoció voz en esta reunión.</string>
+    <string name="meeting_pass_no_speakers">No se identificaron hablantes. Aún puedes obtener la transcripción sin hablantes.</string>
+    <string name="meeting_pass_no_times_billed">El paso de voz no devolvió tiempos por palabra, así que no se pueden asociar los hablantes. Aún puedes obtener la transcripción sin hablantes.</string>
+    <string name="meeting_pass_too_many_turns">Esta reunión tiene demasiados cambios de hablante para escribir las palabras turno por turno. Aún puedes obtener la transcripción sin hablantes.</string>
+    <string name="meeting_pass_not_saved">La transcripción está lista, pero no se pudo guardar. Comprueba que Guardar historial esté activado.</string>
+    <string name="meeting_pass_flow_changed">Tu configuración de voz cambió. Lee la línea de nuevo y toca otra vez.</string>
+    <string name="meeting_pass_needs_confirm">Es posible que un paso ya haya cobrado por esta reunión. Usa Reintentar para enviarla de nuevo.</string>
 </resources>

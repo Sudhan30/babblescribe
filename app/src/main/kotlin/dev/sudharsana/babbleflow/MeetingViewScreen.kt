@@ -247,7 +247,7 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
         if (!starter.starting || run.noteId != noteId) return@LaunchedEffect
         val message = notRunMessage(run.result)
         when {
-            message != null -> { starter.note = message; starter.starting = false; MeetingPassRuntime.acknowledge(); onChanged() }
+            message != null -> { starter.note = userText(c, message); starter.starting = false; MeetingPassRuntime.acknowledge(); onChanged() }
             run.result != null || (run.progress != null && run.progress?.stage != PassStage.STARTING) -> { starter.starting = false; onStarted() }
         }
     }
@@ -330,7 +330,7 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
             Text(status, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("meeting-view-status"))
         }
         view.record?.pending?.failure?.takeIf { mode == ViewMode.FAILED || mode == ViewMode.READY || mode == ViewMode.FINISH || mode == ViewMode.CONFIRM }?.let { why ->
-            item { Text(why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("meeting-view-reason")) }
+            item { Text(userText(c, why), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("meeting-view-reason")) }
         }
         if (maybeCharged) item {
             Text(charged, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("meeting-view-charged"))

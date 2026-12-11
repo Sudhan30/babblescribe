@@ -2699,4 +2699,16 @@
     <string name="themes_provenance_server">%1$d no seu servidor</string>
     <string name="themes_provenance_phone">%1$d neste celular</string>
     <string name="themes_provenance_host">%1$d com %2$s</string>
+    <string name="meeting_pass_already_finding">A busca de quem falou já está em andamento nesta reunião. Use Concluir identificação.</string>
+    <string name="meeting_pass_gone">Esta reunião não está mais neste celular.</string>
+    <string name="meeting_pass_not_closed">Termine a gravação primeiro e depois identifique quem falou.</string>
+    <string name="meeting_pass_stopped">Interrompido antes de terminar.</string>
+    <string name="meeting_pass_unexpected">Algo deu errado. Nada foi perdido: o áudio foi mantido.</string>
+    <string name="meeting_pass_no_speech">Nenhuma fala foi reconhecida nesta reunião.</string>
+    <string name="meeting_pass_no_speakers">Os participantes não foram encontrados. Você ainda pode obter a transcrição sem participantes.</string>
+    <string name="meeting_pass_no_times_billed">A etapa de voz não retornou os tempos das palavras, então os participantes não podem ser associados. Você ainda pode obter a transcrição sem participantes.</string>
+    <string name="meeting_pass_too_many_turns">Esta reunião tem trocas de fala demais para escrever turno a turno. Você ainda pode obter a transcrição sem participantes.</string>
+    <string name="meeting_pass_not_saved">A transcrição está pronta, mas não pôde ser salva. Verifique se Salvar histórico está ativado.</string>
+    <string name="meeting_pass_flow_changed">Sua configuração de voz mudou. Leia a linha de novo e toque mais uma vez.</string>
+    <string name="meeting_pass_needs_confirm">Uma etapa pode já ter cobrado por esta reunião. Use Tentar de novo para enviar novamente.</string>
 </resources>
