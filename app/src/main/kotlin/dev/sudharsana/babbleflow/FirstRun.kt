@@ -19,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import dev.sudharsana.babbleflow.ui.components.DialogText
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
+import dev.sudharsana.babbleflow.ui.components.LocalCardInset
+import dev.sudharsana.babbleflow.ui.components.bleed
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.alpha
@@ -133,6 +135,7 @@ internal object FirstRun {
         if (names.isEmpty()) onChoose(choice) else lost = names
     }
     lost?.let { names ->
+        val saveErrorText = stringResource(R.string.l10n_fin_c_bk_save_change)
         EditorialDialog(
             stringResource(R.string.first_run_phone_only_title), onDismiss = { lost = null },
             confirmText = stringResource(R.string.first_run_phone_only_confirm),
@@ -140,7 +143,7 @@ internal object FirstRun {
                 lost = null
                 runCatching { SpeechFlows.useFirst(c, PHONE_TARGET) }
                     .onSuccess { onChoose(FirstRunChoice.PHONE) }
-                    .onFailure { saveError = c.getString(R.string.l10n_fin_c_bk_save_change) }
+                    .onFailure { saveError = saveErrorText }
             },
         ) {
             DialogText(stringResource(R.string.speech_use_switches_off, names.joinToString(", ")))
@@ -227,10 +230,11 @@ internal object FirstRun {
     // A disabled route must not look like a button: its badge and title go quiet, the reason line stays at full strength, and TalkBack hears the reason as the state.
     val quiet = if (enabled) 1f else 0.45f
     Card(Modifier.testTag("first-run-card-${choice.key}")) {
+        val inset = LocalCardInset.current
         Column {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(enabled = enabled && !selected, role = Role.Button, onClick = onClick)
-                    .padding(vertical = Spacing.s16)
+                Modifier.fillMaxWidth().bleed(inset).heightIn(min = 72.dp).clickable(enabled = enabled && !selected, role = Role.Button, onClick = onClick)
+                    .padding(horizontal = inset, vertical = Spacing.s16)
                     .semantics {
                         if (selected) this.selected = true
                         if (!enabled) stateDescription = line
