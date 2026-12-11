@@ -2701,4 +2701,16 @@
     <string name="themes_provenance_server">%1$d sul tuo server</string>
     <string name="themes_provenance_phone">%1$d su questo telefono</string>
     <string name="themes_provenance_host">%1$d con %2$s</string>
+    <string name="meeting_pass_already_finding">La ricerca di chi ha parlato è già in corso per questa riunione. Usa Completa identificazione.</string>
+    <string name="meeting_pass_gone">Questa riunione non è più su questo telefono.</string>
+    <string name="meeting_pass_not_closed">Termina prima la registrazione, poi cerca chi ha parlato.</string>
+    <string name="meeting_pass_stopped">Interrotto prima del completamento.</string>
+    <string name="meeting_pass_unexpected">Qualcosa è andato storto. Nulla è andato perso: l’audio è conservato.</string>
+    <string name="meeting_pass_no_speech">Non è stato riconosciuto alcun parlato in questa riunione.</string>
+    <string name="meeting_pass_no_speakers">Nessun interlocutore trovato. Puoi comunque ottenere la trascrizione senza interlocutori.</string>
+    <string name="meeting_pass_no_times_billed">Il passaggio vocale non ha restituito i tempi delle parole, quindi gli interlocutori non possono essere abbinati. Puoi comunque ottenere la trascrizione senza interlocutori.</string>
+    <string name="meeting_pass_too_many_turns">Questa riunione ha troppi cambi di interlocutore per scrivere le parole turno per turno. Puoi comunque ottenere la trascrizione senza interlocutori.</string>
+    <string name="meeting_pass_not_saved">La trascrizione è pronta, ma non è stato possibile salvarla. Controlla che Salva cronologia sia attivo.</string>
+    <string name="meeting_pass_flow_changed">La tua configurazione vocale è cambiata. Rileggi la riga e tocca ancora una volta.</string>
+    <string name="meeting_pass_needs_confirm">Un passaggio potrebbe aver già addebitato questa riunione. Usa Riprova per inviarla di nuovo.</string>
 </resources>

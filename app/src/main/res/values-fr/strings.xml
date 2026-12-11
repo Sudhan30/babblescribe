@@ -2704,4 +2704,16 @@
     <string name="themes_provenance_server">%1$d sur votre serveur</string>
     <string name="themes_provenance_phone">%1$d sur ce téléphone</string>
     <string name="themes_provenance_host">%1$d avec %2$s</string>
+    <string name="meeting_pass_already_finding">L’identification des intervenants est déjà en cours pour cette réunion. Utilisez Terminer l’identification.</string>
+    <string name="meeting_pass_gone">Cette réunion n’est plus sur ce téléphone.</string>
+    <string name="meeting_pass_not_closed">Terminez d’abord l’enregistrement, puis identifiez les intervenants.</string>
+    <string name="meeting_pass_stopped">Arrêté avant la fin.</string>
+    <string name="meeting_pass_unexpected">Un problème est survenu. Rien n’est perdu : l’audio est conservé.</string>
+    <string name="meeting_pass_no_speech">Aucune parole n’a été reconnue dans cette réunion.</string>
+    <string name="meeting_pass_no_speakers">Aucun intervenant n’a été trouvé. Vous pouvez tout de même obtenir la transcription sans intervenants.</string>
+    <string name="meeting_pass_no_times_billed">L’étape vocale n’a pas renvoyé l’horodatage des mots ; les intervenants ne peuvent donc pas être associés. Vous pouvez tout de même obtenir la transcription sans intervenants.</string>
+    <string name="meeting_pass_too_many_turns">Cette réunion comporte trop de changements d’intervenant pour écrire les mots tour par tour. Vous pouvez tout de même obtenir la transcription sans intervenants.</string>
+    <string name="meeting_pass_not_saved">La transcription est prête, mais n’a pas pu être enregistrée. Vérifiez que Enregistrer l’historique est activé.</string>
+    <string name="meeting_pass_flow_changed">Votre configuration vocale a changé. Relisez la ligne et touchez encore une fois.</string>
+    <string name="meeting_pass_needs_confirm">Une étape a peut-être déjà facturé cette réunion. Utilisez Réessayer pour l’envoyer à nouveau.</string>
 </resources>

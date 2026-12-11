@@ -2707,4 +2707,16 @@
     <string name="themes_provenance_server">%1$d on your server</string>
     <string name="themes_provenance_phone">%1$d on this phone</string>
     <string name="themes_provenance_host">%1$d with %2$s</string>
+    <string name="meeting_pass_already_finding">Finding who spoke is already under way for this meeting. Use Finish finding speakers.</string>
+    <string name="meeting_pass_gone">This meeting is no longer on this phone.</string>
+    <string name="meeting_pass_not_closed">Finish the recording first, then find who spoke.</string>
+    <string name="meeting_pass_stopped">Stopped before it finished.</string>
+    <string name="meeting_pass_unexpected">Something went wrong. Nothing was lost: the audio is kept.</string>
+    <string name="meeting_pass_no_speech">No speech was recognized in this meeting.</string>
+    <string name="meeting_pass_no_speakers">Speakers were not found. You can still get the transcript without speakers.</string>
+    <string name="meeting_pass_no_times_billed">The speech step did not return word times, so speakers cannot be matched to the words. You can still get the transcript without speakers.</string>
+    <string name="meeting_pass_too_many_turns">This meeting has too many speaker changes to write the words turn by turn. You can still get the transcript without speakers.</string>
+    <string name="meeting_pass_not_saved">The transcript is ready, but it could not be saved. Check that Save history is on.</string>
+    <string name="meeting_pass_flow_changed">Your speech setup changed. Read the line again and tap once more.</string>
+    <string name="meeting_pass_needs_confirm">A step may already have charged for this meeting. Use Retry to send it again.</string>
 </resources>

@@ -2701,4 +2701,16 @@
     <string name="themes_provenance_server">サーバー %1$d 件</string>
     <string name="themes_provenance_phone">このスマートフォン %1$d 件</string>
     <string name="themes_provenance_host">%2$s %1$d 件</string>
+    <string name="meeting_pass_already_finding">この会議では話者の特定をすでに実行中です。「話者の特定を完了」を使ってください。</string>
+    <string name="meeting_pass_gone">この会議はこの端末から削除されました。</string>
+    <string name="meeting_pass_not_closed">先に録音を完了してから、話者を特定してください。</string>
+    <string name="meeting_pass_stopped">完了前に停止しました。</string>
+    <string name="meeting_pass_unexpected">問題が発生しました。失われたものはありません。音声は保持されています。</string>
+    <string name="meeting_pass_no_speech">この会議では音声が認識されませんでした。</string>
+    <string name="meeting_pass_no_speakers">話者は見つかりませんでした。話者なしで文字起こしを取得できます。</string>
+    <string name="meeting_pass_no_times_billed">音声ステップが単語時刻を返さなかったため、話者を単語に合わせられません。話者なしで文字起こしを取得できます。</string>
+    <string name="meeting_pass_too_many_turns">この会議は話者の交代が多すぎるため、発話ごとに書き起こせません。話者なしで文字起こしを取得できます。</string>
+    <string name="meeting_pass_not_saved">文字起こしは完了しましたが保存できませんでした。履歴の保存がオンか確認してください。</string>
+    <string name="meeting_pass_flow_changed">音声設定が変更されました。案内をもう一度読み、再度タップしてください。</string>
+    <string name="meeting_pass_needs_confirm">この会議ではすでに課金されたステップがある可能性があります。再送信するには「再試行」を使ってください。</string>
 </resources>
