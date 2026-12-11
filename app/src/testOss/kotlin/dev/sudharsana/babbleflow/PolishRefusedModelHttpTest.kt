@@ -87,23 +87,34 @@ class PolishRefusedModelHttpTest : PolishStylesFixture() {
         oneStep(d)
         val result = run()
         assertEquals("raw_fallback", result.outcome)
-        assertEquals(PolishNotices.SERVICE_UNAVAILABLE, result.warning)
+        assertEquals(PolishNotices.SERVICE_SETUP, result.warning)
         assertTrue("asked again for the second section: ${d.requests}", d.requests >= 2)
         // Even a body that carries a refusal signal is not one when it says "maximum context length".
         val e = Counting(400, """{"error":{"message":"maximum context length exceeded","param":"model","code":"model_not_found"}}""")
         c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
         oneStep(e)
-        assertNotEquals(PolishNotices.MODEL_REFUSED, run().warning)
+        val eResult = run()
+        assertEquals(PolishNotices.SERVICE_SETUP, eResult.warning)
+        assertNotEquals(PolishNotices.MODEL_REFUSED, eResult.warning)
         assertTrue(e.requests >= 2)
     }
 
     @Test fun `a rejected key or an empty balance is not a refused model and a busy service keeps its words`() {
-        val cases = listOf(401 to PolishNotices.SERVICE_UNAVAILABLE, 402 to PolishNotices.SERVICE_UNAVAILABLE, 403 to PolishNotices.SERVICE_UNAVAILABLE, 429 to PolishNotices.BUSY)
+        val cases = listOf(
+            401 to PolishNotices.SERVICE_SETUP,
+            402 to PolishNotices.SERVICE_SETUP,
+            403 to PolishNotices.SERVICE_SETUP,
+            404 to PolishNotices.SERVICE_SETUP,
+            429 to PolishNotices.BUSY,
+        )
         for ((code, notice) in cases) {
             c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
-            oneStep(Counting(code, """{"error":{"code":"model_not_found","param":"model","message":"x"}}"""))
+            // 404 uses a body that does not name the model or carry a refusal code/param; 401/402/403 carry refusal signals to prove they are never read as a refused model.
+            val body = if (code == 404) """{"error":{"message":"not found"}}""" else """{"error":{"code":"model_not_found","param":"model","message":"x"}}"""
+            oneStep(Counting(code, body))
             val result = run()
             assertEquals("code $code", notice, result.warning)
+            assertNotEquals("code $code", PolishNotices.MODEL_REFUSED, result.warning)
         }
     }
 
@@ -126,6 +137,12 @@ class PolishRefusedModelHttpTest : PolishStylesFixture() {
     @Test fun `a cloud 5xx and a cloud step that cannot be reached no longer read as trouble with My GPU server`() {
         oneStep(Counting(500, "{}"))
         assertEquals(PolishNotices.SERVICE_UNAVAILABLE, run("hello there").warning)
+        c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        // A cloud 503 whose body carries outcome "unconfigured" still reads as service unavailable, never My GPU server.
+        oneStep(Counting(503, """{"error":{"message":{"outcome":"unconfigured","reason":"x"}}}"""))
+        val unconfiguredCloud = run("hello there")
+        assertEquals(PolishNotices.SERVICE_UNAVAILABLE, unconfiguredCloud.warning)
+        assertNotEquals(PolishNotices.UNCONFIGURED, unconfiguredCloud.warning)
         c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
         val gone = MockWebServer().also { it.start() }
         connection("a", "Alpha", gone)
@@ -183,7 +200,8 @@ class PolishRefusedModelHttpTest : PolishStylesFixture() {
     }
 
     @Test fun `nothing about a refusal is kept beyond the notice key`() {
-        val d = Counting(404, """{"error":{"code":"model_not_found","message":"$bodyMarker model-a","param":"model"}}""")
+        val body = """{"error":{"code":"model_not_found","message":{"outcome":"$bodyMarker-o","reason":"$bodyMarker-r","kind":"$bodyMarker-k"},"param":"model"}}"""
+        val d = Counting(404, body)
         oneStep(d)
         val before = PolishFlows.load(c)
         val result = run()
@@ -193,6 +211,17 @@ class PolishRefusedModelHttpTest : PolishStylesFixture() {
         kept.forEach { assertFalse(it, it.contains(bodyMarker)) }
         assertEquals("the step keeps the model it had: nothing switches silently", before, PolishFlows.load(c))
         assertEquals(listOf(404), result.failures.map { it.status })
+        // The HTTP exception itself keeps only code, retryAfterMs, quota and modelRefused: outcome, kind, reason and message hold no marker from the body.
+        val exception = AndroidDictationCleaner(c) {}.httpFailure(404, okhttp3.Headers.headersOf("Retry-After", "5"), body, "model-a")
+        assertTrue(exception.modelRefused)
+        assertEquals(404, exception.code)
+        assertTrue(exception.retryAfterMs != null)
+        assertEquals("", exception.outcome)
+        assertEquals("", exception.kind)
+        assertEquals("", exception.reason)
+        listOf(exception.outcome, exception.kind, exception.reason, exception.message.orEmpty()).forEach {
+            assertFalse("leaked body marker: $it", it.contains(bodyMarker))
+        }
     }
 
     @Test @Config(qualifiers = "fr") fun `read in French every case of a connection step is in the phone's language`() {

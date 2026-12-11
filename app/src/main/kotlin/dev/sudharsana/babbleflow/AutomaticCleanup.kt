@@ -575,16 +575,19 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
     }
     /**
      * The kind of a failure, for the notice. [connection] is true when the step is a connection and not the paired server or the phone:
-     * a refused model, a 422 that is not a refusal and every failure that is only "unavailable" then get their own kinds, so a service never
-     * reads as trouble with My GPU server. The paired server's 422 keeps its meaning: its own guard refused the words.
+     * a refused model, any other 4xx except 429 (a setup problem) and every failure that is only "unavailable" then get their own kinds, so a service never
+     * reads as trouble with My GPU server. The paired server keeps its own meanings: its 422 is its own guard and its 503 unconfigured names My GPU server.
      */
     private fun classify(e:Throwable,connection:Boolean=false):String = when(e) {
         is CleanupFailure->e.kind
         is CleanupHttpException->when {
-            // A rejected key or an empty balance is not a refused model: those statuses keep the generic words.
+            // A rejected key or an empty balance is not a refused model: those statuses go to setup, not model refused.
             connection && e.modelRefused && e.code !in KEY_OR_CREDIT_STATUSES->KIND_MODEL_REFUSED
-            e.code==422->if(connection)KIND_SETUP else "rejected"
-            e.code==429->"busy";e.code==504->"timeout";e.code==503 && e.outcome=="unconfigured"->"unconfigured"
+            e.code==429->"busy"
+            connection && e.code in 400..499->KIND_SETUP
+            e.code==422->"rejected"
+            e.code==504->"timeout"
+            !connection && e.code==503 && e.outcome=="unconfigured"->"unconfigured"
             else->if(connection)KIND_SERVICE else "unavailable"
         }
         is IllegalArgumentException->"rejected"
@@ -678,11 +681,11 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
      * [model] is the model id a connection step asked for, null for the paired server and for a capability probe. With it, only the yes or no of
      * [ModelRefusal.strict] is kept: the exception carries no word of a refusal's body.
      */
-    private fun httpFailure(code:Int,headers:okhttp3.Headers,body:String,model:String?=null):CleanupHttpException {
+    internal fun httpFailure(code:Int,headers:okhttp3.Headers,body:String,model:String?=null):CleanupHttpException {
         val refused=model!=null && ModelRefusal.strict(code,body,model)
-        val message=runCatching {JsonGuard.objectValue(body).optJSONObject("error")?.opt("message")}.getOrNull()
+        val message=if(refused)null else runCatching {JsonGuard.objectValue(body).optJSONObject("error")?.opt("message")}.getOrNull()
         val detail=message as? JSONObject
-        return CleanupHttpException(code,detail?.optString("outcome").orEmpty(),if(refused)"" else detail?.optString("reason") ?: (message as? String).orEmpty(),
+        return CleanupHttpException(code,detail?.optString("outcome").orEmpty(),detail?.optString("reason") ?: (message as? String).orEmpty(),
             ProviderFailures.retryAfterMs(headers,System.currentTimeMillis()),ProviderFailures.hasQuotaCode(body.take(4096)),detail?.optString("kind").orEmpty(),refused)
     }
     companion object {
@@ -693,7 +696,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         const val CUSTOM_MAX_OUTPUT=4096
         const val LONG_CUSTOM_NOTICE="Long note · your style ran on each part separately"
         internal const val CUSTOM_UNSUPPORTED="custom_unsupported"
-        /** Kinds of a failed connection step, kept in memory for one run. A refused model; a 422 or other answer that needs the connection set up; a service that did not answer. */
+        /** Kinds of a failed connection step, kept in memory for one run. A refused model; any other 4xx except 429 (needs setup); a service that did not answer. */
         internal const val KIND_MODEL_REFUSED="model_refused"
         internal const val KIND_SETUP="setup"
         internal const val KIND_SERVICE="service"

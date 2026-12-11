@@ -41,7 +41,7 @@ internal object PolishNotices {
 
     /** A connection step whose service refused the model it was asked for (the strict rule of [ModelRefusal]). Names no model. */
     const val MODEL_REFUSED = "Polishing model not accepted$KEPT"
-    /** A connection step whose service did not accept the request for another reason (a 422 that is not a refusal). Never said of the paired server. */
+    /** A connection step whose service did not accept the request for another reason (a 4xx other than 429 that is not a refusal). Never said of the paired server. */
     const val SERVICE_SETUP = "Polishing service needs setup$KEPT"
     /** A connection step that could not be reached or answered with a server error. Never said of the paired server, which keeps [UNAVAILABLE]. */
     const val SERVICE_UNAVAILABLE = "Polishing service unavailable$KEPT"
