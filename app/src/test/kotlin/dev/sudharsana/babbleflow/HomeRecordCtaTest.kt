@@ -29,6 +29,7 @@ import javax.crypto.KeyGenerator
 @Config(sdk = [35], qualifiers = "w360dp-h780dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class HomeRecordCtaTest {
+    @get:org.junit.Rule val arm = ArmDeviceRule()
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private lateinit var history: TranscriptRepository
     private lateinit var studio: StudioViewModel
@@ -163,9 +164,14 @@ class HomeRecordCtaTest {
         capture("home-setup-incomplete-light")
     }
 
-    @Test fun noSpeechConnectionKeepsThePairServerCta() {
-        grantMicOnly(); showHome("Dark")
-        assertOnlyCta("Pair a GPU server")
+    @Test fun noSpeechConnectionKeepsTheChooseConnectionCta() {
+        // Table row 22: a legacy setup that left an empty flow. Nothing can take a dictation, and the function does not tell "no server" from "no key",
+        // so the one step is "Choose a speech connection" (the old "Pair a GPU server" step folded into it).
+        grantMicOnly()
+        SpeechFlows.load(compose.activity)
+        compose.activity.appPrefs().edit().putString(SpeechFlows.KEY, SpeechFlow(2, emptyList()).json(2).toString()).commit()
+        showHome("Dark")
+        assertOnlyCta("Choose a speech connection")
         compose.onAllNodesWithText("Record a thought").assertCountEquals(0)
         capture("home-setup-incomplete-dark")
     }

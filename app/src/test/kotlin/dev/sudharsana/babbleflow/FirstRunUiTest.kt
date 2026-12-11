@@ -72,7 +72,10 @@ class FirstRunUiTest {
         listOf("phone", "cloud", "server").forEach { compose.onNodeWithTag("first-run-card-$it").assertIsDisplayed() }
         // No Home, no pairing prompt and no bottom bar until a choice is made.
         compose.onNodeWithText("Choose a speech model to begin.").assertDoesNotExist()
-        compose.onNodeWithText("Pair a server to begin.").assertDoesNotExist()
+        listOf(
+            "Ready to listen.", "Allow the microphone to begin.", "Choose a speech connection to begin.",
+            "Download a speech model to dictate on this phone.",
+        ).forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onAllNodesWithText("Notes", useUnmergedTree = true).assertCountEquals(0)
         capture("14-first-run-light")
     }

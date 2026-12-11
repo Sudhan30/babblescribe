@@ -108,50 +108,12 @@ internal object FirstRun {
     /**
      * Finishes a pending cloud or server [choice] after a connection or server was actually saved. Returns true when this call finished the
      * choice; false when no such choice was pending. It never writes the legacy `use_local` mirror (the speech flow owns that and resets it on
-     * its next save): Home derives the route from the saved choice through [phoneRoute] instead.
+     * its next save): nothing reads the saved choice to say where speech runs, [SpeechFlows.choice] reads the flow.
      */
     fun completeSaved(prefs: SharedPreferences, choice: FirstRunChoice): Boolean {
         if (choice == FirstRunChoice.PHONE || prefs.getString(PENDING_KEY, null) != choice.key) return false
         prefs.edit().putString(KEY, choice.key).remove(PENDING_KEY).apply()
         return true
-    }
-
-    /** True while speech still means the phone: the legacy mirror says so and the user has not chosen a cloud key or a server. */
-    fun phoneRoute(prefs: SharedPreferences): Boolean =
-        prefs.getBoolean("use_local", true) && saved(prefs).let { it != FirstRunChoice.CLOUD && it != FirstRunChoice.SERVER }
-
-    /**
-     * What Home uses: true while the speech flow's first step that is on is the phone. Switching the flow back to the phone, or deleting every
-     * connection, makes it true again whatever First Run chose. The one exception is the window after a cloud or server first run saved a connection
-     * that has not joined the flow yet (the consent sheet): Home still points at Connections then.
-     */
-    fun phoneRoute(c: Context, prefs: SharedPreferences): Boolean {
-        // No stored flow yet (an install that predates flows): only the legacy mirror knows where speech goes.
-        if (!prefs.contains(SpeechFlows.KEY)) return phoneRoute(prefs)
-        val flow = SpeechFlows.read(prefs)
-        // A flow with nothing switched on (migrated from a legacy selection that named no connection, or every step held): the mirror decides.
-        if (flow.primary == null) return phoneRoute(prefs)
-        if (!flow.primary!!.isPhone) return false
-        val choice = saved(prefs)
-        val waitingToJoin = (choice == FirstRunChoice.CLOUD || choice == FirstRunChoice.SERVER) && flow.steps.all { it.isPhone } &&
-            Connections.all(c).any { it.supports(Task.SPEECH) }
-        return !waitingToJoin
-    }
-
-    /** Where speech goes now, read from the real flow (its first step that is on). The stored choice only decides whether one was made. */
-    fun summary(c: Context, prefs: SharedPreferences): String {
-        val choice = saved(prefs) ?: return c.getString(R.string.settings_speech_choice_none)
-        val flow = SpeechFlows.read(prefs)
-        fun label(x: FirstRunChoice) = c.getString(when (x) {
-            FirstRunChoice.PHONE -> R.string.settings_speech_choice_phone
-            FirstRunChoice.CLOUD -> R.string.settings_speech_choice_cloud
-            FirstRunChoice.SERVER -> R.string.settings_speech_choice_server
-        })
-        val first = flow.primary ?: return if (flow.steps.any { it.held }) c.getString(R.string.settings_speech_choice_needs_ok) else label(choice)
-        val connections = Connections.all(c)
-        fun name(s: FlowStep) = if (s.isPhone) label(FirstRunChoice.PHONE) else connections.firstOrNull { it.id == s.target }?.name ?: c.getString(R.string.settings_speech_step_removed)
-        val more = flow.steps.count { it.active } - 1
-        return if (more > 0) c.getString(R.string.settings_speech_choice_more, name(first), more) else name(first)
     }
 }
 

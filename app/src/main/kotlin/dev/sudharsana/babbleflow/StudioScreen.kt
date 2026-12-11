@@ -119,6 +119,21 @@ internal fun recordingTime(ms: Long): String =
     if (ms >= 3_600_000) "%d:%02d:%02d".format(ms / 3_600_000, (ms / 60_000) % 60, (ms / 1000) % 60)
     else "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
 
+/**
+ * The Recorder's status line: the name of the step the next take starts on and whether it is this phone, or null when nothing can be read. It reads
+ * [SpeechFlows.choice] with [language] (the one the toggle shows) and [privateSession], the two inputs the route badge reads with, so the two agree
+ * while the Private session switch is on (a step that sits out private sessions is passed over). When no step can run it names the first step of
+ * the flow, as it always has, except for a private session: that reading names no service, because the first step may be one that sits out
+ * private sessions. The Recorder then shows the words it has for nothing being ready: null gives "Choose a speech connection", and a first
+ * step that is the phone (which never sits out a private session) gives a blank name with the phone route, "Choose an offline model".
+ */
+internal fun recorderStatusRoute(c: Context, language: String?, privateSession: Boolean): Pair<String, Boolean>? =
+    runCatching { SpeechFlows.choice(c, language, privateSession) }.getOrNull()?.let { choice ->
+        if (privateSession && choice.runs == null) return@let if (choice.first?.isPhone == true) "" to true else null
+        val named = choice.runs ?: choice.first
+        (choice.runsName.ifBlank { choice.firstName }) to (named?.isPhone == true)
+    }
+
 /** The one line that says what the recorder is doing. */
 internal fun studioHeadline(c: Context, state: StudioState, microphone: Boolean): String = c.getString(when (state.phase) {
     StudioPhase.IDLE -> if (microphone) R.string.studio_head_ready_record else R.string.home_head_mic
@@ -198,19 +213,14 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
         }
     }
 
-    // The header names the route the badge below reads: the flow's first runnable step. The old use_local mirror only answers when none can run.
-    val route = remember(state.phase, state.sessionId) {
-        val pair = LanguagePair.current(c)
-        runCatching { if (pair != null) SpeechFlows.firstRunnable(c, pair.last) else SpeechFlows.firstRunnable(c) }.getOrNull()?.let { step ->
-            speechStepName(c, step, pair)?.let { it to step.isPhone }
-        }
-    }
-    val local = route?.second ?: prefs.getBoolean("use_local", true)
-    val model = route?.first ?: if (local) {
-        MODEL_CATALOG.firstOrNull { it.archive == prefs.getString("model_name", "") }?.name ?: stringResource(R.string.l10n_st_choose_offline_model)
-    } else {
-        SpeechFlows.primaryProfile(c)?.name ?: stringResource(R.string.l10n_st_choose_speech_connection)
-    }
+    // The status line and the route badge below read the choice with the same two inputs, taken here once: the language the toggle shows and the
+    // Private session switch. A flip of the toggle or of the switch reads again, so the name and the badge agree; every other screen describes an
+    // ordinary dictation in the language used last.
+    val shown = LanguageToggleRules.shown(state)
+    // The header names the step the next take starts on: one function says it, the same name as the Home chip.
+    val route = remember(state.phase, state.sessionId, state.privateSession, shown) { recorderStatusRoute(c, shown, state.privateSession) }
+    val local = route?.second == true
+    val model = route?.first?.ifBlank { null } ?: if (local) stringResource(R.string.l10n_st_choose_offline_model) else stringResource(R.string.l10n_st_choose_speech_connection)
 
     val landscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
     NotesPage(lifts = true) {
@@ -231,10 +241,9 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
         }
       }, right = {
         if (state.phase != StudioPhase.READY) {
-            // With the pair on, the badge follows the language the toggle shows, so it is read again on a flip.
-            val shown = LanguageToggleRules.shown(state)
+            // With the pair on, the badge follows the language the toggle shows (`shown`, above), so it is read again on a flip.
             // Null until the first read lands, so the badge row can hold its place from the first frame; the read itself stays off the main thread.
-            val read by produceState<PreviewRead?>(null, state.sessionId, shown) { value = PreviewRead(withContext(Dispatchers.IO) { SpeechPreview.recorderRead(c, shown) }) }
+            val read by produceState<PreviewRead?>(null, state.sessionId, shown, state.privateSession) { value = PreviewRead(withContext(Dispatchers.IO) { SpeechPreview.recorderRead(c, shown, state.privateSession) }) }
             val toggle = LanguageToggleRules.toggle(state, keyguardLocked = false)
             val missing by produceState(emptySet<String>(), state.pair, state.sessionId, state.phase) {
                 value = state.pair?.let { withContext(Dispatchers.IO) { LanguageToggleRules.missing(c, it) } } ?: emptySet()

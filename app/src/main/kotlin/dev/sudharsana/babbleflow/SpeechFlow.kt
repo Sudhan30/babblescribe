@@ -164,10 +164,13 @@ object SpeechFlows {
      * Whether a phone model is ready for the last resort. With a [language] (a route captured for the language pair) the question is whether
      * an installed model serves that language; without one it is today's check of the active model.
      */
-    fun phoneModelAvailable(c: Context, language: String? = null): Boolean {
-        if (language != null) return ModelForLanguage.pickInstalled(c, language) != null && nativeAvailable()
+    fun phoneModelAvailable(c: Context, language: String? = null): Boolean = phoneModelInstalled(c, language) && nativeAvailable()
+
+    /** [phoneModelAvailable] without the engine question: whether the model a take would use is on the phone. */
+    private fun phoneModelInstalled(c: Context, language: String?): Boolean {
+        if (language != null) return ModelForLanguage.pickInstalled(c, language) != null
         val model = MODEL_CATALOG.firstOrNull { it.archive == c.appPrefs().getString("model_name", "") } ?: return false
-        return ModelDownloader.isInstalled(c, model) && nativeAvailable()
+        return ModelDownloader.isInstalled(c, model)
     }
 
     /** What a take runs: the stored flow plus the on-phone last resort when it applies. Never stored. */
@@ -317,8 +320,11 @@ object SpeechFlows {
     }
 
     /** True when [step] could run right now: a phone step with its model installed, or a connection step whose profile validates with its stored key. */
-    internal fun stepCanRun(c: Context, step: FlowStep, connections: List<Connection>, language: String? = null): Boolean {
+    internal fun stepCanRun(c: Context, step: FlowStep, connections: List<Connection>, language: String? = null, savedLanguages: Set<String>? = null): Boolean {
         if (language != null && step.languages != null && language !in step.languages) return false
+        // No captured language: a take filters the step's own language list by the saved transcription languages ([StepFilters.skip]), and
+        // sits the step out when none are saved or none is listed. Only a caller that passes them (the reader) asks for this.
+        if (language == null && savedLanguages != null && step.languages != null && savedLanguages.none { it in step.languages }) return false
         if (step.isPhone) {
             if (language == null) return runCatching { phoneModelFor(c, step) }.isSuccess
             // A step with its own model runs only when that model is installed and lists the language; a step with none follows the pick rule.
@@ -343,6 +349,40 @@ object SpeechFlows {
     ): FlowStep? {
         val connections = Connections.all(c)
         return flow.steps.firstOrNull { it.active && stepCanRun(c, it, connections, language) }
+    }
+
+    /**
+     * Where speech runs, and which card says so: the one reader every screen that tells the user uses (see [speechChoice]). It gathers the
+     * inputs and writes nothing. It never waits for the phone engine: it asks [NativeEngine.abiSupported] where a take asks [nativeAvailable],
+     * because Home reads during composition and the voice keyboard reads when its panel opens, both on the main thread.
+     * [language] is the language of a captured take (the language pair), [privateSession] reads `runs` for a private session.
+     */
+    internal fun choice(c: Context, language: String? = null, privateSession: Boolean = false): SpeechChoiceOutput {
+        val flow = load(c)
+        val phoneOnly = PhoneOnly.isOn(c)
+        val connections = Connections.all(c)
+        val supported = NativeEngine.abiSupported()
+        // A take without a captured language filters by the saved transcription languages; the function itself knows nothing about languages.
+        val saved = if (language == null) TranscriptionLanguages.saved(c.appPrefs()) else null
+        return speechChoice(SpeechChoiceInput(flow, phoneOnly, supported && phoneModelInstalled(c, language), supported, privateSession) { step ->
+            stepFacts(c, step, connections, language, saved, phoneOnly, supported)
+        })
+    }
+
+    private fun stepFacts(c: Context, step: FlowStep, connections: List<Connection>, language: String?, saved: Set<String>?, phoneOnly: Boolean, supported: Boolean): StepFacts {
+        if (step.isPhone) {
+            // While On this phone only is on, a phone step follows any installed model, in memory only, as a take does ([phoneOnlyFlow]).
+            val followed = if (phoneOnly) phoneOnlyFlow(c, SpeechFlow(2, listOf(step)), language).steps.first() else step
+            return StepFacts(StepClass.PHONE, supported && stepCanRun(c, followed, connections, language, saved), speechStepName(c, followed, language).orEmpty())
+        }
+        // A connection that is gone, or no longer does speech, is dropped by [resolve] too.
+        val connection = connections.firstOrNull { it.id == step.target && it.supports(Task.SPEECH) } ?: return StepFacts(StepClass.MISSING, false)
+        val cls = when (PreviewRoute.of(false, connection)) {
+            PreviewRoute.GPU_SERVER -> StepClass.PAIRED_SERVER
+            PreviewRoute.OWN_NETWORK -> StepClass.OWN_NETWORK
+            else -> StepClass.CLOUD
+        }
+        return StepFacts(cls, stepCanRun(c, step, connections, language, saved), speechStepName(c, step).orEmpty())
     }
 
     /**

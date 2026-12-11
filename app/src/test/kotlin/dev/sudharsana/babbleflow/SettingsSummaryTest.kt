@@ -15,6 +15,7 @@ import dev.sudharsana.babbleflow.ui.components.keyLines
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SettingsSummaryTest {
+    @get:org.junit.Rule val arm = ArmDeviceRule()
     private val app: Application get() = RuntimeEnvironment.getApplication()
 
     @Before fun reset() {

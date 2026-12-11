@@ -98,7 +98,6 @@
     <string name="settings_polishing_state_paused">Polishing paused</string>
     <string name="settings_speech_on_phone">%1$s · on this phone</string>
     <string name="settings_speech_on_phone_only">%1$s · on this phone only</string>
-    <string name="settings_speech_connection">%1$s · speech connection</string>
     <string name="polish_flow_phone_only_note">Overridden right now: On this phone only is on, so only a This phone step polishes. Other steps are skipped, your own server included.</string>
     <string name="polishing_switch_summary">Turn off to keep your words as you said them</string>
     <string name="settings_writing_not_set">Not set up</string>
@@ -219,7 +218,6 @@
     <string name="settings_speech_speakers_prefix">Speakers · %1$s</string>
     <string name="settings_speech_speakers_needs_ok">Speakers · Needs your OK</string>
     <string name="settings_speech_speakers_not_set">Speakers · Not set up yet</string>
-    <string name="settings_speech_choice_none">Not chosen yet</string>
     <string name="settings_speech_choice_needs_ok">Needs your OK</string>
     <string name="settings_speech_choice_phone">On my phone</string>
     <string name="settings_speech_choice_cloud">My cloud key</string>
@@ -2579,12 +2577,10 @@
     <string name="lo_pit_note_changed">The note changed while this ran. Try again.</string>
     <string name="lo_pit_stopped">Stopped. Your note is as it was.</string>
     <string name="lo_pit_failed">Could not finish this action</string>
-    <string name="home_step_pair_server">Pair a GPU server</string>
     <string name="home_step_download_model">Download the recommended model</string>
     <string name="home_head_ready">Ready to listen.</string>
     <string name="home_head_mic">Allow the microphone to begin.</string>
     <string name="home_head_connection">Choose a speech connection to begin.</string>
-    <string name="home_head_pair">Pair a server to begin.</string>
     <string name="home_head_model">Choose a speech model to begin.</string>
     <string name="home_head_download">Download a speech model to dictate on this phone.</string>
     <string name="home_chip_no_model">No speech model</string>

@@ -23,6 +23,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
 class SettingsStatusBoardTest {
+    @get:org.junit.Rule val arm = ArmDeviceRule()
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val c get() = compose.activity
 

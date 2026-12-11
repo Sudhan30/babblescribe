@@ -100,7 +100,6 @@
     <string name="settings_polishing_state_paused">Pulido en pausa</string>
     <string name="settings_speech_on_phone">%1$s · en este teléfono</string>
     <string name="settings_speech_on_phone_only">%1$s · solo en este teléfono</string>
-    <string name="settings_speech_connection">%1$s · conexión de voz</string>
     <string name="polish_flow_phone_only_note">Anulado ahora mismo: Solo en este teléfono está activado, así que solo pule un paso de Este teléfono. Los demás pasos se omiten, también tu propio servidor.</string>
     <string name="polishing_switch_summary">Desactívalo para conservar tus palabras tal como las dijiste</string>
     <string name="settings_writing_not_set">Sin configurar</string>
@@ -221,7 +220,6 @@
     <string name="settings_speech_speakers_prefix">Hablantes · %1$s</string>
     <string name="settings_speech_speakers_needs_ok">Hablantes · Necesita tu aprobación</string>
     <string name="settings_speech_speakers_not_set">Hablantes · Aún sin configurar</string>
-    <string name="settings_speech_choice_none">Aún sin elegir</string>
     <string name="settings_speech_choice_needs_ok">Necesita tu aprobación</string>
     <string name="settings_speech_choice_phone">En mi teléfono</string>
     <string name="settings_speech_choice_cloud">Mi clave de la nube</string>
@@ -2573,12 +2571,10 @@
     <string name="lo_pit_note_changed">La nota cambió mientras esto se ejecutaba. Inténtalo de nuevo.</string>
     <string name="lo_pit_stopped">Detenido. Tu nota está como estaba.</string>
     <string name="lo_pit_failed">No se pudo completar esta acción</string>
-    <string name="home_step_pair_server">Vincular un servidor GPU</string>
     <string name="home_step_download_model">Descargar el modelo recomendado</string>
     <string name="home_head_ready">Listo para escuchar.</string>
     <string name="home_head_mic">Permite el micrófono para empezar.</string>
     <string name="home_head_connection">Elige una conexión de voz para empezar.</string>
-    <string name="home_head_pair">Vincula un servidor para empezar.</string>
     <string name="home_head_model">Elige un modelo de voz para empezar.</string>
     <string name="home_head_download">Descarga un modelo de voz para dictar en este teléfono.</string>
     <string name="home_chip_no_model">Sin modelo de voz</string>

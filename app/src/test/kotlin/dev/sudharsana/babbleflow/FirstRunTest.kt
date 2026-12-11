@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,6 +20,7 @@ import java.util.Locale
 class FirstRunTest {
     private val c: Context = ApplicationProvider.getApplicationContext()
     private val prefs get() = c.appPrefs()
+    @get:Rule val arm = ArmDeviceRule()
 
     @Before fun reset() {
         prefs.edit().clear().commit()
@@ -37,7 +39,10 @@ class FirstRunTest {
     @Test fun `a fresh install needs the chooser`() {
         assertTrue(FirstRun.needed(c, prefs))
         assertNull(FirstRun.saved(prefs))
-        assertEquals("Not chosen yet", FirstRun.summary(c, prefs))
+        // Table row 1: the card never says "Not chosen yet". The function reads the flow, which holds the phone with no model.
+        val choice = SpeechFlows.choice(c)
+        assertEquals(SpeechCard.PHONE, choice.card)
+        assertEquals(SpeechStatus.NEEDS_MODEL, choice.status)
     }
 
     @Test fun `a cloud or server choice alone finishes nothing and leaves use_local alone`() {
@@ -58,14 +63,18 @@ class FirstRunTest {
         assertFalse(prefs.contains(FirstRun.PENDING_KEY))
     }
 
-    @Test fun `the phone route is derived from the saved choice, so a mirror reset cannot flip Home`() {
-        assertTrue(FirstRun.phoneRoute(prefs))
+    @Test fun `the marked card is derived from the flow, so neither the saved choice nor a mirror reset can flip it`() {
+        assertEquals(SpeechCard.PHONE, SpeechFlows.choice(c).card)
         FirstRun.choose(prefs, FirstRunChoice.CLOUD); FirstRun.completeSaved(prefs, FirstRunChoice.CLOUD)
-        assertFalse(FirstRun.phoneRoute(prefs))
+        assertEquals("the saved choice alone changes nothing (row 24)", SpeechCard.PHONE, SpeechFlows.choice(c).card)
+        val cloud = Connection("cloudy", "Cloudy", ConnectionKind.OPENAI_COMPATIBLE, "https://api.example.com/v1", allowNoKey = true)
+        Connections.save(c, cloud, "")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("cloudy", addedAt = 1, model = "m"), FlowStep(PHONE_TARGET, addedAt = 0))))
+        assertEquals(SpeechCard.CLOUD, SpeechFlows.choice(c).card)
         prefs.edit().putBoolean("use_local", true).commit() // what mirrorSpeech does on the next flow save
-        assertFalse(FirstRun.phoneRoute(prefs))
+        assertEquals(SpeechCard.CLOUD, SpeechFlows.choice(c).card)
         prefs.edit().putString(FirstRun.KEY, "phone").commit()
-        assertTrue(FirstRun.phoneRoute(prefs))
+        assertEquals("the saved choice is never read", SpeechCard.CLOUD, SpeechFlows.choice(c).card)
     }
 
     @Test fun `activating a phone model clears a stale pending cloud choice`() {
@@ -102,7 +111,7 @@ class FirstRunTest {
         FirstRun.completeSaved(prefs, FirstRunChoice.CLOUD)
         assertFalse(FirstRun.needed(c, prefs))
         assertEquals(FirstRunChoice.CLOUD, FirstRun.saved(prefs))
-        assertEquals("On my phone", FirstRun.summary(c, prefs)) // the summary reads the real flow, which is still the phone
+        assertEquals("On my phone", speechChoiceTitle(c, SpeechFlows.choice(c))) // the title reads the real flow, which is still the phone
     }
 
     @Test fun `each choice opens its own screen`() {
