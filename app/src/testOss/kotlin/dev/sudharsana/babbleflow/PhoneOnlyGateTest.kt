@@ -19,6 +19,8 @@ import java.io.IOException
  * do not have their own earlier guard fail; delete a route's own guard too and that route's test fails.
  */
 class PhoneOnlyGateTest : PolishStylesFixture() {
+    // The reader below asks NativeEngine.abiSupported, so the test phone has to be an arm64 phone.
+    @get:org.junit.Rule val arm = ArmDeviceRule()
     @After fun switchOff() { PhoneOnly.reset(); bindPhoneOnlyOff() }
 
     private fun on() = PhoneOnly.set(c, true)
@@ -487,7 +489,10 @@ class PhoneOnlyGateTest : PolishStylesFixture() {
         on()
         val flow = SpeechFlows.effective(c)
         assertEquals(model.archive, flow.steps.single().model); assertTrue(flow.steps.single().isPhone)
-        assertNotNull("Home counts it as ready", SpeechFlows.firstRunnable(c))
+        // Home, the board and the Recorder read the choice: the phone step follows the installed model, so it runs and asks for no download.
+        val choice = SpeechFlows.choice(c)
+        assertNotNull("Home counts it as ready", choice.runs)
+        assertEquals(StepClass.PHONE, choice.runsClass); assertEquals(SpeechStatus.READY, choice.status)
         assertEquals("nothing was saved", savedFlow, SpeechFlows.load(c)); assertEquals("", c.appPrefs().getString("model_name", ""))
         off()
         assertEquals(listOf("sp"), SpeechFlows.effective(c).steps.map { it.target })

@@ -77,49 +77,92 @@ internal fun friendlyModelName(id: String): String =
     id.replace('-', ' ').replace('_', ' ').trim().replaceFirstChar { it.uppercase() }
 
 /**
- * The name of the speech model or connection a step runs, the way Home shows it. Null when it cannot be named, so a caller falls back to its own words.
- * With the language pair on, a phone step that names no model runs the model the pick rule gives for the last used language.
+ * The name of what a step runs, for [SpeechFlows.choice]: the model a phone step names, installed or not (empty when none is chosen, and with a
+ * captured [language] a step that names no model follows the model the pick rule gives for it, the one to download when none installed serves it), or a connection step's connection name.
+ * Null when it cannot be named, so a caller falls back to its own words.
  */
-internal fun speechStepName(c: Context, step: FlowStep, pair: PairState? = null): String? = when {
-    step.isPhone && pair != null && step.model.isBlank() -> ModelForLanguage.pickInstalled(c, pair.last)?.name
-    step.isPhone -> runCatching { SpeechFlows.phoneModelFor(c, step).name }.getOrNull()
+internal fun speechStepName(c: Context, step: FlowStep, language: String? = null): String? = when {
+    // With a captured language a step that names no model follows the pick rule alone: the model to download when none installed serves the
+    // language, never `model_name`, which may be installed and still not serve it.
+    step.isPhone && language != null && step.model.isBlank() -> (ModelForLanguage.pickInstalled(c, language) ?: ModelForLanguage.toDownload(c, language))?.name
+    step.isPhone -> MODEL_CATALOG.firstOrNull { it.archive == step.model.ifBlank { c.appPrefs().getString("model_name", "").orEmpty() } }?.name
     else -> Connections.get(c, step.target)?.let { speechProfile(it, step).name }
 }
 
+/** A model's name for a status line: the parenthetical ("(multilingual)") is detail for the model library. */
+private fun shortName(name: String) = name.substringBefore(" (")
+
+/** The words for a first step that cannot run: no model, a model to download, no phone engine, or a service that needs setup. Null when none apply. */
+internal fun speechProblemLine(c: Context, out: SpeechChoiceOutput): String? = when (out.status) {
+    SpeechStatus.NEEDS_MODEL -> phoneProblemLine(c, out.firstName)
+    SpeechStatus.PHONE_UNSUPPORTED -> c.getString(R.string.phone_speech_unsupported_short)
+    SpeechStatus.NEEDS_KEY -> c.getString(R.string.flow_reason_setup, out.firstName)
+    else -> null
+}
+
+/** "No model chosen yet", or the model's name over "Download needed" when one is chosen and not on the phone yet. */
+private fun phoneProblemLine(c: Context, modelName: String): String =
+    if (modelName.isBlank()) c.getString(R.string.settings_speech_model_none) else "${shortName(modelName)} · ${c.getString(R.string.phone_status_needs_model)}"
+
+/** The title of the mixed state, no card marked: the first step's name, then "and 2 more". A phone step reads "On my phone". */
+internal fun speechMixedTitle(c: Context, out: SpeechChoiceOutput): String {
+    val first = if (out.firstClass == StepClass.PHONE) c.getString(R.string.settings_speech_choice_phone) else shortName(out.firstName)
+    return if (out.more > 0) c.getString(R.string.settings_speech_choice_more, first, out.more) else first
+}
+
+/** The title of the card the function marks, or the mixed title when no card is marked, or the words for a flow that holds nothing to run. */
+internal fun speechChoiceTitle(c: Context, out: SpeechChoiceOutput): String = when (out.card) {
+    SpeechCard.PHONE -> c.getString(R.string.settings_speech_choice_phone)
+    SpeechCard.CLOUD -> c.getString(R.string.settings_speech_choice_cloud)
+    SpeechCard.SERVER -> c.getString(R.string.settings_speech_choice_server)
+    null -> if (out.first != null) speechMixedTitle(c, out)
+    else c.getString(if (out.status == SpeechStatus.NEEDS_OK) R.string.settings_speech_choice_needs_ok else R.string.settings_writing_not_set)
+}
+
+/** The Speech line of the status board, from the function's answer. */
+internal fun speechChoiceLine(c: Context, out: SpeechChoiceOutput): String = when (out.card) {
+    SpeechCard.PHONE ->
+        if (out.status == SpeechStatus.READY) c.getString(if (out.lockedByPhoneOnly) R.string.settings_speech_on_phone_only else R.string.settings_speech_on_phone, shortName(out.firstName))
+        else speechProblemLine(c, out).orEmpty()
+    SpeechCard.CLOUD ->
+        if (out.status == SpeechStatus.READY) "${c.getString(R.string.settings_speech_choice_cloud)} · ${out.firstName}" else speechProblemLine(c, out).orEmpty()
+    SpeechCard.SERVER ->
+        if (out.status == SpeechStatus.READY) c.getString(R.string.settings_speech_choice_server) else speechProblemLine(c, out).orEmpty()
+    null -> speechChoiceTitle(c, out) + (speechProblemLine(c, out)?.takeIf { out.first != null }?.let { " · $it" }.orEmpty())
+}
+
+/**
+ * The line of Advanced's "Models on this phone" row: the model when the phone runs here, the problem when a phone step in the flow cannot, the words
+ * of the Speech choice when the effective list is empty (nothing handles speech, so no service is named), else who handles speech.
+ */
+internal fun speechModelsLine(c: Context, out: SpeechChoiceOutput): String = when {
+    out.first == null -> speechChoiceTitle(c, out)
+    out.phone != null && out.phoneRuns -> c.getString(R.string.settings_speech_on_phone, shortName(out.phoneName))
+    out.phone != null -> if (out.phoneSupported) phoneProblemLine(c, out.phoneName) else c.getString(R.string.phone_speech_unsupported_short)
+    else -> c.getString(R.string.settings_speech_not_in_use, out.runsName.ifBlank { out.firstName }.ifBlank { c.getString(R.string.settings_speech_connection_unnamed) })
+}
+
 internal fun settingsSummary(c: Context, prefs: SharedPreferences): SettingsSummary {
-    val local = prefs.getBoolean("use_local", true)
-    val selected = MODEL_CATALOG.firstOrNull { it.archive == prefs.getString("model_name", "") }
-    val installed = selected?.let { ModelDownloader.isInstalled(c, it) } == true
-    val remote = SpeechFlows.primaryProfile(c)
-    val speechModels = when {
-        local && installed -> c.getString(R.string.settings_speech_on_phone, selected!!.name.substringBefore(" ("))
-        local -> c.getString(R.string.settings_speech_model_none)
-        else -> c.getString(R.string.settings_speech_not_in_use, remote?.name ?: c.getString(R.string.settings_speech_connection_unnamed))
-    }
+    // One function says where speech runs, for the language used last when the pair is on.
+    val pair = LanguagePair.current(c)
+    val speech = SpeechFlows.choice(c, pair?.last)
+    val speechModels = speechModelsLine(c, speech)
     val languageCodes = TranscriptionLanguages.saved(prefs)
     val languages = if (languageCodes.isEmpty()) c.getString(R.string.settings_speech_languages_auto) else languageCodes.joinToString { TranscriptionLanguages.displayName(it) }
     val polishing = PolishFlows.load(c).enabled
     val phoneOnly = PhoneOnly.isOn(c)
-    // The speech flow owns the route, as on Home: the first step that can run. The old use_local mirror only answers when none can.
-    val pair = LanguagePair.current(c)
-    val runnable = runCatching { if (pair != null) SpeechFlows.firstRunnable(c, pair.last) else SpeechFlows.firstRunnable(c) }.getOrNull()
-    val runnableName = runnable?.let { speechStepName(c, it, pair) }?.substringBefore(" (")
     val polishPaused = polishing && phoneOnly && !CleanupRouting.phoneStepRuns(c)
+    val runStep = speech.runs ?: speech.first
     val speechRoute = when {
-        runnable == null -> if (local) c.getString(R.string.settings_speech_route_phone) else remote?.name ?: c.getString(R.string.settings_speech_route_connection)
-        runnable.isPhone -> c.getString(R.string.settings_speech_route_phone)
-        else -> runnableName ?: c.getString(R.string.settings_speech_route_connection)
+        runStep == null -> c.getString(R.string.settings_speech_route_connection)
+        runStep.isPhone -> c.getString(R.string.settings_speech_route_phone)
+        else -> (if (speech.runs != null) speech.runsName else speech.firstName).ifBlank { c.getString(R.string.settings_speech_route_connection) }
     }
     val providers = c.getString(
         R.string.settings_more_connections_summary, speechRoute,
         c.getString(if (polishPaused) R.string.settings_polishing_state_paused else if (polishing) R.string.settings_polishing_state_on else R.string.settings_polishing_state_off),
     )
-    val speechLine = when {
-        runnable == null -> speechModels
-        runnableName == null -> speechModels
-        runnable.isPhone -> c.getString(if (phoneOnly) R.string.settings_speech_on_phone_only else R.string.settings_speech_on_phone, runnableName)
-        else -> c.getString(R.string.settings_speech_connection, runnableName)
-    }
+    val speechLine = speechChoiceLine(c, speech)
     val words = Dictionary.load(prefs).size
     val commandsOn = prefs.getBoolean("voice_commands_enabled", false)
     // The pause switch is a preference that defaults to on; the floating mic only exists while the Android accessibility service is on too.

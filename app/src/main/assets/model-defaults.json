@@ -1,0 +1,10 @@
+{
+  "version": "2026-12-10",
+  "note": "Ordered model preferences for the four presets that have a second choice. The first entry of each list is the preset's default and equals its speechModel or textModel in Connections.kt. Bundled with each release, never fetched. Exact ids only: no newest, no cheapest, no pattern, no free tier id. See docs/adr/0017-model-defaults.md.",
+  "lists": [
+    {"preset": "OpenRouter", "task": "speech", "models": ["openai/whisper-large-v3", "openai/whisper-large-v3-turbo"]},
+    {"preset": "OpenRouter", "task": "text", "models": ["meta-llama/llama-3.3-70b-instruct", "openai/gpt-oss-120b"]},
+    {"preset": "Groq", "task": "speech", "models": ["whisper-large-v3", "whisper-large-v3-turbo"]},
+    {"preset": "Groq", "task": "text", "models": ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]}
+  ]
+}

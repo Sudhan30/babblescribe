@@ -41,11 +41,11 @@ class BubbleDialogTest {
     @Test fun `the dialog shows size and see-through sliders with their defaults`() {
         open()
         compose.onNodeWithText("Size · 85% · standard").assertIsDisplayed()
-        compose.onNodeWithText("See-through when idle · 60% see-through").assertIsDisplayed()
+        compose.onNodeWithText("See-through when idle · 40% see-through").assertIsDisplayed()
         assertEquals(3, compose.onAllNodes(slider).fetchSemanticsNodes().size)
         val described = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).fetchSemanticsNodes()
         val texts = described.map { it.config[SemanticsProperties.StateDescription] }
-        assertEquals(true, "60 percent see-through when idle" in texts)
+        assertEquals(true, "40 percent see-through when idle" in texts)
         assertEquals(true, "85 percent, standard size" in texts)
     }
 

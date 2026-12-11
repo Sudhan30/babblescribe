@@ -61,7 +61,7 @@ class RecorderButtonStaysPutTest {
     private fun hold(result: SpeechPreview? = SpeechPreview("en", true)) {
         gate = CountDownLatch(1); readDone = CountDownLatch(1)
         val mine = gate; val done = readDone
-        SpeechPreview.recorderRead = { _, _ -> check(mine.await(WAIT_MILLIS, TimeUnit.MILLISECONDS)) { "the badge read was never released" }; result.also { done.countDown() } }
+        SpeechPreview.recorderRead = { _, _, _ -> check(mine.await(WAIT_MILLIS, TimeUnit.MILLISECONDS)) { "the badge read was never released" }; result.also { done.countDown() } }
     }
     private fun release() = gate.countDown()
     private fun button(): Rect = compose.onNodeWithTag("record-button").fetchSemanticsNode().boundsInRoot

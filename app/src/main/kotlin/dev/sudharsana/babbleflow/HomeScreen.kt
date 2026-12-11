@@ -65,7 +65,6 @@ import java.time.ZoneId
 internal enum class HomeStep(@StringRes val labelRes: Int, @StringRes val headlineRes: Int) {
     CHOOSE_MODEL(R.string.l10n_su_choose_model, R.string.home_head_model),
     CHOOSE_PROVIDER(R.string.l10n_st_choose_speech_connection, R.string.home_head_connection),
-    PAIR_SERVER(R.string.home_step_pair_server, R.string.home_head_pair),
     ALLOW_MICROPHONE(R.string.l10n_su_g_mic_head, R.string.home_head_mic),
     /** On this phone only is on and no speech model is installed: one tap starts the recommended download. */
     PHONE_ONLY_MODEL(R.string.home_step_download_model, R.string.home_head_download);
@@ -96,6 +95,8 @@ internal data class HomeUiState(
     /** Last week in one line, until the owner dismisses it for this week. */
     /** On this phone only. Always shown on Home, whatever else is set up. */
     val phoneOnly: Boolean = false,
+    /** The step the speech chip names is this phone, so the chip opens Models; otherwise it opens Connections. */
+    val speechOnPhone: Boolean = false,
     /** A polishing step on this phone still runs while On this phone only is on. */
     val phoneStepRuns: Boolean = false,
     /** A Google account backup is connected, so the card says it still runs. */
@@ -142,34 +143,31 @@ internal fun homeState(
     c: Context, prefs: SharedPreferences, score: WeeklyScorecard, studio: StudioState, historyError: String,
     entries: List<TranscriptEntry>, microphone: Boolean,
 ): HomeUiState {
-    val local = FirstRun.phoneRoute(c, prefs)
-    val selected = MODEL_CATALOG.firstOrNull { it.archive == prefs.getString("model_name", "") }
-    val remote = SpeechFlows.primaryProfile(c)
-    // The flow owns readiness: any step that is on, not held and able to run counts, whatever its position.
-    // With the language toggle on, "ready" means both pair languages have a route that can run, and the model shown is the one for the last used language.
+    // One function says where speech runs. With the language toggle on, "ready" means both pair languages have a step that can run, and the
+    // model shown is the one for the last used language.
     val pair = LanguagePair.current(c)
-    val runnable = if (pair != null) SpeechFlows.firstRunnable(c, pair.last) else SpeechFlows.firstRunnable(c)
-    val routeReady = if (pair != null) listOf(pair.first, pair.second).all { SpeechFlows.firstRunnable(c, it) != null } else runnable != null
+    val speech = SpeechFlows.choice(c, pair?.last)
+    val notReady = if (pair != null) listOf(pair.first, pair.second).map { SpeechFlows.choice(c, it) }.firstOrNull { it.runs == null } else speech.takeIf { it.runs == null }
     val phoneOnly = PhoneOnly.isOn(c)
     val step = when {
-        !routeReady && phoneOnly -> HomeStep.PHONE_ONLY_MODEL
-        !routeReady && local -> HomeStep.CHOOSE_MODEL
-        !routeReady && Connections.all(c).none { it.supports(Task.SPEECH) } -> HomeStep.PAIR_SERVER
-        !routeReady -> HomeStep.CHOOSE_PROVIDER
+        notReady != null && phoneOnly -> HomeStep.PHONE_ONLY_MODEL
+        notReady?.status == SpeechStatus.NEEDS_MODEL -> HomeStep.CHOOSE_MODEL
+        notReady != null -> HomeStep.CHOOSE_PROVIDER
         !microphone -> HomeStep.ALLOW_MICROPHONE
         else -> null
     }
+    val named = speech.runs ?: speech.first
     val hasTake = studio.phase in setOf(StudioPhase.RECORDING, StudioPhase.PROCESSING, StudioPhase.READY) || studio.retry
     val goal = prefs.getInt("weekly_word_goal", 1000)
     val now = Instant.now()
     return HomeUiState(
         step = step,
         // The parenthetical ("(multilingual)") is detail for the model library, not for a status line.
-        speech = (when {
-            runnable == null -> if (local) selected?.name ?: c.getString(R.string.home_chip_no_model) else remote?.name ?: c.getString(R.string.home_chip_no_connection)
-            // With the pair on, a phone step that names no model of its own runs the model the pick rule gives for the last used language.
-            else -> speechStepName(c, runnable, pair) ?: c.getString(if (runnable.isPhone) R.string.home_chip_no_model else R.string.home_chip_no_connection)
+        speech = (speech.runsName.ifBlank { speech.firstName }.ifBlank {
+            c.getString(if (named?.isPhone == true) R.string.home_chip_no_model else R.string.home_chip_no_connection)
         }).substringBefore(" ("),
+        // The chip opens Models when the step it names is this phone, else Connections.
+        speechOnPhone = named?.isPhone == true,
         // With the pair on, Language 1 is listed first.
         language = (pair?.let { listOf(it.first, it.second) } ?: TranscriptionLanguages.saved(prefs).toList()).joinToString(" + ") { TranscriptionLanguages.displayName(it) },
         polishing = PolishFlows.load(c).enabled,
@@ -201,7 +199,6 @@ internal fun homeState(
     val ui = remember(revision, score, studio.phase, studio.retry, historyError, entries, microphone, phoneOnly, language) {
         homeState(c, prefs, score, studio, historyError, entries, microphone)
     }
-    val local = FirstRun.phoneRoute(c, prefs)
     // Shared files that are running, waiting or failed, so progress is visible even when notifications are off.
     val shareRows = rememberShareJobRows(c)
     // The languages dialog opens over Home, so closing it leaves the user where they were.
@@ -215,13 +212,12 @@ internal fun homeState(
             when (it) {
                 HomeStep.CHOOSE_MODEL -> navigate("models")
                 HomeStep.CHOOSE_PROVIDER -> navigate("providers")
-                HomeStep.PAIR_SERVER -> navigate("server")
                 HomeStep.ALLOW_MICROPHONE -> requestMic()
                 HomeStep.PHONE_ONLY_MODEL -> recommendedGate(FirstRun.suggestedModel(prefs = prefs))
             }
         },
         onPhoneOnly = { PhoneOnly.set(c, it) },
-        onSpeech = { navigate(if (local) "models" else "providers") },
+        onSpeech = { navigate(if (ui.speechOnPhone) "models" else "providers") },
         onLanguage = { showLanguages = true },
         onPolishing = { navigate(Routes.POLISHING) },
         onOpenTake = { navigate("studio") },

@@ -100,8 +100,9 @@ A failed call counts as a refused model only when one of these holds:
   * Permissions, set for the whole workflow: `contents: read`.
   * The checkout sets `persist-credentials: false`.
 * **The downloaded lists are input the project does not control.** The script runs as `python3 -I` and:
-  * asks over HTTPS only, refuses a redirect to another host, and sets a time limit and a size limit on every answer;
+  * asks over HTTPS only, refuses every redirect, and sets a size limit and one wall clock time limit on every fetch, covering the connect, the handshake, the headers and the body together. Amended 2026-12-10 (the owner delegated the decision): the first draft followed a redirect that stayed on the same host, but a redirect answer carries a body the standard library reads before it follows, outside both limits, and neither public list redirects today, so a redirect is refused without reading its body;
   * reads an answer as JSON and as nothing else;
+  * does not defend against a server that is slow within its limits: the weekly job's own timeout of five minutes is the last backstop;
   * prints only model ids that come from the bundled asset, never a string from a downloaded list. GitHub reads a log line that starts with `::` as a command, and a model's name comes from the service.
 * **New stdlib script** (working name `scripts/check_model_defaults.py`) reads the asset and:
   * fetches OpenRouter's public speech and text lists with no key, and fails when an entry of an OpenRouter list is missing, or the first entry has an `expiration_date` within 30 days;
@@ -158,7 +159,7 @@ A failed call counts as a refused model only when one of these holds:
 * **The one tap:** it offers the first entry that is not the refused model; a preset with one default offers that default to a step on another model; a step on the only model the app lists gets "Choose a model"; the tap saves only that step's model and never another step; dismissing saves nothing; the floating mic and the keyboard change no setting; `Routes.isKnown` refuses the step argument.
 * **The simple cloud path** makes no list request, counted at the model list seam. A local server would see none with or without the guard, because a preset's requests go to the preset's own host.
 * **The status row:** `stepStatus` reads "Needs setup" after a stored `BAD_REQUEST` at that step.
-* **Weekly script fixtures, offline:** an OpenRouter list with each entry, without one, with an expiry in 10 days; a Deepgram list with and without a Nova 3 name; a retirement table hit; an old price table; an answer over the size limit; a redirect to another host; a list whose model name starts with `::`, which must not reach the log.
+* **Weekly script fixtures, offline:** an OpenRouter list with each entry, without one, with an expiry in 10 days; a Deepgram list with and without a Nova 3 name; a retirement table hit; an old price table; an answer over the size limit; a redirect to the same host, to another host, to plain http and to another port, each refused without reading its body; headers trickled past the time limit; a retirement date that has already passed for a current default; a list whose model name starts with `::`, which must not reach the log.
 
 ---
 

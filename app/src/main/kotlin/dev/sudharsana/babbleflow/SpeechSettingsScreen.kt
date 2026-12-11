@@ -16,11 +16,13 @@ import dev.sudharsana.babbleflow.ui.components.SettingsColumn
 @Composable internal fun SpeechSettingsScreen(c: Context, prefs: SharedPreferences, revision: Int, navigate: (String) -> Unit) {
     var dialog by remember { mutableStateOf("") }
     val summary = remember(revision) { settingsSummary(c, prefs) }
+    // The row names the card the function marks, or the mixed title: the same answer the board and Home read.
+    val chosen = remember(revision) { speechChoiceTitle(c, SpeechFlows.choice(c, LanguagePair.current(c)?.last)) }
     val speakers = remember(revision) { speakerFlowSummary(c, SpeakerFlows.load(c), Connections.all(c), SpeakerPack.isInstalled(c)) }
     SettingsColumn {
         // The page title already says Speech, so the group carries no heading of its own.
         Section(label = "", style = GroupStyle.Quiet) {
-            NavRow(c.getString(R.string.settings_speech_change_title), FirstRun.summary(c, prefs), { navigate(Routes.WELCOME) })
+            NavRow(c.getString(R.string.settings_speech_change_title), chosen, { navigate(Routes.WELCOME) })
             NavRow(c.getString(R.string.settings_speech_models_title), summary.speechModels, { navigate(Routes.MODELS) })
             NavRow(c.getString(R.string.settings_speech_languages_title), summary.languages, { dialog = "languages" })
             NavRow(c.getString(R.string.settings_speech_flow_title), summary.speechFlow, { navigate(Routes.FLOW) })

@@ -100,7 +100,6 @@
     <string name="settings_polishing_state_paused">Metin düzenleme duraklatıldı</string>
     <string name="settings_speech_on_phone">%1$s · bu telefonda</string>
     <string name="settings_speech_on_phone_only">%1$s · yalnızca bu telefonda</string>
-    <string name="settings_speech_connection">%1$s · konuşma bağlantısı</string>
     <string name="polish_flow_phone_only_note">Şu an geçersiz kılındı: Yalnızca bu telefonda açık, bu yüzden yalnızca Bu telefon adımı metni düzenler. Kendi sunucunuz dahil diğer adımlar atlanır.</string>
     <string name="polishing_switch_summary">Sözlerinizi söylediğiniz gibi tutmak için kapatın</string>
     <string name="settings_writing_not_set">Ayarlanmadı</string>
@@ -221,7 +220,6 @@
     <string name="settings_speech_speakers_prefix">Konuşmacılar · %1$s</string>
     <string name="settings_speech_speakers_needs_ok">Konuşmacılar · Onayınız gerekiyor</string>
     <string name="settings_speech_speakers_not_set">Konuşmacılar · Henüz kurulmadı</string>
-    <string name="settings_speech_choice_none">Henüz seçilmedi</string>
     <string name="settings_speech_choice_needs_ok">Onayınız gerekiyor</string>
     <string name="settings_speech_choice_phone">Telefonumda</string>
     <string name="settings_speech_choice_cloud">Bulut anahtarım</string>
@@ -2571,12 +2569,10 @@
     <string name="lo_pit_history_off">Bu sürümü saklamak için Notları geçmişe kaydet seçeneğini açın</string>
     <string name="lo_pit_note_changed">Not, bu çalışırken değişti. Yeniden deneyin.</string>
     <string name="lo_pit_stopped">Durduruldu. Notunuz eskisi gibi.</string>
-    <string name="home_step_pair_server">GPU sunucusu eşleştir</string>
     <string name="home_step_download_model">Önerilen modeli indir</string>
     <string name="home_head_ready">Dinlemeye hazır.</string>
     <string name="home_head_mic">Başlamak için mikrofona izin verin.</string>
     <string name="home_head_connection">Başlamak için bir konuşma bağlantısı seçin.</string>
-    <string name="home_head_pair">Başlamak için bir sunucu eşleştirin.</string>
     <string name="home_head_model">Başlamak için bir konuşma modeli seçin.</string>
     <string name="home_head_download">Bu telefonda dikte etmek için bir konuşma modeli indirin.</string>
     <string name="home_chip_no_model">Konuşma modeli yok</string>

@@ -100,7 +100,6 @@
     <string name="settings_polishing_state_paused">Refinamento em pausa</string>
     <string name="settings_speech_on_phone">%1$s · neste celular</string>
     <string name="settings_speech_on_phone_only">%1$s · somente neste celular</string>
-    <string name="settings_speech_connection">%1$s · conexão de voz</string>
     <string name="polish_flow_phone_only_note">Substituído agora: Somente neste celular está ativado, então só uma etapa Este celular refina. As outras etapas são ignoradas, inclusive o seu próprio servidor.</string>
     <string name="polishing_switch_summary">Desative para manter suas palavras como você as disse</string>
     <string name="settings_writing_not_set">Não configurado</string>
@@ -221,7 +220,6 @@
     <string name="settings_speech_speakers_prefix">Falantes · %1$s</string>
     <string name="settings_speech_speakers_needs_ok">Falantes · Precisa da sua aprovação</string>
     <string name="settings_speech_speakers_not_set">Falantes · Ainda não configurado</string>
-    <string name="settings_speech_choice_none">Ainda não escolhido</string>
     <string name="settings_speech_choice_needs_ok">Precisa da sua aprovação</string>
     <string name="settings_speech_choice_phone">No meu telefone</string>
     <string name="settings_speech_choice_cloud">Minha chave de nuvem</string>
@@ -2571,12 +2569,10 @@
     <string name="lo_pit_history_off">Ative Salvar notas no histórico para manter esta versão</string>
     <string name="lo_pit_note_changed">A nota mudou durante a execução. Tente de novo.</string>
     <string name="lo_pit_stopped">Interrompido. Sua nota está como estava.</string>
-    <string name="home_step_pair_server">Parear um servidor GPU</string>
     <string name="home_step_download_model">Baixar o modelo recomendado</string>
     <string name="home_head_ready">Pronto para ouvir.</string>
     <string name="home_head_mic">Permita o microfone para começar.</string>
     <string name="home_head_connection">Escolha uma conexão de fala para começar.</string>
-    <string name="home_head_pair">Pareie um servidor para começar.</string>
     <string name="home_head_model">Escolha um modelo de fala para começar.</string>
     <string name="home_head_download">Baixe um modelo de fala para ditar neste telefone.</string>
     <string name="home_chip_no_model">Sem modelo de fala</string>
