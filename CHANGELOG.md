@@ -35,6 +35,27 @@ the app, it does not belong here.
 * Improved: Notes shows a filter chip only when it has notes, and the Try again and Continue words on a row no longer look like buttons.
 * Improved: the empty Notes and Insights screens start recording right where you are, like Home, and both say "Record a thought".
 * Improved: the language at the top of the voice keyboard is plain text, so it no longer looks like a button you can tap.
+* Fixed: the floating mic keeps the place you dragged it to, and stays on screen until its own dictation is done, even if the keyboard closes.
+* Fixed: starting a new dictation from the floating mic or the voice keyboard no longer replaces a result you had not saved yet.
+* Fixed: the consent sheet in Speech flow now shows the position a new step really gets, and a step that will be the first active step no longer says "the steps above"; Phone and my server only can be switched even when an unrelated step has no key.
+* Fixed: a new Groq connection now starts with a text model Groq still offers.
+* Fixed: Home, the Recorder, and Settings now always report where speech really runs, including when Phone and my server only or the two language toggle is on.
+* Changed: Settings is now organised around the everyday pages (Speech, Polishing, Writing, Typing, and More), with expert routing, models, personal voice, usage, and Phone and my server only moved behind Settings, Advanced.
+* Changed: the Recorder now shows "Stop" under the record button while it records, both Discard dialogs say how to keep your recording instead, and a recording locked by a tap shows a shorter hint that still says it stops after 15 seconds of silence.
+* Changed: the quick settings tile now says "Open to continue" when a tap can only open the app, instead of "Tap to open".
+* Improved: Settings, Speech now shows three route cards (On my phone, My cloud key, My GPU server) with one tap backup, guided cloud and server setup paths that ask only for your key or setup code and confirm once, and Settings, Polishing brings the switch, styles, and one guided action onto one page.
+* Improved: first run now uses the guided cloud and server paths, simplifies polishing to one switch, asks for any short sentence in practice, and moves the two languages row off the initial chooser.
+* Improved: when a speech or polishing service refuses its model, the Recorder, floating mic, and voice keyboard show one clear notice with a single tap to switch to another model or pick one, and a polishing service that cannot be reached no longer reads as trouble with My GPU server.
+* Improved: error and status messages across dictation, polishing, the floating mic, connection tests, Suggest title, On this phone only, model download problems, meeting speaker labels, and Themes now appear in your phone's language in plain words with a clear next step, without raw error codes or service notes.
+* Improved: when the on phone speech model cannot load, the app now says why: not enough free memory, or a download that needs repeating.
+* Improved: the note page no longer shows a greyed out Save button until you change something, and the technical details of how a note was transcribed now sit in one closed Details row at the bottom.
+* Improved: the language tabs under a note now show only after you choose a language from the "Polish and write in a language you choose" row in Tools, and Suggest title no longer shows as a greyed out button when nothing is set up to write a title.
+* Improved: the meeting page now has the same Copy, Share and Open as note bar and More menu as the note page, real section headings, and a visible edit icon on each speaker so renaming can be found.
+* Improved: model lists are more complete and relevant: Gemini and Anthropic lists show every model, speech lists for OpenAI, Groq and Together show only models that transcribe, and OpenRouter models past their retirement date are hidden.
+* Improved: Retry and Transcribe again on the phone load the speech model once instead of once per part.
+* Improved: the floating mic now vibrates like the voice keyboard when it starts listening, types your words, or hits an error, shows a microphone icon, and is less see through by default.
+* Improved: shortened explanation text on Models, Backup, Snippets, and Insights screens, and centered app content within a comfortable reading width on tablets and unfolded phones while keeping phone layouts full width.
+* New: the Licences screen now carries the third party notices of the bundled on phone libraries.
 
 ## 0.33.3: Open source, with a GitHub download
 
