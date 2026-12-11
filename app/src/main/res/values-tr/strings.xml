@@ -2702,4 +2702,16 @@
     <string name="polish_use_title">Düzeltme için %1$s kullanılsın mı?</string>
     <string name="polish_use_confirm">Düzeltme için kullan</string>
     <string name="use_chip_passes_on">%1$s, gönderdiklerinizi modeli çalıştıran şirkete iletir. O şirketin koşulları da geçerlidir.</string>
+    <string name="meeting_pass_already_finding">Bu toplantıda kimin konuştuğunu bulma zaten sürüyor. Konuşmacı bulmayı bitir’i kullanın.</string>
+    <string name="meeting_pass_gone">Bu toplantı artık bu telefonda değil.</string>
+    <string name="meeting_pass_not_closed">Önce kaydı bitirin, ardından kimin konuştuğunu bulun.</string>
+    <string name="meeting_pass_stopped">Bitmeden durduruldu.</string>
+    <string name="meeting_pass_unexpected">Bir sorun çıktı. Hiçbir şey kaybolmadı: ses korundu.</string>
+    <string name="meeting_pass_no_speech">Bu toplantıda konuşma tanınmadı.</string>
+    <string name="meeting_pass_no_speakers">Konuşmacılar bulunamadı. Yine de konuşmacısız dökümü alabilirsiniz.</string>
+    <string name="meeting_pass_no_times_billed">Konuşma adımı sözcük zamanlarını döndürmedi, bu yüzden konuşmacılar sözcüklerle eşleştirilemiyor. Yine de konuşmacısız dökümü alabilirsiniz.</string>
+    <string name="meeting_pass_too_many_turns">Bu toplantıda sözcükleri sıra sıra yazmak için çok fazla konuşmacı değişimi var. Yine de konuşmacısız dökümü alabilirsiniz.</string>
+    <string name="meeting_pass_not_saved">Döküm hazır ancak kaydedilemedi. Geçmişi kaydet’in açık olduğundan emin olun.</string>
+    <string name="meeting_pass_flow_changed">Konuşma kurulumunuz değişti. Satırı yeniden okuyun ve bir kez daha dokunun.</string>
+    <string name="meeting_pass_needs_confirm">Bir adım bu toplantı için zaten ücret almış olabilir. Yeniden göndermek için Tekrar dene’yi kullanın.</string>
 </resources>

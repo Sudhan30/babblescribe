@@ -131,7 +131,7 @@ import kotlinx.coroutines.withContext
                 val label = "${stepModel.displayName} · ${phoneStatusLabel(c, state).first}"
                 InlineStatus(label, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-phone-progress"))
             } else if (phoneInfo != null && !phoneInfo.ready && phoneInfo.model != null) {
-                val label = "${phoneInfo.model.displayName} · ${stringResource(R.string.phone_status_needs_model)}"
+                val label = "${stepModel.displayName} · ${stringResource(R.string.phone_status_needs_model)}"
                 InlineStatus(label, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-phone-progress"))
             }
         }

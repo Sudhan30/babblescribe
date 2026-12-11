@@ -2702,4 +2702,16 @@
     <string name="polish_use_title">使用 %1$s 进行润色？</string>
     <string name="polish_use_confirm">用于润色</string>
     <string name="use_chip_passes_on">%1$s 会将您发送的内容转交给运行模型的公司。该公司的条款同样适用。</string>
+    <string name="meeting_pass_already_finding">此会议正在识别说话人。请使用“完成识别说话人”。</string>
+    <string name="meeting_pass_gone">此会议已不在这部手机上。</string>
+    <string name="meeting_pass_not_closed">请先结束录音，再识别说话人。</string>
+    <string name="meeting_pass_stopped">在完成前已停止。</string>
+    <string name="meeting_pass_unexpected">出了点问题。内容未丢失：音频已保留。</string>
+    <string name="meeting_pass_no_speech">此会议中未识别到语音。</string>
+    <string name="meeting_pass_no_speakers">未找到说话人。您仍可获取不含说话人的转写内容。</string>
+    <string name="meeting_pass_no_times_billed">语音步骤未返回词级时间，因此无法将说话人与文字匹配。您仍可获取不含说话人的转写内容。</string>
+    <string name="meeting_pass_too_many_turns">此会议的说话人切换过多，无法逐轮写入文字。您仍可获取不含说话人的转写内容。</string>
+    <string name="meeting_pass_not_saved">转写已完成，但无法保存。请检查“保存历史记录”是否已开启。</string>
+    <string name="meeting_pass_flow_changed">您的语音设置已更改。请重新阅读提示行并再点一次。</string>
+    <string name="meeting_pass_needs_confirm">某一步骤可能已为此会议计费。请使用“重试”再次发送。</string>
 </resources>
