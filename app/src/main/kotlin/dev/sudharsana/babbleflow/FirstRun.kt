@@ -193,8 +193,6 @@ internal object FirstRun {
             onCloud = { onChoose(FirstRunChoice.CLOUD) },
             onServer = { onChoose(FirstRunChoice.SERVER) },
         )
-        // Optional and skippable on every route: it sits under the three choices and writes nothing until Download is tapped. Hidden while the feature is off.
-        TwoLanguagesRow()
     }
 }
 

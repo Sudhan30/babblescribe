@@ -252,9 +252,6 @@
     <string name="settings_polishing_style_polished">Düzenlenmiş · daha akıcı cümleler ve dil bilgisi</string>
     <string name="settings_polishing_style_custom">Özel · kendi yönergeleriniz</string>
     <string name="settings_polishing_style_light">Hafif düzenleme · noktalama ve daha az dolgu sözcüğü</string>
-    <string name="setup_polish_no_writing">Yeniden yazma, yanıt taslakları ve sesli komutlar kendi sunucunuzu veya bir bulut anahtarını kullanır. Bunları istediğiniz zaman Ayarlar, Gelişmiş, Yazma bölümünden kurabilirsiniz.</string>
-    <string name="setup_polish_writing_uses">Yazma şunu kullanır: %1$s</string>
-    <string name="setup_polish_writing_removed">kaldırılmış bir bağlantı</string>
     <string name="polish_style_off">Metni düzenleme kapalı. Bir stil kullanmak için Ayarlar, Metni düzenleme bölümünde Dikte ettiğim metni düzenle seçeneğini açın.</string>
     <string name="studio_polish_off">Ayarlar, Metni düzenleme bölümünde Dikte ettiğim metni düzenle seçeneğini açın</string>
     <string name="vk_password_blocked">Parola alanlarında sesle giriş kapalıdır</string>
@@ -437,7 +434,6 @@
     <string name="phone_dialog_title">Bu telefonda düzenle</string>
     <string name="phone_dialog_body">%1$s sözlerinizi bu telefonda düzenler. Hiçbir yere hiçbir şey gönderilmez; bu yüzden Yalnızca bu telefon modunda ve özel kayıtlarda da çalışır.</string>
     <string name="phone_dialog_light">Her zaman hafif düzenleme yapar: dolgu sesleri ve konuşma içi düzeltmeler gider, kendi ifadeleriniz kalır.</string>
-    <string name="setup_polish_stays_off">Bir model indirene veya bağlantı ekleyene kadar düzeltme kapalı kalır.</string>
     <string name="phone_dialog_styles">Seçtiğin stili kullanır: hafif düzeltme sözlerini korur, tam düzeltme dilbilgisini de düzeltir.</string>
     <string name="setup_floating_keyboard_note">Sesli klavye diğer uygulamalarda da yazdırır. Daha sonra Ayarlar\'da Yazma bölümünden açabilirsin.</string>
     <string name="phone_dialog_size">İndirme: %1$s. Bu telefonda saklanır ve istediğiniz zaman kaldırabilirsiniz.</string>
@@ -1915,7 +1911,6 @@
     <string name="l10n_su_reconnect_notice">Android\'in yeniden bağlaması için Erişilebilirlik\'te BabbleScribe\'i kapatıp tekrar açın</string>
     <string name="l10n_su_g_step_of">Adım %1$d / %2$d · %3$s</string>
     <string name="l10n_su_g_stage_choice">Konuşma tanıma</string>
-    <string name="l10n_su_g_stage_polish">Düzeltme ve yazma</string>
     <string name="l10n_su_g_stage_practice">Alıştırma</string>
     <string name="l10n_su_g_stage_floating">Yüzen mikrofon</string>
     <string name="l10n_su_g_model_head">Bir konuşma modeli edinin</string>
@@ -1960,7 +1955,7 @@
     <string name="l10n_su_g_mic_allowed">Mikrofona izin verildi.</string>
     <string name="l10n_su_g_skip_practice">Alıştırmayı atla</string>
     <string name="l10n_su_g_pr_head">İlk diktenizi deneyin</string>
-    <string name="l10n_su_g_pr_body">Kısa bir cümle söyleyin. Sözcükler aşağıda görünür. Bu alıştırma kaydedilmez ve hiçbir şey bu telefondan çıkmaz.</string>
+    <string name="l10n_su_g_pr_body">Kısa bir cümle söyleyin. Sözcükler aşağıda görünür. Bu deneme kaydedilmez ve bu telefondan hiçbir şey çıkmaz.</string>
     <string name="l10n_su_g_pr_not_phone">Alıştırma yalnızca telefon yolunda çalışır. Konuşma akışınız başka bir bağlantı kullanıyor, bu yüzden bu adımı atlayın.</string>
     <string name="l10n_su_g_pr_busy">BabbleScribe\'de başka bir kayıt açık. Önce onu bitirin veya alıştırmayı atlayın.</string>
     <string name="l10n_su_g_start_rec">Kaydı başlat</string>
@@ -1974,18 +1969,8 @@
     <string name="l10n_su_g_pr_failed">Olmadı. Yeniden deneyin.</string>
     <string name="l10n_su_p_head">Metni düzenleme</string>
     <string name="l10n_su_p_body">Siz konuştuktan sonra BabbleScribe \"ııı\" gibi dolgu sözcüklerini kaldırabilir, noktalama ve büyük harfleri düzeltebilir ve anlamınızı koruyabilir.</string>
-    <string name="l10n_su_p_style">Stil</string>
-    <string name="l10n_su_p_recommended_paren">\u0020(önerilir)</string>
-    <string name="l10n_su_p_style_off">Kapalı</string>
-    <string name="l10n_su_p_style_light_d">dolgu sözcükleri, noktalama, büyük harfler</string>
-    <string name="l10n_su_p_style_polished_d">ayrıca dilbilgisini düzeltir ve cümleleri akıcılaştırır</string>
-    <string name="l10n_su_p_phone_light">Bu telefonda %1$s, Hafif cilalama kullanır.</string>
-    <string name="l10n_su_p_polish_phone">Bu telefonda düzelt</string>
-    <string name="l10n_su_p_writing_tools">Yazma araçları</string>
+    <string name="setup_polish_later">Düzeltmeyi daha sonra Ayarlar, Düzeltme bölümünden açabilirsiniz.</string>
     <string name="l10n_su_p_keep_going">Devam edebilirsiniz. İndirme arka planda sürer.</string>
-    <string name="l10n_su_p_other_model">Başka bir model seç</string>
-    <string name="l10n_su_p_choose_model">Model seç</string>
-    <string name="l10n_su_p_recommended_dot">\u0020· Önerilen</string>
     <string name="l10n_su_f_head">Yüzen mikrofonu ekleyin</string>
     <string name="l10n_su_f_body">Küçük bir mikrofon her uygulamanın üzerinde yüzer. Bulunduğunuz alana dikte etmek için ona dokunun.</string>
     <string name="l10n_su_f_on">Yüzen mikrofon açık.</string>
@@ -2011,7 +1996,6 @@
     <string name="l10n_su_w_pick_model">%1$s: bir model seçin</string>
     <string name="l10n_su_w_use_model">Bu modeli kullan</string>
     <string name="l10n_su_o_stop">Durdur ve metne dönüştür</string>
-    <string name="l10n_su_p_nothing_sent">Hiçbir şey hiçbir yere gönderilmez.</string>
     <string name="l10n_su_g_rec_start_failed">Kayıt başlatılamadı.</string>
     <string name="l10n_st_mic_allow">Mikrofona izin ver</string>
     <string name="l10n_st_mic_open_permissions">Mikrofon izinlerini aç</string>

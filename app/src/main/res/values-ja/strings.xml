@@ -252,9 +252,6 @@
     <string name="settings_polishing_style_polished">しっかり整形 · 文を滑らかにし、文法を整えます</string>
     <string name="settings_polishing_style_custom">カスタム · あなた自身の指示</string>
     <string name="settings_polishing_style_light">軽く整形 · 句読点を整え、フィラーを減らします</string>
-    <string name="setup_polish_no_writing">書き換え、返信の下書き、音声コマンドには、ご自身のサーバーまたはクラウドキーを使います。設定、詳細設定、文章作成からいつでも設定できます。</string>
-    <string name="setup_polish_writing_uses">文章作成は%1$sを使用</string>
-    <string name="setup_polish_writing_removed">削除された接続</string>
     <string name="polish_style_off">整形はオフです。スタイルを使うには、設定、整形で「音声入力を整える」をオンにしてください。</string>
     <string name="studio_polish_off">設定、整形で「音声入力を整える」をオンにしてください</string>
     <string name="vk_password_blocked">パスワード欄では音声入力は使えません</string>
@@ -437,7 +434,6 @@
     <string name="phone_dialog_title">このスマートフォンで整える</string>
     <string name="phone_dialog_body">%1$s がこのスマートフォン上で言葉を整えます。何も送信されないため、「このスマートフォンのみ」やプライベート録音でも使えます。</string>
     <string name="phone_dialog_light">常に軽い整えのみを行います。言いよどみや言い直しは取り除かれ、あなたの言葉づかいは残ります。</string>
-    <string name="setup_polish_stays_off">モデルをダウンロードするか接続を追加するまで、整えはオフのままです。</string>
     <string name="phone_dialog_styles">選んだスタイルで動作します。軽い整えは言い回しを残し、通常の整えは文法も直します。</string>
     <string name="setup_floating_keyboard_note">音声キーボードでも他のアプリで音声入力できます。あとで設定の「入力」からオンにできます。</string>
     <string name="phone_dialog_size">ダウンロード: %1$s。このスマートフォンに保存され、いつでも削除できます。</string>
@@ -1915,7 +1911,6 @@
     <string name="l10n_su_reconnect_notice">Android に再接続させるため、ユーザー補助で BabbleScribe を一度オフにしてからオンにしてください</string>
     <string name="l10n_su_g_step_of">ステップ %1$d/%2$d · %3$s</string>
     <string name="l10n_su_g_stage_choice">音声認識</string>
-    <string name="l10n_su_g_stage_polish">整形と文章作成</string>
     <string name="l10n_su_g_stage_practice">練習</string>
     <string name="l10n_su_g_stage_floating">フローティングマイク</string>
     <string name="l10n_su_g_model_head">音声モデルを入手する</string>
@@ -1960,7 +1955,7 @@
     <string name="l10n_su_g_mic_allowed">マイクが許可されました。</string>
     <string name="l10n_su_g_skip_practice">練習をスキップ</string>
     <string name="l10n_su_g_pr_head">最初の音声入力を試す</string>
-    <string name="l10n_su_g_pr_body">短い文を話してください。言葉が下に表示されます。この練習は保存されず、何もこの端末の外には出ません。</string>
+    <string name="l10n_su_g_pr_body">短い文を何でも話してみてください。下に文字が表示されます。この練習は保存されず、この端末の外には何も送信されません。</string>
     <string name="l10n_su_g_pr_not_phone">練習は端末内の処理でのみ行えます。音声の経路が別の接続を使っているため、このステップはスキップしてください。</string>
     <string name="l10n_su_g_pr_busy">BabbleScribe で別の録音が開いています。先にそれを終えるか、練習をスキップしてください。</string>
     <string name="l10n_su_g_start_rec">録音を開始</string>
@@ -1974,18 +1969,8 @@
     <string name="l10n_su_g_pr_failed">うまくいきませんでした。もう一度お試しください。</string>
     <string name="l10n_su_p_head">整形</string>
     <string name="l10n_su_p_body">話した後、BabbleScribe は「えー」などの言いよどみを取り除き、句読点や大文字を直し、意味はそのまま保てます。</string>
-    <string name="l10n_su_p_style">スタイル</string>
-    <string name="l10n_su_p_recommended_paren">（おすすめ）</string>
-    <string name="l10n_su_p_style_off">オフ</string>
-    <string name="l10n_su_p_style_light_d">言いよどみ、句読点、大文字</string>
-    <string name="l10n_su_p_style_polished_d">文法も直し、文をなめらかにします</string>
-    <string name="l10n_su_p_phone_light">この端末では、%1$s は軽い仕上げを使います。</string>
-    <string name="l10n_su_p_polish_phone">この端末で整形</string>
-    <string name="l10n_su_p_writing_tools">文章作成ツール</string>
+    <string name="setup_polish_later">文章の整形は後から「設定」の「整形」でオンにできます。</string>
     <string name="l10n_su_p_keep_going">先に進めます。ダウンロードはバックグラウンドで続きます。</string>
-    <string name="l10n_su_p_other_model">別のモデルを選ぶ</string>
-    <string name="l10n_su_p_choose_model">モデルを選ぶ</string>
-    <string name="l10n_su_p_recommended_dot">\u0020· おすすめ</string>
     <string name="l10n_su_f_head">フローティングマイクを追加する</string>
     <string name="l10n_su_f_body">小さなマイクがどのアプリの上にも浮かびます。タップすると、いま開いている入力欄に音声入力できます。</string>
     <string name="l10n_su_f_on">フローティングマイクがオンです。</string>
@@ -2011,7 +1996,6 @@
     <string name="l10n_su_w_pick_model">%1$s：モデルを選んでください</string>
     <string name="l10n_su_w_use_model">このモデルを使う</string>
     <string name="l10n_su_o_stop">停止して文字起こし</string>
-    <string name="l10n_su_p_nothing_sent">どこにも何も送信されません。</string>
     <string name="l10n_su_g_rec_start_failed">録音を開始できませんでした。</string>
     <string name="l10n_st_mic_allow">マイクを許可</string>
     <string name="l10n_st_mic_open_permissions">マイクの権限を開く</string>

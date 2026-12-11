@@ -252,9 +252,6 @@
     <string name="settings_polishing_style_polished">Pulido · frases más fluidas y mejor gramática</string>
     <string name="settings_polishing_style_custom">Personalizado · tus propias instrucciones</string>
     <string name="settings_polishing_style_light">Pulido ligero · puntuación y menos muletillas</string>
-    <string name="setup_polish_no_writing">La reescritura, los borradores de respuesta y los comandos de voz usan tu propio servidor o una clave en la nube. Configúralos cuando quieras en Ajustes, Avanzado, Redacción.</string>
-    <string name="setup_polish_writing_uses">Redacción usa %1$s</string>
-    <string name="setup_polish_writing_removed">una conexión eliminada</string>
     <string name="polish_style_off">El pulido está desactivado. Activa Pulir mi dictado en Ajustes, Pulido para usar un estilo.</string>
     <string name="studio_polish_off">Activa Pulir mi dictado en Ajustes, Pulido</string>
     <string name="vk_password_blocked">La entrada de voz está desactivada en campos de contraseña</string>
@@ -437,7 +434,6 @@
     <string name="phone_dialog_title">Pulir en este teléfono</string>
     <string name="phone_dialog_body">%1$s pule tus palabras en este teléfono. No se envía nada a ningún sitio, así que también funciona con Solo en este teléfono y en las grabaciones privadas.</string>
     <string name="phone_dialog_light">Siempre usa un pulido ligero: se quitan las muletillas y las correcciones habladas, y tus palabras se conservan.</string>
-    <string name="setup_polish_stays_off">El pulido sigue desactivado hasta que descargues un modelo o añadas una conexión.</string>
     <string name="phone_dialog_styles">Usa el estilo que elijas: el pulido ligero conserva tus palabras, el pulido completo también corrige la gramática.</string>
     <string name="setup_floating_keyboard_note">El teclado de voz también dicta en otras aplicaciones. Puedes activarlo más tarde en Ajustes, en Escritura.</string>
     <string name="phone_dialog_size">Descarga: %1$s. Se guarda en este teléfono y puedes quitarla cuando quieras.</string>
@@ -1915,7 +1911,6 @@
     <string name="l10n_su_reconnect_notice">Apaga y vuelve a encender BabbleScribe en Accesibilidad para que Android lo reconecte</string>
     <string name="l10n_su_g_step_of">Paso %1$d de %2$d · %3$s</string>
     <string name="l10n_su_g_stage_choice">Reconocimiento de voz</string>
-    <string name="l10n_su_g_stage_polish">Pulido y escritura</string>
     <string name="l10n_su_g_stage_practice">Práctica</string>
     <string name="l10n_su_g_stage_floating">Micrófono flotante</string>
     <string name="l10n_su_g_model_head">Consigue un modelo de voz</string>
@@ -1960,7 +1955,7 @@
     <string name="l10n_su_g_mic_allowed">Micrófono permitido.</string>
     <string name="l10n_su_g_skip_practice">Omitir la práctica</string>
     <string name="l10n_su_g_pr_head">Prueba tu primer dictado</string>
-    <string name="l10n_su_g_pr_body">Di una frase corta. Las palabras aparecen debajo. Esta práctica no se guarda y nada sale de este teléfono.</string>
+    <string name="l10n_su_g_pr_body">Di cualquier frase corta. Las palabras aparecerán abajo. Esta práctica no se guarda y nada sale de este teléfono.</string>
     <string name="l10n_su_g_pr_not_phone">La práctica solo funciona en la ruta del teléfono. Tu flujo de voz usa otra conexión, así que omite este paso.</string>
     <string name="l10n_su_g_pr_busy">Hay otra grabación abierta en BabbleScribe. Termínala primero u omite la práctica.</string>
     <string name="l10n_su_g_start_rec">Empezar a grabar</string>
@@ -1974,18 +1969,8 @@
     <string name="l10n_su_g_pr_failed">No funcionó. Inténtalo de nuevo.</string>
     <string name="l10n_su_p_head">Pulido</string>
     <string name="l10n_su_p_body">Después de hablar, BabbleScribe puede quitar muletillas como \"eh\", corregir la puntuación y las mayúsculas, y conservar tu significado.</string>
-    <string name="l10n_su_p_style">Estilo</string>
-    <string name="l10n_su_p_recommended_paren">\u0020(recomendado)</string>
-    <string name="l10n_su_p_style_off">Desactivado</string>
-    <string name="l10n_su_p_style_light_d">muletillas, puntuación, mayúsculas</string>
-    <string name="l10n_su_p_style_polished_d">también corrige la gramática y suaviza las frases</string>
-    <string name="l10n_su_p_phone_light">En este teléfono, %1$s usa Pulido ligero.</string>
-    <string name="l10n_su_p_polish_phone">Pulir en este teléfono</string>
-    <string name="l10n_su_p_writing_tools">Herramientas de escritura</string>
+    <string name="setup_polish_later">Puedes activar el pulido más adelante en Ajustes, Pulido.</string>
     <string name="l10n_su_p_keep_going">Puedes seguir. La descarga continúa en segundo plano.</string>
-    <string name="l10n_su_p_other_model">Elegir otro modelo</string>
-    <string name="l10n_su_p_choose_model">Elegir un modelo</string>
-    <string name="l10n_su_p_recommended_dot">\u0020· Recomendado</string>
     <string name="l10n_su_f_head">Añade el micrófono flotante</string>
     <string name="l10n_su_f_body">Un pequeño micrófono flota sobre cualquier app. Tócalo para dictar en el campo donde estés.</string>
     <string name="l10n_su_f_on">El micrófono flotante está activado.</string>
@@ -2011,7 +1996,6 @@
     <string name="l10n_su_w_pick_model">%1$s: elige un modelo</string>
     <string name="l10n_su_w_use_model">Usar este modelo</string>
     <string name="l10n_su_o_stop">Detener y transcribir</string>
-    <string name="l10n_su_p_nothing_sent">No se envía nada a ninguna parte.</string>
     <string name="l10n_su_g_rec_start_failed">No se pudo iniciar la grabación.</string>
     <string name="l10n_st_mic_allow">Permitir el micrófono</string>
     <string name="l10n_st_mic_open_permissions">Abrir permisos del micrófono</string>

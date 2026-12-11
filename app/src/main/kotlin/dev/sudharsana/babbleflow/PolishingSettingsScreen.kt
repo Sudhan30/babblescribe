@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * The "Polish my dictation" switch, its one action with the hint, and the progress line of a running download, declared together here
- * so first run can reuse them without touching PolishStyleScreen.kt. The switch is declared once in the whole app (see PolishSwitchOnePlaceTest).
+ * so Settings, Polishing and the first run polishing stage share them. The switch is declared once in the whole app (see PolishSwitchOnePlaceTest).
  */
 @Composable internal fun PolishingSwitchControl(
     c: Context,
@@ -49,6 +49,7 @@ import kotlinx.coroutines.withContext
     version: Int,
     onChanged: () -> Unit,
     onOpenFlow: () -> Unit,
+    firstRun: Boolean = false,
     body: @Composable (switchBlock: @Composable () -> Unit, hintAndAction: @Composable () -> Unit, progressLine: @Composable () -> Unit) -> Unit = { switchBlock, hintAndAction, progressLine ->
         switchBlock()
         progressLine()
@@ -116,7 +117,7 @@ import kotlinx.coroutines.withContext
                         addPhoneOpen = true
                     } else {
                         declined = true
-                        onOpenFlow()
+                        if (!firstRun) onOpenFlow()
                     }
                 },
             )
@@ -130,6 +131,13 @@ import kotlinx.coroutines.withContext
                 val state = if (stepDownload.progress >= 0.999f) PhoneModelState.Checking else PhoneModelState.Downloading(stepDownload.progress)
                 val label = "${stepModel.displayName} · ${phoneStatusLabel(c, state).first}"
                 InlineStatus(label, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-phone-progress"))
+                if (firstRun) {
+                    androidx.compose.material3.Text(
+                        stringResource(R.string.l10n_su_p_keep_going),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             } else if (phoneInfo != null && !phoneInfo.ready && phoneInfo.model != null) {
                 val label = "${stepModel.displayName} · ${stringResource(R.string.phone_status_needs_model)}"
                 InlineStatus(label, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-phone-progress"))
@@ -138,7 +146,11 @@ import kotlinx.coroutines.withContext
     }
 
     val hintAndAction: @Composable () -> Unit = {
-        if (nowhereToRun && (flow.enabled || declined)) {
+        if (firstRun) {
+            if (nowhereToRun && declined) {
+                InlineStatus(stringResource(R.string.setup_polish_later), kind = StatusKind.Neutral, modifier = Modifier.testTag("setup-polish-later"))
+            }
+        } else if (nowhereToRun && (flow.enabled || declined)) {
             if (phoneOnly && !caseA) {
                 InlineStatus(stringResource(R.string.settings_polishing_paused), kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-paused"))
             } else {

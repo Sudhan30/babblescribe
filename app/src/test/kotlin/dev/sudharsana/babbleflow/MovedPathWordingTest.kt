@@ -60,7 +60,7 @@ class MovedPathWordingTest {
                     }
                 }
             }
-            for (key in listOf("setup_polish_no_writing", "personal_voice_sample_empty", "personal_voice_queued", "speakerscr_gate_on", "speakerscr_gate_off")) {
+            for (key in listOf("personal_voice_sample_empty", "personal_voice_queued", "speakerscr_gate_on", "speakerscr_gate_off")) {
                 val value = strings.getValue(key)
                 if (!value.contains(advanced, ignoreCase = false)) {
                     offenders += "$locale/$key must name $advanced: $value"

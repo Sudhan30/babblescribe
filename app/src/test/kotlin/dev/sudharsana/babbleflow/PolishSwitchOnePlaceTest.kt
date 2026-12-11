@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** "Polish my dictation" is one switch on one screen: the Polishing page (owner decision 2026-11-23). No other screen repeats it. */
+/** "Polish my dictation" is declared once on the Polishing page and reused on the first run polishing stage. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -34,6 +34,11 @@ class PolishSwitchOnePlaceTest {
 
     @Test fun `the Polishing page shows the switch exactly once`() {
         compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(app, app.appPrefs(), 0) {} } }
+        compose.onAllNodesWithText("Polish my dictation").assertCountEquals(1)
+    }
+
+    @Test fun `the first run polishing stage shows the switch exactly once`() {
+        compose.setContent { BabbleFlowTheme(false) { SetupPolishStep(app, {}, {}) } }
         compose.onAllNodesWithText("Polish my dictation").assertCountEquals(1)
     }
 

@@ -252,9 +252,6 @@
     <string name="settings_polishing_style_polished">Улучшенный · более гладкие фразы и грамматика</string>
     <string name="settings_polishing_style_custom">Свой · ваши собственные инструкции</string>
     <string name="settings_polishing_style_light">Лёгкая доработка · пунктуация и меньше слов-паразитов</string>
-    <string name="setup_polish_no_writing">Переписывание, черновики ответов и голосовые команды используют ваш сервер или облачный ключ. Настроить их можно в любой момент: Настройки, Дополнительно, Написание.</string>
-    <string name="setup_polish_writing_uses">Написание использует: %1$s</string>
-    <string name="setup_polish_writing_removed">удалённое подключение</string>
     <string name="polish_style_off">Улучшение текста выключено. Чтобы использовать стиль, включите «Улучшать мой текст» в разделе Настройки, Улучшение текста.</string>
     <string name="studio_polish_off">Включите «Улучшать мой текст» в разделе Настройки, Улучшение текста</string>
     <string name="vk_password_blocked">Голосовой ввод отключён в полях пароля</string>
@@ -437,7 +434,6 @@
     <string name="phone_dialog_title">Обработка на этом телефоне</string>
     <string name="phone_dialog_body">%1$s обрабатывает ваш текст на этом телефоне. Ничего никуда не отправляется, поэтому это работает и в режиме «Только на этом телефоне», и в приватных записях.</string>
     <string name="phone_dialog_light">Всегда лёгкая обработка: убираются слова-паразиты и исправления по ходу речи, ваши формулировки остаются.</string>
-    <string name="setup_polish_stays_off">Обработка текста останется выключенной, пока вы не загрузите модель или не добавите подключение.</string>
     <string name="phone_dialog_styles">Используется выбранный вами стиль: лёгкая обработка сохраняет ваши слова, полная ещё и исправляет грамматику.</string>
     <string name="setup_floating_keyboard_note">Голосовая клавиатура тоже диктует в других приложениях. Включить её можно позже в Настройках, в разделе «Ввод».</string>
     <string name="phone_dialog_size">Загрузка: %1$s. Файл хранится на этом телефоне, и его можно удалить в любой момент.</string>
@@ -1915,7 +1911,6 @@
     <string name="l10n_su_reconnect_notice">Выключите и снова включите BabbleScribe в специальных возможностях, чтобы Android переподключил его</string>
     <string name="l10n_su_g_step_of">Шаг %1$d из %2$d · %3$s</string>
     <string name="l10n_su_g_stage_choice">Распознавание речи</string>
-    <string name="l10n_su_g_stage_polish">Правка и написание</string>
     <string name="l10n_su_g_stage_practice">Практика</string>
     <string name="l10n_su_g_stage_floating">Плавающий микрофон</string>
     <string name="l10n_su_g_model_head">Получите речевую модель</string>
@@ -1960,7 +1955,7 @@
     <string name="l10n_su_g_mic_allowed">Доступ к микрофону разрешён.</string>
     <string name="l10n_su_g_skip_practice">Пропустить практику</string>
     <string name="l10n_su_g_pr_head">Попробуйте первую диктовку</string>
-    <string name="l10n_su_g_pr_body">Произнесите короткое предложение. Слова появятся ниже. Эта практика не сохраняется, и ничего не покидает телефон.</string>
+    <string name="l10n_su_g_pr_body">Произнесите любую короткую фразу. Слова появятся ниже. Эта тренировка не сохраняется, и ничего не покидает телефон.</string>
     <string name="l10n_su_g_pr_not_phone">Практика работает только на телефоне. Ваша речь обрабатывается через другое подключение, поэтому пропустите этот шаг.</string>
     <string name="l10n_su_g_pr_busy">В BabbleScribe открыта другая запись. Сначала завершите её или пропустите практику.</string>
     <string name="l10n_su_g_start_rec">Начать запись</string>
@@ -1974,18 +1969,8 @@
     <string name="l10n_su_g_pr_failed">Не получилось. Попробуйте ещё раз.</string>
     <string name="l10n_su_p_head">Улучшение текста</string>
     <string name="l10n_su_p_body">После того как вы договорите, BabbleScribe может убрать слова-паразиты вроде «э-э», исправить пунктуацию и заглавные буквы и сохранить смысл.</string>
-    <string name="l10n_su_p_style">Стиль</string>
-    <string name="l10n_su_p_recommended_paren">\u0020(рекомендуется)</string>
-    <string name="l10n_su_p_style_off">Выкл.</string>
-    <string name="l10n_su_p_style_light_d">слова-паразиты, пунктуация, заглавные буквы</string>
-    <string name="l10n_su_p_style_polished_d">также исправляет грамматику и сглаживает предложения</string>
-    <string name="l10n_su_p_phone_light">На этом телефоне %1$s использует стиль «Лёгкая обработка».</string>
-    <string name="l10n_su_p_polish_phone">Правка на этом телефоне</string>
-    <string name="l10n_su_p_writing_tools">Инструменты письма</string>
+    <string name="setup_polish_later">Постобработку можно включить позже в Настройки, Постобработка.</string>
     <string name="l10n_su_p_keep_going">Можно продолжать. Загрузка идёт в фоне.</string>
-    <string name="l10n_su_p_other_model">Выбрать другую модель</string>
-    <string name="l10n_su_p_choose_model">Выбрать модель</string>
-    <string name="l10n_su_p_recommended_dot">\u0020· Рекомендуется</string>
     <string name="l10n_su_f_head">Добавьте плавающий микрофон</string>
     <string name="l10n_su_f_body">Небольшой микрофон плавает поверх любого приложения. Нажмите на него, чтобы диктовать в текущее поле.</string>
     <string name="l10n_su_f_on">Плавающий микрофон включён.</string>
@@ -2011,7 +1996,6 @@
     <string name="l10n_su_w_pick_model">%1$s: выберите модель</string>
     <string name="l10n_su_w_use_model">Использовать эту модель</string>
     <string name="l10n_su_o_stop">Остановить и расшифровать</string>
-    <string name="l10n_su_p_nothing_sent">Ничего никуда не отправляется.</string>
     <string name="l10n_su_g_rec_start_failed">Не удалось начать запись.</string>
     <string name="l10n_st_mic_allow">Разрешить микрофон</string>
     <string name="l10n_st_mic_open_permissions">Открыть разрешения для микрофона</string>
