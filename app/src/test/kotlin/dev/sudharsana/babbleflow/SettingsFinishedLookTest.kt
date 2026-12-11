@@ -71,8 +71,10 @@ class SettingsFinishedLookTest {
         compose.activityRule.scenario.recreate()
         for (step in listOf(Routes.POLISHING, Routes.WRITING)) {
             show(step)
-            compose.onAllNodes(isHeading).assertCountEquals(0)
-            compose.onAllNodesWithTag("section-badge", useUnmergedTree = true).assertCountEquals(0)
+            // The Polishing page has two headed groups (Polishing style, Try it on a sample) with their Writing badges, and repeats no page title.
+            val expected = if (step == Routes.POLISHING) 2 else 0
+            compose.onAllNodes(isHeading).assertCountEquals(expected)
+            compose.onAllNodesWithTag("section-badge", useUnmergedTree = true).assertCountEquals(expected)
             compose.activityRule.scenario.recreate()
         }
     }

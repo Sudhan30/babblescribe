@@ -12,7 +12,7 @@
     <string name="polish_style_open_flow">Abrir el flujo de pulido</string>
     <string name="polish_style_phone_light_only">En este teléfono, %1$s solo pule como Ligero, así que %2$s se ejecuta como Ligero.</string>
     <string name="server_token_cleared_note">Cambiaste la dirección, así que se borró el token de emparejamiento guardado. Introduce el token de la nueva dirección.</string>
-    <string name="polish_style_phone_custom_light">En este teléfono, %1$s no puede seguir instrucciones personalizadas, así que Personalizado se ejecuta como Ligero.</string>
+    <string name="polish_style_phone_custom_light">En este teléfono, %1$s no puede seguir instrucciones personalizadas, así que con Personalizado se mantienen tus palabras originales.</string>
     <string name="key_block_hidden">Oculto</string>
     <string name="insights_goal_that_week">%1$s esa semana</string>
     <string name="insights_goal_reached_that_week">Alcanzaste tu objetivo semanal esa semana.</string>
@@ -124,7 +124,6 @@
     <string name="settings_speech_route_phone">En este teléfono</string>
     <string name="settings_speech_route_connection">Conexión</string>
     <string name="settings_polishing_switch_title">Pulir mi dictado</string>
-    <string name="settings_polishing_style_title">Estilo de pulido</string>
     <string name="settings_polishing_flow_title">Flujo de pulido</string>
     <string name="settings_polishing_flow_fillers">No se usa al dictar</string>
     <string name="settings_polishing_state_on">Pulido activado</string>
@@ -511,7 +510,6 @@
     <string name="routes_title_licences">Licencias</string>
     <string name="routes_title_model_licences">Licencias de modelos</string>
     <string name="routes_title_usage">Uso</string>
-    <string name="routes_title_polish_style">Estilo de pulido</string>
     <string name="routes_title_snippets">Fragmentos</string>
     <string name="routes_title_speech">Voz</string>
     <string name="routes_title_polishing">Pulido</string>
@@ -536,7 +534,6 @@
     <string name="routes_back_licences">licencias</string>
     <string name="routes_back_model_licences">licencias de modelos</string>
     <string name="routes_back_usage">uso</string>
-    <string name="routes_back_polish_style">estilo de pulido</string>
     <string name="routes_back_snippets">fragmentos</string>
     <string name="routes_back_speech">voz</string>
     <string name="routes_back_polishing">pulido</string>
@@ -2483,7 +2480,7 @@
     <string name="lo_style_desc_light">Puntuación, mayúsculas y menos muletillas. Conserva tus palabras.</string>
     <string name="lo_style_desc_polished">Frases más fluidas y mejor gramática. Conserva tu significado y los datos.</string>
     <string name="lo_style_desc_custom">Tus propias instrucciones, por ejemplo, ponerlo en viñetas. Los resultados se revisan con menos rigor.</string>
-    <string name="lo_style_needs_connection">%1$s necesita una conexión de pulido. Elige una en Flujo de pulido.</string>
+    <string name="lo_style_needs_connection">%1$s aún no tiene dónde ejecutarse, así que se mantienen tus palabras tal como las dijiste.</string>
     <string name="lo_style_counter">%1$s de %2$s caracteres</string>
     <string name="lo_style_too_long">Más de %1$s caracteres</string>
     <string name="lo_style_hidden_not_allowed">No se permiten caracteres ocultos</string>
@@ -2702,4 +2699,20 @@
     <string name="themes_provenance_server">%1$d en tu servidor</string>
     <string name="themes_provenance_phone">%1$d en este teléfono</string>
     <string name="themes_provenance_host">%1$d con %2$s</string>
+    <string name="polish_with">Pulir con %1$s</string>
+    <string name="polish_use_title">¿Usar %1$s para pulir?</string>
+    <string name="polish_use_confirm">Usar para pulir</string>
+    <string name="use_chip_passes_on">%1$s envía lo que mandas a la empresa que ejecuta el modelo. Sus condiciones también se aplican.</string>
+    <string name="meeting_pass_already_finding">Ya se está buscando quién habló en esta reunión. Usa Terminar de identificar hablantes.</string>
+    <string name="meeting_pass_gone">Esta reunión ya no está en este teléfono.</string>
+    <string name="meeting_pass_not_closed">Termina primero la grabación y luego busca quién habló.</string>
+    <string name="meeting_pass_stopped">Se detuvo antes de terminar.</string>
+    <string name="meeting_pass_unexpected">Algo salió mal. No se perdió nada: el audio se conserva.</string>
+    <string name="meeting_pass_no_speech">No se reconoció voz en esta reunión.</string>
+    <string name="meeting_pass_no_speakers">No se identificaron hablantes. Aún puedes obtener la transcripción sin hablantes.</string>
+    <string name="meeting_pass_no_times_billed">El paso de voz no devolvió tiempos por palabra, así que no se pueden asociar los hablantes. Aún puedes obtener la transcripción sin hablantes.</string>
+    <string name="meeting_pass_too_many_turns">Esta reunión tiene demasiados cambios de hablante para escribir las palabras turno por turno. Aún puedes obtener la transcripción sin hablantes.</string>
+    <string name="meeting_pass_not_saved">La transcripción está lista, pero no se pudo guardar. Comprueba que Guardar historial esté activado.</string>
+    <string name="meeting_pass_flow_changed">Tu configuración de voz cambió. Lee la línea de nuevo y toca otra vez.</string>
+    <string name="meeting_pass_needs_confirm">Es posible que un paso ya haya cobrado por esta reunión. Usa Reintentar para enviarla de nuevo.</string>
 </resources>

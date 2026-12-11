@@ -742,7 +742,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
         }
         // The notice above points at "Settings › Polishing style"; this row is that place.
         if (state.text?.editStyleHint == true && ready) {
-            ListRow(stringResource(R.string.l10n_st_edit_polish_style), Modifier.testTag("edit-style"), onClick = { navigate(Routes.POLISH_STYLE) }, trailing = { RowArrow() })
+            ListRow(stringResource(R.string.l10n_st_edit_polish_style), Modifier.testTag("edit-style"), onClick = { navigate(Routes.POLISHING) }, trailing = { RowArrow() })
         }
         if (ready) {
             ListRow(

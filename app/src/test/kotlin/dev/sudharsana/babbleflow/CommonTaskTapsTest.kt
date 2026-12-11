@@ -85,7 +85,7 @@ class CommonTaskTapsTest {
     private object Ceiling {
         const val CHANGE_SPEECH_MODEL = 4
         const val POLISHING_ON = 2
-        const val POLISHING_STYLE = 3
+        const val POLISHING_STYLE = 2
         const val TRANSCRIBE_AGAIN = 3
         const val TRANSCRIBE_AGAIN_ANOTHER_MODEL = 7
         const val PIN = 1
@@ -200,7 +200,6 @@ class CommonTaskTapsTest {
     @Test fun `3 changing the polishing style takes the recorded number of taps`() {
         polishingOffWithAConnection()
         compose.onNodeWithTag("settings-step-polishing").tap()
-        compose.onNodeWithText("Polishing style").tap()
         compose.onNodeWithTag("polish-style-polished").tap()
         assertEquals("polished", PolishStyles.read(c).id)
         assertTaps("Changing the polishing style", Ceiling.POLISHING_STYLE)

@@ -42,7 +42,7 @@ class PolishStyleScreenTest {
         steps.forEach { (id, _) -> if (id != PAIRED_SERVER_ID) app.saveConnection(ProviderProfile(id, id, "text", "chat", "https://$id.local/v1", "m", allowNoKey = true), "") }
         PolishFlows.save(app, PolishFlow(1, true, steps.map { (id, model) -> FlowStep(id, addedAt = 5, id = "s-$id", model = model) }))
     }
-    private fun show() = compose.setContent { BabbleFlowTheme(false) { PolishStyleScreen(app) } }
+    private fun show() = compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(app, prefs(), 0) {} } }
     private fun openCustom(): Unit { show(); compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick() }
     private fun editor() = compose.onNodeWithTag("custom-editor")
     private fun type(text: String) { editor().performTextClearance(); editor().performTextInput(text) }
@@ -157,11 +157,12 @@ class PolishStyleScreenTest {
         assertEquals("Back to settings", app.getString(R.string.routes_back_to, "settings"))
     }
 
-    @Test fun `status lines say polishing is off, a missing connection and the paired server's limits`() {
+    @Test fun `status lines say the paired server's limits and the hint says nowhere to run`() {
         val off = PolishFlow(1, false, emptyList()); val on = PolishFlow(1, true, emptyList())
         val light = PolishStyle(PolishStyles.LIGHT)
-        assertEquals(listOf(PolishStyleCopy.polishingOff(app)), PolishStyleCopy.statuses(app, off, "light", "light", light, null))
-        assertEquals(listOf("Light polish needs a polishing connection. Choose one in Polishing flow."), PolishStyleCopy.statuses(app, on, "light", "light", light, null))
+        assertEquals(emptyList<String>(), PolishStyleCopy.statuses(app, off, "light", "light", light, null))
+        assertEquals(emptyList<String>(), PolishStyleCopy.statuses(app, on, "light", "light", light, null))
+        assertEquals("Light polish has nowhere to run yet, so your words are kept as you said them.", PolishStyleCopy.needsConnection(app, "light"))
         assertEquals("Remove fillers only needs no connection", emptyList<String>(), PolishStyleCopy.statuses(app, on, "fillers", "fillers", PolishStyle("fillers"), null))
         val paired = PolishFlow(1, true, listOf(FlowStep(PAIRED_SERVER_ID, addedAt = 1, id = "p")))
         val old = CleanupCapability(true, CleanupBudget(), emptySet(), null)
@@ -172,9 +173,10 @@ class PolishStyleScreenTest {
         assertEquals(emptyList<String>(), PolishStyleCopy.statuses(app, paired, "light", "light", light, old))
         assertEquals("Your GPU server does not have Polished yet. It uses Light polish until it is updated.", PolishStyleCopy.pairedNoPolished(app))
     }
-    @Test fun `the screen shows the polishing off line and the Settings row reads like the picker`() {
+    @Test fun `the screen shows the switch off summary and the Settings summary reads like the picker`() {
         show()
-        compose.onAllNodesWithTag("polish-status").assertCountEquals(1); compose.onAllNodesWithText(PolishStyleCopy.polishingOff(app)).onFirst().assertExists()
+        compose.onAllNodesWithTag("polish-status").assertCountEquals(0)
+        compose.onNodeWithText(app.getString(R.string.polishing_switch_summary_off)).assertExists()
         val summary = settingsSummary(app, prefs()).polishStyle
         assertEquals("Light polish · punctuation and fewer fillers", summary)
         PolishStyles.save(app, "fillers"); assertEquals("Remove fillers only · runs on this phone", settingsSummary(app, prefs()).polishStyle)
@@ -182,35 +184,36 @@ class PolishStyleScreenTest {
         PolishStyles.saveCustom(app, "Make bullets"); assertEquals("Custom · your own instructions", settingsSummary(app, prefs()).polishStyle)
         PolishStyles.clearCustomPrompt(app); assertEquals("Custom · needs attention", settingsSummary(app, prefs()).polishStyle)
     }
-    @Test fun `the screen is a route under Settings with a title`() {
-        assertEquals("Polishing style", Routes.title(androidx.test.core.app.ApplicationProvider.getApplicationContext(), Routes.POLISH_STYLE)); assertEquals(Routes.POLISH_STYLE, Routes.resolveInternal("polish-style")); assertEquals(Routes.POLISHING, Routes.resolve("polish-style"))
-        assertEquals(listOf(Routes.SETTINGS), Routes.parents(Routes.POLISH_STYLE)); assertTrue(Routes.isKnown("polish-style"))
+    @Test fun `the old polish-style route resolves to the Polishing page`() {
+        assertEquals("Polishing", Routes.title(androidx.test.core.app.ApplicationProvider.getApplicationContext(), Routes.POLISHING))
+        assertEquals(Routes.POLISHING, Routes.resolveInternal("polish-style"))
+        assertEquals(Routes.POLISHING, Routes.resolve("polish-style"))
+        assertEquals(listOf(Routes.SETTINGS), Routes.parents(Routes.POLISHING))
+        assertTrue(Routes.isKnown("polish-style"))
     }
 
-    // Polishing flow (the one place the switch lives)
+    // Polishing page (the one place the switch lives)
 
-    @Test fun `the polishing switch no longer says Still your words, and the Polishing page shows the style on its own row`() {
+    @Test fun `the polishing switch no longer says Still your words, and the Polishing page shows the styles`() {
         enablePolishing("or" to "m")
         compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(app, prefs(), 0) {} } }
         compose.onNodeWithText("Turn off to keep your words as you said them").assertExists()
         compose.onAllNodesWithText("Still your words", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("Tamil", substring = true).assertCountEquals(0)
-        compose.onNodeWithText("Polishing style").assertExists()
+        compose.onNodeWithText("Polishing style", ignoreCase = true).assertExists()
     }
-    @Test fun `with a Custom style the Polishing page style row follows it`() {
+    @Test fun `with a Custom style the Polishing page shows the Custom editor`() {
         enablePolishing("or" to "m"); PolishStyles.saveCustom(app, "Make bullets")
         compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(app, prefs(), 0) {} } }
-        compose.onNodeWithText(PolishStyleCopy.summary(app, PolishStyles.storedId(app), PolishStyles.read(app))).assertExists()
+        compose.onNodeWithTag("custom-editor").assertExists()
         compose.onAllNodesWithText("Still your words", substring = true).assertCountEquals(0)
     }
-    @Test fun `Remove fillers only needs no polishing step and the Polishing step says it runs on the phone`() {
+    @Test fun `Remove fillers only needs no polishing step and the Polishing page says it runs on the phone`() {
         PolishStyles.save(app, "fillers")
         assertEquals("", resolveCleanupRoute(true, "", "", emptyList(), fillersOnly = true))
         assertThrows(IllegalArgumentException::class.java) { resolveCleanupRoute(true, "", "", emptyList()) }
         compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(app, prefs(), 0) {} } }
         compose.onAllNodesWithText("Uses your polishing style: Remove fillers only").assertCountEquals(0)
-        // The row shows one short line; the full explanation (FILLERS_ON_PHONE) sits on the same page under the rows.
-        compose.onNodeWithText(app.getString(R.string.settings_polishing_flow_fillers)).assertExists()
         compose.onNodeWithText(PolishStyleCopy.fillersOnPhone(app)).assertExists()
     }
 
@@ -286,7 +289,7 @@ class PolishStyleScreenTest {
         compose.onNodeWithContentDescription("Stop and transcribe").performScrollTo().performClick()
         compose.waitUntilIdling { shadowOf(android.os.Looper.getMainLooper()).idle(); studio.state.value.phase == StudioPhase.READY }
         compose.waitForIdle()
-        assertTrue(studio.state.value.message.endsWith("Edit your style in Settings › Polishing › Polishing style"))
+        assertTrue(studio.state.value.message.endsWith("Edit your style in Settings › Polishing"))
         compose.onNodeWithTag("edit-style").performScrollTo().performClick()
         compose.onNodeWithTag("polish-style-custom").assertExists()
     }

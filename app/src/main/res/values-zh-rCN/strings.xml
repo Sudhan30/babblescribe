@@ -12,7 +12,7 @@
     <string name="polish_style_open_flow">打开润色流程</string>
     <string name="polish_style_phone_light_only">在这部手机上，%1$s 只能按“轻度”润色，因此 %2$s 会按“轻度”运行。</string>
     <string name="server_token_cleared_note">你更改了地址，因此已保存的配对令牌已被清除。请输入新地址的令牌。</string>
-    <string name="polish_style_phone_custom_light">在这部手机上，%1$s 无法遵循自定义指令，因此“自定义”会按“轻度”运行。</string>
+    <string name="polish_style_phone_custom_light">在此手机上，%1$s 无法遵循自定义指令，因此选择“自定义”时会保留您的原话。</string>
     <string name="key_block_hidden">已隐藏</string>
     <string name="insights_goal_that_week">那一周 %1$s</string>
     <string name="insights_goal_reached_that_week">那一周你达成了每周目标。</string>
@@ -124,7 +124,6 @@
     <string name="settings_speech_route_phone">在此手机上</string>
     <string name="settings_speech_route_connection">连接</string>
     <string name="settings_polishing_switch_title">润色我的听写</string>
-    <string name="settings_polishing_style_title">润色风格</string>
     <string name="settings_polishing_flow_title">润色流程</string>
     <string name="settings_polishing_flow_fillers">不用于听写</string>
     <string name="settings_polishing_state_on">润色已开启</string>
@@ -511,7 +510,6 @@
     <string name="routes_title_licences">许可</string>
     <string name="routes_title_model_licences">模型许可</string>
     <string name="routes_title_usage">用量</string>
-    <string name="routes_title_polish_style">润色风格</string>
     <string name="routes_title_snippets">片段</string>
     <string name="routes_title_speech">语音</string>
     <string name="routes_title_polishing">润色</string>
@@ -536,7 +534,6 @@
     <string name="routes_back_licences">许可</string>
     <string name="routes_back_model_licences">模型许可</string>
     <string name="routes_back_usage">用量</string>
-    <string name="routes_back_polish_style">润色风格</string>
     <string name="routes_back_snippets">片段</string>
     <string name="routes_back_speech">语音</string>
     <string name="routes_back_polishing">润色</string>
@@ -2483,7 +2480,7 @@
     <string name="lo_style_desc_light">标点、大小写，并减少口头禅。保留你的措辞。</string>
     <string name="lo_style_desc_polished">让句子更流畅，语法更规范。保留你的意思和事实。</string>
     <string name="lo_style_desc_custom">使用你自己的指令，例如“改成要点列表”。对结果的检查没那么严格。</string>
-    <string name="lo_style_needs_connection">%1$s需要润色连接。请在润色流程中选择一个。</string>
+    <string name="lo_style_needs_connection">%1$s 目前还没有可运行的位置，因此您的原话会按原样保留。</string>
     <string name="lo_style_counter">%1$s / %2$s 个字符</string>
     <string name="lo_style_too_long">超过 %1$s 个字符</string>
     <string name="lo_style_hidden_not_allowed">不允许使用隐藏字符</string>
@@ -2702,4 +2699,20 @@
     <string name="themes_provenance_server">%1$d 条在你的服务器上</string>
     <string name="themes_provenance_phone">%1$d 条在此手机上</string>
     <string name="themes_provenance_host">%1$d 条通过 %2$s</string>
+    <string name="polish_with">使用 %1$s 润色</string>
+    <string name="polish_use_title">使用 %1$s 进行润色？</string>
+    <string name="polish_use_confirm">用于润色</string>
+    <string name="use_chip_passes_on">%1$s 会将您发送的内容转交给运行模型的公司。该公司的条款同样适用。</string>
+    <string name="meeting_pass_already_finding">此会议正在识别说话人。请使用“完成识别说话人”。</string>
+    <string name="meeting_pass_gone">此会议已不在这部手机上。</string>
+    <string name="meeting_pass_not_closed">请先结束录音，再识别说话人。</string>
+    <string name="meeting_pass_stopped">在完成前已停止。</string>
+    <string name="meeting_pass_unexpected">出了点问题。内容未丢失：音频已保留。</string>
+    <string name="meeting_pass_no_speech">此会议中未识别到语音。</string>
+    <string name="meeting_pass_no_speakers">未找到说话人。您仍可获取不含说话人的转写内容。</string>
+    <string name="meeting_pass_no_times_billed">语音步骤未返回词级时间，因此无法将说话人与文字匹配。您仍可获取不含说话人的转写内容。</string>
+    <string name="meeting_pass_too_many_turns">此会议的说话人切换过多，无法逐轮写入文字。您仍可获取不含说话人的转写内容。</string>
+    <string name="meeting_pass_not_saved">转写已完成，但无法保存。请检查“保存历史记录”是否已开启。</string>
+    <string name="meeting_pass_flow_changed">您的语音设置已更改。请重新阅读提示行并再点一次。</string>
+    <string name="meeting_pass_needs_confirm">某一步骤可能已为此会议计费。请使用“重试”再次发送。</string>
 </resources>

@@ -194,7 +194,7 @@ class CardInsetTest {
         show(1.0f) { androidx.compose.runtime.key(route.value) { BabbleFlowApp(c, route.value) } }
         // Screens that hold a field or button directly in a card must show at least one, or this test checks nothing.
         val mustHaveControls = setOf(Routes.SERVER, Routes.BACKUP)
-        listOf(Routes.SERVER, Routes.BACKUP, Routes.MODELS, Routes.USAGE, Routes.SETUP, Routes.SETTINGS, Routes.SNIPPETS, Routes.POLISH_STYLE, Routes.POLISH_FLOW, Routes.FLOW, Routes.PROVIDERS, Routes.INSIGHTS, Routes.STUDIO).forEach { target ->
+        listOf(Routes.SERVER, Routes.BACKUP, Routes.MODELS, Routes.USAGE, Routes.SETUP, Routes.SETTINGS, Routes.SNIPPETS, Routes.POLISHING, Routes.POLISH_FLOW, Routes.FLOW, Routes.PROVIDERS, Routes.INSIGHTS, Routes.STUDIO).forEach { target ->
             compose.runOnIdle { route.value = target }
             compose.waitForIdle()
             listOf(1.0f, 1.3f).forEach { scale ->

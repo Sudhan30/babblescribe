@@ -85,6 +85,18 @@ internal object UserText {
         CleanupRouting.PHONE_ONLY_NOTICE to R.string.tdy_polish_paused_notice,
         PhoneEngine.NOT_ENOUGH_MEMORY to R.string.speech_model_out_of_memory,
         PhoneEngine.COULD_NOT_LOAD to R.string.speech_model_files_unusable,
+        MeetingPassRunner.ALREADY_FINDING to R.string.meeting_pass_already_finding,
+        MeetingPassRunner.GONE to R.string.meeting_pass_gone,
+        MeetingPassRunner.NOT_CLOSED to R.string.meeting_pass_not_closed,
+        MeetingPassRunner.STOPPED to R.string.meeting_pass_stopped,
+        MeetingPassRunner.UNEXPECTED to R.string.meeting_pass_unexpected,
+        MeetingPassRunner.NO_SPEECH to R.string.meeting_pass_no_speech,
+        MeetingPassRunner.NO_SPEAKERS to R.string.meeting_pass_no_speakers,
+        MeetingPassRunner.NO_TIMES_BILLED to R.string.meeting_pass_no_times_billed,
+        MeetingPassRunner.TOO_MANY_TURNS to R.string.meeting_pass_too_many_turns,
+        MeetingPassRunner.NOT_SAVED to R.string.meeting_pass_not_saved,
+        MeetingPassRuntime.FLOW_CHANGED to R.string.meeting_pass_flow_changed,
+        MeetingPassRuntime.NEEDS_CONFIRM to R.string.meeting_pass_needs_confirm,
     ) + polishNotices()
 
     /**

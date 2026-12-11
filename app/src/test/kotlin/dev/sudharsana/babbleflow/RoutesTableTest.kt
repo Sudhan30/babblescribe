@@ -74,14 +74,18 @@ class RoutesTableTest {
     @Test fun `the names shared by an alias and a route are exactly the old step screens`() {
         val routes = Routes.destinations.map { it.route }.toSet()
         val shared = Routes.destinations.flatMap { it.aliases }.filter { it in routes }.toSet()
-        assertEquals(setOf("flow", "speaker-flow", "polish-style", "polish-flow", "snippets"), shared)
+        assertEquals(setOf("flow", "speaker-flow", "polish-flow", "snippets"), shared)
     }
 
     @Test fun `inside the app an old step name is still its own screen`() {
-        for (name in listOf("flow", "speaker-flow", "polish-style", "polish-flow", "snippets")) {
+        for (name in listOf("flow", "speaker-flow", "polish-flow", "snippets")) {
             assertEquals(name, Routes.resolveInternal(name))
             assertNotEquals(name, Routes.resolve(name))
         }
+        assertEquals(Routes.POLISHING, Routes.resolveInternal("polish-style"))
+        assertEquals(Routes.POLISHING, Routes.resolve("polish-style"))
+        assertEquals(Routes.SPEECH, Routes.resolveInternal("welcome"))
+        assertEquals(Routes.SPEECH, Routes.resolve("welcome"))
         // Models is no alias of a step: an outside "models" and the app's own "models" are the same screen, under Settings.
         assertEquals(Routes.MODELS, Routes.resolveInternal(Routes.MODELS))
         assertEquals(Routes.MODELS, Routes.resolve(Routes.MODELS))
@@ -121,7 +125,7 @@ class RoutesTableTest {
             "models" to "Models on this phone", "providers" to "Connections", "flow" to "Speech flow", "polish-flow" to "Polishing flow",
             "speaker-flow" to "Speaker labels", "server" to "My GPU server", "backup" to "Backup & restore", "setup" to "Permissions & setup",
             "studio" to "Recorder", "meeting" to "Meeting", "insights" to "Insights", "licences" to "Licences", "model-licences" to "Model licences",
-            "usage" to "Usage", "polish-style" to "Polishing style", "snippets" to "Snippets",
+            "usage" to "Usage", "snippets" to "Snippets",
             "history" to "Notes", Routes.NOTE to "Notes", "personal-voice" to "Personal voice", "settings" to "Settings", "home" to "Home")
         for ((route, title) in titles) assertEquals(route, title, Routes.title(context, route))
         assertEquals("Home", Routes.title(context, null))
@@ -129,14 +133,14 @@ class RoutesTableTest {
             "models" to "models on this phone", "providers" to "providers", "flow" to "speech flow", "polish-flow" to "polishing flow",
             "speaker-flow" to "speaker labels", "server" to "My GPU server", "backup" to "backup", "setup" to "setup", "studio" to "recorder",
             "meeting" to "meeting", "insights" to "insights", "licences" to "licences", "model-licences" to "model licences",
-            "usage" to "usage", "polish-style" to "polishing style", "snippets" to "snippets",
+            "usage" to "usage", "snippets" to "snippets",
             "history" to "notes", Routes.NOTE to "notes", "personal-voice" to "personal voice", "settings" to "settings", "home" to "home")
         for ((route, back) in backs) assertEquals(route, back, Routes.backLabel(context, route))
         assertEquals("home", Routes.backLabel(context, null))
     }
 
     @Test fun `parent chains build under a deep start`() {
-        val underSettings = listOf("personal-voice", "speech", "polishing", "writing", "typing", "more", "advanced", "models", "providers", "flow", "polish-flow", "speaker-flow", "server", "backup", "setup", "licences", "model-licences", "usage", "polish-style", "snippets")
+        val underSettings = listOf("personal-voice", "speech", "polishing", "writing", "typing", "more", "advanced", "models", "providers", "flow", "polish-flow", "speaker-flow", "server", "backup", "setup", "licences", "model-licences", "usage", "snippets")
         for (r in underSettings) assertEquals(r, listOf(Routes.SETTINGS), Routes.parents(r))
         assertEquals(listOf(Routes.SETTINGS), Routes.parents("models?language=ta"))
         assertEquals(listOf(Routes.HISTORY), Routes.parents(Routes.NOTE))
