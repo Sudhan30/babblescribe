@@ -307,38 +307,52 @@ class SpeechConnectionSetupTest {
 
     // No word of an answer reaches the screen.
 
-    /** Fails when any text on screen holds "HTTP" followed by a number. The switch labelled "Allow private HTTP" has none. */
+    /** Fails when any message on screen holds "HTTP" followed by a number. The switch labelled "Allow private HTTP" has none, and the address field is not a message. */
     private fun assertNoHttpCode() {
-        val texts = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("has text") { it.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text) })
-            .fetchSemanticsNodes().flatMap { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].map { t -> t.text } }
+        val texts = compose.messageTexts()
         assertTrue(texts.toString(), texts.none { Regex("HTTP\\s*\\d").containsMatchIn(it) })
     }
 
+    /** A server on a port whose digits hold [digits] (a random port holds them about once in 180 runs), so the address field shows them too. Already started. */
+    private fun serverOnPortContaining(digits: String): MockWebServer {
+        val candidates = (35_000..35_009) + (45_000..45_009) + (50_000..50_099) + (15_000..15_009) + (25_000..25_009)
+        for (port in candidates.filter { digits in it.toString() }) {
+            val server = MockWebServer()
+            try { server.start(port); return server } catch (_: java.io.IOException) { server.close() }
+        }
+        throw AssertionError("no port holding $digits was free")
+    }
+
+    /** The shared body: the editor tests the STARTED [server], which answers [code] with the marker in its body, and the status line says only [message]. */
+    private fun assertTestConnectionShows(server: MockWebServer, code: Int, message: String) {
+        server.enqueue(MockResponse().setResponseCode(code).setBody("""{"error":{"message":"ZEBRAMARKER details"}}"""))
+        val local = connection(server).copy(allowNoKey = true)
+        Connections.save(app, local, "")
+        compose.setContent { BabbleFlowTheme(false) { ConnectionEditor(app, local, null, { _, _ -> }, {}) } }
+        compose.onNodeWithText("Test connection").performScrollTo().performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+        // The address field holds the server's address, random port and all. It is not a message, so only messages are searched.
+        compose.assertNoMessageContains("ZEBRAMARKER", code.toString())
+        assertNoHttpCode()
+    }
+
     @Test fun `Test connection against a server that answers 500 says the service had a problem, with no code and none of its words`() {
-        MockWebServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(500).setBody("""{"error":{"message":"ZEBRAMARKER stack trace at line 5"}}""")); server.start()
-            val local = connection(server).copy(allowNoKey = true)
-            Connections.save(app, local, "")
-            compose.setContent { BabbleFlowTheme(false) { ConnectionEditor(app, local, null, { _, _ -> }, {}) } }
-            compose.onNodeWithText("Test connection").performScrollTo().performClick()
-            compose.waitUntilIdling { compose.onAllNodesWithText(app.getString(R.string.cm_service_problem)).fetchSemanticsNodes().isNotEmpty() }
-            compose.onAllNodesWithText("ZEBRAMARKER", substring = true).assertCountEquals(0)
-            compose.onAllNodesWithText("500", substring = true).assertCountEquals(0)
-            assertNoHttpCode()
+        MockWebServer().use { server -> server.start(); assertTestConnectionShows(server, 500, app.getString(R.string.cm_service_problem)) }
+    }
+
+    @Test fun `a server on a port that holds the code in its digits does not fail the no code check, and a code in the message still does`() {
+        serverOnPortContaining("500").use { server ->
+            assertTrue("the port holds 500: ${server.port}", "500" in server.port.toString())
+            assertTestConnectionShows(server, 500, app.getString(R.string.cm_service_problem))
+            // The old check looked at every node, the address field included, and found the port.
+            assertEquals("the address field shows the port", 1, compose.onAllNodesWithText("500", substring = true).fetchSemanticsNodes().size)
+            assertThrows(AssertionError::class.java) { compose.onAllNodesWithText("500", substring = true).assertCountEquals(0) }
+            compose.assertNoMessageContains("500")
         }
     }
 
     @Test fun `Test connection against a server that rejects the key says so by name, with no code and none of its words`() {
-        MockWebServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"message":"ZEBRAMARKER invalid key"}}""")); server.start()
-            val local = connection(server).copy(allowNoKey = true)
-            Connections.save(app, local, "")
-            compose.setContent { BabbleFlowTheme(false) { ConnectionEditor(app, local, null, { _, _ -> }, {}) } }
-            compose.onNodeWithText("Test connection").performScrollTo().performClick()
-            compose.waitUntilIdling { compose.onAllNodesWithText(app.getString(R.string.cm_key_not_accepted, "My Whisper")).fetchSemanticsNodes().isNotEmpty() }
-            compose.onAllNodesWithText("ZEBRAMARKER", substring = true).assertCountEquals(0)
-            compose.onAllNodesWithText("401", substring = true).assertCountEquals(0)
-        }
+        MockWebServer().use { server -> server.start(); assertTestConnectionShows(server, 401, app.getString(R.string.cm_key_not_accepted, "My Whisper")) }
     }
 
     @Test fun `the sample test shows no word of the answer and no code on screen`() {
@@ -348,8 +362,7 @@ class SpeechConnectionSetupTest {
             compose.setContent { BabbleFlowTheme(false) { SpeechSampleTest(app, { local }, { key }, { "m" }, { "auto" }) } }
             compose.onNodeWithText("Test with a short sample").performClick()
             compose.waitUntilIdling { compose.onAllNodesWithText(app.getString(R.string.cm_not_accepted)).fetchSemanticsNodes().isNotEmpty() }
-            compose.onAllNodesWithText("ZEBRAMARKER", substring = true).assertCountEquals(0)
-            compose.onAllNodesWithText("400", substring = true).assertCountEquals(0)
+            compose.assertNoMessageContains("ZEBRAMARKER", "400")
             assertNoHttpCode()
         }
     }
