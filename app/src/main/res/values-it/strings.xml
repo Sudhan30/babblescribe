@@ -873,6 +873,7 @@
     <string name="step_state_done">Fatto</string>
     <string name="step_state_not_done">Da fare</string>
     <string name="key_check_works">La chiave funziona</string>
+    <string name="key_check_rejected">Il servizio ha rifiutato questa chiave</string>
     <string name="key_check_could_not">Impossibile controllare la chiave</string>
     <string name="key_check_phone_only">Non controllata: Solo su questo telefono è attivo</string>
     <string name="cm_name_needed">Scrivi un nome di massimo 80 caratteri.</string>
@@ -1660,9 +1661,9 @@
     <string name="tdy_long_custom">Nota lunga · il tuo stile è stato applicato a ogni parte separatamente</string>
     <string name="tdy_partial_polished">%1$d di %2$d rifinite · %3$d conservate come dette</string>
     <string name="tdy_partial_polished_split">%1$d di %2$d rifinite · %3$d conservate come dette · il tuo stile è stato applicato a ogni parte separatamente</string>
-    <string name="preset_note_openrouter">Usa una chiave OpenRouter. Ogni passaggio sceglie il proprio modello; l\'elenco dei modelli è filtrato in base all\'attività. I prezzi variano molto.</string>
+    <string name="preset_note_openrouter">Usa una chiave OpenRouter. OpenRouter esegue molti modelli e i prezzi variano molto.</string>
     <string name="preset_note_groq">Voce e testo molto veloci. Usa una chiave API Groq.</string>
-    <string name="preset_note_openai">Usa una chiave API OpenAI. whisper-1 e i modelli di trascrizione gpt-4o funzionano ancora fino alla chiusura da parte di OpenAI il 2027-02-26; scrivi uno di essi nel campo ID del modello per continuare a usarlo.</string>
+    <string name="preset_note_openai">Usa una chiave API OpenAI. whisper-1 e i modelli di trascrizione gpt-4o funzionano ancora finché OpenAI non li chiuderà il 2027-02-26. Per continuare a usarne uno, sceglilo in Avanzate, Flusso vocale.</string>
     <string name="preset_note_elevenlabs">Usa una chiave API ElevenLabs con accesso da voce a testo. Il piano gratuito include circa 30 minuti al mese. Le parole del dizionario non vengono inviate, perché ElevenLabs le fa pagare il 20%% in più.</string>
     <string name="preset_note_sarvam">Usa una chiave API Sarvam. Pensato per le lingue indiane, compreso il parlato che mescola più lingue. I dettati lunghi vengono inviati in parti di al massimo 30 secondi. Sarvam può usare il tuo audio per migliorare i suoi modelli, a meno che tu non lo disattivi nelle impostazioni del tuo account Sarvam.</string>
     <string name="preset_note_together">Usa una chiave API Together.</string>

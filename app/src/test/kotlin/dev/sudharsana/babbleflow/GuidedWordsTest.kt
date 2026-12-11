@@ -17,19 +17,10 @@ import org.robolectric.annotation.Config
 class GuidedWordsTest {
     private val app: Context get() = ApplicationProvider.getApplicationContext()
 
-    private val bannedWords = listOf("flow", "step", "provider", "model id", "endpoint", "fallback")
-
     private fun checkStrings(strings: List<String>) {
-        val allowedPhrases = listOf("Advanced, Speech flow")
         for (raw in strings) {
-            var cleaned = raw
-            for (phrase in allowedPhrases) {
-                cleaned = cleaned.replace(phrase, "", ignoreCase = true)
-            }
-            for (word in bannedWords) {
-                val pattern = Regex("""\b${Regex.escape(word)}\b""", RegexOption.IGNORE_CASE)
-                assertTrue("Guided string '$raw' contains banned word '$word'", !pattern.containsMatchIn(cleaned))
-            }
+            val bad = GuidedWords.firstBannedWord(raw)
+            assertTrue("Guided string '$raw' contains banned word '$bad'", bad == null)
         }
     }
 
@@ -58,7 +49,28 @@ class GuidedWordsTest {
             app.getString(R.string.l10n_srv_invalid_code),
             app.getString(R.string.server_code_https_only),
             app.getString(R.string.server_code_by_hand),
-        )
+            // Plain key form (S7): fixed list of lines, buttons, and the eight preset notes.
+            app.getString(R.string.prv_api_key),
+            app.getString(R.string.get_key_from, "OpenRouter"),
+            app.getString(R.string.paste_key),
+            app.getString(R.string.sign_in_with_openrouter),
+            app.getString(R.string.paste_key_pasted, "sk-or-…a1f3"),
+            app.getString(R.string.paste_key_check_anyway),
+            app.getString(R.string.paste_key_empty),
+            app.getString(R.string.key_shape_looks_like, "Groq"),
+            app.getString(R.string.key_shape_mismatch, "OpenRouter"),
+            app.getString(R.string.paste_key_nothing_sent),
+            app.getString(R.string.paste_key_other_address, "Deepgram"),
+            app.getString(R.string.prv_connecting),
+            app.getString(R.string.key_check_works),
+            app.getString(R.string.key_check_rejected),
+            app.getString(R.string.key_check_could_not),
+            app.getString(R.string.key_check_phone_only),
+            app.getString(R.string.paste_key_again),
+            app.getString(R.string.sign_in_again),
+            app.getString(R.string.sign_in_failed),
+            app.getString(R.string.l10n_su_g_continue),
+        ) + guidedSpeechPresets().map { PresetNotes.text(app, it) }
         checkStrings(strings)
     }
 

@@ -38,6 +38,24 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal enum class GuidedSpeechStage { LIST, KEY_FORM, SERVER_CODE, CONFIRM }
 
+/** Words that stay behind Advanced: guided screens and the plain key form never show them except in "Advanced, Speech flow". */
+internal object GuidedWords {
+    val bannedWords = listOf("flow", "step", "provider", "model id", "endpoint", "fallback")
+    private val allowedPhrases = listOf("Advanced, Speech flow")
+
+    fun firstBannedWord(text: String): String? {
+        var cleaned = text
+        for (phrase in allowedPhrases) {
+            cleaned = cleaned.replace(phrase, "", ignoreCase = true)
+        }
+        return bannedWords.firstOrNull { word ->
+            Regex("""\b${Regex.escape(word)}\b""", RegexOption.IGNORE_CASE).containsMatchIn(cleaned)
+        }
+    }
+
+    fun isAllowed(text: String): Boolean = firstBannedWord(text) == null
+}
+
 /** Presets offered on the simple cloud service list: speech capable, non-local, fixed address, default speech model. */
 internal fun guidedSpeechPresets(): List<ConnectionPreset> =
     offeredPresets.filter { it.kind.speech && !it.local && it.baseUrl.isNotBlank() && it.speechModel.isNotBlank() }
@@ -191,12 +209,10 @@ internal fun usablePairedServer(c: Context): Connection? {
                 endAndClose()
                 return
             }
-            ConnectionEditor(
+            PlainKeyForm(
                 c = c,
                 existing = existing,
                 preset = preset,
-                save = { _, _ -> },
-                close = { endAndClose() },
                 keyDropped = keyDropped,
                 onContinue = { conn, enteredKey, stamp ->
                     draftConn = conn
@@ -205,6 +221,7 @@ internal fun usablePairedServer(c: Context): Connection? {
                     keyDropped = false
                     stageName = GuidedSpeechStage.CONFIRM.name
                 },
+                close = { endAndClose() },
             )
         }
 
@@ -450,11 +467,8 @@ internal fun usablePairedServer(c: Context): Connection? {
             written?.let { w ->
                 if (beforeConn == null) {
                     Connections.discard(c, w, writtenKey)
-                } else if (isServer) {
-                    Connections.discard(c, w, writtenKey, before = beforeConn, beforeKey = beforeKey)
                 } else {
-                    if (beforeKey.isNotEmpty()) runCatching { Connections.save(c, beforeConn, beforeKey) }
-                    else runCatching { SecureKeyStorage.saveProfileApiKey(c, beforeConn.id, "") }
+                    Connections.discard(c, w, writtenKey, before = beforeConn, beforeKey = beforeKey)
                 }
             }
             confirmError = if (err is StepNotReady) "$errAddText\n$needsSetupText" else errAddText

@@ -878,6 +878,7 @@
     <string name="step_state_done">Done</string>
     <string name="step_state_not_done">Not done</string>
     <string name="key_check_works">Key works</string>
+    <string name="key_check_rejected">The service rejected this key</string>
     <string name="key_check_could_not">Could not check the key</string>
     <string name="key_check_phone_only">Not checked: On this phone only is on</string>
     <string name="cm_name_needed">Enter a name of up to 80 characters.</string>
@@ -1665,9 +1666,9 @@
     <string name="tdy_long_custom">Long note · your style ran on each part separately</string>
     <string name="tdy_partial_polished">%1$d of %2$d polished · %3$d kept as spoken</string>
     <string name="tdy_partial_polished_split">%1$d of %2$d polished · %3$d kept as spoken · your style ran on each part separately</string>
-    <string name="preset_note_openrouter">Use an OpenRouter key. Each step picks its own model; the model list is filtered to the task. Prices differ a lot.</string>
+    <string name="preset_note_openrouter">Use an OpenRouter key. OpenRouter runs many models, and their prices differ a lot.</string>
     <string name="preset_note_groq">Very fast speech and text. Use a Groq API key.</string>
-    <string name="preset_note_openai">Use an OpenAI API key. whisper-1 and the gpt-4o transcribe models still work until OpenAI shuts them down on 2027-02-26; type one of them in the Model ID field to keep using it.</string>
+    <string name="preset_note_openai">Use an OpenAI API key. whisper-1 and the gpt-4o transcribe models still work until OpenAI shuts them down on 2027-02-26. To keep using one of them, choose it in Advanced, Speech flow.</string>
     <string name="preset_note_elevenlabs">Use an ElevenLabs API key with speech to text access. The free plan includes about 30 minutes a month. Dictionary words are not sent, since ElevenLabs charges 20%% more for them.</string>
     <string name="preset_note_sarvam">Use a Sarvam API key. Built for Indian languages, including code mixed speech. Long dictations are sent in pieces of at most 30 seconds. Sarvam may use your audio to improve its models unless you opt out in your Sarvam account settings.</string>
     <string name="preset_note_together">Use a Together API key.</string>

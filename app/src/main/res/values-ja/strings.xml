@@ -873,6 +873,7 @@
     <string name="step_state_done">完了</string>
     <string name="step_state_not_done">未完了</string>
     <string name="key_check_works">キーは有効です</string>
+    <string name="key_check_rejected">サービスがこのキーを拒否しました</string>
     <string name="key_check_could_not">キーを確認できませんでした</string>
     <string name="key_check_phone_only">未確認：「このスマートフォンのみ」がオンです</string>
     <string name="cm_name_needed">80文字以内の名前を入力してください。</string>
@@ -1660,9 +1661,9 @@
     <string name="tdy_long_custom">長いメモ · スタイルは各パートに個別に適用されました</string>
     <string name="tdy_partial_polished">%2$d 件中 %1$d 件を整形 · %3$d 件は発話のまま</string>
     <string name="tdy_partial_polished_split">%2$d 件中 %1$d 件を整形 · %3$d 件は発話のまま · スタイルは各パートに個別に適用されました</string>
-    <string name="preset_note_openrouter">OpenRouter のキーを使います。各ステップが独自にモデルを選び、モデル一覧は作業に合わせて絞り込まれます。料金は大きく異なります。</string>
+    <string name="preset_note_openrouter">OpenRouter のキーを使います。OpenRouter は多くのモデルを動かしており、料金は大きく異なります。</string>
     <string name="preset_note_groq">音声もテキストも非常に高速です。Groq の API キーを使います。</string>
-    <string name="preset_note_openai">OpenAI の API キーを使います。whisper-1 と gpt-4o の文字起こしモデルは、OpenAI が終了する 2027-02-26 まで引き続き使えます。使い続けるには、モデル ID 欄にそのどれかを入力してください。</string>
+    <string name="preset_note_openai">OpenAI API キーを使います。whisper-1 と gpt-4o transcribe モデルは OpenAI が 2027-02-26 に終了するまで使えます。使い続けるには、詳細設定、音声フローで選んでください。</string>
     <string name="preset_note_elevenlabs">音声からテキストへのアクセスを持つ ElevenLabs の API キーを使います。無料プランには月に約 30 分が含まれます。辞書の単語は、ElevenLabs では 20%% 割増になるため送信されません。</string>
     <string name="preset_note_sarvam">Sarvam の API キーを使います。複数の言語が混ざった話し言葉を含め、インドの言語向けに作られています。長い音声入力は最長 30 秒ずつに分けて送信されます。Sarvam アカウントの設定でオプトアウトしない限り、Sarvam は音声をモデルの改善に使うことがあります。</string>
     <string name="preset_note_together">Together の API キーを使います。</string>

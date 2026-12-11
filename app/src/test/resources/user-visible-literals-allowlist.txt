@@ -761,3 +761,6 @@ Your snippets are too large
 Your snippets could not be restored
 Your speech flow needs your OK. Open Speech flow.
 Your voice and words stay on this phone
+Advanced, Speech flow
+Use an OpenAI API key. whisper-1 and the gpt-4o transcribe models still work until OpenAI shuts them down on 2027-02-26. To keep using one of them, choose it in Advanced, Speech flow.
+Use an OpenRouter key. OpenRouter runs many models, and their prices differ a lot.

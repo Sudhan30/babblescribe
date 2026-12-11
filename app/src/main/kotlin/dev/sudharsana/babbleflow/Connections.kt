@@ -146,7 +146,7 @@ data class ConnectionPreset(
 /** One preset per provider (ADR-004 section 4). OpenAI speech and OpenAI Responses stay apart: different protocol and address rules. */
 val CONNECTION_PRESETS = listOf(
     ConnectionPreset("OpenRouter", ConnectionKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", "openai/whisper-large-v3", "meta-llama/llama-3.3-70b-instruct",
-        "Use an OpenRouter key. Each step picks its own model; the model list is filtered to the task. Prices differ a lot.",
+        "Use an OpenRouter key. OpenRouter runs many models, and their prices differ a lot.",
         keyShape = Regex("^sk-or-v1-.+"), keyCheck = KeyCheckSpec.OPENROUTER,
         keyPage = "https://openrouter.ai/settings/keys", // Verified 2026-11-25
     ),
@@ -155,7 +155,7 @@ val CONNECTION_PRESETS = listOf(
         keyPage = "https://console.groq.com/keys", // Verified 2026-11-25
     ),
     ConnectionPreset("OpenAI", ConnectionKind.OPENAI_COMPATIBLE, "https://api.openai.com/v1", "gpt-transcribe", "gpt-4o-mini",
-        "Use an OpenAI API key. whisper-1 and the gpt-4o transcribe models still work until OpenAI shuts them down on 2027-02-26; type one of them in the Model ID field to keep using it.", keyCheck = KeyCheckSpec.OPENAI,
+        "Use an OpenAI API key. whisper-1 and the gpt-4o transcribe models still work until OpenAI shuts them down on 2027-02-26. To keep using one of them, choose it in Advanced, Speech flow.", keyCheck = KeyCheckSpec.OPENAI,
         keyPage = "https://platform.openai.com/api-keys", // Verified 2026-11-25
     ),
     ConnectionPreset("ElevenLabs", ConnectionKind.ELEVENLABS, "https://api.elevenlabs.io/v1", speechModel = "scribe_v2",
