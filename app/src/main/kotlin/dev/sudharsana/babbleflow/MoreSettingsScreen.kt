@@ -15,9 +15,8 @@ import dev.sudharsana.babbleflow.ui.components.ListRow
 import dev.sudharsana.babbleflow.ui.components.NavRow
 import dev.sudharsana.babbleflow.ui.components.Section
 import dev.sudharsana.babbleflow.ui.components.SettingsColumn
-import dev.sudharsana.babbleflow.ui.components.SwitchRow
 
-/** Settings, More: your data, backup, the GPU server, connections, permissions, appearance, advanced and About. */
+/** Settings, More: your data, backup, permissions, appearance and About. */
 @Composable internal fun MoreSettingsScreen(
     c: Context, prefs: SharedPreferences, revision: Int, history: TranscriptRepository, entries: List<TranscriptEntry>, navigate: (String) -> Unit,
 ) {
@@ -31,29 +30,15 @@ import dev.sudharsana.babbleflow.ui.components.SwitchRow
         // No badge here: its sibling sections draw none, and a lone badge reads as inconsistent.
         Section(c.getString(R.string.settings_more_data_title), style = GroupStyle.Quiet) {
             HistorySettingsScreen(c, prefs, history, entries)
-            NavRow(c.getString(R.string.settings_more_usage_title), c.getString(R.string.settings_more_usage_summary), { navigate(Routes.USAGE) })
-            NavRow(c.getString(R.string.settings_more_backup_title), summary.backup, { navigate(Routes.BACKUP) })
-            NavRow(c.getString(R.string.settings_more_server_title), summary.server, { navigate(Routes.SERVER) }, divider = !Distribution.personalVoice)
-            if (Distribution.personalVoice) {
-                NavRow(
-                    c.getString(R.string.routes_title_personal_voice), c.getString(R.string.personal_voice_summary),
-                    { navigate(Routes.PERSONAL_VOICE) }, Modifier.testTag("settings-personal-voice"), divider = false,
-                )
-            }
+            NavRow(c.getString(R.string.settings_more_backup_title), summary.backup, { navigate(Routes.BACKUP) }, divider = false)
         }
 
-        Section(c.getString(R.string.settings_more_setup_title), style = GroupStyle.Quiet) {
-            NavRow(c.getString(R.string.settings_more_connections_title), summary.providers, { navigate(Routes.PROVIDERS) })
+        Section(label = "", style = GroupStyle.Quiet) {
             NavRow(c.getString(R.string.settings_more_permissions_title), summary.setup, { navigate(Routes.SETUP) }, divider = false)
         }
 
         Section(c.getString(R.string.settings_more_appearance_title), style = GroupStyle.Quiet) {
             AppearanceChooser(c, prefs)
-        }
-
-        Section(c.getString(R.string.settings_more_advanced_title), style = GroupStyle.Quiet) {
-            SwitchRow(c.getString(R.string.settings_more_speed_title), c.getString(R.string.settings_more_speed_summary),
-                SpeedFlags.enabled(prefs), { prefs.edit().putBoolean(SpeedFlags.PREF, it).apply() }, Modifier.testTag("settings-speed-on-phone"), divider = false)
         }
 
         Section(c.getString(R.string.settings_more_about_title), style = GroupStyle.Quiet) {

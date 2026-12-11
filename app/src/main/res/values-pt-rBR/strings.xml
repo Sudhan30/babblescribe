@@ -94,6 +94,7 @@
     <string name="po_settings_off">Mantenha sua voz e suas palavras neste celular</string>
     <string name="po_help">Nada do que você fala ou escreve é enviado a nenhum servidor ou conexão na nuvem enquanto isto estiver ativado, nem mesmo ao seu próprio servidor. A fala usa um modelo deste celular, e o refinamento com Este celular continua funcionando, mas o restante do refinamento, as reescritas, os títulos e os comandos de voz ficam em pausa. A sincronização também fica em pausa e nada é apagado. Os backups que você ativou continuam indo para sua conta do Google, criptografados com sua senha. É mais rígido que Somente celular e meu servidor, e o substitui enquanto estiver ativado. Desative quando quiser.</string>
     <string name="settings_board_title">Da voz ao texto</string>
+    <string name="settings_board_advanced_helper">Ordem de fala e polimento, serviços, modelos e escrita</string>
     <string name="settings_polishing_off">O refinamento está desativado</string>
     <string name="settings_floating_mic_off">Desativado · ative nas configurações do Android</string>
     <string name="settings_polishing_paused">Em pausa enquanto Somente neste celular está ativado</string>
@@ -242,7 +243,7 @@
     <string name="settings_polishing_style_polished">Refinado · frases mais fluidas e gramática</string>
     <string name="settings_polishing_style_custom">Personalizado · suas próprias instruções</string>
     <string name="settings_polishing_style_light">Refinamento leve · pontuação e menos vícios de fala</string>
-    <string name="setup_polish_no_writing">Reescrita, rascunhos de resposta e comandos de voz usam seu próprio servidor ou uma chave de nuvem. Configure quando quiser em Configurações, Escrita.</string>
+    <string name="setup_polish_no_writing">Reescrita, rascunhos de resposta e comandos de voz usam seu próprio servidor ou uma chave de nuvem. Configure quando quiser em Configurações, Avançado, Escrita.</string>
     <string name="setup_polish_writing_uses">A escrita usa %1$s</string>
     <string name="setup_polish_writing_removed">uma conexão removida</string>
     <string name="polish_style_off">O refinamento está desativado. Ative Refinar meu ditado em Configurações, Refinamento para usar um estilo.</string>
@@ -541,6 +542,7 @@
     <string name="routes_back_writing">escrita</string>
     <string name="routes_back_typing">digitação</string>
     <string name="routes_back_more">mais</string>
+    <string name="routes_back_advanced">avançado</string>
     <string name="routes_back_to">Voltar para %1$s</string>
     <!-- Meeting notes: find who spoke (ADR-011 M6) -->
     <string name="meeting_find_title">Quantas pessoas falaram?</string>
@@ -708,8 +710,8 @@
     <string name="archive_use_key_no">Manter minha chave atual</string>
     <string name="archive_key_now_used">Esta chave agora é a que este celular guarda.</string>
     <string name="archive_restored_key_failed">%1$d gravações restauradas, mas não foi possível salvar a nova chave neste celular.</string>
-    <string name="personal_voice_sample_empty">Primeiro aprove uma amostra da sua voz em Configurações, Voz pessoal.</string>
-    <string name="personal_voice_queued">Voz na fila. Abra Configurações, Voz pessoal, para ouvir ou exportar.</string>
+    <string name="personal_voice_sample_empty">Primeiro aprove uma amostra da sua voz em Configurações, Avançado, Voz pessoal.</string>
+    <string name="personal_voice_queued">Voz na fila. Abra Configurações, Avançado, Voz pessoal, para ouvir ou exportar.</string>
     <string name="notes_audio_kept">Seu áudio fica guardado em Notas.</string>
     <string name="personal_voice_summary">Amostras da sua voz e voz gerada · precisa do seu servidor</string>
     <string name="personal_voice_unavailable">A voz pessoal não faz parte desta versão.</string>
@@ -1126,8 +1128,8 @@
     <string name="speakerscr_section">Seus rótulos de falantes</string>
     <string name="speakerscr_intro">Depois de uma reunião, o BabbleScribe começa na etapa 1 para descobrir quem falou. Quando uma etapa não consegue, tenta a próxima. Toque em uma etapa para trocar o modelo dela.</string>
     <string name="speakerscr_gate_phone_only">Substituído agora: Somente neste celular está ativado, então só Este celular é executado.</string>
-    <string name="speakerscr_gate_on">Somente o celular e o meu servidor está ativado, então as etapas na nuvem são ignoradas. Altere isso no fluxo de voz.</string>
-    <string name="speakerscr_gate_off">Somente o celular e o meu servidor está desativado, então etapas na nuvem podem ser executadas. Altere isso no fluxo de voz.</string>
+    <string name="speakerscr_gate_on">Somente o celular e o meu servidor está ativado, então as etapas na nuvem são ignoradas. Altere isso em Avançado.</string>
+    <string name="speakerscr_gate_off">Somente o celular e o meu servidor está desativado, então etapas na nuvem podem ser executadas. Altere isso em Avançado.</string>
     <string name="speakerscr_no_steps">Ainda não há etapas. Baixe o pacote de falantes em Modelos neste celular ou adicione uma conexão que consiga identificar falantes.</string>
     <string name="speakerscr_open_models">Abrir Modelos neste celular</string>
     <string name="speakerscr_add_phone_supporting">Precisa do pacote de falantes de Modelos neste celular (30 MB). Nada sai do celular.</string>

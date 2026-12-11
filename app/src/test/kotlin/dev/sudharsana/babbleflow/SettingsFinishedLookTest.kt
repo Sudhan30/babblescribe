@@ -49,6 +49,7 @@ class SettingsFinishedLookTest {
                 Routes.POLISHING -> PolishingSettingsScreen(c, c.appPrefs(), 0) {}
                 Routes.WRITING -> WritingSettingsScreen(c, c.appPrefs(), 0)
                 Routes.TYPING -> TypingSettingsScreen(c, c.appPrefs(), 0) {}
+                Routes.ADVANCED -> AdvancedSettingsScreen(c, c.appPrefs(), 0) {}
                 else -> MoreSettingsScreen(c, c.appPrefs(), 0, history, emptyList()) {}
             }
         }
@@ -88,7 +89,7 @@ class SettingsFinishedLookTest {
         val dir = listOf("src/main/kotlin/dev/sudharsana/babbleflow", "app/src/main/kotlin/dev/sudharsana/babbleflow").map(::File).first { it.isDirectory }
         // A capitalised phrase of two or more words is wording for a person; the code and comments around it are not.
         val phrase = Regex(""""[A-Z][^"$\\]*[a-z] [a-z][^"]*"""")
-        val hits = listOf("SettingsScreen", "SpeechSettingsScreen", "PolishingSettingsScreen", "WritingSettingsScreen", "TypingSettingsScreen", "MoreSettingsScreen")
+        val hits = listOf("SettingsScreen", "SpeechSettingsScreen", "PolishingSettingsScreen", "WritingSettingsScreen", "TypingSettingsScreen", "MoreSettingsScreen", "AdvancedSettingsScreen")
             .flatMap { name ->
                 File(dir, "$name.kt").readLines().withIndex()
                     .filter { (_, line) -> !line.trimStart().let { it.startsWith("//") || it.startsWith("*") || it.startsWith("/**") } }
@@ -123,7 +124,7 @@ class SettingsLocalisedScreensTest {
         assertTrue(english.size > 40)
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "ru-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
-        for (step in listOf(Routes.SETTINGS, Routes.SPEECH, Routes.POLISHING, Routes.WRITING, Routes.TYPING, Routes.MORE)) {
+        for (step in listOf(Routes.SETTINGS, Routes.SPEECH, Routes.POLISHING, Routes.WRITING, Routes.TYPING, Routes.MORE, Routes.ADVANCED)) {
             compose.setContent {
                 BabbleFlowTheme(false) {
                     when (step) {
@@ -132,6 +133,7 @@ class SettingsLocalisedScreensTest {
                         Routes.POLISHING -> PolishingSettingsScreen(c, c.appPrefs(), 0) {}
                         Routes.WRITING -> WritingSettingsScreen(c, c.appPrefs(), 0)
                         Routes.TYPING -> TypingSettingsScreen(c, c.appPrefs(), 0) {}
+                        Routes.ADVANCED -> AdvancedSettingsScreen(c, c.appPrefs(), 0) {}
                         else -> MoreSettingsScreen(c, c.appPrefs(), 0, history, emptyList()) {}
                     }
                 }

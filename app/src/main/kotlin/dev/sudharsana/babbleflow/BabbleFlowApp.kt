@@ -220,6 +220,7 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                     composable(Routes.WRITING) {WritingSettingsScreen(activity,prefs,revision)}
                     composable(Routes.TYPING) {TypingSettingsScreen(activity,prefs,revision,::navigate)}
                     composable(Routes.MORE) {MoreSettingsScreen(activity,prefs,revision,history,entries,::navigate)}
+                    composable(Routes.ADVANCED) {AdvancedSettingsScreen(activity,prefs,revision,::navigate)}
                     composable(Routes.SETUP) {SetupScreen(activity,revision,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
                     composable(Routes.PROVIDERS) {ProvidersScreen(activity,prefs,revision,::navigate)}
                     composable(Routes.FLOW) {FlowScreen(activity,revision,entries,::navigate)}

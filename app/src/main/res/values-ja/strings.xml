@@ -94,6 +94,7 @@
     <string name="po_settings_off">声と言葉をこのスマートフォンにとどめる</string>
     <string name="po_help">オンの間は、あなたが話したり書いたりした内容は、ご自身のサーバーを含め、どのサーバーやクラウド接続にも送られません。音声認識はこのスマートフォンのモデルを使い、「このスマートフォン」での整文は引き続き使えますが、それ以外の整文、書き換え、タイトル、音声コマンドは一時停止します。同期も一時停止し、何も削除されません。オンにしたバックアップは、パスワードで暗号化されたまま引き続きGoogleアカウントに送られます。これは「スマートフォンと自分のサーバーのみ」より厳しく、オンの間はそちらより優先されます。いつでもオフにできます。</string>
     <string name="settings_board_title">声から文章まで</string>
+    <string name="settings_board_advanced_helper">音声と仕上げの順序、サービス、モデル、文章作成</string>
     <string name="settings_polishing_off">整形はオフです</string>
     <string name="settings_floating_mic_off">オフ · Androidの設定でオンにします</string>
     <string name="settings_polishing_paused">「このスマートフォンのみ」がオンの間は停止中</string>
@@ -242,7 +243,7 @@
     <string name="settings_polishing_style_polished">しっかり整形 · 文を滑らかにし、文法を整えます</string>
     <string name="settings_polishing_style_custom">カスタム · あなた自身の指示</string>
     <string name="settings_polishing_style_light">軽く整形 · 句読点を整え、フィラーを減らします</string>
-    <string name="setup_polish_no_writing">書き換え、返信の下書き、音声コマンドには、ご自身のサーバーまたはクラウドキーを使います。設定、文章作成からいつでも設定できます。</string>
+    <string name="setup_polish_no_writing">書き換え、返信の下書き、音声コマンドには、ご自身のサーバーまたはクラウドキーを使います。設定、詳細設定、文章作成からいつでも設定できます。</string>
     <string name="setup_polish_writing_uses">文章作成は%1$sを使用</string>
     <string name="setup_polish_writing_removed">削除された接続</string>
     <string name="polish_style_off">整形はオフです。スタイルを使うには、設定、整形で「音声入力を整える」をオンにしてください。</string>
@@ -541,6 +542,7 @@
     <string name="routes_back_writing">文章作成</string>
     <string name="routes_back_typing">入力</string>
     <string name="routes_back_more">その他</string>
+    <string name="routes_back_advanced">詳細設定</string>
     <string name="routes_back_to">%1$sに戻る</string>
     <!-- Meeting notes: find who spoke (ADR-011 M6) -->
     <string name="meeting_find_title">何人が話しましたか？</string>
@@ -708,8 +710,8 @@
     <string name="archive_use_key_no">今のキーを保つ</string>
     <string name="archive_key_now_used">このキーが、このスマートフォンで保管されるキーになりました。</string>
     <string name="archive_restored_key_failed">%1$d件の録音を復元しましたが、新しいキーをこのスマートフォンに保存できませんでした。</string>
-    <string name="personal_voice_sample_empty">まず設定の「自分の声」で、あなたの声のサンプルを承認してください。</string>
-    <string name="personal_voice_queued">音声を待機に入れました。設定の「自分の声」から、再生または書き出しができます。</string>
+    <string name="personal_voice_sample_empty">まず設定、詳細設定の「自分の声」で、あなたの声のサンプルを承認してください。</string>
+    <string name="personal_voice_queued">音声を待機に入れました。設定、詳細設定の「自分の声」から、再生または書き出しができます。</string>
     <string name="notes_audio_kept">音声はノートに保存されています。</string>
     <string name="personal_voice_summary">あなたの声のサンプルと生成した音声 · サーバーが必要です</string>
     <string name="personal_voice_unavailable">このバージョンには自分の声の機能は含まれていません。</string>
@@ -1126,8 +1128,8 @@
     <string name="speakerscr_section">話者ラベル</string>
     <string name="speakerscr_intro">会議のあと、BabbleScribeはステップ1から話者の特定を試みます。あるステップで特定できないときは、次のステップを試します。ステップをタップするとモデルを変更できます。</string>
     <string name="speakerscr_gate_phone_only">現在は上書きされています。「このスマートフォンのみ」がオンのため、「このスマートフォン」だけが動作します。</string>
-    <string name="speakerscr_gate_on">「このスマートフォンと自分のサーバーのみ」がオンのため、クラウドのステップはスキップされます。音声フローで変更できます。</string>
-    <string name="speakerscr_gate_off">「このスマートフォンと自分のサーバーのみ」がオフのため、クラウドのステップが動作する場合があります。音声フローで変更できます。</string>
+    <string name="speakerscr_gate_on">「このスマートフォンと自分のサーバーのみ」がオンのため、クラウドのステップはスキップされます。詳細設定で変更できます。</string>
+    <string name="speakerscr_gate_off">「このスマートフォンと自分のサーバーのみ」がオフのため、クラウドのステップが動作する場合があります。詳細設定で変更できます。</string>
     <string name="speakerscr_no_steps">ステップはまだありません。このスマートフォンの「モデル」で話者パックをダウンロードするか、話者を特定できる接続を追加してください。</string>
     <string name="speakerscr_open_models">このスマートフォンのモデルを開く</string>
     <string name="speakerscr_add_phone_supporting">このスマートフォンの「モデル」から話者パック(30 MB)が必要です。スマートフォンの外には何も出ません。</string>

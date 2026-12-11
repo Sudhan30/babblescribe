@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,6 +71,7 @@ internal class SettingsSummary(
     val polishing: String,
     val writing: String,
     val typing: String,
+    val advanced: String,
 )
 
 /** Turns a server model id such as "whisper-large-v3" into "Whisper large v3". */
@@ -202,6 +204,7 @@ internal fun settingsSummary(c: Context, prefs: SharedPreferences): SettingsSumm
             c.getString(if (keyboardStatus == ImeStatus.OFF) R.string.settings_state_off else R.string.settings_state_on),
             c.getString(if (serviceOn && masterOn) R.string.settings_state_on else R.string.settings_state_off),
         ),
+        advanced = c.getString(R.string.settings_board_advanced_helper),
     )
 }
 
@@ -251,11 +254,22 @@ internal fun voiceKeyboardSummary(c: Context, status: ImeStatus): String = c.get
         }
 
         Section(c.getString(R.string.settings_board_title), style = GroupStyle.Primary) {
-            for ((index, step) in SettingsBoard.steps.withIndex()) {
+            for ((index, step) in SettingsBoard.primarySteps.withIndex()) {
                 val (tone, icon) = SettingsBoard.badge(step)
                 NavRow(
                     c.getString(Routes.destination(step).titleRes), summary.line(step), { navigate(step) },
-                    Modifier.testTag("settings-step-$step"), divider = index < SettingsBoard.steps.lastIndex,
+                    Modifier.testTag("settings-step-$step"), divider = index < SettingsBoard.primarySteps.lastIndex,
+                    leading = { ToneBadge(tone, icon, Modifier.testTag("settings-badge-$step"), size = 36.dp) },
+                )
+            }
+        }
+
+        Section(label = "", style = GroupStyle.Primary) {
+            for ((index, step) in SettingsBoard.secondarySteps.withIndex()) {
+                val (tone, icon) = SettingsBoard.badge(step)
+                NavRow(
+                    c.getString(Routes.destination(step).titleRes), summary.line(step), { navigate(step) },
+                    Modifier.testTag("settings-step-$step"), divider = index < SettingsBoard.secondarySteps.lastIndex,
                     leading = { ToneBadge(tone, icon, Modifier.testTag("settings-badge-$step"), size = 36.dp) },
                 )
             }
@@ -265,9 +279,11 @@ internal fun voiceKeyboardSummary(c: Context, status: ImeStatus): String = c.get
     }
 }
 
-/** The board rows in the order a recording travels. Writing runs only when asked, so its summary says so. */
+/** The board rows in the order a recording travels, then More and Advanced. */
 internal object SettingsBoard {
-    val steps: List<String> = listOf(Routes.SPEECH, Routes.POLISHING, Routes.WRITING, Routes.TYPING, Routes.MORE)
+    val primarySteps: List<String> = listOf(Routes.SPEECH, Routes.POLISHING, Routes.TYPING)
+    val secondarySteps: List<String> = listOf(Routes.MORE, Routes.ADVANCED)
+    val steps: List<String> = primarySteps + secondarySteps
 
     /**
      * The one badge a board row carries, in its leading slot: a role colour and a glyph of its own, so no icon repeats on the page.
@@ -278,6 +294,7 @@ internal object SettingsBoard {
         Routes.POLISHING -> SectionTone.WRITING to Icons.Rounded.AutoAwesome
         Routes.WRITING -> SectionTone.WRITING to Icons.Rounded.Edit
         Routes.TYPING -> SectionTone.CAPTURE to Icons.Rounded.Keyboard
+        Routes.ADVANCED -> SectionTone.NEUTRAL to Icons.Rounded.Tune
         else -> SectionTone.NEUTRAL to Icons.Rounded.MoreHoriz
     }
 }
@@ -288,6 +305,7 @@ internal fun SettingsSummary.line(step: String): String? = when (step) {
     Routes.POLISHING -> polishing
     Routes.WRITING -> writing
     Routes.TYPING -> typing
+    Routes.ADVANCED -> advanced
     else -> null
 }
 

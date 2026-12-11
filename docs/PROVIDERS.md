@@ -81,7 +81,7 @@ Each row of **Recent dictations** (Speech flow) and **Recent notes** (Polishing 
 
 How a note finds its calls: a take has a random run id that its usage rows already carry. A saved note now keeps that same id in its encrypted payload (`usage_run_id`; no SQL migration), so the sheet can read the rows of that run from the usage record (`UsageLog.callsForRun`, at most 500 rows). The usage record itself gets no new column and never holds a note id. A private take keeps no run id and writes no per call row, so it never appears. A note saved before this version has no id and says so. Per call rows are kept for 90 days and Clear history removes them, so an older note shows its steps and says the cost is no longer stored.
 
-## Balance checks (Settings, Usage)
+## Balance checks (Settings, Advanced, Usage)
 
 A balance check runs only when you tap **Check balance with <host>** on a Usage card. Nothing in dictation, the keyboard, the overlay or a timer ever starts one.
 

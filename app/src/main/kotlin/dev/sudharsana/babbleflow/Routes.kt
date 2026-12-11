@@ -60,6 +60,7 @@ internal object Routes {
     const val WRITING = "writing"
     const val TYPING = "typing"
     const val MORE = "more"
+    const val ADVANCED = "advanced"
     /** One note's detail over History. The id travels as a back stack argument, so it survives process recreation. */
     const val NOTE_ARG = "noteId"
     const val NOTE = "history/{$NOTE_ARG}"
@@ -127,12 +128,13 @@ internal object Routes {
         Destination(WRITING, R.string.routes_title_writing, R.string.routes_back_writing, underSettings, BarItem.SETTINGS, true),
         Destination(TYPING, R.string.routes_title_typing, R.string.routes_back_typing, underSettings, BarItem.SETTINGS, true, listOf(SNIPPETS)),
         Destination(MORE, R.string.routes_title_more, R.string.routes_back_more, underSettings, BarItem.SETTINGS, true),
+        Destination(ADVANCED, R.string.settings_more_advanced_title, R.string.routes_back_advanced, underSettings, BarItem.SETTINGS, true),
     )
 
     private val byRoute: Map<String, Destination> = destinations.associateBy { it.route }
-    /** Names an outside caller may send: every route except a note or a meeting view (they need an id) plus every alias. */
+    /** Names an outside caller may send: every route except a note, a meeting view or Advanced (which holds a privacy switch) plus every alias. */
     private val byExternalName: Map<String, String> = run {
-        val outside = destinations.filter { it.route != NOTE && it.route != MEETING_VIEW && it.route != MEETING_NOTE }
+        val outside = destinations.filter { it.route != NOTE && it.route != MEETING_VIEW && it.route != MEETING_NOTE && it.route != ADVANCED }
         // Aliases go last so an alias wins over a route of the same name: the old "flow" lands on the Speech step. "models" is not an alias: it opens Models.
         outside.associate { it.route to it.route } + outside.flatMap { d -> d.aliases.map { it to d.route } }
     }

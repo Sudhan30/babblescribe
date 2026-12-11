@@ -94,6 +94,7 @@
     <string name="po_settings_off">让声音和文字留在这部手机上</string>
     <string name="po_help">开启期间，你说的或写的任何内容都不会发送到任何服务器或云连接，包括你自己的服务器。语音识别使用这部手机上的模型，使用“这部手机”的润色仍可继续，其他润色、改写、标题和语音命令都会暂停。同步也会暂停，且不会删除任何内容。你开启的备份仍会发送到你的 Google 账号，并用你的密码加密。这比“仅手机和我的服务器”更严格，开启期间会覆盖它。你可以随时关闭。</string>
     <string name="settings_board_title">从声音到文字</string>
+    <string name="settings_board_advanced_helper">语音和润色顺序、服务、模型与写作</string>
     <string name="settings_polishing_off">润色已关闭</string>
     <string name="settings_floating_mic_off">已关闭 · 请在 Android 设置中开启</string>
     <string name="settings_polishing_paused">“仅在此手机上”开启期间已暂停</string>
@@ -242,7 +243,7 @@
     <string name="settings_polishing_style_polished">精修 · 句子更流畅，语法更规范</string>
     <string name="settings_polishing_style_custom">自定义 · 你自己的说明</string>
     <string name="settings_polishing_style_light">轻度润色 · 标点并减少口头禅</string>
-    <string name="setup_polish_no_writing">改写、回复草稿和语音命令使用你自己的服务器或云密钥。你可以随时在设置、写作中进行设置。</string>
+    <string name="setup_polish_no_writing">改写、回复草稿和语音命令使用你自己的服务器或云密钥。你可以随时在设置、高级、写作中进行设置。</string>
     <string name="setup_polish_writing_uses">写作使用%1$s</string>
     <string name="setup_polish_writing_removed">已移除的连接</string>
     <string name="polish_style_off">润色已关闭。要使用某种风格，请在设置、润色中开启“润色我的听写”。</string>
@@ -541,6 +542,7 @@
     <string name="routes_back_writing">写作</string>
     <string name="routes_back_typing">输入</string>
     <string name="routes_back_more">更多</string>
+    <string name="routes_back_advanced">高级</string>
     <string name="routes_back_to">返回%1$s</string>
     <!-- Meeting notes: find who spoke (ADR-011 M6) -->
     <string name="meeting_find_title">有多少人发言？</string>
@@ -708,8 +710,8 @@
     <string name="archive_use_key_no">保留当前密钥</string>
     <string name="archive_key_now_used">此手机现在保存的就是这个密钥。</string>
     <string name="archive_restored_key_failed">已恢复 %1$d 段录音，但无法在此手机上保存新密钥。</string>
-    <string name="personal_voice_sample_empty">请先在“设置”的“个人声音”中批准一段您的声音样本。</string>
-    <string name="personal_voice_queued">语音已加入队列。请在“设置”的“个人声音”中收听或导出。</string>
+    <string name="personal_voice_sample_empty">请先在“设置”、“高级”的“个人声音”中批准一段您的声音样本。</string>
+    <string name="personal_voice_queued">语音已加入队列。请在“设置”、“高级”的“个人声音”中收听或导出。</string>
     <string name="notes_audio_kept">您的音频保存在“笔记”中。</string>
     <string name="personal_voice_summary">您的声音样本和生成的语音 · 需要您的服务器</string>
     <string name="personal_voice_unavailable">此版本不包含个人声音功能。</string>
@@ -1126,8 +1128,8 @@
     <string name="speakerscr_section">你的说话人标签</string>
     <string name="speakerscr_intro">会议结束后,BabbleScribe 会从第 1 步开始判断谁在说话。如果某一步无法完成,就会尝试下一步。点按某一步即可更改其模型。</string>
     <string name="speakerscr_gate_phone_only">当前已被覆盖:“仅在此手机上”已开启,因此只有“这部手机”会运行。</string>
-    <string name="speakerscr_gate_on">“仅限手机和我的服务器”已开启,因此云端步骤会被跳过。可在语音流程中更改。</string>
-    <string name="speakerscr_gate_off">“仅限手机和我的服务器”已关闭,因此云端步骤可能会运行。可在语音流程中更改。</string>
+    <string name="speakerscr_gate_on">“仅限手机和我的服务器”已开启,因此云端步骤会被跳过。可在“高级”中更改。</string>
+    <string name="speakerscr_gate_off">“仅限手机和我的服务器”已关闭,因此云端步骤可能会运行。可在“高级”中更改。</string>
     <string name="speakerscr_no_steps">暂无步骤。请在这部手机的“模型”中下载说话人包,或添加能识别说话人的连接。</string>
     <string name="speakerscr_open_models">打开这部手机上的模型</string>
     <string name="speakerscr_add_phone_supporting">需要这部手机“模型”中的说话人包(30 MB)。任何内容都不会离开手机。</string>

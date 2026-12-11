@@ -195,7 +195,6 @@ internal data class StepDraft(val connection: Connection, val model: String, val
     val flow = remember(revision, version) { SpeechFlows.load(c) }
     val connections = remember(revision, version) { Connections.all(c) }
     var message by remember { mutableStateOf("") }
-    var switchMessage by remember { mutableStateOf("") }
     // Saved, so the add flow and its connection editor reopen if Android closes the app while a browser panel is in front.
     var adding by rememberSaveable { mutableStateOf(false) }
     var picking by remember { mutableStateOf<Connection?>(null) }
@@ -229,18 +228,9 @@ internal data class StepDraft(val connection: Connection, val model: String, val
 
     SettingsColumn {
         Column {
-            SwitchRow(
-                c.getString(R.string.flowscr_phone_only_title), c.getString(R.string.flowscr_phone_only_body),
-                !flow.cloudAllowed, { phoneOnlyOn ->
-                    switchMessage = if (SpeechFlows.setCloudAllowed(c, !phoneOnlyOn)) String() else c.getString(R.string.l10n_fin_c_bk_save_change)
-                    version++
-                }, divider = false,
-            )
-            InlineStatus(switchMessage, kind = StatusKind.Problem)
             Text(
-                if (phoneOnly) c.getString(R.string.flowscr_phone_only_override, c.getString(R.string.tdy_relationship))
-                else c.getString(R.string.tdy_relationship),
-                Modifier.padding(top = Spacing.s8).semantics { testTag = "flow-phone-only-note" },
+                c.getString(if (phoneOnly) R.string.speakerscr_gate_phone_only else if (!flow.cloudAllowed) R.string.speakerscr_gate_on else R.string.speakerscr_gate_off),
+                Modifier.padding(bottom = Spacing.s8).semantics { testTag = "flow-phone-only-note" },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(

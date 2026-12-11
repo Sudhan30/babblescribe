@@ -92,13 +92,19 @@ class RoutesTableTest {
     }
 
     @Test fun `every step is under Settings, lights the Settings bar item and has its own title and Back label`() {
-        val titles = mapOf("speech" to "Speech", "polishing" to "Polishing", "writing" to "Writing", "typing" to "Typing", "more" to "More")
+        val titles = mapOf("speech" to "Speech", "polishing" to "Polishing", "writing" to "Writing", "typing" to "Typing", "more" to "More", "advanced" to "Advanced")
         for ((route, title) in titles) {
             assertEquals(listOf(Routes.SETTINGS), Routes.parents(route))
             assertEquals(BarItem.SETTINGS, Routes.barItem(route))
             assertEquals(title, Routes.title(context, route))
             assertEquals(title.lowercase(), Routes.backLabel(context, route))
         }
+    }
+
+    @Test fun `advanced is for in-app navigation only and unknown from outside`() {
+        assertFalse(Routes.isKnown(Routes.ADVANCED))
+        assertEquals(Routes.HOME, Routes.resolve(Routes.ADVANCED))
+        assertEquals(Routes.ADVANCED, Routes.resolveInternal(Routes.ADVANCED))
     }
 
     @Test fun `every destination has a title and a Back label`() {
@@ -130,7 +136,7 @@ class RoutesTableTest {
     }
 
     @Test fun `parent chains build under a deep start`() {
-        val underSettings = listOf("personal-voice", "speech", "polishing", "writing", "typing", "more", "models", "providers", "flow", "polish-flow", "speaker-flow", "server", "backup", "setup", "licences", "model-licences", "welcome", "usage", "polish-style", "snippets")
+        val underSettings = listOf("personal-voice", "speech", "polishing", "writing", "typing", "more", "advanced", "models", "providers", "flow", "polish-flow", "speaker-flow", "server", "backup", "setup", "licences", "model-licences", "welcome", "usage", "polish-style", "snippets")
         for (r in underSettings) assertEquals(r, listOf(Routes.SETTINGS), Routes.parents(r))
         assertEquals(listOf(Routes.SETTINGS), Routes.parents("models?language=ta"))
         assertEquals(listOf(Routes.HISTORY), Routes.parents(Routes.NOTE))
@@ -142,10 +148,10 @@ class RoutesTableTest {
         assertEquals(listOf("home", "history", "settings"), Routes.tabs)
         // The bar has three destinations and the record button: four slots.
         assertEquals(listOf(BarItem.HOME, BarItem.NOTES, BarItem.SETTINGS), BarItem.entries.toList())
-        assertEquals(setOf("home", "history", "settings", "models", "studio", "meeting", "insights", "speech", "polishing", "writing", "typing", "more"), Routes.withBottomBar)
+        assertEquals(setOf("home", "history", "settings", "models", "studio", "meeting", "insights", "speech", "polishing", "writing", "typing", "more", "advanced"), Routes.withBottomBar)
         val lit = mapOf(
             "home" to BarItem.HOME, "history" to BarItem.NOTES, Routes.NOTE to BarItem.NOTES, "insights" to BarItem.NOTES,
-            "personal-voice" to null, "settings" to BarItem.SETTINGS, "models" to BarItem.SETTINGS, "models?language=ta" to BarItem.SETTINGS,
+            "personal-voice" to null, "settings" to BarItem.SETTINGS, "advanced" to BarItem.SETTINGS, "models" to BarItem.SETTINGS, "models?language=ta" to BarItem.SETTINGS,
             "studio" to null, "meeting" to null, "providers" to null, "snippets" to null)
         for ((route, item) in lit) assertEquals(route, item, Routes.barItem(route))
         assertTrue(navSelected("insights", "history")); assertTrue(navSelected(Routes.NOTE, "history")); assertTrue(navSelected("models", "settings"))

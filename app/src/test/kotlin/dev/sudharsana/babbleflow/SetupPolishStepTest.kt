@@ -155,7 +155,7 @@ class SetupPolishStepTest {
 
     @Test fun `the writing text names the connection or points to settings`() {
         assertEquals(noWriting, SetupPolish.writingText(c, null) { "x" })
-        assertTrue("points at the Writing step", noWriting.endsWith("Settings, Writing."))
+        assertTrue("points at the Writing step under Advanced", noWriting.endsWith("Settings, Advanced, Writing."))
         assertFalse(noWriting.contains("Settings, Connections"))
         assertEquals("Writing uses Home server", SetupPolish.writingText(c, WritingChoice(1, "id1", "m")) { "Home server" })
         assertEquals("Writing uses a removed connection", SetupPolish.writingText(c, WritingChoice(1, "gone", "m")) { null })

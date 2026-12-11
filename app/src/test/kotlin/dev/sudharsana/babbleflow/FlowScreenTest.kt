@@ -308,45 +308,20 @@ class FlowScreenTest {
         assertEquals(listOf("beta"), Connections.unused(c).map { it.id })
     }
 
-    @Test fun theSwitchAtTheTopStoresPhoneAndMyServerOnly() {
+    @Test fun theScreenShowsThePhoneAndMyServerOnlyStateAsReadOnly() {
         show()
-        assertTrue(SpeechFlows.load(c).cloudAllowed)
-        compose.onNodeWithText("Phone and my server only").performClick()
-        assertFalse(SpeechFlows.load(c).cloudAllowed)
-        assertEquals(listOf("alpha", "beta"), targets())
-    }
+        compose.onNodeWithText("Phone and my server only is off, so cloud steps may run. Change it in Advanced.").assertExists()
+        assertTrue(compose.onAllNodes(hasText("Phone and my server only") and isToggleable()).fetchSemanticsNodes().isEmpty())
 
-    @Test fun theSwitchStoresWhileTheFirstCloudStepHasNoKeyAndBothWays() {
-        FakeAndroidKeyStore.install()
-        try {
-            c.saveConnection(ProviderProfile("keyed", "Keyed", "speech", "transcription", "https://keyed.example.com/v1", "model-keyed"), "k")
-            SpeechFlows.save(c, SpeechFlow(steps = listOf(st("keyed"), st("alpha"))))
-            SecureKeyStorage.saveProfileApiKey(c, "keyed", "") // the first step can no longer pass save's key check
-            assertThrows(IllegalArgumentException::class.java) { SpeechFlows.save(c, SpeechFlows.load(c)) }
-            show()
-            compose.onNodeWithText("Phone and my server only").performClick()
-            assertFalse(SpeechFlows.load(c).cloudAllowed)
-            compose.onNode(hasText("Phone and my server only") and isToggleable()).assertIsOn()
-            compose.onNodeWithText("Phone and my server only").performClick()
-            assertTrue(SpeechFlows.load(c).cloudAllowed)
-            assertEquals(listOf("keyed", "alpha"), targets())
-        } finally { FakeAndroidKeyStore.remove() }
-    }
-
-    @Test fun aSwitchThatCannotBeStoredShowsTheLineAndStaysWhereItWas() {
-        val unreadable = "{\"version\":3,\"steps\":[],\"cloud_allowed\":true}"
-        c.appPrefs().edit().putString(SpeechFlows.KEY, unreadable).commit()
-        show()
-        compose.onNodeWithText("Phone and my server only").performClick()
-        compose.onNodeWithText("Could not save the change on this phone. Try again.").assertExists()
-        compose.onNode(hasText("Phone and my server only") and isToggleable()).assertIsOff()
-        assertEquals(unreadable, c.appPrefs().getString(SpeechFlows.KEY, null))
-    }
-
-    @Test fun theSwitchStartsOnWhenTheFlowAlreadyHasIt() {
         assertTrue(SpeechFlows.setCloudAllowed(c, false))
+        compose.activityRule.scenario.recreate()
         show()
-        compose.onNode(hasText("Phone and my server only") and isToggleable()).assertIsOn()
+        compose.onNodeWithText("Phone and my server only is on, so cloud steps are skipped. Change it in Advanced.").assertExists()
+
+        PhoneOnly.set(c, true)
+        compose.activityRule.scenario.recreate()
+        show()
+        compose.onNodeWithText(c.getString(R.string.speakerscr_gate_phone_only)).assertExists()
     }
 
     @Test fun thePairedServerIsLabelledAsReachedOverTheInternet() {
