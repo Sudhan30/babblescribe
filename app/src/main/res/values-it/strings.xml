@@ -31,7 +31,7 @@
     <string name="no_command_after_trigger">Nessun comando rilevato dopo la frase di attivazione.</string>
     <string name="command_failed">Comando non riuscito: %1$s</string>
     <string name="command_choose_writing_connection">Scegli una connessione di scrittura e la sua chiave API in Connessioni</string>
-    <string name="empty_response">Il servizio ha restituito una risposta vuota.</string>
+    <string name="empty_response">Il servizio non ha restituito nulla. Riprova.</string>
     <string name="command_not_recognized">Comando non riconosciuto. Prova a riassumere, migliorare la scorrevolezza, cambiare il tono o creare un elenco.</string>
     <string name="overlay_undo_pill">Inserito · tocca per annullare</string>
     <string name="overlay_undo_unavailable">Inserito · annullamento non disponibile in questo campo</string>
@@ -422,7 +422,7 @@
     <string name="phone_add_supporting">%1$s · download di %2$s</string>
     <string name="phone_add_supporting_ready">%1$s · pronto</string>
     <string name="phone_unavailable_memory">Servono circa %1$s di memoria</string>
-    <string name="phone_unavailable_abi">Serve un telefono ARM a 64 bit</string>
+    <string name="phone_unavailable_abi">Questo telefono non può eseguire questo modello</string>
     <string name="phone_dialog_title">Rifinire su questo telefono</string>
     <string name="phone_dialog_body">%1$s rifinisce le tue parole su questo telefono. Non viene inviato nulla, quindi funziona anche con Solo su questo telefono e nelle registrazioni private.</string>
     <string name="phone_dialog_light">Usa sempre una rifinitura leggera: spariscono intercalari e correzioni parlate, le tue parole restano.</string>
@@ -657,7 +657,7 @@
     <string name="notes_audio_delete_title">Eliminare questa registrazione?</string>
     <string name="notes_audio_delete_body">Questo rimuove il suo audio da questo telefono. Non rimuove le copie che hai già esportato.</string>
     <string name="notes_audio_delete_keep">Mantieni registrazione</string>
-    <string name="recordings_action_failed">Impossibile completare questa azione</string>
+    <string name="recordings_action_failed">Impossibile completare questa azione. Riprova.</string>
     <string name="usage_load_failed">Impossibile leggere il registro d’uso su questo telefono, quindi i totali qui sotto potrebbero mancare.</string>
     <string name="notes_deleting">Eliminazione…</string>
     <string name="diagnostics_preparing">Preparazione del report…</string>
@@ -1008,7 +1008,7 @@
     <string name="note_switch_versions_failed">Impossibile cambiare versione</string>
     <string name="note_now_using_recognised">Ora in uso il testo riconosciuto</string>
     <string name="note_nothing_back">Niente a cui tornare</string>
-    <string name="note_switch_failed">Impossibile cambiare</string>
+    <string name="note_switch_failed">Impossibile passare al testo riconosciuto. Riprova.</string>
     <string name="note_tool_wait">Attendi la fine dell’altra modifica.</string>
     <string name="note_keep_changed">La nota è cambiata durante l’operazione. Riprova.</string>
     <string name="note_keep_failed">Impossibile conservare la bozza</string>
@@ -1325,7 +1325,6 @@
     <string name="na_kept">Conservato come nuova versione. Il testo precedente è ancora in Versioni.</string>
     <string name="na_note_changed">La nota è cambiata durante l\'esecuzione. Riprova.</string>
     <string name="na_keep_failed">Impossibile conservare il risultato</string>
-    <string name="na_action_failed">Impossibile completare questa azione</string>
     <string name="na_keep">Mantieni</string>
     <string name="na_discard">Scarta</string>
     <string name="na_close">Chiudi</string>
@@ -1339,7 +1338,7 @@
     <string name="tdy_nothing_changed">Non è cambiato nulla</string>
     <string name="tdy_already_tidy">Già in ordine · niente da cambiare</string>
     <string name="tdy_too_slow">Ci ha messo troppo · la nota non è cambiata</string>
-    <string name="tdy_plan_failed">Impossibile verificare dove viene inviato</string>
+    <string name="tdy_plan_failed">Impossibile verificare dove viene inviato. Riapri la nota.</string>
     <string name="tdy_needs_route">Scegli una connessione di scrittura</string>
     <string name="tdy_needs_server">Abbina un server GPU o scegli una connessione di scrittura</string>
     <string name="tdy_server_cannot_polish">Il tuo server non può ancora farlo. Scegli invece una connessione di scrittura.</string>
@@ -1821,7 +1820,7 @@
     <string name="l10n_srv_saved">Salvato.</string>
     <string name="l10n_srv_check_details">Controlla i dettagli della connessione</string>
     <string name="l10n_srv_imported">Importato. Controlla l’indirizzo, poi prova e salva.</string>
-    <string name="l10n_srv_invalid_code">Codice di configurazione non valido. Controlla i campi JSON.</string>
+    <string name="l10n_srv_invalid_code">Codice di configurazione non valido. Copia di nuovo tutto il codice.</string>
     <string name="l10n_srv_paired_title">Il tuo server è abbinato.</string>
     <string name="l10n_srv_pair_title">Abbina un server GPU.</string>
     <string name="l10n_srv_pair_sub">Abbina una volta, poi trascrivi sulla GPU che controlli tu.</string>
@@ -1847,7 +1846,7 @@
     <string name="l10n_srv_forget_button">Dimentica questo server</string>
     <string name="l10n_srv_manage">Gestisci tutte le connessioni</string>
     <string name="l10n_srv_manage_sub">Voce e testo, scelti separatamente</string>
-    <string name="l10n_srv_manage_learn">Il tuo codice di abbinamento privato è separato dall’accesso tramite browser. L’audio va a questo endpoint; la rifinitura facoltativa segue le impostazioni di Rifinitura.</string>
+    <string name="l10n_srv_manage_learn">Il tuo codice di abbinamento privato è separato dall’accesso tramite browser. L’audio va a questo server; la rifinitura facoltativa segue le impostazioni di Rifinitura.</string>
     <string name="l10n_srv_forget_title">Dimenticare questo server?</string>
     <string name="l10n_srv_forget_confirm">Dimentica server</string>
     <string name="l10n_srv_keep">Mantieni server</string>
@@ -1867,7 +1866,7 @@
     <string name="l10n_srv_vs_repair">Abbina di nuovo il tuo server privato</string>
     <string name="l10n_srv_vs_needs_update">Questo server richiede l’aggiornamento della libreria delle registrazioni e della voce</string>
     <string name="l10n_srv_vs_deleted">Questa registrazione è stata eliminata dal server</string>
-    <string name="l10n_srv_vs_http">Il server privato ha restituito HTTP %1$d</string>
+    <string name="l10n_srv_vs_http">Il mio server GPU ha avuto un problema. Riprova più tardi.</string>
     <string name="l10n_su_intro">Per registrare in BabbleScribe servono il microfono e un modello vocale. Per dettare in altre app, attiva la tastiera vocale o il microfono flottante.</string>
     <string name="l10n_su_headline_done">Tutto è pronto.</string>
     <string name="l10n_su_headline_count">%1$d passaggi su %2$d completati.</string>
@@ -2338,7 +2337,7 @@
     <string name="l10n_fin_b_model_loaded">modello già caricato</string>
     <string name="l10n_fin_b_model_starting">il modello si sta avviando</string>
     <string name="l10n_fin_b_polish_request">Richiesta di rifinitura, %1$s · mediana %2$s · %3$s</string>
-    <string name="l10n_fin_b_latency_stat">mediana %1$s · p95 %2$s · %3$s</string>
+    <string name="l10n_fin_b_latency_stat">mediana %1$s · la maggior parte entro %2$s · %3$s</string>
     <string name="l10n_fin_b_cost_both">%1$s più circa %2$s</string>
     <string name="l10n_fin_b_about">circa %1$s</string>
     <string name="l10n_fin_b_not_reported">non indicato</string>
@@ -2447,7 +2446,7 @@
     <string name="l10n_fin_c_bk_started_over">Ricominciato da capo. I tuoi vecchi backup sono stati eliminati; gli altri telefoni chiederanno la nuova password.</string>
     <string name="l10n_fin_c_bk_deleted">I tuoi backup sono stati eliminati da Google. Le note su questo telefono restano. Il backup è disattivato.</string>
     <string name="l10n_fin_c_bk_delete_failed">Non è stato possibile eliminare i tuoi backup (alcuni potrebbero essere spariti), quindi Google resta collegato. Il backup è in pausa finché non riprovi.</string>
-    <string name="l10n_fin_c_bk_something_wrong">Qualcosa è andato storto.</string>
+    <string name="l10n_fin_c_bk_something_wrong">La modifica non è stata completata. Riprova.</string>
     <string name="l10n_fin_c_bk_paused_suffix">Il backup è in pausa finché non riprovi.</string>
     <string name="l10n_fin_c_bk_settings_restored">Impostazioni ripristinate.</string>
     <string name="l10n_fin_c_bk_settings_not_restored">Non è stato possibile ripristinare le impostazioni.</string>
@@ -2573,7 +2572,6 @@
     <string name="lo_pit_history_off">Attiva Salva le note nella cronologia per conservare questa versione</string>
     <string name="lo_pit_note_changed">La nota è cambiata durante l’esecuzione. Riprova.</string>
     <string name="lo_pit_stopped">Interrotto. La tua nota è rimasta com’era.</string>
-    <string name="lo_pit_failed">Impossibile completare questa azione</string>
     <string name="home_step_download_model">Scarica il modello consigliato</string>
     <string name="home_head_ready">Pronto ad ascoltare.</string>
     <string name="home_head_mic">Consenti il microfono per iniziare.</string>
@@ -2589,7 +2587,7 @@
     <string name="studio_head_paused">In pausa.</string>
     <string name="studio_head_listening">In ascolto…</string>
     <string name="studio_head_ready">Pronto</string>
-    <string name="studio_head_error">Non ha funzionato.</string>
+    <string name="studio_head_error">Non si è concluso. Riprova qui sotto.</string>
     <string name="day_today">Oggi</string>
     <string name="day_yesterday">Ieri</string>
     <string name="day_today_at">oggi %1$s</string>
@@ -2613,7 +2611,7 @@
     <string name="trace_skip_language">la lingua non corrisponde</string>
     <string name="trace_skip_model_language">il modello non copre questa lingua</string>
     <string name="trace_skip_too_long">la parte è troppo lunga per questo passaggio</string>
-    <string name="trace_skip_other">non idoneo</string>
+    <string name="trace_skip_other">non utilizzabile qui</string>
     <string name="trace_fail_offline">non raggiungibile</string>
     <string name="trace_fail_key_rejected">chiave rifiutata</string>
     <string name="trace_fail_quota">quota gratuita esaurita</string>
@@ -2621,11 +2619,11 @@
     <string name="trace_fail_too_long">troppo lungo</string>
     <string name="trace_fail_bad_request">problema di configurazione</string>
     <string name="trace_fail_server_error">errore del server</string>
-    <string name="trace_fail_no_answer">nessuna risposta utilizzabile</string>
+    <string name="trace_fail_no_answer">ci ha messo troppo o non ha inviato nulla di utilizzabile</string>
     <string name="trace_fail_empty">nessun testo</string>
     <string name="trace_fail_cancelled">annullato</string>
     <string name="trace_fail_no_language_model">nessun modello vocale per questa lingua</string>
-    <string name="trace_fail_unknown">sconosciuto</string>
+    <string name="trace_fail_unknown">si è fermato per un motivo sconosciuto</string>
     <string name="polish_style_line">Stile di rifinitura: %1$s</string>
     <string name="untitled_dictation">Dettatura senza titolo</string>
     <string name="version_first_saved">Prima versione salvata</string>

@@ -31,7 +31,7 @@
     <string name="no_command_after_trigger">После фразы-триггера команда не обнаружена.</string>
     <string name="command_failed">Команда не выполнена: %1$s</string>
     <string name="command_choose_writing_connection">Выберите подключение для написания текста и его ключ API в разделе «Подключения»</string>
-    <string name="empty_response">Служба вернула пустой ответ.</string>
+    <string name="empty_response">Служба ничего не вернула. Попробуйте ещё раз.</string>
     <string name="command_not_recognized">Команда не распознана. Попробуйте: сократить, улучшить связность, изменить тон или составить список.</string>
     <string name="overlay_undo_pill">Вставлено · нажмите, чтобы отменить</string>
     <string name="overlay_undo_unavailable">Вставлено · в этом поле отменить нельзя</string>
@@ -422,7 +422,7 @@
     <string name="phone_add_supporting">%1$s · загрузка %2$s</string>
     <string name="phone_add_supporting_ready">%1$s · готово</string>
     <string name="phone_unavailable_memory">Нужно около %1$s памяти</string>
-    <string name="phone_unavailable_abi">Нужен 64-битный телефон ARM</string>
+    <string name="phone_unavailable_abi">Этот телефон не может запустить эту модель</string>
     <string name="phone_dialog_title">Обработка на этом телефоне</string>
     <string name="phone_dialog_body">%1$s обрабатывает ваш текст на этом телефоне. Ничего никуда не отправляется, поэтому это работает и в режиме «Только на этом телефоне», и в приватных записях.</string>
     <string name="phone_dialog_light">Всегда лёгкая обработка: убираются слова-паразиты и исправления по ходу речи, ваши формулировки остаются.</string>
@@ -657,7 +657,7 @@
     <string name="notes_audio_delete_title">Удалить эту запись?</string>
     <string name="notes_audio_delete_body">Аудио будет удалено с этого телефона. Уже экспортированные копии не удаляются.</string>
     <string name="notes_audio_delete_keep">Оставить запись</string>
-    <string name="recordings_action_failed">Не удалось выполнить это действие</string>
+    <string name="recordings_action_failed">Не удалось выполнить это действие. Попробуйте ещё раз.</string>
     <string name="usage_load_failed">Не удалось прочитать журнал использования на этом телефоне, поэтому итоги ниже могут быть неполными.</string>
     <string name="notes_deleting">Удаление…</string>
     <string name="diagnostics_preparing">Готовим отчёт…</string>
@@ -1008,7 +1008,7 @@
     <string name="note_switch_versions_failed">Не удалось переключить версию</string>
     <string name="note_now_using_recognised">Теперь используется распознанный текст</string>
     <string name="note_nothing_back">Не к чему возвращаться</string>
-    <string name="note_switch_failed">Не удалось переключить</string>
+    <string name="note_switch_failed">Не удалось переключить на распознанный текст. Попробуйте ещё раз.</string>
     <string name="note_tool_wait">Дождитесь завершения другого изменения.</string>
     <string name="note_keep_changed">Заметка изменилась во время работы. Попробуйте ещё раз.</string>
     <string name="note_keep_failed">Не удалось сохранить черновик</string>
@@ -1325,7 +1325,6 @@
     <string name="na_kept">Сохранено как новая версия. Прежний текст остаётся в разделе «Версии».</string>
     <string name="na_note_changed">Заметка изменилась во время выполнения. Попробуйте ещё раз.</string>
     <string name="na_keep_failed">Не удалось сохранить результат</string>
-    <string name="na_action_failed">Не удалось выполнить это действие</string>
     <string name="na_keep">Оставить</string>
     <string name="na_discard">Отбросить</string>
     <string name="na_close">Закрыть</string>
@@ -1339,7 +1338,7 @@
     <string name="tdy_nothing_changed">Ничего не изменилось</string>
     <string name="tdy_already_tidy">Уже в порядке · менять нечего</string>
     <string name="tdy_too_slow">Это заняло слишком много времени · заметка не изменена</string>
-    <string name="tdy_plan_failed">Не удалось проверить, куда это отправляется</string>
+    <string name="tdy_plan_failed">Не удалось проверить, куда это отправляется. Откройте заметку снова.</string>
     <string name="tdy_needs_route">Выберите подключение для написания текста</string>
     <string name="tdy_needs_server">Подключите сервер GPU или выберите подключение для написания</string>
     <string name="tdy_server_cannot_polish">Ваш сервер пока не умеет этого. Выберите вместо него подключение для написания текста.</string>
@@ -1821,7 +1820,7 @@
     <string name="l10n_srv_saved">Сохранено.</string>
     <string name="l10n_srv_check_details">Проверьте данные подключения</string>
     <string name="l10n_srv_imported">Импортировано. Проверьте адрес, затем протестируйте подключение и сохраните.</string>
-    <string name="l10n_srv_invalid_code">Недействительный код настройки. Проверьте поля JSON.</string>
+    <string name="l10n_srv_invalid_code">Недействительный код настройки. Скопируйте весь код ещё раз.</string>
     <string name="l10n_srv_paired_title">Ваш сервер сопряжён.</string>
     <string name="l10n_srv_pair_title">Подключите сервер с GPU.</string>
     <string name="l10n_srv_pair_sub">Подключите один раз и распознавайте речь на GPU, которым вы управляете.</string>
@@ -1847,7 +1846,7 @@
     <string name="l10n_srv_forget_button">Забыть этот сервер</string>
     <string name="l10n_srv_manage">Управление всеми подключениями</string>
     <string name="l10n_srv_manage_sub">Речь и текст выбираются независимо</string>
-    <string name="l10n_srv_manage_learn">Ваш личный код сопряжения не связан со входом через браузер. Аудио отправляется на эту конечную точку, а необязательное улучшение текста идёт по настройкам раздела «Улучшение текста».</string>
+    <string name="l10n_srv_manage_learn">Ваш личный код сопряжения не связан со входом через браузер. Аудио отправляется на этот сервер, а необязательное улучшение текста идёт по настройкам раздела «Улучшение текста».</string>
     <string name="l10n_srv_forget_title">Забыть этот сервер?</string>
     <string name="l10n_srv_forget_confirm">Забыть сервер</string>
     <string name="l10n_srv_keep">Оставить сервер</string>
@@ -1867,7 +1866,7 @@
     <string name="l10n_srv_vs_repair">Снова подключите свой личный сервер</string>
     <string name="l10n_srv_vs_needs_update">Этому серверу нужно обновление библиотеки записей и голоса</string>
     <string name="l10n_srv_vs_deleted">Эта запись была удалена с сервера</string>
-    <string name="l10n_srv_vs_http">Личный сервер вернул HTTP %1$d</string>
+    <string name="l10n_srv_vs_http">У моего сервера GPU возникла проблема. Повторите попытку позже.</string>
     <string name="l10n_su_intro">Для записи в BabbleScribe нужны микрофон и речевая модель. Чтобы диктовать в других приложениях, включите голосовую клавиатуру или плавающий микрофон.</string>
     <string name="l10n_su_headline_done">Всё настроено.</string>
     <string name="l10n_su_headline_count">Выполнено шагов: %1$d из %2$d.</string>
@@ -2338,7 +2337,7 @@
     <string name="l10n_fin_b_model_loaded">модель уже загружена</string>
     <string name="l10n_fin_b_model_starting">модель запускается</string>
     <string name="l10n_fin_b_polish_request">Запрос на улучшение текста, %1$s · медиана %2$s · %3$s</string>
-    <string name="l10n_fin_b_latency_stat">медиана %1$s · p95 %2$s · %3$s</string>
+    <string name="l10n_fin_b_latency_stat">медиана %1$s · большинство не дольше %2$s · %3$s</string>
     <string name="l10n_fin_b_cost_both">%1$s плюс около %2$s</string>
     <string name="l10n_fin_b_about">около %1$s</string>
     <string name="l10n_fin_b_not_reported">не сообщается</string>
@@ -2447,7 +2446,7 @@
     <string name="l10n_fin_c_bk_started_over">Начато заново. Прежние копии удалены; другие телефоны запросят новый пароль.</string>
     <string name="l10n_fin_c_bk_deleted">Ваши копии удалены из Google. Заметки на этом телефоне остаются. Резервное копирование выключено.</string>
     <string name="l10n_fin_c_bk_delete_failed">Не удалось удалить ваши копии (часть могла быть удалена), поэтому Google остаётся подключённым. Резервное копирование приостановлено, пока вы не повторите попытку.</string>
-    <string name="l10n_fin_c_bk_something_wrong">Что-то пошло не так.</string>
+    <string name="l10n_fin_c_bk_something_wrong">Изменение не завершено. Попробуйте ещё раз.</string>
     <string name="l10n_fin_c_bk_paused_suffix">Резервное копирование приостановлено, пока вы не повторите попытку.</string>
     <string name="l10n_fin_c_bk_settings_restored">Настройки восстановлены.</string>
     <string name="l10n_fin_c_bk_settings_not_restored">Не удалось восстановить настройки.</string>
@@ -2573,7 +2572,6 @@
     <string name="lo_pit_history_off">Включите «Сохранять заметки в истории», чтобы сохранить эту версию</string>
     <string name="lo_pit_note_changed">Заметка изменилась во время выполнения. Повторите попытку.</string>
     <string name="lo_pit_stopped">Остановлено. Ваша заметка осталась как была.</string>
-    <string name="lo_pit_failed">Не удалось завершить это действие</string>
     <string name="home_step_download_model">Скачать рекомендуемую модель</string>
     <string name="home_head_ready">Готово слушать.</string>
     <string name="home_head_mic">Чтобы начать, разрешите микрофон.</string>
@@ -2589,7 +2587,7 @@
     <string name="studio_head_paused">Пауза.</string>
     <string name="studio_head_listening">Слушаю…</string>
     <string name="studio_head_ready">Готово</string>
-    <string name="studio_head_error">Не получилось.</string>
+    <string name="studio_head_error">Не завершилось. Попробуйте ещё раз ниже.</string>
     <string name="day_today">Сегодня</string>
     <string name="day_yesterday">Вчера</string>
     <string name="day_today_at">сегодня %1$s</string>
@@ -2613,7 +2611,7 @@
     <string name="trace_skip_language">язык не совпадает</string>
     <string name="trace_skip_model_language">модель не поддерживает этот язык</string>
     <string name="trace_skip_too_long">часть слишком длинная для него</string>
-    <string name="trace_skip_other">не подходит</string>
+    <string name="trace_skip_other">здесь нельзя использовать</string>
     <string name="trace_fail_offline">недоступен</string>
     <string name="trace_fail_key_rejected">ключ отклонён</string>
     <string name="trace_fail_quota">бесплатный лимит исчерпан</string>
@@ -2621,11 +2619,11 @@
     <string name="trace_fail_too_long">слишком длинно</string>
     <string name="trace_fail_bad_request">проблема с настройкой</string>
     <string name="trace_fail_server_error">ошибка сервера</string>
-    <string name="trace_fail_no_answer">нет пригодного ответа</string>
+    <string name="trace_fail_no_answer">ответ не пришёл вовремя или его нельзя использовать</string>
     <string name="trace_fail_empty">нет текста</string>
     <string name="trace_fail_cancelled">отменено</string>
     <string name="trace_fail_no_language_model">нет речевой модели для этого языка</string>
-    <string name="trace_fail_unknown">неизвестно</string>
+    <string name="trace_fail_unknown">остановился по неизвестной причине</string>
     <string name="polish_style_line">Стиль улучшения текста: %1$s</string>
     <string name="untitled_dictation">Диктовка без названия</string>
     <string name="version_first_saved">Первое сохранение</string>

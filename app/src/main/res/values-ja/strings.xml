@@ -31,7 +31,7 @@
     <string name="no_command_after_trigger">トリガーフレーズの後にコマンドが検出されませんでした。</string>
     <string name="command_failed">コマンドに失敗しました: %1$s</string>
     <string name="command_choose_writing_connection">「接続」で文章作成の接続とその API キーを選んでください</string>
-    <string name="empty_response">サービスから空の応答が返されました。</string>
+    <string name="empty_response">サービスから何も返されませんでした。もう一度お試しください。</string>
     <string name="command_not_recognized">コマンドを認識できませんでした。「要約」「流れの改善」「トーン変更」「箇条書き」を試してください。</string>
     <string name="overlay_undo_pill">挿入しました · タップで元に戻す</string>
     <string name="overlay_undo_unavailable">挿入しました · このフィールドでは元に戻せません</string>
@@ -422,7 +422,7 @@
     <string name="phone_add_supporting">%1$s · ダウンロード %2$s</string>
     <string name="phone_add_supporting_ready">%1$s · 準備完了</string>
     <string name="phone_unavailable_memory">約 %1$s のメモリが必要です</string>
-    <string name="phone_unavailable_abi">64 ビット ARM のスマートフォンが必要です</string>
+    <string name="phone_unavailable_abi">このスマートフォンではこのモデルを実行できません</string>
     <string name="phone_dialog_title">このスマートフォンで整える</string>
     <string name="phone_dialog_body">%1$s がこのスマートフォン上で言葉を整えます。何も送信されないため、「このスマートフォンのみ」やプライベート録音でも使えます。</string>
     <string name="phone_dialog_light">常に軽い整えのみを行います。言いよどみや言い直しは取り除かれ、あなたの言葉づかいは残ります。</string>
@@ -657,7 +657,7 @@
     <string name="notes_audio_delete_title">この録音を削除しますか？</string>
     <string name="notes_audio_delete_body">この端末から音声を削除します。すでに書き出したコピーは削除されません。</string>
     <string name="notes_audio_delete_keep">録音を残す</string>
-    <string name="recordings_action_failed">この操作を完了できませんでした</string>
+    <string name="recordings_action_failed">この操作を完了できませんでした。もう一度お試しください。</string>
     <string name="usage_load_failed">このスマートフォンの使用記録を読み取れなかったため、下の合計が不足している可能性があります。</string>
     <string name="notes_deleting">削除中…</string>
     <string name="diagnostics_preparing">レポートを準備しています…</string>
@@ -1008,7 +1008,7 @@
     <string name="note_switch_versions_failed">バージョンを切り替えられませんでした</string>
     <string name="note_now_using_recognised">認識したままのテキストを使用中</string>
     <string name="note_nothing_back">戻せる内容がありません</string>
-    <string name="note_switch_failed">切り替えられませんでした</string>
+    <string name="note_switch_failed">認識したままのテキストに切り替えられませんでした。もう一度お試しください。</string>
     <string name="note_tool_wait">別の変更が終わるまでお待ちください。</string>
     <string name="note_keep_changed">実行中にノートが変更されました。もう一度お試しください。</string>
     <string name="note_keep_failed">下書きを保持できませんでした</string>
@@ -1325,7 +1325,6 @@
     <string name="na_kept">新しいバージョンとして保存しました。以前のテキストは「バージョン」に残っています。</string>
     <string name="na_note_changed">実行中にノートが変更されました。もう一度お試しください。</string>
     <string name="na_keep_failed">結果を保存できませんでした</string>
-    <string name="na_action_failed">この操作を完了できませんでした</string>
     <string name="na_keep">保持</string>
     <string name="na_discard">破棄</string>
     <string name="na_close">閉じる</string>
@@ -1339,7 +1338,7 @@
     <string name="tdy_nothing_changed">変更はありませんでした</string>
     <string name="tdy_already_tidy">すでに整っています · 変更はありません</string>
     <string name="tdy_too_slow">時間がかかりすぎました · ノートは変更されていません</string>
-    <string name="tdy_plan_failed">送信先を確認できませんでした</string>
+    <string name="tdy_plan_failed">送信先を確認できませんでした。ノートを開き直してください。</string>
     <string name="tdy_needs_route">文章作成の接続を選んでください</string>
     <string name="tdy_needs_server">GPUサーバーをペアリングするか、文章作成の接続を選んでください</string>
     <string name="tdy_server_cannot_polish">お使いのサーバーはまだこれに対応していません。代わりに文章作成の接続を選んでください。</string>
@@ -1821,7 +1820,7 @@
     <string name="l10n_srv_saved">保存しました。</string>
     <string name="l10n_srv_check_details">接続の詳細を確認してください</string>
     <string name="l10n_srv_imported">インポートしました。アドレスを確認してから、テストして保存してください。</string>
-    <string name="l10n_srv_invalid_code">セットアップコードが無効です。JSON のフィールドを確認してください。</string>
+    <string name="l10n_srv_invalid_code">セットアップコードが無効です。コード全体をもう一度コピーしてください。</string>
     <string name="l10n_srv_paired_title">サーバーはペアリング済みです。</string>
     <string name="l10n_srv_pair_title">GPU サーバーをペアリングしましょう。</string>
     <string name="l10n_srv_pair_sub">一度ペアリングすれば、自分で管理する GPU で文字起こしできます。</string>
@@ -1847,7 +1846,7 @@
     <string name="l10n_srv_forget_button">このサーバーを削除</string>
     <string name="l10n_srv_manage">すべての接続を管理</string>
     <string name="l10n_srv_manage_sub">音声とテキストを個別に選択</string>
-    <string name="l10n_srv_manage_learn">プライベートなペアリングコードは、ブラウザでのサインインとは別のものです。音声はこのエンドポイントに送られ、任意の整形は整形の設定に従います。</string>
+    <string name="l10n_srv_manage_learn">プライベートなペアリングコードは、ブラウザでのサインインとは別のものです。音声はこのサーバーに送られ、任意の整形は整形の設定に従います。</string>
     <string name="l10n_srv_forget_title">このサーバーを削除しますか？</string>
     <string name="l10n_srv_forget_confirm">サーバーを削除</string>
     <string name="l10n_srv_keep">サーバーを残す</string>
@@ -1867,7 +1866,7 @@
     <string name="l10n_srv_vs_repair">プライベートサーバーをもう一度ペアリングしてください</string>
     <string name="l10n_srv_vs_needs_update">このサーバーには、録音ライブラリと音声機能のアップデートが必要です</string>
     <string name="l10n_srv_vs_deleted">この録音はサーバーから削除されました</string>
-    <string name="l10n_srv_vs_http">プライベートサーバーが HTTP %1$d を返しました</string>
+    <string name="l10n_srv_vs_http">自分のGPUサーバーで問題が発生しました。しばらくしてからもう一度お試しください。</string>
     <string name="l10n_su_intro">BabbleScribe で録音するには、マイクと音声モデルが必要です。他のアプリで音声入力するには、音声キーボードかフローティングマイクをオンにしてください。</string>
     <string name="l10n_su_headline_done">すべて設定済みです。</string>
     <string name="l10n_su_headline_count">%2$d 件中 %1$d 件のステップが完了しました。</string>
@@ -2338,7 +2337,7 @@
     <string name="l10n_fin_b_model_loaded">モデル読み込み済み</string>
     <string name="l10n_fin_b_model_starting">モデル起動中</string>
     <string name="l10n_fin_b_polish_request">整形リクエスト、%1$s · 中央値 %2$s · %3$s</string>
-    <string name="l10n_fin_b_latency_stat">中央値 %1$s · p95 %2$s · %3$s</string>
+    <string name="l10n_fin_b_latency_stat">中央値 %1$s · 大半は %2$s 以内 · %3$s</string>
     <string name="l10n_fin_b_cost_both">%1$s と約 %2$s</string>
     <string name="l10n_fin_b_about">約 %1$s</string>
     <string name="l10n_fin_b_not_reported">報告なし</string>
@@ -2447,7 +2446,7 @@
     <string name="l10n_fin_c_bk_started_over">最初からやり直しました。古いバックアップは削除され、他のスマートフォンでは新しいパスワードを求められます。</string>
     <string name="l10n_fin_c_bk_deleted">Google からバックアップを削除しました。このスマートフォンのノートはそのまま残ります。バックアップはオフです。</string>
     <string name="l10n_fin_c_bk_delete_failed">バックアップを削除できませんでした(一部は削除された可能性があります)。そのため Google は接続されたままです。もう一度試すまで、バックアップは一時停止されます。</string>
-    <string name="l10n_fin_c_bk_something_wrong">問題が発生しました。</string>
+    <string name="l10n_fin_c_bk_something_wrong">変更を完了できませんでした。もう一度お試しください。</string>
     <string name="l10n_fin_c_bk_paused_suffix">もう一度試すまで、バックアップは一時停止されます。</string>
     <string name="l10n_fin_c_bk_settings_restored">設定を復元しました。</string>
     <string name="l10n_fin_c_bk_settings_not_restored">設定を復元できませんでした。</string>
@@ -2573,7 +2572,6 @@
     <string name="lo_pit_history_off">このバージョンを残すには「ノートを履歴に保存」をオンにしてください</string>
     <string name="lo_pit_note_changed">実行中にノートが変更されました。もう一度お試しください。</string>
     <string name="lo_pit_stopped">停止しました。ノートは元のままです。</string>
-    <string name="lo_pit_failed">この操作を完了できませんでした</string>
     <string name="home_step_download_model">おすすめのモデルをダウンロード</string>
     <string name="home_head_ready">聞き取りの準備ができました。</string>
     <string name="home_head_mic">始めるにはマイクを許可してください。</string>
@@ -2589,7 +2587,7 @@
     <string name="studio_head_paused">一時停止中。</string>
     <string name="studio_head_listening">聞き取り中…</string>
     <string name="studio_head_ready">準備完了</string>
-    <string name="studio_head_error">うまくいきませんでした。</string>
+    <string name="studio_head_error">完了しませんでした。下からもう一度お試しください。</string>
     <string name="day_today">今日</string>
     <string name="day_yesterday">昨日</string>
     <string name="day_today_at">今日 %1$s</string>
@@ -2613,7 +2611,7 @@
     <string name="trace_skip_language">言語が一致しません</string>
     <string name="trace_skip_model_language">このモデルはこの言語に対応していません</string>
     <string name="trace_skip_too_long">パートが長すぎます</string>
-    <string name="trace_skip_other">対象外です</string>
+    <string name="trace_skip_other">ここでは使えません</string>
     <string name="trace_fail_offline">接続できません</string>
     <string name="trace_fail_key_rejected">キーが拒否されました</string>
     <string name="trace_fail_quota">無料枠を使い切りました</string>
@@ -2621,11 +2619,11 @@
     <string name="trace_fail_too_long">長すぎます</string>
     <string name="trace_fail_bad_request">設定の問題</string>
     <string name="trace_fail_server_error">サーバーエラー</string>
-    <string name="trace_fail_no_answer">使える応答がありません</string>
+    <string name="trace_fail_no_answer">時間がかかりすぎたか、使える応答がありませんでした</string>
     <string name="trace_fail_empty">テキストなし</string>
     <string name="trace_fail_cancelled">キャンセルしました</string>
     <string name="trace_fail_no_language_model">この言語の音声モデルがありません</string>
-    <string name="trace_fail_unknown">不明</string>
+    <string name="trace_fail_unknown">原因不明で停止しました</string>
     <string name="polish_style_line">整形スタイル：%1$s</string>
     <string name="untitled_dictation">無題の音声入力</string>
     <string name="version_first_saved">最初の保存</string>

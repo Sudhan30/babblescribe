@@ -177,7 +177,7 @@ class VoiceServerClientTest {
     @Test fun `an oversize error body is not buffered`()=runBlocking {
         MockWebServer().use {server->
             server.start();server.enqueue(MockResponse().setResponseCode(500).setBody("z".repeat(200_000)))
-            try {hostileClient(server).capabilities();fail()} catch(e:VoiceServerError) {assertTrue(e.message!!.contains("500") || e.message!!.contains("HTTP"))}
+            try {hostileClient(server).capabilities();fail()} catch(e:VoiceServerError) {assertEquals("My GPU server had a problem. Try again later.",e.message);assertEquals(500,e.status)}
         }
     }
     @Test fun `a server that lists more entries than the cap is refused by entries seen`()=runBlocking {

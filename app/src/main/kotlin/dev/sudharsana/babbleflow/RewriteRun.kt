@@ -24,7 +24,7 @@ object RewriteRun {
     const val SERVER_CANNOT_POLISH="Your server cannot do this yet. Choose a writing connection to use instead."
     const val NEEDS_ROUTE="Choose a writing connection"
     const val NEEDS_SERVER="Pair a GPU server or choose a writing connection"
-    const val PLAN_FAILED="Could not check where this goes"
+    const val PLAN_FAILED="Could not check where this goes. Open the note again."
     /** A seam for tests: the call a polished_in run makes (note, language code, use the server, private). */
     internal var polishedCall:suspend (Context,String,String,Boolean,Boolean)->String={c,text,code,useServer,private->
         TranscriptRewrite.rewrite(c,text,"clean",useServer,PolishedIn.FORMAT,"",private,targetLanguage=code)

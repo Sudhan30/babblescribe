@@ -173,7 +173,7 @@ import kotlinx.coroutines.launch
             } catch (e: CancellationException) {
                 status = c.getString(R.string.lo_pit_stopped); stopped = true; throw e
             } catch (e: VersionKeepException) { status = userText(c, VersionKeepException.MESSAGE) }
-            catch (e: Exception) { status = c.getString(R.string.lo_pit_failed) }
+            catch (e: Exception) { status = c.getString(R.string.recordings_action_failed) }
             finally { running = null; job = null; onBusy(false); guard.set(false) }
         }
     }
