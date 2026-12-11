@@ -113,7 +113,6 @@
     <string name="settings_writing_note">Выполняется только по вашему запросу: например, черновик письма или переписывание в неформальном или официальном стиле.</string>
     <string name="settings_more_setup_title">Подключения и настройка</string>
     <string name="settings_board_privacy_title">Конфиденциальность</string>
-    <string name="settings_speech_change_title">Изменить способ распознавания речи</string>
     <string name="settings_speech_models_title">Модели на этом телефоне</string>
     <string name="settings_speech_languages_title">Языки</string>
     <string name="settings_speech_flow_title">Поток речи</string>
@@ -233,8 +232,12 @@
     <string name="first_run_server_line">Подключите GPU-сервер по коду настройки. Ваше аудио уходит на этот сервер.</string>
     <string name="first_run_phone_only_title">Использовать только этот телефон?</string>
     <string name="first_run_phone_only_confirm">Только этот телефон</string>
-    <string name="first_run_phone_only_body">Из вашего потока речи уйдёт: %1$s. Аудио останется на этом телефоне. Вернуть можно в разделе Поток речи.</string>
-    <string name="first_run_removed_connection">Удалённое подключение</string>
+    <string name="speech_cloud_off_line">Отключено, пока включено «Только телефон и мой сервер». Измените в разделе Дополнительно.</string>
+    <string name="speech_backup_line">Если %1$s не ответит, распознавание примет этот телефон.</string>
+    <string name="speech_backup_add">Добавить этот телефон как резервный</string>
+    <string name="speech_held_line">Ожидает подтверждения: %1$s</string>
+    <string name="speech_nothing_runs">Сейчас ни один путь не готов к диктовке. Выберите один из этих вариантов.</string>
+    <string name="speech_use_switches_off">BabbleScribe перестанет использовать %1$s для речи. Включить обратно можно в разделе Дополнительно, Поток речи.</string>
     <string name="settings_polishing_flow_needs_ok">Нужно ваше подтверждение</string>
     <string name="settings_polishing_flow_choose">Выберите подключение для улучшения текста</string>
     <string name="settings_polishing_flow_with_model">%1$s · %2$s</string>
@@ -507,7 +510,6 @@
     <string name="routes_title_insights">Аналитика</string>
     <string name="routes_title_licences">Лицензии</string>
     <string name="routes_title_model_licences">Лицензии моделей</string>
-    <string name="routes_title_welcome">Распознавание речи</string>
     <string name="routes_title_usage">Использование</string>
     <string name="routes_title_polish_style">Стиль доработки</string>
     <string name="routes_title_snippets">Фрагменты</string>
@@ -533,7 +535,6 @@
     <string name="routes_back_insights">аналитика</string>
     <string name="routes_back_licences">лицензии</string>
     <string name="routes_back_model_licences">лицензии моделей</string>
-    <string name="routes_back_welcome">распознавание речи</string>
     <string name="routes_back_usage">использование</string>
     <string name="routes_back_polish_style">стиль доработки</string>
     <string name="routes_back_snippets">фрагменты</string>

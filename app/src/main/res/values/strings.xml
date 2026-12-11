@@ -111,7 +111,6 @@
     <string name="settings_writing_note">Runs only when you ask for a draft, such as an email or a casual or formal rewrite.</string>
     <string name="settings_more_setup_title">Connections and setup</string>
     <string name="settings_board_privacy_title">Privacy</string>
-    <string name="settings_speech_change_title">Change how speech is recognised</string>
     <string name="settings_speech_models_title">Models on this phone</string>
     <string name="settings_speech_languages_title">Languages</string>
     <string name="settings_speech_flow_title">Speech flow</string>
@@ -231,8 +230,12 @@
     <string name="first_run_server_line">Pair a GPU server with a setup code. Your audio goes to that server.</string>
     <string name="first_run_phone_only_title">Use only this phone?</string>
     <string name="first_run_phone_only_confirm">Use only this phone</string>
-    <string name="first_run_phone_only_body">Your speech flow will drop %1$s. Audio will stay on this phone. You can add them back in Speech flow.</string>
-    <string name="first_run_removed_connection">A removed connection</string>
+    <string name="speech_cloud_off_line">Off while Phone and my server only is on. Change it in Advanced.</string>
+    <string name="speech_backup_line">If %1$s cannot answer, this phone takes over.</string>
+    <string name="speech_backup_add">Add this phone as a backup</string>
+    <string name="speech_held_line">Waiting for your OK: %1$s</string>
+    <string name="speech_nothing_runs">Nothing can take a dictation right now. Choose one of these.</string>
+    <string name="speech_use_switches_off">BabbleScribe will stop using %1$s for speech. You can turn it back on in Advanced, Speech flow.</string>
     <string name="settings_polishing_flow_needs_ok">Needs your OK</string>
     <string name="settings_polishing_flow_choose">Choose a polishing connection</string>
     <string name="settings_polishing_flow_with_model">%1$s · %2$s</string>
@@ -512,7 +515,6 @@
     <string name="routes_title_insights">Insights</string>
     <string name="routes_title_licences">Licences</string>
     <string name="routes_title_model_licences">Model licences</string>
-    <string name="routes_title_welcome">Speech recognition</string>
     <string name="routes_title_usage">Usage</string>
     <string name="routes_title_polish_style">Polishing style</string>
     <string name="routes_title_snippets">Snippets</string>
@@ -538,7 +540,6 @@
     <string name="routes_back_insights">insights</string>
     <string name="routes_back_licences">licences</string>
     <string name="routes_back_model_licences">model licences</string>
-    <string name="routes_back_welcome">speech recognition</string>
     <string name="routes_back_usage">usage</string>
     <string name="routes_back_polish_style">polishing style</string>
     <string name="routes_back_snippets">snippets</string>

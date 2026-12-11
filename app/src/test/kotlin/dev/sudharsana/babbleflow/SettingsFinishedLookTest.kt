@@ -64,8 +64,12 @@ class SettingsFinishedLookTest {
         compose.onAllNodesWithTag("section-badge", useUnmergedTree = true).assertCountEquals(1)
     }
 
-    @Test fun `Speech, Polishing and Writing pages repeat no page title and carry no badge`() {
-        for (step in listOf(Routes.SPEECH, Routes.POLISHING, Routes.WRITING)) {
+    @Test fun `Speech has one heading and Polishing and Writing repeat no page title and carry no badge`() {
+        show(Routes.SPEECH)
+        compose.onAllNodes(isHeading).assertCountEquals(1)
+        compose.onAllNodesWithTag("section-badge", useUnmergedTree = true).assertCountEquals(0)
+        compose.activityRule.scenario.recreate()
+        for (step in listOf(Routes.POLISHING, Routes.WRITING)) {
             show(step)
             compose.onAllNodes(isHeading).assertCountEquals(0)
             compose.onAllNodesWithTag("section-badge", useUnmergedTree = true).assertCountEquals(0)

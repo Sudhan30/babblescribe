@@ -173,7 +173,7 @@ class CommonTaskTapsTest {
 
     @Test fun `1 changing the speech model takes the recorded number of taps`() {
         settingsWithSpeechFlow()
-        compose.onNodeWithTag("settings-step-speech").tap()
+        compose.onNodeWithTag("settings-step-advanced").tap()
         compose.onNodeWithText("Speech flow").tap()
         compose.onAllNodesWithSemantics("Change the model of Alpha")[0].tap()
         compose.onNodeWithText("Model ID").performTextClearance()
@@ -208,7 +208,7 @@ class CommonTaskTapsTest {
 
     @Test fun `8 adding a speech step to the flow takes the recorded number of taps`() {
         settingsWithSpeechFlow()
-        compose.onNodeWithTag("settings-step-speech").tap()
+        compose.onNodeWithTag("settings-step-advanced").tap()
         compose.onNodeWithText("Speech flow").tap()
         compose.onNodeWithText("Not in your flow · Add").tap()
         compose.onNodeWithText("Model ID").performTextClearance()

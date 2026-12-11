@@ -230,7 +230,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 studioHeadline(localizedContext(), state, microphone), style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            StatusLine(listOf(StatusSegment(model.substringBefore(" ("), { navigate(if (local) "models" else "providers") })))
+            StatusLine(listOf(StatusSegment(model.substringBefore(" ("), { navigate(if (local) Routes.MODELS else Routes.SPEECH) })))
         }
 
         if (!microphone) {

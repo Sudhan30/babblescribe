@@ -65,7 +65,7 @@ class FirstRunJourneyTest {
 
     /** No Settings screen, no declared tab and no bottom bar: the wizard owns the screen. */
     private fun assertNoSettings() {
-        listOf("Change how speech is recognised", "Settings", "Notes", "Insights").forEach {
+        listOf("Advanced", "Settings", "Notes", "Insights").forEach {
             compose.onAllNodesWithText(it, useUnmergedTree = true).assertCountEquals(0)
         }
     }

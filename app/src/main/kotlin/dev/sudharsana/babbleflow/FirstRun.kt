@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -20,9 +21,10 @@ import dev.sudharsana.babbleflow.ui.components.DialogText
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -96,7 +98,6 @@ internal object FirstRun {
         if (choice == FirstRunChoice.PHONE) {
             val current = MODEL_CATALOG.any { it.archive == prefs.getString("model_name", "") }
             edit.putString(KEY, choice.key).remove(PENDING_KEY).putBoolean("use_local", true)
-            SpeechFlows.selectPhone(prefs)
             if (!current) edit.putString("model_name", suggestedModel(locale, prefs).archive)
         } else {
             edit.putString(PENDING_KEY, choice.key)
@@ -117,32 +118,32 @@ internal object FirstRun {
     }
 }
 
-/** Names of the providers that choosing "On my phone" would take out of the flow. Empty when the phone choice loses nothing. */
-internal fun FirstRun.providersLostByPhone(c: Context, prefs: SharedPreferences): List<String> {
-    val others = SpeechFlows.read(prefs).steps.filterNot { it.isPhone }
-    if (others.isEmpty()) return emptyList() // reads nothing else, so the untouched chooser writes nothing
-    val connections = Connections.all(c)
-    return others.map { s -> connections.firstOrNull { it.id == s.target }?.name ?: c.getString(R.string.first_run_removed_connection) }.distinct()
-}
-
-/** The chooser. Shown full screen on first launch and reopened from Settings. */
+/** The chooser. Shown full screen on first launch. */
 @Composable internal fun SpeechChoiceContent(onChoose: (FirstRunChoice) -> Unit, sizeMb: Int? = null) {
     val c = LocalContext.current
     // Read again on every composition: the two language row above can set a pair, which changes the model on offer.
     val sizeMb = sizeMb ?: FirstRun.suggestedModel(prefs = c.appPrefs()).sizeMb
     var lost by remember { mutableStateOf<List<String>?>(null) }
-    // "On my phone" collapses the whole flow, so a flow with other providers asks first and names what goes.
+    var saveError by remember { mutableStateOf("") }
     val choose = { choice: FirstRunChoice ->
-        val names = if (choice == FirstRunChoice.PHONE) FirstRun.providersLostByPhone(c, c.appPrefs()) else emptyList()
+        saveError = ""
+        val names = if (choice == FirstRunChoice.PHONE && c.appPrefs().contains(SpeechFlows.KEY)) {
+            SpeechFlows.switchedOffBy(c, PHONE_TARGET)
+        } else emptyList()
         if (names.isEmpty()) onChoose(choice) else lost = names
     }
     lost?.let { names ->
         EditorialDialog(
             stringResource(R.string.first_run_phone_only_title), onDismiss = { lost = null },
             confirmText = stringResource(R.string.first_run_phone_only_confirm),
-            onConfirm = { lost = null; SpeechFlows.selectPhone(c.appPrefs()); onChoose(FirstRunChoice.PHONE) },
+            onConfirm = {
+                lost = null
+                runCatching { SpeechFlows.useFirst(c, PHONE_TARGET) }
+                    .onSuccess { onChoose(FirstRunChoice.PHONE) }
+                    .onFailure { saveError = c.getString(R.string.l10n_fin_c_bk_save_change) }
+            },
         ) {
-            DialogText(stringResource(R.string.first_run_phone_only_body, names.joinToString(", ")))
+            DialogText(stringResource(R.string.speech_use_switches_off, names.joinToString(", ")))
         }
     }
     SettingsColumn {
@@ -157,49 +158,96 @@ internal fun FirstRun.providersLostByPhone(c: Context, prefs: SharedPreferences)
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (saveError.isNotBlank()) {
+            dev.sudharsana.babbleflow.ui.components.InlineStatus(saveError, kind = dev.sudharsana.babbleflow.ui.components.StatusKind.Problem)
+        }
         // Three separate cards, one per route. Each line says only what PRIVACY.md says about that route: on phone recognition sends no audio;
         // a cloud key sends audio to that company under its terms; a paired server gets the audio under its operator's policy.
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-            // A device the on phone engine cannot run on says so and does not offer the download; cloud and server stay open.
-            val phoneSupported = NativeEngine.abiSupported()
-            ChoiceCard(
-                FirstRunChoice.PHONE, SectionTone.CAPTURE, Icons.Rounded.PhoneAndroid,
-                stringResource(R.string.settings_speech_choice_phone),
-                if (phoneSupported) stringResource(R.string.first_run_phone_line, sizeMb) else stringResource(R.string.phone_speech_unsupported),
-                enabled = phoneSupported,
-            ) { choose(FirstRunChoice.PHONE) }
-            ChoiceCard(
-                FirstRunChoice.CLOUD, SectionTone.WRITING, Icons.Rounded.Key,
-                stringResource(R.string.settings_speech_choice_cloud), stringResource(R.string.first_run_cloud_line),
-            ) { onChoose(FirstRunChoice.CLOUD) }
-            ChoiceCard(
-                FirstRunChoice.SERVER, SectionTone.INSIGHTS, Icons.Rounded.Dns,
-                stringResource(R.string.settings_speech_choice_server), stringResource(R.string.first_run_server_line),
-            ) { onChoose(FirstRunChoice.SERVER) }
-        }
+        SpeechChoiceCards(
+            selectedCard = null,
+            phoneSupported = NativeEngine.abiSupported(),
+            sizeMb = sizeMb,
+            onPhone = { choose(FirstRunChoice.PHONE) },
+            onCloud = { onChoose(FirstRunChoice.CLOUD) },
+            onServer = { onChoose(FirstRunChoice.SERVER) },
+        )
         // Optional and skippable on every route: it sits under the three choices and writes nothing until Download is tapped. Hidden while the feature is off.
         TwoLanguagesRow()
     }
 }
 
-/** One route as its own card: a tonal medallion, the name, one capability line and a chevron. The whole card is one button. */
+/** The three speech route cards, shared by first run and Settings, Speech. */
+@Composable internal fun SpeechChoiceCards(
+    selectedCard: SpeechCard?,
+    phoneSupported: Boolean,
+    sizeMb: Int,
+    cloudEnabled: Boolean = true,
+    cloudLine: String = stringResource(R.string.first_run_cloud_line),
+    serverEnabled: Boolean = true,
+    serverLine: String = stringResource(R.string.first_run_server_line),
+    onPhone: () -> Unit,
+    onCloud: () -> Unit,
+    onServer: () -> Unit,
+    phoneContent: (@Composable () -> Unit)? = null,
+    cloudContent: (@Composable () -> Unit)? = null,
+    serverContent: (@Composable () -> Unit)? = null,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+        ChoiceCard(
+            FirstRunChoice.PHONE, SectionTone.CAPTURE, Icons.Rounded.PhoneAndroid,
+            stringResource(R.string.settings_speech_choice_phone),
+            if (phoneSupported) stringResource(R.string.first_run_phone_line, sizeMb) else stringResource(R.string.phone_speech_unsupported),
+            enabled = phoneSupported, selected = selectedCard == SpeechCard.PHONE, statusContent = phoneContent, onClick = onPhone,
+        )
+        ChoiceCard(
+            FirstRunChoice.CLOUD, SectionTone.WRITING, Icons.Rounded.Key,
+            stringResource(R.string.settings_speech_choice_cloud), cloudLine,
+            enabled = cloudEnabled, selected = selectedCard == SpeechCard.CLOUD, statusContent = cloudContent, onClick = onCloud,
+        )
+        ChoiceCard(
+            FirstRunChoice.SERVER, SectionTone.INSIGHTS, Icons.Rounded.Dns,
+            stringResource(R.string.settings_speech_choice_server), serverLine,
+            enabled = serverEnabled, selected = selectedCard == SpeechCard.SERVER, statusContent = serverContent, onClick = onServer,
+        )
+    }
+}
+
+/** One route as its own card: a tonal medallion, the name, one capability line and a chevron (or check when selected). */
 @Composable internal fun ChoiceCard(
-    choice: FirstRunChoice, tone: SectionTone, icon: ImageVector, title: String, line: String, enabled: Boolean = true, onClick: () -> Unit,
+    choice: FirstRunChoice,
+    tone: SectionTone,
+    icon: ImageVector,
+    title: String,
+    line: String,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    statusContent: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
 ) {
     // A disabled route must not look like a button: its badge and title go quiet, the reason line stays at full strength, and TalkBack hears the reason as the state.
     val quiet = if (enabled) 1f else 0.45f
     Card(Modifier.testTag("first-run-card-${choice.key}")) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(vertical = Spacing.s16)
-                .semantics { if (!enabled) stateDescription = line },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
-        ) {
-            ToneBadge(tone, icon, Modifier.alpha(quiet), size = 40.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
-                Text(title, Modifier.alpha(quiet), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(enabled = enabled && !selected, role = Role.Button, onClick = onClick)
+                    .padding(vertical = Spacing.s16)
+                    .semantics {
+                        if (selected) this.selected = true
+                        if (!enabled) stateDescription = line
+                    },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+            ) {
+                ToneBadge(tone, icon, Modifier.alpha(quiet), size = 40.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                    Text(title, Modifier.alpha(quiet), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                when {
+                    selected -> Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                    enabled -> Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            if (enabled) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            statusContent?.invoke()
         }
     }
 }

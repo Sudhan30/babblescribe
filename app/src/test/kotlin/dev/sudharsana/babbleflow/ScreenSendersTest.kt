@@ -41,7 +41,7 @@ class ScreenSendersTest {
         // Each file that must send is checked on its own, so adding a screen or a sender elsewhere never trips a global count.
         val expected = mapOf(
             "RecordingService.kt" to setOf("studio"),
-            "HomeScreen.kt" to setOf("models", "providers", "setup", "studio"),
+            "HomeScreen.kt" to setOf("models", "setup", "studio"),
             "VoiceKeyboardPolicy.kt" to setOf("studio"),
             "MainActivity.kt" to setOf("typing"),
         )

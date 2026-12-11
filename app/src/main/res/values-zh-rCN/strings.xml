@@ -113,7 +113,6 @@
     <string name="settings_writing_note">仅在你要求草稿时运行，例如电子邮件，或口语化、正式风格的改写。</string>
     <string name="settings_more_setup_title">连接与设置</string>
     <string name="settings_board_privacy_title">隐私</string>
-    <string name="settings_speech_change_title">更改语音识别方式</string>
     <string name="settings_speech_models_title">此手机上的模型</string>
     <string name="settings_speech_languages_title">语言</string>
     <string name="settings_speech_flow_title">语音流程</string>
@@ -233,8 +232,12 @@
     <string name="first_run_server_line">用设置码配对一台 GPU 服务器。你的音频会发送到该服务器。</string>
     <string name="first_run_phone_only_title">只使用这部手机？</string>
     <string name="first_run_phone_only_confirm">只使用这部手机</string>
-    <string name="first_run_phone_only_body">你的语音流程将不再使用 %1$s。音频将留在这部手机上。你可以在语音流程中重新添加。</string>
-    <string name="first_run_removed_connection">已删除的连接</string>
+    <string name="speech_cloud_off_line">“仅限手机和我的服务器”开启时已关闭。可在“高级”中更改。</string>
+    <string name="speech_backup_line">如果 %1$s 无法响应,将由这部手机接管。</string>
+    <string name="speech_backup_add">将此手机添加为备用</string>
+    <string name="speech_held_line">等待您的确认:%1$s</string>
+    <string name="speech_nothing_runs">目前没有可用的听写方式。请选择以下其中一项。</string>
+    <string name="speech_use_switches_off">BabbleScribe 将停止使用 %1$s 进行语音识别。您可以在“高级”、“语音流程”中重新开启。</string>
     <string name="settings_polishing_flow_needs_ok">需要你的确认</string>
     <string name="settings_polishing_flow_choose">请选择润色连接</string>
     <string name="settings_polishing_flow_with_model">%1$s · %2$s</string>
@@ -507,7 +510,6 @@
     <string name="routes_title_insights">洞察</string>
     <string name="routes_title_licences">许可</string>
     <string name="routes_title_model_licences">模型许可</string>
-    <string name="routes_title_welcome">语音识别</string>
     <string name="routes_title_usage">用量</string>
     <string name="routes_title_polish_style">润色风格</string>
     <string name="routes_title_snippets">片段</string>
@@ -533,7 +535,6 @@
     <string name="routes_back_insights">洞察</string>
     <string name="routes_back_licences">许可</string>
     <string name="routes_back_model_licences">模型许可</string>
-    <string name="routes_back_welcome">语音识别</string>
     <string name="routes_back_usage">用量</string>
     <string name="routes_back_polish_style">润色风格</string>
     <string name="routes_back_snippets">片段</string>

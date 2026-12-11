@@ -182,12 +182,4 @@ class FirstRunTest {
         assertFalse(prefs.contains("model_name"))
         assertFalse(prefs.contains("use_local"))
     }
-
-    @Test fun `the chooser route is known and sits under settings`() {
-        assertTrue(Routes.isKnown(Routes.WELCOME))
-        assertEquals(Routes.WELCOME, Routes.resolveInternal(Routes.WELCOME))
-        assertEquals(Routes.SPEECH, Routes.resolve(Routes.WELCOME))
-        assertEquals(listOf(Routes.SETTINGS), Routes.parents(Routes.WELCOME))
-        assertFalse(Routes.WELCOME in Routes.withBottomBar)
-    }
 }

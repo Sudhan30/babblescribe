@@ -113,7 +113,6 @@
     <string name="settings_writing_note">Solo se ejecuta cuando pides un borrador, como un correo o una reescritura informal o formal.</string>
     <string name="settings_more_setup_title">Conexiones y configuración</string>
     <string name="settings_board_privacy_title">Privacidad</string>
-    <string name="settings_speech_change_title">Cambiar cómo se reconoce la voz</string>
     <string name="settings_speech_models_title">Modelos en este teléfono</string>
     <string name="settings_speech_languages_title">Idiomas</string>
     <string name="settings_speech_flow_title">Flujo de voz</string>
@@ -233,8 +232,12 @@
     <string name="first_run_server_line">Vincula un servidor GPU con un código de configuración. Tu audio va a ese servidor.</string>
     <string name="first_run_phone_only_title">¿Usar solo este teléfono?</string>
     <string name="first_run_phone_only_confirm">Usar solo este teléfono</string>
-    <string name="first_run_phone_only_body">Tu flujo de voz dejará de usar %1$s. El audio se quedará en este teléfono. Puedes volver a añadirlos en Flujo de voz.</string>
-    <string name="first_run_removed_connection">Una conexión eliminada</string>
+    <string name="speech_cloud_off_line">Desactivado mientras Solo el teléfono y mi servidor está activado. Cámbialo en Avanzado.</string>
+    <string name="speech_backup_line">Si %1$s no responde, este teléfono toma el relevo.</string>
+    <string name="speech_backup_add">Añadir este teléfono como respaldo</string>
+    <string name="speech_held_line">Esperando tu confirmación: %1$s</string>
+    <string name="speech_nothing_runs">Nada puede tomar un dictado ahora mismo. Elige una de estas opciones.</string>
+    <string name="speech_use_switches_off">BabbleScribe dejará de usar %1$s para la voz. Puedes volver a activarlo en Avanzado, Flujo de voz.</string>
     <string name="settings_polishing_flow_needs_ok">Necesita tu aprobación</string>
     <string name="settings_polishing_flow_choose">Elige una conexión de pulido</string>
     <string name="settings_polishing_flow_with_model">%1$s · %2$s</string>
@@ -507,7 +510,6 @@
     <string name="routes_title_insights">Estadísticas</string>
     <string name="routes_title_licences">Licencias</string>
     <string name="routes_title_model_licences">Licencias de modelos</string>
-    <string name="routes_title_welcome">Reconocimiento de voz</string>
     <string name="routes_title_usage">Uso</string>
     <string name="routes_title_polish_style">Estilo de pulido</string>
     <string name="routes_title_snippets">Fragmentos</string>
@@ -533,7 +535,6 @@
     <string name="routes_back_insights">estadísticas</string>
     <string name="routes_back_licences">licencias</string>
     <string name="routes_back_model_licences">licencias de modelos</string>
-    <string name="routes_back_welcome">reconocimiento de voz</string>
     <string name="routes_back_usage">uso</string>
     <string name="routes_back_polish_style">estilo de pulido</string>
     <string name="routes_back_snippets">fragmentos</string>

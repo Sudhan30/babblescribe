@@ -113,7 +113,6 @@
     <string name="settings_writing_note">メールの下書きや、くだけた書き方・丁寧な書き方への書き換えを依頼したときだけ実行されます。</string>
     <string name="settings_more_setup_title">接続とセットアップ</string>
     <string name="settings_board_privacy_title">プライバシー</string>
-    <string name="settings_speech_change_title">音声の認識方法を変更</string>
     <string name="settings_speech_models_title">この端末のモデル</string>
     <string name="settings_speech_languages_title">言語</string>
     <string name="settings_speech_flow_title">音声フロー</string>
@@ -233,8 +232,12 @@
     <string name="first_run_server_line">設定コードでGPUサーバーをペアリングします。音声はそのサーバーに送られます。</string>
     <string name="first_run_phone_only_title">このスマートフォンだけを使いますか？</string>
     <string name="first_run_phone_only_confirm">このスマートフォンだけを使う</string>
-    <string name="first_run_phone_only_body">音声フローから%1$sが外れます。音声はこのスマートフォンにとどまります。音声フローで追加し直せます。</string>
-    <string name="first_run_removed_connection">削除された接続</string>
+    <string name="speech_cloud_off_line">「このスマートフォンと自分のサーバーのみ」がオンのためオフです。詳細設定で変更できます。</string>
+    <string name="speech_backup_line">%1$s が応答できないときは、このスマートフォンが引き継ぎます。</string>
+    <string name="speech_backup_add">このスマートフォンをバックアップとして追加</string>
+    <string name="speech_held_line">確認待ち: %1$s</string>
+    <string name="speech_nothing_runs">今は音声入力を受けられる経路がありません。いずれかを選んでください。</string>
+    <string name="speech_use_switches_off">BabbleScribe は音声認識に %1$s を使わなくなります。詳細設定の音声フローから再度オンにできます。</string>
     <string name="settings_polishing_flow_needs_ok">確認が必要です</string>
     <string name="settings_polishing_flow_choose">整形の接続を選んでください</string>
     <string name="settings_polishing_flow_with_model">%1$s · %2$s</string>
@@ -507,7 +510,6 @@
     <string name="routes_title_insights">インサイト</string>
     <string name="routes_title_licences">ライセンス</string>
     <string name="routes_title_model_licences">モデルのライセンス</string>
-    <string name="routes_title_welcome">音声認識</string>
     <string name="routes_title_usage">使用状況</string>
     <string name="routes_title_polish_style">整えるスタイル</string>
     <string name="routes_title_snippets">スニペット</string>
@@ -533,7 +535,6 @@
     <string name="routes_back_insights">インサイト</string>
     <string name="routes_back_licences">ライセンス</string>
     <string name="routes_back_model_licences">モデルのライセンス</string>
-    <string name="routes_back_welcome">音声認識</string>
     <string name="routes_back_usage">使用状況</string>
     <string name="routes_back_polish_style">整えるスタイル</string>
     <string name="routes_back_snippets">スニペット</string>

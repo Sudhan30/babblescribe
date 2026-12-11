@@ -148,8 +148,9 @@ internal fun fallbackSpeechModel(installed: List<Model>, deleted: Model, chosen:
             return
         }
         prefs.edit().putString("model_name", model.archive).apply()
-        SpeechFlows.usePhone(c)
-        notify(c.getString(R.string.l10n_dr_md_using, model.name))
+        runCatching { SpeechFlows.usePhone(c) }
+            .onSuccess { notify(c.getString(R.string.l10n_dr_md_using, model.name)) }
+            .onFailure { notify(c.getString(R.string.flowscr_err_add), StatusKind.Problem) }
     }
 
     // A model picked on the first-run chooser but not downloaded yet is the one to start with.
