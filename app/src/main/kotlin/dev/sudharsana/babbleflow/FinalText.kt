@@ -117,6 +117,8 @@ internal object FinalText {
     )
 
     /** [text] in the phone's language when it is one of the known English sentences, else [text] itself. */
+    internal val known: Set<String> by lazy { sentences.map { it.first }.toSet() + strengths.keys }
+
     fun show(c: Context, text: String): String {
         var out = text
         for (shape in shapes) out = shape.regex.replace(out) { shape.build(c, it) }
