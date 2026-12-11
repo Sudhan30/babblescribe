@@ -258,6 +258,7 @@
     <string name="vk_open_app">Ouvrir BabbleScribe</string>
     <string name="vk_error_generic">Un problème est survenu</string>
     <string name="vk_nothing_to_insert">Rien à insérer</string>
+    <string name="vk_finish_last_take">Terminez d’abord la dernière dictée dans BabbleScribe</string>
     <string name="vk_busy_overlay">Le micro flottant enregistre</string>
     <string name="vk_busy_studio">Enregistrement dans BabbleScribe</string>
     <string name="vk_busy_processing">Fin d\'une autre dictée…</string>

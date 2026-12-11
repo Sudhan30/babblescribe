@@ -61,7 +61,42 @@ data class StudioState(val phase:StudioPhase=StudioPhase.IDLE,val level:Float=0f
  * True when starting a new take would lose something the user can still use: a result that is not saved (and not already delivered) or is being saved, an edited draft,
  * a cleanup retry, or a failed take that can be retried. A saved, unedited result is safe.
  */
-val StudioState.holdsUnsavedText:Boolean get()=(text!=null && ((entryId==null && !delivered) || saving || copyPending || draftDirty || cleanupRetry)) || (phase==StudioPhase.ERROR && retry)
+val StudioState.holdsUnsavedText:Boolean get()=(text!=null && draftDirty) || unsavedWords || (phase==StudioPhase.ERROR && retry)
+
+/** Words only the shared state holds: not saved and not yet delivered, being saved, waiting to be copied, or waiting on Retry polishing. An edited draft is [StudioState.draftDirty], kept apart. */
+private val StudioState.unsavedWords:Boolean get()=text!=null && ((entryId==null && !delivered) || saving || copyPending || cleanupRetry)
+
+/** Why the floating mic or the voice keyboard must not start a new take. Each case names what the new take would replace. */
+enum class TakeHold {
+    NONE,
+    /** An edited draft on the Recorder that is not saved. It is the user's own work, whoever's take it began as. */
+    DRAFT,
+    /** A failed take whose recording is temporary (a private session, history off or a keyboard take) and still offers Retry: starting would delete the only copy of the audio. */
+    TEMPORARY_AUDIO,
+    /** A result that is not saved, or still waits to be copied or polished again, and is not the asking surface's own delivered result. */
+    UNSAVED_TEXT,
+}
+
+/**
+ * Whether a take started from the surface [asker] (the take source: [SURFACE_OVERLAY] or [SURFACE_KEYBOARD]) would replace something only this state can give
+ * back. A running take is not asked about here: each surface already refuses to start over one. Saved takes never block, because their audio and text are in Notes,
+ * and neither does the asking surface's own delivered result (its words are already in the field or on the clipboard). [audioTemporary] is whether the held
+ * recording is deleted when a new take starts; it is not part of the state, so [StudioController.takeHeldFor] supplies it.
+ *
+ * The quick settings tile ([tileAction]) opens the app for a superset of these: it also opens for any result not saved, delivered or not, for a failed take
+ * with no Retry or with Retry on audio kept in Notes, and for a take another surface is running. It cannot tell whose result it holds, and it opens the app
+ * where a surface can only show a line. Whatever this refuses, the tile opens the app for.
+ */
+internal fun StudioState.heldFor(asker:String,audioTemporary:Boolean):TakeHold = when {
+    phase!=StudioPhase.READY && phase!=StudioPhase.ERROR -> TakeHold.NONE
+    text!=null && draftDirty -> TakeHold.DRAFT
+    phase==StudioPhase.ERROR && retry && audioTemporary -> TakeHold.TEMPORARY_AUDIO
+    unsavedWords && !(source==asker && delivered) -> TakeHold.UNSAVED_TEXT
+    else -> TakeHold.NONE
+}
+
+const val SURFACE_OVERLAY="overlay"
+const val SURFACE_KEYBOARD="keyboard"
 
 /** The Studio's own take view (chip, Save, Tools on the result, correction offers): the switch, a private take or a keyboard take. */
 val StudioState.privateResult:Boolean get()=privateSession || takePrivate || ephemeral
@@ -173,7 +208,7 @@ class StudioController(
     private var active=AtomicBoolean(false)
     private var source:StudioAudioSource?=null
     private var processing:Job?=null
-    private var audio:CapturedAudio?=null
+    @Volatile private var audio:CapturedAudio?=null
     private var route:StudioRoute?=null
     /** The one off choice of the current Transcribe again session; null for every other take. Never saved. */
     private var override:RouteOverride?=null
@@ -202,6 +237,7 @@ class StudioController(
     internal fun processingJobForTest():Job?=processing
     fun start(copyOnReady:Boolean=false,fromOverlay:Boolean=false,source:String=if(fromOverlay)"overlay" else "studio",ephemeral:Boolean=false) {
         if(mutable.value.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING))return
+        if((source==SURFACE_OVERLAY || source==SURFACE_KEYBOARD) && takeHeldFor(source)!=TakeHold.NONE)return
         // The switch arms this take. It stays on until the take's audio is captured, so a take that never begins (see [NEVER_BEGAN]) does not spend it. A finished take's flag is already off.
         val armed=mutable.value.privateSession
         if(!permission()) {mutable.update {setupFailure(it,context.getString(R.string.l10n_fin_a_mic_permission),StudioFault.MIC_PERMISSION,source,copyOnReady)};return}
@@ -807,6 +843,8 @@ class StudioController(
         retry()
         return mutable.value.phase==StudioPhase.PROCESSING
     }
+    /** What a take started from [asker] would replace: the one question the floating mic and the voice keyboard ask before they start. Memory only, so it is safe on the main thread. See [heldFor]. */
+    fun takeHeldFor(asker:String):TakeHold=mutable.value.heldFor(asker,audio?.temporary==true)
     /** Drops a finished failure for [sessionId] and its in-memory audio. A saved recording stays in Notes. Does nothing for a newer session. */
     fun dismissError(sessionId:String) {
         val s=mutable.value

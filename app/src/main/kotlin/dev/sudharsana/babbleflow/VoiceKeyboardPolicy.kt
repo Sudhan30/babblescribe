@@ -146,6 +146,8 @@ enum class StatusId {
     ERROR_GENERIC,
     /** The take ended with no words to put into the field. */
     NOTHING_TO_INSERT,
+    /** A new take was refused because a result that only the app holds is not finished ([TakeHold]). The panel's notice opens the Recorder. */
+    FINISH_LAST_TAKE,
     /** Controller text (errors, cleanup warnings). Stays English like the overlay. */
     LITERAL,
 }

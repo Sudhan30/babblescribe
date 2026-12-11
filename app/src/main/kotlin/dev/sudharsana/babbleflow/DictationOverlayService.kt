@@ -338,6 +338,7 @@ class DictationOverlayService : AccessibilityService() {
     private val hideFeedback = Runnable {
         feedbackView?.animate()?.alpha(0f)?.setDuration(180)?.withEndAction {
             feedbackView?.visibility = View.GONE
+            setFeedbackTouchable(false)
         }?.start()
     }
     /**
@@ -2021,7 +2022,20 @@ class DictationOverlayService : AccessibilityService() {
         feedbackParams.y = maxOf(margin, bubbleParams.y - margin)
     }
 
-    private fun showFeedback(text: String, durationMs: Long = 2000) {
+    /** The feedback line takes touches only while it offers a tap ([showFeedback] with opensRecorder); every other line is read only and lets touches through to the app below. */
+    private fun setFeedbackTouchable(touchable: Boolean) {
+        val view = feedbackView ?: return
+        val params = feedbackLayoutParams ?: return
+        val flags = if (touchable) WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        if (params.flags == flags) return
+        params.flags = flags
+        if (!touchable) view.setOnClickListener(null)
+        runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, params) }
+    }
+
+    /** [opensRecorder]: a tap on the line opens the Recorder (a new take was refused because a result is not finished there). */
+    private fun showFeedback(text: String, durationMs: Long = 2000, opensRecorder: Boolean = false) {
         handler.post {
             val view = feedbackView ?: return@post
             val bubbleParams = layoutParams ?: return@post
@@ -2029,6 +2043,14 @@ class DictationOverlayService : AccessibilityService() {
             val wm = getSystemService(WINDOW_SERVICE) as WindowManager
 
             view.text = text
+            setFeedbackTouchable(opensRecorder)
+            if (opensRecorder) view.setOnClickListener {
+                handler.removeCallbacks(hideFeedback)
+                view.animate().cancel()
+                view.visibility = View.GONE
+                setFeedbackTouchable(false)
+                openApp(Routes.STUDIO, null)
+            }
             positionFeedback(feedbackParams, bubbleParams)
             wm.updateViewLayout(view, feedbackParams)
 
@@ -2063,6 +2085,10 @@ class DictationOverlayService : AccessibilityService() {
     }
 
     private fun startRecording() {
+        // First, before anything is touched: a result only the shared state holds (unsaved words, an edited draft, a failed take's temporary recording) is not replaced
+        // from here. No dialog can show over another app, so one line says so and a tap on it opens the Recorder. The refusal starts nothing, clears nothing (not the
+        // error clock, not the pending error), gives no vibration cue and leaves the bubble where it is. A second tap is refused the same way.
+        if (RecordingRuntime.get(this).takeHeldFor(SURFACE_OVERLAY) != TakeHold.NONE) { showFeedback(getString(R.string.vk_finish_last_take), 3000, opensRecorder = true); return }
         dropUndo()
         targetGeneration++
         recordingTarget?.recycle()

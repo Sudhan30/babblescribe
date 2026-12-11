@@ -166,6 +166,7 @@ internal class PanelActions(
     }.orEmpty()
     StatusId.ERROR_GENERIC -> stringResource(R.string.vk_error_generic)
     StatusId.NOTHING_TO_INSERT -> stringResource(R.string.vk_nothing_to_insert)
+    StatusId.FINISH_LAST_TAKE -> stringResource(R.string.vk_finish_last_take)
     StatusId.LITERAL -> ui.literal
 }
 
