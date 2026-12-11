@@ -240,6 +240,13 @@
     <string name="speech_held_line">En attente de votre accord : %1$s</string>
     <string name="speech_nothing_runs">Rien ne peut prendre une dictée pour le moment. Choisissez l\'une de ces options.</string>
     <string name="speech_use_switches_off">BabbleScribe n\'utilisera plus %1$s pour la voix. Vous pouvez le réactiver dans Avancé, Flux vocal.</string>
+    <string name="speech_use_title">Utiliser %1$s pour dicter ?</string>
+    <string name="speech_use_confirm">Utiliser pour dicter</string>
+    <string name="speech_use_private_skip">Les sessions privées ne sont pas envoyées à ce service. Vous pouvez modifier cela dans Avancé, Flux vocal.</string>
+    <string name="speech_use_private_use">Les sessions privées sont envoyées à ce service. Vous pouvez modifier cela dans Avancé, Flux vocal.</string>
+    <string name="speech_other_service">Un autre service ou serveur</string>
+    <string name="server_code_https_only">Cette version de BabbleScribe se connecte uniquement en HTTPS. Utilisez un code avec une adresse https://.</string>
+    <string name="server_code_by_hand">Saisir l’adresse manuellement</string>
     <string name="settings_polishing_flow_needs_ok">Nécessite votre accord</string>
     <string name="settings_polishing_flow_choose">Choisissez une connexion de mise en forme</string>
     <string name="settings_polishing_flow_with_model">%1$s · %2$s</string>

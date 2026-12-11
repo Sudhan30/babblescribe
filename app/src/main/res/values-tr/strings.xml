@@ -237,6 +237,13 @@
     <string name="speech_held_line">Onayınız bekleniyor: %1$s</string>
     <string name="speech_nothing_runs">Şu anda hiçbir yol dikte alamıyor. Bunlardan birini seçin.</string>
     <string name="speech_use_switches_off">BabbleScribe konuşma için %1$s kullanımını durduracak. Gelişmiş, Konuşma akışı bölümünden yeniden açabilirsiniz.</string>
+    <string name="speech_use_title">Dikte için %1$s kullanılsın mı?</string>
+    <string name="speech_use_confirm">Dikte için kullan</string>
+    <string name="speech_use_private_skip">Gizli oturumlar bu hizmete gönderilmez. Bunu Gelişmiş, Konuşma akışı bölümünden değiştirebilirsiniz.</string>
+    <string name="speech_use_private_use">Gizli oturumlar bu hizmete gönderilir. Bunu Gelişmiş, Konuşma akışı bölümünden değiştirebilirsiniz.</string>
+    <string name="speech_other_service">Başka bir hizmet veya sunucu</string>
+    <string name="server_code_https_only">BabbleScribe uygulamasının bu sürümü yalnızca HTTPS üzerinden bağlanır. https:// adresli bir kurulum kodu kullanın.</string>
+    <string name="server_code_by_hand">Adresi elle gir</string>
     <string name="settings_polishing_flow_needs_ok">Onayınız gerekiyor</string>
     <string name="settings_polishing_flow_choose">Bir düzeltme bağlantısı seçin</string>
     <string name="settings_polishing_flow_with_model">%1$s · %2$s</string>

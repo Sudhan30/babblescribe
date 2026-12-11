@@ -115,17 +115,18 @@ class SettingsStatusBoardTest {
         )
     }
 
-    /** A simple page opens an expert screen only from the allowed list (S4 column). */
+    /** A simple page opens an expert screen only from the allowed list (S5 column). */
     @Test fun `a simple page opens an expert screen only from the allowed list`() {
         val simpleAllowed = mapOf(
             "SettingsScreen.kt" to emptyMap(),
-            "SpeechSettingsScreen.kt" to mapOf("MODELS" to 1, "FLOW" to 1, "SERVER" to 1, "PROVIDERS" to 1),
+            "SpeechSettingsScreen.kt" to mapOf("MODELS" to 1, "FLOW" to 1, "SERVER" to 1),
             "PolishingSettingsScreen.kt" to mapOf("POLISH_FLOW" to 1),
             "PolishStyleScreen.kt" to emptyMap(),
             "TypingSettingsScreen.kt" to emptyMap(),
             "MoreSettingsScreen.kt" to emptyMap(),
             "FirstRun.kt" to emptyMap(),
             "GuidedSetup.kt" to emptyMap(),
+            "GuidedSpeech.kt" to emptyMap(),
             "SetupPolishStep.kt" to emptyMap(),
         )
         val dir = mainDir()
@@ -158,7 +159,7 @@ class SettingsStatusBoardTest {
         val dir = mainDir()
         val known = mapOf(
             "AdvancedSettingsScreen.kt" to 9,
-            "SpeechSettingsScreen.kt" to 4,
+            "SpeechSettingsScreen.kt" to 3,
             "PolishingSettingsScreen.kt" to 1,
             "FlowScreen.kt" to 1,
             "SpeakerFlowScreen.kt" to 2,

@@ -404,6 +404,36 @@ object Connections {
         }
     }
 
+    /**
+     * Undoes only what a guided confirm just wrote: acts only when the stored record equals [written] and its key slot holds
+     * [writtenKey] or nothing. Without [before], removes a connection this tap created unless any flow, writing choice, or legacy
+     * mirror names it. With [before], clears the new slot, restores the remembered record, and writes [beforeKey] back.
+     */
+    internal fun discard(c: Context, written: Connection, writtenKey: String, before: Connection? = null, beforeKey: String = ""): Boolean {
+        val list = all(c)
+        val stored = list.firstOrNull { it.id == written.id } ?: return false
+        if (stored != written) return false
+        val currentKey = SecureKeyStorage.profileApiKey(c, written.id)
+        if (currentKey != writtenKey && currentKey.isNotEmpty()) return false
+        if (before == null) {
+            val p = c.appPrefs()
+            val id = written.id
+            if (SpeechFlows.read(p).steps.any { it.target == id } ||
+                PolishFlows.read(p).steps.any { it.target == id } ||
+                SpeakerFlows.read(p).steps.any { it.target == id } ||
+                WritingChoices.read(p)?.target == id ||
+                p.getString("selected_speech_profile", null) == id
+            ) return false
+            SecureKeyStorage.saveProfileApiKey(c, id, "")
+            write(c, list.filterNot { it.id == id })
+            return true
+        }
+        SecureKeyStorage.saveProfileApiKey(c, written.id, "")
+        write(c, list.filterNot { it.id == written.id } + before)
+        SecureKeyStorage.saveProfileApiKey(c, before.id, beforeKey)
+        return true
+    }
+
     /** Connections no route uses. The paired server is never listed. */
     fun unused(c: Context): List<Connection> {
         val routing = ConnectionRouting.load(c)

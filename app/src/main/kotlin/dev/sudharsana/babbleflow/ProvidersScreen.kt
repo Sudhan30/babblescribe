@@ -199,7 +199,16 @@ import kotlinx.coroutines.launch
 
 /** Full-screen connection form: name, address, key and advanced settings. A connection holds no model. Its API key field is masked. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable internal fun ConnectionEditor(c: Context, existing: Connection?, preset: ConnectionPreset?, save: (Connection, Boolean) -> Unit, close: () -> Unit) {
+@Composable internal fun ConnectionEditor(
+    c: Context,
+    existing: Connection?,
+    preset: ConnectionPreset?,
+    save: (Connection, Boolean) -> Unit,
+    close: () -> Unit,
+    keyDropped: Boolean = false,
+    onContinue: ((Connection, String, Long?) -> Unit)? = null,
+) {
+    val inPath = onContinue != null
     val kind = existing?.kind ?: preset!!.kind
     val presetTitle = existing?.preset ?: preset?.title
     // The fields that hold nothing secret are saved, so a browser panel in front cannot cost the user what they typed if Android closes the app.
@@ -448,6 +457,12 @@ import kotlinx.coroutines.launch
             val saveKey = requestKeyOrThrow()
             connection.validate(saveKey)
             Connections.requireName(c, connection)
+            if (onContinue != null) {
+                key = ""
+                OpenRouterSignIn.dismissNotice()
+                onContinue(connection, saveKey, pastedClipStamp)
+                return@runCatching
+            }
             // A new address is a new recipient, so Connections.save holds every step of this connection in both flows.
             val held = Connections.save(c, connection, saveKey)
             key = ""
@@ -479,9 +494,9 @@ import kotlinx.coroutines.launch
                         )
                         Section(c.getString(R.string.prv_section_connection), style = GroupStyle.Primary) {
                             CardBody(spacing = Spacing.s16) {
-                                FormField(c.getString(R.string.prv_name), name, { name = it })
+                                FormField(c.getString(R.string.prv_name), name, { name = it }, enabled = !inPath)
                                 // A new origin must not inherit the old key: Test connection and model discovery would send it to the new host.
-                FormField(c.getString(R.string.prv_base_url), url, { url = it; if (existing != null && connectionOrigin(it) != connectionOrigin(existing.baseUrl)) { if (key.isNotEmpty()) keyCleared = true; key = ""; pastePreview = ""; offerCheckAnyway = false } }, hint = "https://api.example.com/v1", enabled = !kind.addressLocked)
+                FormField(c.getString(R.string.prv_base_url), url, { url = it; if (existing != null && connectionOrigin(it) != connectionOrigin(existing.baseUrl)) { if (key.isNotEmpty()) keyCleared = true; key = ""; pastePreview = ""; offerCheckAnyway = false } }, hint = "https://api.example.com/v1", enabled = !inPath && !kind.addressLocked)
                                 FormField(c.getString(R.string.prv_api_key), key, { key = it; keyTouched = true; pastePreview = ""; offerCheckAnyway = false }, secret = true)
                                 if (guided && keyPreset != null) {
                                     // Each button takes the full width, so at a large font or a narrow width the label wraps at word breaks inside its own button instead of being clipped.
@@ -507,7 +522,7 @@ import kotlinx.coroutines.launch
                                 )
                                 if (offerCheckAnyway) SecondaryButton(stringResource(R.string.paste_key_check_anyway), ::checkPastedKey, Modifier.fillMaxWidth(), enabled = !loading)
                                 // The key is not kept when Android closes the app, so a rebuilt editor with an empty key says to paste it again.
-                                if (recreated && !keyTouched && key.isEmpty() && name.isNotBlank() && keyPreset?.keyPage?.isNotBlank() == true) {
+                                if ((recreated || keyDropped) && !keyTouched && key.isEmpty() && name.isNotBlank() && keyPreset?.keyPage?.isNotBlank() == true) {
                                     InlineStatus(stringResource(R.string.paste_key_again), kind = StatusKind.Neutral)
                                 }
                                 // The wipe above is deliberate (a new address must not inherit the key), so say so instead of clearing it silently.
@@ -540,7 +555,7 @@ import kotlinx.coroutines.launch
                                 SwitchRow(c.getString(R.string.prv_keyless), c.getString(R.string.prv_keyless_body), noKey, { noKey = it; message = String() }, divider = false)
                             }
                         }
-                        PrimaryButton(c.getString(R.string.prv_save_connection), ::saveConnection, Modifier.fillMaxWidth(), enabled = !loading)
+                        PrimaryButton(c.getString(if (inPath) R.string.l10n_su_g_continue else R.string.prv_save_connection), ::saveConnection, Modifier.fillMaxWidth(), enabled = !loading)
                         LearnMoreSettings(c.getString(R.string.prv_editor_learn))
                     }
                 }

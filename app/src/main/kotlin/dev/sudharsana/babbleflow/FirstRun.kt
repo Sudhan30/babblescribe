@@ -12,7 +12,9 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -108,6 +110,11 @@ internal object FirstRun {
         return choice.route
     }
 
+    /** Records the chosen route ([choice]) and clears any pending flag. */
+    fun finish(prefs: SharedPreferences, choice: FirstRunChoice) {
+        prefs.edit().putString(KEY, choice.key).remove(PENDING_KEY).apply()
+    }
+
     /**
      * Finishes a pending cloud or server [choice] after a connection or server was actually saved. Returns true when this call finished the
      * choice; false when no such choice was pending. It never writes the legacy `use_local` mirror (the speech flow owns that and resets it on
@@ -115,7 +122,7 @@ internal object FirstRun {
      */
     fun completeSaved(prefs: SharedPreferences, choice: FirstRunChoice): Boolean {
         if (choice == FirstRunChoice.PHONE || prefs.getString(PENDING_KEY, null) != choice.key) return false
-        prefs.edit().putString(KEY, choice.key).remove(PENDING_KEY).apply()
+        finish(prefs, choice)
         return true
     }
 }
@@ -127,6 +134,9 @@ internal object FirstRun {
     val sizeMb = sizeMb ?: FirstRun.suggestedModel(prefs = c.appPrefs()).sizeMb
     var lost by remember { mutableStateOf<List<String>?>(null) }
     var saveError by remember { mutableStateOf("") }
+    var choiceVersion by remember { mutableIntStateOf(0) }
+    val phoneOnly by PhoneOnly.state.collectAsState()
+    val out = remember(choiceVersion) { if (c.appPrefs().contains(SpeechFlows.KEY)) SpeechFlows.choice(c) else null }
     val choose = { choice: FirstRunChoice ->
         saveError = ""
         val names = if (choice == FirstRunChoice.PHONE && c.appPrefs().contains(SpeechFlows.KEY)) {
@@ -142,7 +152,7 @@ internal object FirstRun {
             onConfirm = {
                 lost = null
                 runCatching { SpeechFlows.useFirst(c, PHONE_TARGET) }
-                    .onSuccess { onChoose(FirstRunChoice.PHONE) }
+                    .onSuccess { choiceVersion++; onChoose(FirstRunChoice.PHONE) }
                     .onFailure { saveError = saveErrorText }
             },
         ) {
@@ -167,9 +177,18 @@ internal object FirstRun {
         // Three separate cards, one per route. Each line says only what PRIVACY.md says about that route: on phone recognition sends no audio;
         // a cloud key sends audio to that company under its terms; a paired server gets the audio under its operator's policy.
         SpeechChoiceCards(
-            selectedCard = null,
+            selectedCard = out?.card,
             phoneSupported = NativeEngine.abiSupported(),
             sizeMb = sizeMb,
+            cloudEnabled = !phoneOnly && !(out?.cloudOff ?: false),
+            cloudLine = when {
+                phoneOnly -> stringResource(R.string.po_stays)
+                out?.cloudOff == true -> stringResource(R.string.speech_cloud_off_line)
+                else -> stringResource(R.string.first_run_cloud_line)
+            },
+            serverEnabled = !phoneOnly,
+            serverLine = if (phoneOnly) stringResource(R.string.po_stays) else stringResource(R.string.first_run_server_line),
+            clickableWhenSelected = true,
             onPhone = { choose(FirstRunChoice.PHONE) },
             onCloud = { onChoose(FirstRunChoice.CLOUD) },
             onServer = { onChoose(FirstRunChoice.SERVER) },
@@ -188,6 +207,7 @@ internal object FirstRun {
     cloudLine: String = stringResource(R.string.first_run_cloud_line),
     serverEnabled: Boolean = true,
     serverLine: String = stringResource(R.string.first_run_server_line),
+    clickableWhenSelected: Boolean = false,
     onPhone: () -> Unit,
     onCloud: () -> Unit,
     onServer: () -> Unit,
@@ -200,17 +220,17 @@ internal object FirstRun {
             FirstRunChoice.PHONE, SectionTone.CAPTURE, Icons.Rounded.PhoneAndroid,
             stringResource(R.string.settings_speech_choice_phone),
             if (phoneSupported) stringResource(R.string.first_run_phone_line, sizeMb) else stringResource(R.string.phone_speech_unsupported),
-            enabled = phoneSupported, selected = selectedCard == SpeechCard.PHONE, statusContent = phoneContent, onClick = onPhone,
+            enabled = phoneSupported, selected = selectedCard == SpeechCard.PHONE, clickableWhenSelected = clickableWhenSelected, statusContent = phoneContent, onClick = onPhone,
         )
         ChoiceCard(
             FirstRunChoice.CLOUD, SectionTone.WRITING, Icons.Rounded.Key,
             stringResource(R.string.settings_speech_choice_cloud), cloudLine,
-            enabled = cloudEnabled, selected = selectedCard == SpeechCard.CLOUD, statusContent = cloudContent, onClick = onCloud,
+            enabled = cloudEnabled, selected = selectedCard == SpeechCard.CLOUD, clickableWhenSelected = clickableWhenSelected, statusContent = cloudContent, onClick = onCloud,
         )
         ChoiceCard(
             FirstRunChoice.SERVER, SectionTone.INSIGHTS, Icons.Rounded.Dns,
             stringResource(R.string.settings_speech_choice_server), serverLine,
-            enabled = serverEnabled, selected = selectedCard == SpeechCard.SERVER, statusContent = serverContent, onClick = onServer,
+            enabled = serverEnabled, selected = selectedCard == SpeechCard.SERVER, clickableWhenSelected = clickableWhenSelected, statusContent = serverContent, onClick = onServer,
         )
     }
 }
@@ -224,6 +244,7 @@ internal object FirstRun {
     line: String,
     enabled: Boolean = true,
     selected: Boolean = false,
+    clickableWhenSelected: Boolean = false,
     statusContent: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -233,7 +254,7 @@ internal object FirstRun {
         val inset = LocalCardInset.current
         Column {
             Row(
-                Modifier.fillMaxWidth().bleed(inset).heightIn(min = 72.dp).clickable(enabled = enabled && !selected, role = Role.Button, onClick = onClick)
+                Modifier.fillMaxWidth().bleed(inset).heightIn(min = 72.dp).clickable(enabled = enabled && (!selected || clickableWhenSelected), role = Role.Button, onClick = onClick)
                     .padding(horizontal = inset, vertical = Spacing.s16)
                     .semantics {
                         if (selected) this.selected = true

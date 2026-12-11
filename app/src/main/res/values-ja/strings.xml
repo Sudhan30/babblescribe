@@ -237,6 +237,13 @@
     <string name="speech_held_line">確認待ち: %1$s</string>
     <string name="speech_nothing_runs">今は音声入力を受けられる経路がありません。いずれかを選んでください。</string>
     <string name="speech_use_switches_off">BabbleScribe は音声認識に %1$s を使わなくなります。詳細設定の音声フローから再度オンにできます。</string>
+    <string name="speech_use_title">音声入力に %1$s を使いますか？</string>
+    <string name="speech_use_confirm">音声入力に使う</string>
+    <string name="speech_use_private_skip">プライベートセッションはこのサービスに送信されません。詳細設定の音声フローで変更できます。</string>
+    <string name="speech_use_private_use">プライベートセッションはこのサービスに送信されます。詳細設定の音声フローで変更できます。</string>
+    <string name="speech_other_service">別のサービスまたはサーバー</string>
+    <string name="server_code_https_only">このバージョンの BabbleScribe は HTTPS のみで接続します。https:// のアドレスを含む設定コードを使用してください。</string>
+    <string name="server_code_by_hand">アドレスを手入力する</string>
     <string name="settings_polishing_flow_needs_ok">確認が必要です</string>
     <string name="settings_polishing_flow_choose">整形の接続を選んでください</string>
     <string name="settings_polishing_flow_with_model">%1$s · %2$s</string>

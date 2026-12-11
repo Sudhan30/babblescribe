@@ -237,6 +237,13 @@
     <string name="speech_held_line">In attesa della tua conferma: %1$s</string>
     <string name="speech_nothing_runs">Nulla può avviare una dettatura in questo momento. Scegli una di queste opzioni.</string>
     <string name="speech_use_switches_off">BabbleScribe smetterà di usare %1$s per la voce. Puoi riattivarlo in Avanzate, Flusso vocale.</string>
+    <string name="speech_use_title">Usare %1$s per dettare?</string>
+    <string name="speech_use_confirm">Usa per dettare</string>
+    <string name="speech_use_private_skip">Le sessioni private non vengono inviate a questo servizio. Puoi cambiarlo in Avanzate, Flusso vocale.</string>
+    <string name="speech_use_private_use">Le sessioni private vengono inviate a questo servizio. Puoi cambiarlo in Avanzate, Flusso vocale.</string>
+    <string name="speech_other_service">Un altro servizio o server</string>
+    <string name="server_code_https_only">Questa versione di BabbleScribe si connette solo tramite HTTPS. Usa un codice con un indirizzo https://.</string>
+    <string name="server_code_by_hand">Inserisci l’indirizzo a mano</string>
     <string name="settings_polishing_flow_needs_ok">Serve la tua conferma</string>
     <string name="settings_polishing_flow_choose">Scegli una connessione di rifinitura</string>
     <string name="settings_polishing_flow_with_model">%1$s · %2$s</string>

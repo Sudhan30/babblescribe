@@ -237,6 +237,13 @@
     <string name="speech_held_line">等待您的确认:%1$s</string>
     <string name="speech_nothing_runs">目前没有可用的听写方式。请选择以下其中一项。</string>
     <string name="speech_use_switches_off">BabbleScribe 将停止使用 %1$s 进行语音识别。您可以在“高级”、“语音流程”中重新开启。</string>
+    <string name="speech_use_title">使用 %1$s 进行听写？</string>
+    <string name="speech_use_confirm">用于听写</string>
+    <string name="speech_use_private_skip">隐私会话不会发送到此服务。您可以在“高级”、“语音流程”中更改。</string>
+    <string name="speech_use_private_use">隐私会话会发送到此服务。您可以在“高级”、“语音流程”中更改。</string>
+    <string name="speech_other_service">其他服务或服务器</string>
+    <string name="server_code_https_only">此版本的 BabbleScribe 仅通过 HTTPS 连接。请使用包含 https:// 地址的设置代码。</string>
+    <string name="server_code_by_hand">手动输入地址</string>
     <string name="settings_polishing_flow_needs_ok">需要你的确认</string>
     <string name="settings_polishing_flow_choose">请选择润色连接</string>
     <string name="settings_polishing_flow_with_model">%1$s · %2$s</string>
