@@ -62,6 +62,8 @@ internal object Routes {
     /** One note's detail over History. The id travels as a back stack argument, so it survives process recreation. */
     const val NOTE_ARG = "noteId"
     const val NOTE = "history/{$NOTE_ARG}"
+    const val STEP_ARG = "stepId"
+    const val STUDIO_STEP = "studio/{$STEP_ARG}"
 
     fun note(id: String): String = "history/${android.net.Uri.encode(id)}"
 
@@ -88,7 +90,7 @@ internal object Routes {
      * These are never names an outside caller may send (see [isKnown]), so [resolve] cannot map them; the app opens them as they are.
      */
     fun isIdTarget(target: String): Boolean = idPrefixes.any { target.startsWith(it) }
-    private val idPrefixes = listOf(NOTE, MEETING_VIEW, MEETING_NOTE).map { it.substringBefore('{') }
+    private val idPrefixes = listOf(NOTE, MEETING_VIEW, MEETING_NOTE, STUDIO_STEP).map { it.substringBefore('{') }
 
     private val underSettings = listOf(SETTINGS)
 
@@ -109,6 +111,7 @@ internal object Routes {
         Destination(BACKUP, R.string.routes_title_backup, R.string.routes_back_backup, underSettings, null, false),
         Destination(SETUP, R.string.routes_title_setup, R.string.routes_back_setup, underSettings, null, false),
         Destination(STUDIO, R.string.routes_title_studio, R.string.routes_back_studio, emptyList(), null, true, listOf("playground")),
+        Destination(STUDIO_STEP, R.string.routes_title_studio, R.string.routes_back_studio, emptyList(), null, false),
         Destination(MEETING, R.string.routes_title_meeting, R.string.routes_back_meeting, emptyList(), null, true),
         Destination(MEETING_VIEW, R.string.routes_title_meeting, R.string.routes_back_meeting, emptyList(), null, false),
         Destination(MEETING_NOTE, R.string.routes_title_history, R.string.routes_back_history, listOf(HISTORY), BarItem.NOTES, false),
@@ -130,12 +133,12 @@ internal object Routes {
     private val byRoute: Map<String, Destination> = destinations.associateBy { it.route }
     /** Names an outside caller may send: every route except a note, a meeting view or Advanced (which holds a privacy switch) plus every alias. */
     private val byExternalName: Map<String, String> = run {
-        val outside = destinations.filter { it.route != NOTE && it.route != MEETING_VIEW && it.route != MEETING_NOTE && it.route != ADVANCED }
+        val outside = destinations.filter { it.route != NOTE && it.route != MEETING_VIEW && it.route != MEETING_NOTE && it.route != ADVANCED && it.route != STUDIO_STEP }
         // Aliases go last so an alias wins over a route of the same name: the old "flow" lands on the Speech step. "models" is not an alias: it opens Models.
         outside.associate { it.route to it.route } + outside.flatMap { d -> d.aliases.map { it to d.route } }
     }
     /** Route names the app itself navigates to; an old name that now has a step screen is still a real screen inside the app. */
-    private val internalNames: Set<String> = byRoute.keys - NOTE - MEETING_VIEW - MEETING_NOTE
+    private val internalNames: Set<String> = byRoute.keys - NOTE - MEETING_VIEW - MEETING_NOTE - STUDIO_STEP
 
     /** The table row for [route] (a `models?language=xx` target counts as Models); Home for anything else. */
     fun destination(route: String?): Destination = byRoute[base(route)] ?: byRoute.getValue(HOME)

@@ -2750,4 +2750,6 @@
     <string name="problem_speech_no_language_model">No speech model for this language is downloaded.</string>
     <string name="problem_speech_generic">Transcription failed. Retry or record again.</string>
     <string name="problem_microphone_unavailable">Microphone unavailable</string>
+    <string name="model_refused_notice">%1$s did not accept the model BabbleScribe asked for.</string>
+    <string name="model_refused_use">Use %1$s</string>
 </resources>

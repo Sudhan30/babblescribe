@@ -46,7 +46,7 @@ class RoutesTableTest {
     }
 
     @Test fun `an unknown name is not known and opens Home`() {
-        for (name in listOf("", "HOME", "nonsense", "history/abc", Routes.NOTE, Routes.MEETING_VIEW, "meeting-view/abc", Routes.MEETING_NOTE, "meeting-note/abc", "studio ", "../x")) {
+        for (name in listOf("", "HOME", "nonsense", "history/abc", Routes.NOTE, Routes.MEETING_VIEW, "meeting-view/abc", Routes.MEETING_NOTE, "meeting-note/abc", Routes.STUDIO_STEP, "studio/step-1", "studio ", "../x")) {
             assertFalse("$name must be unknown", Routes.isKnown(name))
             assertEquals(Routes.HOME, Routes.resolve(name))
         }
@@ -54,7 +54,7 @@ class RoutesTableTest {
     }
 
     @Test fun `every Routes constant is a destination so a new route cannot skip the table`() {
-        val skipped = setOf("LANGUAGE_ARG", "MODELS_PATTERN", "NOTE_ARG")
+        val skipped = setOf("LANGUAGE_ARG", "MODELS_PATTERN", "NOTE_ARG", "STEP_ARG")
         val constants = Routes::class.java.declaredFields
             .filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java && it.name !in skipped }
             .onEach { it.isAccessible = true }

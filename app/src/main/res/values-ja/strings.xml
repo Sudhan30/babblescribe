@@ -2744,4 +2744,6 @@
     <string name="problem_speech_no_language_model">この言語の音声モデルがダウンロードされていません。</string>
     <string name="problem_speech_generic">文字起こしに失敗しました。再試行するかもう一度録音してください。</string>
     <string name="problem_microphone_unavailable">マイクを利用できません</string>
+    <string name="model_refused_notice">%1$s は BabbleScribe が求めたモデルを受け付けませんでした。</string>
+    <string name="model_refused_use">%1$s を使う</string>
 </resources>

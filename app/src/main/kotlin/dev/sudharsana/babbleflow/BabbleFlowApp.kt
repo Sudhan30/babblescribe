@@ -106,6 +106,8 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
     /** Opens one note over History. Back returns to where the tap came from; a repeat tap reuses the destination. */
     fun openNote(id:String) {nav.navigate(Routes.note(id)) {launchSingleTop=true}}
     var deepLinked by rememberSaveable { mutableStateOf(false) }
+    var refusedStep by remember { mutableStateOf<RefusedModelAction?>(null) }
+    LaunchedEffect(Unit) { OpenRefusedStep.take()?.let { refusedStep = refusedModelAction(activity, it.stepId, it.task) } }
     LaunchedEffect(backEntry) {
         if(backEntry!=null && !deepLinked) {
             deepLinked=true
@@ -117,6 +119,7 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
     val currentScreen by rememberUpdatedState(screen)
     LaunchedEffect(screenRequests) {
         screenRequests.collect {requested->
+            OpenRefusedStep.take()?.let { refusedStep = refusedModelAction(activity, it.stepId, it.task) }
             val toNotes=Routes.resolve(requested)==Routes.HISTORY
             val note=if(toNotes)OpenNote.take() else null
             val list=toNotes && OpenNote.takeList()
@@ -137,6 +140,9 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
     }
     val snackbar=remember {SnackbarHostState()}
     val lifecycle=LocalLifecycleOwner.current.lifecycle
+    refusedStep?.let { action ->
+        RefusedModelDialog(activity, action, onDismiss = { refusedStep = null }, onUpdated = { refusedStep = null; revision++ })
+    }
     var foreground by remember {mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
     DisposableEffect(prefs,lifecycle) {
         val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,_ -> revision++ }

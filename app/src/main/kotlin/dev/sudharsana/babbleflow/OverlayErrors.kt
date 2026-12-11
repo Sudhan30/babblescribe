@@ -36,6 +36,8 @@ data class OverlayError(
     val openNoteId: String? = null,
     val settingsScreen: String? = null,
     val settingsLabel: String = "",
+    /** When the failure was a refused model on a speech step, the step's id for the in-memory app handoff. */
+    val refusedStepId: String? = null,
 )
 
 /**
@@ -69,8 +71,13 @@ object OverlayErrors {
      * message. Only the panel reads this sentence: the pill's error text still shows the controller's message, and moving it here waits for a later
      * slice of the redesign. Resource ids stay at this Android edge (ADR 0018).
      */
-    fun sentence(s: StudioState, text: (Int) -> String): String {
+    fun sentence(s: StudioState, text: (Int) -> String): String = sentence(s, refusedService = null, text = text)
+
+    fun sentence(s: StudioState, refusedService: String?, text: (Int) -> String): String {
         val f = s.failure
+        if (f?.modelHint == true && !refusedService.isNullOrBlank()) {
+            return String.format(text(R.string.model_refused_notice), refusedService)
+        }
         val retry = s.retry && retrySafe(f)
         return text(
             when {
@@ -102,7 +109,9 @@ object OverlayErrors {
     }
 
     /** [text] turns a string resource id into text in the user's language; it keeps this object free of an Android context. */
-    fun classify(s: StudioState, facts: ErrorFacts, text: (Int) -> String): OverlayError {
+    fun classify(s: StudioState, facts: ErrorFacts, text: (Int) -> String): OverlayError = classify(s, facts, refusedService = null, text = text)
+
+    fun classify(s: StudioState, facts: ErrorFacts, refusedService: String?, text: (Int) -> String): OverlayError {
         val f = s.failure
         val kept = when {
             facts.privateTake -> text(R.string.overlay_err_private_kept)
@@ -123,17 +132,19 @@ object OverlayErrors {
         val canRetry = retry && !stale
         val staleField = stale && kind == ErrorClass.TEMPORARY
         // One sentence. A passing failure in a field that changed says the field instead, because that is what decides what the person can do next.
-        val sentence = if (staleField) text(R.string.overlay_err_stale_field) else sentence(s, text)
+        val sentence = if (staleField) text(R.string.overlay_err_stale_field) else sentence(s, refusedService, text)
         val open = when {
             facts.privateTake -> null
             facts.textSaved -> Routes.HISTORY to text(R.string.overlay_error_open_note)
             facts.audioKept -> Routes.HISTORY to text(R.string.notes_open_recording)
             else -> null
         }
+        val refusedStepId = if (f?.modelHint == true && !refusedService.isNullOrBlank()) f.stepId else null
         val settings = when {
             f?.fault == StudioFault.MIC_PERMISSION -> null to text(R.string.vk_allow_mic)
             f?.fault == StudioFault.MODEL_MISSING -> Routes.MODELS to text(R.string.overlay_error_models)
             f?.kind == FailureKind.NO_LANGUAGE_MODEL -> Routes.MODELS to text(R.string.overlay_error_models)
+            refusedStepId != null -> Routes.STUDIO to text(R.string.overlay_error_settings)
             kind == ErrorClass.CONFIGURATION -> Routes.SPEECH to text(R.string.overlay_error_settings)
             else -> null to text(R.string.overlay_error_settings)
         }
@@ -147,6 +158,7 @@ object OverlayErrors {
         return OverlayError(
             if (staleField) ErrorClass.STALE_FIELD else kind,
             sentence, actions, kept, open?.first, open?.second.orEmpty(), if (open?.first == Routes.HISTORY) s.entryId ?: s.sessionId.takeIf { it.isNotBlank() } else null, settings.first, settings.second,
+            refusedStepId = refusedStepId,
         )
     }
 

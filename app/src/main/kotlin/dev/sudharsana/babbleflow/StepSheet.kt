@@ -170,8 +170,15 @@ internal class ModelStepState(
 @Composable internal fun ModelStepDialog(
     c: Context, connection: Connection, task: Task, title: String, initialModel: String, initialLanguage: String?, confirmText: String,
     onDismiss: () -> Unit, onConfirm: (model: String, language: String) -> Unit,
+) = ModelStepDialog(c, connection, task, title, initialModel, initialLanguage, confirmText, browseOnOpen = false, onDismiss = onDismiss, onConfirm = onConfirm)
+
+@Composable internal fun ModelStepDialog(
+    c: Context, connection: Connection, task: Task, title: String, initialModel: String, initialLanguage: String?, confirmText: String,
+    browseOnOpen: Boolean,
+    onDismiss: () -> Unit, onConfirm: (model: String, language: String) -> Unit,
 ) {
     val s = rememberModelStepState(c, connection, task, initialModel, initialLanguage)
+    LaunchedEffect(browseOnOpen) { if (browseOnOpen) s.gate(s.connection.baseUrl) { s.browse() } }
     val listing = s.models != null
     AppSheet(
         onDismiss, Modifier.testTag("step-sheet"), title = if (listing) stringResource(R.string.rerun_choose_model) else title,

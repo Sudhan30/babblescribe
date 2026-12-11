@@ -81,6 +81,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.sudharsana.babbleflow.ui.MicOrb
 import dev.sudharsana.babbleflow.ui.MicOrbState
+import dev.sudharsana.babbleflow.ui.components.DialogText
+import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.GroupStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -406,6 +408,8 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     /** Landscape: tighter gaps and a shorter waveform, so the timer and the orb fit above the bottom bar. */
     compact: Boolean = false,
 ) {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var stepRevision by remember { mutableIntStateOf(0) }
     val level = remember { mutableFloatStateOf(0f) }
     SideEffect { level.floatValue = waveformLevel(state.phase, state.paused, state.level) }
     val readLevel = remember { { level.floatValue } }
@@ -476,9 +480,47 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 TextAction(onCancel) { Text(stringResource(R.string.l10n_st_stop_transcription)) }
             }
             StudioPhase.ERROR -> {
-                if (state.message.isNotBlank()) Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val speechRefused = remember(state.failure?.stepId, state.failure?.modelHint, stepRevision) {
+                    if (state.failure?.modelHint == true) refusedModelAction(c, state.failure.stepId, Task.SPEECH) else null
+                }
+                var speechFixed by remember(state.phase, state.failure?.stepId, state.message) { mutableStateOf(false) }
+                var pickingFor by remember { mutableStateOf<RefusedModelAction?>(null) }
+                if (speechRefused != null) {
+                    Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.model_refused_notice, speechRefused.connection.name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    }
+                } else if (state.message.isNotBlank()) Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                     Text(userText(androidx.compose.ui.platform.LocalContext.current, state.message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                }
+                if (speechRefused != null && !speechFixed) {
+                    val actionLabel = if (speechRefused.nextModel != null) stringResource(R.string.model_refused_use, friendlyModelName(speechRefused.nextModel))
+                        else stringResource(R.string.rerun_choose_model)
+                    SecondaryButton(
+                        actionLabel,
+                        {
+                            if (speechRefused.nextModel != null) {
+                                speechRefused.applyNext(c)
+                                speechFixed = true
+                                stepRevision++
+                            } else {
+                                pickingFor = speechRefused
+                            }
+                        },
+                        Modifier.fillMaxWidth().testTag("refused-model-action"),
+                    )
+                }
+                pickingFor?.let { action ->
+                    ModelStepDialog(
+                        c, action.connection, action.task, action.connection.name, action.step.model, action.step.language,
+                        stringResource(R.string.l10n_set_save), browseOnOpen = true, onDismiss = { pickingFor = null },
+                    ) { model, lang ->
+                        SpeechFlows.updateStep(c, action.step.id, model, lang)
+                        pickingFor = null
+                        speechFixed = true
+                        stepRevision++
+                    }
                 }
                 PrimaryButton(
                     stringResource(if (state.retry) R.string.l10n_dr_st_retry_transcription else R.string.l10n_dr_st_record_again), onRetry,
@@ -509,9 +551,13 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
 /** Retrying a failed take reuses its saved audio, so it needs no microphone; only recording again does. */
 internal fun retryEnabled(state: StudioState, microphone: Boolean): Boolean = microphone || state.retry
 
+internal fun isModelRefusedWarning(warning: String?): Boolean =
+    warning == PolishNotices.MODEL_REFUSED || warning?.endsWith(": ${PolishNotices.MODEL_REFUSED}") == true
+
 /** The plain message line under the controls. Not while processing or in error (they show their own), and not a finished meeting's notice. */
 internal fun showsGenericMessage(state: StudioState): Boolean =
-    state.message.isNotBlank() && state.phase != StudioPhase.PROCESSING && state.phase != StudioPhase.ERROR && state.meeting == null
+    state.message.isNotBlank() && state.phase != StudioPhase.PROCESSING && state.phase != StudioPhase.ERROR && state.meeting == null &&
+        !(state.phase == StudioPhase.READY && isModelRefusedWarning(state.text?.warning) && !state.text?.polishRefusedStepId.isNullOrBlank())
 
 /** Read only mark that this take is private: not saved to history or stats. Icon and words, never colour alone. */
 @Composable internal fun PrivateSessionChip() {
@@ -641,13 +687,16 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
         },
     ) {
         CardBody(spacing = Spacing.s16) {
+            val polishRefusedTop = remember(output.warning, output.polishRefusedStepId) {
+                if (isModelRefusedWarning(output.warning)) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
+            }
             if (ready && state.message == StudioController.RERUN_SAVED_MESSAGE && state.entryId != null) {
                 // The whole line opens the note, where Versions lists the new text beside the old.
                 Text(
                     userText(androidx.compose.ui.platform.LocalContext.current, state.message), Modifier.clickable(onClickLabel = androidx.compose.ui.res.stringResource(R.string.studio_see_versions)) { navigate(Routes.note(state.entryId)) }.testTag("rerun-saved"),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else if (ready && state.message.isNotBlank()) {
+            } else if (ready && state.message.isNotBlank() && polishRefusedTop == null) {
                 Text(userText(androidx.compose.ui.platform.LocalContext.current, state.message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             state.flowNotice?.let { dev.sudharsana.babbleflow.ui.components.InlineStatus(it.text()) }
@@ -718,10 +767,16 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
                     Modifier.fillMaxWidth(), enabled = !state.saving,
                 )
             }
-            if (!output.warning.isNullOrBlank()) {
+            var polishRevision by remember { mutableIntStateOf(0) }
+            val polishRefused = remember(output.warning, output.polishRefusedStepId, polishRevision) {
+                if (isModelRefusedWarning(output.warning)) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
+            }
+            if (polishRefused != null) {
+                Text(stringResource(R.string.model_refused_notice, polishRefused.connection.name), Modifier.testTag("refused-polish-notice"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (!output.warning.isNullOrBlank()) {
                 Text(userText(androidx.compose.ui.platform.LocalContext.current, output.warning), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (resultMessage.isNotBlank()) {
+            if (resultMessage.isNotBlank() && polishRefused == null) {
                 Text(resultMessage, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (offers.isNotEmpty()) CorrectionCard(offers, prefs, onOffersDone)
@@ -732,11 +787,44 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
         TextTools(c, draft, onDraft, state.privateResult, output.original, source = state.source)
     }
 
+    var polishStepRevision by remember { mutableIntStateOf(0) }
+    var polishFixed by remember(output.original, output.warning, output.polishRefusedStepId) { mutableStateOf(false) }
+    var pickingPolish by remember { mutableStateOf<RefusedModelAction?>(null) }
+    val polishAction = remember(output.warning, output.polishRefusedStepId, polishStepRevision) {
+        if (isModelRefusedWarning(output.warning)) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
+    }
+    pickingPolish?.let { action ->
+        ModelStepDialog(
+            c, action.connection, Task.POLISH, action.connection.name, action.step.model, null,
+            stringResource(R.string.l10n_set_save), browseOnOpen = true, onDismiss = { pickingPolish = null },
+        ) { model, _ ->
+            PolishFlows.updateStep(c, action.step.id, model)
+            pickingPolish = null
+            polishFixed = true
+            polishStepRevision++
+        }
+    }
     Section(stringResource(R.string.l10n_st_more), style = GroupStyle.Primary) {
         ListRow(
             stringResource(R.string.l10n_st_export_full_text), leadingIcon = Icons.Rounded.Download, onClick = onExport.takeIf { ready },
             divider = true,
         )
+        if (polishAction != null && !polishFixed && ready) {
+            val actionLabel = if (polishAction.nextModel != null) stringResource(R.string.model_refused_use, friendlyModelName(polishAction.nextModel))
+                else stringResource(R.string.rerun_choose_model)
+            ListRow(
+                actionLabel, Modifier.testTag("refused-polish-action"), leadingIcon = Icons.Rounded.Refresh,
+                onClick = {
+                    if (polishAction.nextModel != null) {
+                        polishAction.applyNext(c)
+                        polishFixed = true
+                        polishStepRevision++
+                    } else {
+                        pickingPolish = polishAction
+                    }
+                },
+            )
+        }
         if (state.cleanupRetry && ready) {
             ListRow(stringResource(R.string.l10n_st_retry_polishing), leadingIcon = Icons.Rounded.Refresh, onClick = controller::retryCleanup)
         }
@@ -750,11 +838,52 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
                 onClick = onNewRecording.takeIf { microphone }, divider = state.entryId != null,
             )
         }
-        if (state.entryId != null) {
-            ListRow(
-                stringResource(R.string.l10n_st_open_saved_notes), onClick = { navigate("history") }, divider = false,
-                trailing = { RowArrow() },
-            )
+            if (state.entryId != null) {
+                ListRow(
+                    stringResource(R.string.l10n_st_open_saved_notes), onClick = { navigate("history") }, divider = false,
+                    trailing = { RowArrow() },
+                )
+            }
         }
+    }
+
+/** Dialog shown when the floating mic or voice keyboard opens the app for a refused-model step (ADR-0017 section 5). */
+@Composable internal fun RefusedModelDialog(
+    c: Context,
+    action: RefusedModelAction,
+    onDismiss: () -> Unit,
+    onUpdated: () -> Unit,
+) {
+    var picking by remember { mutableStateOf(false) }
+    if (picking) {
+        ModelStepDialog(
+            c, action.connection, action.task, action.connection.name, action.step.model,
+            if (action.task == Task.SPEECH) action.step.language else null,
+            stringResource(R.string.l10n_set_save), browseOnOpen = true, onDismiss = onDismiss,
+        ) { model, lang ->
+            if (action.task == Task.SPEECH) SpeechFlows.updateStep(c, action.step.id, model, lang)
+            else PolishFlows.updateStep(c, action.step.id, model)
+            onUpdated()
+        }
+        return
+    }
+    val actionLabel = if (action.nextModel != null) stringResource(R.string.model_refused_use, friendlyModelName(action.nextModel))
+        else stringResource(R.string.rerun_choose_model)
+    EditorialDialog(
+        action.connection.name,
+        onDismiss = onDismiss,
+        confirmText = actionLabel,
+        dismissText = stringResource(R.string.cancel),
+        onConfirm = {
+            if (action.nextModel != null) {
+                action.applyNext(c)
+                onUpdated()
+            } else {
+                picking = true
+            }
+        },
+        modifier = Modifier.testTag("refused-model-dialog"),
+    ) {
+        DialogText(stringResource(R.string.model_refused_notice, action.connection.name))
     }
 }
