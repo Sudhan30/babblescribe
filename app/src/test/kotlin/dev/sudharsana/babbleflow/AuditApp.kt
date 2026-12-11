@@ -206,7 +206,7 @@ internal class AuditApp(
         Visit(Routes.ADVANCED, Routes.SETTINGS, listOf("Advanced")),
         Visit(Routes.FLOW, Routes.SPEECH, listOf("Speech flow")), Visit(Routes.MODELS, Routes.SPEECH, listOf("Models on this phone")),
         Visit(Routes.WELCOME, Routes.SPEECH, listOf("Change how speech is recognised")), Visit(Routes.SPEAKER_FLOW, Routes.SETTINGS, listOf("Advanced", "Speaker labels")),
-        Visit(Routes.POLISH_STYLE, Routes.POLISHING, listOf("Polishing style")), Visit(Routes.POLISH_FLOW, Routes.POLISHING, listOf("Polishing flow")),
+        Visit(Routes.POLISH_FLOW, Routes.SETTINGS, listOf("Advanced", "Polishing flow")),
         Visit(Routes.SNIPPETS, Routes.TYPING, listOf(c.getString(R.string.snippets_title))),
     ) + (if (populated) listOf(Visit(AUDIO_ONLY, Routes.HISTORY, then = {
         // The audio only take comes from the audio index, which joins the list after the notes are on screen.

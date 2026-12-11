@@ -130,7 +130,7 @@ data class StudioText(val original:String,val text:String=original,val language:
     val engine:EngineFacts?=null) {
     /** [warning] as the Studio message shows it. The saved warning stays the plain notice. */
     fun noticeLine()=warning.orEmpty()+(if(editStyleHint)" · "+EDIT_STYLE_HINT else "")
-    companion object {const val EDIT_STYLE_HINT="Edit your style in Settings › Polishing › Polishing style"}
+    companion object {const val EDIT_STYLE_HINT="Edit your style in Settings › Polishing"}
 }
 /** A provider answered with a failure. Keeps the engine's own [FailureKind] and [Delivery] for the surface that offers recovery. */
 class SpeechFailed(val kind:FailureKind,val delivery:Delivery,note:String,

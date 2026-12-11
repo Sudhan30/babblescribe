@@ -191,7 +191,7 @@ class HomeScreenshotTest {
         home("Light")
         compose.onNodeWithText("Polishing off").performClick()
         compose.onNodeWithText("Polish my dictation").assertExists()
-        compose.onNodeWithText("Polishing style").assertExists()
+        compose.onNodeWithText("Polishing style", ignoreCase = true).assertExists()
         compose.onAllNodesWithText("Your connections").assertCountEquals(0)
     }
 

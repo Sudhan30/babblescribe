@@ -216,7 +216,7 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                     }
                     composable(Routes.SETTINGS) {SettingsScreen(activity,prefs,revision,::navigate)}
                     composable(Routes.SPEECH) {SpeechSettingsScreen(activity,prefs,revision,::navigate)}
-                    composable(Routes.POLISHING) {PolishingSettingsScreen(activity,prefs,revision,::navigate)}
+                    composable(Routes.POLISHING) {PolishingSettingsScreen(activity,prefs,revision,privateSession=studioState.gatesPrivate,navigate=::navigate)}
                     composable(Routes.WRITING) {WritingSettingsScreen(activity,prefs,revision)}
                     composable(Routes.TYPING) {TypingSettingsScreen(activity,prefs,revision,::navigate)}
                     composable(Routes.MORE) {MoreSettingsScreen(activity,prefs,revision,history,entries,::navigate)}
@@ -234,7 +234,6 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                     composable(Routes.LICENCES) {LicencesScreen(activity)}
                     composable(Routes.MODEL_LICENCES) {ModelLicencesScreen(activity)}
                     composable(Routes.USAGE) {UsageScreen(activity)}
-                    composable(Routes.POLISH_STYLE) {PolishStyleScreen(activity,privateSession=studioState.gatesPrivate,revision=revision,navigate=::navigate)}
                     composable(Routes.SNIPPETS) {SnippetsScreen(activity)}
                     composable(Routes.WELCOME) {
                         SpeechChoiceContent({choice->
