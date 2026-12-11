@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,7 +44,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -107,7 +112,12 @@ internal data class HomeUiState(
     /** The heading resource for the setup step, or null when Home follows the recorder or is ready. */
     @get:StringRes val headlineRes: Int? get() = step?.headlineRes
 
-    fun headline(c: Context): String = when {
+    fun headline(c: Context): String = headlineFor(c, studio)
+
+    /** What a screen reader says for [headline]: the phase without a step counter, so a long take is not read out step by step. */
+    fun announcement(c: Context): String = headlineFor(c, studio.copy(chunk = 0, section = 0))
+
+    private fun headlineFor(c: Context, studio: StudioState): String = when {
         step != null -> c.getString(step.headlineRes)
         studio.phase == StudioPhase.RECORDING || studio.phase == StudioPhase.PROCESSING -> studioHeadline(c, studio, true)
         else -> c.getString(R.string.home_head_ready)
@@ -263,8 +273,16 @@ internal fun homeState(
             verticalArrangement = Arrangement.spacedBy(Spacing.s8),
         ) {
             val context = localizedContext()
-            Crossfade(ui.headline(context), animationSpec = tween(180), label = "recording-headline") { headline ->
-                Text(headline, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            val current = ui.headline(context)
+            // A line already fading out keeps the lambda it was made with, so ask the latest line through state, not a captured value.
+            val latest by rememberUpdatedState(current)
+            // One node that stays put and changes in place, so the reader sees a change to a live region (a new Text per line would not raise one).
+            // The box announces the phase alone (no step counter), once per change. The visible line is plain text the reader reads in full when touched, counter included.
+            // A line fading out is hidden from the reader so only the current line is ever read.
+            Box(Modifier.testTag("home-headline").semantics { liveRegion = LiveRegionMode.Polite; contentDescription = ui.announcement(context) }) {
+                Crossfade(current, animationSpec = tween(180), label = "recording-headline") { headline ->
+                    Text(headline, if (headline == latest) Modifier else Modifier.semantics { hideFromAccessibility() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
