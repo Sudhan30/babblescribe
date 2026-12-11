@@ -483,6 +483,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 val speechRefused = remember(state.failure?.stepId, state.failure?.modelHint, stepRevision) {
                     if (state.failure?.modelHint == true) refusedModelAction(c, state.failure.stepId, Task.SPEECH) else null
                 }
+                var speechFixed by remember(state.phase, state.failure?.stepId, state.message) { mutableStateOf(false) }
                 var pickingFor by remember { mutableStateOf<RefusedModelAction?>(null) }
                 if (speechRefused != null) {
                     Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -493,7 +494,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                     Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                     Text(userText(androidx.compose.ui.platform.LocalContext.current, state.message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
-                if (speechRefused != null) {
+                if (speechRefused != null && !speechFixed) {
                     val actionLabel = if (speechRefused.nextModel != null) stringResource(R.string.model_refused_use, friendlyModelName(speechRefused.nextModel))
                         else stringResource(R.string.rerun_choose_model)
                     SecondaryButton(
@@ -501,6 +502,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                         {
                             if (speechRefused.nextModel != null) {
                                 speechRefused.applyNext(c)
+                                speechFixed = true
                                 stepRevision++
                             } else {
                                 pickingFor = speechRefused
@@ -516,6 +518,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                     ) { model, lang ->
                         SpeechFlows.updateStep(c, action.step.id, model, lang)
                         pickingFor = null
+                        speechFixed = true
                         stepRevision++
                     }
                 }
@@ -548,10 +551,13 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
 /** Retrying a failed take reuses its saved audio, so it needs no microphone; only recording again does. */
 internal fun retryEnabled(state: StudioState, microphone: Boolean): Boolean = microphone || state.retry
 
+internal fun isModelRefusedWarning(warning: String?): Boolean =
+    warning == PolishNotices.MODEL_REFUSED || warning?.endsWith(": ${PolishNotices.MODEL_REFUSED}") == true
+
 /** The plain message line under the controls. Not while processing or in error (they show their own), and not a finished meeting's notice. */
 internal fun showsGenericMessage(state: StudioState): Boolean =
     state.message.isNotBlank() && state.phase != StudioPhase.PROCESSING && state.phase != StudioPhase.ERROR && state.meeting == null &&
-        !(state.phase == StudioPhase.READY && state.text?.warning == PolishNotices.MODEL_REFUSED && !state.text.polishRefusedStepId.isNullOrBlank())
+        !(state.phase == StudioPhase.READY && isModelRefusedWarning(state.text?.warning) && !state.text?.polishRefusedStepId.isNullOrBlank())
 
 /** Read only mark that this take is private: not saved to history or stats. Icon and words, never colour alone. */
 @Composable internal fun PrivateSessionChip() {
@@ -682,7 +688,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
     ) {
         CardBody(spacing = Spacing.s16) {
             val polishRefusedTop = remember(output.warning, output.polishRefusedStepId) {
-                if (output.warning == PolishNotices.MODEL_REFUSED) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
+                if (isModelRefusedWarning(output.warning)) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
             }
             if (ready && state.message == StudioController.RERUN_SAVED_MESSAGE && state.entryId != null) {
                 // The whole line opens the note, where Versions lists the new text beside the old.
@@ -763,7 +769,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
             }
             var polishRevision by remember { mutableIntStateOf(0) }
             val polishRefused = remember(output.warning, output.polishRefusedStepId, polishRevision) {
-                if (output.warning == PolishNotices.MODEL_REFUSED) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
+                if (isModelRefusedWarning(output.warning)) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
             }
             if (polishRefused != null) {
                 Text(stringResource(R.string.model_refused_notice, polishRefused.connection.name), Modifier.testTag("refused-polish-notice"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -782,9 +788,10 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
     }
 
     var polishStepRevision by remember { mutableIntStateOf(0) }
+    var polishFixed by remember(output.original, output.warning, output.polishRefusedStepId) { mutableStateOf(false) }
     var pickingPolish by remember { mutableStateOf<RefusedModelAction?>(null) }
     val polishAction = remember(output.warning, output.polishRefusedStepId, polishStepRevision) {
-        if (output.warning == PolishNotices.MODEL_REFUSED) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
+        if (isModelRefusedWarning(output.warning)) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
     }
     pickingPolish?.let { action ->
         ModelStepDialog(
@@ -793,6 +800,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
         ) { model, _ ->
             PolishFlows.updateStep(c, action.step.id, model)
             pickingPolish = null
+            polishFixed = true
             polishStepRevision++
         }
     }
@@ -801,7 +809,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
             stringResource(R.string.l10n_st_export_full_text), leadingIcon = Icons.Rounded.Download, onClick = onExport.takeIf { ready },
             divider = true,
         )
-        if (polishAction != null && ready) {
+        if (polishAction != null && !polishFixed && ready) {
             val actionLabel = if (polishAction.nextModel != null) stringResource(R.string.model_refused_use, friendlyModelName(polishAction.nextModel))
                 else stringResource(R.string.rerun_choose_model)
             ListRow(
@@ -809,6 +817,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
                 onClick = {
                     if (polishAction.nextModel != null) {
                         polishAction.applyNext(c)
+                        polishFixed = true
                         polishStepRevision++
                     } else {
                         pickingPolish = polishAction

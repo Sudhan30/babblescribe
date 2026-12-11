@@ -120,6 +120,7 @@ class RefusedModelActionTest {
         compose.onNodeWithTag("refused-model-action").performClick()
         compose.waitForIdle()
         assertEquals("openai/whisper-large-v3-turbo", SpeechFlows.load(c).steps.single().model)
+        compose.onNodeWithTag("refused-model-action").assertDoesNotExist()
     }
 
     @Test fun `Recorder READY phase with a refused polishing step shows one sentence and updates the step only on tap`() {
@@ -160,6 +161,10 @@ class RefusedModelActionTest {
         compose.onNodeWithTag("refused-polish-action").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals("openai/gpt-oss-120b", PolishFlows.load(c).steps.single().model)
+        compose.onNodeWithTag("refused-polish-action").assertDoesNotExist()
+        assertTrue(isModelRefusedWarning(PolishNotices.MODEL_REFUSED))
+        assertTrue(isModelRefusedWarning(PolishNotices.named("Cleanup", PolishNotices.MODEL_REFUSED)))
+        assertTrue(!isModelRefusedWarning(PolishNotices.SERVICE_SETUP))
         controller.close()
     }
 

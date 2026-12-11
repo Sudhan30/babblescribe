@@ -92,6 +92,6 @@ internal fun refusedModelAction(c: Context, stepId: String?, task: Task): Refuse
 internal object OpenRefusedStep {
     data class Request(val stepId: String, val task: Task)
     @Volatile private var pending: Request? = null
-    fun request(stepId: String, task: Task) { pending = Request(stepId, task) }
+    fun request(stepId: String, task: Task) { synchronized(this) { pending = Request(stepId, task) } }
     fun take(): Request? = synchronized(this) { pending.also { pending = null } }
 }
