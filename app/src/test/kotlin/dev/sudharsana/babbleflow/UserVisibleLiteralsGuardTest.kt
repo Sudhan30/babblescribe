@@ -28,7 +28,7 @@ class UserVisibleLiteralsGuardTest {
         stream.bufferedReader().readLines()
             .map { it.trimEnd('\r', '\n') }
             .filter { it.isNotBlank() && !it.trimStart().startsWith("#") }
-            .map { it.replace("\\n", "\n") }
+            .map { it.substringBefore(" # brand-legacy").replace("\\n", "\n") }
             .toSet()
     }
 

@@ -316,7 +316,7 @@ Key rejected by $NAME
 Key rejected by ${DeepgramSpeechEngine.NAME}
 Key rejected by ${name.trim().take(40)}
 Korean
-Kural-
+Kural- # brand-legacy
 Label breaks the contract
 Label payload too large
 LabelRoute($base)
