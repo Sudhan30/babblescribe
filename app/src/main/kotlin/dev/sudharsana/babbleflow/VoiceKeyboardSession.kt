@@ -227,6 +227,13 @@ internal class VoiceKeyboardSession(
 
     private fun startTake() {
         if (!allowedToStart()) { gesture.reset(); return }
+        // Before anything is touched: a result only the shared state holds (unsaved words, an edited draft, a failed take's temporary recording) is not replaced from here.
+        // The notice opens the Recorder, where it can be saved, copied or tried again. The refusal clears nothing and starts nothing.
+        if (controller.takeHeldFor(SURFACE_KEYBOARD) != TakeHold.NONE) {
+            gesture.reset()
+            showNotice(LocalNotice(PillKind.ERROR, StatusId.FINISH_LAST_TAKE, holdMs = OverlayPill.ERROR_MS))
+            return
+        }
         dropUndo()
         clearNotice()
         returnJob?.cancel()

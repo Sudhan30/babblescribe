@@ -255,6 +255,7 @@
     <string name="vk_open_app">BabbleScribe\'u aç</string>
     <string name="vk_error_generic">Bir sorun oluştu</string>
     <string name="vk_nothing_to_insert">Eklenecek bir şey yok</string>
+    <string name="vk_finish_last_take">Önce BabbleScribe’te son dikteyi bitirin</string>
     <string name="vk_busy_overlay">Yüzen mikrofon kaydediyor</string>
     <string name="vk_busy_studio">BabbleScribe\'da kaydediliyor</string>
     <string name="vk_busy_processing">Başka bir dikte tamamlanıyor…</string>

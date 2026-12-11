@@ -255,6 +255,7 @@
     <string name="vk_open_app">BabbleScribe を開く</string>
     <string name="vk_error_generic">問題が発生しました</string>
     <string name="vk_nothing_to_insert">挿入するものがありません</string>
+    <string name="vk_finish_last_take">先に BabbleScribe で前の音声入力を仕上げてください</string>
     <string name="vk_busy_overlay">フローティングマイクが録音中です</string>
     <string name="vk_busy_studio">BabbleScribe で録音中</string>
     <string name="vk_busy_processing">別の音声入力を完了しています…</string>

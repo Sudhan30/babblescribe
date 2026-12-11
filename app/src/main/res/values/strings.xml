@@ -253,6 +253,7 @@
     <string name="vk_open_app">Open BabbleScribe</string>
     <string name="vk_error_generic">Something went wrong</string>
     <string name="vk_nothing_to_insert">Nothing to insert</string>
+    <string name="vk_finish_last_take">Finish the last take in BabbleScribe first</string>
     <string name="vk_busy_overlay">The floating mic is recording</string>
     <string name="vk_busy_studio">Recording in BabbleScribe</string>
     <string name="vk_busy_processing">Finishing another dictation…</string>

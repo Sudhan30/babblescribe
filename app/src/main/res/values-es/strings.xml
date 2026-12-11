@@ -255,6 +255,7 @@
     <string name="vk_open_app">Abrir BabbleScribe</string>
     <string name="vk_error_generic">Algo salió mal</string>
     <string name="vk_nothing_to_insert">Nada que insertar</string>
+    <string name="vk_finish_last_take">Termina primero el último dictado en BabbleScribe</string>
     <string name="vk_busy_overlay">El micrófono flotante está grabando</string>
     <string name="vk_busy_studio">Grabando en BabbleScribe</string>
     <string name="vk_busy_processing">Terminando otro dictado…</string>
