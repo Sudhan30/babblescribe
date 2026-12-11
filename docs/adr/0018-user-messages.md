@@ -1,7 +1,7 @@
 # ADR-018: How code outside the screens reports a message a person reads
 
 ## Status
-Proposed (2026-12-08). The maintainer approves it by merging this PR. The follow up tasks `copy-l10n-02` to `copy-l10n-07` (called tasks 02 to 07 below) start only after that. Numbers 0016 and 0017 are kept for the "simple by default" design. Code is described by symbol, never by line number.
+Accepted (2026-12-11). Follow up tasks `copy-l10n-02` through `copy-l10n-10` have landed. Numbers 0016 and 0017 are kept for the "simple by default" design. Code is described by symbol, never by line number.
 
 ---
 
