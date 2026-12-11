@@ -46,6 +46,9 @@ class PolishedInTabsScreenTest {
 
     @Before fun setup() {
         prefs.edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        // A person who used the language tabs before the row became on demand has English saved under the stored key, which is read as before.
+        // The tests of the fresh start clear it (see `withNoLanguageSaved`).
+        prefs.edit().putString("polished_in_tabs", "en").commit()
         app.saveConnection(ProviderProfile("or", "OpenRouter", "text", "chat", "https://openrouter.ai/api/v1", "m", allowNoKey = true), "")
         app.activateText(ProviderProfile("or", "OpenRouter", "text", "chat", "https://openrouter.ai/api/v1", "m", allowNoKey = true), true)
         gate(true)
@@ -83,6 +86,17 @@ class PolishedInTabsScreenTest {
     private fun text(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
     /** Tapping a tab with no version opens the panel; the panel's button is what runs. */
     private fun openPanel() { tap("tab-lang-en"); idle { exists("polish-offer") && !exists("polish-offer-checking") } }
+    private fun withNoLanguageSaved() { prefs.edit().remove("polished_in_tabs").commit() }
+    /** The Tools sheet waits out the double tap timeout before it takes a touch. */
+    private fun openTools() {
+        idle { enabled("dock-tools") }; compose.onNodeWithTag("dock-tools").performClick()
+        idle { exists("note-tools-sheet") }; compose.mainClock.advanceTimeBy(1_000)
+    }
+    /** The one way in on a fresh note: the Tools sheet's row opens the language list, and a pick goes to the tab row. */
+    private fun pickFromTools(code: String) {
+        openTools(); compose.onNodeWithTag("tools-polish-language").performClick()
+        idle { exists("polish-sheet") }; compose.onNodeWithTag("polish-lang-$code").performClick()
+    }
     private fun runFromPanel() { openPanel(); tap("polish-offer-run") }
     private fun shown() = compose.onNodeWithTag("transcript-text").fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
     private fun status() = compose.onAllNodesWithTag("polish-status").fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
@@ -109,11 +123,130 @@ class PolishedInTabsScreenTest {
         val below = compose.onNodeWithTag("note-meta").fetchSemanticsNode().boundsInRoot
         assertTrue("below the title", title.bottom <= tabs.top); assertTrue("above the text", tabs.bottom <= text.top + 1); assertTrue(text.bottom <= below.top)
         assertTrue("one compact line", tabs.height <= 56f * 3f)
-        val tops = listOf("tab-original", "tab-lang-en", "tab-add").map { compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.top }
+        val tops = listOf("tab-original", "tab-lang-en").map { compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.top }
         assertEquals("all tabs share one line", 1, tops.toSet().size)
         compose.onNodeWithTag("tab-original").assertIsSelected(); compose.onNodeWithTag("tab-lang-en").assertTextContains("English ✦")
-        compose.onNodeWithTag("tab-add").assertTextContains("＋")
+        assertFalse("the plus tab moved to the Tools sheet", exists("tab-add"))
         assertEquals(source, shown())
+    }
+    @Test fun `a person who never picked a language sees no tab row and the text sits right under the title group`() {
+        withNoLanguageSaved()
+        open()
+        assertFalse(exists("polish-tabs")); assertFalse(exists("tab-original")); assertFalse(exists("tab-lang-en")); assertFalse(exists("tab-add"))
+        assertEquals(source, shown()); assertEquals(0, calls)
+    }
+    @Test fun `opening a note sends nothing, with a saved language and without`() {
+        open()
+        compose.waitForIdle(); idle { exists("polish-tabs") }
+        assertEquals(0, calls); assertTrue(versions().isEmpty())
+        compose.activityRule.scenario.recreate()
+        withNoLanguageSaved()
+        open()
+        assertEquals(0, calls); assertTrue(versions().isEmpty()); assertEquals(source, savedText())
+    }
+    @Test fun `a language saved before the row became on demand still shows its row, in the stored order`() {
+        prefs.edit().putString("polished_in_tabs", "hi,en").commit()
+        assertEquals(listOf("hi", "en"), PolishedIn.tabs(prefs))
+        open()
+        assertTrue(exists("polish-tabs")); assertTrue(exists("tab-lang-hi")); assertTrue(exists("tab-lang-en"))
+        assertEquals(0, calls)
+    }
+    @Test fun `an empty stored value and a missing one both mean no tabs, and a fresh pref file holds none`() {
+        withNoLanguageSaved(); assertEquals(emptyList<String>(), PolishedIn.tabs(prefs))
+        prefs.edit().putString("polished_in_tabs", "").commit(); assertEquals(emptyList<String>(), PolishedIn.tabs(prefs))
+        prefs.edit().putString("polished_in_tabs", "zz,en").commit(); assertEquals("an unknown code is dropped as before", listOf("en"), PolishedIn.tabs(prefs))
+    }
+    @Test fun `the Tools row opens the language list, a pick saves the tab and opens the panel, and nothing is sent`() {
+        withNoLanguageSaved()
+        open()
+        pickFromTools("en")
+        idle { exists("polish-tabs") && exists("tab-lang-en") }
+        idle { exists("polish-offer") && !exists("polish-offer-checking") }
+        assertEquals(listOf("en"), PolishedIn.tabs(prefs))
+        assertEquals("No English version yet.", text("polish-offer-title"))
+        compose.onNodeWithTag("tab-lang-en").assertIsSelected()
+        compose.waitForIdle()
+        assertEquals("picking only saves the tab and opens the panel", 0, calls); assertTrue(versions().isEmpty()); assertEquals(source, savedText())
+        // The panel's own button is what sends, and the result is the same one a tab gives.
+        tap("polish-offer-run"); idle { shown() == answer }; idle { selected("tab-lang-en") }
+        assertEquals(1, calls); assertEquals("polished_in_en", versions().last().style)
+    }
+    @Test fun `picking a language and dismissing the list changes nothing`() {
+        withNoLanguageSaved()
+        open()
+        openTools(); compose.onNodeWithTag("tools-polish-language").performClick(); idle { exists("polish-sheet") }
+        compose.onNodeWithTag("polish-sheet").performTouchInput { swipeDown() }
+        idle { !exists("polish-sheet") }
+        assertFalse(exists("polish-tabs")); assertEquals(emptyList<String>(), PolishedIn.tabs(prefs)); assertEquals(0, calls)
+    }
+    @Test fun `with phone and my server only on, the Tools route gives the same refusal and sends nothing`() {
+        gate(false)
+        withNoLanguageSaved()
+        open()
+        pickFromTools("en")
+        idle { exists("polish-offer-refused") }
+        assertTrue(text("polish-offer-refused"), text("polish-offer-refused").startsWith("Cloud writing is off"))
+        assertFalse("a refusal has no button", exists("polish-offer-run"))
+        assertEquals(0, calls); assertEquals(source, shown()); assertTrue(versions().isEmpty())
+    }
+    @Test fun `the Tools row is there on every note and is off while a change runs`() {
+        hold = kotlinx.coroutines.CompletableDeferred()
+        withNoLanguageSaved()
+        open()
+        openTools()
+        compose.onNodeWithTag("tools-polish-language").assertExists().assertIsEnabled()
+        compose.onNodeWithTag("note-tools-sheet").performTouchInput { swipeDown() }
+        idle { !exists("note-tools-sheet") }
+        // A run needs a tab first.
+        pickFromTools("en"); idle { exists("polish-offer-run") }; tap("polish-offer-run")
+        idle { exists("polish-cancel") }
+        openTools()
+        compose.onNodeWithTag("tools-polish-language").assertIsNotEnabled().assert(hasNoClickAction())
+        compose.onNodeWithTag("tools-polish-language").performClick(); compose.waitForIdle()
+        assertFalse("a disabled row opens nothing", exists("polish-sheet"))
+    }
+    @Test fun `a note that shows a language version has its row on the first frame when no tab is saved, and nothing moves or is saved`() {
+        runBlocking { repo.keepRewrite("n", answer, PolishedIn.styleId("en"), "m", NoteLabels.hash(source), NoteLabels.hash(source), prefs.getLong("history_epoch", 0)) }
+        val polished = runBlocking { repo.entry("n")!! }
+        withNoLanguageSaved()
+        // No frame is advanced after the first composition, so nothing the page loads later (the versions, the writing route) has landed yet.
+        compose.mainClock.autoAdvance = false
+        compose.setContent { BabbleFlowTheme { NotePage(app, repo, listOf(polished), polished.id, {}, {}) } }
+        assertTrue("the row is drawn on the first frame", exists("polish-tabs") && exists("tab-lang-en"))
+        val title = compose.onNodeWithTag("transcript-title").fetchSemanticsNode().boundsInRoot
+        val first = compose.onNodeWithTag("polish-tabs").fetchSemanticsNode().boundsInRoot
+        compose.mainClock.autoAdvance = true
+        compose.awaitNotePageSettled()
+        idle { exists("polish-tabs") && exists("tab-lang-en") }
+        compose.onNodeWithTag("tab-lang-en").assertIsSelected(); assertEquals(0, calls)
+        // The line under the row that names where Polish again sends the note arrives when the writing route is read, as it always did; the row itself stays.
+        val settled = compose.onNodeWithTag("polish-tabs").fetchSemanticsNode().boundsInRoot
+        assertEquals("opening the note did not move the row", first, settled)
+        assertEquals("nothing moved above the row", title.bottom, compose.onNodeWithTag("transcript-title").fetchSemanticsNode().boundsInRoot.bottom, 0.5f)
+        assertEquals("the page never saved a tab it did not need", emptyList<String>(), PolishedIn.tabs(prefs))
+    }
+    @Test fun `a note on its original has no row on the first frame or after the page settles when no tab is saved`() {
+        withNoLanguageSaved()
+        compose.mainClock.autoAdvance = false
+        compose.setContent { BabbleFlowTheme { NotePage(app, repo, listOf(note), note.id, {}, {}) } }
+        assertFalse(exists("polish-tabs"))
+        val first = compose.onNodeWithTag("transcript-text").fetchSemanticsNode().boundsInRoot.top
+        compose.mainClock.autoAdvance = true
+        compose.awaitNotePageSettled()
+        assertFalse(exists("polish-tabs"))
+        assertEquals(first, compose.onNodeWithTag("transcript-text").fetchSemanticsNode().boundsInRoot.top, 0.5f)
+    }
+    @Test fun `a long press on a tab closes its panel, and on the last tab it takes the row away`() {
+        prefs.edit().putString("polished_in_tabs", "hi,en").commit()
+        open()
+        openPanel()
+        compose.onNodeWithTag("tab-lang-en").performScrollTo().performTouchInput { longClick() }
+        idle { !exists("tab-lang-en") }
+        assertFalse("the panel of a removed tab does not stay", exists("polish-offer")); assertTrue("the other tab keeps the row", exists("polish-tabs"))
+        assertEquals(listOf("hi"), PolishedIn.tabs(prefs))
+        compose.onNodeWithTag("tab-lang-hi").performScrollTo().performTouchInput { longClick() }
+        idle { !exists("polish-tabs") }
+        assertEquals(emptyList<String>(), PolishedIn.tabs(prefs)); assertEquals(0, calls)
     }
     @Test fun `the first tap makes the version, the second is instant from the cache, Original returns and Polish again makes a new one`() {
         open()
@@ -221,7 +354,7 @@ class PolishedInTabsScreenTest {
         assertEquals(0, calls); assertEquals(source, shown()); assertTrue(versions().isEmpty())
     }
     @Test fun `a note with no writing connection says to choose one`() {
-        prefs.edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        prefs.edit().clear().putBoolean("provider_profiles_migrated", true).putString("polished_in_tabs", "en").commit()
         open()
         tap("tab-lang-en")
         idle { exists("polish-offer-refused") }
@@ -336,7 +469,7 @@ class PolishedInTabsScreenTest {
     @Test fun screenshotDark13() = shoot(true, 1.3f)
     @Test fun `the picker adds a tab, keeps the last three, and a long press removes one`() {
         open()
-        tap("tab-add")
+        openTools(); compose.onNodeWithTag("tools-polish-language").performClick()
         compose.waitUntilIdling { compose.onAllNodesWithTag("polish-search").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("polish-search").performTextInput("hind")
         compose.onAllNodesWithTag("polish-lang-ta").assertCountEquals(0)
@@ -345,8 +478,7 @@ class PolishedInTabsScreenTest {
         compose.waitUntilIdling { compose.onAllNodesWithTag("tab-lang-hi").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf("hi", "en"), PolishedIn.tabs(prefs))
         for (code in listOf("ja", "zh")) {
-            tap("tab-add"); compose.waitUntilIdling { compose.onAllNodesWithTag("polish-lang-$code").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithTag("polish-lang-$code").performClick()
+            pickFromTools(code)
             compose.waitUntilIdling { compose.onAllNodesWithTag("tab-lang-$code").fetchSemanticsNodes().isNotEmpty() }
         }
         assertEquals(listOf("zh", "ja", "hi"), PolishedIn.tabs(prefs)); compose.onAllNodesWithTag("tab-lang-en").assertCountEquals(0)
@@ -357,7 +489,7 @@ class PolishedInTabsScreenTest {
     }
     @Test fun `no visible text on the tabs or the language list uses the retired words`() {
         open()
-        tap("tab-add")
+        openTools(); compose.onNodeWithTag("tools-polish-language").performClick()
         compose.waitUntilIdling { compose.onAllNodesWithTag("polish-search").fetchSemanticsNodes().isNotEmpty() }
         val all = compose.onAllNodes(isRoot()).fetchSemanticsNodes().flatMap { collect(it) }
         assertTrue(all.isNotEmpty() && all.any { it.contains("Search languages") })
