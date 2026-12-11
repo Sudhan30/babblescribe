@@ -265,7 +265,7 @@ class CloudBackupSectionTest {
     @Test fun `delete backups asks first, names the account, and Disconnect can delete too`() {
         val cloud = FakeCloud(connected).also { it.status.value = CloudBackupStatus(available = true, setUp = true) }; show(cloud)
         compose.onNodeWithText("Delete backups from Google").performScrollTo().performClick()
-        compose.onNodeWithText("Delete every BabbleScribe backup in me@example.com? Notes on this phone stay. Backing up turns off here, and no phone can restore these backups afterwards. Other phones that back up to this account will start backing up again on their own: turn them off, or use Start over to make them stop.").assertIsDisplayed()
+        compose.onNodeWithText("Delete all BabbleScribe backups in me@example.com? Notes on this phone stay. Backing up stops here; other phones keep backing up unless stopped.").assertIsDisplayed()
         assertTrue("nothing yet", cloud.admin.isEmpty())
         compose.onNodeWithText("Delete backups").performClick()
         assertEquals(listOf("delete"), cloud.admin)

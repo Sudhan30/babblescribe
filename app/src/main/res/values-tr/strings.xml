@@ -369,7 +369,7 @@
     <string name="snippets_try_note">Bu, telefonunuzda çalışır. Hiçbir şey gönderilmez veya kaydedilmez.</string>
     <string name="snippets_try_off">Parçacıklar kapalı. Burada denemek için yukarıdan açın.</string>
     <string name="snippets_try_empty">Önce bir parçacık ekleyin, sonra burada deneyin.</string>
-    <string name="snippets_privacy_note">Parçalar bu telefonda şifreli tutulur ve hiçbir yere gönderilmez. Tek istisna açtığınız bir yedektir: parçalarınızı şifreli dosyasının içinde taşır. Yüzen mikrofon gizli bir alanı ayırt edemez, bu yüzden orada da genişletebilir.</string>
+    <string name="snippets_privacy_note">Kısa kodlar bu telefonda şifreli kalır ve yalnızca şifreli yedeklere eklenir. Yüzen mikrofon bunları gizli alanlarda da genişletebilir.</string>
 
     <string name="corr_title">Sözlüğünüze eklensin mi?</string>
     <string name="corr_changed">“%1$s” sözcüğünü buna değiştirdiniz</string>
@@ -1167,7 +1167,7 @@
     <string name="insx_clear_filters">Filtreleri temizle</string>
     <string name="insx_empty_quiet_body">%1$s içinde hiç not kaydedilmedi. Başka zamanlara bakmak için başka bir döneme geçin.</string>
     <string name="insx_empty_quiet_title">Sakin bir dönem</string>
-    <string name="insx_footer">İçgörüler bu telefonda kayıtlı geçmişten hesaplanır. Temalar ve ton yalnızca dokunduğunuzda, seçtiğiniz bağlantı kullanılarak bulunur. Özel ve kaydedilmemiş dikteler hariç tutulur. Bir notu silmek, temalar dahil katkısını da kaldırır.</string>
+    <string name="insx_footer">Kayıtlı notlardan bu telefonda hesaplanır; temalar yalnızca dokununca çalışır. Gizli ve kayıtsız çekimler hariçtir, silinen notlar çıkarılır.</string>
     <string name="insx_prev_period">Önceki %1$s, %2$s</string>
     <string name="insx_next_period">Sonraki %1$s, %2$s</string>
     <string name="insx_period_latest">bu %1$s en güncel olanı</string>
@@ -1499,7 +1499,7 @@
     <string name="insy_cl_hand">Elle düzenlendi</string>
     <string name="insy_cl_hand_sup">Düzenlemenin çalışmadığı notlarda tanımadan sonra değiştirildi.</string>
     <string name="insy_cl_changed">Düzenlemeden sonra değiştirildi</string>
-    <string name="insy_cl_note">Kaldırılan sözcükler, özgün sözcüklerden son sözcüklerin çıkarılmasıdır; not başına sayılır ve sıfırın altına inmez. BabbleScribe düzenlenmiş bir notu kimin değiştirdiğini kaydetmez, bu yüzden düzenleme değişiklikleri ile sonraki elle düzeltmeler birbirinden ayırt edilemez.</string>
+    <string name="insy_cl_note">Kaldırılan sözcükler baştakilerden sondakiler çıkarılarak bulunur, sıfırın altına inmez. Düzenleme değişiklikleri ile sonraki elle düzeltmeler ayırt edilmez.</string>
     <string name="insy_pace_words_min">%1$s sözcük / dk</string>
     <string name="insy_pace_none">%1$s dönemindeki hiçbir notun kayıtlı süresi yok, bu yüzden hız gösterilemiyor.</string>
     <string name="insy_pace_with_median">%1$s dönemindeki hızınız %2$s idi; tipik bir not %3$s hızındaydı.</string>
@@ -1532,7 +1532,7 @@
     <string name="insy_vocab_summary">%1$s dilinde %3$s içinde %2$s farklı sözcük kullandınız.</string>
     <string name="insy_vocab_row_value">%1$s farklı sözcük</string>
     <string name="insy_vocab_variety">Çeşitlilik puanı %1$s, %2$s üzerinden</string>
-    <string name="insy_vocab_note">Çeşitlilik puanı her 100 sözcüğe sırayla bakıp kaçının farklı olduğunun ortalamasını alır, böylece uzun ve kısa bir dönem adil biçimde karşılaştırılır. Diller hiçbir zaman karıştırılmaz ve her biri görünmek için 300 sözcük gerektirir.</string>
+    <string name="insy_vocab_note">Puan her 100 sözcükteki benzersiz sözcük ortalamasıdır. Diller ayrı tutulur ve her birinin görünmesi için 300 sözcük gerekir.</string>
     <string name="insy_recap_title">Haftanızın özeti</string>
     <string name="insy_recap_range">%1$d %2$s ile %3$d %4$s arası</string>
     <string name="insy_recap_dismiss">Haftalık özeti kapat</string>
@@ -1689,10 +1689,10 @@
     <string name="l10n_bk_recovery_key">Kurtarma anahtarı</string>
     <string name="l10n_bk_recovery_key_sub">Güvenli bir yerde, yedekten ayrı saklayın</string>
     <string name="l10n_bk_last_file">Son dosya yedeği: %1$s</string>
-    <string name="l10n_bk_file_learn">Android dosya seçicisinde Google Drive’ı ve Google hesabınızı seçin ya da başka bir konuma kaydedin. Google Drive’ın orada görünmesi için yüklü ve oturum açılmış olması gerekir. Yedekler elle alınır: telefonunuzu değiştirmeden veya uygulamayı silmeden önce yeni bir yedek oluşturun.</string>
+    <string name="l10n_bk_file_learn">Dosya seçicide Google Drive’ı veya başka bir konumu seçin. Yedeklemeler elle yapılır: telefon değiştirmeden önce yeni bir tane alın.</string>
     <string name="l10n_bk_key_note">Kurtarma anahtarınızı yedekten ayrı, güvenli bir yerde saklayın. O olmadan yeni bir telefon geçmişinizin kilidini açamaz.</string>
     <string name="l10n_bk_includes_label">Yedeğe neler dahil</string>
-    <string name="l10n_bk_includes_body">Geri yükleme, bu telefondaki geçmişi silmeden notları birleştirir. Özgün metin, düzenlemeler, bir notun önceki sürümleri (kapatmadıysanız), başlıklar, sabitlemeler, tarihler ve dil ipuçları dahildir; sözlük ile hedef ve dil tercihleri de geri yüklenebilir. Ses, indirilen modeller, API anahtarları, eşleştirme belirteçleri ve bağlantı ayarları dahil değildir; bu yüzden telefon değiştirdikten sonra konuşma bağlantılarını yeniden kurun. Özel oturumlar kaydedilmez ve yedeklenmez. Yedek dosyaları sonradan sileceğiniz notları içerebilir; bu dosyaları ayrıca yönetin.</string>
+    <string name="l10n_bk_includes_body">Geri yükleme geçmişi silmeden notları birleştirir. Notlar ve seçili ayarlar dahildir; ses, modeller, API anahtarları ve bağlantılar hariçtir.</string>
     <string name="l10n_bk_unlock_title">Yedeğinizin kilidini açın</string>
     <string name="l10n_bk_unlock_confirm">Kilidi aç ve incele</string>
     <string name="l10n_bk_unlock_paste">Bu yedeği oluştururken kaydettiğiniz %1$s kurtarma anahtarını yapıştırın. Mevcut geçmişiniz yerinde kalacak.</string>
@@ -1728,7 +1728,7 @@
     <string name="l10n_bk_delete_title">Yedekler Google’dan silinsin mi?</string>
     <string name="l10n_bk_delete_confirm">Yedekleri sil</string>
     <string name="l10n_bk_working">Çalışıyor…</string>
-    <string name="l10n_bk_delete_body">%1$s içindeki tüm BabbleScribe yedekleri silinsin mi? Bu telefondaki notlar kalır. Yedekleme burada kapanır ve sonrasında hiçbir telefon bu yedekleri geri yükleyemez. Bu hesaba yedekleyen diğer telefonlar kendiliğinden yeniden yedeklemeye başlar: onlarda yedeklemeyi kapatın ya da durdurmak için Baştan başla’yı kullanın.</string>
+    <string name="l10n_bk_delete_body">%1$s içindeki tüm BabbleScribe yedekleri silinsin mi? Bu telefondaki notlar kalır. Burada yedekleme durur; diğer telefonlar durdurulmadıkça sürer.</string>
     <string name="l10n_bk_why_unfit">bir yedeğe sığandan fazla metin parçacığınız var ya da bunlar çok büyük</string>
     <string name="l10n_bk_why_unread">metin parçacıklarınız bu telefonda okunamadı</string>
     <string name="l10n_bk_note_left_out">Son yedeğinizde Ayarlar yok: %1$s ve saklanacak daha eski Ayarlar da yoktu. Notlar yedeklendi.</string>
@@ -1805,7 +1805,7 @@
     <string name="l10n_bk_change_confirm">Parolayı değiştir</string>
     <string name="l10n_bk_start_over_title">Baştan başlansın mı?</string>
     <string name="l10n_bk_start_over_confirm">Yedekleri sil ve baştan başla</string>
-    <string name="l10n_bk_start_over_body">Bu işlem Google hesabınızdaki tüm BabbleScribe yedeklerini siler ve yeni bir yedek parolası oluşturur. Diğer telefonlar yeni parolayı soracaktır. Eski parolanın sızmış olabileceğini düşünüyorsanız kullanın. Bu telefondaki notlar kalır ve sonraki yedekleme her şeyi yeniden yükler.</string>
+    <string name="l10n_bk_start_over_body">Google hesabınızdaki tüm BabbleScribe yedeklerini siler ve yeni bir parola belirler. Bu telefondaki notlar kalır.</string>
     <string name="l10n_srv_refused_http">Kayıtlı bu adres düz HTTP kullanıyor ve bu sürüm bunu kabul etmiyor. https:// ile başlayan bir adres girin.</string>
     <string name="l10n_srv_connecting">Bağlanılıyor…</string>
     <string name="l10n_srv_connected_enabled">Bağlandı. Seçtiğiniz model etkin.</string>
@@ -2214,7 +2214,7 @@
     <string name="l10n_set_models_none_body">Tüm modelleri görmek için Tümü’nü seç.</string>
     <string name="l10n_set_models_speaker">Konuşmacı etiketleri</string>
     <string name="l10n_set_models_speaker_desc">Bir toplantı kaydındaki sesleri birbirinden ayıran dosyalar. Bu telefonda çalışır, bu yüzden hiçbir ses başka yere gönderilmez.</string>
-    <string name="l10n_set_models_learn">Wi-Fi ile indir ve kurulum bitene kadar BabbleScribe’ı açık tut; kurulum sırasında ek boş alan gerekir. Tamamen çevrimdışı dikte için metin düzeltmeyi ve bulut sesli komutlarını kapat. Konuşma telefonda kalır; isteğe bağlı metin görevleri seçtiğin bağlantıyı izler. Konuşma modelleri ve konuşmacı etiketi dosyaları Hugging Face’ten iner, her dosya tek bir sabit sürüme bağlıdır (yalnızca Parakeet 110M hâlâ sherpa-onnx’in GitHub sürümlerinden gelir), düzeltme modeli de Hugging Face’ten iner; bu indirmelerin hiçbiri sözlerini göndermez. Her model kendi lisansını korur. Hız ve pil kullanımı modele ve cihaza bağlıdır.</string>
+    <string name="l10n_set_models_learn">Wi-Fi üzerinden indirin ve kurulum bitene kadar BabbleScribe’ı açık tutun; ek boş alan gerekir. İndirmeler sözlerinizi asla göndermez.</string>
     <string name="l10n_set_models_delete_title">%1$s silinsin mi?</string>
     <string name="l10n_set_models_delete">Modeli sil</string>
     <string name="l10n_set_models_keep">Modeli koru</string>
@@ -2408,10 +2408,10 @@
     <string name="l10n_fin_c_bk_paused_network">İşlemin ortasında Google’a ulaşılamadı. Bazı yedekler silinmiş olabilir. Yeniden deneyene kadar yedekleme duraklatıldı.</string>
     <string name="l10n_fin_c_bk_paused_server">Google Drive işlemi bitirmedi. Bazı yedekler silinmiş olabilir. Yeniden deneyene kadar yedekleme duraklatıldı.</string>
     <string name="l10n_fin_c_bk_paused_auth">Google hesabı yeniden bağlamanızı istiyor. Yeniden deneyene kadar yedekleme duraklatıldı.</string>
-    <string name="l10n_fin_c_bk_key_files">Google Drive’da BabbleScribe’ın yedek anahtarını sakladığı yerde çok fazla beklenmedik dosya var. Hiçbir şey değiştirilmedi. Burada zaten yedekleme yapan bir telefon, sahte olanları sonraki yedeklemelerde kaldırır; ya da Baştan başla’yı kullanın.</string>
+    <string name="l10n_fin_c_bk_key_files">Google Drive anahtar klasöründe çok fazla beklenmeyen dosya var. Hiçbir şey değişmedi. Mevcut bir telefon bunları siler veya Baştan başla’yı kullanın.</string>
     <string name="l10n_fin_c_bk_password_changed">Bu yedeğin parolası değiştirildi. Yeni parolayı kullanın.</string>
-    <string name="l10n_fin_c_bk_incomplete">Parolanız değiştirildi ancak anahtarın eski kopyası henüz Google’dan kaldırılamadı. Kaldırılana kadar eski parola eski kopyaları açabilir. Yeni telefonlar bunu reddeder. BabbleScribe bir sonraki yedeklemede yeniden deneyecek.</string>
-    <string name="l10n_fin_c_bk_superseded">Başka bir telefon parolayı aynı anda değiştirdi ve geçerli olan onun parolası. Değişikliğiniz geri çekildi; eski parola geri gelmedi.</string>
+    <string name="l10n_fin_c_bk_incomplete">Parola değişti ancak eski anahtar Google’da kaldı ve eski yedekleri açabilir. BabbleScribe sonraki yedeklemede yeniden deneyecek.</string>
+    <string name="l10n_fin_c_bk_superseded">Başka bir telefon parolayı aynı anda değiştirdi, bu yüzden onun parolası geçerli. Değişikliğiniz geri alındı.</string>
     <string name="l10n_fin_c_bk_paused_first">Bir Baştan başla veya silme işlemi bitmediği için yedekleme duraklatıldı. Önce onu tamamlayın.</string>
     <string name="l10n_fin_c_bk_not_current">Bu, mevcut yedekleme parolanız değil.</string>
     <string name="l10n_fin_c_bk_turn_on_first">Önce yedeklemeyi açın.</string>

@@ -369,7 +369,7 @@
     <string name="snippets_try_note">Isto roda no seu telefone. Nada é enviado nem salvo.</string>
     <string name="snippets_try_off">Os trechos estão desativados. Ative-os acima para testá-los aqui.</string>
     <string name="snippets_try_empty">Adicione um trecho primeiro e teste-o aqui.</string>
-    <string name="snippets_privacy_note">Os trechos ficam criptografados neste telefone e nunca são enviados a lugar nenhum. A única exceção é um backup que você ativar: ele leva seus trechos dentro do arquivo criptografado. O microfone flutuante não distingue um campo anônimo, então pode expandir ali.</string>
+    <string name="snippets_privacy_note">Os trechos ficam criptografados neste celular e entram apenas em backups criptografados. O microfone flutuante ainda pode expandi-los em campos anônimos.</string>
 
     <string name="corr_title">Adicionar ao seu dicionário?</string>
     <string name="corr_changed">Você mudou “%1$s” para isto</string>
@@ -1167,7 +1167,7 @@
     <string name="insx_clear_filters">Limpar filtros</string>
     <string name="insx_empty_quiet_body">Nenhuma nota foi salva em %1$s. Vá para outro período para ver outros momentos.</string>
     <string name="insx_empty_quiet_title">Um período tranquilo</string>
-    <string name="insx_footer">As estatísticas são calculadas neste celular a partir do histórico salvo. Temas e tom só são encontrados quando você toca, usando a conexão que escolher. Ditados privados e não salvos ficam de fora. Apagar uma nota remove sua contribuição, inclusive os temas.</string>
+    <string name="insx_footer">Calculado neste celular com notas salvas; temas rodam só ao tocar. Gravações privadas e não salvas ficam fora, e notas excluídas são removidas.</string>
     <string name="insx_prev_period">Período anterior (%1$s): %2$s</string>
     <string name="insx_next_period">Próximo período (%1$s): %2$s</string>
     <string name="insx_period_latest">este é o período mais recente (%1$s)</string>
@@ -1499,7 +1499,7 @@
     <string name="insy_cl_hand">Editado à mão</string>
     <string name="insy_cl_hand_sup">Alterado após o reconhecimento em notas sem refinamento.</string>
     <string name="insy_cl_changed">Alterado após o refinamento</string>
-    <string name="insy_cl_note">As palavras removidas são as palavras originais menos as finais, contadas por nota e nunca abaixo de zero. O BabbleScribe não registra quem alterou uma nota refinada, então as alterações do refinamento e as edições manuais posteriores não podem ser distinguidas.</string>
+    <string name="insy_cl_note">Palavras removidas são as originais menos as finais, nunca abaixo de zero. Alterações do refinamento e edições manuais depois não são diferenciadas.</string>
     <string name="insy_pace_words_min">%1$s palavras / min</string>
     <string name="insy_pace_none">Nenhuma nota de %1$s tem duração gravada, então o ritmo não está disponível.</string>
     <string name="insy_pace_with_median">Seu ritmo em %1$s foi de %2$s, com uma nota típica a %3$s.</string>
@@ -1532,7 +1532,7 @@
     <string name="insy_vocab_summary">Em %1$s você usou %2$s palavras diferentes em %3$s.</string>
     <string name="insy_vocab_row_value">%1$s palavras diferentes</string>
     <string name="insy_vocab_variety">Índice de variedade %1$s a partir de %2$s</string>
-    <string name="insy_vocab_note">O índice de variedade examina cada trecho de 100 palavras e faz a média de quantas são diferentes, então um período longo e um curto se comparam com justiça. Os idiomas nunca se misturam e cada um precisa de 300 palavras para aparecer.</string>
+    <string name="insy_vocab_note">A pontuação calcula a média de palavras únicas a cada 100 palavras. Idiomas ficam separados, e cada um precisa de 300 palavras para aparecer.</string>
     <string name="insy_recap_title">Sua semana em revisão</string>
     <string name="insy_recap_range">%1$d %2$s a %3$d %4$s</string>
     <string name="insy_recap_dismiss">Dispensar o resumo semanal</string>
@@ -1689,10 +1689,10 @@
     <string name="l10n_bk_recovery_key">Chave de recuperação</string>
     <string name="l10n_bk_recovery_key_sub">Guarde em um lugar seguro, separada do backup</string>
     <string name="l10n_bk_last_file">Último backup em arquivo: %1$s</string>
-    <string name="l10n_bk_file_learn">No seletor de arquivos do Android, escolha o Google Drive e sua conta do Google, ou salve em outro local. O Google Drive precisa estar instalado e com login feito para aparecer ali. Os backups são manuais: crie um novo antes de trocar de telefone ou desinstalar o app.</string>
+    <string name="l10n_bk_file_learn">Escolha o Google Drive ou outro local no seletor. Backups são manuais: faça um novo antes de trocar de celular.</string>
     <string name="l10n_bk_key_note">Guarde sua chave de recuperação em um lugar seguro, separada do backup. Sem ela, um telefone novo não consegue desbloquear seu histórico.</string>
     <string name="l10n_bk_includes_label">O que um backup inclui</string>
-    <string name="l10n_bk_includes_body">A restauração combina as notas sem apagar o histórico deste telefone. Texto original, edições, versões anteriores de uma nota (a menos que você as desative), títulos, fixações, datas e dicas de idioma estão incluídos; o dicionário e as preferências de objetivo e idioma também podem ser restaurados. Áudio, modelos baixados, chaves de API, tokens de pareamento e configurações de conexão ficam de fora, então reconecte as conexões de fala depois de trocar de telefone. Sessões privadas não são salvas nem incluídas em backups. Os arquivos de backup podem conter notas que você apagar depois; gerencie esses arquivos separadamente.</string>
+    <string name="l10n_bk_includes_body">Restaurar mescla notas sem apagar o histórico. Notas e ajustes escolhidos são incluídos; áudio, modelos, chaves de API e conexões são excluídos.</string>
     <string name="l10n_bk_unlock_title">Desbloquear seu backup</string>
     <string name="l10n_bk_unlock_confirm">Desbloquear e revisar</string>
     <string name="l10n_bk_unlock_paste">Cole a chave de recuperação %1$s que você salvou ao criar este backup. Seu histórico atual será mantido.</string>
@@ -1728,7 +1728,7 @@
     <string name="l10n_bk_delete_title">Apagar os backups do Google?</string>
     <string name="l10n_bk_delete_confirm">Apagar backups</string>
     <string name="l10n_bk_working">Processando…</string>
-    <string name="l10n_bk_delete_body">Apagar todos os backups do BabbleScribe em %1$s? As notas deste telefone permanecem. O backup é desativado aqui e nenhum telefone poderá restaurar esses backups depois. Outros telefones que fazem backup nesta conta voltarão a fazer backup por conta própria: desative-os ou use Recomeçar para fazê-los parar.</string>
+    <string name="l10n_bk_delete_body">Excluir todos os backups do BabbleScribe em %1$s? As notas deste celular ficam. O backup para aqui; outros celulares continuam se não forem parados.</string>
     <string name="l10n_bk_why_unfit">você tem mais trechos do que um backup comporta, ou eles são grandes demais</string>
     <string name="l10n_bk_why_unread">não foi possível ler seus trechos neste telefone</string>
     <string name="l10n_bk_note_left_out">Seu último backup não tem as Configurações: %1$s, e não havia Configurações anteriores para manter. As notas foram incluídas no backup.</string>
@@ -1805,7 +1805,7 @@
     <string name="l10n_bk_change_confirm">Alterar senha</string>
     <string name="l10n_bk_start_over_title">Recomeçar?</string>
     <string name="l10n_bk_start_over_confirm">Apagar backups e recomeçar</string>
-    <string name="l10n_bk_start_over_body">Isto apaga todos os backups do BabbleScribe na sua conta do Google e cria uma nova senha de backup. Os outros telefones pedirão a nova senha. Use se a senha antiga puder ter vazado. As notas deste telefone permanecem e o próximo backup envia tudo de novo.</string>
+    <string name="l10n_bk_start_over_body">Exclui todos os backups do BabbleScribe na sua conta Google e define uma nova senha. As notas deste celular ficam.</string>
     <string name="l10n_srv_refused_http">Este endereço salvo usa HTTP simples, que esta versão recusa. Digite um endereço https://.</string>
     <string name="l10n_srv_connecting">Conectando…</string>
     <string name="l10n_srv_connected_enabled">Conectado. O modelo selecionado está ativado.</string>
@@ -2214,7 +2214,7 @@
     <string name="l10n_set_models_none_body">Escolha Todos para ver todos os modelos.</string>
     <string name="l10n_set_models_speaker">Rótulos de falantes</string>
     <string name="l10n_set_models_speaker_desc">Arquivos que distinguem as vozes na gravação de uma reunião. Rodam neste telefone, então nenhum áudio é enviado a lugar nenhum.</string>
-    <string name="l10n_set_models_learn">Baixe pelo Wi-Fi e mantenha o BabbleScribe aberto até a instalação terminar; é preciso mais espaço livre durante a instalação. Para ditar totalmente offline, desative o refinamento de texto e os comandos de voz na nuvem. A fala fica no telefone; as tarefas de texto opcionais seguem a conexão selecionada. Os modelos de fala e os arquivos de rótulos de falantes são baixados do Hugging Face, cada arquivo fixado em uma versão específica (apenas o Parakeet 110M ainda vem das versões do GitHub do sherpa-onnx), e o modelo de refinamento é baixado do Hugging Face; nenhum desses downloads envia suas palavras. Cada modelo mantém sua própria licença. A velocidade e o uso de bateria dependem do modelo e do dispositivo.</string>
+    <string name="l10n_set_models_learn">Baixe pelo Wi-Fi e mantenha o BabbleScribe aberto durante a instalação; é preciso espaço livre extra. Downloads nunca enviam suas palavras.</string>
     <string name="l10n_set_models_delete_title">Excluir %1$s?</string>
     <string name="l10n_set_models_delete">Excluir modelo</string>
     <string name="l10n_set_models_keep">Manter modelo</string>
@@ -2408,10 +2408,10 @@
     <string name="l10n_fin_c_bk_paused_network">O Google ficou inacessível no meio do processo. Alguns backups podem ter sido apagados. O backup fica pausado até você tentar novamente.</string>
     <string name="l10n_fin_c_bk_paused_server">O Google Drive não concluiu. Alguns backups podem ter sido apagados. O backup fica pausado até você tentar novamente.</string>
     <string name="l10n_fin_c_bk_paused_auth">O Google precisa que você conecte a conta novamente. O backup fica pausado até você tentar novamente.</string>
-    <string name="l10n_fin_c_bk_key_files">Há arquivos inesperados demais onde o BabbleScribe guarda a chave do backup no seu Google Drive. Nada foi alterado. Um telefone que já faz backup aqui remove os falsos nos próximos backups; ou use Começar de novo.</string>
+    <string name="l10n_fin_c_bk_key_files">Há arquivos inesperados demais na pasta de chaves do Google Drive. Nada mudou. Um celular já ativo os remove, ou use Recomeçar.</string>
     <string name="l10n_fin_c_bk_password_changed">A senha deste backup foi alterada. Use a nova senha.</string>
-    <string name="l10n_fin_c_bk_incomplete">Sua senha foi alterada, mas a cópia antiga da chave ainda não pôde ser removida do Google. Até lá, a senha antiga ainda pode abrir cópias mais antigas. Telefones novos a recusam. O BabbleScribe tentará de novo no próximo backup.</string>
-    <string name="l10n_fin_c_bk_superseded">Outro telefone alterou a senha no mesmo momento e a dele é a que vale. Sua alteração foi retirada; a senha antiga não voltou.</string>
+    <string name="l10n_fin_c_bk_incomplete">Senha alterada, mas a chave antiga continua no Google e pode abrir backups antigos. O BabbleScribe tentará de novo no próximo backup.</string>
+    <string name="l10n_fin_c_bk_superseded">Outro celular alterou a senha ao mesmo tempo, então a senha dele está ativa. Sua alteração foi cancelada.</string>
     <string name="l10n_fin_c_bk_paused_first">O backup está pausado porque um Começar de novo ou uma exclusão não terminou. Conclua-o primeiro.</string>
     <string name="l10n_fin_c_bk_not_current">Essa não é a sua senha de backup atual.</string>
     <string name="l10n_fin_c_bk_turn_on_first">Ative o backup primeiro.</string>

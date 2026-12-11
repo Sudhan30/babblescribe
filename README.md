@@ -51,7 +51,7 @@
 * Record inside BabbleScribe, use the optional voice keyboard (a keyboard with a microphone and no typing keys), or use the optional floating mic to insert text into the field you are typing in.
 
 **Speech**
-* On-phone models: Parakeet, Whisper, Nemotron, Omnilingual, IndicConformer and Moonshine. They work offline and cover many languages, including English and Tamil.
+* On-phone models: Parakeet, Whisper, Nemotron, Omnilingual, IndicConformer and Moonshine. They work offline and cover many languages, including English and Tamil. Speech models, speaker label files and the on-phone polishing model download from Hugging Face (each file pinned to one fixed version; Parakeet 110M comes from sherpa-onnx's GitHub releases) and never send your words. Every model keeps its own licence.
 * Bring your own speech service: OpenAI, Groq, OpenRouter, ElevenLabs, Sarvam, Deepgram, Google Gemini (a free AI Studio key works), another compatible API, or your own server.
 
 **Polishing**

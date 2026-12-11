@@ -369,7 +369,7 @@
     <string name="snippets_try_note">Esto se ejecuta en tu teléfono. No se envía ni se guarda nada.</string>
     <string name="snippets_try_off">Los fragmentos están desactivados. Actívalos arriba para probarlos aquí.</string>
     <string name="snippets_try_empty">Añade primero un fragmento y pruébalo aquí.</string>
-    <string name="snippets_privacy_note">Los fragmentos se guardan cifrados en este teléfono y nunca se envían a ningún sitio. La única excepción es una copia de seguridad que actives: lleva tus fragmentos dentro de su archivo cifrado. El micrófono flotante no distingue un campo incógnito, así que puede expandir allí.</string>
+    <string name="snippets_privacy_note">Los fragmentos siguen cifrados en este teléfono y solo se incluyen en copias cifradas. El micrófono flotante aún puede expandirlos en campos de incógnito.</string>
 
     <string name="corr_title">¿Añadir a tu diccionario?</string>
     <string name="corr_changed">Cambiaste “%1$s” por esto</string>
@@ -1167,7 +1167,7 @@
     <string name="insx_clear_filters">Borrar filtros</string>
     <string name="insx_empty_quiet_body">No se guardó ninguna nota en %1$s. Pasa a otro periodo para ver otros momentos.</string>
     <string name="insx_empty_quiet_title">Un tramo tranquilo</string>
-    <string name="insx_footer">Las estadísticas se calculan en este teléfono a partir del historial guardado. Los temas y el tono solo se buscan cuando tocas, con la conexión que elijas. Se excluyen los dictados privados y sin guardar. Al borrar una nota se elimina su aportación, incluidos los temas.</string>
+    <string name="insx_footer">Calculado en este teléfono con notas guardadas; los temas solo se ejecutan al tocar. Se excluyen tomas privadas y sin guardar; las notas borradas se quitan.</string>
     <string name="insx_prev_period">Periodo anterior (%1$s): %2$s</string>
     <string name="insx_next_period">Periodo siguiente (%1$s): %2$s</string>
     <string name="insx_period_latest">es el periodo más reciente (%1$s)</string>
@@ -1499,7 +1499,7 @@
     <string name="insy_cl_hand">Editado a mano</string>
     <string name="insy_cl_hand_sup">Cambiado tras el reconocimiento en notas donde no se ejecutó el pulido.</string>
     <string name="insy_cl_changed">Cambiado tras el pulido</string>
-    <string name="insy_cl_note">Las palabras eliminadas son las palabras originales menos las finales, contadas por nota y nunca por debajo de cero. BabbleScribe no registra quién cambió una nota pulida, así que no se distinguen los cambios del pulido de las ediciones manuales posteriores.</string>
+    <string name="insy_cl_note">Las palabras quitadas son las originales menos las finales, nunca menos de cero. No se distinguen los cambios de pulido de las ediciones manuales.</string>
     <string name="insy_pace_words_min">%1$s palabras / min</string>
     <string name="insy_pace_none">Ninguna nota de %1$s tiene duración grabada, así que no hay ritmo disponible.</string>
     <string name="insy_pace_with_median">Tu ritmo en %1$s fue de %2$s, con una nota típica de %3$s.</string>
@@ -1532,7 +1532,7 @@
     <string name="insy_vocab_summary">En %1$s usaste %2$s palabras distintas entre %3$s.</string>
     <string name="insy_vocab_row_value">%1$s palabras distintas</string>
     <string name="insy_vocab_variety">Índice de variedad %1$s sobre %2$s</string>
-    <string name="insy_vocab_note">El índice de variedad examina cada tramo de 100 palabras y promedia cuántas son distintas, así que un periodo largo y uno corto se comparan con justicia. Los idiomas nunca se mezclan y cada uno necesita 300 palabras para aparecer.</string>
+    <string name="insy_vocab_note">La puntuación promedia palabras únicas cada 100 palabras para comparar periodos. Los idiomas no se mezclan y cada uno necesita 300 palabras.</string>
     <string name="insy_recap_title">Tu semana en repaso</string>
     <string name="insy_recap_range">%1$d %2$s a %3$d %4$s</string>
     <string name="insy_recap_dismiss">Descartar el resumen semanal</string>
@@ -1689,10 +1689,10 @@
     <string name="l10n_bk_recovery_key">Clave de recuperación</string>
     <string name="l10n_bk_recovery_key_sub">Guárdala en un lugar seguro, aparte de la copia</string>
     <string name="l10n_bk_last_file">Última copia en archivo: %1$s</string>
-    <string name="l10n_bk_file_learn">En el selector de archivos de Android, elige Google Drive y tu cuenta de Google, o guarda en otra ubicación. Google Drive debe estar instalado y con la sesión iniciada para aparecer ahí. Las copias son manuales: crea una nueva antes de cambiar de teléfono o desinstalar la app.</string>
+    <string name="l10n_bk_file_learn">Elige Google Drive u otra ubicación en el selector. Las copias son manuales: haz una nueva antes de cambiar de teléfono.</string>
     <string name="l10n_bk_key_note">Guarda tu clave de recuperación en un lugar seguro, aparte de la copia. Sin ella, un teléfono nuevo no puede desbloquear tu historial.</string>
     <string name="l10n_bk_includes_label">Qué incluye una copia</string>
-    <string name="l10n_bk_includes_body">La restauración combina las notas sin borrar el historial de este teléfono. Se incluyen el texto original, las ediciones, las versiones anteriores de una nota (salvo que las desactives), los títulos, los fijados, las fechas y las pistas de idioma; también se pueden restaurar el diccionario y las preferencias de objetivo e idioma. No se incluyen el audio, los modelos descargados, las claves de API, los tokens de emparejamiento ni los ajustes de conexión, así que vuelve a conectar las conexiones de voz al cambiar de teléfono. Las sesiones privadas no se guardan ni se copian. Los archivos de copia pueden contener notas que borres más tarde; gestiona esos archivos por separado.</string>
+    <string name="l10n_bk_includes_body">Restaurar combina notas sin borrar el historial. Incluye notas y ajustes elegidos; excluye audio, modelos, claves API y conexiones.</string>
     <string name="l10n_bk_unlock_title">Desbloquear tu copia</string>
     <string name="l10n_bk_unlock_confirm">Desbloquear y revisar</string>
     <string name="l10n_bk_unlock_paste">Pega la clave de recuperación %1$s que guardaste al crear esta copia. Tu historial actual se mantendrá.</string>
@@ -1728,7 +1728,7 @@
     <string name="l10n_bk_delete_title">¿Borrar las copias de Google?</string>
     <string name="l10n_bk_delete_confirm">Borrar copias</string>
     <string name="l10n_bk_working">Procesando…</string>
-    <string name="l10n_bk_delete_body">¿Borrar todas las copias de BabbleScribe de %1$s? Las notas de este teléfono se quedan. Las copias se desactivan aquí y ningún teléfono podrá restaurarlas después. Los demás teléfonos que hacen copias en esta cuenta volverán a hacerlas por su cuenta: desactívalas en ellos o usa Empezar de nuevo para que paren.</string>
+    <string name="l10n_bk_delete_body">¿Borrar todas las copias de BabbleScribe en %1$s? Las notas aquí se quedan. La copia se detiene aquí; otros teléfonos siguen salvo que los pares.</string>
     <string name="l10n_bk_why_unfit">tienes más fragmentos de los que cabe en una copia, o son demasiado grandes</string>
     <string name="l10n_bk_why_unread">no se pudieron leer tus fragmentos en este teléfono</string>
     <string name="l10n_bk_note_left_out">Tu última copia no tiene Ajustes: %1$s, y no había Ajustes anteriores que conservar. Las notas sí se copiaron.</string>
@@ -1805,7 +1805,7 @@
     <string name="l10n_bk_change_confirm">Cambiar contraseña</string>
     <string name="l10n_bk_start_over_title">¿Empezar de nuevo?</string>
     <string name="l10n_bk_start_over_confirm">Borrar copias y empezar de nuevo</string>
-    <string name="l10n_bk_start_over_body">Esto borra todas las copias de BabbleScribe de tu cuenta de Google y crea una contraseña nueva para la copia. Los demás teléfonos pedirán la contraseña nueva. Úsalo si la contraseña anterior pudo filtrarse. Las notas de este teléfono se quedan y la próxima copia vuelve a subirlo todo.</string>
+    <string name="l10n_bk_start_over_body">Borra todas las copias de BabbleScribe en tu cuenta de Google y fija una nueva contraseña. Las notas en este teléfono se quedan.</string>
     <string name="l10n_srv_refused_http">Esta dirección guardada usa HTTP sin cifrar, que esta versión rechaza. Introduce una dirección https://.</string>
     <string name="l10n_srv_connecting">Conectando…</string>
     <string name="l10n_srv_connected_enabled">Conectado. Tu modelo seleccionado está habilitado.</string>
@@ -2214,7 +2214,7 @@
     <string name="l10n_set_models_none_body">Elige Todos para ver todos los modelos.</string>
     <string name="l10n_set_models_speaker">Etiquetas de hablantes</string>
     <string name="l10n_set_models_speaker_desc">Archivos que distinguen las voces en la grabación de una reunión. Se ejecutan en este teléfono, así que no se envía audio a ninguna parte.</string>
-    <string name="l10n_set_models_learn">Descarga con Wi-Fi y mantén BabbleScribe abierto hasta que termine la instalación; durante la instalación se necesita espacio libre adicional. Para dictar totalmente sin conexión, desactiva el pulido de texto y los comandos de voz en la nube. La voz se queda en el teléfono; las tareas de texto opcionales siguen la conexión que elegiste. Los modelos de voz y los archivos de etiquetas de hablantes se descargan de Hugging Face, cada archivo fijado a una versión concreta (solo Parakeet 110M sigue viniendo de las versiones de GitHub de sherpa-onnx), y el modelo de pulido se descarga de Hugging Face; ninguna de esas descargas envía tus palabras. Cada modelo conserva su propia licencia. La velocidad y el uso de batería dependen del modelo y del dispositivo.</string>
+    <string name="l10n_set_models_learn">Descarga por Wi-Fi y mantén BabbleScribe abierto durante la instalación; hace falta espacio libre extra. Las descargas nunca envían tus palabras.</string>
     <string name="l10n_set_models_delete_title">¿Eliminar %1$s?</string>
     <string name="l10n_set_models_delete">Eliminar modelo</string>
     <string name="l10n_set_models_keep">Conservar modelo</string>
@@ -2408,10 +2408,10 @@
     <string name="l10n_fin_c_bk_paused_network">Se perdió la conexión con Google a medias. Puede que se hayan borrado algunas copias. La copia de seguridad queda en pausa hasta que lo intentes de nuevo.</string>
     <string name="l10n_fin_c_bk_paused_server">Google Drive no terminó. Puede que se hayan borrado algunas copias. La copia de seguridad queda en pausa hasta que lo intentes de nuevo.</string>
     <string name="l10n_fin_c_bk_paused_auth">Google necesita que vuelvas a conectar la cuenta. La copia de seguridad queda en pausa hasta que lo intentes de nuevo.</string>
-    <string name="l10n_fin_c_bk_key_files">Hay demasiados archivos inesperados donde BabbleScribe guarda su clave de copia en tu Google Drive. No se cambió nada. Un teléfono que ya hace copias aquí quitará los falsos en las próximas copias; o usa Empezar de nuevo.</string>
+    <string name="l10n_fin_c_bk_key_files">Hay demasiados archivos inesperados en tu carpeta de claves de Google Drive. No se cambió nada. Un teléfono existente los quita, o usa Empezar de nuevo.</string>
     <string name="l10n_fin_c_bk_password_changed">Se cambió la contraseña de esta copia. Usa la contraseña nueva.</string>
-    <string name="l10n_fin_c_bk_incomplete">Tu contraseña se cambió, pero aún no se pudo quitar de Google la copia antigua de la clave. Hasta entonces, la contraseña anterior puede abrir copias más antiguas. Los teléfonos nuevos la rechazan. BabbleScribe lo intentará de nuevo en la próxima copia.</string>
-    <string name="l10n_fin_c_bk_superseded">Otro teléfono cambió la contraseña en el mismo momento y la suya es la que vale. Tu cambio se retiró; la contraseña anterior no vuelve a estar activa.</string>
+    <string name="l10n_fin_c_bk_incomplete">Se cambió la contraseña, pero la clave anterior sigue en Google y podría abrir copias antiguas. BabbleScribe reintentará en la próxima copia.</string>
+    <string name="l10n_fin_c_bk_superseded">Otro teléfono cambió la contraseña al mismo tiempo, así que su contraseña está activa. Tu cambio se retiró.</string>
     <string name="l10n_fin_c_bk_paused_first">La copia de seguridad está en pausa porque un reinicio o un borrado no terminó. Termínalo primero.</string>
     <string name="l10n_fin_c_bk_not_current">Esa no es tu contraseña de copia actual.</string>
     <string name="l10n_fin_c_bk_turn_on_first">Activa primero la copia de seguridad.</string>

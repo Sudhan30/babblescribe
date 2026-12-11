@@ -368,7 +368,7 @@
     <string name="snippets_try_note">This runs on your phone. Nothing is sent or saved.</string>
     <string name="snippets_try_off">Snippets are off. Turn them on above to try them here.</string>
     <string name="snippets_try_empty">Add a snippet first, then try it here.</string>
-    <string name="snippets_privacy_note">Snippets are kept encrypted on this phone and are never sent anywhere. The one exception is a backup you turn on: it carries your snippets inside its encrypted file. The floating mic cannot tell an incognito field apart, so it may expand there.</string>
+    <string name="snippets_privacy_note">Snippets stay encrypted on this phone and are included only in encrypted backups. The floating mic may still expand them in incognito fields.</string>
 
     <string name="corr_title">Add to your dictionary?</string>
     <string name="corr_changed">You changed “%1$s” to this</string>
@@ -1172,7 +1172,7 @@
     <string name="insx_clear_filters">Clear filters</string>
     <string name="insx_empty_quiet_body">No notes were saved in %1$s. Step to another period to look at other times.</string>
     <string name="insx_empty_quiet_title">A quiet stretch</string>
-    <string name="insx_footer">Insights are worked out on this phone from saved history. Themes and tone are found only when you tap, using the connection you choose. Private and unsaved takes are excluded. Deleting a note removes its contribution, themes included.</string>
+    <string name="insx_footer">Computed on this phone from saved notes; themes run only on tap. Private and unsaved takes are excluded, and deleted notes are removed.</string>
     <string name="insx_prev_period">Previous %1$s, %2$s</string>
     <string name="insx_next_period">Next %1$s, %2$s</string>
     <string name="insx_period_latest">this %1$s is the latest</string>
@@ -1504,7 +1504,7 @@
     <string name="insy_cl_hand">Edited by hand</string>
     <string name="insy_cl_hand_sup">Changed after recognition in notes where no polishing ran.</string>
     <string name="insy_cl_changed">Changed after polishing</string>
-    <string name="insy_cl_note">Words removed are the original words minus the final words, counted per note and never below zero. BabbleScribe does not record who changed a polished note, so polishing changes and later hand edits to those notes cannot be told apart.</string>
+    <string name="insy_cl_note">Words removed equal original minus final words, never below zero. Polishing changes and later hand edits to a note cannot be told apart.</string>
     <string name="insy_pace_words_min">%1$s words / min</string>
     <string name="insy_pace_none">No note in %1$s has a recorded duration, so pace is not available.</string>
     <string name="insy_pace_with_median">Your pace in %1$s was %2$s, with a typical single note at %3$s.</string>
@@ -1537,7 +1537,7 @@
     <string name="insy_vocab_summary">In %1$s you used %2$s different words across %3$s.</string>
     <string name="insy_vocab_row_value">%1$s different words</string>
     <string name="insy_vocab_variety">Variety score %1$s from %2$s</string>
-    <string name="insy_vocab_note">The variety score looks at every 100 words in turn and averages how many differ, so a long period and a short one compare fairly. Languages are never mixed, and each needs 300 words before it appears.</string>
+    <string name="insy_vocab_note">Scores average unique words per 100 words, so period lengths compare fairly. Languages stay separate, and each needs 300 words to appear.</string>
     <string name="insy_recap_title">Your week in review</string>
     <string name="insy_recap_range">%1$d %2$s to %3$d %4$s</string>
     <string name="insy_recap_dismiss">Dismiss weekly recap</string>
@@ -1694,10 +1694,10 @@
     <string name="l10n_bk_recovery_key">Recovery key</string>
     <string name="l10n_bk_recovery_key_sub">Keep it somewhere safe, separate from the backup</string>
     <string name="l10n_bk_last_file">Last file backup: %1$s</string>
-    <string name="l10n_bk_file_learn">In Android’s file picker, choose Google Drive and your Google account, or save to another location. Google Drive must be installed and signed in to appear there. Backups are manual: create a fresh one before replacing or uninstalling your phone.</string>
+    <string name="l10n_bk_file_learn">Pick Google Drive or another location in the file picker. Backups are manual: make a fresh one before changing phones.</string>
     <string name="l10n_bk_key_note">Save your recovery key somewhere safe, separate from the backup. Without it, a new phone cannot unlock your history.</string>
     <string name="l10n_bk_includes_label">What a backup includes</string>
-    <string name="l10n_bk_includes_body">Restore merges notes without deleting this phone’s history. Original text, edits, earlier versions of a note (unless you turn them off), titles, pins, dates and language hints are included; dictionary, goal and language preferences can be restored too. Audio, downloaded models, API keys, pairing tokens and connection settings are excluded, so reconnect speech connections after moving phones. Private sessions are not saved or backed up. Backup files can contain notes you later delete; manage those files separately.</string>
+    <string name="l10n_bk_includes_body">Restore merges notes without deleting phone history. Notes and chosen settings are included; audio, models, API keys, and connections are excluded.</string>
     <string name="l10n_bk_unlock_title">Unlock your backup</string>
     <string name="l10n_bk_unlock_confirm">Unlock and review</string>
     <string name="l10n_bk_unlock_paste">Paste the %1$s recovery key you saved when creating this backup. Your current history will stay in place.</string>
@@ -1733,7 +1733,7 @@
     <string name="l10n_bk_delete_title">Delete backups from Google?</string>
     <string name="l10n_bk_delete_confirm">Delete backups</string>
     <string name="l10n_bk_working">Working…</string>
-    <string name="l10n_bk_delete_body">Delete every BabbleScribe backup in %1$s? Notes on this phone stay. Backing up turns off here, and no phone can restore these backups afterwards. Other phones that back up to this account will start backing up again on their own: turn them off, or use Start over to make them stop.</string>
+    <string name="l10n_bk_delete_body">Delete all BabbleScribe backups in %1$s? Notes on this phone stay. Backing up stops here; other phones keep backing up unless stopped.</string>
     <string name="l10n_bk_why_unfit">you have more snippets than a backup can hold, or they are too large</string>
     <string name="l10n_bk_why_unread">your snippets could not be read on this phone</string>
     <string name="l10n_bk_note_left_out">Your latest backup has no Settings: %1$s, and there were no earlier Settings to keep. Notes were backed up.</string>
@@ -1811,7 +1811,7 @@
     <string name="l10n_bk_change_confirm">Change password</string>
     <string name="l10n_bk_start_over_title">Start over?</string>
     <string name="l10n_bk_start_over_confirm">Delete backups and start over</string>
-    <string name="l10n_bk_start_over_body">This deletes every BabbleScribe backup in your Google account and makes a new backup password. Other phones will ask for the new password. Use it if the old password may have leaked. Notes on this phone stay, and the next backup uploads everything again.</string>
+    <string name="l10n_bk_start_over_body">Deletes every BabbleScribe backup in your Google account and sets a new password. Notes on this phone stay.</string>
     <string name="l10n_srv_refused_http">This saved address uses plain HTTP, which this version refuses. Enter an https:// address.</string>
     <string name="l10n_srv_connecting">Connecting…</string>
     <string name="l10n_srv_connected_enabled">Connected. Your selected model is enabled.</string>
@@ -2220,7 +2220,7 @@
     <string name="l10n_set_models_none_body">Choose All to see every model.</string>
     <string name="l10n_set_models_speaker">Speaker labels</string>
     <string name="l10n_set_models_speaker_desc">Files that tell voices apart in a meeting recording. They run on this phone, so no audio is sent anywhere.</string>
-    <string name="l10n_set_models_learn">Download over Wi-Fi and keep BabbleScribe open until installation finishes; extra free space is needed while installing. For fully offline dictation, switch text polishing and cloud voice commands off. Speech stays on the phone; optional text tasks follow your selected connection. Speech models and speaker label files download from Hugging Face, each file pinned to one fixed version (only Parakeet 110M still comes from sherpa-onnx’s GitHub releases), and the polishing model downloads from Hugging Face; none of those downloads send your words. Every model keeps its own licence. Speed and battery use depend on the model and device.</string>
+    <string name="l10n_set_models_learn">Download over Wi-Fi and keep BabbleScribe open while installing; extra free space is needed. Downloads never send your words.</string>
     <string name="l10n_set_models_delete_title">Delete %1$s?</string>
     <string name="l10n_set_models_delete">Delete model</string>
     <string name="l10n_set_models_keep">Keep model</string>
@@ -2414,10 +2414,10 @@
     <string name="l10n_fin_c_bk_paused_network">Could not reach Google part way. Some backups may be gone. Backing up is paused until you try again.</string>
     <string name="l10n_fin_c_bk_paused_server">Google Drive did not finish. Some backups may be gone. Backing up is paused until you try again.</string>
     <string name="l10n_fin_c_bk_paused_auth">Google needs you to connect the account again. Backing up is paused until you try again.</string>
-    <string name="l10n_fin_c_bk_key_files">Far too many unexpected files sit where BabbleScribe keeps its backup key in your Google Drive. Nothing was changed. A phone that already backs up here removes the fake ones over the next backups; or use Start over.</string>
+    <string name="l10n_fin_c_bk_key_files">Too many unexpected files sit in your Google Drive key folder. Nothing changed. An existing phone removes them, or use Start over.</string>
     <string name="l10n_fin_c_bk_password_changed">This backup\'s password was changed. Use the new password.</string>
-    <string name="l10n_fin_c_bk_incomplete">Your password was changed, but the old copy of the key could not be removed from Google yet. Until it is, the old password may still open older copies. New phones refuse it. BabbleScribe will try again on the next backup.</string>
-    <string name="l10n_fin_c_bk_superseded">Another phone changed the password at the same moment, and its password is the one in force. Your change was withdrawn; the old password is not back.</string>
+    <string name="l10n_fin_c_bk_incomplete">Password changed, but the old key remains in Google and may still open older backups. BabbleScribe will retry on the next backup.</string>
+    <string name="l10n_fin_c_bk_superseded">Another phone changed the password at the same time, so its password is active. Your change was withdrawn.</string>
     <string name="l10n_fin_c_bk_paused_first">Backing up is paused because a Start over or a deletion did not finish. Finish it first.</string>
     <string name="l10n_fin_c_bk_not_current">That is not your current backup password.</string>
     <string name="l10n_fin_c_bk_turn_on_first">Turn on backup first.</string>

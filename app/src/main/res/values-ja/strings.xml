@@ -369,7 +369,7 @@
     <string name="snippets_try_note">これは端末内で実行されます。何も送信も保存もされません。</string>
     <string name="snippets_try_off">スニペットはオフです。上でオンにすると、ここで試せます。</string>
     <string name="snippets_try_empty">先にスニペットを追加すると、ここで試せます。</string>
-    <string name="snippets_privacy_note">スニペットはこの端末に暗号化されて保存され、どこにも送信されません。例外は、オンにしたバックアップだけです。暗号化されたファイルの中にスニペットが含まれます。フローティングマイクはシークレット欄を判別できないため、そこでも展開することがあります。</string>
+    <string name="snippets_privacy_note">スニペットはこの端末で暗号化され、暗号化バックアップにのみ含まれます。フローティングマイクはシークレット欄でも展開する場合があります。</string>
 
     <string name="corr_title">辞書に追加しますか？</string>
     <string name="corr_changed">「%1$s」をこの表記に直しました</string>
@@ -1167,7 +1167,7 @@
     <string name="insx_clear_filters">フィルターを解除</string>
     <string name="insx_empty_quiet_body">%1$s には保存されたノートがありません。別の期間に移動して、ほかの時期を見てみましょう。</string>
     <string name="insx_empty_quiet_title">静かな期間</string>
-    <string name="insx_footer">インサイトは、保存された履歴をもとにこのスマートフォン上で計算されます。テーマとトーンは、タップしたときだけ、選んだ接続を使って調べられます。プライベートな音声入力や未保存の音声入力は含まれません。ノートを削除すると、テーマを含め、そのノートの集計も取り除かれます。</string>
+    <string name="insx_footer">保存済みメモからこの端末で計算され、テーマはタップ時のみ実行されます。プライベートや未保存の録音は除外され、削除したメモは取り除かれます。</string>
     <string name="insx_prev_period">前の%1$s、%2$s</string>
     <string name="insx_next_period">次の%1$s、%2$s</string>
     <string name="insx_period_latest">この%1$sが最新です</string>
@@ -1499,7 +1499,7 @@
     <string name="insy_cl_hand">手動で編集</string>
     <string name="insy_cl_hand_sup">整形が実行されなかったノートで、音声認識後に変更されたものです。</string>
     <string name="insy_cl_changed">整形後に変更</string>
-    <string name="insy_cl_note">削除された言葉の数は、元の言葉数から最終的な言葉数を引いたもので、ノートごとに数え、0を下回ることはありません。整形されたノートを誰が変更したかは記録されないため、整形による変更とその後の手動編集は区別できません。</string>
+    <string name="insy_cl_note">削除語数は元の語数から最終語数を引いた値で、0未満にはなりません。整形による変更と後の手動編集は区別されません。</string>
     <string name="insy_pace_words_min">%1$s語/分</string>
     <string name="insy_pace_none">%1$sのノートには録音時間がないため、話す速さは表示できません。</string>
     <string name="insy_pace_with_median">%1$sの話す速さは%2$sで、1件のノートの典型的な速さは%3$sでした。</string>
@@ -1532,7 +1532,7 @@
     <string name="insy_vocab_summary">%1$sでは、%3$sのうち%2$s種類の言葉を使いました。</string>
     <string name="insy_vocab_row_value">%1$s種類の言葉</string>
     <string name="insy_vocab_variety">多様性スコア %1$s(%2$sから算出)</string>
-    <string name="insy_vocab_note">多様性スコアは、100語ずつ区切って異なる言葉がいくつあるかの平均を取るため、長い期間と短い期間を公平に比べられます。言語は混ぜず、各言語は300語に達すると表示されます。</string>
+    <string name="insy_vocab_note">スコアは100語ごとの固有語数の平均で、期間を公平に比較します。言語は混ざらず、各言語300語で表示されます。</string>
     <string name="insy_recap_title">今週のふりかえり</string>
     <string name="insy_recap_range">%2$s%1$d日から%4$s%3$d日</string>
     <string name="insy_recap_dismiss">週のふりかえりを閉じる</string>
@@ -1689,10 +1689,10 @@
     <string name="l10n_bk_recovery_key">復元キー</string>
     <string name="l10n_bk_recovery_key_sub">バックアップとは別の安全な場所に保管してください</string>
     <string name="l10n_bk_last_file">最後のファイルバックアップ: %1$s</string>
-    <string name="l10n_bk_file_learn">Android のファイル選択画面で Google ドライブと Google アカウントを選ぶか、別の場所に保存します。Google ドライブが表示されるには、アプリがインストールされ、ログインしている必要があります。バックアップは手動です。スマートフォンの買い替えやアンインストールの前に、新しいバックアップを作成してください。</string>
+    <string name="l10n_bk_file_learn">ファイル選択でGoogleドライブなどを選びます。バックアップは手動です。機種変更の前に新しく作成してください。</string>
     <string name="l10n_bk_key_note">復元キーはバックアップとは別の安全な場所に保管してください。キーがないと、新しいスマートフォンでは履歴のロックを解除できません。</string>
     <string name="l10n_bk_includes_label">バックアップに含まれるもの</string>
-    <string name="l10n_bk_includes_body">復元では、この端末の履歴を削除せずにノートを統合します。元のテキスト、編集、ノートの以前のバージョン（オフにした場合を除く）、タイトル、ピン留め、日付、言語のヒントが含まれます。辞書、目的、言語の設定も復元できます。音声、ダウンロード済みモデル、API キー、ペアリングトークン、接続設定は含まれないため、端末を移したあとは音声の接続をつなぎ直してください。プライベートセッションは保存もバックアップもされません。バックアップファイルには、あとで削除したノートが残っている場合があるため、ファイルは別途管理してください。</string>
+    <string name="l10n_bk_includes_body">復元は履歴を消さずにメモを統合します。メモと選択した設定は含まれ、音声、モデル、APIキー、接続は除外されます。</string>
     <string name="l10n_bk_unlock_title">バックアップのロックを解除</string>
     <string name="l10n_bk_unlock_confirm">ロック解除して確認</string>
     <string name="l10n_bk_unlock_paste">このバックアップの作成時に保存した %1$s の復元キーを貼り付けてください。現在の履歴はそのまま残ります。</string>
@@ -1728,7 +1728,7 @@
     <string name="l10n_bk_delete_title">Google からバックアップを削除しますか？</string>
     <string name="l10n_bk_delete_confirm">バックアップを削除</string>
     <string name="l10n_bk_working">処理しています…</string>
-    <string name="l10n_bk_delete_body">%1$s にあるすべての BabbleScribe バックアップを削除しますか？ この端末のノートは残ります。この端末でのバックアップはオフになり、削除後はどの端末でもこれらのバックアップを復元できません。このアカウントにバックアップしている他の端末は自動的にバックアップを再開するため、それらの端末でオフにするか、「最初からやり直す」で停止してください。</string>
+    <string name="l10n_bk_delete_body">%1$s のBabbleScribeバックアップをすべて削除しますか？この端末のメモは残ります。ここでのバックアップは停止しますが、他の端末は停止しない限り続きます。</string>
     <string name="l10n_bk_why_unfit">スニペットの数がバックアップに収まる上限を超えているか、サイズが大きすぎます</string>
     <string name="l10n_bk_why_unread">このスマートフォンでスニペットを読み取れませんでした</string>
     <string name="l10n_bk_note_left_out">最新のバックアップには設定が含まれていません。理由: %1$s。保持できる以前の設定もありませんでした。ノートはバックアップされました。</string>
@@ -1805,7 +1805,7 @@
     <string name="l10n_bk_change_confirm">パスワードを変更</string>
     <string name="l10n_bk_start_over_title">最初からやり直しますか？</string>
     <string name="l10n_bk_start_over_confirm">バックアップを削除して最初からやり直す</string>
-    <string name="l10n_bk_start_over_body">Google アカウントにあるすべての BabbleScribe バックアップを削除し、新しいバックアップのパスワードを作成します。他の端末では新しいパスワードの入力を求められます。以前のパスワードが漏れた可能性がある場合に使ってください。この端末のノートは残り、次回のバックアップですべてをもう一度アップロードします。</string>
+    <string name="l10n_bk_start_over_body">Googleアカウント内のBabbleScribeバックアップをすべて削除し、新しいパスワードを設定します。この端末のメモは残ります。</string>
     <string name="l10n_srv_refused_http">保存されているアドレスは暗号化されていない HTTP を使っており、このバージョンでは使用できません。https:// のアドレスを入力してください。</string>
     <string name="l10n_srv_connecting">接続しています…</string>
     <string name="l10n_srv_connected_enabled">接続しました。選択したモデルは有効です。</string>
@@ -2214,7 +2214,7 @@
     <string name="l10n_set_models_none_body">「すべて」を選ぶと全モデルが表示されます。</string>
     <string name="l10n_set_models_speaker">話者ラベル</string>
     <string name="l10n_set_models_speaker_desc">会議の録音で声を聞き分けるためのファイルです。このスマートフォン上で動くため、音声はどこにも送信されません。</string>
-    <string name="l10n_set_models_learn">Wi-Fi でダウンロードし、インストールが終わるまで BabbleScribe を開いたままにしてください。インストール中は追加の空き容量が必要です。完全にオフラインで音声入力するには、テキストの仕上げとクラウドの音声コマンドをオフにしてください。音声はスマートフォン内にとどまり、任意のテキスト処理は選択した接続に従います。音声モデルと話者ラベルのファイルは Hugging Face からダウンロードされ、各ファイルは固定バージョンに固定されています（Parakeet 110M だけは今も sherpa-onnx の GitHub リリースから取得します）。仕上げモデルも Hugging Face からダウンロードされます。これらのダウンロードであなたの言葉が送信されることはありません。各モデルには独自のライセンスがあります。速度とバッテリー消費はモデルと端末によって異なります。</string>
+    <string name="l10n_set_models_learn">Wi-Fiでダウンロードし、インストール中はBabbleScribeを開いたままにしてください。追加の空き容量が必要です。ダウンロードで言葉が送信されることはありません。</string>
     <string name="l10n_set_models_delete_title">%1$s を削除しますか？</string>
     <string name="l10n_set_models_delete">モデルを削除</string>
     <string name="l10n_set_models_keep">モデルを残す</string>
@@ -2408,10 +2408,10 @@
     <string name="l10n_fin_c_bk_paused_network">途中で Google に接続できなくなりました。一部のバックアップが削除された可能性があります。もう一度試すまで、バックアップは一時停止されます。</string>
     <string name="l10n_fin_c_bk_paused_server">Google ドライブが処理を完了しませんでした。一部のバックアップが削除された可能性があります。もう一度試すまで、バックアップは一時停止されます。</string>
     <string name="l10n_fin_c_bk_paused_auth">Google アカウントを再度接続する必要があります。もう一度試すまで、バックアップは一時停止されます。</string>
-    <string name="l10n_fin_c_bk_key_files">Google ドライブ内の BabbleScribe のバックアップキーの保管場所に、想定外のファイルが非常に多くあります。何も変更していません。すでにここへバックアップしているスマートフォンが、次回以降のバックアップで不正なファイルを削除します。または「最初からやり直す」を使ってください。</string>
+    <string name="l10n_fin_c_bk_key_files">Googleドライブの鍵フォルダに予期しないファイルが多すぎます。変更はありません。既存の端末が削除するか、最初からやり直してください。</string>
     <string name="l10n_fin_c_bk_password_changed">このバックアップのパスワードが変更されました。新しいパスワードを使ってください。</string>
-    <string name="l10n_fin_c_bk_incomplete">パスワードは変更されましたが、鍵の古いコピーはまだ Google から削除できていません。削除されるまでは、古いパスワードで以前のコピーが開けることがあります。新しいスマートフォンでは受け付けません。BabbleScribe は次回のバックアップでもう一度試します。</string>
-    <string name="l10n_fin_c_bk_superseded">別のスマートフォンが同時にパスワードを変更し、そちらのパスワードが有効になっています。あなたの変更は取り消されました。古いパスワードも元には戻りません。</string>
+    <string name="l10n_fin_c_bk_incomplete">パスワードは変更されましたが、古い鍵がGoogleに残り古いバックアップを開ける場合があります。次回のバックアップで再試行します。</string>
+    <string name="l10n_fin_c_bk_superseded">別の端末が同時にパスワードを変更したため、そちらが有効です。あなたの変更は取り消されました。</string>
     <string name="l10n_fin_c_bk_paused_first">「最初からやり直す」または削除が完了していないため、バックアップは一時停止中です。先にそちらを完了してください。</string>
     <string name="l10n_fin_c_bk_not_current">これは現在のバックアップパスワードではありません。</string>
     <string name="l10n_fin_c_bk_turn_on_first">先にバックアップをオンにしてください。</string>
