@@ -252,9 +252,6 @@
     <string name="settings_polishing_style_polished">精修 · 句子更流畅，语法更规范</string>
     <string name="settings_polishing_style_custom">自定义 · 你自己的说明</string>
     <string name="settings_polishing_style_light">轻度润色 · 标点并减少口头禅</string>
-    <string name="setup_polish_no_writing">改写、回复草稿和语音命令使用你自己的服务器或云密钥。你可以随时在设置、高级、写作中进行设置。</string>
-    <string name="setup_polish_writing_uses">写作使用%1$s</string>
-    <string name="setup_polish_writing_removed">已移除的连接</string>
     <string name="polish_style_off">润色已关闭。要使用某种风格，请在设置、润色中开启“润色我的听写”。</string>
     <string name="studio_polish_off">请在设置、润色中开启“润色我的听写”</string>
     <string name="vk_password_blocked">密码输入框中已关闭语音输入</string>
@@ -437,7 +434,6 @@
     <string name="phone_dialog_title">在这部手机上润色</string>
     <string name="phone_dialog_body">%1$s 会在这部手机上润色你的文字。不会发送到任何地方，所以在“仅限这部手机”和私密录音中也能使用。</string>
     <string name="phone_dialog_light">始终只做轻度润色：去掉语气词和口头更正，保留你自己的措辞。</string>
-    <string name="setup_polish_stays_off">在你下载模型或添加连接之前，润色将保持关闭。</string>
     <string name="phone_dialog_styles">它会使用你选择的风格：轻度润色保留你的原话，完整润色还会修正语法。</string>
     <string name="setup_floating_keyboard_note">语音键盘也可以在其他应用中听写。你可以稍后在“设置”的“输入”中开启。</string>
     <string name="phone_dialog_size">下载：%1$s。保存在这部手机上，可随时删除。</string>
@@ -1915,7 +1911,6 @@
     <string name="l10n_su_reconnect_notice">请在无障碍中先关闭再开启 BabbleScribe，让 Android 重新连接它</string>
     <string name="l10n_su_g_step_of">第 %1$d 步，共 %2$d 步 · %3$s</string>
     <string name="l10n_su_g_stage_choice">语音识别</string>
-    <string name="l10n_su_g_stage_polish">润色与写作</string>
     <string name="l10n_su_g_stage_practice">练习</string>
     <string name="l10n_su_g_stage_floating">悬浮麦克风</string>
     <string name="l10n_su_g_model_head">获取语音模型</string>
@@ -1960,7 +1955,7 @@
     <string name="l10n_su_g_mic_allowed">已允许使用麦克风。</string>
     <string name="l10n_su_g_skip_practice">跳过练习</string>
     <string name="l10n_su_g_pr_head">试试你的第一次听写</string>
-    <string name="l10n_su_g_pr_body">请说一句简短的话，文字会显示在下方。此练习不会保存，也不会有任何内容离开本机。</string>
+    <string name="l10n_su_g_pr_body">请说任意一句短话。文字会显示在下方。本次练习不会保存，也不会离开此手机。</string>
     <string name="l10n_su_g_pr_not_phone">练习只能在本机处理路径上进行。你的语音流程使用其他连接，请跳过此步骤。</string>
     <string name="l10n_su_g_pr_busy">BabbleScribe 中还有另一段录音未结束。请先结束它，或跳过练习。</string>
     <string name="l10n_su_g_start_rec">开始录音</string>
@@ -1974,18 +1969,8 @@
     <string name="l10n_su_g_pr_failed">没有成功，请重试。</string>
     <string name="l10n_su_p_head">润色</string>
     <string name="l10n_su_p_body">你说完后，BabbleScribe 可以去掉“嗯”之类的口头语，修正标点和大小写，并保持你的原意。</string>
-    <string name="l10n_su_p_style">风格</string>
-    <string name="l10n_su_p_recommended_paren">（推荐）</string>
-    <string name="l10n_su_p_style_off">关闭</string>
-    <string name="l10n_su_p_style_light_d">口头语、标点、大小写</string>
-    <string name="l10n_su_p_style_polished_d">还会修正语法并使句子更流畅</string>
-    <string name="l10n_su_p_phone_light">在本机上，%1$s 使用“轻度润色”。</string>
-    <string name="l10n_su_p_polish_phone">在本机上润色</string>
-    <string name="l10n_su_p_writing_tools">写作工具</string>
+    <string name="setup_polish_later">您可以稍后在“设置”、“润色”中开启润色功能。</string>
     <string name="l10n_su_p_keep_going">你可以继续操作，下载会在后台进行。</string>
-    <string name="l10n_su_p_other_model">选择其他模型</string>
-    <string name="l10n_su_p_choose_model">选择模型</string>
-    <string name="l10n_su_p_recommended_dot">\u0020· 推荐</string>
     <string name="l10n_su_f_head">添加悬浮麦克风</string>
     <string name="l10n_su_f_body">一个小麦克风会悬浮在任何应用之上。点按它即可向当前所在的输入框听写。</string>
     <string name="l10n_su_f_on">悬浮麦克风已开启。</string>
@@ -2011,7 +1996,6 @@
     <string name="l10n_su_w_pick_model">%1$s：选择模型</string>
     <string name="l10n_su_w_use_model">使用此模型</string>
     <string name="l10n_su_o_stop">停止并转写</string>
-    <string name="l10n_su_p_nothing_sent">不会向任何地方发送任何内容。</string>
     <string name="l10n_su_g_rec_start_failed">无法开始录音。</string>
     <string name="l10n_st_mic_allow">允许使用麦克风</string>
     <string name="l10n_st_mic_open_permissions">打开麦克风权限</string>

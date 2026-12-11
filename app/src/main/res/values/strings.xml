@@ -250,9 +250,6 @@
     <string name="settings_polishing_style_polished">Polished · smoother sentences and grammar</string>
     <string name="settings_polishing_style_custom">Custom · your own instructions</string>
     <string name="settings_polishing_style_light">Light polish · punctuation and fewer fillers</string>
-    <string name="setup_polish_no_writing">Rewrite, reply drafts and voice commands use your own server or a cloud key. Set them up any time in Settings, Advanced, Writing.</string>
-    <string name="setup_polish_writing_uses">Writing uses %1$s</string>
-    <string name="setup_polish_writing_removed">a removed connection</string>
     <string name="polish_style_off">Polishing is off. Turn on Polish my dictation in Settings, Polishing to use a style.</string>
     <string name="studio_polish_off">Turn on Polish my dictation in Settings, Polishing</string>
     <string name="vk_password_blocked">Voice input is off in password fields</string>
@@ -442,7 +439,6 @@
     <string name="phone_dialog_title">Polish on this phone</string>
     <string name="phone_dialog_body">%1$s polishes your words on this phone. Nothing is sent anywhere, so it also works with On this phone only and in private takes.</string>
     <string name="phone_dialog_light">It always uses light polishing: filler sounds and spoken corrections go, and your own wording stays.</string>
-    <string name="setup_polish_stays_off">Polishing stays off until you download a model or add a connection.</string>
     <string name="phone_dialog_styles">It uses the style you choose: light polishing keeps your own wording, full polishing also fixes grammar.</string>
     <string name="setup_floating_keyboard_note">The voice keyboard also dictates in other apps. You can switch it on later in Settings under Typing.</string>
     <string name="phone_dialog_size">Download: %1$s. It is kept on this phone, and you can remove it at any time.</string>
@@ -1921,7 +1917,6 @@
     <string name="l10n_su_reconnect_notice">Switch BabbleScribe off and on in Accessibility so Android reconnects it</string>
     <string name="l10n_su_g_step_of">Step %1$d of %2$d · %3$s</string>
     <string name="l10n_su_g_stage_choice">Speech recognition</string>
-    <string name="l10n_su_g_stage_polish">Polishing and writing</string>
     <string name="l10n_su_g_stage_practice">Practice</string>
     <string name="l10n_su_g_stage_floating">Floating mic</string>
     <string name="l10n_su_g_model_head">Get a speech model</string>
@@ -1966,7 +1961,7 @@
     <string name="l10n_su_g_mic_allowed">Microphone allowed.</string>
     <string name="l10n_su_g_skip_practice">Skip practice</string>
     <string name="l10n_su_g_pr_head">Try your first dictation</string>
-    <string name="l10n_su_g_pr_body">Say a short sentence. The words appear below. This practice is not saved and nothing leaves this phone.</string>
+    <string name="l10n_su_g_pr_body">Say any short sentence. The words appear below. This practice is not saved and nothing leaves this phone.</string>
     <string name="l10n_su_g_pr_not_phone">Practice runs only on the phone route. Your speech flow uses another connection, so skip this step.</string>
     <string name="l10n_su_g_pr_busy">Another recording is open in BabbleScribe. Finish it first, or skip practice.</string>
     <string name="l10n_su_g_start_rec">Start recording</string>
@@ -1980,18 +1975,8 @@
     <string name="l10n_su_g_pr_failed">That did not work. Try again.</string>
     <string name="l10n_su_p_head">Polishing</string>
     <string name="l10n_su_p_body">After you speak, BabbleScribe can remove fillers like \"um\", fix punctuation and capitals, and keep your meaning.</string>
-    <string name="l10n_su_p_style">Style</string>
-    <string name="l10n_su_p_recommended_paren">\u0020(recommended)</string>
-    <string name="l10n_su_p_style_off">Off</string>
-    <string name="l10n_su_p_style_light_d">fillers, punctuation, capitals</string>
-    <string name="l10n_su_p_style_polished_d">also fixes grammar and smooths sentences</string>
-    <string name="l10n_su_p_phone_light">On this phone, %1$s uses Light polish.</string>
-    <string name="l10n_su_p_polish_phone">Polish on this phone</string>
-    <string name="l10n_su_p_writing_tools">Writing tools</string>
+    <string name="setup_polish_later">You can turn polishing on later in Settings, Polishing.</string>
     <string name="l10n_su_p_keep_going">You can keep going. The download continues in the background.</string>
-    <string name="l10n_su_p_other_model">Choose another model</string>
-    <string name="l10n_su_p_choose_model">Choose a model</string>
-    <string name="l10n_su_p_recommended_dot">\u0020· Recommended</string>
     <string name="l10n_su_f_head">Add the floating mic</string>
     <string name="l10n_su_f_body">A small mic floats over any app. Tap it to dictate into the field you are in.</string>
     <string name="l10n_su_f_on">Floating mic is on.</string>
@@ -2017,7 +2002,6 @@
     <string name="l10n_su_w_pick_model">%1$s: choose a model</string>
     <string name="l10n_su_w_use_model">Use this model</string>
     <string name="l10n_su_o_stop">Stop and transcribe</string>
-    <string name="l10n_su_p_nothing_sent">Nothing is sent anywhere.</string>
     <string name="l10n_su_g_rec_start_failed">Recording could not start.</string>
     <string name="l10n_st_mic_allow">Allow microphone</string>
     <string name="l10n_st_mic_open_permissions">Open microphone permissions</string>

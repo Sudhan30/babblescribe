@@ -58,7 +58,7 @@ import java.util.Locale
 /** The six steps of the on-phone first run. The first is the chooser itself; the other five live here. */
 internal enum class SetupStage(val titleRes: Int) {
     CHOICE(R.string.l10n_su_g_stage_choice), MODEL(R.string.l10n_su_model_title),
-    POLISH(R.string.l10n_su_g_stage_polish), MIC(R.string.l10n_su_mic_title),
+    POLISH(R.string.l10n_su_p_head), MIC(R.string.l10n_su_mic_title),
     PRACTICE(R.string.l10n_su_g_stage_practice), FLOATING(R.string.l10n_su_g_stage_floating);
 
     val number get() = ordinal + 1
