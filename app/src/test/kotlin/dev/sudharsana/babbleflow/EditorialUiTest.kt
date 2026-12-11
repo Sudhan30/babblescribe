@@ -50,10 +50,11 @@ class EditorialUiTest {
         compose.setContent { BabbleFlowApp(compose.activity) }
         compose.onAllNodesWithText("Settings", useUnmergedTree = true).onLast().performClick()
         // The board lists the steps; each step holds the entries that used to sit on one long Settings screen.
-        for (step in listOf("Speech", "Polishing", "Writing", "Typing", "More")) compose.onNodeWithText(step).assertIsDisplayed()
+        for (step in listOf("Speech", "Polishing", "Typing", "More", "Advanced")) compose.onNodeWithText(step).assertIsDisplayed()
         val held = mapOf(
             "Speech" to listOf("Models on this phone", "Languages"),
-            "More" to listOf("My GPU server", "Connections", "Permissions & setup", "Backup & restore"),
+            "More" to listOf("Permissions & setup", "Backup & restore"),
+            "Advanced" to listOf("My GPU server", "Connections", "Writing", "Speaker labels"),
         )
         for ((step, rows) in held) {
             compose.onNodeWithText(step).performClick()

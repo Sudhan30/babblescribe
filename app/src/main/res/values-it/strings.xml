@@ -94,6 +94,7 @@
     <string name="po_settings_off">Tieni la tua voce e le tue parole su questo telefono</string>
     <string name="po_help">Nulla di ciò che dici o scrivi viene inviato a un server o a una connessione cloud finché è attivo, nemmeno al tuo server. Il parlato usa un modello su questo telefono, e la rifinitura con Questo telefono continua a funzionare, mentre le altre rifiniture, le riscritture, i titoli e i comandi vocali sono in pausa. Anche la sincronizzazione è in pausa e non viene eliminato nulla. I backup che hai attivato continuano ad andare al tuo account Google, cifrati con la tua password. È più rigido di Solo telefono e mio server, e lo sostituisce finché è attivo. Disattivalo quando vuoi.</string>
     <string name="settings_board_title">Dalla voce al testo</string>
+    <string name="settings_board_advanced_helper">Ordine di voce e rifinitura, servizi, modelli e scrittura</string>
     <string name="settings_polishing_off">La rifinitura è disattivata</string>
     <string name="settings_floating_mic_off">Disattivato · attivalo nelle impostazioni di Android</string>
     <string name="settings_polishing_paused">In pausa finché Solo su questo telefono è attivo</string>
@@ -242,7 +243,7 @@
     <string name="settings_polishing_style_polished">Rifinito · frasi più fluide e grammatica</string>
     <string name="settings_polishing_style_custom">Personalizzato · le tue istruzioni</string>
     <string name="settings_polishing_style_light">Rifinitura leggera · punteggiatura e meno riempitivi</string>
-    <string name="setup_polish_no_writing">La riscrittura, le bozze di risposta e i comandi vocali usano il tuo server o una chiave cloud. Configurali quando vuoi in Impostazioni, Scrittura.</string>
+    <string name="setup_polish_no_writing">La riscrittura, le bozze di risposta e i comandi vocali usano il tuo server o una chiave cloud. Configurali quando vuoi in Impostazioni, Avanzate, Scrittura.</string>
     <string name="setup_polish_writing_uses">La scrittura usa %1$s</string>
     <string name="setup_polish_writing_removed">una connessione rimossa</string>
     <string name="polish_style_off">La rifinitura è disattivata. Attiva Rifinisci il mio dettato in Impostazioni, Rifinitura per usare uno stile.</string>
@@ -540,6 +541,7 @@
     <string name="routes_back_writing">scrittura</string>
     <string name="routes_back_typing">digitazione</string>
     <string name="routes_back_more">altro</string>
+    <string name="routes_back_advanced">avanzate</string>
     <string name="routes_back_to">Torna a %1$s</string>
     <!-- Meeting notes: find who spoke (ADR-011 M6) -->
     <string name="meeting_find_title">Quante persone hanno parlato?</string>
@@ -707,8 +709,8 @@
     <string name="archive_use_key_no">Mantieni la chiave attuale</string>
     <string name="archive_key_now_used">Questa chiave è ora quella conservata da questo telefono.</string>
     <string name="archive_restored_key_failed">Ripristinate %1$d registrazioni, ma non è stato possibile salvare la nuova chiave su questo telefono.</string>
-    <string name="personal_voice_sample_empty">Prima approva un campione della tua voce in Impostazioni, Voce personale.</string>
-    <string name="personal_voice_queued">Voce in coda. Apri Impostazioni, Voce personale, per ascoltarla o esportarla.</string>
+    <string name="personal_voice_sample_empty">Prima approva un campione della tua voce in Impostazioni, Avanzate, Voce personale.</string>
+    <string name="personal_voice_queued">Voce in coda. Apri Impostazioni, Avanzate, Voce personale, per ascoltarla o esportarla.</string>
     <string name="notes_audio_kept">Il tuo audio è conservato in Note.</string>
     <string name="personal_voice_summary">Campioni della tua voce e voce generata · richiede il tuo server</string>
     <string name="personal_voice_unavailable">La voce personale non fa parte di questa versione.</string>
@@ -1125,8 +1127,8 @@
     <string name="speakerscr_section">Le tue etichette dei relatori</string>
     <string name="speakerscr_intro">Dopo una riunione, BabbleScribe parte dal passaggio 1 per capire chi ha parlato. Quando un passaggio non ci riesce, prova il successivo. Tocca un passaggio per cambiarne il modello.</string>
     <string name="speakerscr_gate_phone_only">Sostituito al momento: Solo su questo telefono è attivo, quindi funziona solo Questo telefono.</string>
-    <string name="speakerscr_gate_on">Solo telefono e il mio server è attivo, quindi i passaggi cloud vengono saltati. Cambialo nel flusso vocale.</string>
-    <string name="speakerscr_gate_off">Solo telefono e il mio server è disattivato, quindi i passaggi cloud possono essere eseguiti. Cambialo nel flusso vocale.</string>
+    <string name="speakerscr_gate_on">Solo telefono e il mio server è attivo, quindi i passaggi cloud vengono saltati. Cambialo in Avanzate.</string>
+    <string name="speakerscr_gate_off">Solo telefono e il mio server è disattivato, quindi i passaggi cloud possono essere eseguiti. Cambialo in Avanzate.</string>
     <string name="speakerscr_no_steps">Ancora nessun passaggio. Scarica il pacchetto relatori in Modelli su questo telefono, oppure aggiungi una connessione in grado di riconoscere i relatori.</string>
     <string name="speakerscr_open_models">Apri Modelli su questo telefono</string>
     <string name="speakerscr_add_phone_supporting">Richiede il pacchetto relatori da Modelli su questo telefono (30 MB). Nulla esce dal telefono.</string>

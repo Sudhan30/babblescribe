@@ -94,6 +94,7 @@
     <string name="po_settings_off">Mantén tu voz y tus palabras en este teléfono</string>
     <string name="po_help">Nada de lo que dices o escribes se envía a ningún servidor ni conexión en la nube mientras esto esté activado, ni siquiera a tu propio servidor. El habla usa un modelo de este teléfono, y el pulido con Este teléfono sigue funcionando, pero el resto del pulido, las reescrituras, los títulos y los comandos de voz quedan en pausa. La sincronización también se pausa y no se borra nada. Las copias de seguridad que activaste siguen yendo a tu cuenta de Google, cifradas con tu contraseña. Es más estricto que Solo teléfono y mi servidor, y lo anula mientras esté activado. Desactívalo cuando quieras.</string>
     <string name="settings_board_title">De la voz al texto</string>
+    <string name="settings_board_advanced_helper">Orden de voz y pulido, servicios, modelos y redacción</string>
     <string name="settings_polishing_off">El pulido está desactivado</string>
     <string name="settings_floating_mic_off">Desactivado · actívalo en los ajustes de Android</string>
     <string name="settings_polishing_paused">En pausa mientras Solo en este teléfono está activado</string>
@@ -242,7 +243,7 @@
     <string name="settings_polishing_style_polished">Pulido · frases más fluidas y mejor gramática</string>
     <string name="settings_polishing_style_custom">Personalizado · tus propias instrucciones</string>
     <string name="settings_polishing_style_light">Pulido ligero · puntuación y menos muletillas</string>
-    <string name="setup_polish_no_writing">La reescritura, los borradores de respuesta y los comandos de voz usan tu propio servidor o una clave en la nube. Configúralos cuando quieras en Ajustes, Redacción.</string>
+    <string name="setup_polish_no_writing">La reescritura, los borradores de respuesta y los comandos de voz usan tu propio servidor o una clave en la nube. Configúralos cuando quieras en Ajustes, Avanzado, Redacción.</string>
     <string name="setup_polish_writing_uses">Redacción usa %1$s</string>
     <string name="setup_polish_writing_removed">una conexión eliminada</string>
     <string name="polish_style_off">El pulido está desactivado. Activa Pulir mi dictado en Ajustes, Pulido para usar un estilo.</string>
@@ -540,6 +541,7 @@
     <string name="routes_back_writing">redacción</string>
     <string name="routes_back_typing">entrada</string>
     <string name="routes_back_more">más</string>
+    <string name="routes_back_advanced">avanzado</string>
     <string name="routes_back_to">Volver a %1$s</string>
     <!-- Meeting notes: find who spoke (ADR-011 M6) -->
     <string name="meeting_find_title">¿Cuántas personas hablaron?</string>
@@ -707,8 +709,8 @@
     <string name="archive_use_key_no">Mantener mi clave actual</string>
     <string name="archive_key_now_used">Esta clave es ahora la que guarda este teléfono.</string>
     <string name="archive_restored_key_failed">Se restauraron %1$d grabaciones, pero no se pudo guardar la nueva clave en este teléfono.</string>
-    <string name="personal_voice_sample_empty">Primero aprueba una muestra de tu voz en Ajustes, Voz personal.</string>
-    <string name="personal_voice_queued">Voz en cola. Abre Ajustes, Voz personal, para escucharla o exportarla.</string>
+    <string name="personal_voice_sample_empty">Primero aprueba una muestra de tu voz en Ajustes, Avanzado, Voz personal.</string>
+    <string name="personal_voice_queued">Voz en cola. Abre Ajustes, Avanzado, Voz personal, para escucharla o exportarla.</string>
     <string name="notes_audio_kept">Tu audio se guarda en Notas.</string>
     <string name="personal_voice_summary">Muestras de tu voz y voz generada · necesita tu servidor</string>
     <string name="personal_voice_unavailable">La voz personal no forma parte de esta versión.</string>
@@ -1125,8 +1127,8 @@
     <string name="speakerscr_section">Tus etiquetas de hablante</string>
     <string name="speakerscr_intro">Después de una reunión, BabbleScribe empieza por el paso 1 para identificar quién habló. Cuando un paso no puede, prueba el siguiente. Toca un paso para cambiar su modelo.</string>
     <string name="speakerscr_gate_phone_only">Anulado ahora mismo: Solo en este teléfono está activado, así que solo funciona Este teléfono.</string>
-    <string name="speakerscr_gate_on">Solo el teléfono y mi servidor está activado, así que se omiten los pasos en la nube. Cámbialo en el flujo de voz.</string>
-    <string name="speakerscr_gate_off">Solo el teléfono y mi servidor está desactivado, así que pueden ejecutarse pasos en la nube. Cámbialo en el flujo de voz.</string>
+    <string name="speakerscr_gate_on">Solo el teléfono y mi servidor está activado, así que se omiten los pasos en la nube. Cámbialo en Avanzado.</string>
+    <string name="speakerscr_gate_off">Solo el teléfono y mi servidor está desactivado, así que pueden ejecutarse pasos en la nube. Cámbialo en Avanzado.</string>
     <string name="speakerscr_no_steps">Aún no hay pasos. Descarga el paquete de hablantes en Modelos de este teléfono, o añade una conexión que pueda identificar hablantes.</string>
     <string name="speakerscr_open_models">Abrir Modelos de este teléfono</string>
     <string name="speakerscr_add_phone_supporting">Necesita el paquete de hablantes de Modelos de este teléfono (30 MB). Nada sale de tu teléfono.</string>

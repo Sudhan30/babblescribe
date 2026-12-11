@@ -107,6 +107,7 @@ abstract class SettingsReviewShots(private val tag: String, private val fontScal
     @Test fun writing() = every("writing", "4-writing")
     @Test fun typing() = every("typing", "5-typing", tall = true)
     @Test fun more() = every("more", "6-more", tall = true)
+    @Test fun advanced() = every("advanced", "7-advanced", tall = true)
 }
 
 @RunWith(RobolectricTestRunner::class)

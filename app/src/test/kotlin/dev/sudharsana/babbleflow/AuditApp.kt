@@ -203,8 +203,9 @@ internal class AuditApp(
     private fun visits(): List<Visit> = listOf(Routes.HOME, Routes.HISTORY, Routes.PERSONAL_VOICE, Routes.SETTINGS, Routes.SPEECH, Routes.POLISHING, Routes.WRITING,
         Routes.TYPING, Routes.MORE, Routes.PROVIDERS, Routes.SERVER, Routes.BACKUP, Routes.SETUP, Routes.STUDIO, Routes.INSIGHTS,
         Routes.LICENCES, Routes.USAGE).map { Visit(it, it) } + listOf(
+        Visit(Routes.ADVANCED, Routes.SETTINGS, listOf("Advanced")),
         Visit(Routes.FLOW, Routes.SPEECH, listOf("Speech flow")), Visit(Routes.MODELS, Routes.SPEECH, listOf("Models on this phone")),
-        Visit(Routes.WELCOME, Routes.SPEECH, listOf("Change how speech is recognised")), Visit(Routes.SPEAKER_FLOW, Routes.SPEECH, listOf("Speaker labels")),
+        Visit(Routes.WELCOME, Routes.SPEECH, listOf("Change how speech is recognised")), Visit(Routes.SPEAKER_FLOW, Routes.SETTINGS, listOf("Advanced", "Speaker labels")),
         Visit(Routes.POLISH_STYLE, Routes.POLISHING, listOf("Polishing style")), Visit(Routes.POLISH_FLOW, Routes.POLISHING, listOf("Polishing flow")),
         Visit(Routes.SNIPPETS, Routes.TYPING, listOf(c.getString(R.string.snippets_title))),
     ) + (if (populated) listOf(Visit(AUDIO_ONLY, Routes.HISTORY, then = {
@@ -384,6 +385,6 @@ internal class AuditApp(
 
         /** The newest screens. A walk that never reached one of them has silently stopped auditing it, so both tests assert these were visited. */
         fun newScreens(populated: Boolean): Set<String> =
-            setOf(FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED, INSIGHTS_DETAILS, INSIGHTS_DETAILS_BOTTOM) + (if (populated) setOf(AUDIO_ONLY, MEETING_VIEW, MEETING_VIEW_MORE) else emptySet())
+            setOf(Routes.ADVANCED, FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED, INSIGHTS_DETAILS, INSIGHTS_DETAILS_BOTTOM) + (if (populated) setOf(AUDIO_ONLY, MEETING_VIEW, MEETING_VIEW_MORE) else emptySet())
     }
 }

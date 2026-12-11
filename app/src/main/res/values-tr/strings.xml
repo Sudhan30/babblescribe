@@ -94,6 +94,7 @@
     <string name="po_settings_off">Sesinizi ve sözlerinizi bu telefonda tutun</string>
     <string name="po_help">Bu açıkken söylediğiniz veya yazdığınız hiçbir şey, kendi sunucunuz dahil, hiçbir sunucuya veya bulut bağlantısına gönderilmez. Konuşma bu telefondaki bir modeli kullanır; Bu telefon ile düzeltme çalışmaya devam eder; diğer düzeltmeler, yeniden yazma, başlıklar ve sesli komutlar duraklatılır. Eşitleme de duraklatılır ve hiçbir şey silinmez. Açtığınız yedekler, parolanızla şifrelenmiş olarak Google hesabınıza gitmeye devam eder. Bu, Yalnızca telefon ve sunucum seçeneğinden daha katıdır ve açıkken onun yerine geçer. İstediğiniz zaman kapatın.</string>
     <string name="settings_board_title">Sesten metne</string>
+    <string name="settings_board_advanced_helper">Konuşma ve düzeltme sırası, hizmetler, modeller ve yazma</string>
     <string name="settings_polishing_off">Metni düzenleme kapalı</string>
     <string name="settings_floating_mic_off">Kapalı · Android ayarlarından açın</string>
     <string name="settings_polishing_paused">Yalnızca bu telefonda açıkken duraklatıldı</string>
@@ -242,7 +243,7 @@
     <string name="settings_polishing_style_polished">Düzenlenmiş · daha akıcı cümleler ve dil bilgisi</string>
     <string name="settings_polishing_style_custom">Özel · kendi yönergeleriniz</string>
     <string name="settings_polishing_style_light">Hafif düzenleme · noktalama ve daha az dolgu sözcüğü</string>
-    <string name="setup_polish_no_writing">Yeniden yazma, yanıt taslakları ve sesli komutlar kendi sunucunuzu veya bir bulut anahtarını kullanır. Bunları istediğiniz zaman Ayarlar, Yazma bölümünden kurabilirsiniz.</string>
+    <string name="setup_polish_no_writing">Yeniden yazma, yanıt taslakları ve sesli komutlar kendi sunucunuzu veya bir bulut anahtarını kullanır. Bunları istediğiniz zaman Ayarlar, Gelişmiş, Yazma bölümünden kurabilirsiniz.</string>
     <string name="setup_polish_writing_uses">Yazma şunu kullanır: %1$s</string>
     <string name="setup_polish_writing_removed">kaldırılmış bir bağlantı</string>
     <string name="polish_style_off">Metni düzenleme kapalı. Bir stil kullanmak için Ayarlar, Metni düzenleme bölümünde Dikte ettiğim metni düzenle seçeneğini açın.</string>
@@ -540,6 +541,7 @@
     <string name="routes_back_writing">yazma</string>
     <string name="routes_back_typing">yazı girişi</string>
     <string name="routes_back_more">diğer</string>
+    <string name="routes_back_advanced">gelişmiş</string>
     <string name="routes_back_to">Geri: %1$s</string>
     <!-- Meeting notes: find who spoke (ADR-011 M6) -->
     <string name="meeting_find_title">Kaç kişi konuştu?</string>
@@ -707,8 +709,8 @@
     <string name="archive_use_key_no">Mevcut anahtarımı koru</string>
     <string name="archive_key_now_used">Bu anahtar artık bu telefonun sakladığı anahtar.</string>
     <string name="archive_restored_key_failed">%1$d kayıt geri yüklendi, ancak yeni anahtar bu telefona kaydedilemedi.</string>
-    <string name="personal_voice_sample_empty">Önce Ayarlar, Kişisel ses bölümünde sesinizden bir örneği onaylayın.</string>
-    <string name="personal_voice_queued">Konuşma sıraya alındı. Dinlemek veya dışa aktarmak için Ayarlar, Kişisel ses bölümünü açın.</string>
+    <string name="personal_voice_sample_empty">Önce Ayarlar, Gelişmiş, Kişisel ses bölümünde sesinizden bir örneği onaylayın.</string>
+    <string name="personal_voice_queued">Konuşma sıraya alındı. Dinlemek veya dışa aktarmak için Ayarlar, Gelişmiş, Kişisel ses bölümünü açın.</string>
     <string name="notes_audio_kept">Sesiniz Notlar’da tutuluyor.</string>
     <string name="personal_voice_summary">Sesinizin örnekleri ve üretilen konuşma · sunucunuz gerekir</string>
     <string name="personal_voice_unavailable">Kişisel ses bu sürümde yok.</string>
@@ -1125,8 +1127,8 @@
     <string name="speakerscr_section">Konuşmacı etiketleriniz</string>
     <string name="speakerscr_intro">Bir toplantıdan sonra BabbleScribe kimin konuştuğunu bulmak için 1. adımdan başlar. Bir adım bulamazsa sonrakini dener. Modelini değiştirmek için bir adıma dokunun.</string>
     <string name="speakerscr_gate_phone_only">Şu an geçersiz kılındı: Yalnızca bu telefonda açık, bu yüzden yalnızca Bu telefon çalışır.</string>
-    <string name="speakerscr_gate_on">Yalnızca telefon ve sunucum açık, bu yüzden bulut adımları atlanır. Bunu Konuşma akışından değiştirin.</string>
-    <string name="speakerscr_gate_off">Yalnızca telefon ve sunucum kapalı, bu yüzden bulut adımları çalışabilir. Bunu Konuşma akışından değiştirin.</string>
+    <string name="speakerscr_gate_on">Yalnızca telefon ve sunucum açık, bu yüzden bulut adımları atlanır. Bunu Gelişmiş bölümünden değiştirin.</string>
+    <string name="speakerscr_gate_off">Yalnızca telefon ve sunucum kapalı, bu yüzden bulut adımları çalışabilir. Bunu Gelişmiş bölümünden değiştirin.</string>
     <string name="speakerscr_no_steps">Henüz adım yok. Bu telefonda Modeller bölümünden konuşmacı paketini indirin veya konuşmacıları bulabilen bir bağlantı ekleyin.</string>
     <string name="speakerscr_open_models">Bu telefondaki Modeller\'i aç</string>
     <string name="speakerscr_add_phone_supporting">Bu telefondaki Modeller bölümünden konuşmacı paketi gerekir (30 MB). Telefonunuzdan hiçbir şey çıkmaz.</string>

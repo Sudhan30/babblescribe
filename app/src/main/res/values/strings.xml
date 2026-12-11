@@ -92,6 +92,7 @@
     <string name="po_settings_off">Keep your voice and words on this phone</string>
     <string name="po_help">Nothing you say or write is sent to any server or cloud connection while this is on, not even your own server. Speech uses a model on this phone, and polishing with This phone keeps working, but other polishing, rewrites, titles and voice commands are paused. Syncing is paused too, and nothing is deleted. Backups you turned on still go to your Google account, encrypted with your password. This is stricter than Phone and my server only, and overrides it while it is on. Turn this off any time.</string>
     <string name="settings_board_title">From voice to words</string>
+    <string name="settings_board_advanced_helper">Speech and polishing order, services, models and writing</string>
     <string name="settings_polishing_off">Polishing is off</string>
     <string name="settings_floating_mic_off">Off · turn on in Android settings</string>
     <string name="settings_polishing_paused">Paused while On this phone only is on</string>
@@ -240,7 +241,7 @@
     <string name="settings_polishing_style_polished">Polished · smoother sentences and grammar</string>
     <string name="settings_polishing_style_custom">Custom · your own instructions</string>
     <string name="settings_polishing_style_light">Light polish · punctuation and fewer fillers</string>
-    <string name="setup_polish_no_writing">Rewrite, reply drafts and voice commands use your own server or a cloud key. Set them up any time in Settings, Writing.</string>
+    <string name="setup_polish_no_writing">Rewrite, reply drafts and voice commands use your own server or a cloud key. Set them up any time in Settings, Advanced, Writing.</string>
     <string name="setup_polish_writing_uses">Writing uses %1$s</string>
     <string name="setup_polish_writing_removed">a removed connection</string>
     <string name="polish_style_off">Polishing is off. Turn on Polish my dictation in Settings, Polishing to use a style.</string>
@@ -545,6 +546,7 @@
     <string name="routes_back_writing">writing</string>
     <string name="routes_back_typing">typing</string>
     <string name="routes_back_more">more</string>
+    <string name="routes_back_advanced">advanced</string>
     <string name="routes_back_to">Back to %1$s</string>
     <!-- Meeting notes: find who spoke (ADR-011 M6) -->
     <string name="meeting_find_title">How many people spoke?</string>
@@ -712,8 +714,8 @@
     <string name="archive_use_key_no">Keep my current key</string>
     <string name="archive_key_now_used">This key is now the one this phone keeps.</string>
     <string name="archive_restored_key_failed">Restored %1$d recordings, but could not save the new key on this phone.</string>
-    <string name="personal_voice_sample_empty">Approve a sample of your voice in Settings, Personal voice, first.</string>
-    <string name="personal_voice_queued">Speech queued. Open Settings, Personal voice, to listen or export.</string>
+    <string name="personal_voice_sample_empty">Approve a sample of your voice in Settings, Advanced, Personal voice, first.</string>
+    <string name="personal_voice_queued">Speech queued. Open Settings, Advanced, Personal voice, to listen or export.</string>
     <string name="notes_audio_kept">Your audio is kept in Notes.</string>
     <string name="personal_voice_summary">Samples of your voice and generated speech · needs your server</string>
     <string name="personal_voice_unavailable">Personal voice is not part of this version.</string>
@@ -1130,8 +1132,8 @@
     <string name="speakerscr_section">Your speaker labels</string>
     <string name="speakerscr_intro">After a meeting, BabbleScribe starts at step 1 to find who spoke. When a step can\'t, it tries the next one. Tap a step to change its model.</string>
     <string name="speakerscr_gate_phone_only">Overridden right now: On this phone only is on, so only This phone runs.</string>
-    <string name="speakerscr_gate_on">Phone and my server only is on, so cloud steps are skipped. Change it in the Speech flow.</string>
-    <string name="speakerscr_gate_off">Phone and my server only is off, so cloud steps may run. Change it in the Speech flow.</string>
+    <string name="speakerscr_gate_on">Phone and my server only is on, so cloud steps are skipped. Change it in Advanced.</string>
+    <string name="speakerscr_gate_off">Phone and my server only is off, so cloud steps may run. Change it in Advanced.</string>
     <string name="speakerscr_no_steps">No steps yet. Download the speaker pack in Models on this phone, or add a connection that can find speakers.</string>
     <string name="speakerscr_open_models">Open Models on this phone</string>
     <string name="speakerscr_add_phone_supporting">Needs the speaker pack from Models on this phone (30 MB). Nothing leaves your phone.</string>

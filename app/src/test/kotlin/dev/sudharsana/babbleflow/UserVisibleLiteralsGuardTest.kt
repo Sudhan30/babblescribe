@@ -17,7 +17,7 @@ class UserVisibleLiteralsGuardTest {
 
     private val scanned = listOf(
         "PreferenceDialogs.kt", "StudioScreen.kt", "ModelsScreen.kt", "ModelsPolishing.kt", "QuickRecord.kt", "StepSheet.kt", "UsageScreen.kt", "BabbleFlowApp.kt",
-        "SetupScreen.kt", "FirstRun.kt", "PolishingSettingsScreen.kt", "TextTools.kt", "BackupScreen.kt", "GuidedSetup.kt",
+        "SetupScreen.kt", "FirstRun.kt", "PolishingSettingsScreen.kt", "TextTools.kt", "BackupScreen.kt", "GuidedSetup.kt", "AdvancedSettingsScreen.kt",
     )
 
     /** Literals that are keys, ids or file names, never shown as written. Filter keys are mapped to resources where they are drawn. */

@@ -97,6 +97,7 @@
     <string name="po_settings_off">Gardez votre voix et vos mots sur ce téléphone</string>
     <string name="po_help">Rien de ce que vous dites ou écrivez n\'est envoyé à un serveur ou à une connexion cloud tant que ceci est activé, pas même à votre propre serveur. La voix utilise un modèle sur ce téléphone, et le polissage avec Ce téléphone continue de fonctionner, mais les autres polissages, les réécritures, les titres et les commandes vocales sont suspendus. La synchronisation est aussi suspendue et rien n\'est supprimé. Les sauvegardes que vous avez activées vont toujours vers votre compte Google, chiffrées avec votre mot de passe. C\'est plus strict que Téléphone et mon serveur seulement, et cela le remplace tant que c\'est activé. Désactivez-le à tout moment.</string>
     <string name="settings_board_title">De la voix au texte</string>
+    <string name="settings_board_advanced_helper">Ordre de la voix et de la retouche, services, modèles et rédaction</string>
     <string name="settings_polishing_off">La retouche est désactivée</string>
     <string name="settings_floating_mic_off">Désactivé · activez-le dans les réglages Android</string>
     <string name="settings_polishing_paused">En pause tant que Uniquement sur ce téléphone est activé</string>
@@ -245,7 +246,7 @@
     <string name="settings_polishing_style_polished">Soigné · phrases plus fluides et grammaire corrigée</string>
     <string name="settings_polishing_style_custom">Personnalisé · vos propres consignes</string>
     <string name="settings_polishing_style_light">Retouche légère · ponctuation et moins d’hésitations</string>
-    <string name="setup_polish_no_writing">La réécriture, les brouillons de réponse et les commandes vocales utilisent votre propre serveur ou une clé cloud. Configurez-les quand vous voulez dans Réglages, Rédaction.</string>
+    <string name="setup_polish_no_writing">La réécriture, les brouillons de réponse et les commandes vocales utilisent votre propre serveur ou une clé cloud. Configurez-les quand vous voulez dans Réglages, Avancé, Rédaction.</string>
     <string name="setup_polish_writing_uses">La rédaction utilise %1$s</string>
     <string name="setup_polish_writing_removed">une connexion supprimée</string>
     <string name="polish_style_off">La retouche est désactivée. Activez Retoucher ma dictée dans Réglages, Retouche pour utiliser un style.</string>
@@ -543,6 +544,7 @@
     <string name="routes_back_writing">rédaction</string>
     <string name="routes_back_typing">saisie</string>
     <string name="routes_back_more">plus</string>
+    <string name="routes_back_advanced">avancé</string>
     <string name="routes_back_to">Retour à %1$s</string>
     <!-- Meeting notes: find who spoke (ADR-011 M6) -->
     <string name="meeting_find_title">Combien de personnes ont parlé ?</string>
@@ -710,8 +712,8 @@
     <string name="archive_use_key_no">Garder ma clé actuelle</string>
     <string name="archive_key_now_used">Cette clé est désormais celle que ce téléphone conserve.</string>
     <string name="archive_restored_key_failed">%1$d enregistrements restaurés, mais la nouvelle clé n’a pas pu être enregistrée sur ce téléphone.</string>
-    <string name="personal_voice_sample_empty">Approuvez d’abord un échantillon de votre voix dans Réglages, Voix personnelle.</string>
-    <string name="personal_voice_queued">Voix en file d’attente. Ouvrez Réglages, Voix personnelle, pour l’écouter ou l’exporter.</string>
+    <string name="personal_voice_sample_empty">Approuvez d’abord un échantillon de votre voix dans Réglages, Avancé, Voix personnelle.</string>
+    <string name="personal_voice_queued">Voix en file d’attente. Ouvrez Réglages, Avancé, Voix personnelle, pour l’écouter ou l’exporter.</string>
     <string name="notes_audio_kept">Votre audio est conservé dans Notes.</string>
     <string name="personal_voice_summary">Échantillons de votre voix et voix générée · nécessite votre serveur</string>
     <string name="personal_voice_unavailable">La voix personnelle ne fait pas partie de cette version.</string>
@@ -1128,8 +1130,8 @@
     <string name="speakerscr_section">Vos étiquettes d\'intervenant</string>
     <string name="speakerscr_intro">Après une réunion, BabbleScribe commence à l\'étape 1 pour identifier qui a parlé. Quand une étape n\'y arrive pas, il essaie la suivante. Touchez une étape pour changer son modèle.</string>
     <string name="speakerscr_gate_phone_only">Remplacé pour le moment : Uniquement sur ce téléphone est activé, donc seul Ce téléphone s\'exécute.</string>
-    <string name="speakerscr_gate_on">Téléphone et mon serveur uniquement est activé, donc les étapes cloud sont ignorées. Modifiez-le dans le flux vocal.</string>
-    <string name="speakerscr_gate_off">Téléphone et mon serveur uniquement est désactivé, donc les étapes cloud peuvent s\'exécuter. Modifiez-le dans le flux vocal.</string>
+    <string name="speakerscr_gate_on">Téléphone et mon serveur uniquement est activé, donc les étapes cloud sont ignorées. Modifiez-le dans Avancé.</string>
+    <string name="speakerscr_gate_off">Téléphone et mon serveur uniquement est désactivé, donc les étapes cloud peuvent s\'exécuter. Modifiez-le dans Avancé.</string>
     <string name="speakerscr_no_steps">Aucune étape pour l\'instant. Téléchargez le pack d\'intervenants dans Modèles sur ce téléphone, ou ajoutez une connexion capable d\'identifier les intervenants.</string>
     <string name="speakerscr_open_models">Ouvrir Modèles sur ce téléphone</string>
     <string name="speakerscr_add_phone_supporting">Nécessite le pack d\'intervenants depuis Modèles sur ce téléphone (30 Mo). Rien ne quitte votre téléphone.</string>
