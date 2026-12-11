@@ -499,13 +499,12 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         true
     }}
     /**
-     * The version the note shows now, or null. A short read of one row on the caller's thread, for a screen that must know what the note shows
-     * before its first frame (the note page decides from it whether the language tab row is drawn, so opening a note never moves the text).
+     * The version [versionId] of [noteId], or null. A short lock-free read of one row on the caller's thread, for a screen that must know
+     * what the note shows before its first frame (the note page decides from it whether the language tab row is drawn, so opening a note
+     * never moves the text).
      */
-    fun activeVersionNow(noteId:String):NoteVersion? = synchronized(lock) {
-        val id=store.get(noteId)?.activeVersionId ?: return@synchronized null
-        runCatching {versions?.get(noteId,id,epoch())}.getOrNull()
-    }
+    fun activeVersionNow(noteId:String,versionId:String):NoteVersion? =
+        runCatching {versions?.get(noteId,versionId,epoch())}.getOrNull()
     /** The note's earlier versions, oldest first. Empty for a note that never changed. */
     suspend fun versionsOf(noteId:String):List<NoteVersion> = withContext(Dispatchers.IO) {synchronized(lock) {
         versions?.let {runCatching {it.list(noteId,epoch())}.getOrDefault(emptyList())}.orEmpty()

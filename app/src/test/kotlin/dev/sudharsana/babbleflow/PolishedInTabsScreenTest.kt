@@ -201,7 +201,7 @@ class PolishedInTabsScreenTest {
         pickFromTools("en"); idle { exists("polish-offer-run") }; tap("polish-offer-run")
         idle { exists("polish-cancel") }
         openTools()
-        compose.onNodeWithTag("tools-polish-language").assertIsNotEnabled()
+        compose.onNodeWithTag("tools-polish-language").assertIsNotEnabled().assert(hasNoClickAction())
         compose.onNodeWithTag("tools-polish-language").performClick(); compose.waitForIdle()
         assertFalse("a disabled row opens nothing", exists("polish-sheet"))
     }

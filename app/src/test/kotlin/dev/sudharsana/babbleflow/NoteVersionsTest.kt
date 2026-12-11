@@ -47,6 +47,7 @@ class NoteVersionsTest {
         assertNull("another note's version",versions.get("n1","v2",0))
         assertNull("a missing id",versions.get("n1","nope",0))
         assertNull("a note id that breaks the contract",versions.get("a/b","v1",0))
+        assertNull("a version id that breaks the contract",versions.get("n1","a/b",0))
     }
     @Test fun `neither a note nor a label blob opens as a version`() {
         val note=cipher.encrypt("x".toByteArray(),"n1:1".toByteArray());val label=cipher.encrypt("x".toByteArray(),NoteLabels.aadFor("n1",0))

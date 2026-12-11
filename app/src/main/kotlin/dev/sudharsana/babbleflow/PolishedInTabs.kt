@@ -78,6 +78,8 @@ import kotlinx.coroutines.launch
     source: String = "studio",
     /** The language chosen in the Tools sheet's language list, handed over once; [onPickHandled] clears it. */
     picked: String? = null, onPickHandled: () -> Unit = {},
+    /** The note's active version id when known from the page's initial entry, so a note with no active version skips the read. */
+    activeVersionId: String? = null,
 ) {
     val confirm = rememberSendConfirm(noteId)
     val scope = rememberCoroutineScope()
@@ -110,9 +112,12 @@ import kotlinx.coroutines.launch
     val byId = remember(versions) { versions.associateBy { it.id } }
     val active = byId[saved?.activeVersionId]
     fun codeOf(v: NoteVersion?) = v?.takeIf { it.kind == VersionKind.REWRITE }?.let { PolishedIn.codeOf(it.style) }
-    // Before the first load, the language of the shown version is read directly (one row), so the row is there on the first frame when it belongs
-    // there and a note that is merely opened never moves its text. Only read when no tab is saved: with a saved tab the row is shown anyway.
-    val firstCode = remember(noteId) { if (tabs.isEmpty()) codeOf(runCatching { history.activeVersionNow(noteId) }.getOrNull()) else null }
+    // Before the first load, the language of the shown version is read directly (one row, lock-free), so the row is there on the first frame
+    // when it belongs there and a note that is merely opened never moves its text. Skipped when no tab is saved and activeVersionId is null.
+    val firstCode = remember(noteId, activeVersionId) {
+        if (tabs.isEmpty() && activeVersionId != null) codeOf(runCatching { history.activeVersionNow(noteId, activeVersionId) }.getOrNull())
+        else null
+    }
     val activeCode = if (saved == null) firstCode else codeOf(active)
     /** The version a language version was made from: its parent chain up to the first version that is not a language version. */
     fun originOf(v: NoteVersion?): NoteVersion? {

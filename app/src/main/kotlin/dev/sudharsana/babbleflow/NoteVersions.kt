@@ -195,7 +195,7 @@ class NoteVersions(private val db:NoteVersionDatabase,private val cipher:History
     }
     /** One version of the note in [epoch], or null when it is gone, oversize, will not decrypt or breaks the contract. Reads a single row. */
     @Synchronized fun get(noteId:String,id:String,epoch:Long):NoteVersion? {
-        if(!NoteLabels.ID.matches(noteId))return null
+        if(!NoteLabels.ID.matches(noteId) || !VERSION_ID.matches(id))return null
         return db.readableDatabase.query("versions",arrayOf(BOUNDED),"note_id=? AND id=? AND epoch=?",
             arrayOf(noteId,id,epoch.toString()),null,null,null).use {cursor->
             if(!cursor.moveToFirst() || cursor.isNull(0))null

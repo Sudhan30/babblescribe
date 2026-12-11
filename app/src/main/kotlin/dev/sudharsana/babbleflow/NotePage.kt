@@ -500,6 +500,7 @@ import java.util.UUID
                                         privateSession = controller?.state?.value?.let { it.gatesPrivate } ?: false,
                                         source = entry.source,
                                         picked = pickedLanguage, onPickHandled = { pickedLanguage = null },
+                                        activeVersionId = entry.activeVersionId,
                                     )
                                     val textLabel = stringResource(R.string.note_cd_text)
                                     DocumentField(
@@ -622,7 +623,7 @@ import java.util.UUID
                     stringResource(R.string.polish_add_language),
                     Modifier.testTag("tools-polish-language").alpha(if (busy) 0.38f else 1f).semantics { if (busy) disabled() },
                     leadingIcon = Icons.Rounded.Language,
-                    onClick = { if (!busy) { toolsOpen = false; languageOpen = true } },
+                    onClick = if (busy) null else { { toolsOpen = false; languageOpen = true } },
                     trailing = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                     divider = false,
                 )
