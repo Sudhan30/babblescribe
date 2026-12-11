@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -48,6 +50,8 @@ import androidx.navigation.navArgument
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+
+internal val APP_MAX_CONTENT_WIDTH = 640.dp
 
 internal fun Context.notice(message:String) = Notices.post(this,localProblem(message))
 internal fun Context.openSystem(action:String,appDetails:Boolean=false) {
@@ -209,7 +213,11 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                 start=::startQuickTake,stop=studio::stop,cancel=studio::cancel,lock=studio::lock,pause=studio::pauseResume,lockByTap=studio::lockByTap,interacted=studio::interacted,dismissError=studio::dismissError)
             }
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+            Box(
+                Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(Modifier.widthIn(max = APP_MAX_CONTENT_WIDTH).fillMaxSize().testTag("app-content-frame")) {
                 NavHost(nav,Routes.HOME,
                     enterTransition = { fadeIn(tween(180)) + slideInVertically(tween(180)) { motionDistance } },
                     exitTransition = { fadeOut(tween(120)) },
@@ -285,6 +293,7 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                             if(choice==FirstRunChoice.PHONE)firstRun=false else leftForRoute=true
                             navigate(route)
                         },{firstRun=false},viaProvider=viaProvider,onRestart={prefs.edit().remove(FirstRun.KEY).apply();leftForRoute=false}) else HomeScreen(activity,prefs,revision,score,studioState,historyError,entries,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate,::openNote,::recordInPlace)}
+                }
                 }
             }
         }
