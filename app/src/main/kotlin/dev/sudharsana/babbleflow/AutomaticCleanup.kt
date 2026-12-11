@@ -28,7 +28,9 @@ data class DictationCleanupRoute(val paired:ServerConfig?=null,val profile:Provi
     /** The steps after this one, in order: the polishing flow's fallbacks (ADR-004 section 3). Each has none of its own. Empty for a one step flow. */
     val then:List<DictationCleanupRoute> = emptyList(),
     /** The cloud gate was on when this route was captured (a private take, or "Phone and my server only"), so cloud steps were left out of it. */
-    val gated:Boolean=false) {
+    val gated:Boolean=false,
+    /** The [FlowStep.id] of this step, kept in memory so a refused-model notice can offer one tap to fix it. */
+    val stepId:String?=null) {
     /** Never prints the key or the custom prompt. */
     override fun toString()="DictationCleanupRoute(model=$model, paired=${paired!=null}, profile=${profile?.id}, ownNetworkOnly=$ownNetworkOnly, style=$style, onPhone=$onPhone, phoneModel=$phoneModel, then=${then.size}, gated=$gated)"
     /** True for a reply from a cloud connection: not the phone, not the paired server, not a connection on the user's own network. */
@@ -108,13 +110,13 @@ object CleanupRouting {
         val step=enabled.firstOrNull() ?: error(PolishNotices.CHOOSE_MODEL)
         if(!chain) {
             check(!step.held) {PolishFlows.HELD}
-            return captureStep(c,step.target,step.model).copy(style=style)
+            return captureStep(c,step.target,step.model).copy(style=style,stepId=step.id)
         }
         // The This phone step sends nothing anywhere, so it needs no consent time (the stamp the connections carry).
         val usable=enabled.filter {!it.held && (it.addedAt>0 || it.isPhone)}
         check(usable.isNotEmpty()) {if(enabled.any {it.held})PolishFlows.HELD else PolishNotices.CHOOSE_MODEL}
         var first:Exception?=null
-        val routes=usable.mapNotNull {u->try {captureStep(c,u.target,u.model).copy(style=style)} catch(e:Exception) {if(first==null)first=e;null}}
+        val routes=usable.mapNotNull {u->try {captureStep(c,u.target,u.model).copy(style=style,stepId=u.id)} catch(e:Exception) {if(first==null)first=e;null}}
         if(routes.isEmpty())throw first!!
         return routes.first().copy(then=routes.drop(1))
     }
@@ -212,7 +214,9 @@ data class DictationCleanupResult(val text:String,val outcome:String,val warning
     /** Index of the step (in [DictationCleanupRoute.steps]) that polished the most sections. Null when none did. Session only: never stored. */
     val producer:Int?=null,
     /** How each step went in this run. Empty for an on phone run or when every section came from the cache. */
-    val steps:List<PolishStepRow> = emptyList())
+    val steps:List<PolishStepRow> = emptyList(),
+    /** The [FlowStep.id] of the step whose model was refused, in memory only. */
+    val refusedStepId:String?=null)
 /** raw_fallback and partial both leave original words in the text, so both offer Retry cleanup. */
 fun cleanupNeedsRetry(outcome:String?)=outcome=="raw_fallback" || outcome=="partial"
 fun interface DictationCleaner {
@@ -379,7 +383,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         val usages=chain.map {usageSpec(it.copy(report=route.report))}
         // A step that is a connection (a service or a server on the user's own network): not this phone and not the paired server. Its failures never read as trouble with My GPU server.
         val connections=chain.map {!it.onPhone && !it.phoneModel && it.paired==null}
-        var namedFailure:String?=null;val firstKinds=mutableMapOf<String,Int>();val firstReasons=mutableMapOf<String,Int>()
+        var namedFailure:String?=null;val firstKinds=mutableMapOf<String,Int>();val firstReasons=mutableMapOf<String,Int>();var refusedStepId:String?=null
         var style=route.style;val unconfirmed=mutableMapOf<Int,String>();val okTexts=mutableMapOf<Int,String>()
         try {
             check(CleanupRouting.current(context,route))
@@ -422,11 +426,15 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                                 if(e==null) {skipped=true;failure=kinds.maxByOrNull {it.value}?.key ?: "unavailable"}
                                 else {
                                     failure=if(e is kotlinx.coroutines.TimeoutCancellationException)"timeout" else classify(e,connections.getOrElse(outcome.step) {false});failures+=TextFailure.of(e)
+                                    if(failure==KIND_MODEL_REFUSED)refusedStepId=chain.getOrNull(outcome.step)?.stepId
                                     reasonOf(e)?.let {reasons[it]=(reasons[it] ?: 0)+1}
                                     // Several steps failed: the notice names the earliest one and its reason, not the last or the best ranked.
                                     if(outcome.failedSteps>1 && outcome.firstError!=null) {
                                         namedFailure=infos[outcome.firstStep].name
-                                        classify(outcome.firstError,connections.getOrElse(outcome.firstStep) {false}).let {firstKinds[it]=(firstKinds[it] ?: 0)+1}
+                                        classify(outcome.firstError,connections.getOrElse(outcome.firstStep) {false}).let {
+                                            firstKinds[it]=(firstKinds[it] ?: 0)+1
+                                            if(it==KIND_MODEL_REFUSED)refusedStepId=chain.getOrNull(outcome.firstStep)?.stepId
+                                        }
                                         reasonOf(outcome.firstError)?.let {firstReasons[it]=(firstReasons[it] ?: 0)+1}
                                     }
                                 }
@@ -475,7 +483,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                 store?.let {it.modify(id) {it.copy(cleanupOutcome="raw_fallback")}}
                 // Several steps failed: name the one the message is about, as the speech flow does. A one step flow keeps today's words.
                 val said=(if(namedFailure!=null)notice(firstKinds,firstReasons,style) else notice(kinds,reasons,style)).let {n->namedFailure?.let {name->PolishNotices.named(name,n)} ?: n}
-                return DictationCleanupResult(document.preview(true),"raw_fallback",said,elapsedMs=elapsed(),totalSections=total,failures=failures,editStyleHint=hint,steps=trace)
+                return DictationCleanupResult(document.preview(true),"raw_fallback",said,elapsedMs=elapsed(),totalSections=total,failures=failures,editStyleHint=hint,steps=trace,refusedStepId=refusedStepId)
             }
             store?.let {it.modify(id) {it.copy(cleanupRevision=filed,cleanupParts=total,cleanupOutcome="partial",cleanupModel=model)}}
             return DictationCleanupResult(preview.toString(),"partial","$ok of $total polished · $failed kept as spoken"+(if(splitNote)" · your style ran on each part separately" else ""),

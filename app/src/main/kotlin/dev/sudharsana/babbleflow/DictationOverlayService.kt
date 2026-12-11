@@ -1375,7 +1375,8 @@ class DictationOverlayService : AccessibilityService() {
         val bubble = layoutParams ?: return
         val session = RecordingRuntime.get(this).state.value
         if (session.phase != StudioPhase.ERROR) return
-        val error = OverlayErrors.classify(session, errorFacts(session), { getString(it) })
+        val refusedService = session.failure?.takeIf { it.modelHint }?.stepId?.let { refusedModelAction(this, it, Task.SPEECH)?.connection?.name }
+        val error = OverlayErrors.classify(session, errorFacts(session), refusedService) { getString(it) }
         hideErrorPanel()
         val view = errorPanelView(error) { performErrorAction(it, session.sessionId, error) }
         val params = panelParams(view, bubble)
@@ -1655,7 +1656,8 @@ class DictationOverlayService : AccessibilityService() {
             ErrorAction.RETRY -> {
                 // The field is read again at the tap: it may have changed since the panel opened. Retry reuses the captured audio.
                 val now = controller.state.value
-                val fresh = OverlayErrors.classify(now, errorFacts(now), { getString(it) })
+                val refusedService = now.failure?.takeIf { it.modelHint }?.stepId?.let { refusedModelAction(this, it, Task.SPEECH)?.connection?.name }
+                val fresh = OverlayErrors.classify(now, errorFacts(now), refusedService) { getString(it) }
                 hideErrorPanel()
                 if (ErrorAction.RETRY in fresh.actions && controller.retrySafely(sessionId)) {
                     errorKey = ""   // a second failure of this retry, even with the same message, is a new error with its own time
@@ -1672,6 +1674,7 @@ class DictationOverlayService : AccessibilityService() {
             }
             ErrorAction.OPEN -> { error.openScreen?.let { openApp(it, error.openNoteId) }; finishError(sessionId) }
             ErrorAction.SETTINGS -> {
+                error.refusedStepId?.let { OpenRefusedStep.request(it, Task.SPEECH) }
                 if (error.settingsScreen != null) openApp(OverlayErrors.appTarget(error.settingsScreen, TranscriptionLanguages.saved(prefs()).firstOrNull() ?: java.util.Locale.getDefault().language), null)
                 else runCatching { startActivity(Intent(this, MicPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 finishError(sessionId)

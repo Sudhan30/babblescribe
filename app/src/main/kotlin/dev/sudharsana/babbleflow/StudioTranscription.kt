@@ -127,7 +127,9 @@ data class StudioText(val original:String,val text:String=original,val language:
     /** Word and segment times of this part, chunk relative milliseconds, when a meeting asked for them and the step gave them (ADR-011 M3). Saved with the part. */
     val words:List<TimedWord>?=null,val segments:List<TimedSegment>?=null,
     /** How This phone's recognizer started for this part (onphone-speed S1a). Session only: never written to the part file or the entry. */
-    val engine:EngineFacts?=null) {
+    val engine:EngineFacts?=null,
+    /** The [FlowStep.id] of the polishing step whose model was refused, in memory only. */
+    val polishRefusedStepId:String?=null) {
     /** [warning] as the Studio message shows it. The saved warning stays the plain notice. */
     fun noticeLine()=warning.orEmpty()+(if(editStyleHint)" · "+EDIT_STYLE_HINT else "")
     companion object {const val EDIT_STYLE_HINT="Edit your style in Settings › Polishing"}

@@ -730,7 +730,7 @@ class StudioController(
         }
         return text.copy(text=output.text,warning=output.warning ?: text.warning,textProcessingMs=output.elapsedMs,cleanupOutcome=output.outcome,cleanupModel=output.model,
             cleanupStyle=output.style?.takeIf {it!=PolishStyles.LIGHT && output.outcome in setOf("cleaned","partial","empty")},editStyleHint=output.editStyleHint,
-            cleanupProvider=output.provider,polishSteps=output.steps,polishProducer=output.producer)
+            cleanupProvider=output.provider,polishSteps=output.steps,polishProducer=output.producer,polishRefusedStepId=output.refusedStepId)
     }
     /** Explicit retry reuses only raw text. A delivered clipboard/field is never overwritten later. */
     fun retryCleanup() {

@@ -2737,4 +2737,6 @@
     <string name="problem_speech_no_language_model">尚未下载此语言的语音模型。</string>
     <string name="problem_speech_generic">转写失败。请重试或重新录音。</string>
     <string name="problem_microphone_unavailable">麦克风不可用</string>
+    <string name="model_refused_notice">%1$s 未接受 BabbleScribe 请求的模型。</string>
+    <string name="model_refused_use">使用 %1$s</string>
 </resources>

@@ -2737,4 +2737,6 @@
     <string name="problem_speech_no_language_model">Nessun modello vocale scaricato per questa lingua.</string>
     <string name="problem_speech_generic">Trascrizione non riuscita. Riprova o registra di nuovo.</string>
     <string name="problem_microphone_unavailable">Microfono non disponibile</string>
+    <string name="model_refused_notice">%1$s non ha accettato il modello richiesto da BabbleScribe.</string>
+    <string name="model_refused_use">Usa %1$s</string>
 </resources>

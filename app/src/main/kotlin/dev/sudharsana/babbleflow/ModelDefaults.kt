@@ -48,3 +48,50 @@ class ModelDefaults(val version: String, lists: List<DefaultsList>) {
         fun load(context: Context): ModelDefaults = parse(context.assets.open(ASSET).bufferedReader().use { it.readText() })
     }
 }
+
+/**
+ * What the one tap offers for a step whose model a service refused (ADR-0017 section 5).
+ * [nextModel] is the first entry in the bundled preference list (or the preset's fixed default) that is not the step's refused model,
+ * or null when the app knows no other model for that service (the button then says "Choose a model" and opens the step's model picker).
+ */
+internal data class RefusedModelAction(
+    val step: FlowStep,
+    val task: Task,
+    val connection: Connection,
+    val nextModel: String?,
+) {
+    fun notice(c: Context): String = c.getString(R.string.model_refused_notice, connection.name)
+    fun buttonLabel(c: Context): String =
+        if (nextModel != null) c.getString(R.string.model_refused_use, friendlyModelName(nextModel))
+        else c.getString(R.string.rerun_choose_model)
+    fun applyNext(c: Context) {
+        val model = nextModel ?: return
+        if (task == Task.SPEECH) SpeechFlows.updateStep(c, step.id, model, step.language)
+        else PolishFlows.updateStep(c, step.id, model)
+    }
+}
+
+internal fun refusedModelAction(c: Context, stepId: String?, task: Task): RefusedModelAction? {
+    if (stepId.isNullOrBlank()) return null
+    val step = (if (task == Task.SPEECH) SpeechFlows.load(c).steps else PolishFlows.load(c).steps).firstOrNull { it.id == stepId }
+        ?: return null
+    if (step.isPhone) return null
+    val connection = Connections.all(c).firstOrNull { it.id == step.target } ?: return null
+    val preset = connectionPresetFor(connection)?.title
+    val bundled = runCatching { ModelDefaults.load(c).models(preset, task) }.getOrDefault(emptyList())
+    val candidates = bundled.ifEmpty { listOfNotNull(defaultModel(connection, task).takeIf { it.isNotBlank() }) }
+    val refused = step.model.trim()
+    val nextModel = candidates.firstOrNull { it != refused }
+    return RefusedModelAction(step, task, connection, nextModel)
+}
+
+/**
+ * In-memory handoff from the floating mic or voice keyboard to the app's refused-model dialog (ADR-0017 section 5).
+ * Never travels in an exported Intent.
+ */
+internal object OpenRefusedStep {
+    data class Request(val stepId: String, val task: Task)
+    @Volatile private var pending: Request? = null
+    fun request(stepId: String, task: Task) { pending = Request(stepId, task) }
+    fun take(): Request? = synchronized(this) { pending.also { pending = null } }
+}

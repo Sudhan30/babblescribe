@@ -23,6 +23,8 @@ internal interface KeyboardHost {
     fun openApp(screen: String)
     /** Opens the app on the Models screen filtered to [language]. Nothing is downloaded from the keyboard. */
     fun openModels(language: String) {}
+    /** Refused-model notice for [stepId] when a speech step's model was refused, or null. */
+    fun refusedNotice(stepId: String): String? = null
     fun postResultNotification(state: StudioState, kept: Boolean)
     fun micGranted(): Boolean
     fun keyguardLocked(): Boolean
@@ -281,7 +283,10 @@ internal class VoiceKeyboardSession(
         refresh()
     }
 
-    fun openApp(screen: String) = host.openApp(screen)
+    fun openApp(screen: String) {
+        if (screen == Routes.STUDIO) ui.value.refusedStepId?.let { OpenRefusedStep.request(it, Task.SPEECH) }
+        host.openApp(screen)
+    }
 
     /**
      * A tap on a side of the language toggle. While a hold to talk gesture is active the flip sets the next recording, otherwise the one in
@@ -394,7 +399,10 @@ internal class VoiceKeyboardSession(
             handledError = s.sessionId
             gesture.reset()
             // No timeout: the failure stays until the next action, so a person who looked away still learns it and where the audio is.
-            val shown = LocalNotice(PillKind.ERROR, if (s.message.isBlank()) StatusId.ERROR_GENERIC else StatusId.LITERAL, s.message.take(90))
+            val refusedId = s.failure?.takeIf { it.modelHint }?.stepId
+            val refusedText = refusedId?.let { host.refusedNotice(it) }
+            val shown = if (refusedText != null) LocalNotice(PillKind.ERROR, StatusId.LITERAL, refusedText.take(90), refusedStepId = refusedId)
+            else LocalNotice(PillKind.ERROR, if (s.message.isBlank()) StatusId.ERROR_GENERIC else StatusId.LITERAL, s.message.take(90))
             showNotice(shown)
             // The recording store is read off the main thread. A private take never keeps audio, so it is never asked.
             // An interrupted take's own message already says where the audio is, so the line would repeat it.

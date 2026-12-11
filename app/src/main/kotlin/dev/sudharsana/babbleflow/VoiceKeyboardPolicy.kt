@@ -164,7 +164,9 @@ data class LocalNotice(val kind: PillKind, val status: StatusId, val literal: St
     /** The notice carries the Undo button (ADR-010 BW-008). */
     val undo: Boolean = false,
     /** The take's audio is kept in Notes: the panel says so under the message. Set only for a take that is not private. */
-    val audioKept: Boolean = false)
+    val audioKept: Boolean = false,
+    /** When the failure was a refused model on a speech step, the step's id for the in-memory app handoff. */
+    val refusedStepId: String? = null)
 
 data class PanelUi(
     val mode: PanelMode = PanelMode.IDLE,
@@ -191,6 +193,7 @@ data class PanelUi(
     val keyguardLocked: Boolean = false,
     /** The language toggle, or null while the language pair is not active (the language chip is shown instead). */
     val toggle: ToggleUi? = null,
+    val refusedStepId: String? = null,
 )
 
 internal data class PanelInput(
@@ -224,7 +227,8 @@ internal object KeyboardPanel {
         val notice = i.notice
         if (notice != null && !(own && s.phase == StudioPhase.RECORDING)) {
             return PanelUi(PanelMode.RESULT, notice.status, notice.literal.take(90), flow = notice.flow, mic = idleMic, icon = notice.kind, privateBadge = privateBadge,
-                openApp = if (notice.kind == PillKind.ERROR) "studio" else null, audioKept = notice.audioKept && notice.kind == PillKind.ERROR, undo = notice.undo)
+                openApp = if (notice.kind == PillKind.ERROR) "studio" else null, audioKept = notice.audioKept && notice.kind == PillKind.ERROR, undo = notice.undo,
+                refusedStepId = notice.refusedStepId)
         }
         if (own && s.phase == StudioPhase.RECORDING) {
             return PanelUi(PanelMode.LISTENING,

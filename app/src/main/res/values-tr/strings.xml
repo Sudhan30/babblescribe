@@ -2737,4 +2737,6 @@
     <string name="problem_speech_no_language_model">Bu dil için indirilmiş konuşma modeli yok.</string>
     <string name="problem_speech_generic">Döküm başarısız oldu. Tekrar deneyin veya yeniden kaydedin.</string>
     <string name="problem_microphone_unavailable">Mikrofon kullanılamıyor</string>
+    <string name="model_refused_notice">%1$s, BabbleScribe’in istediği modeli kabul etmedi.</string>
+    <string name="model_refused_use">%1$s kullan</string>
 </resources>

@@ -2737,4 +2737,6 @@
     <string name="problem_speech_no_language_model">Для этого языка не скачана модель речи.</string>
     <string name="problem_speech_generic">Ошибка расшифровки. Повторите попытку или запишите снова.</string>
     <string name="problem_microphone_unavailable">Микрофон недоступен</string>
+    <string name="model_refused_notice">Сервис %1$s не принял модель, которую запросил BabbleScribe.</string>
+    <string name="model_refused_use">Использовать %1$s</string>
 </resources>
