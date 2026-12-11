@@ -167,7 +167,7 @@ internal class PanelActions(
     StatusId.ERROR_GENERIC -> stringResource(R.string.vk_error_generic)
     StatusId.NOTHING_TO_INSERT -> stringResource(R.string.vk_nothing_to_insert)
     StatusId.FINISH_LAST_TAKE -> stringResource(R.string.vk_finish_last_take)
-    StatusId.LITERAL -> ui.literal
+    StatusId.LITERAL -> userText(androidx.compose.ui.platform.LocalContext.current, ui.literal)
 }
 
 /** The phone has no connection name, so its notice name is a localised phrase. */

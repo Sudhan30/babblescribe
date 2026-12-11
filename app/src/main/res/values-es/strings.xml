@@ -2713,4 +2713,26 @@
     <string name="meeting_pass_not_saved">La transcripción está lista, pero no se pudo guardar. Comprueba que Guardar historial esté activado.</string>
     <string name="meeting_pass_flow_changed">Tu configuración de voz cambió. Lee la línea de nuevo y toca otra vez.</string>
     <string name="meeting_pass_needs_confirm">Es posible que un paso ya haya cobrado por esta reunión. Usa Reintentar para enviarla de nuevo.</string>
+    <string name="problem_model_missing">Falta el modelo de voz o se borró. Descárgalo en Modelos o elige otra conexión.</string>
+    <string name="problem_model_not_chosen">No hay ningún modelo de voz elegido. Descarga uno en Modelos o elige otra conexión.</string>
+    <string name="problem_low_storage_start">No hay espacio suficiente para grabar. Libera espacio e inténtalo de nuevo. No se borró nada.</string>
+    <string name="problem_low_storage_during">Se agotó el espacio. Tu audio hasta ahora se conserva. Libera espacio y abre Notas.</string>
+    <string name="problem_low_storage_empty">Se agotó el espacio antes de capturar nada. Libera espacio e inténtalo de nuevo.</string>
+    <string name="problem_low_storage_during_private">Se agotó el espacio. Esta toma privada no se guarda. Libera espacio y graba de nuevo.</string>
+    <string name="problem_low_storage_save">Se agotó el espacio al guardar. Las partes guardadas están en Notas. Libera espacio primero.</string>
+    <string name="problem_low_storage_save_private">Se agotó el espacio al guardar. Esta toma privada no se guarda. Libera espacio.</string>
+    <string name="problem_speech_offline">No se pudo contactar con el servicio de voz. Revisa tu conexión y toca Reintentar.</string>
+    <string name="problem_speech_key_rejected">No se aceptó tu clave o token. Actualízalo en Conexiones.</string>
+    <string name="problem_speech_quota_exhausted">Se agotó tu saldo de voz. Añade crédito o cambia de conexión.</string>
+    <string name="problem_speech_rate_limited">El servicio de voz está ocupado. Espera un momento y toca Reintentar.</string>
+    <string name="problem_speech_too_long">Esta grabación es demasiado larga para el servicio elegido. Elige otra conexión.</string>
+    <string name="problem_speech_bad_request">Los ajustes de voz necesitan atención. Revisa la conexión, el modelo y el idioma.</string>
+    <string name="problem_speech_server_error">El servicio de voz tuvo un problema. Espera un momento y toca Reintentar.</string>
+    <string name="problem_speech_deadline_or_bad_response">El servicio de voz agotó el tiempo o envió una respuesta ilegible. Toca Reintentar.</string>
+    <string name="problem_speech_empty">No se reconoció voz. Inténtalo de nuevo más cerca del micrófono.</string>
+    <string name="problem_speech_cancelled">Se canceló la solicitud. Toca Reintentar para enviarla de nuevo.</string>
+    <string name="problem_speech_rejected">El resultado fue rechazado por no ser seguro. Inténtalo de nuevo.</string>
+    <string name="problem_speech_no_language_model">No hay ningún modelo de voz descargado para este idioma.</string>
+    <string name="problem_speech_generic">Error al transcribir. Reintenta o graba de nuevo.</string>
+    <string name="problem_microphone_unavailable">Micrófono no disponible</string>
 </resources>

@@ -2719,4 +2719,26 @@
     <string name="meeting_pass_not_saved">The transcript is ready, but it could not be saved. Check that Save history is on.</string>
     <string name="meeting_pass_flow_changed">Your speech setup changed. Read the line again and tap once more.</string>
     <string name="meeting_pass_needs_confirm">A step may already have charged for this meeting. Use Retry to send it again.</string>
+    <string name="problem_model_missing">Speech model missing or deleted. Download it in Models, or pick another connection.</string>
+    <string name="problem_model_not_chosen">No speech model chosen. Download one in Models, or pick another connection.</string>
+    <string name="problem_low_storage_start">Not enough storage to record. Free up space and try again. Nothing was deleted.</string>
+    <string name="problem_low_storage_during">Storage ran out. Your audio so far is kept. Free up space, then open Notes.</string>
+    <string name="problem_low_storage_empty">Storage ran out before anything was captured. Free up space and try again.</string>
+    <string name="problem_low_storage_during_private">Storage ran out. This private take is not kept. Free up space and record again.</string>
+    <string name="problem_low_storage_save">Storage ran out while saving. Saved parts are in Notes. Free up space first.</string>
+    <string name="problem_low_storage_save_private">Storage ran out while saving. This private take is not kept. Free up space.</string>
+    <string name="problem_speech_offline">Could not reach the speech service. Check your connection, then tap Retry.</string>
+    <string name="problem_speech_key_rejected">Your key or token was not accepted. Update it in Connections.</string>
+    <string name="problem_speech_quota_exhausted">Your speech allowance is used up. Add credit or switch connection.</string>
+    <string name="problem_speech_rate_limited">The speech service is busy. Wait a moment, then tap Retry.</string>
+    <string name="problem_speech_too_long">This recording is too long for the chosen service. Pick another connection.</string>
+    <string name="problem_speech_bad_request">Speech settings need attention. Check the connection, model and language.</string>
+    <string name="problem_speech_server_error">The speech service had a problem. Wait a moment, then tap Retry.</string>
+    <string name="problem_speech_deadline_or_bad_response">The speech service timed out or sent an unreadable answer. Tap Retry.</string>
+    <string name="problem_speech_empty">No speech was recognized. Try again closer to the mic.</string>
+    <string name="problem_speech_cancelled">The request was cancelled. Tap Retry to send it again.</string>
+    <string name="problem_speech_rejected">The result was rejected as unsafe to use. Try again.</string>
+    <string name="problem_speech_no_language_model">No speech model for this language is downloaded.</string>
+    <string name="problem_speech_generic">Transcription failed. Retry or record again.</string>
+    <string name="problem_microphone_unavailable">Microphone unavailable</string>
 </resources>

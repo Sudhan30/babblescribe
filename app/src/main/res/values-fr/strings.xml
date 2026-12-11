@@ -2716,4 +2716,26 @@
     <string name="meeting_pass_not_saved">La transcription est prête, mais n’a pas pu être enregistrée. Vérifiez que Enregistrer l’historique est activé.</string>
     <string name="meeting_pass_flow_changed">Votre configuration vocale a changé. Relisez la ligne et touchez encore une fois.</string>
     <string name="meeting_pass_needs_confirm">Une étape a peut-être déjà facturé cette réunion. Utilisez Réessayer pour l’envoyer à nouveau.</string>
+    <string name="problem_model_missing">Modèle vocal manquant ou supprimé. Téléchargez-le dans Modèles ou choisissez une autre connexion.</string>
+    <string name="problem_model_not_chosen">Aucun modèle vocal choisi. Téléchargez-en un dans Modèles ou choisissez une autre connexion.</string>
+    <string name="problem_low_storage_start">Espace insuffisant pour enregistrer. Libérez de l’espace et réessayez. Rien n’a été supprimé.</string>
+    <string name="problem_low_storage_during">Espace épuisé. Votre audio jusqu’ici est conservé. Libérez de l’espace, puis ouvrez Notes.</string>
+    <string name="problem_low_storage_empty">Espace épuisé avant toute capture. Libérez de l’espace et réessayez.</string>
+    <string name="problem_low_storage_during_private">Espace épuisé. Cette prise privée n’est pas conservée. Libérez de l’espace et enregistrez à nouveau.</string>
+    <string name="problem_low_storage_save">Espace épuisé lors de l’enregistrement. Les parties enregistrées sont dans Notes. Libérez de l’espace d’abord.</string>
+    <string name="problem_low_storage_save_private">Espace épuisé lors de l’enregistrement. Cette prise privée n’est pas conservée. Libérez de l’espace.</string>
+    <string name="problem_speech_offline">Impossible de joindre le service vocal. Vérifiez votre connexion, puis touchez Réessayer.</string>
+    <string name="problem_speech_key_rejected">Votre clé ou jeton n’a pas été accepté. Mettez-le à jour dans Connexions.</string>
+    <string name="problem_speech_quota_exhausted">Votre forfait vocal est épuisé. Ajoutez du crédit ou changez de connexion.</string>
+    <string name="problem_speech_rate_limited">Le service vocal est occupé. Patientez un instant, puis touchez Réessayer.</string>
+    <string name="problem_speech_too_long">Cet enregistrement est trop long pour le service choisi. Choisissez une autre connexion.</string>
+    <string name="problem_speech_bad_request">Les réglages vocaux demandent attention. Vérifiez la connexion, le modèle et la langue.</string>
+    <string name="problem_speech_server_error">Le service vocal a rencontré un problème. Patientez un instant, puis touchez Réessayer.</string>
+    <string name="problem_speech_deadline_or_bad_response">Le service vocal a expiré ou envoyé une réponse illisible. Touchez Réessayer.</string>
+    <string name="problem_speech_empty">Aucune parole reconnue. Réessayez plus près du micro.</string>
+    <string name="problem_speech_cancelled">La demande a été annulée. Touchez Réessayer pour l’envoyer à nouveau.</string>
+    <string name="problem_speech_rejected">Le résultat a été refusé par sécurité. Réessayez.</string>
+    <string name="problem_speech_no_language_model">Aucun modèle vocal n’est téléchargé pour cette langue.</string>
+    <string name="problem_speech_generic">Échec de la transcription. Réessayez ou enregistrez à nouveau.</string>
+    <string name="problem_microphone_unavailable">Microphone indisponible</string>
 </resources>

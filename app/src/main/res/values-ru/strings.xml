@@ -2713,4 +2713,26 @@
     <string name="meeting_pass_not_saved">Расшифровка готова, но её не удалось сохранить. Проверьте, включено ли Сохранение истории.</string>
     <string name="meeting_pass_flow_changed">Настройка речи изменилась. Прочитайте строку снова и нажмите ещё раз.</string>
     <string name="meeting_pass_needs_confirm">Возможно, один из шагов уже списал оплату за эту встречу. Нажмите Повторить, чтобы отправить снова.</string>
+    <string name="problem_model_missing">Модель речи отсутствует или удалена. Скачайте её в Моделях или выберите другое подключение.</string>
+    <string name="problem_model_not_chosen">Модель речи не выбрана. Скачайте её в Моделях или выберите другое подключение.</string>
+    <string name="problem_low_storage_start">Недостаточно места для записи. Освободите место и повторите попытку. Ничего не удалено.</string>
+    <string name="problem_low_storage_during">Место закончилось. Записанное аудио сохранено. Освободите место и откройте Заметки.</string>
+    <string name="problem_low_storage_empty">Место закончилось до начала записи. Освободите место и повторите попытку.</string>
+    <string name="problem_low_storage_during_private">Место закончилось. Эта приватная запись не сохранена. Освободите место и запишите снова.</string>
+    <string name="problem_low_storage_save">Место закончилось при сохранении. Сохранённые части в Заметках. Сначала освободите место.</string>
+    <string name="problem_low_storage_save_private">Место закончилось при сохранении. Эта приватная запись не сохранена. Освободите место.</string>
+    <string name="problem_speech_offline">Не удалось связаться со службой речи. Проверьте подключение и нажмите Повторить.</string>
+    <string name="problem_speech_key_rejected">Ваш ключ или токен не принят. Обновите его в Подключениях.</string>
+    <string name="problem_speech_quota_exhausted">Лимит службы речи исчерпан. Пополните баланс или смените подключение.</string>
+    <string name="problem_speech_rate_limited">Служба речи занята. Подождите немного и нажмите Повторить.</string>
+    <string name="problem_speech_too_long">Эта запись слишком длинная для выбранной службы. Выберите другое подключение.</string>
+    <string name="problem_speech_bad_request">Настройки речи требуют внимания. Проверьте подключение, модель и язык.</string>
+    <string name="problem_speech_server_error">В службе речи возникла проблема. Подождите немного и нажмите Повторить.</string>
+    <string name="problem_speech_deadline_or_bad_response">Время ожидания службы речи истекло или получен нечитаемый ответ. Нажмите Повторить.</string>
+    <string name="problem_speech_empty">Речь не распознана. Попробуйте снова ближе к микрофону.</string>
+    <string name="problem_speech_cancelled">Запрос отменён. Нажмите Повторить, чтобы отправить снова.</string>
+    <string name="problem_speech_rejected">Результат отклонён как небезопасный. Попробуйте снова.</string>
+    <string name="problem_speech_no_language_model">Для этого языка не скачана модель речи.</string>
+    <string name="problem_speech_generic">Ошибка расшифровки. Повторите попытку или запишите снова.</string>
+    <string name="problem_microphone_unavailable">Микрофон недоступен</string>
 </resources>

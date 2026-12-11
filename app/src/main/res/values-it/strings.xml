@@ -2713,4 +2713,26 @@
     <string name="meeting_pass_not_saved">La trascrizione è pronta, ma non è stato possibile salvarla. Controlla che Salva cronologia sia attivo.</string>
     <string name="meeting_pass_flow_changed">La tua configurazione vocale è cambiata. Rileggi la riga e tocca ancora una volta.</string>
     <string name="meeting_pass_needs_confirm">Un passaggio potrebbe aver già addebitato questa riunione. Usa Riprova per inviarla di nuovo.</string>
+    <string name="problem_model_missing">Modello vocale mancante o eliminato. Scaricalo in Modelli o scegli un’altra connessione.</string>
+    <string name="problem_model_not_chosen">Nessun modello vocale scelto. Scaricane uno in Modelli o scegli un’altra connessione.</string>
+    <string name="problem_low_storage_start">Spazio insufficiente per registrare. Libera spazio e riprova. Nulla è stato eliminato.</string>
+    <string name="problem_low_storage_during">Spazio esaurito. L’audio finora è conservato. Libera spazio, poi apri Note.</string>
+    <string name="problem_low_storage_empty">Spazio esaurito prima di acquisire nulla. Libera spazio e riprova.</string>
+    <string name="problem_low_storage_during_private">Spazio esaurito. Questa ripresa privata non viene conservata. Libera spazio e registra di nuovo.</string>
+    <string name="problem_low_storage_save">Spazio esaurito durante il salvataggio. Le parti salvate sono in Note. Libera prima spazio.</string>
+    <string name="problem_low_storage_save_private">Spazio esaurito durante il salvataggio. Questa ripresa privata non viene conservata. Libera spazio.</string>
+    <string name="problem_speech_offline">Impossibile raggiungere il servizio vocale. Controlla la connessione, poi tocca Riprova.</string>
+    <string name="problem_speech_key_rejected">Chiave o token non accettati. Aggiornali in Connessioni.</string>
+    <string name="problem_speech_quota_exhausted">La tua quota vocale è esaurita. Aggiungi credito o cambia connessione.</string>
+    <string name="problem_speech_rate_limited">Il servizio vocale è occupato. Attendi un momento, poi tocca Riprova.</string>
+    <string name="problem_speech_too_long">Questa registrazione è troppo lunga per il servizio scelto. Scegli un’altra connessione.</string>
+    <string name="problem_speech_bad_request">Le impostazioni vocali richiedono attenzione. Controlla connessione, modello e lingua.</string>
+    <string name="problem_speech_server_error">Il servizio vocale ha avuto un problema. Attendi un momento, poi tocca Riprova.</string>
+    <string name="problem_speech_deadline_or_bad_response">Il servizio vocale è scaduto o ha inviato una risposta illeggibile. Tocca Riprova.</string>
+    <string name="problem_speech_empty">Nessun parlato riconosciuto. Riprova più vicino al microfono.</string>
+    <string name="problem_speech_cancelled">La richiesta è stata annullata. Tocca Riprova per inviarla di nuovo.</string>
+    <string name="problem_speech_rejected">Il risultato è stato rifiutato perché non sicuro. Riprova.</string>
+    <string name="problem_speech_no_language_model">Nessun modello vocale scaricato per questa lingua.</string>
+    <string name="problem_speech_generic">Trascrizione non riuscita. Riprova o registra di nuovo.</string>
+    <string name="problem_microphone_unavailable">Microfono non disponibile</string>
 </resources>
