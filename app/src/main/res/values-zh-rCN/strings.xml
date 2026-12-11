@@ -371,7 +371,7 @@
     <string name="snippets_try_note">这在你的手机上运行。不会发送或保存任何内容。</string>
     <string name="snippets_try_off">片段已关闭。请先在上方开启，再在此试用。</string>
     <string name="snippets_try_empty">请先添加一个片段，再在此试用。</string>
-    <string name="snippets_privacy_note">片段以加密形式保存在这部手机上，不会发送到任何地方。唯一的例外是你开启的备份：它会把片段放在加密文件中。悬浮麦克风无法识别无痕输入框，因此可能会在那里展开。</string>
+    <string name="snippets_privacy_note">片段会加密保存在本机，仅包含在加密备份中。悬浮麦克风在无痕输入框中仍可能会展开片段。</string>
 
     <string name="corr_title">添加到你的词典？</string>
     <string name="corr_changed">你把“%1$s”改成了这个</string>
@@ -1170,7 +1170,7 @@
     <string name="insx_clear_filters">清除筛选</string>
     <string name="insx_empty_quiet_body">%1$s 没有保存任何笔记。切换到其他时间段查看其他时期。</string>
     <string name="insx_empty_quiet_title">安静的一段时间</string>
-    <string name="insx_footer">洞察会根据已保存的历史记录在这部手机上计算。主题和语气仅在你点按时通过你选择的连接分析。私密和未保存的听写不计入。删除一条笔记会同时移除它的贡献,包括主题。</string>
+    <string name="insx_footer">根据本机已保存笔记计算；仅在点击时运行主题分析。隐私及未保存录音除外，已删除笔记也会移除。</string>
     <string name="insx_prev_period">上一个%1$s,%2$s</string>
     <string name="insx_next_period">下一个%1$s,%2$s</string>
     <string name="insx_period_latest">这个%1$s是最新的</string>
@@ -1501,7 +1501,7 @@
     <string name="insy_cl_hand">手动编辑</string>
     <string name="insy_cl_hand_sup">在未运行润色的笔记中,识别之后被修改。</string>
     <string name="insy_cl_changed">润色后被修改</string>
-    <string name="insy_cl_note">删除的字数等于原始字数减去最终字数,按笔记统计,且不会低于零。BabbleScribe 不记录是谁修改了润色过的笔记,因此润色造成的改动与之后的手动编辑无法区分。</string>
+    <string name="insy_cl_note">移除字数等于原文字数减去最终字数，不会低于零。润色修改与后续手动编辑无法区分。</string>
     <string name="insy_pace_words_min">%1$s 词 / 分钟</string>
     <string name="insy_pace_none">%1$s 中没有任何笔记带有录音时长,因此无法显示语速。</string>
     <string name="insy_pace_with_median">你在 %1$s 的语速是 %2$s,单条笔记的典型语速为 %3$s。</string>
@@ -1534,7 +1534,7 @@
     <string name="insy_vocab_summary">在%1$s中,你在 %3$s 里用了 %2$s 个不同的词。</string>
     <string name="insy_vocab_row_value">%1$s 个不同的词</string>
     <string name="insy_vocab_variety">多样性得分 %1$s,基于 %2$s</string>
-    <string name="insy_vocab_note">多样性得分会依次查看每 100 个词,并对其中不同词的数量取平均,因此长时间段和短时间段可以公平比较。不同语言不会混合,每种语言需要 300 个词才会显示。</string>
+    <string name="insy_vocab_note">评分计算每 100 字中不重复词的平均值。不同语言分开统计，每种语言需满 300 字才会显示。</string>
     <string name="insy_recap_title">本周回顾</string>
     <string name="insy_recap_range">%2$s%1$d日至%4$s%3$d日</string>
     <string name="insy_recap_dismiss">关闭每周回顾</string>
@@ -1694,10 +1694,10 @@
     <string name="l10n_bk_recovery_key">恢复密钥</string>
     <string name="l10n_bk_recovery_key_sub">请与备份分开，妥善保管</string>
     <string name="l10n_bk_last_file">上次文件备份：%1$s</string>
-    <string name="l10n_bk_file_learn">在 Android 文件选择器中，选择 Google 云端硬盘和你的 Google 账号，或保存到其他位置。Google 云端硬盘需已安装并登录才会显示。备份需要手动进行：更换手机或卸载应用前，请先创建一份新备份。</string>
+    <string name="l10n_bk_file_learn">在文件选择器中选取 Google 云端硬盘或其他位置。备份为手动操作：更换手机前请先新建备份。</string>
     <string name="l10n_bk_key_note">请把恢复密钥与备份分开，妥善保管。没有它，新手机无法解锁你的历史记录。</string>
     <string name="l10n_bk_includes_label">备份包含的内容</string>
-    <string name="l10n_bk_includes_body">恢复时会合并笔记，不会删除这部手机上的历史记录。备份包含原始文本、编辑记录、笔记的早期版本（除非你关闭了此项）、标题、置顶、日期和语言提示；词典、目标和语言偏好也可以恢复。音频、已下载的模型、API 密钥、配对令牌和连接设置不在其中，因此换手机后请重新连接语音服务。私密会话不会被保存或备份。备份文件可能包含你之后删除的笔记，请单独管理这些文件。</string>
+    <string name="l10n_bk_includes_body">恢复会合并笔记而不删除本机历史记录。包含笔记和所选设置；不包含音频、模型、API 密钥和连接。</string>
     <string name="l10n_bk_unlock_title">解锁你的备份</string>
     <string name="l10n_bk_unlock_confirm">解锁并查看</string>
     <string name="l10n_bk_unlock_paste">请粘贴创建此备份时保存的 %1$s 恢复密钥。你当前的历史记录会保持不变。</string>
@@ -1733,7 +1733,7 @@
     <string name="l10n_bk_delete_title">从 Google 删除备份？</string>
     <string name="l10n_bk_delete_confirm">删除备份</string>
     <string name="l10n_bk_working">处理中…</string>
-    <string name="l10n_bk_delete_body">删除 %1$s 中的所有 BabbleScribe 备份？这部手机上的笔记会保留。此处的备份功能会关闭，之后任何手机都无法恢复这些备份。其他向此账号备份的手机会自行重新开始备份：请在那些手机上关闭备份，或使用“重新开始”让它们停止。</string>
+    <string name="l10n_bk_delete_body">要删除 %1$s 中的所有 BabbleScribe 备份吗？本机笔记会保留。此处将停止备份；除非手动停止，其他手机仍会继续备份。</string>
     <string name="l10n_bk_why_unfit">你的文本片段数量超出备份容量，或体积过大</string>
     <string name="l10n_bk_why_unread">无法在此手机上读取你的文本片段</string>
     <string name="l10n_bk_note_left_out">你最新的备份不含设置：%1$s，且没有更早的设置可保留。笔记已备份。</string>
@@ -1810,7 +1810,7 @@
     <string name="l10n_bk_change_confirm">更改密码</string>
     <string name="l10n_bk_start_over_title">重新开始？</string>
     <string name="l10n_bk_start_over_confirm">删除备份并重新开始</string>
-    <string name="l10n_bk_start_over_body">这会删除你 Google 账号中的所有 BabbleScribe 备份，并创建新的备份密码。其他手机会要求输入新密码。如果旧密码可能已泄露，请使用此功能。这部手机上的笔记会保留，下次备份会重新上传全部内容。</string>
+    <string name="l10n_bk_start_over_body">这会删除您 Google 账号中的所有 BabbleScribe 备份并设置新密码。本机笔记会保留。</string>
     <string name="l10n_srv_refused_http">已保存的地址使用普通 HTTP，此版本不允许。请输入 https:// 地址。</string>
     <string name="l10n_srv_connecting">正在连接…</string>
     <string name="l10n_srv_connected_enabled">已连接。你选择的模型已启用。</string>
@@ -2219,7 +2219,7 @@
     <string name="l10n_set_models_none_body">选择“全部”可查看所有模型。</string>
     <string name="l10n_set_models_speaker">说话人标签</string>
     <string name="l10n_set_models_speaker_desc">用于在会议录音中区分不同声音的文件。它们在此手机上运行，因此不会向任何地方发送音频。</string>
-    <string name="l10n_set_models_learn">请通过 Wi-Fi 下载，并在安装完成前保持 BabbleScribe 打开；安装时需要额外的可用空间。若要完全离线听写，请关闭文本润色和云端语音命令。语音保留在手机上；可选的文本任务遵循你所选的连接。语音模型和说话人标签文件从 Hugging Face 下载，每个文件固定在某一版本（只有 Parakeet 110M 仍来自 sherpa-onnx 的 GitHub 发布版），润色模型也从 Hugging Face 下载；这些下载都不会发送你的文字。每个模型都有各自的许可证。速度和耗电取决于模型和设备。</string>
+    <string name="l10n_set_models_learn">请通过 Wi-Fi 下载并在安装期间保持 BabbleScribe 打开；需要额外可用空间。下载过程绝不会发送您的文字。</string>
     <string name="l10n_set_models_delete_title">要删除 %1$s 吗？</string>
     <string name="l10n_set_models_delete">删除模型</string>
     <string name="l10n_set_models_keep">保留模型</string>
@@ -2413,10 +2413,10 @@
     <string name="l10n_fin_c_bk_paused_network">操作中途无法连接到 Google。部分备份可能已被删除。在你重试之前，备份会保持暂停。</string>
     <string name="l10n_fin_c_bk_paused_server">Google 云端硬盘未完成操作。部分备份可能已被删除。在你重试之前，备份会保持暂停。</string>
     <string name="l10n_fin_c_bk_paused_auth">Google 需要你重新连接账号。在你重试之前，备份会保持暂停。</string>
-    <string name="l10n_fin_c_bk_key_files">在你的 Google 云端硬盘中，BabbleScribe 保存备份密钥的位置有太多意外文件。未做任何更改。已在此备份的手机会在之后的备份中移除这些伪造文件；你也可以使用“重新开始”。</string>
+    <string name="l10n_fin_c_bk_key_files">您的 Google 云端硬盘密钥文件夹中有太多意外文件。未做任何更改。已有手机会清理它们，或使用“重新开始”。</string>
     <string name="l10n_fin_c_bk_password_changed">此备份的密码已更改。请使用新密码。</string>
-    <string name="l10n_fin_c_bk_incomplete">你的密码已更改，但密钥的旧副本暂时还无法从 Google 中移除。在移除之前，旧密码仍可能打开较早的副本。新手机会拒绝它。BabbleScribe 会在下次备份时重试。</string>
-    <string name="l10n_fin_c_bk_superseded">另一部手机在同一时刻更改了密码，以它的密码为准。你的更改已被撤回，旧密码也不会恢复。</string>
+    <string name="l10n_fin_c_bk_incomplete">密码已更改，但旧密钥仍留在 Google 中，可能仍可打开旧备份。BabbleScribe 将在下次备份时重试。</string>
+    <string name="l10n_fin_c_bk_superseded">另一部手机同时更改了密码，因此其密码已生效。您的更改已撤回。</string>
     <string name="l10n_fin_c_bk_paused_first">由于“重新开始”或删除操作尚未完成，备份已暂停。请先完成该操作。</string>
     <string name="l10n_fin_c_bk_not_current">这不是你当前的备份密码。</string>
     <string name="l10n_fin_c_bk_turn_on_first">请先开启备份。</string>

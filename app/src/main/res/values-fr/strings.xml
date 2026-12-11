@@ -374,7 +374,7 @@
     <string name="snippets_try_note">Cela s\'exécute sur votre téléphone. Rien n\'est envoyé ni enregistré.</string>
     <string name="snippets_try_off">Les extraits sont désactivés. Activez-les ci-dessus pour les essayer ici.</string>
     <string name="snippets_try_empty">Ajoutez d’abord un extrait, puis essayez-le ici.</string>
-    <string name="snippets_privacy_note">Les extraits sont chiffrés sur ce téléphone et ne sont jamais envoyés ailleurs. La seule exception est une sauvegarde que vous activez : elle contient vos extraits dans son fichier chiffré. Le micro flottant ne reconnaît pas un champ incognito et peut donc y développer un extrait.</string>
+    <string name="snippets_privacy_note">Les extraits restent chiffrés sur ce téléphone et ne sont inclus que dans les sauvegardes chiffrées. Le micro flottant peut encore les développer en navigation privée.</string>
 
     <string name="corr_title">Ajouter à votre dictionnaire ?</string>
     <string name="corr_changed">Vous avez changé « %1$s » en ceci</string>
@@ -1173,7 +1173,7 @@
     <string name="insx_clear_filters">Effacer les filtres</string>
     <string name="insx_empty_quiet_body">Aucune note n\'a été enregistrée en %1$s. Passez à une autre période pour voir d\'autres moments.</string>
     <string name="insx_empty_quiet_title">Une période calme</string>
-    <string name="insx_footer">Les statistiques sont calculées sur ce téléphone à partir de l\'historique enregistré. Les thèmes et le ton ne sont recherchés que lorsque vous touchez, avec la connexion de votre choix. Les dictées privées et non enregistrées sont exclues. Supprimer une note retire sa contribution, thèmes compris.</string>
+    <string name="insx_footer">Calculé sur ce téléphone depuis les notes enregistrées ; les thèmes ne s’exécutent qu’au toucher. Prises privées et non enregistrées exclues ; notes supprimées retirées.</string>
     <string name="insx_prev_period">Période précédente (%1$s) : %2$s</string>
     <string name="insx_next_period">Période suivante (%1$s) : %2$s</string>
     <string name="insx_period_latest">c\'est la période la plus récente (%1$s)</string>
@@ -1504,7 +1504,7 @@
     <string name="insy_cl_hand">Modifié à la main</string>
     <string name="insy_cl_hand_sup">Modifié après la reconnaissance dans des notes sans retouche.</string>
     <string name="insy_cl_changed">Modifié après la retouche</string>
-    <string name="insy_cl_note">Les mots supprimés sont les mots d\'origine moins les mots finaux, comptés par note et jamais en dessous de zéro. BabbleScribe n\'enregistre pas qui a modifié une note retouchée : les changements de la retouche et les modifications manuelles ultérieures ne se distinguent donc pas.</string>
+    <string name="insy_cl_note">Les mots retirés égalent les mots initiaux moins les mots finaux, jamais sous zéro. Retouches automatiques et modifications manuelles ne sont pas distinguées.</string>
     <string name="insy_pace_words_min">%1$s mots / min</string>
     <string name="insy_pace_none">Aucune note sur %1$s n\'a de durée enregistrée, le rythme n\'est donc pas disponible.</string>
     <string name="insy_pace_with_median">Votre rythme sur %1$s était de %2$s, avec une note typique à %3$s.</string>
@@ -1537,7 +1537,7 @@
     <string name="insy_vocab_summary">En %1$s, vous avez utilisé %2$s mots différents sur %3$s.</string>
     <string name="insy_vocab_row_value">%1$s mots différents</string>
     <string name="insy_vocab_variety">Indice de variété %1$s sur %2$s</string>
-    <string name="insy_vocab_note">L\'indice de variété examine chaque série de 100 mots et fait la moyenne du nombre de mots différents, ce qui permet de comparer équitablement une longue et une courte période. Les langues ne sont jamais mélangées et chacune a besoin de 300 mots pour apparaître.</string>
+    <string name="insy_vocab_note">Le score moyenne les mots uniques par tranche de 100 mots. Les langues restent séparées et chacune demande 300 mots pour apparaître.</string>
     <string name="insy_recap_title">Votre semaine en revue</string>
     <string name="insy_recap_range">%1$d %2$s au %3$d %4$s</string>
     <string name="insy_recap_dismiss">Fermer le récapitulatif hebdomadaire</string>
@@ -1697,10 +1697,10 @@
     <string name="l10n_bk_recovery_key">Clé de récupération</string>
     <string name="l10n_bk_recovery_key_sub">Gardez-la en lieu sûr, séparément de la sauvegarde</string>
     <string name="l10n_bk_last_file">Dernière sauvegarde en fichier : %1$s</string>
-    <string name="l10n_bk_file_learn">Dans le sélecteur de fichiers d’Android, choisissez Google Drive et votre compte Google, ou enregistrez ailleurs. Google Drive doit être installé et connecté pour apparaître. Les sauvegardes sont manuelles : créez-en une récente avant de changer de téléphone ou de désinstaller l’application.</string>
+    <string name="l10n_bk_file_learn">Choisissez Google Drive ou un autre emplacement. Les sauvegardes sont manuelles : créez-en une nouvelle avant de changer de téléphone.</string>
     <string name="l10n_bk_key_note">Conservez votre clé de récupération en lieu sûr, séparément de la sauvegarde. Sans elle, un nouveau téléphone ne peut pas déverrouiller votre historique.</string>
     <string name="l10n_bk_includes_label">Ce que contient une sauvegarde</string>
-    <string name="l10n_bk_includes_body">La restauration fusionne les notes sans effacer l’historique de ce téléphone. Le texte d’origine, les modifications, les versions antérieures d’une note (sauf si vous les désactivez), les titres, les épingles, les dates et les indications de langue sont inclus ; le dictionnaire et les préférences d’objectif et de langue peuvent aussi être restaurés. L’audio, les modèles téléchargés, les clés d’API, les jetons d’appairage et les réglages de connexion sont exclus : reconnectez donc vos connexions vocales après avoir changé de téléphone. Les sessions privées ne sont ni enregistrées ni sauvegardées. Les fichiers de sauvegarde peuvent contenir des notes que vous supprimerez plus tard ; gérez ces fichiers séparément.</string>
+    <string name="l10n_bk_includes_body">La restauration fusionne les notes sans effacer l’historique. Notes et réglages choisis sont inclus ; audio, modèles, clés API et connexions sont exclus.</string>
     <string name="l10n_bk_unlock_title">Déverrouiller votre sauvegarde</string>
     <string name="l10n_bk_unlock_confirm">Déverrouiller et vérifier</string>
     <string name="l10n_bk_unlock_paste">Collez la clé de récupération %1$s que vous avez enregistrée lors de la création de cette sauvegarde. Votre historique actuel sera conservé.</string>
@@ -1736,7 +1736,7 @@
     <string name="l10n_bk_delete_title">Supprimer les sauvegardes de Google ?</string>
     <string name="l10n_bk_delete_confirm">Supprimer les sauvegardes</string>
     <string name="l10n_bk_working">En cours…</string>
-    <string name="l10n_bk_delete_body">Supprimer toutes les sauvegardes BabbleScribe de %1$s ? Les notes de ce téléphone sont conservées. La sauvegarde est désactivée ici, et aucun téléphone ne pourra ensuite restaurer ces sauvegardes. Les autres téléphones qui sauvegardent sur ce compte recommenceront d’eux-mêmes : désactivez-y la sauvegarde ou utilisez Repartir de zéro pour les arrêter.</string>
+    <string name="l10n_bk_delete_body">Supprimer toutes les sauvegardes BabbleScribe dans %1$s ? Les notes ici restent. La sauvegarde s’arrête ici ; les autres téléphones continuent sauf arrêt.</string>
     <string name="l10n_bk_why_unfit">vous avez plus d’extraits qu’une sauvegarde ne peut en contenir, ou ils sont trop volumineux</string>
     <string name="l10n_bk_why_unread">vos extraits n’ont pas pu être lus sur ce téléphone</string>
     <string name="l10n_bk_note_left_out">Votre dernière sauvegarde ne contient pas les Réglages : %1$s, et il n’y avait pas de Réglages antérieurs à conserver. Les notes ont été sauvegardées.</string>
@@ -1813,7 +1813,7 @@
     <string name="l10n_bk_change_confirm">Changer le mot de passe</string>
     <string name="l10n_bk_start_over_title">Repartir de zéro ?</string>
     <string name="l10n_bk_start_over_confirm">Supprimer les sauvegardes et repartir de zéro</string>
-    <string name="l10n_bk_start_over_body">Cela supprime toutes les sauvegardes BabbleScribe de votre compte Google et crée un nouveau mot de passe de sauvegarde. Les autres téléphones demanderont le nouveau mot de passe. Utilisez cette option si l’ancien mot de passe a pu fuiter. Les notes de ce téléphone sont conservées et la prochaine sauvegarde renvoie tout.</string>
+    <string name="l10n_bk_start_over_body">Supprime toutes les sauvegardes BabbleScribe de votre compte Google et définit un nouveau mot de passe. Les notes sur ce téléphone restent.</string>
     <string name="l10n_srv_refused_http">Cette adresse enregistrée utilise du HTTP simple, que cette version refuse. Saisissez une adresse https://.</string>
     <string name="l10n_srv_connecting">Connexion…</string>
     <string name="l10n_srv_connected_enabled">Connecté. Le modèle sélectionné est activé.</string>
@@ -2222,7 +2222,7 @@
     <string name="l10n_set_models_none_body">Choisissez Tous pour voir tous les modèles.</string>
     <string name="l10n_set_models_speaker">Étiquettes de locuteurs</string>
     <string name="l10n_set_models_speaker_desc">Des fichiers qui distinguent les voix dans l’enregistrement d’une réunion. Ils s’exécutent sur ce téléphone, donc aucun audio n’est envoyé ailleurs.</string>
-    <string name="l10n_set_models_learn">Téléchargez en Wi-Fi et gardez BabbleScribe ouvert jusqu’à la fin de l’installation ; de l’espace libre supplémentaire est nécessaire pendant l’installation. Pour une dictée entièrement hors ligne, désactivez la retouche de texte et les commandes vocales dans le cloud. La voix reste sur le téléphone ; les tâches de texte facultatives suivent la connexion sélectionnée. Les modèles vocaux et les fichiers d’étiquettes de locuteurs sont téléchargés depuis Hugging Face, chaque fichier étant épinglé à une version fixe (seul Parakeet 110M provient encore des versions GitHub de sherpa-onnx), et le modèle de retouche est téléchargé depuis Hugging Face ; aucun de ces téléchargements n’envoie vos mots. Chaque modèle garde sa propre licence. La vitesse et la consommation de batterie dépendent du modèle et de l’appareil.</string>
+    <string name="l10n_set_models_learn">Téléchargez en Wi-Fi et gardez BabbleScribe ouvert pendant l’installation ; de l’espace libre supplémentaire est requis. Les téléchargements n’envoient jamais vos mots.</string>
     <string name="l10n_set_models_delete_title">Supprimer %1$s ?</string>
     <string name="l10n_set_models_delete">Supprimer le modèle</string>
     <string name="l10n_set_models_keep">Garder le modèle</string>
@@ -2416,10 +2416,10 @@
     <string name="l10n_fin_c_bk_paused_network">Google est devenu injoignable en cours de route. Certaines sauvegardes ont peut-être disparu. La sauvegarde est en pause jusqu’à votre nouvel essai.</string>
     <string name="l10n_fin_c_bk_paused_server">Google Drive n’a pas terminé. Certaines sauvegardes ont peut-être disparu. La sauvegarde est en pause jusqu’à votre nouvel essai.</string>
     <string name="l10n_fin_c_bk_paused_auth">Google vous demande de reconnecter le compte. La sauvegarde est en pause jusqu’à votre nouvel essai.</string>
-    <string name="l10n_fin_c_bk_key_files">Beaucoup trop de fichiers inattendus se trouvent là où BabbleScribe garde sa clé de sauvegarde dans votre Google Drive. Rien n’a été modifié. Un téléphone qui sauvegarde déjà ici supprimera les faux fichiers lors des prochaines sauvegardes ; ou utilisez Repartir de zéro.</string>
+    <string name="l10n_fin_c_bk_key_files">Trop de fichiers inattendus dans votre dossier de clés Google Drive. Rien n’a changé. Un téléphone existant les retire, ou utilisez Tout recommencer.</string>
     <string name="l10n_fin_c_bk_password_changed">Le mot de passe de cette sauvegarde a été modifié. Utilisez le nouveau mot de passe.</string>
-    <string name="l10n_fin_c_bk_incomplete">Votre mot de passe a été modifié, mais l’ancienne copie de la clé n’a pas encore pu être supprimée de Google. Tant qu’elle y reste, l’ancien mot de passe peut encore ouvrir d’anciennes copies. Les nouveaux téléphones le refusent. BabbleScribe réessaiera lors de la prochaine sauvegarde.</string>
-    <string name="l10n_fin_c_bk_superseded">Un autre téléphone a changé le mot de passe au même moment, et c’est le sien qui est en vigueur. Votre modification a été annulée ; l’ancien mot de passe n’est pas rétabli.</string>
+    <string name="l10n_fin_c_bk_incomplete">Mot de passe modifié, mais l’ancienne clé reste sur Google et peut encore ouvrir d’anciennes sauvegardes. BabbleScribe réessaiera à la prochaine sauvegarde.</string>
+    <string name="l10n_fin_c_bk_superseded">Un autre téléphone a changé le mot de passe en même temps ; le sien est actif. Votre changement a été annulé.</string>
     <string name="l10n_fin_c_bk_paused_first">La sauvegarde est en pause car un nouveau départ ou une suppression n’est pas terminé. Terminez-le d’abord.</string>
     <string name="l10n_fin_c_bk_not_current">Ce n’est pas votre mot de passe de sauvegarde actuel.</string>
     <string name="l10n_fin_c_bk_turn_on_first">Activez d’abord la sauvegarde.</string>
