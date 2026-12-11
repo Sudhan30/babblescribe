@@ -2714,4 +2714,26 @@
     <string name="meeting_pass_not_saved">Döküm hazır ancak kaydedilemedi. Geçmişi kaydet’in açık olduğundan emin olun.</string>
     <string name="meeting_pass_flow_changed">Konuşma kurulumunuz değişti. Satırı yeniden okuyun ve bir kez daha dokunun.</string>
     <string name="meeting_pass_needs_confirm">Bir adım bu toplantı için zaten ücret almış olabilir. Yeniden göndermek için Tekrar dene’yi kullanın.</string>
+    <string name="problem_model_missing">Konuşma modeli eksik veya silinmiş. Modeller’den indirin ya da başka bir bağlantı seçin.</string>
+    <string name="problem_model_not_chosen">Konuşma modeli seçilmedi. Modeller’den bir tane indirin ya da başka bir bağlantı seçin.</string>
+    <string name="problem_low_storage_start">Kayıt için yeterli depolama alanı yok. Yer açıp tekrar deneyin. Hiçbir şey silinmedi.</string>
+    <string name="problem_low_storage_during">Depolama doldu. Şu ana kadarki sesiniz korundu. Yer açın, sonra Notlar’ı açın.</string>
+    <string name="problem_low_storage_empty">Hiçbir şey yakalanmadan depolama doldu. Yer açıp tekrar deneyin.</string>
+    <string name="problem_low_storage_during_private">Depolama doldu. Bu gizli çekim korunmaz. Yer açıp yeniden kaydedin.</string>
+    <string name="problem_low_storage_save">Kaydederken depolama doldu. Kaydedilen bölümler Notlar’da. Önce yer açın.</string>
+    <string name="problem_low_storage_save_private">Kaydederken depolama doldu. Bu gizli çekim korunmaz. Yer açın.</string>
+    <string name="problem_speech_offline">Konuşma hizmetine ulaşılamadı. Bağlantınızı kontrol edip Tekrar dene’ye dokunun.</string>
+    <string name="problem_speech_key_rejected">Anahtarınız veya belirteciniz kabul edilmedi. Bağlantılar’da güncelleyin.</string>
+    <string name="problem_speech_quota_exhausted">Konuşma hakkınız tükendi. Kredi ekleyin veya bağlantıyı değiştirin.</string>
+    <string name="problem_speech_rate_limited">Konuşma hizmeti meşgul. Biraz bekleyip Tekrar dene’ye dokunun.</string>
+    <string name="problem_speech_too_long">Bu kayıt seçilen hizmet için çok uzun. Başka bir bağlantı seçin.</string>
+    <string name="problem_speech_bad_request">Konuşma ayarları kontrol gerektiriyor. Bağlantıyı, modeli ve dili kontrol edin.</string>
+    <string name="problem_speech_server_error">Konuşma hizmetinde bir sorun çıktı. Biraz bekleyip Tekrar dene’ye dokunun.</string>
+    <string name="problem_speech_deadline_or_bad_response">Konuşma hizmeti zaman aşımına uğradı veya okunamayan bir yanıt gönderdi. Tekrar dene’ye dokunun.</string>
+    <string name="problem_speech_empty">Konuşma tanınmadı. Mikrofona daha yakın tekrar deneyin.</string>
+    <string name="problem_speech_cancelled">İstek iptal edildi. Yeniden göndermek için Tekrar dene’ye dokunun.</string>
+    <string name="problem_speech_rejected">Sonuç güvenli olmadığı için reddedildi. Tekrar deneyin.</string>
+    <string name="problem_speech_no_language_model">Bu dil için indirilmiş konuşma modeli yok.</string>
+    <string name="problem_speech_generic">Döküm başarısız oldu. Tekrar deneyin veya yeniden kaydedin.</string>
+    <string name="problem_microphone_unavailable">Mikrofon kullanılamıyor</string>
 </resources>

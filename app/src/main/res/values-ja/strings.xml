@@ -2714,4 +2714,26 @@
     <string name="meeting_pass_not_saved">文字起こしは完了しましたが保存できませんでした。履歴の保存がオンか確認してください。</string>
     <string name="meeting_pass_flow_changed">音声設定が変更されました。案内をもう一度読み、再度タップしてください。</string>
     <string name="meeting_pass_needs_confirm">この会議ではすでに課金されたステップがある可能性があります。再送信するには「再試行」を使ってください。</string>
+    <string name="problem_model_missing">音声モデルが見つからないか削除されました。モデルでダウンロードするか別の接続を選んでください。</string>
+    <string name="problem_model_not_chosen">音声モデルが選ばれていません。モデルでダウンロードするか別の接続を選んでください。</string>
+    <string name="problem_low_storage_start">録音するための空き容量が足りません。空き容量を増やしてもう一度お試しください。何も削除されていません。</string>
+    <string name="problem_low_storage_during">容量が不足しました。ここまでの音声は保持されています。空き容量を増やしてからノートを開いてください。</string>
+    <string name="problem_low_storage_empty">何も記録される前に容量が不足しました。空き容量を増やしてもう一度お試しください。</string>
+    <string name="problem_low_storage_during_private">容量が不足しました。このプライベート録音は保存されません。空き容量を増やしてもう一度録音してください。</string>
+    <string name="problem_low_storage_save">保存中に容量が不足しました。保存された部分はノートにあります。先に空き容量を増やしてください。</string>
+    <string name="problem_low_storage_save_private">保存中に容量が不足しました。このプライベート録音は保存されません。空き容量を増やしてください。</string>
+    <string name="problem_speech_offline">音声サービスに接続できませんでした。接続を確認してから「再試行」をタップしてください。</string>
+    <string name="problem_speech_key_rejected">キーまたはトークンが受け付けられませんでした。接続で更新してください。</string>
+    <string name="problem_speech_quota_exhausted">音声の利用枠を使い切りました。クレジットを追加するか接続を切り替えてください。</string>
+    <string name="problem_speech_rate_limited">音声サービスが混み合っています。しばらく待ってから「再試行」をタップしてください。</string>
+    <string name="problem_speech_too_long">この録音は選択したサービスには長すぎます。別の接続を選んでください。</string>
+    <string name="problem_speech_bad_request">音声設定の確認が必要です。接続、モデル、言語を確認してください。</string>
+    <string name="problem_speech_server_error">音声サービスで問題が発生しました。しばらく待ってから「再試行」をタップしてください。</string>
+    <string name="problem_speech_deadline_or_bad_response">音声サービスがタイムアウトしたか読み取れない応答を返しました。「再試行」をタップしてください。</string>
+    <string name="problem_speech_empty">音声が認識されませんでした。マイクに近づいてもう一度お試しください。</string>
+    <string name="problem_speech_cancelled">リクエストがキャンセルされました。再送信するには「再試行」をタップしてください。</string>
+    <string name="problem_speech_rejected">安全でないため結果が拒否されました。もう一度お試しください。</string>
+    <string name="problem_speech_no_language_model">この言語の音声モデルがダウンロードされていません。</string>
+    <string name="problem_speech_generic">文字起こしに失敗しました。再試行するかもう一度録音してください。</string>
+    <string name="problem_microphone_unavailable">マイクを利用できません</string>
 </resources>

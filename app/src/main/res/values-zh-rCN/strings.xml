@@ -2714,4 +2714,26 @@
     <string name="meeting_pass_not_saved">转写已完成，但无法保存。请检查“保存历史记录”是否已开启。</string>
     <string name="meeting_pass_flow_changed">您的语音设置已更改。请重新阅读提示行并再点一次。</string>
     <string name="meeting_pass_needs_confirm">某一步骤可能已为此会议计费。请使用“重试”再次发送。</string>
+    <string name="problem_model_missing">语音模型缺失或已删除。请在“模型”中下载，或选择其他连接。</string>
+    <string name="problem_model_not_chosen">未选择语音模型。请在“模型”中下载，或选择其他连接。</string>
+    <string name="problem_low_storage_start">存储空间不足，无法录音。请清理空间后重试。未删除任何内容。</string>
+    <string name="problem_low_storage_during">存储空间已满。已录制的音频已保留。请清理空间后打开“笔记”。</string>
+    <string name="problem_low_storage_empty">尚未捕获内容，存储空间已满。请清理空间后重试。</string>
+    <string name="problem_low_storage_during_private">存储空间已满。此隐私录音不会保留。请清理空间后重新录音。</string>
+    <string name="problem_low_storage_save">保存时存储空间已满。已保存的部分在“笔记”中。请先清理空间。</string>
+    <string name="problem_low_storage_save_private">保存时存储空间已满。此隐私录音不会保留。请清理空间。</string>
+    <string name="problem_speech_offline">无法连接语音服务。请检查网络后点按“重试”。</string>
+    <string name="problem_speech_key_rejected">您的密钥或令牌未被接受。请在“连接”中更新。</string>
+    <string name="problem_speech_quota_exhausted">您的语音额度已用完。请充值或切换连接。</string>
+    <string name="problem_speech_rate_limited">语音服务正忙。请稍候再点按“重试”。</string>
+    <string name="problem_speech_too_long">此录音对于所选服务过长。请选择其他连接。</string>
+    <string name="problem_speech_bad_request">语音设置需要检查。请检查连接、模型和语言。</string>
+    <string name="problem_speech_server_error">语音服务出现问题。请稍候再点按“重试”。</string>
+    <string name="problem_speech_deadline_or_bad_response">语音服务超时或返回了无法读取的响应。请点按“重试”。</string>
+    <string name="problem_speech_empty">未识别到语音。请靠近麦克风重试。</string>
+    <string name="problem_speech_cancelled">请求已取消。请点按“重试”再次发送。</string>
+    <string name="problem_speech_rejected">结果因不安全而被拒绝。请重试。</string>
+    <string name="problem_speech_no_language_model">尚未下载此语言的语音模型。</string>
+    <string name="problem_speech_generic">转写失败。请重试或重新录音。</string>
+    <string name="problem_microphone_unavailable">麦克风不可用</string>
 </resources>
