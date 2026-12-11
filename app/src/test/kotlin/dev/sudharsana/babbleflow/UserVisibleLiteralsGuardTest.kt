@@ -9,45 +9,68 @@ import org.w3c.dom.Element
 
 /**
  * D-014 and D-018 of the design review. A screen never builds a user visible English literal: it reads strings.xml, so every
- * locale gets the words. This scans the screens that once did and fails on a new English phrase. A literal that is a stored key or an
- * internal id goes in [allowed]; anything else belongs in all 9 strings.xml files. The paired server also has one name in every label.
+ * locale gets the words. This scans every .kt file under main, oss and play and fails on a new English phrase unless it is a
+ * mapped key in [UserText.known], [RecordingMessages.known], [DownloadMessages.known], or [FinalText.known], or listed in the
+ * explicit allowlist resource for model prompts, log tags, stored keys, diagnostics, and developer invariants.
  */
 class UserVisibleLiteralsGuardTest {
-    private val dir = listOf("src/main/kotlin/dev/sudharsana/babbleflow", "app/src/main/kotlin/dev/sudharsana/babbleflow").map(::File).first { it.isDirectory }
+    private val srcRoot = listOf("src", "app/src").map(::File).first { it.isDirectory }
+    private val dir = File(srcRoot, "main/kotlin/dev/sudharsana/babbleflow")
 
-    private val scanned = listOf(
-        "PreferenceDialogs.kt", "StudioScreen.kt", "ModelsScreen.kt", "ModelsPolishing.kt", "QuickRecord.kt", "StepSheet.kt", "UsageScreen.kt", "BabbleFlowApp.kt",
-        "SetupScreen.kt", "FirstRun.kt", "PolishingSettingsScreen.kt", "TextTools.kt", "BackupScreen.kt", "GuidedSetup.kt", "AdvancedSettingsScreen.kt",
-    )
+    private val known: Set<String> by lazy {
+        UserText.known + RecordingMessages.known + DownloadMessages.known + FinalText.known
+    }
 
-    /** Literals that are keys, ids or file names, never shown as written. Filter keys are mapped to resources where they are drawn. */
-    private val allowed = setOf(
-        "All", "Downloaded", "Fits my languages", "Light", "Polished", "Custom", "Cleaned", "My GPU server", "GPU server", "On my phone", "My cloud key",
-        "BabbleScribe-transcript.txt", "This note was removed from history",
-        "Balance not available with this key", "Could not check the balance",
-    )
+    private val allowed: Set<String> by lazy {
+        val stream = requireNotNull(javaClass.classLoader?.getResourceAsStream("user-visible-literals-allowlist.txt")) {
+            "Missing user-visible-literals-allowlist.txt"
+        }
+        stream.bufferedReader().readLines()
+            .map { it.trimEnd('\r', '\n') }
+            .filter { it.isNotBlank() && !it.trimStart().startsWith("#") }
+            .map { it.replace("\\n", "\n") }
+            .toSet()
+    }
 
     private val phrase = Regex("""^[A-Z][a-z]+(?:[ ,.'’:…→A-Za-z0-9${'$'}{}%()-]*)$""")
 
-    @Test fun `no user visible English literal sits in the screens that were moved to resources`() {
-        val offenders = scanned.flatMap { name ->
-            val file = File(dir, name)
-            val source = file.readText()
-            val lines = source.lines()
-            LanguageNeutralWordingTest().literals(source).filter { (line, text, _) ->
-                val code = lines[line - 1]
-                phrase.matches(text) && text !in allowed && !text.startsWith("BabbleScribe") &&
-                    listOf("testTag(", "Regex(", "const val", "getString(", "stringResource(", "error(", "check(", "require(", "Log.", "Shape(").none { it in code } &&
-                    !code.trimStart().startsWith("import ") && !code.contains("prefs") && !code.contains("Prefs") && !Regex("""\bto R\.string""").containsMatchIn(code)
-            }.map { (line, text, _) -> "$name:$line \"$text\"" }
+    internal fun findOffenders(source: String, fileName: String): List<String> {
+        val lines = source.lines()
+        return LanguageNeutralWordingTest().literals(source).filter { (line, text, _) ->
+            val code = lines[line - 1]
+            phrase.matches(text) && text !in known && text !in allowed && !text.startsWith("BabbleScribe") &&
+                listOf("testTag(", "Regex(", "getString(", "stringResource(", "Log.", "Shape(").none { it in code } &&
+                !code.trimStart().startsWith("import ") && !code.contains("prefs") && !code.contains("Prefs") &&
+                !Regex("""\bto R\.string""").containsMatchIn(code)
+        }.map { (line, text, _) -> "$fileName:$line \"$text\"" }
+    }
+
+    @Test fun `no unmapped user visible English literal sits in main, oss or play`() {
+        val roots = listOf("main/kotlin", "oss/kotlin", "play/kotlin").map { File(srcRoot, it) }.filter { it.isDirectory }
+        val offenders = roots.flatMap { root ->
+            root.walkTopDown().filter { it.isFile && it.extension == "kt" }.sortedBy { it.path }.flatMap { file ->
+                findOffenders(file.readText(), file.relativeTo(srcRoot).path)
+            }.toList()
         }
-        assertEquals("Move these literals to strings.xml in all 9 locales:\n" + offenders.joinToString("\n"), emptyList<String>(), offenders)
+        assertEquals("Move these literals to strings.xml in all 9 locales (or allowlist non-UI literals):\n" + offenders.joinToString("\n"), emptyList<String>(), offenders)
     }
 
     @Test fun `the scan itself catches an English literal`() {
         val sample = "Text(\"Retry transcription\")\nTextButton(onClick) { Text(\"Cancel\") }"
         val hits = LanguageNeutralWordingTest().literals(sample).filter { phrase.matches(it.second) }.map { it.second }
         assertEquals(listOf("Retry transcription", "Cancel"), hits)
+    }
+
+    @Test fun `the guard catches require and unmapped const val`() {
+        val sample = """
+            require(x) { "Enter a name" }
+            const val UNMAPPED = "Unmapped error"
+            const val MAPPED = "${UserText.POLISH_CHOICE_NEEDED}"
+        """.trimIndent()
+        val hits = findOffenders(sample, "Sample.kt")
+        assertEquals(2, hits.size)
+        assertTrue(hits[0].contains("Enter a name"))
+        assertTrue(hits[1].contains("Unmapped error"))
     }
 
     // D-018: one name for the paired server in every label, in every locale.

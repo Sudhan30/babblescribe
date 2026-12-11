@@ -191,6 +191,8 @@ internal object UserText {
     }
     private val polishKeys: Set<String> by lazy { polishNotices().keys }
 
+    internal val known: Set<String> get() = exact.keys
+
     fun show(c: Context, text: String): String {
         exact[text]?.let { return c.getString(it) }
         // The same sentence, followed by the localised note that the audio was kept.
