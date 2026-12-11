@@ -134,7 +134,7 @@ object OverlayErrors {
             f?.fault == StudioFault.MIC_PERMISSION -> null to text(R.string.vk_allow_mic)
             f?.fault == StudioFault.MODEL_MISSING -> Routes.MODELS to text(R.string.overlay_error_models)
             f?.kind == FailureKind.NO_LANGUAGE_MODEL -> Routes.MODELS to text(R.string.overlay_error_models)
-            kind == ErrorClass.CONFIGURATION -> Routes.PROVIDERS to text(R.string.overlay_error_settings)
+            kind == ErrorClass.CONFIGURATION -> Routes.SPEECH to text(R.string.overlay_error_settings)
             else -> null to text(R.string.overlay_error_settings)
         }
         val actions = buildList {

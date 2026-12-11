@@ -52,7 +52,7 @@ class EditorialUiTest {
         // The board lists the steps; each step holds the entries that used to sit on one long Settings screen.
         for (step in listOf("Speech", "Polishing", "Typing", "More", "Advanced")) compose.onNodeWithText(step).assertIsDisplayed()
         val held = mapOf(
-            "Speech" to listOf("Models on this phone", "Languages"),
+            "Speech" to listOf("On my phone", "My cloud key", "My GPU server", "Models on this phone", "Languages"),
             "More" to listOf("Permissions & setup", "Backup & restore"),
             "Advanced" to listOf("My GPU server", "Connections", "Writing", "Speaker labels"),
         )

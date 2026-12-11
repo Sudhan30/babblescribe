@@ -68,9 +68,9 @@ class OverlayErrorsTest {
         val live = OverlayErrors.classify(s, ErrorFacts(targetValid = true, hasText = true, textSaved = true), overlayTestText)
         assertEquals(ErrorClass.TEMPORARY, live.kind);assertTrue(ErrorAction.RETRY in live.actions)
     }
-    @Test fun `configuration problems point at provider settings and offer no retry`() {
+    @Test fun `configuration problems point at speech settings and offer no retry`() {
         val e = OverlayErrors.classify(failed(FailureKind.KEY_REJECTED), facts, overlayTestText)
-        assertEquals(ErrorClass.CONFIGURATION, e.kind);assertEquals(Routes.PROVIDERS, e.settingsScreen)
+        assertEquals(ErrorClass.CONFIGURATION, e.kind);assertEquals(Routes.SPEECH, e.settingsScreen)
         assertEquals(listOf(ErrorAction.OPEN, ErrorAction.SETTINGS, ErrorAction.DISMISS), e.actions)
         assertEquals(Routes.HISTORY, e.openScreen)
         assertEquals(ErrorClass.CONFIGURATION, OverlayErrors.classify(failed(null, null, StudioFault.NOT_CONFIGURED), ErrorFacts(), overlayTestText).kind)

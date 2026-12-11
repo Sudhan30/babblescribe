@@ -598,12 +598,6 @@ object SpeechFlows {
         return speechProfile(connection, step)
     }
 
-    /** Collapses the flow to the phone for the first run chooser, which only holds the prefs. */
-    internal fun selectPhone(p: SharedPreferences) {
-        val current = read(p)
-        p.edit().putString(KEY, current.copy(steps = listOf(FlowStep(PHONE_TARGET, addedAt = 0))).json(2).toString()).apply()
-    }
-
     /** Always a cloud step: the audio goes to ElevenLabs whatever the address says. */
     internal fun elevenLabsStep(step: FlowStep, profile: ProviderProfile, key: String): RouteStep {
         val server = profile.speechConfig()

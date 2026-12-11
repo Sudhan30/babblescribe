@@ -204,8 +204,8 @@ internal class AuditApp(
         Routes.TYPING, Routes.MORE, Routes.PROVIDERS, Routes.SERVER, Routes.BACKUP, Routes.SETUP, Routes.STUDIO, Routes.INSIGHTS,
         Routes.LICENCES, Routes.USAGE).map { Visit(it, it) } + listOf(
         Visit(Routes.ADVANCED, Routes.SETTINGS, listOf("Advanced")),
-        Visit(Routes.FLOW, Routes.SPEECH, listOf("Speech flow")), Visit(Routes.MODELS, Routes.SPEECH, listOf("Models on this phone")),
-        Visit(Routes.WELCOME, Routes.SPEECH, listOf("Change how speech is recognised")), Visit(Routes.SPEAKER_FLOW, Routes.SETTINGS, listOf("Advanced", "Speaker labels")),
+        Visit(Routes.FLOW, Routes.SETTINGS, listOf("Advanced", "Speech flow")), Visit(Routes.MODELS, Routes.SETTINGS, listOf("Advanced", "Models on this phone")),
+        Visit(Routes.SPEAKER_FLOW, Routes.SETTINGS, listOf("Advanced", "Speaker labels")),
         Visit(Routes.POLISH_FLOW, Routes.SETTINGS, listOf("Advanced", "Polishing flow")),
         Visit(Routes.SNIPPETS, Routes.TYPING, listOf(c.getString(R.string.snippets_title))),
     ) + (if (populated) listOf(Visit(AUDIO_ONLY, Routes.HISTORY, then = {

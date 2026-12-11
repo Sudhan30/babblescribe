@@ -215,7 +215,7 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                         ModelsScreenFor(activity,prefs,revision,entry.arguments?.getString(Routes.LANGUAGE_ARG)?.takeIf {it in TranscriptionLanguages.CODES},::navigate)
                     }
                     composable(Routes.SETTINGS) {SettingsScreen(activity,prefs,revision,::navigate)}
-                    composable(Routes.SPEECH) {SpeechSettingsScreen(activity,prefs,revision,::navigate)}
+                    composable(Routes.SPEECH) {SpeechSettingsScreen(activity,prefs,revision,entries,::navigate)}
                     composable(Routes.POLISHING) {PolishingSettingsScreen(activity,prefs,revision,privateSession=studioState.gatesPrivate,navigate=::navigate)}
                     composable(Routes.WRITING) {WritingSettingsScreen(activity,prefs,revision)}
                     composable(Routes.TYPING) {TypingSettingsScreen(activity,prefs,revision,::navigate)}
@@ -235,13 +235,6 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                     composable(Routes.MODEL_LICENCES) {ModelLicencesScreen(activity)}
                     composable(Routes.USAGE) {UsageScreen(activity)}
                     composable(Routes.SNIPPETS) {SnippetsScreen(activity)}
-                    composable(Routes.WELCOME) {
-                        SpeechChoiceContent({choice->
-                            val route=FirstRun.choose(prefs,choice)
-                            nav.popBackStack()
-                            navigate(route)
-                        })
-                    }
                     composable(Routes.MEETING) {MeetingScreen(activity,studio,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
                     composable(Routes.MEETING_VIEW,arguments=listOf(navArgument(Routes.NOTE_ARG) {type=NavType.StringType})) {entry->
                         // The screen draws its own top bar, so it gets the back action and its description the shell's bar would have had.

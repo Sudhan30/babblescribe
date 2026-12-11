@@ -116,7 +116,6 @@
     <string name="settings_writing_note">Ne s\'exécute que lorsque vous demandez un brouillon, comme un e-mail ou une réécriture décontractée ou formelle.</string>
     <string name="settings_more_setup_title">Connexions et configuration</string>
     <string name="settings_board_privacy_title">Confidentialité</string>
-    <string name="settings_speech_change_title">Modifier la reconnaissance vocale</string>
     <string name="settings_speech_models_title">Modèles sur ce téléphone</string>
     <string name="settings_speech_languages_title">Langues</string>
     <string name="settings_speech_flow_title">Flux vocal</string>
@@ -235,8 +234,12 @@
     <string name="first_run_server_line">Associez un serveur GPU avec un code de configuration. Votre audio va à ce serveur.</string>
     <string name="first_run_phone_only_title">Utiliser uniquement ce téléphone ?</string>
     <string name="first_run_phone_only_confirm">Utiliser uniquement ce téléphone</string>
-    <string name="first_run_phone_only_body">Votre flux vocal abandonnera %1$s. L\'audio restera sur ce téléphone. Vous pourrez les rajouter dans Flux vocal.</string>
-    <string name="first_run_removed_connection">Une connexion supprimée</string>
+    <string name="speech_cloud_off_line">Désactivé tant que Téléphone et mon serveur uniquement est activé. Modifiez-le dans Avancé.</string>
+    <string name="speech_backup_line">Si %1$s ne répond pas, ce téléphone prend le relais.</string>
+    <string name="speech_backup_add">Ajouter ce téléphone en secours</string>
+    <string name="speech_held_line">En attente de votre accord : %1$s</string>
+    <string name="speech_nothing_runs">Rien ne peut prendre une dictée pour le moment. Choisissez l\'une de ces options.</string>
+    <string name="speech_use_switches_off">BabbleScribe n\'utilisera plus %1$s pour la voix. Vous pouvez le réactiver dans Avancé, Flux vocal.</string>
     <string name="settings_polishing_flow_needs_ok">Nécessite votre accord</string>
     <string name="settings_polishing_flow_choose">Choisissez une connexion de mise en forme</string>
     <string name="settings_polishing_flow_with_model">%1$s · %2$s</string>
@@ -509,7 +512,6 @@
     <string name="routes_title_insights">Aperçus</string>
     <string name="routes_title_licences">Licences</string>
     <string name="routes_title_model_licences">Licences des modèles</string>
-    <string name="routes_title_welcome">Reconnaissance vocale</string>
     <string name="routes_title_usage">Utilisation</string>
     <string name="routes_title_snippets">Extraits</string>
     <string name="routes_title_speech">Voix</string>
@@ -534,7 +536,6 @@
     <string name="routes_back_insights">aperçus</string>
     <string name="routes_back_licences">licences</string>
     <string name="routes_back_model_licences">licences des modèles</string>
-    <string name="routes_back_welcome">reconnaissance vocale</string>
     <string name="routes_back_usage">utilisation</string>
     <string name="routes_back_snippets">extraits</string>
     <string name="routes_back_speech">voix</string>

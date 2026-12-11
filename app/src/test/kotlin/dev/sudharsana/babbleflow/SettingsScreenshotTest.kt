@@ -125,11 +125,12 @@ class SettingsScreenshotTest {
         compose.onNodeWithText("Speech and polishing order, services, models and writing").assertIsDisplayed()
         compose.onNodeWithText("Voice keyboard off, floating mic on").assertIsDisplayed()
         capture("settings-1-top", appearance)
-        // Speech holds the recognition rows.
+        // Speech holds the three cards and languages.
         compose.onNodeWithText("Speech").performClick()
-        compose.onNodeWithText("Models on this phone").assertIsDisplayed()
+        compose.onNodeWithText("How should BabbleScribe hear you?").assertIsDisplayed()
+        compose.onNodeWithText("Models on this phone").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Whisper Base · on this phone").assertIsDisplayed()
-        compose.onNodeWithText("English, Tamil").assertIsDisplayed()
+        compose.onNodeWithText("English, Tamil").performScrollTo().assertIsDisplayed()
         capture("settings-1b-speech", appearance)
         compose.onNodeWithContentDescription("Back to settings").performClick()
         // Typing holds the keyboard, the floating mic, snippets, the dictionary and voice commands.

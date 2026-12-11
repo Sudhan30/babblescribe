@@ -176,17 +176,15 @@ class FirstRunUiTest {
     @Test fun settingsReopensTheChooserAndAChoiceReplacesIt() {
         prefs.edit().putString(FirstRun.KEY, "phone").commit()
         compose.setContent { BabbleFlowApp(compose.activity, "speech") }
-        compose.onNodeWithText("Change how speech is recognised").assertIsDisplayed()
+        compose.onNodeWithText("How should BabbleScribe hear you?").assertIsDisplayed()
         compose.onNodeWithText("On my phone", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Change how speech is recognised").performClick()
-        showsChooser()
         compose.onNodeWithText("My cloud key").performClick()
         compose.onAllNodesWithText("Connections").assertCountEquals(1)
         assertEquals("cloud", prefs.getString(FirstRun.PENDING_KEY, null))
         // Back walks to the Speech step, not back into the chooser.
         compose.activity.onBackPressedDispatcher.onBackPressed()
-        compose.onNodeWithText("Change how speech is recognised").assertIsDisplayed()
-        // The line reads the real flow, which is still the phone until a provider is added.
+        compose.onNodeWithText("How should BabbleScribe hear you?").assertIsDisplayed()
+        // The page reads the real flow, which is still the phone until a provider is added.
         compose.onNodeWithText("On my phone", useUnmergedTree = true).assertIsDisplayed()
     }
 
@@ -199,7 +197,7 @@ class FirstRunUiTest {
         compose.setContent { dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme { SpeechChoiceContent({ chose = it }) } }
         compose.onNodeWithText("On my phone").performClick()
         compose.onNodeWithText("Use only this phone?").assertIsDisplayed()
-        compose.onNodeWithText("Your speech flow will drop Groq.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("BabbleScribe will stop using Groq for speech. You can turn it back on in Advanced, Speech flow.").assertIsDisplayed()
         assertEquals(null, chose)
         assertEquals(listOf("g", PHONE_TARGET), SpeechFlows.load(c).steps.map { it.target })
         compose.onNodeWithText("Cancel").performClick()
@@ -207,7 +205,10 @@ class FirstRunUiTest {
         compose.onNodeWithText("On my phone").performClick()
         compose.onNodeWithText("Use only this phone").performClick()
         assertEquals(FirstRunChoice.PHONE, chose)
-        assertEquals(listOf(PHONE_TARGET), SpeechFlows.load(c).steps.map { it.target })
+        val steps = SpeechFlows.load(c).steps
+        assertEquals(listOf(PHONE_TARGET, "g"), steps.map { it.target })
+        assertTrue(steps[0].enabled)
+        assertFalse(steps[1].enabled)
     }
 
     /** Each capability line may say only what PRIVACY.md says about its route; this pins the sentence behind each claim. */

@@ -113,7 +113,6 @@
     <string name="settings_writing_note">Yalnızca bir taslak istediğinizde çalışır; örneğin bir e-posta ya da günlük veya resmi bir yeniden yazım.</string>
     <string name="settings_more_setup_title">Bağlantılar ve kurulum</string>
     <string name="settings_board_privacy_title">Gizlilik</string>
-    <string name="settings_speech_change_title">Konuşmanın nasıl tanınacağını değiştir</string>
     <string name="settings_speech_models_title">Bu telefondaki modeller</string>
     <string name="settings_speech_languages_title">Diller</string>
     <string name="settings_speech_flow_title">Konuşma akışı</string>
@@ -232,8 +231,12 @@
     <string name="first_run_server_line">Kurulum koduyla bir GPU sunucusu eşleştirin. Sesiniz o sunucuya gider.</string>
     <string name="first_run_phone_only_title">Yalnızca bu telefon kullanılsın mı?</string>
     <string name="first_run_phone_only_confirm">Yalnızca bu telefonu kullan</string>
-    <string name="first_run_phone_only_body">Konuşma akışınızdan %1$s çıkarılacak. Ses bu telefonda kalacak. Konuşma akışından yeniden ekleyebilirsiniz.</string>
-    <string name="first_run_removed_connection">Kaldırılmış bir bağlantı</string>
+    <string name="speech_cloud_off_line">Yalnızca telefon ve sunucum açıkken kapalıdır. Gelişmiş bölümünden değiştirin.</string>
+    <string name="speech_backup_line">%1$s yanıt veremezse bu telefon devralır.</string>
+    <string name="speech_backup_add">Bu telefonu yedek olarak ekle</string>
+    <string name="speech_held_line">Onayınız bekleniyor: %1$s</string>
+    <string name="speech_nothing_runs">Şu anda hiçbir yol dikte alamıyor. Bunlardan birini seçin.</string>
+    <string name="speech_use_switches_off">BabbleScribe konuşma için %1$s kullanımını durduracak. Gelişmiş, Konuşma akışı bölümünden yeniden açabilirsiniz.</string>
     <string name="settings_polishing_flow_needs_ok">Onayınız gerekiyor</string>
     <string name="settings_polishing_flow_choose">Bir düzeltme bağlantısı seçin</string>
     <string name="settings_polishing_flow_with_model">%1$s · %2$s</string>
@@ -506,7 +509,6 @@
     <string name="routes_title_insights">İçgörüler</string>
     <string name="routes_title_licences">Lisanslar</string>
     <string name="routes_title_model_licences">Model lisansları</string>
-    <string name="routes_title_welcome">Konuşma tanıma</string>
     <string name="routes_title_usage">Kullanım</string>
     <string name="routes_title_snippets">Kısa metinler</string>
     <string name="routes_title_speech">Konuşma</string>
@@ -531,7 +533,6 @@
     <string name="routes_back_insights">i̇çgörüler</string>
     <string name="routes_back_licences">lisanslar</string>
     <string name="routes_back_model_licences">model lisansları</string>
-    <string name="routes_back_welcome">konuşma tanıma</string>
     <string name="routes_back_usage">kullanım</string>
     <string name="routes_back_snippets">kısa metinler</string>
     <string name="routes_back_speech">konuşma</string>

@@ -211,13 +211,13 @@ internal fun homeState(
         onStep = {
             when (it) {
                 HomeStep.CHOOSE_MODEL -> navigate("models")
-                HomeStep.CHOOSE_PROVIDER -> navigate("providers")
+                HomeStep.CHOOSE_PROVIDER -> navigate(Routes.SPEECH)
                 HomeStep.ALLOW_MICROPHONE -> requestMic()
                 HomeStep.PHONE_ONLY_MODEL -> recommendedGate(FirstRun.suggestedModel(prefs = prefs))
             }
         },
         onPhoneOnly = { PhoneOnly.set(c, it) },
-        onSpeech = { navigate(if (ui.speechOnPhone) "models" else "providers") },
+        onSpeech = { navigate(if (ui.speechOnPhone) Routes.MODELS else Routes.SPEECH) },
         onLanguage = { showLanguages = true },
         onPolishing = { navigate(Routes.POLISHING) },
         onOpenTake = { navigate("studio") },

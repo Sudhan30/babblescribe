@@ -50,7 +50,6 @@ internal object Routes {
     const val INSIGHTS = "insights"
     const val LICENCES = "licences"
     const val MODEL_LICENCES = "model-licences"
-    const val WELCOME = "welcome"
     const val USAGE = "usage"
     const val SNIPPETS = "snippets"
     /** The Settings status board steps, in the order a recording travels, then More. */
@@ -116,12 +115,11 @@ internal object Routes {
         Destination(INSIGHTS, R.string.routes_title_insights, R.string.routes_back_insights, emptyList(), BarItem.NOTES, true),
         Destination(LICENCES, R.string.routes_title_licences, R.string.routes_back_licences, underSettings, null, false),
         Destination(MODEL_LICENCES, R.string.routes_title_model_licences, R.string.routes_back_model_licences, underSettings, null, false),
-        Destination(WELCOME, R.string.routes_title_welcome, R.string.routes_back_welcome, underSettings, null, false),
         Destination(USAGE, R.string.routes_title_usage, R.string.routes_back_usage, underSettings, null, false),
         Destination(SNIPPETS, R.string.routes_title_snippets, R.string.routes_back_snippets, underSettings, null, false),
         // The step screens. Their aliases are the old names of the screens now reached from inside each step: an outside link
         // with an old name lands on the step. Inside the app those screens are still real routes (see [resolveInternal]).
-        Destination(SPEECH, R.string.routes_title_speech, R.string.routes_back_speech, underSettings, BarItem.SETTINGS, true, listOf(WELCOME, FLOW, SPEAKER_FLOW)),
+        Destination(SPEECH, R.string.routes_title_speech, R.string.routes_back_speech, underSettings, BarItem.SETTINGS, true, listOf("welcome", FLOW, SPEAKER_FLOW)),
         Destination(POLISHING, R.string.routes_title_polishing, R.string.routes_back_polishing, underSettings, BarItem.SETTINGS, true, listOf("polish-style", POLISH_FLOW)),
         Destination(WRITING, R.string.routes_title_writing, R.string.routes_back_writing, underSettings, BarItem.SETTINGS, true),
         Destination(TYPING, R.string.routes_title_typing, R.string.routes_back_typing, underSettings, BarItem.SETTINGS, true, listOf(SNIPPETS)),

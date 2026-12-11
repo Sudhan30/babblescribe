@@ -3,6 +3,7 @@ package dev.sudharsana.babbleflow
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -84,13 +85,17 @@ class SpeechFlowWipeTest {
         assertEquals("", SpeechFlows.load(c).steps.single().model)
     }
 
-    @Test fun `the phone choice names what it would remove and asks nothing of a phone only flow`() {
-        assertEquals(emptyList<String>(), FirstRun.providersLostByPhone(c, prefs))
+    @Test fun `the phone choice names what it would switch off and asks nothing of a phone only flow`() {
+        assertEquals(emptyList<String>(), SpeechFlows.switchedOffBy(c, PHONE_TARGET))
         c.saveConnection(speech("server")); c.saveConnection(speech("cloud"))
         saveFlow(step("server"), step("cloud"), FlowStep(PHONE_TARGET, addedAt = 0))
-        assertEquals(listOf("Connection server", "Connection cloud"), FirstRun.providersLostByPhone(c, prefs))
-        SpeechFlows.selectPhone(prefs)
-        assertEquals(listOf(PHONE_TARGET), targets())
+        assertEquals(listOf("Connection server", "Connection cloud"), SpeechFlows.switchedOffBy(c, PHONE_TARGET))
+        SpeechFlows.useFirst(c, PHONE_TARGET)
+        val steps = SpeechFlows.load(c).steps
+        assertEquals(listOf(PHONE_TARGET, "server", "cloud"), steps.map { it.target })
+        assertTrue(steps[0].enabled)
+        assertFalse(steps[1].enabled)
+        assertFalse(steps[2].enabled)
     }
 
     @Test fun `the settings summary reads the real flow`() {
