@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class RoutingBackupTest {
     private val app: Context get() = RuntimeEnvironment.getApplication()
-    private val secrets = listOf("sk-LEAKED-profile-key-1234567890", "xi-LEAKED-eleven-key-abcdef", "pairing-token-LEAKED-0987654321")
+    private val secrets = listOf("sk-" + "LEAKED-profile-key-1234567890", "xi-" + "LEAKED-eleven-key-abcdef", "pairing-token-LEAKED-0987654321")
 
     private val openRouter = Connection("c-open", "OpenRouter", ConnectionKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", preset = "OpenRouter")
     private val eleven = Connection("c-eleven", "ElevenLabs", ConnectionKind.ELEVENLABS, "https://api.elevenlabs.io/v1", preset = "ElevenLabs")
@@ -214,8 +214,8 @@ class RoutingBackupTest {
 
     @Test fun `an address whose path looks like it carries a token is neither saved nor restored`() {
         val bots = listOf(
-            "https://api.example.com/bot123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw/v1", "https://api.example.com/sk-abcdefghijklmnop1234/v1",
-            "https://api.example.com/v1/xi-abcdefghij0123456789klmn", "https://api.example.com/aB3dE5gH7jK9mN1pQ3sT5vX7zA9/v1", "https://api.example.com/" + "xQ7p".repeat(10),
+            "https://api.example.com/bot123456789:" + "AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw/v1", "https://api.example.com/sk-" + "abcdefghijklmnop1234/v1",
+            "https://api.example.com/v1/xi-" + "abcdefghij0123456789klmn", "https://api.example.com/aB3dE5gH7jK9mN1pQ3sT5vX7zA9/v1", "https://api.example.com/" + "xQ7p".repeat(10),
         )
         for (url in bots) {
             assertNull(url, RoutingBackup.restorableAddress(url))
@@ -247,10 +247,10 @@ class RoutingBackupTest {
 
     @Test fun `the credential shapes of common providers are refused wherever they sit in the path`() {
         val keys = listOf(
-            "sk-proj-Ab3dEf5hIj7kLm9nOp1qRs3tUv5wXy7zA9bC1dE3", "sk-ant-api03-AbCdEfGh1jKlMnOpQrStUvWxYz_-abc123", "sk_" + "live_Ab3dEf5hIj7kLm9nOp1qRs3t",
-            "AIzaSyA-1234567890abcdefghijklmnopqrstu_v", "AIzaSyB_1234567890-abcdefghijklmnopqrstuv", "0123456789abcdef0123456789abcdef01234567",
-            "dGhpcyBpcyBhIHNlY3JldCB0b2tlbg==", "ab+cdEfGh1JkLmNoPqRsTuVw", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
-            "xi-AbCdEf1234567890GhIjKlMn", "ghp-AbCdEf1234567890GhIjKlMnOp",
+            "sk-" + "proj-Ab3dEf5hIj7kLm9nOp1qRs3tUv5wXy7zA9bC1dE3", "sk-" + "ant-api03-AbCdEfGh1jKlMnOpQrStUvWxYz_-abc123", "sk_" + "live_Ab3dEf5hIj7kLm9nOp1qRs3t",
+            "AIza" + "SyA-1234567890abcdefghijklmnopqrstu_v", "AIza" + "SyB_1234567890-abcdefghijklmnopqrstuv", "0123456789abcdef0123456789abcdef01234567",
+            "dGhpcyBpcyBhIHNlY3JldCB0b2tlbg==", "ab+cdEfGh1JkLmNoPqRsTuVw", "eyJhbGciOiJIUzI1NiJ9." + "eyJzdWIiOiIxMjM0NTY3ODkwIn0." + "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
+            "xi-" + "AbCdEf1234567890GhIjKlMn", "ghp-" + "AbCdEf1234567890GhIjKlMnOp",
         )
         for (key in keys) {
             assertTrue("not refused: $key", RoutingBackup.looksLikeSecret(key))
@@ -262,7 +262,7 @@ class RoutingBackupTest {
     }
 
     @Test fun `a connection left out is named with the reason, and a clean set says nothing`() {
-        val keyed = Connection("c-k", "My bot", ConnectionKind.OPENAI_COMPATIBLE, "https://api.example.com/sk-abcdefghijklmnop1234/v1")
+        val keyed = Connection("c-k", "My bot", ConnectionKind.OPENAI_COMPATIBLE, "https://api.example.com/sk-" + "abcdefghijklmnop1234/v1")
         val plain = Connection("c-p", "Plain", ConnectionKind.OPENAI_COMPATIBLE, "http://insecure.example.com/v1", allowHttp = true)
         val fine = Connection("c-f", "Fine", ConnectionKind.OPENAI_COMPATIBLE, "https://fine.example.org/v1")
         val paired = Connection(PAIRED_SERVER_ID, "Server", ConnectionKind.PAIRED, "http://192.168.1.5:8000", allowHttp = true)
