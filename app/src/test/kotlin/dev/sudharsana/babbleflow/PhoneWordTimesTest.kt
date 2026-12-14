@@ -161,7 +161,7 @@ class PhoneWordTimesTest {
     // ---- the per-part cache ----
     private fun store(): VoiceRecordingStore {
         val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        val dir = java.io.File.createTempFile("part-times", "").apply { delete(); mkdirs(); deleteOnExit() }
+        val dir = TestTempDirs.create("part-times")
         return VoiceRecordingStore(dir, AesHistoryCipher { key }).also { it.create("r1", 16000) }
     }
     private fun fileJson(store: VoiceRecordingStore, index: Int = 0) = JSONObject(String(store.read("r1", "text-$index"), Charsets.UTF_8))

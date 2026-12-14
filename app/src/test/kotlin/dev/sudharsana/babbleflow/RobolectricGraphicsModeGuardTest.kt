@@ -34,7 +34,7 @@ class RobolectricGraphicsModeGuardTest {
     }
 
     @Test fun `the check finds a legacy test that pins version 34 and passes a native one`() {
-        val dir = File.createTempFile("graphics-guard", "").apply { delete(); mkdirs() }
+        val dir = TestTempDirs.create("graphics-guard")
         try {
             val legacy = File(dir, "Legacy.kt").apply { writeText("@Config(sdk = [34, 35])\nclass Legacy") }
             val native = File(dir, "Native.kt").apply { writeText("@GraphicsMode(GraphicsMode.Mode.NATIVE)\n@Config(sdk = [34])\nclass Native") }
