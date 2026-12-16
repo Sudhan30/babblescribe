@@ -516,28 +516,89 @@ class PolishingPageActionTest {
         compose.onAllNodesWithTag("polish-phone-progress").assertCountEquals(0)
     }
 
-    private fun unsavedLine(running: String) = c.getString(R.string.lo_custom_unsaved, running)
+    private fun unsavedLine() = c.getString(R.string.lo_custom_unsaved)
 
-    @Test fun `an unsaved Custom says it is not in use and names the style that runs, and the line goes when it is saved or another style is picked`() {
+    @Test fun `an unsaved Custom says it is not in use, and the line goes when it is saved or another style is picked`() {
         installModel(e4b)
         PolishFlows.addPhone(c, e4b.id, enable = true)
         show()
-        compose.onAllNodesWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertCountEquals(0)
+        compose.onAllNodesWithText(unsavedLine()).assertCountEquals(0)
         compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
-        compose.onNodeWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertExists()
+        compose.onNodeWithText(unsavedLine()).assertExists()
         compose.onNodeWithTag("polish-style-light").performScrollTo().performClick()
-        compose.onAllNodesWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertCountEquals(0)
+        compose.onAllNodesWithText(unsavedLine()).assertCountEquals(0)
         compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
-        compose.onNodeWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertExists()
+        compose.onNodeWithText(unsavedLine()).assertExists()
         compose.onNodeWithTag("custom-editor").performTextInput("Make bullets")
         compose.onNodeWithTag("custom-save").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onAllNodesWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertCountEquals(0)
+        compose.onAllNodesWithText(unsavedLine()).assertCountEquals(0)
     }
 
     @Test fun `an unsaved Custom shows no line while polishing is off`() {
         show()
         compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
-        compose.onAllNodesWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertCountEquals(0)
+        compose.onAllNodesWithText(unsavedLine()).assertCountEquals(0)
+    }
+
+    @Test fun `an unsaved Custom says it is not in use even when nothing can run`() {
+        PolishFlows.save(c, PolishFlow(1, true, emptyList()))
+        show()
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithText(unsavedLine()).assertExists()
+        compose.onNodeWithTag("polish-hint").assertExists()
+    }
+
+    @Test fun `a Done entry whose model is not installed stops counting once the phone is read again`() {
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { LocalPolishDownloads.publish(e4b.id, DownloadState.Done) }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-hint").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("polish-action").assertExists()
+    }
+
+    @Test fun `a step naming a model that does not fit this phone is offered the model the phone picks`() {
+        LocalPhoneModel.deviceProvider = { LocalPolishDevice(listOf("arm64-v8a"), 6 * gib, 50 * gib) }
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.onNodeWithText(c.getString(R.string.phone_dialog_body, e2b.displayName)).assertExists()
+        compose.onAllNodesWithText(c.getString(R.string.phone_dialog_body, e4b.displayName)).assertCountEquals(0)
+    }
+
+    @Test fun `a step naming E4B is not offered E4B while E2B is downloading`() {
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        LocalPolishDownloads.publish(e2b.id, DownloadState.Downloading(0.4f))
+        show()
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+        compose.onAllNodesWithTag("polish-action").assertCountEquals(0)
+        compose.onNodeWithText("${e2b.displayName} · Downloading 40%").assertExists()
+    }
+
+    @Test fun `with Remove fillers in use and a typed Custom draft, Try it says why it is off`() {
+        PolishStyles.save(c, PolishStyles.FILLERS)
+        PolishFlows.save(c, PolishFlow(1, true, emptyList()))
+        show()
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithTag("custom-editor").performTextInput("Make bullets")
+        compose.waitUntilIdling { compose.onAllNodesWithTag("sample-refusal").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("sample-run").assertIsNotEnabled()
+        compose.onNodeWithTag("sample-refusal").assertTextContains("nowhere to run", substring = true)
+    }
+
+    @Test fun `Polish with the service when a connection in the flow is gone shows the one notice and Open Polishing flow`() {
+        val openrouter = ProviderProfile("or", "OpenRouter", "both", "openai", "https://openrouter.ai/api/v1", "openai/whisper-1", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("or", addedAt = 1, model = "openai/whisper-1"))))
+        saveRawFlow(PolishFlow(1, true, listOf(FlowStep("gone", addedAt = 1, model = "m"))))
+        show()
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.onNodeWithText("Use for polishing").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(c.getString(R.string.polishscr_err_settings)).assertExists()
+        compose.onAllNodesWithText("no longer exists", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("Open Polishing flow").assertExists()
     }
 }

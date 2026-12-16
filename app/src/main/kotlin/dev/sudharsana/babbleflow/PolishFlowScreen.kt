@@ -62,6 +62,8 @@ internal fun polishStepName(connection: Connection): String = if (connection.kin
  */
 internal fun polishStepStatus(c: Context, step: FlowStep, connection: Connection?, key: String, cloudAllowed: Boolean, lastFailure: String? = null, phoneOnly: Boolean = false): Pair<String, Boolean> {
     val paired = connection?.kind == ConnectionKind.PAIRED
+    // A step the person never agreed to does not run, so it reads as waiting for their OK, as a held step does.
+    if (!step.isPhone && step.enabled && !step.held && step.addedAt <= 0L) return c.getString(R.string.flowscr_status_needs_ok) to true
     return stepStatus(c, step, polishStepProfile(connection, step), key, cloudAllowed || paired, phoneReady = true, lastFailure = lastFailure, phoneOnly = phoneOnly)
 }
 
@@ -154,7 +156,7 @@ internal fun polishTraceLine(c: Context, entry: TranscriptEntry): String {
             lastPolishFailureFor(step.target, entries, step.model.ifBlank { null }), phoneOnly,
         )
         val paired = connection?.kind == ConnectionKind.PAIRED
-        FlowRowModel(name, if (paired) "" else step.model, status, problem, if (paired) c.getString(R.string.polishscr_paired_note) else null, step.enabled, step.held)
+        FlowRowModel(name, if (paired) "" else step.model, status, problem, if (paired) c.getString(R.string.polishscr_paired_note) else null, step.enabled, step.held || (step.enabled && step.addedAt <= 0L))
     }
     val waiting = connections.filter { it.supports(Task.POLISH) && flow.steps.none { s -> s.target == it.id } }
     val recent = entries.filter { it.polishSteps.isNotEmpty() }.sortedByDescending { it.createdAt }.take(5)
@@ -328,7 +330,7 @@ private const val NEW_POLISH_CONNECTION = "new-connection"
 /** The consent sheet (ADR-002 section 8, for polishing). Nothing joins the flow, and no held step is released, without the primary tap. */
 @Composable internal fun AddToPolishFlowDialog(
     c: Context, connection: Connection, model: String, savedNow: Boolean = true,
-    simple: Boolean = false, onConfirm: () -> Unit = {}, onDone: () -> Unit,
+    simple: Boolean = false, onFailed: (() -> Unit)? = null, onConfirm: () -> Unit = {}, onDone: () -> Unit,
 ) {
     val step = remember(connection.id, model) {
         PolishFlows.load(c).steps.let { steps -> steps.indexOfFirst { it.target == connection.id && it.model == model && it.held }.takeIf { it >= 0 }?.plus(1) ?: (steps.count { !(it.target == connection.id && it.model == model) } + 1) }
@@ -347,7 +349,7 @@ private const val NEW_POLISH_CONNECTION = "new-connection"
         confirmText = c.getString(if (simple) R.string.polish_use_confirm else R.string.flowscr_join_confirm),
         dismissText = c.getString(if (simple || !savedNow) R.string.flowscr_join_dismiss_not_now else R.string.flowscr_join_dismiss_saved),
         onConfirm = {
-            runCatching { PolishFlows.addToFlow(c, connection.id, model) }.onSuccess { onConfirm(); onDone() }.onFailure { error = it.message ?: c.getString(R.string.flowscr_err_add) }
+            runCatching { PolishFlows.addToFlow(c, connection.id, model) }.onSuccess { onConfirm(); onDone() }.onFailure { if (onFailed != null) { onFailed(); onDone() } else error = it.message ?: c.getString(R.string.flowscr_err_add) }
         },
     ) {
         DialogText(polishConsentText(c, connection.name, connectionHost(connection.baseUrl), if (simple) false else stepAbove))
