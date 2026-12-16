@@ -340,7 +340,8 @@ private const val NEW_POLISH_CONNECTION = "new-connection"
         val steps = PolishFlows.load(c).steps
         val own = steps.indexOfFirst { it.target == connection.id && it.model == model && it.held }
         val before = if (own >= 0) steps.take(own) else steps.filterNot { it.target == connection.id && it.model == model }
-        before.any { it.active }
+        // Only a step that may run counts: one the person never agreed to is not above anything.
+        before.any { it.active && (it.isPhone || it.addedAt > 0) }
     }
     var error by remember { mutableStateOf("") }
     EditorialDialog(
