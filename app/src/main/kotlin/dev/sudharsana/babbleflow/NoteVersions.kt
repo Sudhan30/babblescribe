@@ -119,8 +119,11 @@ class NoteVersionDatabase(private val context:Context,name:String=NAME):SQLiteOp
     }
     override fun onConfigure(db:SQLiteDatabase) {db.rawQuery("PRAGMA secure_delete=ON",null).use {it.moveToFirst()}}
     override fun onUpgrade(db:SQLiteDatabase,oldVersion:Int,newVersion:Int)=error("Unsupported versions schema")
-    /** Closes and deletes the file. The helper creates a fresh empty one on next use. */
-    fun wipe() {close();context.deleteDatabase(databaseName)}
+    /**
+     * Closes and deletes the file. The helper creates a fresh empty one on next use. One step under the helper's own lock: getReadableDatabase,
+     * getWritableDatabase and close all synchronize on the helper, so no read can reopen the old file between the two calls.
+     */
+    fun wipe() = synchronized(this) {close();context.deleteDatabase(databaseName)}
     companion object {const val NAME="babbleflow-note-versions.db"}
 }
 
@@ -193,8 +196,14 @@ class NoteVersions(private val db:NoteVersionDatabase,private val cipher:History
         }
         return result
     }
-    /** One version of the note in [epoch], or null when it is gone, oversize, will not decrypt or breaks the contract. Reads a single row. */
-    @Synchronized fun get(noteId:String,id:String,epoch:Long):NoteVersion? {
+    /**
+     * One version of the note in [epoch], or null when it is gone, oversize, will not decrypt or breaks the contract. Reads a single row.
+     * Not @Synchronized: the note page calls it on the main thread before its first frame, and [put], [list], [sweep] and [wipe] hold this
+     * object's monitor through encryption and eviction. SQLite shows a read only committed rows, and the cipher shares nothing mutable.
+     * Against [wipe] the read gives the old row, nothing, or an exception the callers catch. It can never reopen the file being deleted,
+     * because [NoteVersionDatabase.wipe] closes and deletes under the helper's own lock, which both getters and `close` also take.
+     */
+    fun get(noteId:String,id:String,epoch:Long):NoteVersion? {
         if(!NoteLabels.ID.matches(noteId) || !VERSION_ID.matches(id))return null
         return db.readableDatabase.query("versions",arrayOf(BOUNDED),"note_id=? AND id=? AND epoch=?",
             arrayOf(noteId,id,epoch.toString()),null,null,null).use {cursor->

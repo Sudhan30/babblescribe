@@ -99,6 +99,23 @@ class LocalTranscriberTest {
     }
 
     @Test
+    fun `a Parakeet folder missing its joiner is incomplete, not a Whisper model`() {
+        val parakeet = MODEL_CATALOG.single { it.architecture == ModelArchitecture.NEMO_TRANSDUCER }
+        val root = Files.createTempDirectory("parakeet-test").toFile()
+        try {
+            val named = File(root, parakeet.archive).apply { mkdirs() }
+            val other = File(root, "some-other-folder").apply { mkdirs() }
+            for (d in listOf(named, other)) for (n in listOf("encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt")) File(d, n).writeBytes(byteArrayOf(1))
+            assertFalse(LocalTranscriber.modelFilesComplete(named))
+            assertNull(LocalTranscriber.buildRecognizerConfig(named, emptyList(), File(root, "hotwords.txt")))
+            // The same two files under another folder name are still read as Whisper.
+            assertTrue(LocalTranscriber.modelFilesComplete(other))
+            File(named, "joiner.int8.onnx").writeBytes(byteArrayOf(1))
+            assertTrue(LocalTranscriber.modelFilesComplete(named))
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
     fun `the Omnilingual folder gets the Omnilingual config, the same files under another name stay a NeMo CTC model`() {
         val omni = MODEL_CATALOG.single { it.architecture == ModelArchitecture.OMNILINGUAL_CTC }
         val root = Files.createTempDirectory("omni-test").toFile()
