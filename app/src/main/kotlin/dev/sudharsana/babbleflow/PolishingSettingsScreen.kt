@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -59,17 +60,23 @@ import kotlinx.coroutines.withContext
     var declined by remember { mutableStateOf(false) }
     var errorNotice by remember { mutableStateOf("") }
     var joining by remember { mutableStateOf<Pair<Connection, String>?>(null) }
-    var joiningFromSwitch by remember { mutableStateOf(false) }
     var addPhoneOpen by remember { mutableStateOf(false) }
-    var addPhoneFromSwitch by remember { mutableStateOf(false) }
 
     val phoneStep = flow.steps.firstOrNull { it.enabled && !it.held && it.isPhone }
     val stepModel = phoneStep?.model?.takeIf { it.isNotBlank() }?.let(LocalPolishModels::find) ?: phoneInfo?.model
     val stepDownload = stepModel?.let { downloads[it.id] }
-    // Only a step that can run now counts: On this phone only stops every step that is not on the phone (the rule CleanupRouting.cloudBlocked uses),
-    // and a phone step counts once its model is installed, or while it is downloading or being checked. Until the phone is read it counts, so the page does not flash a warning.
+    // Only a step that can run now counts, by the rule CleanupRouting.cloudBlocked uses: under On this phone only no step off the phone runs; with
+    // Phone and my server only on (cloudAllowed false) a public cloud connection does not, while the paired server and a private connection do.
+    // A phone step counts once its model is installed, or while its download runs or is paused (a pause resumes by itself), and until the phone is read, so the page does not flash a warning.
+    // The polish downloader emits only Downloading, Paused, Done and Error: it never extracts.
+    val cloudAllowed = remember(revision, version) { SpeechFlows.load(c).cloudAllowed }
+    val connections = remember(revision, version) { Connections.all(c) }
     val stepRuns = { step: FlowStep ->
-        step.enabled && !step.held && if (step.isPhone) phoneInfo == null || phoneInfo.ready || stepDownload is DownloadState.Downloading else !phoneOnly
+        step.enabled && !step.held && if (step.isPhone) {
+            phoneInfo == null || phoneInfo.ready || stepDownload is DownloadState.Downloading || stepDownload is DownloadState.Paused
+        } else {
+            !phoneOnly && connections.firstOrNull { it.id == step.target }?.let { cloudAllowed || it.isPrivate() } == true
+        }
     }
     val hasStep = when (selectedStyle) {
         PolishStyles.FILLERS -> true
@@ -81,9 +88,8 @@ import kotlinx.coroutines.withContext
     val caseA = selectedStyle in setOf(PolishStyles.LIGHT, PolishStyles.POLISHED) &&
         phoneInfo != null && phoneInfo.ready && phoneInfo.model != null
     val speechFirst = remember(revision, version, phoneOnly) { SpeechFlows.choice(c).first }
-    val cloudAllowed = remember(revision, version) { SpeechFlows.load(c).cloudAllowed }
     val speechConnection = remember(revision, version, speechFirst) {
-        speechFirst?.takeIf { !it.isPhone }?.let { step -> Connections.all(c).firstOrNull { it.id == step.target } }
+        speechFirst?.takeIf { !it.isPhone }?.let { step -> connections.firstOrNull { it.id == step.target } }
     }
     val caseBConnection = if (!phoneOnly && speechConnection != null && speechConnection.supports(Task.POLISH) && (cloudAllowed || speechConnection.isPrivate())) speechConnection else null
     val caseBModel = caseBConnection?.let { if (it.kind == ConnectionKind.PAIRED) PAIRED_DEFAULT_MODEL else defaultModel(it, Task.POLISH) }?.takeIf { it.isNotBlank() }
@@ -115,10 +121,8 @@ import kotlinx.coroutines.withContext
                     } else if (phoneOnly) {
                         declined = true
                     } else if (caseB != null) {
-                        joiningFromSwitch = true
                         joining = caseB
                     } else if (caseC) {
-                        addPhoneFromSwitch = true
                         addPhoneOpen = true
                     } else {
                         declined = true
@@ -132,8 +136,12 @@ import kotlinx.coroutines.withContext
 
     val progressLine: @Composable () -> Unit = {
         if (phoneStep != null && stepModel != null) {
-            if (stepDownload is DownloadState.Downloading) {
-                val state = if (stepDownload.progress >= 0.999f) PhoneModelState.Checking else PhoneModelState.Downloading(stepDownload.progress)
+            if (stepDownload is DownloadState.Downloading || stepDownload is DownloadState.Paused) {
+                val state = when {
+                    stepDownload is DownloadState.Paused -> PhoneModelState.Paused
+                    (stepDownload as DownloadState.Downloading).progress >= 0.999f -> PhoneModelState.Checking
+                    else -> PhoneModelState.Downloading(stepDownload.progress)
+                }
                 val label = "${stepModel.displayName} · ${phoneStatusLabel(c, state).first}"
                 InlineStatus(label, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-phone-progress"))
                 if (firstRun) {
@@ -169,12 +177,12 @@ import kotlinx.coroutines.withContext
                         )
                         caseB != null -> SecondaryButton(
                             stringResource(R.string.polish_with, caseB.first.name),
-                            { joiningFromSwitch = false; joining = caseB },
+                            { joining = caseB },
                             Modifier.testTag("polish-action"),
                         )
                         caseC -> SecondaryButton(
                             stringResource(R.string.phone_dialog_title),
-                            { addPhoneFromSwitch = false; addPhoneOpen = true },
+                            { addPhoneOpen = true },
                             Modifier.testTag("polish-action"),
                         )
                         else -> SecondaryButton(
@@ -235,7 +243,8 @@ import kotlinx.coroutines.withContext
     var version by remember { mutableIntStateOf(0) }
     val flow = remember(revision, version) { PolishFlows.load(c) }
     // An unsaved choice (Custom before a prompt is saved) lives until the person saves or picks again; a resume or a preference write must not drop it.
-    var chosen by remember { mutableStateOf<String?>(null) }
+    // Saved with the page except in a Private session, like the text beside it.
+    var chosen by if (privateSession) remember { mutableStateOf<String?>(null) } else rememberSaveable { mutableStateOf<String?>(null) }
     val storedId = remember(revision, version) { PolishStyles.storedId(c) }
     val selected = chosen ?: storedId
     var saved by remember(revision, version) { mutableStateOf(PolishStyles.customPromptText(c)) }

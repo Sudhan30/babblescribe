@@ -304,4 +304,62 @@ class PolishingPageActionTest {
         show()
         compose.onNodeWithTag("polish-paused").assertExists()
     }
+
+    private fun cloudAllowedOffWith(connection: Connection) {
+        FakeAndroidKeyStore.install()
+        Connections.save(c, connection, "k")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("phone", addedAt = 1))))
+        assertTrue(SpeechFlows.setCloudAllowed(c, false))
+        assertFalse(SpeechFlows.load(c).cloudAllowed)
+        PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep(connection.id, addedAt = 1, model = "m"))))
+        show()
+    }
+
+    @Test fun `with Phone and my server only on a public cloud step shows the hint`() {
+        try {
+            cloudAllowedOffWith(Connection("or", "OpenRouter", ConnectionKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1"))
+            compose.onNodeWithTag("polish-hint").assertExists()
+        } finally { FakeAndroidKeyStore.remove() }
+    }
+
+    @Test fun `with Phone and my server only on a private connection step runs and shows no hint`() {
+        try {
+            cloudAllowedOffWith(Connection("lan", "Home", ConnectionKind.OPENAI_COMPATIBLE, "https://192.168.1.5:8080/v1"))
+            compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+        } finally { FakeAndroidKeyStore.remove() }
+    }
+
+    @Test fun `with Phone and my server only on the paired server runs and shows no hint`() {
+        try {
+            cloudAllowedOffWith(Connection(PAIRED_SERVER_ID, "Server", ConnectionKind.PAIRED, "https://gpu.example.com", allowNoKey = true))
+            compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+        } finally { FakeAndroidKeyStore.remove() }
+    }
+
+    @Test fun `a step whose connection is gone does not count`() {
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(FlowStep("gone", addedAt = 1, model = "m"))).json().toString()).commit()
+        show()
+        compose.onNodeWithTag("polish-hint").assertExists()
+    }
+
+    @Test fun `a paused phone download is not treated like a cancelled one`() {
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        LocalPolishDownloads.publish(e4b.id, DownloadState.Paused)
+        show()
+        compose.onNodeWithTag("polish-phone-progress").assertExists()
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+    }
+
+    @Test fun `an unsaved Custom choice survives the app being recreated`() {
+        val openrouter = ProviderProfile("or", "OpenRouter", "text", "openai", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep("or", addedAt = 1, model = "openai/gpt-4o-mini"))))
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restoration.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(c, c.appPrefs(), 0) { opened = it } } }
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithTag("custom-editor").assertExists()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        compose.onNodeWithTag("custom-editor").assertExists()
+    }
 }
