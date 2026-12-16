@@ -29,6 +29,14 @@ class SetupPolishStageTest {
     private val gib = 1024L * 1024 * 1024
     private val e2b = LocalPolishModels.GEMMA_4_E2B
     private val e4b = LocalPolishModels.GEMMA_4_E4B
+    private val phoneModel = PhoneModelLoadProbe()
+
+    /** Shows the stage and waits for the phone model check, so a tap on the switch sees the phone the test set up. */
+    private fun showStageAndAwaitPhoneModel() {
+        phoneModel.install()
+        compose.setContent { BabbleFlowTheme(false) { SetupPolishStep(c, onContinue = {}, onBack = {}) } }
+        phoneModel.awaitPhoneModelLoaded(compose)
+    }
 
     private fun seedReadyModel(model: LocalPolishModel) {
         val dir = File(c.filesDir, "models/polish").apply { mkdirs() }
@@ -76,8 +84,7 @@ class SetupPolishStageTest {
 
     @Test fun `case a turns polishing on with no dialog when a phone model is ready`() {
         seedReadyModel(e2b)
-        compose.setContent { BabbleFlowTheme(false) { SetupPolishStep(c, onContinue = {}, onBack = {}) } }
-        compose.waitUntilIdling { compose.onAllNodes(isToggleable()).fetchSemanticsNodes().isNotEmpty() }
+        showStageAndAwaitPhoneModel()
         compose.onNode(isToggleable()).performClick()
         assertTrue(PolishFlows.load(c).enabled)
         assertEquals(e2b.id, PolishFlows.load(c).steps.single().model)
@@ -103,8 +110,7 @@ class SetupPolishStageTest {
     @Test fun `case c names setupRecommendedModel even on a phone that fits a larger model`() {
         val rec = setupRecommendedModel(LocalPolishDevice(listOf("arm64-v8a"), 16L * gib, 50L * gib))!!
         assertEquals(e2b, rec)
-        compose.setContent { BabbleFlowTheme(false) { SetupPolishStep(c, onContinue = {}, onBack = {}) } }
-        compose.waitForIdle()
+        showStageAndAwaitPhoneModel()
         compose.onNode(isToggleable()).performClick()
         compose.onNodeWithText(rec.displayName, substring = true).assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
@@ -119,8 +125,7 @@ class SetupPolishStageTest {
         SpeechFlows.useFirst(c, "dg1", model = "nova-3", language = "auto")
         // Deepgram does not support polishing, and with no phone model... wait: case d requires no phone model available too!
         LocalPhoneModel.deviceProvider = { LocalPolishDevice(listOf("arm64-v8a"), 2L * gib, 50L * gib) }
-        compose.setContent { BabbleFlowTheme(false) { SetupPolishStep(c, onContinue = {}, onBack = {}) } }
-        compose.waitForIdle()
+        showStageAndAwaitPhoneModel()
         compose.onNode(isToggleable()).performClick()
         compose.onNode(isToggleable()).assertIsOff()
         compose.onNodeWithTag("setup-polish-later").assertIsDisplayed()
@@ -129,8 +134,7 @@ class SetupPolishStageTest {
 
     @Test fun `phone only with no ready model leaves switch off and shows later line`() {
         PhoneOnly.set(c, true)
-        compose.setContent { BabbleFlowTheme(false) { SetupPolishStep(c, onContinue = {}, onBack = {}) } }
-        compose.waitForIdle()
+        showStageAndAwaitPhoneModel()
         compose.onNode(isToggleable()).performClick()
         compose.onNode(isToggleable()).assertIsOff()
         compose.onNodeWithTag("setup-polish-later").assertIsDisplayed()

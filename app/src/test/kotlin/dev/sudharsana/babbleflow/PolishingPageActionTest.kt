@@ -68,9 +68,13 @@ class PolishingPageActionTest {
         )
     }
 
+    private val phoneModel = PhoneModelLoadProbe()
+
+    /** Shows the page and waits for the phone model check, so a tap on the switch sees the phone the test set up. */
     private fun show() {
+        phoneModel.install()
         compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(c, c.appPrefs(), 0) { opened = it } } }
-        compose.waitForIdle()
+        phoneModel.awaitPhoneModelLoaded(compose)
     }
 
     private fun tapSwitch() = compose.onNode(hasText("Polish my dictation") and isToggleable()).performScrollTo().performClick()

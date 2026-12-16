@@ -7,6 +7,7 @@
 #   * LICENSE, NOTICE (Apache-2.0 attribution), CHANGELOG.md (history)
 #   * licenses/litertlm-THIRD_PARTY_NOTICE.txt: a third party notice shipped byte for byte (it names the
 #     hash library murmur3), pinned by ThirdPartyNoticeTest
+#   * licenses/onnxruntime-THIRD_PARTY_NOTICE.txt: the same, pinned by OnnxRuntimeNoticeTest
 #   * The frozen-format and legacy-fallback files listed in ALLOWED_FILES
 #   * docs/BACKUP.md, only inside its "Moving from" migration sections
 #   * docs/adr/*.md for "babbleflow" only: ADRs keep the name they were written under
@@ -24,6 +25,7 @@ ALLOWED_FILES=(
   NOTICE
   CHANGELOG.md
   licenses/litertlm-THIRD_PARTY_NOTICE.txt
+  licenses/onnxruntime-THIRD_PARTY_NOTICE.txt
   scripts/check-brand.sh
   scripts/check-listing.sh
   scripts/tests/test_check_listing.py
