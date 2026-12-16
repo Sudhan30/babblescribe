@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -26,6 +27,8 @@ class PolishFlowScreenTest {
         FlowStep(target, enabled = enabled, addedAt = 1, id = "c-$target-$model", model = model)
     private fun flow() = PolishFlows.load(c)
     private fun targets() = flow().steps.map { it.target }
+
+    @After fun restorePhone() { LocalPhoneModel.deviceProvider = LocalPhoneModel::device }
 
     @Before fun seed() {
         c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
@@ -229,17 +232,18 @@ class PolishFlowScreenTest {
 
     @Test fun `the switch with no step runs the one action and stays off until confirmed`() {
         PolishFlows.save(c, PolishFlow(1, false, emptyList()))
+        // A phone that can run a model, set before the page is shown, and waited for: the switch then opens the phone dialog. A tap before the page has read the
+        // phone takes the other way (Polishing flow), and a test that accepts both passes whichever way the read went.
+        LocalPhoneModel.deviceProvider = { LocalPolishDevice(listOf("arm64-v8a"), 12L * 1024 * 1024 * 1024, 50L * 1024 * 1024 * 1024) }
+        val phone = PhoneModelLoadProbe().also { it.install() }
         var opened = ""
         compose.setContent { PolishingSettingsScreen(c, c.appPrefs(), 0) { opened = it } }
+        phone.awaitPhoneModelLoaded(compose)
         compose.onNodeWithText("Polish my dictation").performScrollTo().performClick()
-        // Depending on phone ABI, case c opens the phone dialog (Cancel leaves it off and shows the hint) or case d opens Polishing flow.
-        val cancelNodes = compose.onAllNodesWithText("Cancel").fetchSemanticsNodes()
-        if (cancelNodes.isNotEmpty()) {
-            compose.onNodeWithText("Cancel").performClick()
-            compose.onNodeWithTag("polish-hint").assertExists()
-        } else {
-            assertEquals(Routes.POLISH_FLOW, opened)
-        }
+        compose.onNodeWithText("Cancel").assertExists()
+        assertEquals("", opened)
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithTag("polish-hint").assertExists()
         assertFalse(flow().enabled)
     }
 
@@ -325,6 +329,19 @@ class PolishFlowScreenTest {
         assertEquals(Routes.POLISH_FLOW, Routes.resolveInternal("polish-flow")); assertEquals(Routes.POLISHING, Routes.resolve("polish-flow"))
         assertTrue(Routes.isKnown("polish-flow"))
         assertEquals(listOf(Routes.SETTINGS), Routes.parents(Routes.POLISH_FLOW))
+    }
+
+    @Test fun `a step never agreed to says it needs your OK and its tap asks for consent`() {
+        val never = st("alpha").copy(addedAt = 0)
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(never, st("beta"))).json().toString()).commit()
+        show()
+        compose.onAllNodesWithText("Needs your OK").assertCountEquals(1)
+        compose.onNodeWithText("Alpha", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Not now").performClick()
+        assertEquals("closing the sheet agrees to nothing", 0L, flow().steps.first { it.target == "alpha" }.addedAt)
+        compose.onNodeWithText("Alpha", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Add to flow").performClick()
+        assertTrue(flow().steps.first { it.target == "alpha" }.addedAt > 0L)
     }
 }
 

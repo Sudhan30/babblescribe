@@ -205,6 +205,43 @@ class GuidedCloudPathTest {
         assertEquals(1, Connections.all(c).size)
     }
 
+    private val groqNew = Connection("g-new", "Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", preset = "Groq")
+
+    private fun showConfirm() {
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                GuidedSpeechConfirm(
+                    c, prefs, groqNew, "gsk_new", writeConnection = true, isServer = false, confirmModel = "whisper-large-v3", confirmLanguage = "auto",
+                    clipStamp = null, onConfirmed = {}, onDismiss = {},
+                )
+            }
+        }
+    }
+
+    @Test fun `a refused undo that leaves the new record in place adds the check line`() {
+        showConfirm()
+        FakeAndroidKeyStore.failGetKey = {
+            Throwable().stackTrace.any { it.methodName == "useFirst" }.also { hit ->
+                // A legacy mirror now names the new connection, so the undo refuses to remove it.
+                if (hit) prefs.edit().putString("selected_speech_profile", "g-new").commit()
+            }
+        }
+        compose.onNodeWithText("Use for dictation").performClick()
+        FakeAndroidKeyStore.failGetKey = null
+        compose.onNodeWithText(c.getString(R.string.l10n_srv_check_details), substring = true).assertIsDisplayed()
+        assertNotNull(Connections.get(c, "g-new"))
+    }
+
+    @Test fun `a save refused before anything was written keeps the plain message`() {
+        // Another connection already has the name, so the save is refused before it writes.
+        Connections.save(c, Connection("other", "Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", preset = "Groq"), "gsk_o")
+        showConfirm()
+        compose.onNodeWithText("Use for dictation").performClick()
+        compose.onNodeWithText(c.getString(R.string.flowscr_err_add), substring = true).assertIsDisplayed()
+        compose.onAllNodesWithText(c.getString(R.string.l10n_srv_check_details), substring = true).assertCountEquals(0)
+        assertNull(Connections.get(c, "g-new"))
+    }
+
     @Test fun `StepNotReady shows needs setup and discard refuses foreign connection`() {
         val groq = Connection("g1", "Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", preset = "Groq")
         Connections.save(c, groq, "gsk_1")

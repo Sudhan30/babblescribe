@@ -2466,6 +2466,7 @@
     <string name="lo_paired_no_polished">На вашем сервере GPU пока нет стиля «Отшлифованная». Пока он не обновлён, используется «Лёгкая обработка».</string>
     <string name="lo_paired_no_custom">Ваш сервер GPU пока не может следовать собственному стилю. Ваши исходные слова сохраняются, пока он не обновлён.</string>
     <string name="lo_custom_attention">Вашему собственному стилю нужно внимание</string>
+    <string name="lo_custom_unsaved">Своя не используется, пока вы её не сохраните.</string>
     <string name="lo_style_sends_note">Ваши слова и эти инструкции отправляются вашему подключению для улучшения текста.</string>
     <string name="lo_style_empty_prompt">Напишите инструкции, чтобы сохранить.</string>
     <string name="lo_style_preset_note">Это начнётся как «Своя», поэтому результат проверяется менее строго.</string>

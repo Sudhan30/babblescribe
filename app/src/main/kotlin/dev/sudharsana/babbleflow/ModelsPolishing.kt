@@ -97,13 +97,12 @@ internal object PolishingList {
 
     /**
      * A tap on a downloaded model makes it the model of the This phone step and changes nothing else. False when the flow has no This phone step,
-     * the model is not on the phone, or the phone cannot run it: the caller then shows the model's sheet instead.
+     * the model is not on the phone, the phone cannot run it, or the flow refuses it (the model is already held): the caller then shows the model's sheet instead.
      */
     fun use(c: Context, data: PolishingModels, model: LocalPolishModel): Boolean {
         val stepId = data.phoneStepId ?: return false
         if (model.id !in data.installedIds || !LocalPhoneModel.fits(model, data.device)) return false
-        PolishFlows.updateStep(c, stepId, model.id)
-        return true
+        return runCatching { PolishFlows.updateStep(c, stepId, model.id) }.isSuccess
     }
 
     /** The styles a model offers. A null [c] gives the English names; the screens pass a context for the phone's language. */
@@ -173,7 +172,7 @@ internal class ModelStorage(val count: Int, val usedBytes: Long) {
         when (LocalModelDownloader(c.filesDir, File(c.cacheDir, "litertlm")).removeResult(m)) {
             RemoveResult.REMOVED -> { LocalPolishDownloads.forget(m.id); tick++; onChanged() }
             RemoveResult.BUSY -> message = c.getString(R.string.phone_model_busy)
-            RemoveResult.INCOMPLETE -> { message = c.getString(R.string.phone_model_remove_failed); tick++; onChanged() }
+            RemoveResult.INCOMPLETE -> { LocalPolishDownloads.forget(m.id); message = c.getString(R.string.phone_model_remove_failed); tick++; onChanged() }
         }
     }
     val unavailableAll = rows.isNotEmpty() && rows.all { it.state is PolishingRowState.Unavailable }
