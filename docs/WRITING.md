@@ -1,3 +1,5 @@
+The wording rules for English copy are in [GLOSSARY.md](GLOSSARY.md#rules-for-english-copy). This page describes the Shape your thoughts feature.
+
 # Turn rough thoughts into a finished draft
 
 BabbleScribe 0.8.0 separates transcription from deliberate writing. Dictate your thoughts first; then open **Shape your thoughts** on a transcript. Choose a format (Email, Message, Polished note, Summary, Action items), choose a tone (Natural, Casual, Formal), optionally add writing preferences, and create a draft. Email/Formal is the initial default; your choices are remembered.

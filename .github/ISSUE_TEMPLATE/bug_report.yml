@@ -24,7 +24,7 @@ body:
     id: version
     attributes:
       label: BabbleScribe version
-      description: Shown under Settings, About.
+      description: Shown under Settings, More, About.
     validations:
       required: true
   - type: input
@@ -35,13 +35,24 @@ body:
     validations:
       required: true
   - type: dropdown
+    id: source
+    attributes:
+      label: Where you installed it
+      options:
+        - GitHub APK
+        - Google Play
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
     id: speech
     attributes:
-      label: Speech route
+      label: Where speech runs
+      description: The choice on the Speech page of Settings.
       options:
-        - On this phone
-        - Cloud provider
-        - My own server
+        - On my phone
+        - My cloud key
+        - My GPU server
         - Not sure
   - type: checkboxes
     id: accessibility
@@ -49,3 +60,8 @@ body:
       label: Accessibility
       options:
         - label: The problem only happens with the floating mic over other apps
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file (optional)
+      description: Settings, More, About, Export diagnostics shows a preview and lets you choose where to save the file. Read the preview, then attach the file here if you are happy to share it. Never paste keys, tokens or private server addresses.
