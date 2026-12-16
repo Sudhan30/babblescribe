@@ -62,8 +62,6 @@ internal fun polishStepName(connection: Connection): String = if (connection.kin
  */
 internal fun polishStepStatus(c: Context, step: FlowStep, connection: Connection?, key: String, cloudAllowed: Boolean, lastFailure: String? = null, phoneOnly: Boolean = false): Pair<String, Boolean> {
     val paired = connection?.kind == ConnectionKind.PAIRED
-    // A step the person never agreed to does not run, so it reads as waiting for their OK, as a held step does.
-    if (!step.isPhone && step.enabled && !step.held && step.addedAt <= 0L) return c.getString(R.string.flowscr_status_needs_ok) to true
     return stepStatus(c, step, polishStepProfile(connection, step), key, cloudAllowed || paired, phoneReady = true, lastFailure = lastFailure, phoneOnly = phoneOnly)
 }
 

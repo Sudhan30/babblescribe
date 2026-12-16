@@ -325,6 +325,7 @@ object SpeechFlows {
         // No captured language: a take filters the step's own language list by the saved transcription languages ([StepFilters.skip]), and
         // sits the step out when none are saved or none is listed. Only a caller that passes them (the reader) asks for this.
         if (language == null && savedLanguages != null && step.languages != null && savedLanguages.none { it in step.languages }) return false
+        if (!step.isPhone && step.addedAt <= 0) return false
         if (step.isPhone) {
             if (language == null) return runCatching { phoneModelFor(c, step) }.isSuccess
             // A step with its own model runs only when that model is installed and lists the language; a step with none follows the pick rule.
@@ -398,7 +399,8 @@ object SpeechFlows {
         // backup brought stay held until each is confirmed on its own.
         val same = { s: FlowStep -> s.target == connectionId && s.model == model && s.language == language }
         val skip = addedSkipInPrivate(flow, Connections.get(c, connectionId), connectionId, model, language)
-        val unheld = flow.steps.map { if (same(it) && it.held) it.copy(held = false, addedAt = now, skipInPrivate = skip) else it }
+        // The consent tap says words will go there, so the released step is switched on as well.
+        val unheld = flow.steps.map { if (same(it) && it.held) it.copy(held = false, enabled = true, addedAt = now, skipInPrivate = skip) else it }
         val fresh = freshStep(Connections.get(c, connectionId), connectionId, model, language, now).copy(skipInPrivate = skip)
         val at = placementIndex(c, flow, connectionId, model, language)
         val steps = if (flow.steps.any { same(it) && it.held }) unheld else unheld.filterNot { same(it) }.toMutableList().apply { add(at, fresh) }
@@ -572,7 +574,8 @@ object SpeechFlows {
     internal fun resolve(c: Context, flow: SpeechFlow, run: FlowRun? = null, language: String? = null): List<RouteStep> {
         val connections = Connections.all(c)
         var firstProblem: Throwable? = null
-        val steps = flow.steps.filter { it.active }.mapNotNull { step ->
+        // A connection step the person never agreed to (no consent time) receives nothing; the This phone step sends nothing, so it needs none.
+        val steps = flow.steps.filter { it.active && (it.isPhone || it.addedAt > 0) }.mapNotNull { step ->
             runCatching { routeStep(c, step, connections, language) }.onFailure {
                 if (firstProblem == null) firstProblem = it
                 // A step that cannot run still shows in History, so a missing key is never silent.
@@ -585,7 +588,7 @@ object SpeechFlows {
         if (steps.isEmpty()) {
             // On this phone only: the one honest answer is to get a model, never a hint about connections.
             if (PhoneOnly.isOn()) throw ModelUnavailable(PhoneOnly.NO_MODEL)
-            if (firstProblem == null && flow.steps.any { it.enabled && it.held }) throw IllegalStateException(HELD_FLOW)
+            if (firstProblem == null && flow.steps.any { it.enabled && (it.held || (!it.isPhone && it.addedAt <= 0)) }) throw IllegalStateException(HELD_FLOW)
             throw firstProblem ?: IllegalStateException("Choose a speech connection in Connections")
         }
         return steps

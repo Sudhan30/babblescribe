@@ -249,6 +249,29 @@ class FlowScreenTest {
         assertThrows(IllegalStateException::class.java) { SpeechFlows.resolve(c, SpeechFlows.load(c)) }
     }
 
+    @Test fun aCloudStepNeverAgreedToReceivesNothingAndReadsNeedsYourOk() {
+        storeRaw(st("alpha").copy(addedAt = 0))
+        val thrown = assertThrows(IllegalStateException::class.java) { SpeechFlows.resolve(c, SpeechFlows.load(c)) }
+        assertEquals(SpeechFlows.HELD_FLOW, thrown.message)
+        show()
+        compose.onNodeWithText("Needs your OK").performScrollTo().assertExists()
+        compose.onNodeWithText("Needs your OK").performClick()
+        compose.onNodeWithText("Alpha joins your flow as step 1").assertExists()
+    }
+
+    @Test fun aStepNeverAgreedToIsSkippedForTheNextStepThatMayRun() {
+        storeRaw(st("alpha").copy(addedAt = 0), st("beta"))
+        assertEquals(listOf("beta"), SpeechFlows.resolve(c, SpeechFlows.load(c)).map { it.step.target })
+    }
+
+    @Test fun aConsentTapOnAHeldStepThatIsSwitchedOffAlsoSwitchesItOn() {
+        storeRaw(st("alpha").copy(held = true, enabled = false), st("beta"))
+        SpeechFlows.addToFlow(c, "alpha", "model-alpha")
+        val step = SpeechFlows.load(c).steps.first { it.target == "alpha" }
+        assertFalse(step.held)
+        assertTrue(step.enabled)
+    }
+
     @Test fun acceptingAHeldStepRestoresItInPlaceWithANewStamp() {
         threeSteps()
         SpeechFlows.hold(c, "beta")

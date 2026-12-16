@@ -339,6 +339,31 @@ class PolishFlowScreenTest {
         compose.onNodeWithText("Add to flow").performClick()
         assertTrue(flow().steps.first { it.target == "alpha" }.addedAt > 0L)
     }
+
+    @Test fun `switching polishing off works while a step is bad and switching it on keeps the check`() {
+        val never = st("alpha").copy(addedAt = 0)
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(never, st("beta"))).json().toString()).commit()
+        PolishFlows.setEnabled(c, false)
+        assertFalse("off is stored", flow().enabled)
+        assertFalse(c.appPrefs().getBoolean("use_post_processing", true))
+        assertThrows(IllegalArgumentException::class.java) { PolishFlows.setEnabled(c, true) }
+        assertFalse("a refused switch on stores nothing", flow().enabled)
+    }
+
+    @Test fun `switching polishing off works when a connection is gone`() {
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(st("ghost"), st("beta"))).json().toString()).commit()
+        assertThrows(IllegalArgumentException::class.java) { PolishFlows.save(c, flow()) }
+        PolishFlows.setEnabled(c, false)
+        assertFalse(flow().enabled)
+    }
+
+    @Test fun `a consent tap on a held step that is switched off also switches it on`() {
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(st("alpha").copy(held = true, enabled = false), st("beta"))).json().toString()).commit()
+        PolishFlows.addToFlow(c, "alpha", "model-alpha")
+        val step = flow().steps.first { it.target == "alpha" }
+        assertFalse(step.held)
+        assertTrue("the sheet said words will go there", step.enabled)
+    }
 }
 
 /** The empty Recent notes card must not clip its text at a large font scale. */
