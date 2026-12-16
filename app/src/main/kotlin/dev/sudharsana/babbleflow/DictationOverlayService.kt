@@ -461,7 +461,7 @@ class DictationOverlayService : AccessibilityService() {
                             // A pure instruction consumed the whole take. With dictated words before the command the take is handled only once the answer was really placed.
                             val takeId=session.sessionId
                             if(instruction!=null) {handleVoiceCommand(instruction,privateTake=privateTake);controller.commandHandled(takeId)}
-                            else handleVoiceCommand(trailing!!.instruction,trailing.content,privateTake) {placed->controller.commandPlaced(takeId,placed)}
+                            else runVoiceCommand(trailing!!.instruction,trailing.content,privateTake) {placed->controller.commandPlaced(takeId,placed)}
                         } else {val placed=placeText(text,feedback=null,arm=true);done=if(placed==Placement.INSERTED)PillDone.INSERTED else PillDone.NOT_INSERTED;if(done==PillDone.INSERTED)hapticStep(MicOrbState.INSERTED);controller.clipboardFinished(placed.reached)}
                     }
                 }
@@ -2165,7 +2165,10 @@ class DictationOverlayService : AccessibilityService() {
      * field's entire content with the result. With [dictated] (text spoken
      * before the trigger phrase) the command runs on that text instead, and
      * the result is inserted like normal dictation. */
-    private fun handleVoiceCommand(instruction: String, dictated: String? = null, privateTake: Boolean = true, onPlaced: (Placement) -> Unit = {}) {
+    private fun handleVoiceCommand(instruction: String, dictated: String? = null, privateTake: Boolean = true) = runVoiceCommand(instruction, dictated, privateTake)
+
+    /** Runs a voice command. [onPlaced] hears what became of the answer when it was placed (only for a command with dictated words). */
+    private fun runVoiceCommand(instruction: String, dictated: String?, privateTake: Boolean, onPlaced: (Placement) -> Unit = {}) {
         if(PhoneOnly.isOn()) {handler.post {toast(userText(this,PhoneOnly.COMMAND_PAUSED));goIdle()};return}
         val route=sessionProviders ?: return
         // Read now, not when recording started: the user may have turned Phone and my server only on since.
