@@ -163,4 +163,17 @@ class SpeakerFlowScreenTest {
             assertEquals(listOf(PHONE_TARGET), targets())
         } finally { FakeAndroidKeyStore.remove() }
     }
+
+    @Test fun `a held speaker step that is switched off is switched on again by its consent tap`() {
+        c.appPrefs().edit().putString(SpeakerFlows.KEY, SpeakerFlow(1, listOf(phoneSpeakerStep(), FlowStep("el", addedAt = 3, id = "k-el", model = "scribe_v2", held = true, enabled = false))).json().toString()).commit()
+        SpeakerFlows.addToFlow(c, "el", "scribe_v2")
+        val step = SpeakerFlows.load(c).steps.first { it.target == "el" }
+        assertFalse(step.held); assertTrue(step.enabled)
+    }
+
+    @Test fun `an unstamped speaker step reads as held and the flow can still be saved`() {
+        c.appPrefs().edit().putString(SpeakerFlows.KEY, SpeakerFlow(1, listOf(phoneSpeakerStep(), FlowStep("el", addedAt = 0, id = "k-el", model = "scribe_v2"))).json().toString()).commit()
+        assertTrue(SpeakerFlows.load(c).steps.first { it.target == "el" }.held)
+        SpeakerFlows.save(c, SpeakerFlows.load(c))
+    }
 }

@@ -62,8 +62,6 @@ internal fun polishStepName(connection: Connection): String = if (connection.kin
  */
 internal fun polishStepStatus(c: Context, step: FlowStep, connection: Connection?, key: String, cloudAllowed: Boolean, lastFailure: String? = null, phoneOnly: Boolean = false): Pair<String, Boolean> {
     val paired = connection?.kind == ConnectionKind.PAIRED
-    // A step the person never agreed to does not run, so it reads as waiting for their OK, as a held step does.
-    if (!step.isPhone && step.enabled && !step.held && step.addedAt <= 0L) return c.getString(R.string.flowscr_status_needs_ok) to true
     return stepStatus(c, step, polishStepProfile(connection, step), key, cloudAllowed || paired, phoneReady = true, lastFailure = lastFailure, phoneOnly = phoneOnly)
 }
 
@@ -156,7 +154,7 @@ internal fun polishTraceLine(c: Context, entry: TranscriptEntry): String {
             lastPolishFailureFor(step.target, entries, step.model.ifBlank { null }), phoneOnly,
         )
         val paired = connection?.kind == ConnectionKind.PAIRED
-        FlowRowModel(name, if (paired) "" else step.model, status, problem, if (paired) c.getString(R.string.polishscr_paired_note) else null, step.enabled, step.held || (step.enabled && step.addedAt <= 0L))
+        FlowRowModel(name, if (paired) "" else step.model, status, problem, if (paired) c.getString(R.string.polishscr_paired_note) else null, step.enabled, step.held)
     }
     val waiting = connections.filter { it.supports(Task.POLISH) && flow.steps.none { s -> s.target == it.id } }
     val recent = entries.filter { it.polishSteps.isNotEmpty() }.sortedByDescending { it.createdAt }.take(5)
