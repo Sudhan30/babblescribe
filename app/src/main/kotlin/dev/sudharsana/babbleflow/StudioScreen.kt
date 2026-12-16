@@ -203,10 +203,10 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
         if (unsavedText) confirmNew = true else startFresh()
     }
 
-    // Closing a result that cannot be saved clears the take (and with it the editor, which is keyed on the result's text). Words already delivered to a field or the clipboard are not lost.
+    // Closing a result that cannot be saved clears the take (and with it the editor, which is keyed on the result's text). Always ask when words would go:
+    // "delivered" flags do not prove a copy happened (a failed clipboard copy or an unchanged field clears them too).
     fun closeResult() {
-        val delivered = state.quickCapture && !state.copyPending && draft == state.text?.text
-        if (unsavedText && !delivered) confirmClose = true else controller.cancel()
+        if (closeResultAsks(state, draft)) confirmClose = true else controller.cancel()
     }
 
     // The take the export was started for. The file picker can outlast the take, and the export must not write, or report on, a different one.
@@ -564,6 +564,9 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
         }
     }
 }
+
+/** Whether closing drops words nothing else holds: any unsaved result, or an edited draft. Never decided by a delivered flag. */
+internal fun closeResultAsks(state: StudioState, draft: String): Boolean = state.text != null && (state.entryId == null || draft != state.text.text)
 
 /** Whether a finished result offers Close result: only one that cannot be saved. Not while a save runs: entryId is still null then, and a cancel would raise the generation in the middle of it. */
 internal fun showsCloseResult(state: StudioState): Boolean = state.phase == StudioPhase.READY && state.entryId == null && !state.saving

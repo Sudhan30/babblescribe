@@ -143,6 +143,13 @@ class StudioUiTest {
         assertFalse(showsCloseResult(unsaved.copy(saving=true)))
         assertFalse(showsCloseResult(unsaved.copy(entryId="n")))
     }
+    @Test fun closeResultAsksEvenForAQuickCaptureWhoseCopyFailed() {
+        // clipboardFinished(false) and a field that took nothing clear copyPending, so the words may be on screen only.
+        val quick=StudioState(phase=StudioPhase.READY,text=StudioText("Hi"),entryId=null,quickCapture=true,copyPending=false)
+        assertTrue(closeResultAsks(quick,"Hi"))
+        assertFalse(closeResultAsks(quick.copy(entryId="n"),"Hi"))
+        assertTrue(closeResultAsks(quick.copy(entryId="n"),"Hi edited"))
+    }
     @Test fun closeResultAsksBeforeDroppingUnsavedWordsAndThenFreesTheMicAndKeyboard() {
         compose.setContent {BabbleFlowApp(compose.activity,"studio",history,studio)}
         compose.onNodeWithText("Private session").performScrollTo().performClick()
