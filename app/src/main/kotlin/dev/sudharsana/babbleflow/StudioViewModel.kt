@@ -139,9 +139,15 @@ val StudioState.gatesPrivate:Boolean get()=privateSession || ephemeral || (takeP
 /** Whether Transcribe again of a saved recording is refused: the switch is on, or a private take's result is still being held. */
 val StudioState.blocksRecover:Boolean get()=privateSession || takePrivate
 
-/** A quick capture take whose words were already copied or inserted: with history off nothing is kept, but the user has the text. */
 /** The shown words are exactly the words a surface confirmed it delivered, so they exist in a field or on the clipboard as well. */
 internal val StudioState.delivered:Boolean get()=deliveredText!=null && text?.text==deliveredText
+
+/** What became of text a surface tried to place: nothing, the clipboard only, or the field as well. */
+enum class Placement {
+    NONE,CLIPBOARD,INSERTED;
+    /** The words exist outside the Recorder: inserted, or at least copied. */
+    val reached:Boolean get()=this!=NONE
+}
 
 /** How a meeting ended: [noteId] and [status] are null when nothing was kept. */
 /** [detailsSaved] is true only when the meeting details were written next to the note. A note can exist without them (the audio is kept), and then "Open meeting" has nothing to open. */
@@ -837,8 +843,13 @@ class StudioController(
                 else if(it.entryId!=null)context.getString(R.string.l10n_fin_a_inserted_saved) else context.getString(R.string.l10n_fin_a_inserted_unsaved))
         }
     }
-    /** The take's words were a voice command and a surface ran it: they are handled, not lost, so they no longer hold the next take. Touches only a READY result. */
-    fun commandHandled() {mutable.update {if(it.phase!=StudioPhase.READY)it else it.copy(deliveredText=it.text?.text)}}
+    /**
+     * The take's words were a voice command and a surface ran it: they are handled, not lost, so they no longer hold the next take. Touches only a READY result of
+     * the take [sessionId], so a late answer never marks a newer take.
+     */
+    fun commandHandled(sessionId:String) {mutable.update {if(it.phase!=StudioPhase.READY || it.sessionId!=sessionId)it else it.copy(deliveredText=it.text?.text)}}
+    /** A command that came with dictated words was answered: the take is handled only if the answer reached a field or the clipboard. */
+    fun commandPlaced(sessionId:String,placement:Placement) {if(placement.reached)commandHandled(sessionId)}
     fun clipboardFinished(success:Boolean) {
         val before=mutable.value;val line=before.flowNotice?.takeIf {success && before.phase==StudioPhase.READY && before.quickCapture}
         mutable.update {

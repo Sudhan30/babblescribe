@@ -2027,6 +2027,7 @@
     <string name="l10n_st_close_unsaved_body">As palavras na tela não foram salvas e serão apagadas. Copie ou exporte antes se quiser guardá-las.</string>
     <string name="studio_close_failed_title">Fechar sem tentar de novo?</string>
     <string name="studio_close_failed_body">Esta gravação não foi salva. Se você fechar, o áudio será perdido e não poderá tentar de novo.</string>
+    <string name="studio_close_failed_keep">Manter para tentar de novo</string>
     <string name="l10n_st_choose_speech_connection">Escolha uma conexão de fala</string>
     <string name="l10n_st_choose_offline_model">Escolha um modelo offline</string>
     <string name="l10n_st_route_on_phone">No celular</string>

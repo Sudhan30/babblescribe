@@ -135,9 +135,30 @@ class DeliveredWordsTest {
         c1.acceptEdits("Hello, edited.")
         assertEquals("the edited words were never delivered", TakeHold.UNSAVED_TEXT, c1.takeHeldFor(SURFACE_OVERLAY)); c1.close()
     }
-    @Test fun `a handled voice command frees the next take`() = runTest(dispatcher) {
+    @Test fun `a handled voice command frees the next take, and only the take it was run for`() = runTest(dispatcher) {
         val cmd = finished(SURFACE_OVERLAY, private = true)
-        cmd.consumeClipboardText(); cmd.commandHandled()
+        val take = cmd.state.value.sessionId
+        cmd.consumeClipboardText()
+        cmd.commandHandled("another-take")
+        assertEquals("an answer for another take marks nothing", TakeHold.UNSAVED_TEXT, cmd.takeHeldFor(SURFACE_OVERLAY))
+        cmd.commandHandled(take)
         assertEquals(TakeHold.NONE, cmd.takeHeldFor(SURFACE_OVERLAY)); cmd.close()
+    }
+    @Test fun `a trailing command with dictated words frees the next take only when its answer was placed`() = runTest(dispatcher) {
+        // Placement is what injectText reported: nothing (service off or replaced), the clipboard only, or the field as well.
+        val refused = finished(SURFACE_OVERLAY, private = true)
+        refused.consumeClipboardText(); refused.commandPlaced(refused.state.value.sessionId, Placement.NONE)
+        assertEquals("the command failed: the dictated words exist only on screen", TakeHold.UNSAVED_TEXT, refused.takeHeldFor(SURFACE_OVERLAY)); refused.close()
+        for (placement in listOf(Placement.CLIPBOARD, Placement.INSERTED)) {
+            val placed = finished(SURFACE_OVERLAY, private = true)
+            placed.consumeClipboardText(); placed.commandPlaced(placed.state.value.sessionId, placement)
+            assertEquals("$placement", TakeHold.NONE, placed.takeHeldFor(SURFACE_OVERLAY)); placed.close()
+        }
+        val late = finished(SURFACE_OVERLAY, private = true)
+        late.consumeClipboardText(); late.commandPlaced("an older take", Placement.INSERTED)
+        assertEquals("a late answer never marks a newer take", TakeHold.UNSAVED_TEXT, late.takeHeldFor(SURFACE_OVERLAY)); late.close()
+    }
+    @Test fun `only an insert or a copy counts as the words having reached somewhere`() {
+        assertFalse(Placement.NONE.reached); assertTrue(Placement.CLIPBOARD.reached); assertTrue(Placement.INSERTED.reached)
     }
 }

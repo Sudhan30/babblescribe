@@ -2027,6 +2027,7 @@
     <string name="l10n_st_close_unsaved_body">Las palabras en pantalla no están guardadas y se borrarán. Cópialas o expórtalas antes si quieres conservarlas.</string>
     <string name="studio_close_failed_title">¿Cerrar sin reintentar?</string>
     <string name="studio_close_failed_body">Esta grabación no está guardada. Si la cierras, su audio se pierde y no podrás reintentar.</string>
+    <string name="studio_close_failed_keep">Conservar para reintentar</string>
     <string name="l10n_st_choose_speech_connection">Elige una conexión de voz</string>
     <string name="l10n_st_choose_offline_model">Elige un modelo sin conexión</string>
     <string name="l10n_st_route_on_phone">En el teléfono</string>
