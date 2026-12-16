@@ -92,7 +92,7 @@ class OverlayUndoServiceTest {
     )
 
     /** What injectText leaves behind for a plain paste, then the collector's hand-off. */
-    private fun insertInto(f: Field, inserted: String = words, session: StudioState = ready(), doneLabel: String? = "Inserted"): Env {
+    private fun insertInto(f: Field, inserted: String = words, session: StudioState = ready(), done: PillDone? = PillDone.INSERTED): Env {
         val env = Env(f).also { setEnv(it) }
         val node = Node(f)
         val e = OverlayUndoRules.prepare(node.view(), inserted)!!
@@ -100,8 +100,8 @@ class OverlayUndoServiceTest {
         val cls = Class.forName("dev.sudharsana.babbleflow.DictationOverlayService\$PreparedInsertion")
         val ctor = cls.declaredConstructors.first().apply { isAccessible = true }
         field<Any>("lastInsertion").set(service, ctor.newInstance(e, Node(f), f.windowId, generation()))
-        service.updatePill(session, doneLabel)
-        DictationOverlayService::class.java.getDeclaredMethod("offerUndo", StudioState::class.java, String::class.java).apply { isAccessible = true }.invoke(service, session, doneLabel)
+        service.updatePill(session, done)
+        DictationOverlayService::class.java.getDeclaredMethod("offerUndo", StudioState::class.java, PillDone::class.java).apply { isAccessible = true }.invoke(service, session, done)
         idleFor(OverlayUndoRules.VERIFY_DELAYS_MS.last() + 50)
         return env
     }
@@ -162,8 +162,8 @@ class OverlayUndoServiceTest {
         f.text = "abc“reformatted”"; f.start = f.text.length; f.end = f.start
         val cls = Class.forName("dev.sudharsana.babbleflow.DictationOverlayService\$PreparedInsertion")
         field<Any>("lastInsertion").set(service, cls.declaredConstructors.first().apply { isAccessible = true }.newInstance(e, Node(f), 10, generation()))
-        service.updatePill(ready(), "Inserted")
-        DictationOverlayService::class.java.getDeclaredMethod("offerUndo", StudioState::class.java, String::class.java).apply { isAccessible = true }.invoke(service, ready(), "Inserted")
+        service.updatePill(ready(), PillDone.INSERTED)
+        DictationOverlayService::class.java.getDeclaredMethod("offerUndo", StudioState::class.java, PillDone::class.java).apply { isAccessible = true }.invoke(service, ready(), PillDone.INSERTED)
         idleFor(500)
         assertFalse(service.undoTokenLive()); assertEquals(app.getString(R.string.overlay_undo_unavailable), pillText())
     }
@@ -235,7 +235,7 @@ class OverlayUndoServiceTest {
         DictationOverlayService::class.java.getDeclaredMethod("injectText", String::class.java, String::class.java, Long::class.javaPrimitiveType, Boolean::class.javaPrimitiveType)
             .apply { isAccessible = true }.invoke(service, words, null, 2000L, arm) as Boolean
     private fun offer(session: StudioState = ready()) {
-        DictationOverlayService::class.java.getDeclaredMethod("offerUndo", StudioState::class.java, String::class.java).apply { isAccessible = true }.invoke(service, session, "Inserted")
+        DictationOverlayService::class.java.getDeclaredMethod("offerUndo", StudioState::class.java, PillDone::class.java).apply { isAccessible = true }.invoke(service, session, PillDone.INSERTED)
         idleFor(OverlayUndoRules.VERIFY_DELAYS_MS.last() + 50)
     }
     private fun prepared() = field<Any>("lastInsertion").get(service)
@@ -244,13 +244,13 @@ class OverlayUndoServiceTest {
         val info = realField("abc def", 3); aimAt(info)
         assertTrue(inject(arm = true))
         assertNotNull(prepared()); assertEquals("abc${words} def", info.text.toString())
-        service.updatePill(ready(), "Inserted"); offer()
+        service.updatePill(ready(), PillDone.INSERTED); offer()
         assertTrue(service.undoTokenLive()); assertTrue(service.pillSnapshot().undo)
     }
     @Test fun `a voice command through the real insert path never arms Undo`() {
         val info = realField("abc def", 3); aimAt(info)
         assertTrue(inject(arm = false))
-        assertNull(prepared()); service.updatePill(ready(), "Inserted"); offer()
+        assertNull(prepared()); service.updatePill(ready(), PillDone.INSERTED); offer()
         assertFalse(service.undoTokenLive()); assertFalse(service.pillSnapshot().undo)
     }
     @Test fun `with only version 1 agreed to there is no extra field read and no Undo`() {
@@ -262,7 +262,7 @@ class OverlayUndoServiceTest {
         assertTrue("the paste itself still works", inject(arm = true))
         assertEquals("abc${words} def", info.text.toString())
         assertNull("nothing was prepared, so the field was not read for Undo", prepared())
-        service.updatePill(ready(), "Inserted"); offer()
+        service.updatePill(ready(), PillDone.INSERTED); offer()
         assertFalse(service.undoTokenLive()); assertFalse(service.pillSnapshot().undo); assertEquals(0, reads[0]); assertNotNull(before)
     }
     @Test fun `a planted record is dropped when only version 1 was agreed to`() {

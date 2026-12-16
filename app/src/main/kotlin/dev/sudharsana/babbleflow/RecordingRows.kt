@@ -46,6 +46,8 @@ internal object RecordingMessages {
     const val TRANSCRIPTION_FAILED_KEPT = "Transcription failed; original audio is kept"
     const val TRANSCRIPTION_STOPPED_KEPT = "Transcription stopped; original audio kept"
 
+    internal val known: Set<String> = setOf(MEETING_STOPPED, TRANSCRIPTION_STOPPED, TRANSCRIPTION_FAILED_KEPT, TRANSCRIPTION_STOPPED_KEPT)
+
     fun show(c: android.content.Context, text: String): String = when (text) {
         MEETING_STOPPED -> c.getString(R.string.l10n_st_rec_meeting_stopped)
         TRANSCRIPTION_STOPPED -> c.getString(R.string.l10n_st_rec_transcription_stopped)

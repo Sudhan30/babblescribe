@@ -7,8 +7,6 @@ internal enum class PreviewRoute {
     PHONE, GPU_SERVER, OWN_NETWORK, CLOUD;
 
     companion object {
-        fun of(c: Context, step: FlowStep): PreviewRoute = of(step.isPhone, Connections.get(c, step.target))
-
         /** [connection] is null for a step whose connection is gone, which counts as cloud: nothing proves it stays private. */
         fun of(phone: Boolean, connection: Connection?): PreviewRoute = when {
             phone -> PHONE
@@ -21,8 +19,8 @@ internal enum class PreviewRoute {
 }
 
 /**
- * Where the next take would go, read from the speech flow without changing it: the language hint and whether the first step that
- * can run is on this phone. Shown by the keyboard chip and the recording badge. Holds no key, address or provider name.
+ * Where the next take would go, read from the speech flow without changing it: the language hint and whether the step the take starts on is
+ * on this phone. Shown by the keyboard chip and the recording badge. Holds no key, address or provider name.
  */
 internal data class SpeechPreview(val language: String, val onPhone: Boolean, val route: PreviewRoute = if (onPhone) PreviewRoute.PHONE else PreviewRoute.CLOUD) {
     /** Language code to show: "EN", or null for auto detect. */
@@ -30,17 +28,28 @@ internal data class SpeechPreview(val language: String, val onPhone: Boolean, va
 
     companion object {
         /** The read the Recorder badge runs off the main thread. A test swaps it to hold the read; production never does. */
-        internal var recorderRead: (Context, String?) -> SpeechPreview? = { c, language -> read(c, language) }
+        internal var recorderRead: (Context, String?, Boolean) -> SpeechPreview? = { c, language, privateSession -> read(c, language, privateSession) }
 
-        fun read(c: Context): SpeechPreview? =
-            runCatching { SpeechFlows.firstRunnable(c) }.getOrNull()?.let { SpeechPreview(it.language, it.isPhone, PreviewRoute.of(c, it)) }
+        /** The class of a step, as the badge names it. A step whose connection is gone never runs, so it never reaches the badge. */
+        private fun routeOf(cls: StepClass?) = when (cls) {
+            StepClass.PHONE -> PreviewRoute.PHONE
+            StepClass.PAIRED_SERVER -> PreviewRoute.GPU_SERVER
+            StepClass.OWN_NETWORK -> PreviewRoute.OWN_NETWORK
+            else -> PreviewRoute.CLOUD
+        }
+
+        fun read(c: Context): SpeechPreview? = read(c, null)
 
         /**
-         * Where a take in [language] would go: the step language filters and the model language rule apply ([SpeechFlows.firstRunnable] with a language).
-         * A null [language] is [read] as before. Used while the language toggle is on, so the badge follows the shown language.
+         * Where a take in [language] would go: the step the function says the take starts on ([SpeechFlows.choice]), with the step language filters and
+         * the model language rule applied for a captured language. A null [language] reads an ordinary take. Used while the language toggle is on, so the
+         * badge follows the shown language; [privateSession] passes over a step that sits out private sessions.
          */
-        fun read(c: Context, language: String?): SpeechPreview? =
-            if (language == null) read(c)
-            else runCatching { SpeechFlows.firstRunnable(c, language) }.getOrNull()?.let { SpeechPreview(it.language.takeUnless { l -> l.equals("auto", true) } ?: language, it.isPhone, PreviewRoute.of(c, it)) }
+        fun read(c: Context, language: String?, privateSession: Boolean = false): SpeechPreview? {
+            val step = runCatching { SpeechFlows.choice(c, language, privateSession) }.getOrNull() ?: return null
+            val runs = step.runs ?: return null
+            val tag = if (language == null) runs.language else runs.language.takeUnless { it.equals("auto", true) } ?: language
+            return SpeechPreview(tag, step.runsClass == StepClass.PHONE, routeOf(step.runsClass))
+        }
     }
 }

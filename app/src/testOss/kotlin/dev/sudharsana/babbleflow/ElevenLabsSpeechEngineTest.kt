@@ -112,6 +112,13 @@ class ElevenLabsSpeechEngineTest {
         assertEquals("Check the selected model and language",ElevenLabsSpeechEngine.classify(422,Headers.headersOf(),"not json").note)
     }
 
+    @Test fun `a 404 that names the step's own model is a refused model, and one that names another model is not`() {
+        val named = """{"detail":{"message":"Model scribe_v1 was not found"}}"""
+        assertTrue(ElevenLabsSpeechEngine.classify(404, Headers.headersOf(), named, model = "scribe_v1").modelHint)
+        assertFalse("no model id given: nothing is named", ElevenLabsSpeechEngine.classify(404, Headers.headersOf(), named).modelHint)
+        assertFalse(ElevenLabsSpeechEngine.classify(404, Headers.headersOf(), named, model = "scribe_v2").modelHint)
+    }
+
     @Test fun `500 is SERVER_ERROR and maybe processed`() {
         val outcome=failed(MockResponse().setResponseCode(500))
         assertEquals(FailureKind.SERVER_ERROR,outcome.kind);assertEquals(Delivery.MAYBE_PROCESSED,outcome.delivery)

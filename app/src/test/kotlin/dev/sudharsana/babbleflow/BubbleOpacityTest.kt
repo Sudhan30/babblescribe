@@ -5,11 +5,18 @@ import org.junit.Test
 
 class BubbleOpacityTest {
     @Test
-    fun `idle opacity defaults to 40 percent which is 60 percent see-through`() {
-        assertEquals(40, BubbleOpacity.DEFAULT_PERCENT)
-        assertEquals(40, BubbleOpacity.preferencePercent(null))
-        assertEquals(60, BubbleOpacity.seeThroughPercent(BubbleOpacity.DEFAULT_PERCENT))
-        assertEquals(0.4f, BubbleOpacity.idleAlpha(BubbleOpacity.DEFAULT_PERCENT), 0.0001f)
+    fun `idle opacity defaults to 60 percent which is 40 percent see-through`() {
+        assertEquals(60, BubbleOpacity.DEFAULT_PERCENT)
+        assertEquals(60, BubbleOpacity.preferencePercent(null))
+        assertEquals(40, BubbleOpacity.seeThroughPercent(BubbleOpacity.DEFAULT_PERCENT))
+        assertEquals(0.6f, BubbleOpacity.idleAlpha(BubbleOpacity.DEFAULT_PERCENT), 0.0001f)
+    }
+
+    @Test
+    fun `a saved 40 stays 40, the old default is still a choice`() {
+        assertEquals(40, BubbleOpacity.preferencePercent(40))
+        assertEquals(0.4f, BubbleOpacity.idleAlpha(40), 0.0001f)
+        assertEquals(60, BubbleOpacity.seeThroughPercent(40))
     }
 
     @Test

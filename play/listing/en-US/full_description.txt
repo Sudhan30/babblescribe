@@ -17,7 +17,7 @@ Where your speech is recognised
 Polishing
 • Polishing tidies punctuation, filler words and light grammar. It is off by default.
 • Polish on your phone: download a polishing model and nothing is sent anywhere. The faster model polishes as Light and the larger one handles the Polished style, including spoken corrections such as "Thursday, no, Friday".
-• A polished result that drops or adds a negation, or writes in a script you did not use, is refused, and a failure always keeps your raw transcript.
+• A polished result that writes in a script you did not use is refused, and a failure always keeps your raw transcript.
 
 Meetings
 • Record a meeting, then choose to find who spoke. The phone can work out the speakers, or ElevenLabs speech to text can do it if you add it with your own key.

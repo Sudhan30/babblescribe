@@ -50,9 +50,7 @@ internal object Routes {
     const val INSIGHTS = "insights"
     const val LICENCES = "licences"
     const val MODEL_LICENCES = "model-licences"
-    const val WELCOME = "welcome"
     const val USAGE = "usage"
-    const val POLISH_STYLE = "polish-style"
     const val SNIPPETS = "snippets"
     /** The Settings status board steps, in the order a recording travels, then More. */
     const val SPEECH = "speech"
@@ -60,9 +58,12 @@ internal object Routes {
     const val WRITING = "writing"
     const val TYPING = "typing"
     const val MORE = "more"
+    const val ADVANCED = "advanced"
     /** One note's detail over History. The id travels as a back stack argument, so it survives process recreation. */
     const val NOTE_ARG = "noteId"
     const val NOTE = "history/{$NOTE_ARG}"
+    const val STEP_ARG = "stepId"
+    const val STUDIO_STEP = "studio/{$STEP_ARG}"
 
     fun note(id: String): String = "history/${android.net.Uri.encode(id)}"
 
@@ -89,7 +90,7 @@ internal object Routes {
      * These are never names an outside caller may send (see [isKnown]), so [resolve] cannot map them; the app opens them as they are.
      */
     fun isIdTarget(target: String): Boolean = idPrefixes.any { target.startsWith(it) }
-    private val idPrefixes = listOf(NOTE, MEETING_VIEW, MEETING_NOTE).map { it.substringBefore('{') }
+    private val idPrefixes = listOf(NOTE, MEETING_VIEW, MEETING_NOTE, STUDIO_STEP).map { it.substringBefore('{') }
 
     private val underSettings = listOf(SETTINGS)
 
@@ -110,34 +111,34 @@ internal object Routes {
         Destination(BACKUP, R.string.routes_title_backup, R.string.routes_back_backup, underSettings, null, false),
         Destination(SETUP, R.string.routes_title_setup, R.string.routes_back_setup, underSettings, null, false),
         Destination(STUDIO, R.string.routes_title_studio, R.string.routes_back_studio, emptyList(), null, true, listOf("playground")),
+        Destination(STUDIO_STEP, R.string.routes_title_studio, R.string.routes_back_studio, emptyList(), null, false),
         Destination(MEETING, R.string.routes_title_meeting, R.string.routes_back_meeting, emptyList(), null, true),
         Destination(MEETING_VIEW, R.string.routes_title_meeting, R.string.routes_back_meeting, emptyList(), null, false),
         Destination(MEETING_NOTE, R.string.routes_title_history, R.string.routes_back_history, listOf(HISTORY), BarItem.NOTES, false),
         Destination(INSIGHTS, R.string.routes_title_insights, R.string.routes_back_insights, emptyList(), BarItem.NOTES, true),
         Destination(LICENCES, R.string.routes_title_licences, R.string.routes_back_licences, underSettings, null, false),
         Destination(MODEL_LICENCES, R.string.routes_title_model_licences, R.string.routes_back_model_licences, underSettings, null, false),
-        Destination(WELCOME, R.string.routes_title_welcome, R.string.routes_back_welcome, underSettings, null, false),
         Destination(USAGE, R.string.routes_title_usage, R.string.routes_back_usage, underSettings, null, false),
-        Destination(POLISH_STYLE, R.string.routes_title_polish_style, R.string.routes_back_polish_style, underSettings, null, false),
         Destination(SNIPPETS, R.string.routes_title_snippets, R.string.routes_back_snippets, underSettings, null, false),
         // The step screens. Their aliases are the old names of the screens now reached from inside each step: an outside link
         // with an old name lands on the step. Inside the app those screens are still real routes (see [resolveInternal]).
-        Destination(SPEECH, R.string.routes_title_speech, R.string.routes_back_speech, underSettings, BarItem.SETTINGS, true, listOf(WELCOME, FLOW, SPEAKER_FLOW)),
-        Destination(POLISHING, R.string.routes_title_polishing, R.string.routes_back_polishing, underSettings, BarItem.SETTINGS, true, listOf(POLISH_STYLE, POLISH_FLOW)),
+        Destination(SPEECH, R.string.routes_title_speech, R.string.routes_back_speech, underSettings, BarItem.SETTINGS, true, listOf("welcome", FLOW, SPEAKER_FLOW)),
+        Destination(POLISHING, R.string.routes_title_polishing, R.string.routes_back_polishing, underSettings, BarItem.SETTINGS, true, listOf("polish-style", POLISH_FLOW)),
         Destination(WRITING, R.string.routes_title_writing, R.string.routes_back_writing, underSettings, BarItem.SETTINGS, true),
         Destination(TYPING, R.string.routes_title_typing, R.string.routes_back_typing, underSettings, BarItem.SETTINGS, true, listOf(SNIPPETS)),
         Destination(MORE, R.string.routes_title_more, R.string.routes_back_more, underSettings, BarItem.SETTINGS, true),
+        Destination(ADVANCED, R.string.settings_more_advanced_title, R.string.routes_back_advanced, underSettings, BarItem.SETTINGS, true),
     )
 
     private val byRoute: Map<String, Destination> = destinations.associateBy { it.route }
-    /** Names an outside caller may send: every route except a note or a meeting view (they need an id) plus every alias. */
+    /** Names an outside caller may send: every route except a note, a meeting view or Advanced (which holds a privacy switch) plus every alias. */
     private val byExternalName: Map<String, String> = run {
-        val outside = destinations.filter { it.route != NOTE && it.route != MEETING_VIEW && it.route != MEETING_NOTE }
+        val outside = destinations.filter { it.route != NOTE && it.route != MEETING_VIEW && it.route != MEETING_NOTE && it.route != ADVANCED && it.route != STUDIO_STEP }
         // Aliases go last so an alias wins over a route of the same name: the old "flow" lands on the Speech step. "models" is not an alias: it opens Models.
         outside.associate { it.route to it.route } + outside.flatMap { d -> d.aliases.map { it to d.route } }
     }
     /** Route names the app itself navigates to; an old name that now has a step screen is still a real screen inside the app. */
-    private val internalNames: Set<String> = byRoute.keys - NOTE - MEETING_VIEW - MEETING_NOTE
+    private val internalNames: Set<String> = byRoute.keys - NOTE - MEETING_VIEW - MEETING_NOTE - STUDIO_STEP
 
     /** The table row for [route] (a `models?language=xx` target counts as Models); Home for anything else. */
     fun destination(route: String?): Destination = byRoute[base(route)] ?: byRoute.getValue(HOME)

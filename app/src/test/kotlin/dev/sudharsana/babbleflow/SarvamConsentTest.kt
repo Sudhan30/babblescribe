@@ -24,8 +24,8 @@ class SarvamConsentTest {
     @Test fun `the consent sheet names Sarvam, its address and its retention terms before the first use`() {
         c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
         compose.setContent { AddToFlowDialog(c, sarvam, "saaras:v4") {} }
-        compose.onNodeWithText("Sarvam joins your flow as step", substring = true).assertExists()
-        compose.onNodeWithText("When the steps above can't take a dictation, your audio goes to Sarvam (api.sarvam.ai). Their terms apply.").assertExists()
+        compose.onNodeWithText("Sarvam joins your flow as step 1").assertExists()
+        compose.onNodeWithText("When you dictate, your audio goes to Sarvam (api.sarvam.ai). Their terms apply.").assertExists()
         compose.onNodeWithText("May use your audio to improve its models unless you opt out in your Sarvam account").assertExists()
         compose.onNodeWithText("Add to flow").assertExists()
     }

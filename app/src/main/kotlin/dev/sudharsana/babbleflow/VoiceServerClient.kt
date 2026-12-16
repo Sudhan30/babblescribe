@@ -73,7 +73,7 @@ class VoiceServerClient(private val context:Context,
             401->context.getString(R.string.l10n_srv_vs_repair)
             404,503->context.getString(R.string.l10n_srv_vs_needs_update)
             410->context.getString(R.string.l10n_srv_vs_deleted)
-            else->context.getString(R.string.l10n_srv_vs_http,status)
+            else->context.getString(R.string.l10n_srv_vs_http)
         })
     }
     private suspend fun json(path:String,method:String="GET",data:JSONObject?=null):JSONObject {

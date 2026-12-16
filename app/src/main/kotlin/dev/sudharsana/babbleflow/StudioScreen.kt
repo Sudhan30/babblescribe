@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -59,8 +60,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -71,7 +70,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -83,6 +81,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.sudharsana.babbleflow.ui.MicOrb
 import dev.sudharsana.babbleflow.ui.MicOrbState
+import dev.sudharsana.babbleflow.ui.components.DialogText
+import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.GroupStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -104,6 +104,8 @@ import dev.sudharsana.babbleflow.ui.components.PrimaryButton
 import dev.sudharsana.babbleflow.ui.components.SecondaryButton
 import dev.sudharsana.babbleflow.ui.components.Section
 import dev.sudharsana.babbleflow.ui.components.SectionTone
+import dev.sudharsana.babbleflow.ui.components.BadgeTone
+import dev.sudharsana.babbleflow.ui.components.StatusBadge
 import dev.sudharsana.babbleflow.ui.components.TextAction
 import dev.sudharsana.babbleflow.ui.components.StatusLine
 import dev.sudharsana.babbleflow.ui.components.StatusSegment
@@ -118,6 +120,21 @@ import kotlin.math.sin
 internal fun recordingTime(ms: Long): String =
     if (ms >= 3_600_000) "%d:%02d:%02d".format(ms / 3_600_000, (ms / 60_000) % 60, (ms / 1000) % 60)
     else "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
+
+/**
+ * The Recorder's status line: the name of the step the next take starts on and whether it is this phone, or null when nothing can be read. It reads
+ * [SpeechFlows.choice] with [language] (the one the toggle shows) and [privateSession], the two inputs the route badge reads with, so the two agree
+ * while the Private session switch is on (a step that sits out private sessions is passed over). When no step can run it names the first step of
+ * the flow, as it always has, except for a private session: that reading names no service, because the first step may be one that sits out
+ * private sessions. The Recorder then shows the words it has for nothing being ready: null gives "Choose a speech connection", and a first
+ * step that is the phone (which never sits out a private session) gives a blank name with the phone route, "Choose an offline model".
+ */
+internal fun recorderStatusRoute(c: Context, language: String?, privateSession: Boolean): Pair<String, Boolean>? =
+    runCatching { SpeechFlows.choice(c, language, privateSession) }.getOrNull()?.let { choice ->
+        if (privateSession && choice.runs == null) return@let if (choice.first?.isPhone == true) "" to true else null
+        val named = choice.runs ?: choice.first
+        (choice.runsName.ifBlank { choice.firstName }) to (named?.isPhone == true)
+    }
 
 /** The one line that says what the recorder is doing. */
 internal fun studioHeadline(c: Context, state: StudioState, microphone: Boolean): String = c.getString(when (state.phase) {
@@ -198,19 +215,14 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
         }
     }
 
-    // The header names the route the badge below reads: the flow's first runnable step. The old use_local mirror only answers when none can run.
-    val route = remember(state.phase, state.sessionId) {
-        val pair = LanguagePair.current(c)
-        runCatching { if (pair != null) SpeechFlows.firstRunnable(c, pair.last) else SpeechFlows.firstRunnable(c) }.getOrNull()?.let { step ->
-            speechStepName(c, step, pair)?.let { it to step.isPhone }
-        }
-    }
-    val local = route?.second ?: prefs.getBoolean("use_local", true)
-    val model = route?.first ?: if (local) {
-        MODEL_CATALOG.firstOrNull { it.archive == prefs.getString("model_name", "") }?.name ?: stringResource(R.string.l10n_st_choose_offline_model)
-    } else {
-        SpeechFlows.primaryProfile(c)?.name ?: stringResource(R.string.l10n_st_choose_speech_connection)
-    }
+    // The status line and the route badge below read the choice with the same two inputs, taken here once: the language the toggle shows and the
+    // Private session switch. A flip of the toggle or of the switch reads again, so the name and the badge agree; every other screen describes an
+    // ordinary dictation in the language used last.
+    val shown = LanguageToggleRules.shown(state)
+    // The header names the step the next take starts on: one function says it, the same name as the Home chip.
+    val route = remember(state.phase, state.sessionId, state.privateSession, shown) { recorderStatusRoute(c, shown, state.privateSession) }
+    val local = route?.second == true
+    val model = route?.first?.ifBlank { null } ?: if (local) stringResource(R.string.l10n_st_choose_offline_model) else stringResource(R.string.l10n_st_choose_speech_connection)
 
     val landscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
     NotesPage(lifts = true) {
@@ -220,7 +232,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 studioHeadline(localizedContext(), state, microphone), style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            StatusLine(listOf(StatusSegment(model.substringBefore(" ("), { navigate(if (local) "models" else "providers") })))
+            StatusLine(listOf(StatusSegment(model.substringBefore(" ("), { navigate(if (local) Routes.MODELS else Routes.SPEECH) })))
         }
 
         if (!microphone) {
@@ -231,10 +243,9 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
         }
       }, right = {
         if (state.phase != StudioPhase.READY) {
-            // With the pair on, the badge follows the language the toggle shows, so it is read again on a flip.
-            val shown = LanguageToggleRules.shown(state)
+            // With the pair on, the badge follows the language the toggle shows (`shown`, above), so it is read again on a flip.
             // Null until the first read lands, so the badge row can hold its place from the first frame; the read itself stays off the main thread.
-            val read by produceState<PreviewRead?>(null, state.sessionId, shown) { value = PreviewRead(withContext(Dispatchers.IO) { SpeechPreview.recorderRead(c, shown) }) }
+            val read by produceState<PreviewRead?>(null, state.sessionId, shown, state.privateSession) { value = PreviewRead(withContext(Dispatchers.IO) { SpeechPreview.recorderRead(c, shown, state.privateSession) }) }
             val toggle = LanguageToggleRules.toggle(state, keyguardLocked = false)
             val missing by produceState(emptySet<String>(), state.pair, state.sessionId, state.phase) {
                 value = state.pair?.let { withContext(Dispatchers.IO) { LanguageToggleRules.missing(c, it) } } ?: emptySet()
@@ -335,6 +346,21 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
 }
 
 /**
+ * The visible name of the Stop action under the orb while a take records. The orb already names itself to a screen reader ("Stop and transcribe"), so the label
+ * is cleared of semantics and Stop is never read twice. When it is not shown the label keeps its room, drawn invisible and carrying only the tag
+ * "stop-label-room" (a test finds the room by it and checks that it draws nothing), so the orb and the controls under it sit where they do while recording
+ * and nothing jumps when the phase changes.
+ */
+@Composable private fun StopLabel(shown: Boolean) {
+    Box(if (shown) Modifier.clearAndSetSemantics {} else Modifier.testTag("stop-label-room").alpha(0f).clearAndSetSemantics {}) {
+        Text(
+            stringResource(R.string.bar_mic_action_stop), if (shown) Modifier.testTag("stop-label") else Modifier,
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/**
  * One column in portrait. In landscape the title, status and messages sit on the left and the recorder control on the right, so the timer and the orb
  * stay in view above the bottom bar without scrolling. Only the containers differ: both sides draw the same content.
  */
@@ -382,6 +408,8 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     /** Landscape: tighter gaps and a shorter waveform, so the timer and the orb fit above the bottom bar. */
     compact: Boolean = false,
 ) {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var stepRevision by remember { mutableIntStateOf(0) }
     val level = remember { mutableFloatStateOf(0f) }
     SideEffect { level.floatValue = waveformLevel(state.phase, state.paused, state.level) }
     val readLevel = remember { { level.floatValue } }
@@ -406,19 +434,25 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             StudioPhase.IDLE -> {
                 // Without the microphone, "Allow microphone" above is the one primary action: the orb is dimmed, cannot be tapped and says why,
                 // and the line below points at the button instead of promising a start.
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
                 MicOrb(
                     if (microphone) MicOrbState.READY else MicOrbState.BLOCKED, stringResource(R.string.l10n_st_orb_start),
                     stringResource(if (microphone) R.string.l10n_st_orb_ready else R.string.studio_orb_needs_mic), Modifier.testTag("record-button"), size = 96.dp,
                     onClick = if (microphone) onStart else null, enabled = microphone,
                 )
+                StopLabel(shown = false)
+                }
                 Text(stringResource(if (microphone) R.string.l10n_st_tap_to_start else R.string.studio_mic_blocked_line), Modifier.testTag("record-hint"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextAction(onMeeting, Modifier.testTag("studio-meeting")) { Text(stringResource(R.string.bar_mic_action_meeting)) }
             }
             StudioPhase.RECORDING -> {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
                 MicOrb(
                     MicOrbState.LISTENING, stringResource(R.string.l10n_st_orb_stop), if (state.paused) stringResource(R.string.l10n_st_orb_paused) else stringResource(R.string.l10n_st_orb_recording), Modifier.testTag("stop-button"), size = 96.dp,
                     level = readLevel, onClick = onStop,
                 )
+                StopLabel(shown = true)
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s24), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                     TextAction(onPauseResume) { Text(if (state.paused) stringResource(R.string.l10n_st_resume_recording) else stringResource(R.string.l10n_st_pause_recording)) }
                     TextAction(onDiscard) { Text(stringResource(R.string.l10n_st_discard_recording)) }
@@ -430,10 +464,13 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                     state.chunks > 0 -> state.chunk.toFloat() / state.chunks
                     else -> 0f
                 }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
                 MicOrb(
                     MicOrbState.PROCESSING, stringResource(R.string.lo_rec_transcribing), stringResource(R.string.bar_mic_state_working), Modifier.testTag("working-orb"), size = 96.dp,
                     progress = if (fraction > 0f) { { fraction.coerceIn(0f, 1f) } } else null, enabled = false,
                 )
+                StopLabel(shown = false)
+                }
                 state.loadingLanguage?.let { language ->
                     Text(
                         stringResource(R.string.speech_loading_language_model, TranscriptionLanguages.displayName(language)),
@@ -443,9 +480,47 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 TextAction(onCancel) { Text(stringResource(R.string.l10n_st_stop_transcription)) }
             }
             StudioPhase.ERROR -> {
-                if (state.message.isNotBlank()) Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val speechRefused = remember(state.failure?.stepId, state.failure?.modelHint, stepRevision) {
+                    if (state.failure?.modelHint == true) refusedModelAction(c, state.failure.stepId, Task.SPEECH) else null
+                }
+                var speechFixed by remember(state.phase, state.failure?.stepId, state.message) { mutableStateOf(false) }
+                var pickingFor by remember { mutableStateOf<RefusedModelAction?>(null) }
+                if (speechRefused != null) {
+                    Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.model_refused_notice, speechRefused.connection.name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    }
+                } else if (state.message.isNotBlank()) Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                     Text(userText(androidx.compose.ui.platform.LocalContext.current, state.message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                }
+                if (speechRefused != null && !speechFixed) {
+                    val actionLabel = if (speechRefused.nextModel != null) stringResource(R.string.model_refused_use, friendlyModelName(speechRefused.nextModel))
+                        else stringResource(R.string.rerun_choose_model)
+                    SecondaryButton(
+                        actionLabel,
+                        {
+                            if (speechRefused.nextModel != null) {
+                                speechRefused.applyNext(c)
+                                speechFixed = true
+                                stepRevision++
+                            } else {
+                                pickingFor = speechRefused
+                            }
+                        },
+                        Modifier.fillMaxWidth().testTag("refused-model-action"),
+                    )
+                }
+                pickingFor?.let { action ->
+                    ModelStepDialog(
+                        c, action.connection, action.task, action.connection.name, action.step.model, action.step.language,
+                        stringResource(R.string.l10n_set_save), browseOnOpen = true, onDismiss = { pickingFor = null },
+                    ) { model, lang ->
+                        SpeechFlows.updateStep(c, action.step.id, model, lang)
+                        pickingFor = null
+                        speechFixed = true
+                        stepRevision++
+                    }
                 }
                 PrimaryButton(
                     stringResource(if (state.retry) R.string.l10n_dr_st_retry_transcription else R.string.l10n_dr_st_record_again), onRetry,
@@ -476,9 +551,13 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
 /** Retrying a failed take reuses its saved audio, so it needs no microphone; only recording again does. */
 internal fun retryEnabled(state: StudioState, microphone: Boolean): Boolean = microphone || state.retry
 
+internal fun isModelRefusedWarning(warning: String?): Boolean =
+    warning == PolishNotices.MODEL_REFUSED || warning?.endsWith(": ${PolishNotices.MODEL_REFUSED}") == true
+
 /** The plain message line under the controls. Not while processing or in error (they show their own), and not a finished meeting's notice. */
 internal fun showsGenericMessage(state: StudioState): Boolean =
-    state.message.isNotBlank() && state.phase != StudioPhase.PROCESSING && state.phase != StudioPhase.ERROR && state.meeting == null
+    state.message.isNotBlank() && state.phase != StudioPhase.PROCESSING && state.phase != StudioPhase.ERROR && state.meeting == null &&
+        !(state.phase == StudioPhase.READY && isModelRefusedWarning(state.text?.warning) && !state.text?.polishRefusedStepId.isNullOrBlank())
 
 /** Read only mark that this take is private: not saved to history or stats. Icon and words, never colour alone. */
 @Composable internal fun PrivateSessionChip() {
@@ -513,17 +592,11 @@ internal data class PreviewRead(val preview: SpeechPreview?)
     val goesTo = stringResource(R.string.l10n_st_route_goes_to, text)
     val identity = if (preview != null) Modifier.testTag("route-badge") else Modifier.alpha(0f)
     val semantics = if (preview != null) Modifier.semantics(mergeDescendants = true) { contentDescription = goesTo } else Modifier.clearAndSetSemantics {}
-    Row(
-        identity.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primaryContainer)
-            .padding(horizontal = 12.dp, vertical = 6.dp).then(semantics),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(
-            when (preview?.route) { PreviewRoute.PHONE, null -> Icons.Rounded.PhoneAndroid; PreviewRoute.CLOUD -> Icons.Rounded.Cloud; else -> Icons.Rounded.Dns }, null, Modifier.size(16.dp),
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
-        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-    }
+    StatusBadge(
+        text, identity.then(semantics),
+        when (preview?.route) { PreviewRoute.PHONE, null -> Icons.Rounded.PhoneAndroid; PreviewRoute.CLOUD -> Icons.Rounded.Cloud; else -> Icons.Rounded.Dns },
+        BadgeTone.ACCENT,
+    )
 }
 
 /** The level the waveform is fed: the live microphone level only while recording and not paused, else 0 so the bars settle to dots. */
@@ -614,13 +687,16 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
         },
     ) {
         CardBody(spacing = Spacing.s16) {
+            val polishRefusedTop = remember(output.warning, output.polishRefusedStepId) {
+                if (isModelRefusedWarning(output.warning)) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
+            }
             if (ready && state.message == StudioController.RERUN_SAVED_MESSAGE && state.entryId != null) {
                 // The whole line opens the note, where Versions lists the new text beside the old.
                 Text(
                     userText(androidx.compose.ui.platform.LocalContext.current, state.message), Modifier.clickable(onClickLabel = androidx.compose.ui.res.stringResource(R.string.studio_see_versions)) { navigate(Routes.note(state.entryId)) }.testTag("rerun-saved"),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else if (ready && state.message.isNotBlank()) {
+            } else if (ready && state.message.isNotBlank() && polishRefusedTop == null) {
                 Text(userText(androidx.compose.ui.platform.LocalContext.current, state.message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             state.flowNotice?.let { dev.sudharsana.babbleflow.ui.components.InlineStatus(it.text()) }
@@ -691,10 +767,16 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
                     Modifier.fillMaxWidth(), enabled = !state.saving,
                 )
             }
-            if (!output.warning.isNullOrBlank()) {
+            var polishRevision by remember { mutableIntStateOf(0) }
+            val polishRefused = remember(output.warning, output.polishRefusedStepId, polishRevision) {
+                if (isModelRefusedWarning(output.warning)) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
+            }
+            if (polishRefused != null) {
+                Text(stringResource(R.string.model_refused_notice, polishRefused.connection.name), Modifier.testTag("refused-polish-notice"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (!output.warning.isNullOrBlank()) {
                 Text(userText(androidx.compose.ui.platform.LocalContext.current, output.warning), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (resultMessage.isNotBlank()) {
+            if (resultMessage.isNotBlank() && polishRefused == null) {
                 Text(resultMessage, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (offers.isNotEmpty()) CorrectionCard(offers, prefs, onOffersDone)
@@ -705,17 +787,50 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
         TextTools(c, draft, onDraft, state.privateResult, output.original, source = state.source)
     }
 
+    var polishStepRevision by remember { mutableIntStateOf(0) }
+    var polishFixed by remember(output.original, output.warning, output.polishRefusedStepId) { mutableStateOf(false) }
+    var pickingPolish by remember { mutableStateOf<RefusedModelAction?>(null) }
+    val polishAction = remember(output.warning, output.polishRefusedStepId, polishStepRevision) {
+        if (isModelRefusedWarning(output.warning)) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
+    }
+    pickingPolish?.let { action ->
+        ModelStepDialog(
+            c, action.connection, Task.POLISH, action.connection.name, action.step.model, null,
+            stringResource(R.string.l10n_set_save), browseOnOpen = true, onDismiss = { pickingPolish = null },
+        ) { model, _ ->
+            PolishFlows.updateStep(c, action.step.id, model)
+            pickingPolish = null
+            polishFixed = true
+            polishStepRevision++
+        }
+    }
     Section(stringResource(R.string.l10n_st_more), style = GroupStyle.Primary) {
         ListRow(
             stringResource(R.string.l10n_st_export_full_text), leadingIcon = Icons.Rounded.Download, onClick = onExport.takeIf { ready },
             divider = true,
         )
+        if (polishAction != null && !polishFixed && ready) {
+            val actionLabel = if (polishAction.nextModel != null) stringResource(R.string.model_refused_use, friendlyModelName(polishAction.nextModel))
+                else stringResource(R.string.rerun_choose_model)
+            ListRow(
+                actionLabel, Modifier.testTag("refused-polish-action"), leadingIcon = Icons.Rounded.Refresh,
+                onClick = {
+                    if (polishAction.nextModel != null) {
+                        polishAction.applyNext(c)
+                        polishFixed = true
+                        polishStepRevision++
+                    } else {
+                        pickingPolish = polishAction
+                    }
+                },
+            )
+        }
         if (state.cleanupRetry && ready) {
             ListRow(stringResource(R.string.l10n_st_retry_polishing), leadingIcon = Icons.Rounded.Refresh, onClick = controller::retryCleanup)
         }
         // The notice above points at "Settings › Polishing style"; this row is that place.
         if (state.text?.editStyleHint == true && ready) {
-            ListRow(stringResource(R.string.l10n_st_edit_polish_style), Modifier.testTag("edit-style"), onClick = { navigate(Routes.POLISH_STYLE) }, trailing = { RowArrow() })
+            ListRow(stringResource(R.string.l10n_st_edit_polish_style), Modifier.testTag("edit-style"), onClick = { navigate(Routes.POLISHING) }, trailing = { RowArrow() })
         }
         if (ready) {
             ListRow(
@@ -723,11 +838,52 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
                 onClick = onNewRecording.takeIf { microphone }, divider = state.entryId != null,
             )
         }
-        if (state.entryId != null) {
-            ListRow(
-                stringResource(R.string.l10n_st_open_saved_notes), onClick = { navigate("history") }, divider = false,
-                trailing = { RowArrow() },
-            )
+            if (state.entryId != null) {
+                ListRow(
+                    stringResource(R.string.l10n_st_open_saved_notes), onClick = { navigate("history") }, divider = false,
+                    trailing = { RowArrow() },
+                )
+            }
         }
+    }
+
+/** Dialog shown when the floating mic or voice keyboard opens the app for a refused-model step (ADR-0017 section 5). */
+@Composable internal fun RefusedModelDialog(
+    c: Context,
+    action: RefusedModelAction,
+    onDismiss: () -> Unit,
+    onUpdated: () -> Unit,
+) {
+    var picking by remember { mutableStateOf(false) }
+    if (picking) {
+        ModelStepDialog(
+            c, action.connection, action.task, action.connection.name, action.step.model,
+            if (action.task == Task.SPEECH) action.step.language else null,
+            stringResource(R.string.l10n_set_save), browseOnOpen = true, onDismiss = onDismiss,
+        ) { model, lang ->
+            if (action.task == Task.SPEECH) SpeechFlows.updateStep(c, action.step.id, model, lang)
+            else PolishFlows.updateStep(c, action.step.id, model)
+            onUpdated()
+        }
+        return
+    }
+    val actionLabel = if (action.nextModel != null) stringResource(R.string.model_refused_use, friendlyModelName(action.nextModel))
+        else stringResource(R.string.rerun_choose_model)
+    EditorialDialog(
+        action.connection.name,
+        onDismiss = onDismiss,
+        confirmText = actionLabel,
+        dismissText = stringResource(R.string.cancel),
+        onConfirm = {
+            if (action.nextModel != null) {
+                action.applyNext(c)
+                onUpdated()
+            } else {
+                picking = true
+            }
+        },
+        modifier = Modifier.testTag("refused-model-dialog"),
+    ) {
+        DialogText(stringResource(R.string.model_refused_notice, action.connection.name))
     }
 }

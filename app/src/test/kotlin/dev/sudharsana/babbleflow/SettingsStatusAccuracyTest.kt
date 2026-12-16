@@ -21,6 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SettingsStatusAccuracyTest {
+    @get:org.junit.Rule val arm = ArmDeviceRule()
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val app get() = compose.activity
 
@@ -46,7 +47,17 @@ class SettingsStatusAccuracyTest {
         app.appPrefs().edit().putBoolean("use_local", true).commit()
         cloudSpeechFirst()
         val s = settingsSummary(app, app.appPrefs())
-        assertTrue(s.speech, s.speech.startsWith("Cloudy · speech connection"))
+        // A server on the user's own network first is the mixed state (table row 18): no card is marked and the line is the server's name.
+        assertEquals("Cloudy · Detect automatically", s.speech)
+        assertTrue(s.providers, s.providers.startsWith("Cloudy · "))
+    }
+
+    @Test fun `a service on a public address is My cloud key, whatever the old use_local mirror says`() {
+        app.appPrefs().edit().putBoolean("use_local", true).commit()
+        app.saveConnection(ProviderProfile("pub", "Cloudy", "speech", "transcription", "https://api.example.com/v1", "w", allowNoKey = true), "")
+        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep("pub", addedAt = 1, model = "w")), cloudAllowed = true))
+        val s = settingsSummary(app, app.appPrefs())
+        assertEquals("My cloud key · Cloudy · Detect automatically", s.speech)
         assertTrue(s.providers, s.providers.startsWith("Cloudy · "))
     }
 

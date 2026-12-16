@@ -273,11 +273,11 @@ class SpeechFlowTest {
         }
         assertEquals(listOf(SpeechStepRow.SKIPPED,SpeechStepRow.OK),run.trace().map {it.outcome})
     }
-    @Test fun `first run phone choice collapses a stored multi step flow`() {
+    @Test fun `first run phone choice leaves a stored multi step flow alone`() {
         c.saveConnection(speech("a"),"")
         saveFlow(FlowStep(PHONE_TARGET,addedAt=0),step("a"))
         FirstRun.choose(p,FirstRunChoice.PHONE)
-        assertEquals(listOf(PHONE_TARGET),targets(SpeechFlows.load(c)))
+        assertEquals(listOf(PHONE_TARGET,"a"),targets(SpeechFlows.load(c)))
     }
     @Test fun `route toString never prints a key`() {
         val route=StudioRoute(false,"m","p",ServerConfig("https://x.example"),key="sk-FIXTURE-KEY",

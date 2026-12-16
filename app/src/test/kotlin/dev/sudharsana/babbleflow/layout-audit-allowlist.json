@@ -43,36 +43,6 @@
    "reason": "A line limit cuts this text at the owner font scale 1.15. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
   },
   {
-   "route": "licences",
-   "kind": "cutoff",
-   "text": "Apache License #, speaker labels",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
-  },
-  {
-   "route": "licences",
-   "kind": "cutoff",
-   "text": "MIT License, speaker labels",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
-  },
-  {
-   "route": "licences",
-   "kind": "cutoff",
-   "text": "OpenMDW License #, speech model",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
-  },
-  {
-   "route": "licences",
-   "kind": "cutoff",
-   "text": "SIL Open Font License #",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
-  },
-  {
-   "route": "licences",
-   "kind": "cutoff",
-   "text": "Upstream projects, fonts and speech models",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. Not in any finished look milestone; fix when that screen is next touched."
-  },
-  {
    "route": "models",
    "kind": "cutoff",
    "text": "Start here · ~# MB · # languages",
@@ -201,44 +171,8 @@
   {
    "route": "polish-flow",
    "kind": "cutoff",
-   "text": "Needs a #-bit ARM phone",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
-  },
-  {
-   "route": "polish-flow",
-   "kind": "cutoff",
    "text": "Not in your flow · Add",
    "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
-  },
-  {
-   "route": "polish-style",
-   "kind": "cutoff",
-   "text": "Punctuation, capitals and fewer fillers. Keeps your wording.",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
-  },
-  {
-   "route": "polish-style",
-   "kind": "cutoff",
-   "text": "Smoother sentences and grammar. Keeps your meaning and facts",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
-  },
-  {
-   "route": "polish-style",
-   "kind": "cutoff",
-   "text": "Takes out hesitation sounds such as um and uh. Every other w",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
-  },
-  {
-   "route": "polish-style",
-   "kind": "cutoff",
-   "text": "Your own instructions, such as make it bullet points. Result",
-   "reason": "A line limit cuts this text in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
-  },
-  {
-   "route": "polish-style",
-   "kind": "midword",
-   "text": "Punctuation, capitals and fewer fillers. Keeps your wording.",
-   "reason": "A word breaks in the middle because its box is narrower than the word in a 320dp wide window at font scale 2.0. Today's behaviour, measured by finished look PR 2. To be fixed in the Settings milestone (finished look PR 4)."
   },
   {
    "route": "providers",

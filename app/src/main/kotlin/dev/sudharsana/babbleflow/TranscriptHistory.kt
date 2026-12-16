@@ -498,6 +498,13 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         store.put(old.copy(title=clean,titleSource=null));version.value++
         true
     }}
+    /**
+     * The version [versionId] of [noteId], or null. A short lock-free read of one row on the caller's thread, for a screen that must know
+     * what the note shows before its first frame (the note page decides from it whether the language tab row is drawn, so opening a note
+     * never moves the text).
+     */
+    fun activeVersionNow(noteId:String,versionId:String):NoteVersion? =
+        runCatching {versions?.get(noteId,versionId,epoch())}.getOrNull()
     /** The note's earlier versions, oldest first. Empty for a note that never changed. */
     suspend fun versionsOf(noteId:String):List<NoteVersion> = withContext(Dispatchers.IO) {synchronized(lock) {
         versions?.let {runCatching {it.list(noteId,epoch())}.getOrDefault(emptyList())}.orEmpty()

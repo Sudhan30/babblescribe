@@ -40,6 +40,15 @@ class NoteVersionsTest {
         assertThrows(Exception::class.java) {cipher.decrypt(b,NoteLabels.aadFor("n1",0))}              // not a label
         assertThrows(Exception::class.java) {cipher.decrypt(b,NoteVersions.aadFor("n1","v1:0",0))}
     }
+    @Test fun `get reads one version of its own note and epoch, and nothing else`() {
+        versions.put(version("v1",1),0,NONE);versions.put(version("v2",2,note="n2"),0,NONE)
+        assertEquals("Some text v1",versions.get("n1","v1",0)?.text)
+        assertNull("another epoch",versions.get("n1","v1",1))
+        assertNull("another note's version",versions.get("n1","v2",0))
+        assertNull("a missing id",versions.get("n1","nope",0))
+        assertNull("a note id that breaks the contract",versions.get("a/b","v1",0))
+        assertNull("a version id that breaks the contract",versions.get("n1","a/b",0))
+    }
     @Test fun `neither a note nor a label blob opens as a version`() {
         val note=cipher.encrypt("x".toByteArray(),"n1:1".toByteArray());val label=cipher.encrypt("x".toByteArray(),NoteLabels.aadFor("n1",0))
         listOf(note,label).forEach {assertThrows(Exception::class.java) {cipher.decrypt(it,NoteVersions.aadFor("n1","v1",0))}}

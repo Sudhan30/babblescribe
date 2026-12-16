@@ -106,16 +106,21 @@ object BubbleSize {
         screenWidth: Int,
         screenHeight: Int,
         ringSize: Int,
-        margin: Int
+        margin: Int,
+        /** The window's height, when it is not the ring's: a wide progress or error pill is wider than it is tall, so the width must not cap how low the bubble can go. */
+        ringHeight: Int = ringSize
     ): Position {
         val maxX = maxOf(margin, screenWidth - ringSize - margin)
-        val maxY = maxOf(margin, screenHeight - ringSize - margin)
+        val maxY = maxOf(margin, screenHeight - ringHeight - margin)
         return Position(x.coerceIn(margin, maxX), y.coerceIn(margin, maxY))
     }
 
+    /** Which edge a bubble at [x] snaps to when a drag ends: the left one when its centre is in the left half. The one rule [snappedX] and the saved side use. */
+    fun snapsLeft(x: Int, ringSize: Int, screenWidth: Int): Boolean = x + ringSize / 2 <= screenWidth / 2
+
     fun snappedX(x: Int, ringSize: Int, screenWidth: Int, margin: Int): Int {
         val maxX = maxOf(margin, screenWidth - ringSize - margin)
-        return if (x + ringSize / 2 > screenWidth / 2) maxX else margin
+        return if (snapsLeft(x, ringSize, screenWidth)) margin else maxX
     }
 
     const val POSITION_PERCENT_KEY = "overlay_position_percent"
@@ -123,6 +128,18 @@ object BubbleSize {
     const val DEFAULT_POSITION_PERCENT = 50
 
     fun positionPercent(value: Int?): Int = (value ?: DEFAULT_POSITION_PERCENT).coerceIn(0, 100)
+
+    /**
+     * The saved percent for a bubble whose top edge is at [y]: the inverse of [positionFor], so a position the person dragged to is stored in the same
+     * setting the Settings slider reads. The setting is a whole percent, so the bubble comes back within half a percent of the available height of where
+     * it was left (a few pixels). A screen with no room to move gives the default.
+     */
+    fun percentFor(y: Int, screenHeight: Int, ringSize: Int, margin: Int): Int {
+        val maxY = maxOf(margin, screenHeight - ringSize - margin)
+        val span = maxY - margin
+        if (span <= 0) return DEFAULT_POSITION_PERCENT
+        return positionPercent(((y - margin) * 100f / span).roundToInt())
+    }
 
     /** Where the bubble sits for a saved setting: [percent] is the share of the
      * available height (0 = top edge, 100 = bottom edge, margins included), so

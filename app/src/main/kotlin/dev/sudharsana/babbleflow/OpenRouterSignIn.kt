@@ -307,7 +307,7 @@ internal object OpenRouterSignIn {
         // A client that follows redirects could carry the code and the verifier to another host.
         if (client.followRedirects || client.followSslRedirects) return Exchange.Error("EXCHANGE_FAILED")
         val body = JSONObject().put("code", code).put("code_verifier", verifier).put("code_challenge_method", "S256").toString()
-        val request = Request.Builder().url(endpoint).header("User-Agent", "BabbleScribe Android").post(body.toRequestBody(JSON)).build()
+        val request = Request.Builder().url(endpoint).header("User-Agent", USER_AGENT).post(body.toRequestBody(JSON)).build()
         return withContext(Dispatchers.IO) {
             try {
                 client.newCall(request).execute().use { response ->

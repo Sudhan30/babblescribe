@@ -111,12 +111,14 @@ internal object PrivateNetwork {
 /** Shared HTTP opt-in rule: HTTPS always works, HTTP needs the user's opt-in and a private host. */
 internal fun HttpUrl.requireTransport(allowHttp: Boolean, needOptIn: String) {
     if (isHttps) return
-    require(Distribution.allowPlainHttp) { Distribution.HTTPS_ONLY }
-    require(allowHttp) { needOptIn }
-    require(PrivateNetwork.isPrivateHost(host)) { PrivateNetwork.HTTP_REFUSED }
+    // Typed, so an editor shows the note in the phone's language. The messages stay English for tests and debugging.
+    if (!Distribution.allowPlainHttp) throw ConnectionProblem(ConnectionNote.HTTPS_ONLY, Distribution.HTTPS_ONLY)
+    if (!allowHttp) throw ConnectionProblem(ConnectionNote.HTTP_OFF, needOptIn)
+    if (!PrivateNetwork.isPrivateHost(host)) throw ConnectionProblem(ConnectionNote.HTTP_NOT_PRIVATE, PrivateNetwork.HTTP_REFUSED)
 }
 
 /**
+ * Also gives every request the shared [USER_AGENT] when it sets none ([sharedUserAgent]), so no request carries OkHttp's own default, which names the library version.
  * Also the one gate for "On this phone only" ([PhoneOnly]): every user data client is built here, so none can skip it.
  * An application interceptor refuses before a connection opens; a network interceptor refuses again once one is open, before any byte is written.
  *
@@ -124,7 +126,7 @@ internal fun HttpUrl.requireTransport(allowHttp: Boolean, needOptIn: String) {
  * (a `.local` or `.ts.net` suffix) cannot stop DNS from answering with a public address. Runs as a network
  * interceptor, so it fires after the socket is open and before any header, token or body is written.
  */
-internal fun OkHttpClient.Builder.privateHttpOnly(): OkHttpClient.Builder = dispatcher(PhoneOnly.dispatcher).addInterceptor(PhoneOnly.interceptor).addNetworkInterceptor(PhoneOnly.interceptor).addNetworkInterceptor(Interceptor { chain ->
+internal fun OkHttpClient.Builder.privateHttpOnly(): OkHttpClient.Builder = dispatcher(PhoneOnly.dispatcher).addInterceptor(PhoneOnly.interceptor).sharedUserAgent().addNetworkInterceptor(PhoneOnly.interceptor).addNetworkInterceptor(Interceptor { chain ->
     val request = chain.request()
     if (!request.url.isHttps) {
         if (!Distribution.allowPlainHttp) throw IOException(Distribution.HTTPS_ONLY) // also stops an https to http redirect

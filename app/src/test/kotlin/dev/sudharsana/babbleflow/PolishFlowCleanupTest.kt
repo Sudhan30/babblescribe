@@ -101,7 +101,7 @@ class PolishFlowCleanupTest : PolishStylesFixture() {
         flow("a" to "m1", "b" to "m2")
         val route = captured()
         assertTrue(CleanupRouting.current(c, route))
-        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)), cloudAllowed = false))
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)))); assertTrue(SpeechFlows.setCloudAllowed(c, false))
         assertFalse("the live switch decides, not the value at the start of the take", CleanupRouting.current(c, route))
     }
 
@@ -143,7 +143,7 @@ class PolishFlowCleanupTest : PolishStylesFixture() {
         assertNull(TranscribeAgainPlan.polishLine(c, PolishChoice.AsNow))
         // The gate drops cloud steps, so nothing is listed.
         PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep("or", addedAt = 1, id = "c-or", model = "m"))))
-        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)), cloudAllowed = false))
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)))); assertTrue(SpeechFlows.setCloudAllowed(c, false))
         assertNull(TranscribeAgainPlan.polishLine(c, PolishChoice.AsNow))
     }
 

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="provider_profiles_migrated" value="true" />
+    <int name="routing_version" value="2" />
+    <boolean name="use_local" value="false" />
+    <string name="selected_speech_profile">groq</string>
+    <string name="connections">{&quot;version&quot;:1,&quot;connections&quot;:[{&quot;id&quot;:&quot;groq&quot;,&quot;name&quot;:&quot;Groq&quot;,&quot;kind&quot;:&quot;openai_compatible&quot;,&quot;base_url&quot;:&quot;https://api.groq.com/openai/v1&quot;,&quot;allow_http&quot;:false,&quot;allow_no_key&quot;:true},{&quot;id&quot;:&quot;openrouter&quot;,&quot;name&quot;:&quot;OpenRouter&quot;,&quot;kind&quot;:&quot;openai_compatible&quot;,&quot;base_url&quot;:&quot;https://openrouter.ai/api/v1&quot;,&quot;allow_http&quot;:false,&quot;allow_no_key&quot;:true}]}</string>
+    <string name="speech_flow_v2">{&quot;version&quot;:2,&quot;steps&quot;:[{&quot;target&quot;:&quot;groq&quot;,&quot;enabled&quot;:true,&quot;skip_in_private&quot;:false,&quot;added_at&quot;:1700000000000,&quot;held&quot;:false,&quot;id&quot;:&quot;s-groq-0&quot;,&quot;model&quot;:&quot;whisper-large-v3&quot;,&quot;language&quot;:&quot;auto&quot;},{&quot;target&quot;:&quot;openrouter&quot;,&quot;enabled&quot;:true,&quot;skip_in_private&quot;:false,&quot;added_at&quot;:1700000000000,&quot;held&quot;:false,&quot;id&quot;:&quot;s-openrouter-1&quot;,&quot;model&quot;:&quot;whisper-large-v3&quot;,&quot;language&quot;:&quot;auto&quot;}],&quot;on_empty&quot;:&quot;stop&quot;,&quot;cloud_allowed&quot;:true}</string>
+</map>

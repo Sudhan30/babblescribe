@@ -243,10 +243,10 @@ object PolishedIn {
         require(!(sourceHasNegation(original,output) && outputNegation(output,code)==false)) {DROPPED_NEGATION}
     }
 
-    /** The language tabs the user keeps, most recently used first, at most [MAX_TABS]. English until the user picks others. */
+    /** The language tabs the user keeps, most recently used first, at most [MAX_TABS]. Empty until the user picks one: nothing is saved, so nobody sees a language they never chose. */
     fun tabs(prefs:SharedPreferences):List<String> {
         val saved=prefs.getString(TABS_KEY,null)?.split(",")?.filter {language(it)!=null}?.distinct()?.take(MAX_TABS)
-        return if(saved==null) listOf("en") else saved
+        return saved ?: emptyList()
     }
     fun saveTabs(prefs:SharedPreferences,tabs:List<String>) {prefs.edit().putString(TABS_KEY,tabs.filter {language(it)!=null}.distinct().take(MAX_TABS).joinToString(",")).apply()}
     /** [code] moves to the front, and the oldest tab drops off when there are already [MAX_TABS]. */

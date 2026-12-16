@@ -166,7 +166,7 @@ class PolishStylesHistoryTest {
         c.take(mic)
         assertEquals(listOf("Polishing with your style…","Polishing with your style…","Polishing · part 2…"),seen)
         assertEquals(0,counts[0]);assertEquals("a whole note request has no part count",0,counts[1]);assertEquals("a part request shows the count",1,counts[2])
-        assertEquals("Your custom style gave back nothing · original words kept · Edit your style in Settings › Polishing › Polishing style",c.state.value.message)
+        assertEquals("Your custom style gave back nothing · original words kept · Edit your style in Settings › Polishing",c.state.value.message)
         assertEquals("the saved warning stays the plain notice","Your custom style gave back nothing · original words kept",c.state.value.text?.warning)
         waitUntil("saved") {dispatcher.scheduler.runCurrent();runBlocking {repo.entries()}.isNotEmpty()}
         assertEquals("Your custom style gave back nothing · original words kept",repo.entries().single().cleanupWarning)

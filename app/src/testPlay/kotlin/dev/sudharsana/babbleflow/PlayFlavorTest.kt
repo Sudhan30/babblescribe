@@ -57,6 +57,14 @@ class PlayFlavorTest {
         assertEquals(Distribution.HTTPS_ONLY, runCatching { httpConnection.asProfile(Task.SPEECH, "m").endpoint() }.exceptionOrNull()?.message)
     }
 
+    @Test fun `the editor shows the HTTPS only note in the phone's language, whatever the opt in`() {
+        val p = runCatching { httpConnection.validate("") }.exceptionOrNull() as ConnectionProblem
+        assertEquals(ConnectionNote.HTTPS_ONLY, p.note)
+        assertEquals(context.getString(R.string.cm_https_only), p.userProblem(context))
+        val cfg = CleanupProviderConfig(CleanupProviderConfig.Provider.OPENAI_COMPATIBLE, "http://192.168.1.20:8000/v1", "m", allowHttp = true)
+        assertEquals(ConnectionNote.HTTPS_ONLY, (runCatching { cfg.endpoint() }.exceptionOrNull() as ConnectionProblem).note)
+    }
+
     @Test fun `a plain http request never leaves a client even with the opt in and a private host`() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("secret"))

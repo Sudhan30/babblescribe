@@ -1,12 +1,16 @@
 package dev.sudharsana.babbleflow
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -15,6 +19,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,6 +27,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -46,11 +53,19 @@ internal class AuditApp(
     private var route by mutableStateOf(Routes.HOME)
     private var generation by mutableIntStateOf(0)
     private var shareSheet by mutableStateOf(false)
+    private var meetingShown by mutableStateOf<MeetingResult?>(null)
+    /** The "stopped early" text the phone shows with Continue and Finish while a meeting waits in the sweep; null for every other state. */
+    private var meetingInterrupted by mutableStateOf<String?>(null)
+    /** The note id of the Meeting view being shown alone; null for every other state. */
+    private var meetingViewShown by mutableStateOf<String?>(null)
+    /** The cipher of this walk's stores, so the Meeting view's own stores (it reads the shared ones) can be made on demand. */
+    private var cipher: AesHistoryCipher? = null
+    private var meetingStoresMade = false
 
     /** The name of this configuration, for the output folder. */
     val name: String get() = "${if (dark) "dark" else "light"}-${c.resources.configuration.screenWidthDp}x${c.resources.configuration.screenHeightDp}-$scale-${if (populated) "populated" else "empty"}"
 
-    fun restore() { VoiceRecordingStore.resetForTest(); UsageSinks.resetForTest(); BrowserPanel.resetForTest() }
+    fun restore() { VoiceRecordingStore.resetForTest(); UsageSinks.resetForTest(); BrowserPanel.resetForTest(); if (meetingStoresMade) { MeetingRuntime.resetForTest(); TranscriptRepository.resetForTest(); meetingStoresMade = false } }
 
     fun start() {
         // The editor shows Get a key only when a browser panel exists; Robolectric has none, so name one (nothing is ever opened).
@@ -62,6 +77,7 @@ internal class AuditApp(
         c.appPrefs().edit().clear().putString(FirstRun.KEY, "phone").putString("appearance", if (dark) "Dark" else "Light").commit()
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val cipher = AesHistoryCipher { key }
+        this.cipher = cipher
         val history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "audit-${UUID.randomUUID()}.db"), cipher))
         val recordings = VoiceRecordingStore.createForTest(File(c.cacheDir, "audit-recordings-${UUID.randomUUID()}"), cipher)
         if (populated) populate(history, recordings)
@@ -70,7 +86,21 @@ internal class AuditApp(
         assertEquals("The test must set @Config(fontScale = $scale)", scale, c.resources.configuration.fontScale)
         compose.setContent {
             // The share sheet lives in its own activity, over another app. Here it stands alone, so no screen of this app sits behind it and gets judged as part of it.
-            if (!shareSheet) key(route, generation) { BabbleFlowApp(c, route, history) }
+            // The Meeting screen after a save needs a finished recording in the studio's state, which a walk cannot make; it stands alone, like the share sheet.
+            // It sits on the page background the app's own Scaffold gives every route, so dark colours are judged on a dark page.
+            val done = meetingShown
+            if (done != null) BabbleFlowTheme(dark) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    MeetingContent(MeetingUi(spaceLine = "About 3 h 40 min of space", finished = done, note = done.message, interrupted = meetingInterrupted))
+                }
+            }
+            else if (meetingViewShown != null) BabbleFlowTheme(dark) {
+                // The Meeting view is reached by tapping a meeting row, which the walk's own history cannot hold (the view reads the shared stores), so it stands alone on the page background.
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    MeetingViewScreen(c, checkNotNull(meetingViewShown), onBack = {}, backDescription = "Back to notes", navigate = {})
+                }
+            }
+            else if (!shareSheet) key(route, generation) { BabbleFlowApp(c, route, history) }
             else BabbleFlowTheme(dark) {
                 ShareSheet(c, 2, 0, 120_000L, false, { _, _ -> }, { shareSheet = false }, FakeShareFacts(languages = listOf("ta", "en")))
             }
@@ -134,11 +164,34 @@ internal class AuditApp(
 
     private fun open(visit: Visit) {
         visit.prepare()
-        compose.runOnIdle { route = visit.start; generation++; shareSheet = false }
+        compose.runOnIdle { route = visit.start; generation++; shareSheet = false; meetingShown = null; meetingInterrupted = null; meetingViewShown = null }
         compose.waitForIdle()
         visit.taps.forEach { compose.onNodeWithText(it).performScrollTo().performClick(); compose.waitForIdle() }
         visit.then()
     }
+
+    /**
+     * A finished meeting with two speakers and a few turns, for the Meeting view. That screen reads the shared stores, not the walk's own, so they are made here.
+     */
+    private fun seedMeetingView() {
+        // Each pop-up of the visit opens on a fresh copy of the screen and runs this again; the stores are made once per walk.
+        if (meetingStoresMade) return
+        val cipher = checkNotNull(cipher)
+        val repo = TranscriptRepository.createForTest(c, cipher)
+        meetingStoresMade = true
+        val meetings = MeetingRuntime.createForTest(c, cipher)
+        val recordings = VoiceRecordingStore.get(c)
+        recordings.create(MEETING_VIEW_ID, 16000); recordings.append(MEETING_VIEW_ID, ByteArray(9600)); recordings.modify(MEETING_VIEW_ID) { it.copy(status = "complete") }
+        val epoch = runBlocking {
+            repo.save(TranscriptEntry(id = MEETING_VIEW_ID, text = "Plain meeting words", recordingId = MEETING_VIEW_ID, source = "meeting", title = "Planning the quarter with the whole team"), repo.policy())
+            repo.policy().epoch
+        }
+        meetings.putMeeting(MeetingRecord(MEETING_VIEW_ID, MeetingStatus.READY, updatedAt = 5, names = mapOf("p1" to mapOf("A" to "Priya"))), epoch)
+        meetings.putPass(MEETING_VIEW_ID, SpeakerPass("p1", 1, speakers = listOf(SpeakerInfo("A", "s0", 50_000), SpeakerInfo("B", "s1", 30_000)),
+            segments = List(14) { SpeakerSegment(if (it % 2 == 0) "A" else "B", it * 6_000L, it * 6_000L + 5_000, "This is a synthetic turn number $it with enough words to wrap onto a second line on a narrow phone.") }), epoch, emptySet())
+    }
+
+    private fun showMeetingView() { compose.runOnIdle { meetingViewShown = MEETING_VIEW_ID }; compose.awaitTag("meeting-view-dock") }
 
     /** What a new install sees: no model, no connection, no stored speech choice, so Home opens the First Run flow. */
     private fun unconfigure() {
@@ -151,9 +204,10 @@ internal class AuditApp(
     private fun visits(): List<Visit> = listOf(Routes.HOME, Routes.HISTORY, Routes.PERSONAL_VOICE, Routes.SETTINGS, Routes.SPEECH, Routes.POLISHING, Routes.WRITING,
         Routes.TYPING, Routes.MORE, Routes.PROVIDERS, Routes.SERVER, Routes.BACKUP, Routes.SETUP, Routes.STUDIO, Routes.INSIGHTS,
         Routes.LICENCES, Routes.USAGE).map { Visit(it, it) } + listOf(
-        Visit(Routes.FLOW, Routes.SPEECH, listOf("Speech flow")), Visit(Routes.MODELS, Routes.SPEECH, listOf("Models on this phone")),
-        Visit(Routes.WELCOME, Routes.SPEECH, listOf("Change how speech is recognised")), Visit(Routes.SPEAKER_FLOW, Routes.SPEECH, listOf("Speaker labels")),
-        Visit(Routes.POLISH_STYLE, Routes.POLISHING, listOf("Polishing style")), Visit(Routes.POLISH_FLOW, Routes.POLISHING, listOf("Polishing flow")),
+        Visit(Routes.ADVANCED, Routes.SETTINGS, listOf("Advanced")),
+        Visit(Routes.FLOW, Routes.SETTINGS, listOf("Advanced", "Speech flow")), Visit(Routes.MODELS, Routes.SETTINGS, listOf("Advanced", "Models on this phone")),
+        Visit(Routes.SPEAKER_FLOW, Routes.SETTINGS, listOf("Advanced", "Speaker labels")),
+        Visit(Routes.POLISH_FLOW, Routes.SETTINGS, listOf("Advanced", "Polishing flow")),
         Visit(Routes.SNIPPETS, Routes.TYPING, listOf(c.getString(R.string.snippets_title))),
     ) + (if (populated) listOf(Visit(AUDIO_ONLY, Routes.HISTORY, then = {
         // The audio only take comes from the audio index, which joins the list after the notes are on screen.
@@ -161,7 +215,7 @@ internal class AuditApp(
         compose.waitForIdle()
         compose.onNodeWithTag("take-audit-take-only").performScrollTo().performClick()
         compose.awaitTag("audio-only-detail")
-    })) else emptyList()) + listOf(
+    }), Visit(MEETING_VIEW, Routes.HOME, prepare = ::seedMeetingView, then = { showMeetingView() })) else emptyList()) + listOf(
         // Last: it removes the connection and the stored choice the other visits need.
         Visit(FIRST_RUN, Routes.HOME, prepare = ::unconfigure, then = { compose.awaitTag("first-run-card-phone") }),
     )
@@ -172,6 +226,10 @@ internal class AuditApp(
             "flow-step-dialog" to { compose.onAllNodes(SemanticsMatcher("opens a step") { it.config.getOrNull(SemanticsActions.OnClick)?.label?.startsWith("Change the model of") == true })[0].performScrollTo().performClick() },
             "flow-add-picker" to { compose.onNodeWithText("Add a connection").performScrollTo().performClick() },
         ) else emptyList()
+        Routes.LICENCES -> listOf("licences-third-party-notice" to {
+            compose.onNodeWithTag("legal-row-litertlm-THIRD_PARTY_NOTICE.txt").performScrollTo().performClick()
+            compose.awaitTag("legal-text-list")
+        })
         Routes.TYPING -> listOf("typing-size-dialog" to { compose.onNodeWithText("Size and position").performScrollTo().performClick() })
         Routes.MORE -> listOf("more-privacy-dialog" to { compose.onNodeWithText("Privacy").performScrollTo().performClick() })
         Routes.PROVIDERS -> listOf("connection-editor-guided" to {
@@ -180,13 +238,66 @@ internal class AuditApp(
             compose.onNodeWithText("Groq").performClick(); compose.waitForIdle()
             compose.waitUntilIdling { compose.onAllNodesWithText("Paste key").fetchSemanticsNodes().isNotEmpty() }
         })
+        Routes.SPEECH -> if (!populated) listOf(
+            "guided-speech-list" to {
+                compose.onNodeWithText("My cloud key").performScrollTo().performClick()
+                compose.awaitTag("choice-sheet")
+            },
+            "plain-key-form" to {
+                compose.onNodeWithText("My cloud key").performScrollTo().performClick()
+                compose.onNodeWithText("Groq").performScrollTo().performClick()
+                compose.waitUntilIdling { compose.onAllNodesWithText("Continue").fetchSemanticsNodes().isNotEmpty() }
+            },
+            "guided-speech-confirm" to {
+                compose.onNodeWithText("My cloud key").performScrollTo().performClick()
+                compose.onNodeWithText("Groq").performScrollTo().performClick()
+                compose.onNodeWithText("API key").performTextInput("gsk_test_12345")
+                compose.onNodeWithText("Continue").performScrollTo().performClick()
+                compose.waitUntilIdling { compose.onAllNodesWithText("Use for dictation").fetchSemanticsNodes().isNotEmpty() }
+            },
+            "guided-server-code" to {
+                compose.onNodeWithText("My GPU server").performScrollTo().performClick()
+                compose.awaitTag("guided-server-code-field")
+            },
+        ) else emptyList()
         Routes.HOME -> listOf("share-sheet" to { compose.runOnIdle { shareSheet = true }; compose.awaitTag("share-sheet") })
         else -> emptyList()
     }
 
-    /** Steps of the First Run flow after the chooser, reached by tapping. Each runs on a fresh copy of the screen. */
+    /** Follow-on surfaces reached from a visit: the First Run model step (by tapping) and the saved and the interrupted Meeting screen (each stood alone). Each runs on a fresh copy of the screen. */
     private fun steps(visit: Visit): List<Pair<String, () -> Unit>> = when (visit.name) {
         FIRST_RUN -> listOf("first-run-model" to { compose.onNodeWithTag("first-run-card-phone").performScrollTo().performClick(); compose.waitForIdle() })
+        // The nine detail sections of Insights sit behind one closed row. Open it, once at its own edge and once at the bottom of the page, so they stay audited.
+        Routes.INSIGHTS -> {
+            fun openDetails() {
+                compose.awaitTag("insight-more-details"); compose.onNodeWithTag("insight-more-details").performScrollTo().performClick(); compose.waitForIdle()
+                // The Rhythm section is the first detail section that is always there (also with no notes), so a row that did not open fails the walk here.
+                compose.awaitTag("insight-days")
+            }
+            listOf(
+                INSIGHTS_DETAILS to { openDetails() },
+                INSIGHTS_DETAILS_BOTTOM to {
+                    openDetails()
+                    compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true).fetchSemanticsNodes()
+                        .firstOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0 }?.let { node ->
+                            compose.runOnIdle {
+                                val range = node.config[SemanticsProperties.VerticalScrollAxisRange]
+                                node.config[SemanticsActions.ScrollBy].action?.invoke(0f, range.maxValue() - range.value())
+                            }
+                        }
+                },
+            )
+        }
+        // The More menu is a window over the page; it holds Delete meeting.
+        MEETING_VIEW -> listOf(MEETING_VIEW_MORE to {
+            showMeetingView()
+            compose.onNodeWithTag("meeting-view-more").performClick()
+            compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-delete").fetchSemanticsNodes().isNotEmpty() }
+        })
+        Routes.HOME -> listOf(
+            MEETING_SAVED to { compose.runOnIdle { meetingShown = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.RECORDED, "Meeting saved on this phone · 60 min", true) }; compose.awaitTag("meeting-open") },
+            MEETING_INTERRUPTED to { compose.runOnIdle { meetingShown = MeetingResult("audit-meeting", 3_600_000L, MeetingStatus.INTERRUPTED, "Microphone interrupted; the captured audio has been kept.", true); meetingInterrupted = "42 min kept" }; compose.awaitTag("meeting-finish") },
+        )
         else -> emptyList()
     }
 
@@ -204,8 +315,8 @@ internal class AuditApp(
      * Opens every screen and pop-up in turn and calls [onSurface] with the surface name (stable, used in allow lists) and a file name (unique, used for
      * pictures). The surface is settled and, for a pop-up, known to be a window over its screen.
      */
-    fun walk(onSurface: (surface: String, file: String) -> Unit) {
-        fun here(surface: String, file: String) { ScreenCapture.settle(compose); assertEveryWindowHasTheScale(surface); onSurface(surface, file) }
+    fun walk(onSurface: (surface: String, file: String, rootTag: String?) -> Unit) {
+        fun here(surface: String, file: String) { ScreenCapture.settle(compose); assertEveryWindowHasTheScale(surface); onSurface(surface, file, null) }
         visits().forEach { visit ->
             val target = visit.name
             open(visit)
@@ -231,8 +342,14 @@ internal class AuditApp(
                 compose.onNodeWithTag("transcript-audit-0").performScrollTo().performClick()
                 compose.waitUntilIdling { compose.onAllNodesWithText("Transcribe again").fetchSemanticsNodes().isNotEmpty() }
                 here("note", "transcript-detail")
-                compose.onNodeWithText("Show original").performScrollTo().assertIsDisplayed()
+                // The two technical cards are one closed section at the bottom of the page; it is drawn closed, then open.
+                compose.onNodeWithText("Details").performScrollTo().assertIsDisplayed()
+                compose.onAllNodesWithText("Show original").assertCountEquals(0)
                 here("note", "transcript-detail-bottom")
+                compose.onNodeWithText("Details").performClick()
+                compose.waitUntilIdling { compose.onAllNodesWithText("Show original").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("Show original").performScrollTo().assertIsDisplayed()
+                here("note", "transcript-detail-details")
                 compose.onNodeWithText("Transcribe again").assertIsDisplayed().performClick()
                 compose.waitUntilIdling { compose.onAllNodesWithTag("transcribe-again-sheet").fetchSemanticsNodes().isNotEmpty() }
                 here("transcribe-again-sheet", "transcribe-again-dialog")
@@ -247,6 +364,15 @@ internal class AuditApp(
                     compose.waitUntilIdling { compose.onAllNodesWithTag(if (surface == "note-tools-sheet") "note-tools-sheet" else "menu-delete").fetchSemanticsNodes().isNotEmpty() }
                     here(surface, surface)
                 }
+                // Save is drawn only once the note has an edit, so the page is drawn again after one.
+                open(visit)
+                scrollToFirstAuditNote()
+                compose.awaitTag("transcript-audit-0")
+                compose.onNodeWithTag("transcript-audit-0").performScrollTo().performClick()
+                compose.awaitTag("transcript-text")
+                compose.onNodeWithTag("transcript-text").performTextReplacement("An edited sample note.")
+                compose.awaitTag("note-save")
+                here("note", "transcript-detail-edited")
             }
             popups(visit).forEach { (surface, openIt) ->
                 open(visit)
@@ -254,7 +380,9 @@ internal class AuditApp(
                 ScreenCapture.settle(compose)
                 assertEveryWindowHasTheScale(surface)
                 assertTrue("$surface did not open a window over $target", ScreenCapture.windows(c.window.decorView).size > 1)
-                onSurface(surface, surface)
+                // A scoped audit that finds no root would check nothing and pass, so a missing or renamed tag fails the walk here.
+                POPUP_ROOTS[surface]?.let { compose.onNodeWithTag(it, useUnmergedTree = true).assertExists() }
+                onSurface(surface, surface, POPUP_ROOTS[surface])
             }
             steps(visit).forEach { (surface, openIt) ->
                 open(visit)
@@ -266,11 +394,20 @@ internal class AuditApp(
     }
 
     companion object {
+        /** Pop-ups that are audited alone: the test tag of the pop-up's own root. The screen behind is audited under its own surface name. */
+        private val POPUP_ROOTS = mapOf("licences-third-party-notice" to "legal-text-dialog")
         private const val AUDIO_ONLY = "audio-only-note"
         private const val FIRST_RUN = "first-run"
+        private const val MEETING_VIEW = "meeting-view"
+        private const val MEETING_VIEW_MORE = "meeting-view-more-menu"
+        private const val MEETING_VIEW_ID = "audit-meeting-view"
+        private const val MEETING_SAVED = "meeting-saved"
+        private const val MEETING_INTERRUPTED = "meeting-interrupted"
+        private const val INSIGHTS_DETAILS = "insights-details"
+        private const val INSIGHTS_DETAILS_BOTTOM = "insights-details-bottom"
 
         /** The newest screens. A walk that never reached one of them has silently stopped auditing it, so both tests assert these were visited. */
         fun newScreens(populated: Boolean): Set<String> =
-            setOf(FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided") + (if (populated) setOf(AUDIO_ONLY) else emptySet())
+            setOf(Routes.ADVANCED, FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED, INSIGHTS_DETAILS, INSIGHTS_DETAILS_BOTTOM) + (if (populated) setOf(AUDIO_ONLY, MEETING_VIEW, MEETING_VIEW_MORE) else setOf("plain-key-form"))
     }
 }

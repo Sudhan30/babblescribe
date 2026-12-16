@@ -23,12 +23,12 @@ import java.time.ZoneId
 /** What the card needs from saved labels for the notes on screen, worked out off the main thread. */
 internal data class ThemesData(val model:ThemesToneModel?,val pending:Int,val failedRows:Int)
 
-internal fun themesData(candidates:List<TranscriptEntry>,rows:List<NoteLabel>,zone:ZoneId):ThemesData {
+internal fun themesData(c:Context,candidates:List<TranscriptEntry>,rows:List<NoteLabel>,zone:ZoneId):ThemesData {
     val byId=rows.filter {it.promptVersion==LabelSets.PROMPT_VERSION}.associateBy {it.noteId}
     val labelled=candidates.mapNotNull {e->byId[e.id]?.takeIf {it.ok}?.let {LabelledNote(e.id,e.createdAt,e.words,it)}}
     val tooShort=candidates.count {!LabelPacking.eligible(it)}
     val model=if(labelled.isEmpty())null else ThemesToneModel(
-        ThemeMerge.merge(labelled),ToneSummary.build(labelled,zone),labelProvenance(labelled.map {it.label},candidates.size-tooShort,zone),tooShort,null,
+        ThemeMerge.merge(labelled),ToneSummary.build(labelled,zone),labelProvenance(c,labelled.map {it.label},candidates.size-tooShort,zone),tooShort,null,
     )
     return ThemesData(model,LabelPacking.pending(candidates,byId).size,candidates.count {byId[it.id]?.ok==false})
 }
@@ -67,7 +67,7 @@ internal fun labelsEligible(c:Context):Boolean {
     }
     var data by remember {mutableStateOf(ThemesData(null,0,0))}
     LaunchedEffect(candidates,run.done,run.failed,run.phase) {
-        data=withContext(Dispatchers.Default) {themesData(candidates,repo.sweepLabels(),zone)}
+        data=withContext(Dispatchers.Default) {themesData(c,candidates,repo.sweepLabels(),zone)}
     }
     var openIds by remember {mutableStateOf<List<String>?>(null)}
     ThemesToneCard(

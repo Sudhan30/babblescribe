@@ -23,6 +23,8 @@ internal interface KeyboardHost {
     fun openApp(screen: String)
     /** Opens the app on the Models screen filtered to [language]. Nothing is downloaded from the keyboard. */
     fun openModels(language: String) {}
+    /** Refused-model notice for [stepId] when a speech step's model was refused, or null. */
+    fun refusedNotice(stepId: String): String? = null
     fun postResultNotification(state: StudioState, kept: Boolean)
     fun micGranted(): Boolean
     fun keyguardLocked(): Boolean
@@ -37,6 +39,8 @@ internal interface KeyboardHost {
      * only off the main thread.
      */
     fun audioKept(sessionId: String): Boolean = false
+    /** The phone's words for the notice a finished take leaves ([OverlayPill.forSession]). */
+    fun pillWords(): PillWords
 }
 
 /**
@@ -92,6 +96,7 @@ internal class VoiceKeyboardSession(
     // --- editor lifecycle ---
 
     fun onStartInput(info: EditorInfo?, restarting: Boolean) {
+        readHostFacts()
         val inputType = info?.inputType ?: 0
         val next = EditorTarget(target.generation, info?.packageName, info?.fieldId ?: -1, inputType, autofill(info))
         val fresh = FieldPolicy.from(inputType, info?.imeOptions ?: 0, info?.privateImeOptions)
@@ -137,6 +142,7 @@ internal class VoiceKeyboardSession(
      * sticky error is cleared only when the panel really was hidden since. A new field clears it in [onStartInput].
      */
     fun onPanelShown() {
+        readHostFacts()
         val wasHidden = panelHidden
         panelHidden = false
         dropUndo()
@@ -146,6 +152,7 @@ internal class VoiceKeyboardSession(
 
     /** The panel was hidden or the input view finished. Recording never continues unseen. */
     fun onPanelHidden() {
+        readHostFacts()
         panelHidden = true
         dropUndo()
         gesture.reset()
@@ -177,6 +184,7 @@ internal class VoiceKeyboardSession(
     // --- mic ---
 
     fun micDown() {
+        recheckHostFacts()
         clearStickyError()
         micDownCommand()
     }
@@ -194,6 +202,7 @@ internal class VoiceKeyboardSession(
 
     /** Screen reader activation: a single click toggles. */
     fun micClick() {
+        recheckHostFacts()
         clearStickyError()
         when (_ui.value.mic) {
             MicAction.START, MicAction.STOP -> act(gesture.click())
@@ -220,6 +229,13 @@ internal class VoiceKeyboardSession(
 
     private fun startTake() {
         if (!allowedToStart()) { gesture.reset(); return }
+        // Before anything is touched: a result only the shared state holds (unsaved words, an edited draft, a failed take's temporary recording) is not replaced from here.
+        // The notice opens the Recorder, where it can be saved, copied or tried again. The refusal clears nothing and starts nothing.
+        if (controller.takeHeldFor(SURFACE_KEYBOARD) != TakeHold.NONE) {
+            gesture.reset()
+            showNotice(LocalNotice(PillKind.ERROR, StatusId.FINISH_LAST_TAKE, holdMs = OverlayPill.ERROR_MS))
+            return
+        }
         dropUndo()
         clearNotice()
         returnJob?.cancel()
@@ -267,7 +283,10 @@ internal class VoiceKeyboardSession(
         refresh()
     }
 
-    fun openApp(screen: String) = host.openApp(screen)
+    fun openApp(screen: String) {
+        if (screen == Routes.STUDIO) ui.value.refusedStepId?.let { OpenRefusedStep.request(it, Task.SPEECH) }
+        host.openApp(screen)
+    }
 
     /**
      * A tap on a side of the language toggle. While a hold to talk gesture is active the flip sets the next recording, otherwise the one in
@@ -380,7 +399,10 @@ internal class VoiceKeyboardSession(
             handledError = s.sessionId
             gesture.reset()
             // No timeout: the failure stays until the next action, so a person who looked away still learns it and where the audio is.
-            val shown = LocalNotice(PillKind.ERROR, if (s.message.isBlank()) StatusId.ERROR_GENERIC else StatusId.LITERAL, s.message.take(90))
+            val refusedId = s.failure?.takeIf { it.modelHint }?.stepId
+            val refusedText = refusedId?.let { host.refusedNotice(it) }
+            val shown = if (refusedText != null) LocalNotice(PillKind.ERROR, StatusId.LITERAL, refusedText.take(90), refusedStepId = refusedId)
+            else LocalNotice(PillKind.ERROR, if (s.message.isBlank()) StatusId.ERROR_GENERIC else StatusId.LITERAL, s.message.take(90))
             showNotice(shown)
             // The recording store is read off the main thread. A private take never keeps audio, so it is never asked.
             // An interrupted take's own message already says where the audio is, so the line would repeat it.
@@ -410,7 +432,7 @@ internal class VoiceKeyboardSession(
         val text = controller.consumeClipboardText()
         val wasEphemeral = ephemeral
         if (text == null) {
-            val pill = OverlayPill.forSession(s, null, "keyboard")
+            val pill = OverlayPill.forSession(s, host.pillWords(), null, "keyboard")
             showNotice(LocalNotice(PillKind.NOTICE, if (pill.text.isBlank()) StatusId.NOTHING_TO_INSERT else StatusId.LITERAL, pill.text, OverlayPill.NOTICE_MS))
             if (wasEphemeral) controller.cancel()
             return
@@ -426,10 +448,10 @@ internal class VoiceKeyboardSession(
         // Undo shows only when the panel stays: with auto return the panel is gone before the button could be tapped.
         val armable = toCommit != null && KeyboardUndoRules.mayArm(startCaret, field, toCommit.length) && host.panelVisible() && !host.autoReturn()
         val ok = toCommit != null && host.commit(toCommit)
-        val pill = OverlayPill.forSession(s, if (ok) "Inserted" else null, "keyboard")
+        val pill = OverlayPill.forSession(s, host.pillWords(), if (ok) PillDone.INSERTED else null, "keyboard")
         controller.keyboardDelivered(ok)
         val kept = controller.state.value
-        val flow = s.flowNotice?.takeIf { ok && pill.kind == PillKind.NOTICE && pill.text.endsWith(it.text()) }
+        val flow = s.flowNotice?.takeIf { ok && pill.kind == PillKind.NOTICE && pill.flow == it }
         when {
             flow != null -> showNotice(
                 LocalNotice(PillKind.NOTICE, if (flow.kind == FlowNotice.Kind.BACK) StatusId.FLOW_BACK else StatusId.FLOW_SWITCHED, holdMs = pill.holdMs, flow = flow, session = s.sessionId),
@@ -488,9 +510,22 @@ internal class VoiceKeyboardSession(
         }
     }
 
+    /** The microphone grant and the keyguard, as read at the last show, new field or screen off. Null until the first read. */
+    private var facts: HostFacts? = null
+    private class HostFacts(val micGranted: Boolean, val keyguardLocked: Boolean)
+
+    /** Reads the two host answers anew. Called when the panel is shown, a field starts and the screen goes off, never per level tick. */
+    private fun readHostFacts() { facts = HostFacts(host.micGranted(), host.keyguardLocked()) }
+
+    /** A tap is a person acting, not a level tick: read the grant and the keyguard anew and redraw, so a stale answer cannot leave the mic dead. */
+    private fun recheckHostFacts() { readHostFacts(); refresh() }
+
     fun refresh() {
+        // A locked or not granted answer is read again: neither the unlock nor the grant is announced to the keyboard, and no level ticks arrive
+        // while the phone is locked or the microphone is not granted (no take can run), so the extra read never lands on a tick.
+        val f = facts?.takeIf { !it.keyguardLocked && it.micGranted } ?: HostFacts(host.micGranted(), host.keyguardLocked()).also { facts = it }
         _ui.value = KeyboardPanel.map(
-            PanelInput(controller.state.value, ownSession, field, host.micGranted(), host.keyguardLocked(), notice, cancelArmed, stalled)
+            PanelInput(controller.state.value, ownSession, field, f.micGranted, f.keyguardLocked, notice, cancelArmed, stalled)
         ).copy(enter = enter)
     }
 

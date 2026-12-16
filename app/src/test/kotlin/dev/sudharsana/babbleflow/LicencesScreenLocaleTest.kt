@@ -25,7 +25,7 @@ class LicencesScreenLocaleTest {
         compose.setContent { BabbleFlowTheme(false) { LicencesScreen(compose.activity) } }
         for (text in listOf(
             "BabbleScribe 许可证", "Apache License 2.0", "声明和署名", "上游项目、字体和语音模型", "Inter 字体许可证", "SIL Open Font License 1.1",
-            "sherpa-onnx 许可证", "ONNX Runtime 许可证", "MIT License", "pyannote segmentation 许可证", "MIT License，说话人标签",
+            "sherpa-onnx 许可证", "ONNX Runtime 许可证", "MIT License", "LiteRT LM 第三方声明", "库中包含的开源代码", "pyannote segmentation 许可证", "MIT License，说话人标签",
             "Nemotron 许可证", "OpenMDW License 1.1，语音模型", "3D-Speaker CAM++ 许可证", "Apache License 2.0，说话人标签",
             "BabbleScribe 与 ElevenLabs、OpenAI、OpenRouter、Groq、Anthropic 或 Google 没有任何关联。",
         )) {

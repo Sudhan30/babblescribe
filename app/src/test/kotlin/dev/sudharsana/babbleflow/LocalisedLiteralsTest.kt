@@ -32,7 +32,8 @@ class LocalisedLiteralsTest {
         assertEquals(c.getString(R.string.download_cancelled), DownloadMessages.text(c, cancelled))
         assertNotEquals("Download cancelled", DownloadMessages.text(c, cancelled))
         assertEquals(c.getString(R.string.download_failed), DownloadMessages.text(c, DownloadState.Error(DownloadMessages.FAILED)))
-        assertEquals("HTTP 404", DownloadMessages.text(c, DownloadState.Error("HTTP 404")))
+        // A message the table does not know is never shown as written (ADR-018 rule 7): the failure kind says what to tell the person.
+        assertEquals(c.getString(R.string.download_failed), DownloadMessages.text(c, DownloadState.Error("HTTP 404")))
     }
 
     @Test fun `the meeting space line is in the phone's language`() {

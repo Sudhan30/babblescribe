@@ -58,6 +58,7 @@ class GeminiSpeechEngineTest {
             val sent = server.takeRequest()
             assertEquals("POST", sent.method); assertEquals("/v1beta/models/gemini-2.5-flash:generateContent", sent.requestUrl!!.encodedPath)
             assertEquals(key, sent.getHeader("x-goog-api-key")); assertNull(sent.getHeader("Authorization"))
+            assertEquals("BabbleScribe Android", sent.getHeader("User-Agent"))
             assertTrue(sent.getHeader("Content-Type")!!.startsWith("application/json"))
             assertNull(sent.requestUrl!!.query); assertFalse(sent.requestUrl.toString().contains(key))
             val raw = sent.body.readUtf8(); assertFalse(raw.contains(key))
@@ -210,8 +211,14 @@ class GeminiSpeechEngineTest {
     @Test fun `403, 404, other 400 and 5xx map to their kinds without echoing a body`() {
         val forbidden = failed(MockResponse().setResponseCode(403).setBody("""{"error":{"message":"secret-body-text"}}"""))
         assertEquals(FailureKind.KEY_REJECTED, forbidden.kind); assertFalse(forbidden.note.contains("secret-body-text"))
-        val missing = failed(MockResponse().setResponseCode(404).setBody("""{"error":{"message":"models/x is not found"}}"""))
+        val missing = failed(MockResponse().setResponseCode(404).setBody("""{"error":{"message":"models/$model is not found"}}"""))
         assertTrue(missing.modelHint); assertEquals(FailureKind.BAD_REQUEST, missing.kind)
+        // A 404 about another model, and a 400 that only says "model", are not a refusal of this step's model.
+        assertFalse(failed(MockResponse().setResponseCode(404).setBody("""{"error":{"message":"models/x is not found"}}""")).modelHint)
+        assertFalse(failed(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Invalid model $model"}}""")).modelHint)
+        assertFalse(failed(MockResponse().setResponseCode(404).setBody("""{"error":{"message":"No endpoint for this model"}}""")).modelHint)
+        assertFalse(failed(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"This model's maximum context length is 1000 tokens"}}""")).modelHint)
+        assertTrue(failed(MockResponse().setResponseCode(400).setBody("""{"error":{"param":"model"}}""")).modelHint)
         assertEquals(FailureKind.BAD_REQUEST, failed(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"bad"}}""")).kind)
         val server500 = failed(MockResponse().setResponseCode(500).setBody("oops"))
         assertEquals(FailureKind.SERVER_ERROR, server500.kind); assertEquals(Delivery.MAYBE_PROCESSED, server500.delivery); assertEquals("Gemini returned HTTP 500", server500.note)
@@ -258,7 +265,8 @@ class GeminiSpeechEngineTest {
             {"name":"models/gemma-3-27b-it","supportedGenerationMethods":["generateContent"]},
             {"name":"models/gemini-2.5-pro","supportedGenerationMethods":["generateContent"]}]}"""
         assertEquals(listOf("gemini-2.5-flash", "gemini-2.5-pro"), parseModels(json, "speech", false, gemini = true).map { it.id })
-        assertEquals(7, parseModels(json, "text", false).size) // polishing keeps its list as it was
+        assertEquals(7, parseModels(json, "text", false).size) // a list that is not from a Gemini connection keeps every model
+        assertEquals(listOf("gemini-2.5-flash", "gemini-2.5-pro", "gemma-3-27b-it"), parseModels(json, "text", false, geminiText = true).map { it.id }) // a Gemini polishing list keeps models that write text
     }
 
     // Connection, flow and gates.

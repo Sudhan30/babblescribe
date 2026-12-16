@@ -448,12 +448,12 @@ internal class GoogleCloudBackup(
             AdminResult.AUTH to "Google needs you to connect the account again. Backing up is paused until you try again.",
         )
 
-        private const val KEY_FILES_MESSAGE = "Far too many unexpected files sit where BabbleScribe keeps its backup key in your Google Drive. Nothing was changed. A phone that already backs up here removes the fake ones over the next backups; or use Start over."
+        private const val KEY_FILES_MESSAGE = "Too many unexpected files sit in your Google Drive key folder. Nothing changed. An existing phone removes them, or use Start over."
         private const val PASSWORD_CHANGED_MESSAGE = "This backup's password was changed. Use the new password."
-        private const val INCOMPLETE_MESSAGE = "Your password was changed, but the old copy of the key could not be removed from Google yet. Until it is, the old password may still open older copies. New phones refuse it. BabbleScribe will try again on the next backup."
+        private const val INCOMPLETE_MESSAGE = "Password changed, but the old key remains in Google and may still open older backups. BabbleScribe will retry on the next backup."
 
         private val ADMIN_MESSAGES = mapOf(
-            AdminResult.SUPERSEDED to "Another phone changed the password at the same moment, and its password is the one in force. Your change was withdrawn; the old password is not back.",
+            AdminResult.SUPERSEDED to "Another phone changed the password at the same time, so its password is active. Your change was withdrawn.",
             AdminResult.PAUSED to "Backing up is paused because a Start over or a deletion did not finish. Finish it first.",
             AdminResult.WRONG_PASSWORD to "That is not your current backup password.",
             AdminResult.NOT_SET_UP to "Turn on backup first.",

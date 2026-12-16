@@ -514,7 +514,8 @@ class TextCallTest {
             assertRules(VoiceServerClient.textClient, 180, own = false)
 
             server.enqueue(redirectTo(other))
-            assertEquals("Private server returned HTTP 302", assertThrows(VoiceServerError::class.java) { runBlocking { TranscriptRewrite.rewrite(c, "hello", "formal", true, privateTake = false) } }.message)
+            val redirected = assertThrows(VoiceServerError::class.java) { runBlocking { TranscriptRewrite.rewrite(c, "hello", "formal", true, privateTake = false) } }
+            assertEquals("My GPU server had a problem. Try again later.", redirected.message); assertEquals(302, redirected.status)
             assertEquals(0, other.requestCount)
             server.enqueue(MockResponse().setResponseCode(401))
             assertEquals("Pair with your private server again", assertThrows(VoiceServerError::class.java) { runBlocking { TranscriptRewrite.rewrite(c, "hello", "formal", true, privateTake = false) } }.message)
@@ -526,7 +527,7 @@ class TextCallTest {
     @Test fun `with Phone and my server only the paired rewrite is not held to the own network`() = runBlocking<Unit> {
         MockWebServer().use { server ->
             pair(server)
-            SpeechFlows.save(c, SpeechFlows.load(c).copy(cloudAllowed = false))
+            assertTrue(SpeechFlows.setCloudAllowed(c, false))
             val saved = TextCall.ownNetworkDns
             // A name that resolves publicly would be refused by the own network client; the paired server is trusted at any address, so it is not used.
             TextCall.ownNetworkDns = object : Dns { override fun lookup(hostname: String) = listOf(InetAddress.getByAddress(hostname, byteArrayOf(8, 8, 8, 8))) }
@@ -739,7 +740,7 @@ class TextCallTest {
     private fun gateOff(id: String) {
         val nas = ProviderProfile("nas-speech", "NAS", "speech", "transcription", "https://nas.local/v1", "w", allowNoKey = true)
         c.saveConnection(nas, "")
-        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep(nas.id, addedAt = 1, model = "w")), cloudAllowed = false))
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep(nas.id, addedAt = 1, model = "w")))); assertTrue(SpeechFlows.setCloudAllowed(c, false))
     }
 
     private fun cloudWriting(): ProviderProfile {

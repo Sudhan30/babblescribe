@@ -24,6 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ProvidersFirstRunTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val arm = ArmDeviceRule()
     private val app get() = compose.activity
     private val prefs get() = app.appPrefs()
     private val speechServer = "My GPU / compatible speech server"
@@ -60,7 +61,6 @@ class ProvidersFirstRunTest {
         show()
         addKeylessSpeechConnection()
         assertEquals(FirstRunChoice.CLOUD, FirstRun.saved(prefs))
-        assertFalse(FirstRun.phoneRoute(prefs))
         assertFalse(prefs.contains(FirstRun.PENDING_KEY))
         // The consent sheet path: choose a model first, nothing joins the flow without a tap.
         val saved = Connections.all(app).single { it.supports(Task.SPEECH) }
@@ -73,12 +73,12 @@ class ProvidersFirstRunTest {
         show()
         addKeylessSpeechConnection()
         val saved = Connections.all(app).single { it.supports(Task.SPEECH) }
-        // Declined: Home points at Connections, never at phone Models.
+        // Declined: the flow still holds only the phone with no model (table row 24), so Home asks for a model and not for the saved connection.
         val declined = homeState(app, prefs, WeeklyScorecard(0, 0), StudioState(), "", emptyList(), microphone = true)
-        assertEquals(HomeStep.CHOOSE_PROVIDER, declined.step)
-        // A later flow save rewrites the legacy mirror to use_local = true; Home must still point at Connections.
+        assertEquals(HomeStep.CHOOSE_MODEL, declined.step)
+        // A later flow save rewrites the legacy mirror to use_local = true; the function never reads the mirror, so nothing changes.
         prefs.edit().putBoolean("use_local", true).commit()
-        assertEquals(HomeStep.CHOOSE_PROVIDER, homeState(app, prefs, WeeklyScorecard(0, 0), StudioState(), "", emptyList(), microphone = true).step)
+        assertEquals(HomeStep.CHOOSE_MODEL, homeState(app, prefs, WeeklyScorecard(0, 0), StudioState(), "", emptyList(), microphone = true).step)
         // Joined: ready.
         SpeechFlows.addToFlow(app, saved.id, "whisper-large-v3", "auto")
         val joined = homeState(app, prefs, WeeklyScorecard(0, 0), StudioState(), "", emptyList(), microphone = true)

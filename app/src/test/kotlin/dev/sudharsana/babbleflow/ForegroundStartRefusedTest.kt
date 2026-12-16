@@ -141,7 +141,7 @@ class ForegroundStartRefusedTest {
         session.startRefused(ForegroundStartRefused())
         assertEquals(StudioPhase.ERROR, session.state.value.phase)
         assertEquals(StudioFault.START_REFUSED, session.state.value.failure?.fault)
-        assertEquals(OverlayErrors.classify(session.state.value, ErrorFacts(), overlayTestText).detail.contains(ForegroundStartRefused.MESSAGE), true)
+        assertEquals(overlayTestText(R.string.overlay_err_start_refused), OverlayErrors.classify(session.state.value, ErrorFacts(), overlayTestText).sentence)
     }
 
     @Test fun `a refused first promotion ends the take in ERROR, releases the mic and does not crash`() {

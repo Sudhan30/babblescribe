@@ -237,10 +237,14 @@ internal class PolishExecutor(
         }
     }
 
-    /** A step that is not set up, a style it cannot follow, or a prompt it refuses fails the same way on every section. */
+    /**
+     * A step that is not set up, a style it cannot follow, a prompt it refuses or a model the service refused (the strict rule of [ModelRefusal],
+     * ADR-0017 section 4) fails the same way on every section. Nothing else sets a refused model: a context length error never does.
+     */
     private fun neverWorksAgain(index: Int, e: Throwable): Boolean = when {
         e is CleanupFailure && (e.kind == TextFailure.UNCONFIGURED || e.kind == AndroidDictationCleaner.CUSTOM_UNSUPPORTED) -> true
         e is CleanupHttpException && e.code == 503 && e.outcome == TextFailure.UNCONFIGURED -> true
+        e is CleanupHttpException && e.modelRefused -> true
         e is CleanupHttpException && e.code == 422 && e.kind == "prompt" -> true
         e is CleanupHttpException && e.code == 422 && e.kind == "overflow" && state[index].ok == 0 -> true
         else -> false

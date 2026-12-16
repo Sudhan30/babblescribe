@@ -83,6 +83,7 @@ class VoiceKeyboardService : InputMethodService(), LifecycleOwner, SavedStateReg
         override fun openMicPermission() {
             startActivity(Intent(this@VoiceKeyboardService, MicPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+        override fun refusedNotice(stepId: String): String? = refusedModelAction(this@VoiceKeyboardService, stepId, Task.SPEECH)?.notice(this@VoiceKeyboardService)
         override fun openApp(screen: String) {
             startActivity(Intent(this@VoiceKeyboardService, MainActivity::class.java).putExtra("screen", screen)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
@@ -99,6 +100,7 @@ class VoiceKeyboardService : InputMethodService(), LifecycleOwner, SavedStateReg
         override fun keyguardLocked(): Boolean = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
         override fun autoReturn(): Boolean = appPrefs().getBoolean("voice_keyboard_auto_return", true)
         override fun audioKept(sessionId: String): Boolean = VoiceRecordingStore.get(this@VoiceKeyboardService).exists(sessionId)
+        override fun pillWords(): PillWords = ContextPillWords(this@VoiceKeyboardService)
         override fun undoInsert(inserted: String): UndoOutcome {
             val ic = currentInputConnection ?: return UndoOutcome.NO_CONNECTION
             return undoOnConnection(ic, inserted)

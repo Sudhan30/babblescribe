@@ -88,7 +88,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-            message = e.message.orEmpty()
+            message = userText(c, e.message.orEmpty())
         }
     }
     Column(Modifier.padding(top = Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
@@ -124,7 +124,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (e: Exception) {
-                        message = e.message.orEmpty()
+                        message = userText(c, e.message.orEmpty())
                     } finally {
                         busy = false
                     }
@@ -152,7 +152,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
             scope.launch {
                 runCatching {
                     withContext(Dispatchers.IO) { c.contentResolver.openOutputStream(uri)!!.use { generated.exportWav(id, it) } }
-                }.onFailure { message = it.message.orEmpty() }
+                }.onFailure { message = userText(c, it.message.orEmpty()) }
             }
         }
     }
@@ -208,7 +208,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (e: Exception) {
-                                    message = e.message.orEmpty()
+                                    message = userText(c, e.message.orEmpty())
                                 }
                             }
                         }) { Text(stringResource(R.string.l10n_st_sj_share)) }
@@ -229,7 +229,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (e: Exception) {
-                                message = e.message.orEmpty()
+                                message = userText(c, e.message.orEmpty())
                             }
                         }
                     }) { Text(stringResource(fetchButtonLabel(local != null))) }
@@ -242,7 +242,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                                 status = "cancelled"
                                 job.put("status", status)
                                 speechJobs(c).importMember(id, "manifest", job.toString().toByteArray())
-                            }.onFailure { message = it.message.orEmpty() }
+                            }.onFailure { message = userText(c, it.message.orEmpty()) }
                         }
                     }) { Text(stringResource(R.string.l10n_st_sj_cancel)) }
                     if (local != null) {
@@ -255,7 +255,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                                     generated.delete(id)
                                     speechJobs(c).delete(id)
                                     revision++
-                                }.onFailure { message = it.message.orEmpty() }
+                                }.onFailure { message = userText(c, it.message.orEmpty()) }
                             }
                         }) { Text(stringResource(R.string.l10n_st_sj_delete)) }
                     }

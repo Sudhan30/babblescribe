@@ -263,9 +263,9 @@ class MeetingPassTest {
         run(ok)
         val failing = runner(listOf(speaker(FixedTurns(twoTurns, 2))), ScriptedSpeech(listOf(phoneInfo)) { _, _, _, _ -> PartResult.Failed(FailureKind.SERVER_ERROR, Delivery.NOT_SENT, "Server said no") })
         val result = run(failing) as PassResult.Failed
-        assertEquals("Server said no", result.message)
+        assertEquals(Problems.speech(FailureKind.SERVER_ERROR), result.message)
         val record = meetings.getMeeting("m1", 0)!!
-        assertEquals(MeetingStatus.READY, record.status); assertEquals("Server said no", record.pending?.failure)
+        assertEquals(MeetingStatus.READY, record.status); assertEquals(Problems.speech(FailureKind.SERVER_ERROR), record.pending?.failure)
         assertEquals("the earlier pass stays", 1, meetings.listPasses("m1", 0).size)
         meeting("m2")
         run(failing, id = "m2")

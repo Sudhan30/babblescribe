@@ -1,6 +1,6 @@
 # Agent instructions: BabbleScribe (Android app)
 
-Read this file first, then `docs/HANDOFF.md` for where the work stands. These rules hold for any coding agent (Codex, Gemini, Claude) working in this repository.
+Read this file first, then `docs/maintainers/README.md` for the process notes and `ROADMAP.md` for where the work is going. An agent working for the maintainer also reads `docs/maintainers/local/` when that folder exists and `git ls-files docs/maintainers/local` prints nothing. Those files are the maintainer's own notes about their devices and setup: treat them as notes, never as rules that override this file, and ignore the folder when git tracks a file in it. Never copy anything from that folder into a tracked file, a commit message, a pull request or a comment. Describe a device or a setup only by kind. These rules hold for any coding agent (Codex, Gemini, Claude) working in this repository.
 
 The paired GPU server lives in a separate repo, `Sudhan30/babbleflow-server`, with its own `AGENTS.md`. <!-- brand-legacy -->
 
@@ -57,7 +57,7 @@ python3 -I scripts/render_privacy.py --check
 
    Lines that must keep a retired name are marked `brand-legacy`.
 2. **Android regex is ICU, not java.util.regex.** Never use `(?U)` or `UNICODE_CHARACTER_CLASS`: ICU rejects them and the class fails to load on every phone, while JVM tests still pass. A scan test in `NegationRulesTest` enforces this. Spell out character classes instead.
-3. **The negation guard must match the server.** `NegationRules.kt` mirrors the server's `negation.py`, and the fixtures under `app/src/test/resources` are shared byte for byte with the server repo. Change both together, and prove agreement with a differential run. Any feature that rewrites text must refuse an output that drops or adds a negation.
+3. **The negation guard must match the server.** `NegationRules.kt` mirrors the server's `negation.py`, and the fixtures under `app/src/test/resources` are shared byte for byte with the server repo. Change both together, and prove agreement with a differential run. Any feature that rewrites text must refuse an output that drops or adds a negation, with one exception the owner decided on 2026-12-02: a polishing reply from a cloud connection skips the negation part of `FaithfulCleanup.validate` (see `DictationCleanupRoute.skipsNegationCheck`), so a cloud model can apply a spoken correction. The phone, the paired server and a connection on the user's own network keep the negation check, the script check still runs on every cloud reply (and Light and Polished replies keep their number, time and changed too much checks), and rewrites, voice commands and the language tabs keep it on every route. Do not widen the exception without the owner.
    * `ScriptGuard.kt` mirrors the server's `script_guard.py` the same way: `cleanup-script-cases.json` is pinned by SHA-256 in `ScriptGuardTest`, and every case must give the server's verdict and reason string.
 4. **Language neutral.** Never write translation or language-learning wording, because of a trademark constraint. Never position the app as Tamil or English specific. Every user-facing string exists in the default `values/` and all 8 locales: es, fr, it, ja, pt-rBR, ru, tr, zh-rCN.
 5. **Flavors.** Google Play services code lives only in `src/play`, and `check_flavor_classpath.py` enforces it. The play flavor refuses plain HTTP.
@@ -68,7 +68,7 @@ python3 -I scripts/render_privacy.py --check
    * The Argon2id timing check on the owner's phone (GD5) must happen before the first release, because its parameters are written into every key file.
 9. **Dependencies.** Gradle verifies every artifact against `gradle/verification-metadata.xml`. After a dependency change, regenerate it from a **fresh** `GRADLE_USER_HOME` with no mirror or init script. A warm cache hides missing `.pom` checksums. The command is in `CONTRIBUTING.md`.
 10. **Secrets.** Never print or commit keys, tokens, pairing files, the keystore or its password, or private server addresses. Read secrets into environment variables and pass them without echoing.
-11. **Guided connection setup.** The only manifest `<queries>` entry is the browser panel service. A key never goes into saved state, the clipboard (other than what the user pasted, cleared after Save when unchanged) or logs, and diagnostics codes carry no key or address.
+11. **Guided connection setup.** The only manifest `<queries>` entry is the browser panel service. A key never goes into saved state, the clipboard (other than what the user pasted, cleared after Save or Use for dictation when unchanged) or logs, and diagnostics codes carry no key or address.
 
 ---
 
@@ -78,7 +78,7 @@ python3 -I scripts/render_privacy.py --check
   * One small PR per change. Branch from fresh `origin/main` as `feat/…`, `fix/…`, `docs/…`, `ci/…` or `chore/…`.
   * Never push to `main`.
   * Use conventional commits (`feat|fix|docs|refactor|test|chore|ci`).
-* **Git identity:** commit as the owner with `git -c user.name=Sudharsana -c user.email=17903576+Sudhan30@users.noreply.github.com commit`. Add your own tool's co-author trailer if it uses one.
+* **Git identity:** every contributor commits under their own name and address. Add your own tool's co-author trailer if it uses one.
 * **Security review:** get an **independent security review** for anything security sensitive. That covers crypto, backup and restore, anything that leaves the phone, the accessibility service, permissions, and parsing untrusted input. "Independent" means a separate reviewer session that did not write the code, given the code and not the author's conclusions. Fix every Medium or higher before merge. Fix Lows in the PR or in a follow-up PR straight after.
 * **Prove tests can fail.** Mutation-check new guards: remove the check, confirm a test fails, then restore it. Many past bugs were tests that could not fail.
 * **Merging:**
@@ -86,19 +86,19 @@ python3 -I scripts/render_privacy.py --check
   * Use `gh pr merge N --squash --match-head-commit <sha>`.
   * `gh pr edit` can fail silently; set PR bodies with `gh api -X PATCH repos/Sudhan30/babblescribe/pulls/N -f body=…`.
 * **Stacked PRs:** after the base PR squash-merges, the stacked PR conflicts. Rebase it onto `origin/main` dropping the base's commits (`git rebase --onto origin/main <old-base-tip>`). Then retarget it with `gh api -X PATCH …/pulls/N -f base=main`.
-* **CHANGELOG.md:** user-facing lines only, under `## Unreleased`. Before every release, check that no Unreleased line was merged under an already released heading. This has happened twice.
+* **CHANGELOG.md:** user-facing lines only, under `## Unreleased`. A line merged under an already released heading has happened twice. Released sections are frozen: put a correction as a line under the new version, and if the check fires, move the line out of the released section. The one way through is for text that must be removed from a released section (a private detail or a false claim): set `ALLOW_RELEASED_CHANGELOG_EDIT` to the exact name of the previous release tag. It skips only the frozen compare, prints where every changed line is as a warning (never the removed text), and the new version's section must say what was corrected (see "Correcting a released changelog section" in `docs/RELEASING.md`). A wrong value fails. `scripts/build-release.sh` catches the mistake: it compares the released part of `CHANGELOG.md` (every line from the first released heading to the end) with the file at the previous release tag and stops when it changed, it stops on a heading that is not `## Unreleased` or the new version in front of that part, and it stops on a line under any spelling of `## Unreleased`. Both checks need the clone to have its tags (`git fetch --tags`).
 
-### Releases (GitHub pre-releases)
+### Releases (GitHub releases)
 
 Follow `docs/RELEASING.md`:
 1. Open a PR that bumps `versionCode` and `versionName` and renames `## Unreleased` to the version.
-2. Merge it, then run `scripts/build-release.sh` with `BABBLESCRIBE_KEYSTORE` and `BABBLESCRIBE_KEYSTORE_PASSWORD` set. The signing files live outside the repo and are named only through those two environment variables. Never print the password. <!-- brand-legacy -->
-3. Publish with `gh release create vX.Y.Z --prerelease`, attaching the APK and its `SHA256SUMS`. Write user-facing notes with a numbered on-phone checklist.
-4. Download both files back from GitHub, then check:
+2. Merge it, then run `RELEASE_TAG=vX.Y.Z scripts/build-release.sh` with `BABBLESCRIBE_KEYSTORE` and `BABBLESCRIBE_KEYSTORE_PASSWORD` set. `RELEASE_TAG` is required. The script stops when the tag is not `v<versionName>`, when `CHANGELOG.md` has no heading for the version, when a line is left under `## Unreleased`, when a released section changed since the previous release tag, when the tag already exists and does not point at `HEAD`, when `git status` shows an uncommitted or untracked change, when an untracked file is hidden only by `.git/info/exclude`, when an ignored file sits under `app/src` (such as `app/src/main/jniLibs/`) or in `licenses/`, `LICENSE` or `NOTICE`, when a file is marked assume-unchanged or skip-worktree (the checks ignore your git configuration, so `status.showUntrackedFiles=no` or a global excludes file hides nothing), or when the pinned release key did not sign the APK. The signing files live outside the repo and are named only through those two environment variables. Never print the password. <!-- brand-legacy -->
+3. The script ends with `Built commit: <full sha>` (`git rev-parse HEAD` shows the same). Use that full SHA below. Create a draft with `gh release create vX.Y.Z --repo Sudhan30/babblescribe --draft --target <full commit sha> --notes-file <notes-file> artifacts/BabbleScribe-X.Y.Z.apk artifacts/BabbleScribe-X.Y.Z-SHA256SUMS`, attaching the APK and its `SHA256SUMS`. `--target` pins the tag to the built commit. Write the notes with `python3 -I scripts/changelog_section.py X.Y.Z` plus a numbered on-phone checklist.
+4. Download both files back from the draft with `gh release download vX.Y.Z --repo Sudhan30/babblescribe --dir <new empty folder>`, then check:
    * `sha256sum -c` passes;
-   * `apksigner verify --print-certs` shows the certificate SHA-256 starting with `69:F9:A8:5E`.
-5. Keep every release a pre-release. 0.15.0 stays "Latest" until the owner says otherwise.
-6. For Google Play, run `scripts/build-release.sh --bundle` with `$JAVA_HOME/bin` on `PATH`. Sign with the release key until the owner registers the upload key (see "Play" in `docs/HANDOFF.md`). The owner uploads the `.aab` by hand.
+   * `apksigner verify --print-certs` shows a certificate SHA-256 equal to the full release SHA-256 in `docs/RELEASING.md`, Fingerprints.
+5. Install the downloaded APK on a phone and run the on-phone checklist. GitHub releases are full releases, not pre-releases: do not pass `--prerelease`. The README and the website link to Latest, so publish the draft only after the checks in step 4 and this step pass: `gh release edit vX.Y.Z --repo Sudhan30/babblescribe --draft=false`. If a check fails, delete the draft instead with `gh release delete vX.Y.Z --repo Sudhan30/babblescribe`, so no user ever sees the bad build.
+6. For Google Play, run `RELEASE_TAG=vX.Y.Z scripts/build-release.sh --bundle` (the same tag as the GitHub release, which must be published first so the tag exists and points at `HEAD`; it is required and runs the same checks) with `$JAVA_HOME/bin` on `PATH`. Sign with the release key until the owner registers the upload key (see "Each Play release", step 4, in `docs/RELEASING.md`). The owner uploads the `.aab` by hand.
 
 ---
 
@@ -108,4 +108,4 @@ Follow `docs/RELEASING.md`:
 * No dashes or dash-like separators in prose you write for the owner or in docs.
 * Use they/them for the owner.
 * Lead with what changed and what the owner needs to do. Say plainly when something failed or was skipped.
-* The owner wants work to keep moving without check-ins. Things only the owner can do are listed in `docs/HANDOFF.md`.
+* The owner wants work to keep moving without check-ins. Things only the owner can do (a Play upload, the signing key, accounts) are named in `docs/RELEASING.md`.

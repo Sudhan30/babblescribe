@@ -33,10 +33,10 @@ class OverlayLayoutRegressionTest {
         val service = Robolectric.buildService(DictationOverlayService::class.java).create().get()
         try {
             var dismissed = false
-            val error = OverlayError(ErrorClass.TEMPORARY, "Detailed recovery instructions. ".repeat(12),
+            val error = OverlayError(ErrorClass.TEMPORARY, "A long explanation that must remain readable.",
                 listOf(ErrorAction.RETRY, ErrorAction.COPY, ErrorAction.OPEN, ErrorAction.SETTINGS, ErrorAction.DISMISS),
-                openLabel = "Open recording", settingsLabel = "Connection settings")
-            val view = service.errorPanelView("A long explanation that must remain readable.", error) { dismissed = it == ErrorAction.DISMISS }
+                kept = "Detailed recovery instructions. ".repeat(12), openLabel = "Open recording", settingsLabel = "Connection settings")
+            val view = service.errorPanelView(error) { dismissed = it == ErrorAction.DISMISS }
             val bubble = WindowManager.LayoutParams().apply { width = 112; height = 112 }
             val params = DictationOverlayService::class.java.getDeclaredMethod("panelParams", View::class.java, WindowManager.LayoutParams::class.java)
                 .apply { isAccessible = true }.invoke(service, view, bubble) as WindowManager.LayoutParams
@@ -59,7 +59,7 @@ class OverlayLayoutRegressionTest {
             service.appPrefs().edit().clear().putBoolean("use_local", false).commit()
             DictationOverlayService::class.java.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(service)
             shadowOf(Looper.getMainLooper()).idle()
-            service.updatePill(StudioState(phase = StudioPhase.PROCESSING, source = "overlay"), "Transcribing")
+            service.updatePill(StudioState(phase = StudioPhase.PROCESSING, source = "overlay"), null)
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(300))
             val params = field(service, "layoutParams") as WindowManager.LayoutParams
             val label = field(service, "pillText") as TextView

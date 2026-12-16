@@ -27,8 +27,10 @@ class StepSheetModelListTest {
         }
         val browse = compose.onAllNodes(hasText("Choose from latest models") or hasText("Choose a speech to text model"))
         browse.onFirst().performClick()
-        compose.waitUntilIdling { compose.onAllNodes(hasText("key", substring = true, ignoreCase = true)).fetchSemanticsNodes().isNotEmpty() }
-        assertTrue("the failure reason is shown", compose.onAllNodes(hasText("key", substring = true, ignoreCase = true)).fetchSemanticsNodes().isNotEmpty())
+        // The reason is the typed note rendered from the resource files, not the exception's English words.
+        val reason = c.getString(R.string.cm_key_needed)
+        compose.waitUntilIdling { compose.onAllNodesWithText(reason).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue("the failure reason is shown", compose.onAllNodesWithText(reason).fetchSemanticsNodes().isNotEmpty())
         compose.onAllNodesWithText(MODEL_LIST_HINT).assertCountEquals(0)
     }
 }

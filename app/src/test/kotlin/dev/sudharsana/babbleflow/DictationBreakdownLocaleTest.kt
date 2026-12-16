@@ -90,7 +90,7 @@ class DictationBreakdownLocaleTest {
     @Test fun `a linked dictation with no stored call rows shows the Spanish no rows note`() {
         compose.setContent { DictationBreakdownSheet(c, entry, {}, {}, loadCalls = { emptyList() }) }
         compose.waitUntilIdling { compose.onAllNodesWithTag("breakdown-cost-note").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("breakdown-cost-note").assertTextEquals(c.getString(R.string.l10n_st_bd_no_rows))
+        compose.onNodeWithTag("breakdown-cost-note").assertTextEquals(c.getString(R.string.l10n_st_bd_no_rows, c.getString(R.string.notes_delete_all), c.getString(R.string.l10n_set_usage_clear_button)))
         compose.onAllNodesWithText("No call record is stored", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("Not known").assertCountEquals(0)
     }

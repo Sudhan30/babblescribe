@@ -132,7 +132,7 @@ class PolishModelChooserTest {
     }
 
     @Test fun `the summary line and the sheet texts name speed, size, styles and languages`() {
-        assertEquals("Fastest · ${sizeText(app, e2b.bytes)} · Light", PolishingList.summary(app, e2b, LocalPolishSpeed.FASTEST))
+        assertEquals("Fastest · ${sizeText(app, e2b.bytes)} · Light polish", PolishingList.summary(app, e2b, LocalPolishSpeed.FASTEST))
         assertEquals("All languages", PolishingList.languagesText(e2b))
         assertEquals("English", PolishingList.languagesText(e2b.copy(languages = setOf("en")), java.util.Locale.ENGLISH))
     }
@@ -165,8 +165,8 @@ class PolishModelChooserTest {
         compose.waitUntilIdling { exists("polishing-row-${e2b.id}") }
         val y = { id: String -> compose.onNodeWithTag("polishing-row-$id").fetchSemanticsNode().positionInRoot.y }
         assertTrue(y(e2b.id) < y(e4b.id))
-        compose.onNodeWithText("Fastest · ${sizeText(app, e2b.bytes)} · Light").assertExists()
-        compose.onNodeWithText("Slowest · ${sizeText(app, e4b.bytes)} · Light, Polished").assertExists()
+        compose.onNodeWithText("Fastest · ${sizeText(app, e2b.bytes)} · Light polish").assertExists()
+        compose.onNodeWithText("Slowest · ${sizeText(app, e4b.bytes)} · Light polish, Polished").assertExists()
         assertTrue(exists("polishing-recommended-${e2b.id}"))
         assertFalse(exists("polishing-recommended-${e4b.id}"))
         assertTrue(exists("polishing-download-${e2b.id}") && exists("polishing-download-${e4b.id}"))
@@ -208,7 +208,7 @@ class PolishModelChooserTest {
         compose.waitUntilIdling { exists("polishing-sheet-licence") }
         compose.onNodeWithText(sizeText(app, e2b.bytes)).assertExists()
         compose.onNodeWithText("Fastest").assertExists(); compose.onNodeWithText("All languages").assertExists()
-        compose.onNodeWithText("Light").assertExists(); compose.onNodeWithText("Apache License 2.0").assertExists()
+        compose.onNodeWithText("Light polish").assertExists(); compose.onNodeWithText("Apache License 2.0").assertExists()
         assertTrue(exists("polishing-sheet-remove"))
     }
 

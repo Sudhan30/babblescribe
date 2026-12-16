@@ -45,6 +45,7 @@ import javax.crypto.KeyGenerator
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SettingsScreenshotTest {
+    @get:org.junit.Rule val arm = ArmDeviceRule()
     @get:org.junit.Rule val nightModeReset = NightModeReset()
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private lateinit var history: TranscriptRepository
@@ -121,15 +122,15 @@ class SettingsScreenshotTest {
         compose.onNodeWithText(PhoneOnly.LABEL).assertIsDisplayed()
         compose.onNodeWithText("FROM VOICE TO WORDS").assertIsDisplayed()
         compose.onNodeWithText("Whisper Base · on this phone · English, Tamil").assertIsDisplayed()
-        compose.onNodeWithText("Not set up").assertIsDisplayed()
+        compose.onNodeWithText("Speech and polishing order, services, models and writing").assertIsDisplayed()
         compose.onNodeWithText("Voice keyboard off, floating mic on").assertIsDisplayed()
         capture("settings-1-top", appearance)
-        // Speech holds the recognition rows.
+        // Speech holds the three cards and languages.
         compose.onNodeWithText("Speech").performClick()
-        compose.onNodeWithText("Models on this phone").assertIsDisplayed()
+        compose.onNodeWithText("How should BabbleScribe hear you?").assertIsDisplayed()
+        compose.onNodeWithText("Models on this phone").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Whisper Base · on this phone").assertIsDisplayed()
-        compose.onNodeWithText("English, Tamil").assertIsDisplayed()
-        compose.onNodeWithText("Speaker labels").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("English, Tamil").performScrollTo().assertIsDisplayed()
         capture("settings-1b-speech", appearance)
         compose.onNodeWithContentDescription("Back to settings").performClick()
         // Typing holds the keyboard, the floating mic, snippets, the dictionary and voice commands.
@@ -140,19 +141,24 @@ class SettingsScreenshotTest {
         capture("settings-2b-voice-keyboard", appearance)
         compose.onNodeWithText("Size and position").performScrollTo()
         compose.onNodeWithText("FLOATING MIC").assertIsDisplayed()
-        compose.onNodeWithText("85% size · 60% see-through · right side").assertIsDisplayed()
+        compose.onNodeWithText("85% size · 40% see-through · right side").assertIsDisplayed()
         capture("settings-2-floating-mic", appearance)
         compose.onNodeWithText("Words & names: 3 · saved on this phone").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Back to settings").performClick()
-        // More holds the data, backup, connections, appearance and About rows.
+        // More holds the data, backup, permissions, appearance and About rows.
         compose.onNodeWithText("More").performClick()
-        compose.onNodeWithText("My GPU server").performScrollTo()
+        compose.onNodeWithText("Backup & restore").performScrollTo()
         compose.waitUntilIdling { compose.onAllNodesWithText("42 saved notes · clears your scorecard").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("42 saved notes · clears your scorecard").assertIsDisplayed()
         capture("history-settings", appearance)
         compose.onNodeWithText("Licences").performScrollTo()
         compose.onNodeWithText("ABOUT").assertIsDisplayed()
         capture("settings-3-bottom", appearance)
+        compose.onNodeWithContentDescription("Back to settings").performClick()
+        compose.onNodeWithText("Advanced").performClick()
+        compose.onNodeWithText("Speaker labels").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("My GPU server").performScrollTo().assertIsDisplayed()
+        capture("settings-4-advanced", appearance)
     }
 
     @Test fun settingsLight() = settings("Light")

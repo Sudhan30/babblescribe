@@ -65,7 +65,7 @@ class FirstRunJourneyTest {
 
     /** No Settings screen, no declared tab and no bottom bar: the wizard owns the screen. */
     private fun assertNoSettings() {
-        listOf("Change how speech is recognised", "Settings", "Notes", "Insights").forEach {
+        listOf("Advanced", "Settings", "Notes", "Insights").forEach {
             compose.onAllNodesWithText(it, useUnmergedTree = true).assertCountEquals(0)
         }
     }
@@ -85,9 +85,9 @@ class FirstRunJourneyTest {
         compose.onNodeWithText("Get a speech model").assertIsDisplayed()
         compose.onNodeWithText("Continue").performClick()
 
-        // 2. Polishing: the style is picked inside the wizard.
+        // 2. Polishing: starts off with one switch; Continue keeps it off.
         onStep(3)
-        compose.onNodeWithTag("setup-style-light").assertIsDisplayed()
+        compose.onNodeWithText("Polish my dictation").assertIsDisplayed()
         compose.onNodeWithTag("setup-polish-continue").performScrollTo().performClick()
 
         // 3. Microphone: already allowed.

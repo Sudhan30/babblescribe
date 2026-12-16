@@ -68,7 +68,7 @@ class GeminiSpeechEngine(
         if (!response.isSuccessful) {
             val snippet = SpeechHttp.errorSnippet(response)
             if (response.code == 400 && THINKING.containsMatchIn(snippet)) onThinkingRefused()
-            return classify(response.code, response.headers, snippet)
+            return classify(response.code, response.headers, snippet, model = server.model)
         }
         val body = SpeechHttp.cappedBody(response)
             ?: return Failed(FailureKind.DEADLINE_OR_BAD_RESPONSE, Delivery.MAYBE_PROCESSED, note = SpeechHttp.TOO_LARGE)
@@ -87,7 +87,6 @@ class GeminiSpeechEngine(
         const val HOST = "generativelanguage.googleapis.com"
         const val NAME = "Gemini"
         const val PROTOCOL = "gemini_speech"
-        const val USER_AGENT = "BabbleScribe/0.1.1 Android"
         private const val BAD_KEY = "Invalid API key characters"
 
         /**
@@ -300,8 +299,16 @@ class GeminiSpeechEngine(
             return canGenerate && id.startsWith("gemini-") && validModel(id) && EXCLUDED.none { it in id }
         }
 
+        /** True for a model of the list that writes text: `generateContent` (or no method list), without text to speech, image, live, embedding and the other kinds in [EXCLUDED]. Gemma models stay. */
+        internal fun textModel(item: JSONObject): Boolean {
+            val id = item.optString("name").removePrefix("models/")
+            val methods = item.optJSONArray("supportedGenerationMethods")
+            val canGenerate = methods == null || (0 until methods.length()).any { methods.optString(it) == "generateContent" }
+            return canGenerate && EXCLUDED.none { it in id }
+        }
+
         /** Error kinds. A 429 with a daily quota is out of quota; any other is a rate limit that carries Google's own wait. Never echoes a body. */
-        fun classify(status: Int, headers: Headers, bodySnippet: String, nowMs: Long = System.currentTimeMillis()): Failed {
+        fun classify(status: Int, headers: Headers, bodySnippet: String, nowMs: Long = System.currentTimeMillis(), model: String = ""): Failed {
             val (base, headerWait) = ProviderFailures.kind(status, headers, bodySnippet, nowMs)
             val error = try { JsonGuard.objectValue(bodySnippet).optJSONObject("error") } catch (_: Exception) { null }
             val message = error?.optString("message").orEmpty()
@@ -324,7 +331,7 @@ class GeminiSpeechEngine(
                 else -> "Gemini returned HTTP $status"
             }
             val delivery = if (kind == FailureKind.SERVER_ERROR) Delivery.MAYBE_PROCESSED else Delivery.NOT_SENT
-            return Failed(kind, delivery, wait, status, note, modelHint = status in setOf(400, 404) && !keyInvalid && message.contains("model", ignoreCase = true))
+            return Failed(kind, delivery, wait, status, note, modelHint = !keyInvalid && ModelRefusal.strict(status, bodySnippet, model, ModelRefusal.Service.GEMINI), jsonAnswer = ModelRefusal.jsonError(bodySnippet))
         }
 
         /** `error.details[].retryDelay` of a RetryInfo entry (`"37s"` or `"37.5s"`), in milliseconds. */

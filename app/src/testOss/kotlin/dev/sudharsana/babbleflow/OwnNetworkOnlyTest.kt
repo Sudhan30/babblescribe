@@ -179,7 +179,7 @@ class OwnNetworkOnlyTest {
         c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated",true).commit()
         val cloud=ProviderProfile("cloud","Cloud","speech","transcription","https://api.example.com/v1","m",allowNoKey=true)
         c.saveConnection(cloud,"")
-        SpeechFlows.save(c,SpeechFlow(steps=listOf(FlowStep("cloud",addedAt=1,model="m")),cloudAllowed=false))
+        SpeechFlows.save(c, SpeechFlow(steps=listOf(FlowStep("cloud",addedAt=1,model="m")))); assertTrue(SpeechFlows.setCloudAllowed(c, false))
         val route=StudioRoute.capture(c)
         assertFalse(route.cloudAllowed)
         val engine=FakeEngine(EngineNetwork.CLOUD)

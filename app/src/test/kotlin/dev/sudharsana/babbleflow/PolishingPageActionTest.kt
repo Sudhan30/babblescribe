@@ -1,0 +1,244 @@
+package dev.sudharsana.babbleflow
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+/**
+ * S4: the Polishing page's one action (cases a..d), the switch, the simple consent sheet, downloading progress, On this phone only,
+ * sample refusals, and the Custom phone-only line.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
+class PolishingPageActionTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val c get() = compose.activity
+    private val gib = 1024L * 1024L * 1024L
+    private val e2b = LocalPolishModels.GEMMA_4_E2B
+    private val e4b = LocalPolishModels.GEMMA_4_E4B
+    private var opened = ""
+
+    @Before fun setup() {
+        LocalPolishDownloads.resetForTest()
+        c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        PhoneOnly.set(c, false)
+        PolishFlows.save(c, PolishFlow(1, false, emptyList()))
+        PolishStyles.save(c, PolishStyles.LIGHT)
+        File(c.filesDir, "models/polish").deleteRecursively()
+        LocalPhoneModel.deviceProvider = { LocalPolishDevice(listOf("arm64-v8a"), 12 * gib, 50 * gib) }
+        opened = ""
+    }
+
+    @After fun tearDown() {
+        LocalPhoneModel.deviceProvider = LocalPhoneModel::device
+        LocalPolishDownloads.resetForTest()
+        PhoneOnly.set(c, false)
+    }
+
+    private fun installModel(m: LocalPolishModel) {
+        val dir = File(c.filesDir, "models/polish").apply { mkdirs() }
+        val file = File(dir, m.fileName)
+        java.io.RandomAccessFile(file, "rw").use { it.setLength(m.bytes) }
+        File(dir, "${m.id}.ok.json").writeText(
+            """{"sha256":"${m.sha256}","bytes":${m.bytes},"mtime":${file.lastModified()},"verifiedAt":1,"appVersion":"${BuildConfig.VERSION_NAME}"}""",
+        )
+    }
+
+    private fun show() {
+        compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(c, c.appPrefs(), 0) { opened = it } } }
+        compose.waitForIdle()
+    }
+
+    private fun tapSwitch() = compose.onNode(hasText("Polish my dictation") and isToggleable()).performScrollTo().performClick()
+
+    @Test fun `opening the page writes nothing`() {
+        PolishFlows.save(c, PolishFlow(1, true, emptyList()))
+        val before = c.appPrefs().all.toMap()
+        show()
+        assertEquals(before, c.appPrefs().all)
+        compose.onNodeWithTag("polish-hint").assertExists()
+    }
+
+    @Test fun `case a turns polishing on and adds the installed phone model with no prompt`() {
+        installModel(e4b)
+        show()
+        tapSwitch()
+        compose.waitForIdle()
+        val flow = PolishFlows.load(c)
+        assertTrue(flow.enabled)
+        assertTrue(flow.steps.any { it.isPhone && it.model == e4b.id })
+        compose.onAllNodesWithText("Add and download").assertCountEquals(0)
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+    }
+
+    @Test fun `case a as a standing hint adds the phone step with no dialog`() {
+        installModel(e4b)
+        PolishFlows.save(c, PolishFlow(1, true, emptyList()))
+        show()
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertTrue(PolishFlows.load(c).steps.any { it.isPhone && it.model == e4b.id })
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+    }
+
+    @Test fun `case b offers Polish with service, uses simple sheet, and turns polishing on only after Use for polishing`() {
+        val openrouter = ProviderProfile("or", "OpenRouter", "both", "openai", "https://openrouter.ai/api/v1", "openai/whisper-1", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("or", addedAt = 1, model = "openai/whisper-1"))))
+        show()
+
+        // Declining "Not now" leaves polishing off and shows the hint with "Polish with OpenRouter".
+        tapSwitch()
+        compose.waitForIdle()
+        compose.onNodeWithText("Use OpenRouter for polishing?").assertExists()
+        compose.onNodeWithText("Use for polishing").assertExists()
+        compose.onNodeWithText(c.getString(R.string.use_chip_passes_on, "OpenRouter")).assertExists()
+        compose.onNodeWithText("Not now").performClick()
+        compose.waitForIdle()
+        assertFalse(PolishFlows.load(c).enabled)
+        assertTrue(PolishFlows.load(c).steps.isEmpty())
+        compose.onNodeWithTag("polish-hint").assertExists()
+        compose.onNodeWithTag("polish-action").assertExists()
+
+        // Confirming from the button adds the step (hint disappears); confirming from the switch also turns polishing on.
+        tapSwitch()
+        compose.waitForIdle()
+        compose.onNodeWithText("Use for polishing").performClick()
+        compose.waitForIdle()
+        val flow = PolishFlows.load(c)
+        assertTrue(flow.enabled)
+        assertEquals(listOf("or"), flow.steps.map { it.target })
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+    }
+
+    @Test fun `Advanced consent sheet keeps today's title and buttons`() {
+        val openrouter = ProviderProfile("or", "OpenRouter", "both", "openai", "https://openrouter.ai/api/v1", "openai/whisper-1", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        val conn = Connections.all(c).first { it.id == "or" }
+        compose.setContent { BabbleFlowTheme(false) { AddToPolishFlowDialog(c, conn, "openai/gpt-4o-mini", savedNow = true) {} } }
+        compose.onNodeWithText("OpenRouter joins your polishing flow as step 1").assertExists()
+        compose.onNodeWithText("Add to flow").assertExists()
+        compose.onNodeWithText("Save without adding").assertExists()
+    }
+
+    @Test fun `case c opens AddPhoneStepDialog and dismissing writes nothing`() {
+        PolishFlows.save(c, PolishFlow(1, true, emptyList()))
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithText("Polish on this phone").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Cancel").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        assertTrue(PolishFlows.load(c).steps.isEmpty())
+        compose.onNodeWithTag("polish-hint").assertExists()
+    }
+
+    @Test fun `case d opens Polishing flow when no other option applies`() {
+        LocalPhoneModel.deviceProvider = { LocalPolishDevice(listOf("x86_64"), 12 * gib, 50 * gib) }
+        show()
+        tapSwitch()
+        compose.waitForIdle()
+        assertEquals(Routes.POLISH_FLOW, opened)
+        assertFalse(PolishFlows.load(c).enabled)
+    }
+
+    @Test fun `Custom with only a This phone step counts as nowhere to run`() {
+        installModel(e4b)
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        PolishStyles.saveCustom(c, "Make bullets")
+        show()
+        compose.onNodeWithTag("polish-hint").assertExists()
+        compose.onNodeWithText("Open Polishing flow").assertExists()
+    }
+
+    @Test fun `a This phone step whose model is downloading shows its progress and no hint`() {
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        LocalPolishDownloads.publish(e4b.id, DownloadState.Downloading(0.42f))
+        show()
+        compose.onNodeWithTag("polish-phone-progress").assertExists()
+        compose.onNodeWithText("${e4b.displayName} · Downloading 42%").assertExists()
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+        compose.onAllNodesWithTag("polish-action").assertCountEquals(0)
+    }
+
+    @Test fun `on a phone that could run a larger model, a running download of setupRecommendedModel shows that model and no hint`() {
+        // 12 GiB phone would normally pick e4b via LocalPhoneModel.choose, but the step names setupRecommendedModel (e2b).
+        val recommended = setupRecommendedModel(LocalPolishDevice(listOf("arm64-v8a"), 12 * gib, 50 * gib))!!
+        assertEquals(e2b.id, recommended.id)
+        PolishFlows.addPhone(c, recommended.id, enable = true)
+        LocalPolishDownloads.publish(recommended.id, DownloadState.Downloading(0.35f))
+        show()
+        compose.onNodeWithText("${recommended.displayName} · Downloading 35%").assertExists()
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+        compose.onAllNodesWithTag("polish-action").assertCountEquals(0)
+    }
+
+    @Test fun `with On this phone only on, only case a is offered and the paused line shows otherwise`() {
+        PhoneOnly.set(c, true)
+        val openrouter = ProviderProfile("or", "OpenRouter", "both", "openai", "https://openrouter.ai/api/v1", "openai/whisper-1", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("or", addedAt = 1, model = "openai/whisper-1"))))
+
+        show()
+        tapSwitch()
+        compose.waitForIdle()
+        assertFalse(PolishFlows.load(c).enabled)
+        compose.onNodeWithTag("polish-paused").assertExists()
+        compose.onAllNodesWithTag("polish-action").assertCountEquals(0)
+
+        // When a model is already on the phone, case a still works under On this phone only.
+        compose.activityRule.scenario.recreate()
+        installModel(e4b)
+        show()
+        tapSwitch()
+        compose.waitForIdle()
+        assertTrue(PolishFlows.load(c).enabled)
+    }
+
+    @Test fun `the sample shows Polishing is off while off and never repeats the hint`() {
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("sample-refusal").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Polishing is off").assertExists()
+        compose.onNodeWithTag("sample-run").assertIsNotEnabled()
+
+        compose.activityRule.scenario.recreate()
+        PolishFlows.save(c, PolishFlow(1, true, emptyList()))
+        show()
+        compose.onNodeWithTag("polish-hint").assertExists()
+        compose.onAllNodesWithTag("sample-refusal").assertCountEquals(0)
+        compose.onNodeWithTag("sample-run").assertIsNotEnabled()
+    }
+
+    @Test fun `the Custom line is hidden when a later step can run Custom`() {
+        installModel(e2b)
+        val openrouter = ProviderProfile("or", "OpenRouter", "text", "openai", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep("phone", addedAt = 1, model = e2b.id), FlowStep("or", addedAt = 2, model = "openai/gpt-4o-mini"))))
+        PolishStyles.saveCustom(c, "Make bullets")
+        show()
+        compose.onAllNodesWithText(c.getString(R.string.polish_style_phone_custom_light, e2b.displayName)).assertCountEquals(0)
+    }
+}

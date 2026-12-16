@@ -74,7 +74,7 @@ class UsageScreenTest {
             assertEquals("4 calls", card.periods.first().second)
             for (word in listOf("$", "about", "not reported", "tokens", "min", "charged")) assertFalse("$word in $text", text.contains(word))
         }
-        assertEquals(listOf("Speech · median 800 ms · p95 2.5 s · 4 calls"), r.phone.latency)
+        assertEquals(listOf("Speech · median 800 ms · most within 2.5 s · 4 calls"), r.phone.latency)
         assertEquals("My GPU server", r.server.title); assertEquals("This phone", r.phone.title)
         r.recent.forEach { line -> assertFalse(line, line.contains("$") || line.contains("about") || line.contains("not reported")) }
         assertTrue(r.recent[0].startsWith("14:00 · Speech · This phone · whisper-large-v3 · 1.2 s"))
@@ -104,10 +104,10 @@ class UsageScreenTest {
         assertEquals("12,340 of 100,000 credits used · resets Nov 14 · checked 14:30", cards.getValue("el1").balanceLine)
     }
 
-    @Test fun `latency lists median and p95 per feature and the footnotes carry the price version`() {
+    @Test fun `latency lists the median and the time most calls finished within, per feature and the footnotes carry the price version`() {
         val data = empty.copy(latency = listOf(LatencyStat("g1", "speech", 10, 1200, 3400)), priceVersion = "2026-10-30")
         val r = report(data, groq)
-        assertEquals(listOf("Speech · median 1.2 s · p95 3.4 s · 10 calls"), r.cards.single().latency)
+        assertEquals(listOf("Speech · median 1.2 s · most within 3.4 s · 10 calls"), r.cards.single().latency)
         assertEquals("Private sessions add to totals only, and private on phone polishing adds nothing.", r.footnotes[0])
         assertEquals("Estimates use list prices from 2026-10-30; free allowances are not subtracted.", r.footnotes[1])
         assertEquals("Calls this phone made to your connections. 'About' marks an estimate.", r.intro)

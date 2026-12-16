@@ -255,7 +255,7 @@ internal class MeetingPassRunner(private val d: PassDeps) {
                     is PartResult.Failed -> when (result.kind) {
                         FailureKind.EMPTY -> d.recordings.text(noteId, i, StudioText(""))
                         FailureKind.CANCELLED -> throw CancellationException("cancelled")
-                        else -> return@guarded PassResult.Failed(result.note, offerPlain = false, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED)
+                        else -> return@guarded PassResult.Failed(Problems.speech(result.kind), offerPlain = false, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED)
                     }
                 }
             }
@@ -294,7 +294,7 @@ internal class MeetingPassRunner(private val d: PassDeps) {
                 // Recorded before the cancel is thrown, so a stop after an upload still asks before the meeting is sent again.
                 if (found.maybeCharged) markBilled(noteId, epoch)
                 if (outcome.kind == FailureKind.CANCELLED) throw CancellationException("cancelled")
-                return PassResult.Failed(outcome.note, offerPlain = true, maybeCharged = found.maybeCharged)
+                return PassResult.Failed(Problems.speech(outcome.kind), offerPlain = true, maybeCharged = found.maybeCharged)
             }
             is SpeakerOutcome.Words -> {
                 if (found.maybeCharged) markBilled(noteId, epoch)
@@ -352,7 +352,7 @@ internal class MeetingPassRunner(private val d: PassDeps) {
                     is PartResult.Failed -> when (result.kind) {
                         FailureKind.EMPTY -> StudioText("").also { d.recordings.text(noteId, i, it) }
                         FailureKind.CANCELLED -> throw CancellationException("cancelled")
-                        else -> return Stage.Failed(PassResult.Failed(result.note, offerPlain = true, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED))
+                        else -> return Stage.Failed(PassResult.Failed(Problems.speech(result.kind), offerPlain = true, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED))
                     }
                     is PartResult.Text -> {
                         val timed = result.words?.takeIf { it.isNotEmpty() }
@@ -400,7 +400,7 @@ internal class MeetingPassRunner(private val d: PassDeps) {
                             is PartResult.Failed -> when (result.kind) {
                                 FailureKind.EMPTY -> "".also { d.recordings.text(noteId, i, StudioText("")) }
                                 FailureKind.CANCELLED -> throw CancellationException("cancelled")
-                                else -> return Stage.Failed(PassResult.Failed(result.note, offerPlain = true, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED))
+                                else -> return Stage.Failed(PassResult.Failed(Problems.speech(result.kind), offerPlain = true, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED))
                             }
                             is PartResult.Text -> {
                                 language = language ?: result.language

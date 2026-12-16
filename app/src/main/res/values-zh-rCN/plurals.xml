@@ -152,4 +152,8 @@
         <item quantity="one">已添加 %1$d 个文本片段</item>
         <item quantity="other">已添加 %1$d 个文本片段</item>
     </plurals>
+    <plurals name="themes_provenance_read">
+        <item quantity="one">已读取 %2$d 条笔记中的 %1$d 条 · %3$s · %4$s</item>
+        <item quantity="other">已读取 %2$d 条笔记中的 %1$d 条 · %3$s · %4$s</item>
+    </plurals>
 </resources>

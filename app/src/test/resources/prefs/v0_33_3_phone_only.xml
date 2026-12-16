@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="provider_profiles_migrated" value="true" />
+    <int name="routing_version" value="2" />
+    <boolean name="use_local" value="true" />
+    <string name="speech_choice">phone</string>
+    <string name="model_name">sherpa-onnx-whisper-base</string>
+    <string name="connections">{&quot;version&quot;:1,&quot;connections&quot;:[]}</string>
+    <string name="speech_flow_v2">{&quot;version&quot;:2,&quot;steps&quot;:[{&quot;target&quot;:&quot;phone&quot;,&quot;enabled&quot;:true,&quot;skip_in_private&quot;:false,&quot;added_at&quot;:0,&quot;held&quot;:false,&quot;id&quot;:&quot;s-phone&quot;,&quot;model&quot;:&quot;&quot;,&quot;language&quot;:&quot;auto&quot;}],&quot;on_empty&quot;:&quot;stop&quot;,&quot;cloud_allowed&quot;:true}</string>
+</map>

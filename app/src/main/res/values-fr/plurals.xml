@@ -152,4 +152,8 @@
         <item quantity="one">%1$d extrait ajouté</item>
         <item quantity="other">%1$d extraits ajoutés</item>
     </plurals>
+    <plurals name="themes_provenance_read">
+        <item quantity="one">%1$d sur %2$d note lue · %3$s · %4$s</item>
+        <item quantity="other">%1$d sur %2$d notes lues · %3$s · %4$s</item>
+    </plurals>
 </resources>

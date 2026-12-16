@@ -106,8 +106,8 @@ class NoLanguageModelTest {
             failure = StudioFailure(FailureKind.NO_LANGUAGE_MODEL, Delivery.NOT_SENT))
         val error = OverlayErrors.classify(state, ErrorFacts(audioKept = true), overlayTestText)
         assertEquals(ErrorClass.CONFIGURATION, error.kind)
-        assertTrue(error.detail, error.detail.startsWith("No speech model for this language. Download one in Models."))
-        assertEquals(Routes.MODELS, error.settingsScreen); assertEquals("Models", error.settingsLabel)
+        assertEquals(overlayTestText(R.string.overlay_err_no_language_model), error.sentence)
+        assertEquals(Routes.MODELS, error.settingsScreen); assertEquals(overlayTestText(R.string.overlay_error_models), error.settingsLabel)
         assertTrue(ErrorAction.SETTINGS in error.actions); assertFalse(ErrorAction.RETRY in error.actions)
         assertFalse(OverlayErrors.retrySafe(state.failure))
     }

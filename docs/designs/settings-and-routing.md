@@ -43,7 +43,7 @@ A first run journey test proves that a new user who picks the phone path never n
 2.  **One routing table** in `Routes.kt`. Every route, alias, title, Back label, parent and bar item comes from it. Every `screen` string the app sends is known, and a test proves it.
 3.  **Every old name keeps working,** with no end date, and lands at the top of the screen that replaced it.
 4.  **Settings is a status board:** On this phone only, Speech, Polishing, Writing (marked "when you ask"), Typing, More.
-5.  **Each setting is reached from one status board row.** No Settings screen repeats another screen's control. Shortcuts outside Settings open the owning screen. One structural navigation test guards this.
+5.  **Each setting is reached from one status board row.** No Settings screen repeats another screen's control. Shortcuts outside Settings open the owning screen. One structural navigation test guards this. Restated 2026-12-09 in [simple-by-default.md](simple-by-default.md): every expert screen has one standing row, on the Advanced page, and a simple page opens one only from the state it shows.
 6.  **A new user who picks the phone path finishes setup and sees a transcript without opening Settings.** A journey test proves it.
 7.  **Every new or changed string ships in all 9 locales,** and locale checks run in CI.
 
@@ -193,7 +193,7 @@ The weekly goal row stays under Your data until [notes-list.md](notes-list.md) P
 
 **Declared shortcuts** (allowed outside the board; each opens or acts on the owning setting): On this phone only on Home, Settings and the voice keyboard (`PRIVACY.md` names all three); first run for speech model and polishing style; the language toggle in the Recorder and the keyboard; the Home chips.
 
-**Guard test:** `SettingsStatusBoardTest`: row order; each summary line; each step screen is reached from exactly one board row; one tap from each row opens its screen.
+**Guard test:** `SettingsStatusBoardTest`: row order; each summary line; each step screen is reached from exactly one board row; one tap from each row opens its screen. The one row rule is restated in [simple-by-default.md](simple-by-default.md), and this test changes with it.
 
 ### Part 5: First run journey test
 
@@ -272,7 +272,7 @@ The weekly goal row stays under Your data until [notes-list.md](notes-list.md) P
 *   **`HistoryHeadingsTest` (new):** no bare number; heading semantics; "N notes match" only during a search, with N equal to the filtered size.
 *   **`RoutesTableTest` (new):** every destination and alias (about 30 rows).
 *   **`ScreenSendersTest` (new):** zero unknown literals across the listed senders.
-*   **`SettingsStatusBoardTest` (new):** 6 rows in order; each step screen reached from exactly 1 row.
+*   **`SettingsStatusBoardTest` (new):** 6 rows in order; each step screen reached from exactly 1 row. Restated in [simple-by-default.md](simple-by-default.md).
 *   **`FirstRunJourneyTest` (new):** 0 Settings routes visited; ends on `home`; practice transcript shown.
 *   **`LocalizationResourceTest` (modify):** 8 locales.
 *   **`MainActivityRoutingTest`, `ExportedIntentTest`, `WholeAppLayoutAuditTest`, `VoiceKeyboardSetupTest`, `SettingsSummaryTest`, `SettingsScreenshotTest`, `NotesScreenshotTest`, `FirstRunUiTest`, `FirstRunTest` (modify)** as each PR needs.

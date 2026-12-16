@@ -160,7 +160,7 @@ private data class PairedJoin(val connection: Connection, val model: String, val
             importError = ""
         }.onFailure {
             // The pasted text stays so it can be fixed; the reason is one of two fixed lines.
-            importError = if (it.message == Distribution.HTTPS_ONLY) Distribution.HTTPS_ONLY else c.getString(R.string.l10n_srv_invalid_code)
+            importError = if (it.message == Distribution.HTTPS_ONLY) c.getString(R.string.cm_https_only) else c.getString(R.string.l10n_srv_invalid_code)
         }
     }
 

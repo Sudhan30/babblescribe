@@ -121,7 +121,7 @@ object TranscriberClient {
         return Request.Builder()
             .url(server?.endpoint() ?: TRANSCRIPTION_URL)
             .apply { if (apiKey.isNotBlank()) header("Authorization", "Bearer $apiKey") }
-            .header("User-Agent", "BabbleScribe/0.1.1 Android")
+            .header("User-Agent", USER_AGENT)
             .post(multipart.build())
             .build()
     }

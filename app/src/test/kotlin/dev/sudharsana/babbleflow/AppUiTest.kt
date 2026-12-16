@@ -23,6 +23,7 @@ import java.io.File
 @Config(sdk=[35],qualifiers="w412dp-h892dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AppUiTest {
+    @get:org.junit.Rule val arm = ArmDeviceRule()
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
     @Before fun reset() {
         compose.activity.appPrefs().edit().clear().putString(FirstRun.KEY, "phone").commit()
@@ -76,8 +77,7 @@ class AppUiTest {
         }
         val prefs=compose.activity.appPrefs()
         prefs.edit().putBoolean("use_local",false).commit()
-        compose.setContent {BabbleFlowApp(compose.activity,"speech")}
-        compose.onNodeWithText("Models on this phone").performScrollTo().performClick()
+        compose.setContent {BabbleFlowApp(compose.activity,"models")}
         compose.onNodeWithText("Use").performScrollTo().performClick()
         compose.runOnIdle {assertTrue(prefs.getBoolean("use_local",false));assertEquals(model.archive,prefs.getString("model_name",""))}
         compose.onNodeWithContentDescription("Delete ${model.name}").performScrollTo().performClick()
@@ -99,7 +99,8 @@ class AppUiTest {
         compose.activity.saveConnection(ProviderProfile("alpha","Alpha","speech","transcription","https://alpha.example.com/v1","m",allowNoKey=true),"")
         SpeechFlows.save(compose.activity,SpeechFlow(steps=listOf(FlowStep("alpha",addedAt=1,model="m"),FlowStep(PHONE_TARGET,enabled=false,addedAt=0))))
         val flowBefore=SpeechFlows.load(compose.activity).steps
-        compose.setContent {BabbleFlowApp(compose.activity,"speech")}
+        compose.setContent {BabbleFlowApp(compose.activity,"settings")}
+        compose.onNodeWithText("Advanced").performScrollTo().performClick()
         compose.onNodeWithText("Models on this phone").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Delete ${base.name}").performScrollTo().performClick()
         compose.onNodeWithText("Delete model").performClick()
@@ -135,17 +136,20 @@ class AppUiTest {
             assertFalse(compose.activity.appPrefs().getBoolean("use_post_processing",false))
         }
         compose.onNodeWithContentDescription("Back to settings").performClick()
-        compose.onNodeWithText("Polishing").performClick()
+        compose.onNodeWithText("Advanced").performClick()
         compose.onNodeWithText("Polishing flow").performScrollTo().performClick()
         compose.onNodeWithText("Add a step").performClick()
         compose.onAllNodesWithText("Custom OpenAI compatible").onLast().performClick()
         compose.onNodeWithText("Model ID").performTextInput("local-model")
         compose.onNodeWithText("Next").performClick()
         compose.onNodeWithText("Add to flow").performClick()
-        compose.onNodeWithContentDescription("Back to polishing").performClick()
+        compose.onNodeWithContentDescription("Back to advanced").performClick()
+        compose.onNodeWithContentDescription("Back to settings").performClick()
+        compose.onNodeWithText("Polishing").performClick()
         compose.onNodeWithText("Polish my dictation").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Back to settings").performClick()
-        compose.onNodeWithText("Writing").performClick()
+        compose.onNodeWithText("Advanced").performClick()
+        compose.onNodeWithText("Writing").performScrollTo().performClick()
         compose.onNodeWithText("Writing connection").performScrollTo().performClick()
         compose.onNodeWithText("Custom OpenAI compatible · models.example").performClick()
         compose.onNodeWithText("Model ID").performTextInput("writer-model")

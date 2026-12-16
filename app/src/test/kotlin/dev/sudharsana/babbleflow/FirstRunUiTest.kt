@@ -72,7 +72,10 @@ class FirstRunUiTest {
         listOf("phone", "cloud", "server").forEach { compose.onNodeWithTag("first-run-card-$it").assertIsDisplayed() }
         // No Home, no pairing prompt and no bottom bar until a choice is made.
         compose.onNodeWithText("Choose a speech model to begin.").assertDoesNotExist()
-        compose.onNodeWithText("Pair a server to begin.").assertDoesNotExist()
+        listOf(
+            "Ready to listen.", "Allow the microphone to begin.", "Choose a speech connection to begin.",
+            "Download a speech model to dictate on this phone.",
+        ).forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onAllNodesWithText("Notes", useUnmergedTree = true).assertCountEquals(0)
         capture("14-first-run-light")
     }
@@ -102,6 +105,7 @@ class FirstRunUiTest {
         compose.onNodeWithText(headline).assertIsDisplayed()
         assertNoSetupState()
         compose.onNodeWithText("My cloud key").performClick()
+        compose.onNodeWithText("Another service or server").performScrollTo().performClick()
         compose.onAllNodesWithText("Connections").assertCountEquals(1)
         assertEquals("cloud", prefs.getString(FirstRun.PENDING_KEY, null))
     }
@@ -109,6 +113,7 @@ class FirstRunUiTest {
     @Test fun myCloudKeyOpensProviders() {
         compose.setContent { BabbleFlowApp(compose.activity) }
         compose.onNodeWithText("My cloud key").performClick()
+        compose.onNodeWithText("Another service or server").performScrollTo().performClick()
         compose.onAllNodesWithText("Connections").assertCountEquals(1)
         // Not finished until a connection is saved.
         assertFalse(prefs.contains(FirstRun.KEY))
@@ -119,6 +124,7 @@ class FirstRunUiTest {
     @Test fun backingOutOfConnectionsWithoutSavingShowsTheChooserAgain() {
         compose.setContent { BabbleFlowApp(compose.activity) }
         compose.onNodeWithText("My cloud key").performClick()
+        compose.onNodeWithText("Another service or server").performScrollTo().performClick()
         compose.onAllNodesWithText("Connections").assertCountEquals(1)
         compose.activity.onBackPressedDispatcher.onBackPressed()
         compose.onNodeWithText(headline).assertIsDisplayed()
@@ -129,6 +135,7 @@ class FirstRunUiTest {
     @Test fun myOwnServerOpensPairing() {
         compose.setContent { BabbleFlowApp(compose.activity) }
         compose.onNodeWithText("My GPU server").performClick()
+        compose.onNodeWithText("Enter the address by hand").performClick()
         // The chooser is gone and the pairing screen is up.
         compose.onNodeWithTag("first-run-card-server").assertDoesNotExist()
         compose.onAllNodesWithText("My GPU server").onFirst().assertExists()
@@ -173,17 +180,16 @@ class FirstRunUiTest {
     @Test fun settingsReopensTheChooserAndAChoiceReplacesIt() {
         prefs.edit().putString(FirstRun.KEY, "phone").commit()
         compose.setContent { BabbleFlowApp(compose.activity, "speech") }
-        compose.onNodeWithText("Change how speech is recognised").assertIsDisplayed()
+        compose.onNodeWithText("How should BabbleScribe hear you?").assertIsDisplayed()
         compose.onNodeWithText("On my phone", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Change how speech is recognised").performClick()
-        showsChooser()
         compose.onNodeWithText("My cloud key").performClick()
-        compose.onAllNodesWithText("Connections").assertCountEquals(1)
-        assertEquals("cloud", prefs.getString(FirstRun.PENDING_KEY, null))
-        // Back walks to the Speech step, not back into the chooser.
-        compose.activity.onBackPressedDispatcher.onBackPressed()
-        compose.onNodeWithText("Change how speech is recognised").assertIsDisplayed()
-        // The line reads the real flow, which is still the phone until a provider is added.
+        compose.onNodeWithText("OpenRouter").assertIsDisplayed()
+        compose.onNodeWithText("Another service or server").assertDoesNotExist()
+        // Dismissing the guided list keeps the phone route on the Speech page.
+        compose.onNodeWithTag("choice-sheet").performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        compose.onNodeWithText("How should BabbleScribe hear you?").assertIsDisplayed()
+        // The page reads the real flow, which is still the phone.
         compose.onNodeWithText("On my phone", useUnmergedTree = true).assertIsDisplayed()
     }
 
@@ -196,7 +202,7 @@ class FirstRunUiTest {
         compose.setContent { dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme { SpeechChoiceContent({ chose = it }) } }
         compose.onNodeWithText("On my phone").performClick()
         compose.onNodeWithText("Use only this phone?").assertIsDisplayed()
-        compose.onNodeWithText("Your speech flow will drop Groq.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("BabbleScribe will stop using Groq for speech. You can turn it back on in Advanced, Speech flow.").assertIsDisplayed()
         assertEquals(null, chose)
         assertEquals(listOf("g", PHONE_TARGET), SpeechFlows.load(c).steps.map { it.target })
         compose.onNodeWithText("Cancel").performClick()
@@ -204,7 +210,10 @@ class FirstRunUiTest {
         compose.onNodeWithText("On my phone").performClick()
         compose.onNodeWithText("Use only this phone").performClick()
         assertEquals(FirstRunChoice.PHONE, chose)
-        assertEquals(listOf(PHONE_TARGET), SpeechFlows.load(c).steps.map { it.target })
+        val steps = SpeechFlows.load(c).steps
+        assertEquals(listOf(PHONE_TARGET, "g"), steps.map { it.target })
+        assertTrue(steps[0].enabled)
+        assertFalse(steps[1].enabled)
     }
 
     /** Each capability line may say only what PRIVACY.md says about its route; this pins the sentence behind each claim. */

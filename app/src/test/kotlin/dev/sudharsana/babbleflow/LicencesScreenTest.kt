@@ -25,6 +25,13 @@ class LicencesScreenTest {
         assertTrue(notice.contains("Pol Avec (kafkasl)"))
     }
 
+    @Test fun `NOTICE lists every downloadable polishing model by its exact URL and the LiteRT LM library`() {
+        val notice = readLegalAsset(context, "legal/NOTICE")
+        assertTrue(notice.contains("POLISHING MODELS"))
+        for (model in LocalPolishModels.ALL) for (url in model.urls) assertTrue("NOTICE does not list ${model.id} at $url", notice.contains(url))
+        assertTrue(notice.contains("com.google.ai.edge.litertlm"))
+    }
+
     @Test fun `generated third party library list is bundled and not empty`() {
         val json = readLegalAsset(context, LIBRARIES_ASSET)
         val count = org.json.JSONObject(json).getJSONArray("libraries").length()
@@ -45,6 +52,7 @@ class LicencesScreenTest {
             "Inter font licence" to "SIL Open Font License 1.1",
             "sherpa-onnx licence" to "Apache License 2.0",
             "ONNX Runtime licence" to "MIT License",
+            "LiteRT LM third party notices" to "Open source code inside the library",
             "pyannote segmentation licence" to "MIT License, speaker labels",
             "Nemotron licence" to "OpenMDW License 1.1, speech model",
             "3D-Speaker CAM++ licence" to "Apache License 2.0, speaker labels",

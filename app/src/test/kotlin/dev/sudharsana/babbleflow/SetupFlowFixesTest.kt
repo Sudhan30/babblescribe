@@ -26,39 +26,6 @@ class SetupFlowFixesTest {
 
     private fun fresh() { c.appPrefs().edit().clear().commit() }
 
-    // 2.2 polish step -------------------------------------------------------------------------------------------
-    @Test fun `Continue with a ready model and a style adds the This phone step and turns polishing on`() {
-        fresh()
-        SetupPolish.continueWith(c, SetupStyle.LIGHT, e2b, ready = true)
-        val flow = PolishFlows.load(c)
-        assertTrue(flow.enabled); assertEquals(e2b.id, flow.steps.single { it.isPhone }.model)
-    }
-
-    @Test fun `Continue with Off, or with no model on the phone, changes nothing`() {
-        fresh()
-        SetupPolish.continueWith(c, SetupStyle.OFF, e2b, ready = true)
-        SetupPolish.continueWith(c, SetupStyle.POLISHED, e2b, ready = false)
-        SetupPolish.continueWith(c, SetupStyle.LIGHT, null, ready = true)
-        assertTrue(PolishFlows.load(c).steps.isEmpty())
-    }
-
-    @Test fun `a chosen style with no step and no model says polishing stays off`() {
-        assertTrue(SetupPolish.staysOff(SetupStyle.LIGHT, flowHasStep = false, ready = false))
-        assertTrue(SetupPolish.staysOff(SetupStyle.POLISHED, flowHasStep = false, ready = false))
-        assertFalse(SetupPolish.staysOff(SetupStyle.OFF, false, false))
-        assertFalse(SetupPolish.staysOff(SetupStyle.LIGHT, flowHasStep = true, ready = false))
-        assertFalse(SetupPolish.staysOff(SetupStyle.LIGHT, flowHasStep = false, ready = true))
-    }
-
-    @Test fun `the step shows the stays off line only when asked`() {
-        var off by androidx.compose.runtime.mutableStateOf(true)
-        compose.setContent { BabbleFlowTheme(false) { SetupPolishStepContent(SetupStyle.LIGHT, {}, null, "", "w", {}, {}, {}, {}, staysOff = off) } }
-        compose.onNodeWithTag("setup-polish-stays-off").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(c.getString(R.string.setup_polish_stays_off)).assertExists()
-        compose.runOnIdle { off = false }
-        compose.onAllNodesWithTag("setup-polish-stays-off").assertCountEquals(0)
-    }
-
     private fun dialog(model: LocalPolishModel) {
         val device = LocalPolishDevice(listOf("arm64-v8a"), 16L * 1024 * 1024 * 1024, 64L * 1024 * 1024 * 1024)
         compose.setContent { BabbleFlowTheme(false) { AddPhoneStepDialog(c, PhoneModelInfo(device, model, true, 0, true), false, {}, {}) } }

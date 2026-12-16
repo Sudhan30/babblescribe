@@ -227,11 +227,19 @@ class PolishFlowScreenTest {
         assertFalse(flow().enabled)
     }
 
-    @Test fun `the switch with no step says to choose a model and stays off`() {
+    @Test fun `the switch with no step runs the one action and stays off until confirmed`() {
         PolishFlows.save(c, PolishFlow(1, false, emptyList()))
-        showPolishing()
+        var opened = ""
+        compose.setContent { PolishingSettingsScreen(c, c.appPrefs(), 0) { opened = it } }
         compose.onNodeWithText("Polish my dictation").performScrollTo().performClick()
-        compose.onNodeWithText("Choose a polishing model or turn polishing off", substring = true).assertExists()
+        // Depending on phone ABI, case c opens the phone dialog (Cancel leaves it off and shows the hint) or case d opens Polishing flow.
+        val cancelNodes = compose.onAllNodesWithText("Cancel").fetchSemanticsNodes()
+        if (cancelNodes.isNotEmpty()) {
+            compose.onNodeWithText("Cancel").performClick()
+            compose.onNodeWithTag("polish-hint").assertExists()
+        } else {
+            assertEquals(Routes.POLISH_FLOW, opened)
+        }
         assertFalse(flow().enabled)
     }
 

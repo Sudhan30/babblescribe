@@ -21,7 +21,7 @@ class TidyRunTest : PolishStylesFixture() {
     private fun gate(allowed: Boolean) {
         val speech = ProviderProfile("sp", "Speech", "speech", "transcription", "https://nas.local/v1", "w", allowNoKey = true)
         c.saveConnection(speech, "")
-        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")), cloudAllowed = allowed))
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")))); assertTrue(SpeechFlows.setCloudAllowed(c, allowed))
     }
     private fun useHosted() { c.saveConnection(hosted, ""); PolishFlows.choose(c, true, "or", "m") }
     private fun run(style: String, cleaner: DictationCleaner, note: String = "hello there", privateSession: Boolean = false, language: String = "auto") =

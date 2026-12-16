@@ -275,6 +275,8 @@ class DesignReviewLayoutTest {
         runBlocking { repo.save(TranscriptEntry(id = id, text = "meeting words", recordingId = id), repo.policy()) }
         MeetingRuntime.get(app).putMeeting(MeetingRecord(id, MeetingStatus.RECORDED, updatedAt = 5), runBlocking { repo.policy() }.epoch)
         compose.setContent { BabbleFlowTheme(false) { MeetingViewScreen(app, id) {} } }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-more").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("meeting-view-more").performClick()
         compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-delete").fetchSemanticsNodes().isNotEmpty() }
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("meeting-view-delete").performClick()

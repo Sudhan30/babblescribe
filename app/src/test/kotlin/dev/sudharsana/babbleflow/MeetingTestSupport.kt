@@ -10,7 +10,7 @@ internal object MeetingTestSupport {
     const val RATE = 16000
     fun key() = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
     fun cipher(): AesHistoryCipher { val key = key(); return AesHistoryCipher { key } }
-    fun library(): VoiceRecordingStore = VoiceRecordingStore(File.createTempFile("meeting-lib", "").apply { delete(); mkdirs(); deleteOnExit() }, cipher())
+    fun library(): VoiceRecordingStore = VoiceRecordingStore(TestTempDirs.create("meeting-lib"), cipher())
     fun meetings(c: Context): MeetingStore = MeetingStore(MeetingDatabase(c, "meet-${UUID.randomUUID()}.db"), cipher())
     /** Half a second of audible samples. */
     fun pcm(seconds: Int = 1): ByteArray = ByteArray(RATE * 2 * seconds) { if (it % 2 == 0) 0 else 8 }

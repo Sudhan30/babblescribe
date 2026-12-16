@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -48,6 +50,8 @@ import androidx.navigation.navArgument
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+
+internal val APP_MAX_CONTENT_WIDTH = 640.dp
 
 internal fun Context.notice(message:String) = Notices.post(this,localProblem(message))
 internal fun Context.openSystem(action:String,appDetails:Boolean=false) {
@@ -106,6 +110,8 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
     /** Opens one note over History. Back returns to where the tap came from; a repeat tap reuses the destination. */
     fun openNote(id:String) {nav.navigate(Routes.note(id)) {launchSingleTop=true}}
     var deepLinked by rememberSaveable { mutableStateOf(false) }
+    var refusedStep by remember { mutableStateOf<RefusedModelAction?>(null) }
+    LaunchedEffect(Unit) { OpenRefusedStep.take()?.let { refusedStep = refusedModelAction(activity, it.stepId, it.task) } }
     LaunchedEffect(backEntry) {
         if(backEntry!=null && !deepLinked) {
             deepLinked=true
@@ -117,6 +123,7 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
     val currentScreen by rememberUpdatedState(screen)
     LaunchedEffect(screenRequests) {
         screenRequests.collect {requested->
+            OpenRefusedStep.take()?.let { refusedStep = refusedModelAction(activity, it.stepId, it.task) }
             val toNotes=Routes.resolve(requested)==Routes.HISTORY
             val note=if(toNotes)OpenNote.take() else null
             val list=toNotes && OpenNote.takeList()
@@ -137,6 +144,9 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
     }
     val snackbar=remember {SnackbarHostState()}
     val lifecycle=LocalLifecycleOwner.current.lifecycle
+    refusedStep?.let { action ->
+        RefusedModelDialog(activity, action, onDismiss = { refusedStep = null }, onUpdated = { refusedStep = null; revision++ })
+    }
     var foreground by remember {mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
     DisposableEffect(prefs,lifecycle) {
         val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,_ -> revision++ }
@@ -195,14 +205,19 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
             topBar={
                 if(screen==Routes.HOME) AppTopBar(stringResource(R.string.app_name),
                     leading={Icon(painterResource(R.drawable.ic_brand_mark),null,Modifier.size(28.dp),tint=MaterialTheme.colorScheme.primary)})
-                else if(screen !in Routes.tabs && screen!=Routes.NOTE && screen!=Routes.MEETING_NOTE) AppTopBar(Routes.title(activity,screen),onBack={nav.popBackStack()},
+                // The note page and the Meeting view draw their own top bar: each holds a More menu.
+                else if(screen !in Routes.tabs && screen!=Routes.NOTE && screen!=Routes.MEETING_NOTE && screen!=Routes.MEETING_VIEW) AppTopBar(Routes.title(activity,screen),onBack={nav.popBackStack()},
                     backDescription=activity.getString(R.string.routes_back_to,Routes.backLabel(activity,nav.previousBackStackEntry?.destination?.route)))
             },
             bottomBar={ if(screen in Routes.withBottomBar && !(firstRunShown && screen==Routes.HOME))BottomBar(screen,studioState,::navigate,
                 start=::startQuickTake,stop=studio::stop,cancel=studio::cancel,lock=studio::lock,pause=studio::pauseResume,lockByTap=studio::lockByTap,interacted=studio::interacted,dismissError=studio::dismissError)
             }
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+            Box(
+                Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(Modifier.widthIn(max = APP_MAX_CONTENT_WIDTH).fillMaxSize().testTag("app-content-frame")) {
                 NavHost(nav,Routes.HOME,
                     enterTransition = { fadeIn(tween(180)) + slideInVertically(tween(180)) { motionDistance } },
                     exitTransition = { fadeOut(tween(120)) },
@@ -214,11 +229,12 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                         ModelsScreenFor(activity,prefs,revision,entry.arguments?.getString(Routes.LANGUAGE_ARG)?.takeIf {it in TranscriptionLanguages.CODES},::navigate)
                     }
                     composable(Routes.SETTINGS) {SettingsScreen(activity,prefs,revision,::navigate)}
-                    composable(Routes.SPEECH) {SpeechSettingsScreen(activity,prefs,revision,::navigate)}
-                    composable(Routes.POLISHING) {PolishingSettingsScreen(activity,prefs,revision,::navigate)}
+                    composable(Routes.SPEECH) {SpeechSettingsScreen(activity,prefs,revision,entries,::navigate)}
+                    composable(Routes.POLISHING) {PolishingSettingsScreen(activity,prefs,revision,privateSession=studioState.gatesPrivate,navigate=::navigate)}
                     composable(Routes.WRITING) {WritingSettingsScreen(activity,prefs,revision)}
                     composable(Routes.TYPING) {TypingSettingsScreen(activity,prefs,revision,::navigate)}
                     composable(Routes.MORE) {MoreSettingsScreen(activity,prefs,revision,history,entries,::navigate)}
+                    composable(Routes.ADVANCED) {AdvancedSettingsScreen(activity,prefs,revision,::navigate)}
                     composable(Routes.SETUP) {SetupScreen(activity,revision,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
                     composable(Routes.PROVIDERS) {ProvidersScreen(activity,prefs,revision,::navigate)}
                     composable(Routes.FLOW) {FlowScreen(activity,revision,entries,::navigate)}
@@ -232,18 +248,12 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                     composable(Routes.LICENCES) {LicencesScreen(activity)}
                     composable(Routes.MODEL_LICENCES) {ModelLicencesScreen(activity)}
                     composable(Routes.USAGE) {UsageScreen(activity)}
-                    composable(Routes.POLISH_STYLE) {PolishStyleScreen(activity,privateSession=studioState.gatesPrivate,revision=revision,navigate=::navigate)}
                     composable(Routes.SNIPPETS) {SnippetsScreen(activity)}
-                    composable(Routes.WELCOME) {
-                        SpeechChoiceContent({choice->
-                            val route=FirstRun.choose(prefs,choice)
-                            nav.popBackStack()
-                            navigate(route)
-                        })
-                    }
                     composable(Routes.MEETING) {MeetingScreen(activity,studio,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
                     composable(Routes.MEETING_VIEW,arguments=listOf(navArgument(Routes.NOTE_ARG) {type=NavType.StringType})) {entry->
-                        MeetingViewScreen(activity,entry.arguments?.getString(Routes.NOTE_ARG).orEmpty(),navigate=::navigate)
+                        // The screen draws its own top bar, so it gets the back action and its description the shell's bar would have had.
+                        val backTo=remember(entry.id) {activity.getString(R.string.routes_back_to,Routes.backLabel(activity,nav.previousBackStackEntry?.destination?.route))}
+                        MeetingViewScreen(activity,entry.arguments?.getString(Routes.NOTE_ARG).orEmpty(),onBack={nav.popBackStack()},backDescription=backTo,navigate=::navigate)
                     }
                     composable(Routes.STUDIO) {StudioScreen(activity,prefs,history,studio,micGranted(activity),{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate)}
                     composable(Routes.PERSONAL_VOICE) {PersonalVoiceScreen(activity)}
@@ -283,6 +293,7 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                             if(choice==FirstRunChoice.PHONE)firstRun=false else leftForRoute=true
                             navigate(route)
                         },{firstRun=false},viaProvider=viaProvider,onRestart={prefs.edit().remove(FirstRun.KEY).apply();leftForRoute=false}) else HomeScreen(activity,prefs,revision,score,studioState,historyError,entries,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate,::openNote,::recordInPlace)}
+                }
                 }
             }
         }

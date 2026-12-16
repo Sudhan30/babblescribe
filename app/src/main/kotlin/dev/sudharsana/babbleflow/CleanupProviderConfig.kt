@@ -32,10 +32,10 @@ data class CleanupProviderConfig(
     fun chatCompletionsUrl(): HttpUrl = endpoint()
     fun endpoint(): HttpUrl {
         val configured = if (provider == Provider.GROQ) GROQ_CHAT_COMPLETIONS_URL else baseUrl
-        val url = configured.trim().toHttpUrlOrNull() ?: throw IllegalArgumentException("Enter a valid HTTPS base URL")
+        val url = configured.trim().toHttpUrlOrNull() ?: throw ConnectionProblem(ConnectionNote.ADDRESS_INVALID, "Enter a valid HTTPS base URL")
         url.requireTransport(allowHttp, "Use HTTPS or explicitly allow private-network HTTP")
-        require(url.username.isEmpty() && url.password.isEmpty() && url.query == null && url.fragment == null) {
-            "Keep credentials in the key field; remove URL queries and fragments"
+        if (!(url.username.isEmpty() && url.password.isEmpty() && url.query == null && url.fragment == null)) {
+            throw ConnectionProblem(ConnectionNote.ADDRESS_EXTRAS, "Keep credentials in the key field; remove URL queries and fragments")
         }
         val encodedPath = url.encodedPath.trimEnd('/')
         if (provider == Provider.GEMINI || url.host.contains("generativelanguage.googleapis.com")) {
@@ -55,9 +55,20 @@ data class CleanupProviderConfig(
     }
     fun requestModel() = if (provider == Provider.GROQ) GROQ_MODEL else model.trim().ifBlank { DEFAULT_MODEL }
 
+    /**
+     * The one place that decides whether a chat completions request carries temperature 0, reasoning effort low and no reasoning in the answer
+     * (ADR 0017 section 1). True only for Groq's own host, matched exactly, and a model whose id starts with `openai/gpt-oss-`. The older built in
+     * Groq polishing and a connection made from the Groq preset both ask this, so the two cannot drift. Any other host or model is sent
+     * exactly what it was sent before, because a model that does not know a setting can refuse the request.
+     */
+    internal fun sendsGptOssSettings(): Boolean =
+        endpoint().host == GROQ_HOST && requestModel().startsWith(GPT_OSS_PREFIX)
+
     companion object {
         const val GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
         const val GROQ_MODEL = "openai/gpt-oss-120b"
+        const val GROQ_HOST = "api.groq.com"
+        const val GPT_OSS_PREFIX = "openai/gpt-oss-"
         const val DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
         const val DEFAULT_MODEL = "openai/gpt-4o-mini"
         fun fromPreferences(provider: String?, baseUrl: String?, model: String?) = CleanupProviderConfig(
@@ -73,7 +84,7 @@ data class CleanupProviderConfig(
 }
 
 internal fun textModelRequest(system: String, user: String, apiKey: String, config: CleanupProviderConfig, maxOutputTokens:Int=2048): Request {
-    require(apiKey.isNotBlank() || config.allowNoKey) { "An API key is required for this profile" }
+    if (!(apiKey.isNotBlank() || config.allowNoKey)) throw ConnectionProblem(ConnectionNote.KEY_NEEDED, "An API key is required for this profile")
     require(config.requestModel().isNotBlank()) { "Choose a model" }
     require(maxOutputTokens in 256..8192) {"Invalid text output budget"}
     val body = JSONObject()
@@ -100,12 +111,12 @@ internal fun textModelRequest(system: String, user: String, apiKey: String, conf
             body.put("messages", JSONArray()
                 .put(JSONObject().put("role","system").put("content",system))
                 .put(JSONObject().put("role","user").put("content",user)))
-            if(config.provider == CleanupProviderConfig.Provider.GROQ) {
+            if(config.sendsGptOssSettings()) {
                 body.put("temperature",0.0).put("reasoning_effort","low").put("include_reasoning",false)
             }
         }
     }
-    val request = Request.Builder().url(config.endpoint()).header("User-Agent","BabbleScribe/0.3.0 Android")
+    val request = Request.Builder().url(config.endpoint()).header("User-Agent",USER_AGENT)
     if(config.provider == CleanupProviderConfig.Provider.ANTHROPIC) {
         if(apiKey.isNotBlank()) request.header("x-api-key",apiKey)
         request.header("anthropic-version","2023-06-01")

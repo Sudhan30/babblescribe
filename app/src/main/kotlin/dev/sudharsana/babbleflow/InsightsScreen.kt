@@ -39,8 +39,6 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -66,7 +64,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -75,6 +72,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.sudharsana.babbleflow.ui.components.ChoiceChip
+import dev.sudharsana.babbleflow.ui.components.DisclosureRow
 import dev.sudharsana.babbleflow.ui.components.EmptyState
 import dev.sudharsana.babbleflow.ui.components.ChartBar
 import dev.sudharsana.babbleflow.ui.components.GroupStyle
@@ -167,7 +166,6 @@ private enum class InsightEdit { GOAL, TYPING }
         verticalArrangement = Arrangement.spacedBy(Spacing.section),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
-            Text(stringResource(R.string.insx_headline), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
             recap?.takeIf { it.weekKey != dismissedWeek }?.let { card ->
                 RecapCard(
                     card,
@@ -295,22 +293,35 @@ private enum class InsightEdit { GOAL, TYPING }
             }
         }
 
+        // In view: the figures above, then Activity with its heat map, Your words and the weekly goal.
         ActivitySection(s)
         if (s.takes > 0) HeatmapSection(s.heatmap)
         if (s.takes > 0) WordsSection(s.wordLists, hidden.size, onHide, onManageHidden)
-        if (s.takes > 0) VocabularySection(s.wordLists)
-        if (s.takes > 0) PaceLengthSection(s, navigate)
-        if (s.takes > 0) CleanupSection(s)
         if (s.grain == InsightGrain.WEEK && !s.filter.active) GoalSection(s, goal, onEditGoal)
-        RhythmSection(s)
-        if (s.languages.isNotEmpty()) LanguagesSection(s)
-        if (s.setups.isNotEmpty()) SetupsSection(s)
-        if (s.takes > 0) SourcesSection(s)
-        ProcessingSection(s, typing, onEditTyping)
-        if (themesFixtures) {
-            val sample = remember { ThemesFixtures.model() }
-            ThemesToneCard(sample)
-        } else if (s.takes > 0) ThemesToneHost(c, entries, s, zone, navigate)
+
+        // The long tail sits behind one row that starts closed and keeps its state across a rotation.
+        var detailsOpen by rememberSaveable { mutableStateOf(false) }
+        Column(verticalArrangement = sectionGap) {
+            DisclosureRow(
+                stringResource(R.string.insx_more_details), detailsOpen, { detailsOpen = !detailsOpen },
+                Modifier.testTag("insight-more-details"), divider = !detailsOpen,
+            )
+            if (detailsOpen) {
+                if (s.takes > 0) VocabularySection(s.wordLists)
+                if (s.takes > 0) PaceLengthSection(s, navigate)
+                if (s.takes > 0) CleanupSection(s)
+                RhythmSection(s)
+                if (s.languages.isNotEmpty()) LanguagesSection(s)
+                if (s.setups.isNotEmpty()) SetupsSection(s)
+                if (s.takes > 0) SourcesSection(s)
+                ProcessingSection(s, typing, onEditTyping)
+                if (themesFixtures) {
+                    val sample = remember { ThemesFixtures.model() }
+                    ThemesToneCard(sample)
+                } else if (s.takes > 0) ThemesToneHost(c, entries, s, zone, navigate)
+            }
+        }
+        // Sharing stays in view: it is an action, not detail, and it reads the figures above.
         if (s.takes > 0) ShareSection(c, s)
 
         MutedText(stringResource(R.string.insx_footer))
@@ -405,7 +416,7 @@ internal fun filtersWorthShowing(options: InsightOptions, filter: InsightFilter)
             ChipGroup(stringResource(R.string.insx_filter_polishing), values(options.cleanups, filter.cleanup), filter.cleanup, { ctx.getString(it.res) }) { onChange(filter.copy(cleanup = it)) }
             if (options.hasPinned || filter.pinnedOnly) {
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    InsightChip(stringResource(R.string.insx_filter_pinned), filter.pinnedOnly, "insight-filter-pinned") { onChange(filter.copy(pinnedOnly = !filter.pinnedOnly)) }
+                    ChoiceChip(stringResource(R.string.insx_filter_pinned), filter.pinnedOnly, { onChange(filter.copy(pinnedOnly = !filter.pinnedOnly)) }, Modifier.testTag("insight-filter-pinned"))
                 }
             }
         }
@@ -419,28 +430,10 @@ internal fun filtersWorthShowing(options: InsightOptions, filter: InsightFilter)
         Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
             values.forEach { value ->
-                InsightChip(label(value), value == chosen, "insight-filter-$title-${label(value)}") { onChoose(if (value == chosen) null else value) }
+                ChoiceChip(label(value), value == chosen, { onChoose(if (value == chosen) null else value) }, Modifier.testTag("insight-filter-$title-${label(value)}"))
             }
         }
     }
-}
-
-@Composable internal fun InsightChip(label: String, selected: Boolean, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier.testTag(tag),
-        label = { Text(label, style = MaterialTheme.typography.labelLarge) },
-        shape = MaterialTheme.shapes.small,
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true, selected = selected,
-            borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.primary,
-        ),
-    )
 }
 
 /** Keeps the filter across rotation and process recreation. Empty text stands for "any". */
@@ -598,8 +591,8 @@ private val InsightFilterSaver = listSaver<InsightFilter, Any>(
         }
         if (calendarAvailable) {
             Row(Modifier.padding(top = Spacing.s8).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                InsightChip(stringResource(R.string.insx_bars), !calendar, "insight-view-bars") { calendar = false }
-                InsightChip(stringResource(R.string.insx_calendar), calendar, "insight-view-calendar") { calendar = true }
+                ChoiceChip(stringResource(R.string.insx_bars), !calendar, { calendar = false }, Modifier.testTag("insight-view-bars"))
+                ChoiceChip(stringResource(R.string.insx_calendar), calendar, { calendar = true }, Modifier.testTag("insight-view-calendar"))
             }
         }
         when {

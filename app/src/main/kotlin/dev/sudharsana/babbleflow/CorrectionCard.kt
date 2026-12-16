@@ -80,7 +80,6 @@ internal object CorrectionOffers {
         val existing = entries(prefs)
         if (!DictionaryRules.check(entry, existing).ok) return false
         Dictionary.save(prefs, DictionaryRules.apply(entry, existing).map { it.asLine() })
-        DictationOverlayService.instance?.reloadModel()
         return true
     }
 
@@ -157,7 +156,7 @@ internal object CorrectionOffers {
     }
     if (dictionary) {
         DictionaryEditorDialog(Dictionary.load(prefs), onSave = { words ->
-            Dictionary.save(prefs, words); DictationOverlayService.instance?.reloadModel(); dictionary = false
+            Dictionary.save(prefs, words); dictionary = false
         }, onDismiss = { dictionary = false })
     }
 }

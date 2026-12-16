@@ -167,8 +167,10 @@ internal object DataUse {
         CONNECTION_PRESETS.mapNotNull { it.baseUrl.toHttpUrlOrNull()?.host }.toSet()
     }
 
-    /** [words] is true when the connection receives text (polishing) rather than audio. */
-    fun chip(c: Context, connection: Connection, words: Boolean = false): String? = chipRes(connection, words)?.let { c.getString(it) }
+    /** [words] is true when the connection receives text (polishing) rather than audio. [simple] uses the simple-page wording when a service passes words on. */
+    fun chip(c: Context, connection: Connection, words: Boolean = false, simple: Boolean = false): String? =
+        if (simple && chipRes(connection, words) == R.string.flowscr_chip_depends) c.getString(R.string.use_chip_passes_on, connection.name)
+        else chipRes(connection, words)?.let { c.getString(it) }
 
     @androidx.annotation.StringRes fun chipRes(connection: Connection, words: Boolean = false): Int? {
         val host = connection.baseUrl.trim().toHttpUrlOrNull()?.host.orEmpty()
@@ -228,14 +230,9 @@ internal data class StepDraft(val connection: Connection, val model: String, val
 
     SettingsColumn {
         Column {
-            SwitchRow(
-                c.getString(R.string.flowscr_phone_only_title), c.getString(R.string.flowscr_phone_only_body),
-                !flow.cloudAllowed, { change(flow.copy(cloudAllowed = !it)) }, divider = false,
-            )
             Text(
-                if (phoneOnly) c.getString(R.string.flowscr_phone_only_override, c.getString(R.string.tdy_relationship))
-                else c.getString(R.string.tdy_relationship),
-                Modifier.padding(top = Spacing.s8).semantics { testTag = "flow-phone-only-note" },
+                c.getString(if (phoneOnly) R.string.speakerscr_gate_phone_only else if (!flow.cloudAllowed) R.string.speakerscr_gate_on else R.string.speakerscr_gate_off),
+                Modifier.padding(bottom = Spacing.s8).semantics { testTag = "flow-phone-only-note" },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
@@ -497,18 +494,21 @@ internal data class StepDraft(val connection: Connection, val model: String, val
 
 private const val NEW_CONNECTION = "new-connection"
 
-/** The consent sentence: a connection on your own network gets no "Their terms apply", since nobody else receives the audio. */
-@androidx.annotation.StringRes internal fun joinBodyRes(connection: Connection): Int = when {
-    connection.isPrivate() -> R.string.flowscr_join_body_private
-    connection.kind == ConnectionKind.GEMINI -> R.string.flowscr_join_body_gemini
-    else -> R.string.flowscr_join_body
+/**
+ * The consent sentence: a connection on your own network gets no "Their terms apply", since nobody else receives the audio.
+ * A step that lands [first] (the first active step of the flow: no step above it is switched on and not held) gets every dictation, so it reads
+ * "When you dictate" and not "When the steps above can't take a dictation".
+ */
+@androidx.annotation.StringRes internal fun joinBodyRes(connection: Connection, first: Boolean): Int = when {
+    connection.isPrivate() -> if (first) R.string.flowscr_join_body_first_private else R.string.flowscr_join_body_private
+    connection.kind == ConnectionKind.GEMINI -> if (first) R.string.flowscr_join_body_first_gemini else R.string.flowscr_join_body_gemini
+    else -> if (first) R.string.flowscr_join_body_first else R.string.flowscr_join_body
 }
 
-/** The consent sheet (ADR-002 section 8). Nothing joins the flow without the primary tap. */
+/** The consent sheet (ADR-002 section 8). Nothing joins the flow without the primary tap. The number is the position the step really gets ([SpeechFlows.joinPosition]). */
 @Composable internal fun AddToFlowDialog(c: Context, connection: Connection, model: String, language: String = "auto", savedNow: Boolean = true, onDone: () -> Unit) {
-    val step = remember(connection.id, model, language) {
-        SpeechFlows.load(c).steps.let { steps -> steps.indexOfFirst { it.target == connection.id && it.held }.takeIf { it >= 0 }?.plus(1) ?: (steps.count { !(it.target == connection.id && it.model == model && it.language == language) } + 1) }
-    }
+    val step = remember(connection.id, model, language) { SpeechFlows.joinPosition(c, connection.id, model, language) }
+    val first = remember(connection.id, model, language) { SpeechFlows.joinsAsFirstActive(c, connection.id, model, language) }
     val skipsPrivate = remember(connection.id, model, language) { SpeechFlows.addedSkipInPrivate(SpeechFlows.load(c), connection, connection.id, model, language) }
     var error by remember { mutableStateOf("") }
     EditorialDialog(
@@ -518,7 +518,7 @@ private const val NEW_CONNECTION = "new-connection"
             runCatching { SpeechFlows.addToFlow(c, connection.id, model, language) }.onSuccess { onDone() }.onFailure { error = it.message ?: c.getString(R.string.flowscr_err_add) }
         },
     ) {
-        DialogText(c.getString(joinBodyRes(connection), connection.name, connectionHost(connection.baseUrl)))
+        DialogText(c.getString(joinBodyRes(connection, first = first), connection.name, connectionHost(connection.baseUrl)))
         DataUse.chip(c, connection)?.let { chip ->
             Surface(
                 shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh,

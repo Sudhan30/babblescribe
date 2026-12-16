@@ -120,6 +120,36 @@ class PolishExecutorTest {
         assertEquals(1, custom.calls)
     }
 
+    @Test fun `a refused model skips the step after the first section`() = runBlocking {
+        val refused = Script(CleanupHttpException(404, "", "", null, false, "", true), "ok")
+        val e = executor(info("R"), info("B"))
+        e.section(listOf(refused, Script(rejected)))
+        e.section(listOf(refused, Script(rejected)))
+        assertEquals("asked for the first section only, not for the second", 1, refused.calls)
+        // One failure is enough, also for a step that stands alone: the run then has no step left to ask.
+        val alone = Script(CleanupHttpException(400, "", "", null, false, "", true), "ok")
+        val e2 = executor(info("S"))
+        assertTrue(e2.section(listOf(alone)) is PolishOutcome.Failed)
+        assertTrue(e2.exhausted())
+        assertEquals(1, alone.calls)
+    }
+
+    @Test fun `a context length error and a rate limit never drop a working step`() = runBlocking {
+        // The strict rule never flags a "maximum context length" answer, so the executor sees a plain 400 and keeps the step for the next section.
+        val long = Script(CleanupHttpException(400, "", "This model's maximum context length is 8192 tokens"), "ok")
+        val e = executor(info("L"))
+        assertTrue(e.section(listOf(long)) is PolishOutcome.Failed)
+        assertTrue("one 400 does not end the step", !e.exhausted())
+        assertEquals("ok", e.section(listOf(long)).text())
+        assertEquals(2, long.calls)
+        val busy = Script(http(429, retryAfterMs = 30_000), "ok")
+        val e2 = executor(info("B"))
+        assertTrue(e2.section(listOf(busy)) is PolishOutcome.Failed)
+        now += 30_001
+        assertEquals("ok", e2.section(listOf(busy)).text())
+        assertEquals(2, busy.calls)
+    }
+
     @Test fun `a rate limit cools the step until Retry-After and then asks it again`() = runBlocking {
         val a = Script(http(429, retryAfterMs = 30_000), "ok")
         val e = executor(info("A"))

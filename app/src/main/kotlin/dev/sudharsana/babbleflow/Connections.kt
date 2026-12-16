@@ -68,15 +68,26 @@ data class Connection(
     }
 
     fun validate(key: String) {
-        require(name.isNotBlank() && name.length <= 80) { "Enter a connection name" }
+        if (name.isBlank() || name.length > 80) throw ConnectionProblem(ConnectionNote.NAME_NEEDED, "Enter a connection name")
         // A placeholder model: the address must be valid whatever model a step picks later.
-        if (supports(Task.SPEECH)) asProfile(Task.SPEECH, PLACEHOLDER_MODEL).endpoint()
-        if (kind.text) asProfile(Task.POLISH, PLACEHOLDER_MODEL).endpoint()
-        if (kind == ConnectionKind.ELEVENLABS) require(key.isNotBlank()) { "Enter an ElevenLabs API key" }
-        if (kind == ConnectionKind.SARVAM) require(key.isNotBlank()) { "Enter a Sarvam API key" }
-        if (kind == ConnectionKind.DEEPGRAM) require(key.isNotBlank()) { "Enter a Deepgram API key" }
-        require(key.isNotBlank() || allowNoKey) { NO_KEY_MESSAGE }
-        require(key.all { it in '!'..'~' }) { "Invalid API key characters" }
+        try {
+            if (supports(Task.SPEECH)) asProfile(Task.SPEECH, PLACEHOLDER_MODEL).endpoint()
+            if (kind.text) asProfile(Task.POLISH, PLACEHOLDER_MODEL).endpoint()
+        } catch (e: ConnectionProblem) {
+            throw e
+        } catch (e: IllegalArgumentException) {
+            // Any other address rule an engine states in its own English. The screen gets the note, picked from the shape of the address, never from that text.
+            throw ConnectionProblem(addressNote(baseUrl), e.message.orEmpty(), cause = e)
+        }
+        val fixedKeyMessage = when (kind) {
+            ConnectionKind.ELEVENLABS -> "Enter an ElevenLabs API key"
+            ConnectionKind.SARVAM -> "Enter a Sarvam API key"
+            ConnectionKind.DEEPGRAM -> "Enter a Deepgram API key"
+            else -> null
+        }
+        if (fixedKeyMessage != null && key.isBlank()) throw ConnectionProblem(ConnectionNote.KEY_NEEDED_FOR, fixedKeyMessage, name = name.trim())
+        if (key.isBlank() && !allowNoKey) throw ConnectionProblem(ConnectionNote.KEY_NEEDED, NO_KEY_MESSAGE)
+        if (!key.all { it in '!'..'~' }) throw ConnectionProblem(ConnectionNote.KEY_CHARACTERS, "Invalid API key characters")
     }
 
     fun json() = JSONObject().put("id", id).put("name", name).put("kind", kind.wire).put("base_url", baseUrl)
@@ -84,6 +95,11 @@ data class Connection(
 
     companion object {
         private const val PLACEHOLDER_MODEL = "model"
+
+        /** Which address note fits [baseUrl]: a user name, password, query or fragment is the one fixable detail; anything else is an address that cannot be used. */
+        internal fun addressNote(baseUrl: String): ConnectionNote = baseUrl.trim().toHttpUrlOrNull()
+            ?.takeIf { it.username.isNotEmpty() || it.password.isNotEmpty() || it.query != null || it.fragment != null }
+            ?.let { ConnectionNote.ADDRESS_EXTRAS } ?: ConnectionNote.ADDRESS_INVALID
 
         fun fromJson(j: JSONObject) = Connection(
             j.getString("id"), j.getString("name"), ConnectionKind.parse(j.getString("kind")) ?: throw IllegalArgumentException("Unknown connection kind"),
@@ -130,16 +146,16 @@ data class ConnectionPreset(
 /** One preset per provider (ADR-004 section 4). OpenAI speech and OpenAI Responses stay apart: different protocol and address rules. */
 val CONNECTION_PRESETS = listOf(
     ConnectionPreset("OpenRouter", ConnectionKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", "openai/whisper-large-v3", "meta-llama/llama-3.3-70b-instruct",
-        "Use an OpenRouter key. Each step picks its own model; the model list is filtered to the task. Prices differ a lot.",
+        "Use an OpenRouter key. OpenRouter runs many models, and their prices differ a lot.",
         keyShape = Regex("^sk-or-v1-.+"), keyCheck = KeyCheckSpec.OPENROUTER,
         keyPage = "https://openrouter.ai/settings/keys", // Verified 2026-11-25
     ),
-    ConnectionPreset("Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", "whisper-large-v3", "llama-3.3-70b-versatile",
+    ConnectionPreset("Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", "whisper-large-v3", "openai/gpt-oss-120b",
         "Very fast speech and text. Use a Groq API key.", keyShape = Regex("^gsk_.+"), keyCheck = KeyCheckSpec.BEARER_MODELS,
         keyPage = "https://console.groq.com/keys", // Verified 2026-11-25
     ),
     ConnectionPreset("OpenAI", ConnectionKind.OPENAI_COMPATIBLE, "https://api.openai.com/v1", "gpt-transcribe", "gpt-4o-mini",
-        "Use an OpenAI API key. whisper-1 and the gpt-4o transcribe models still work until OpenAI shuts them down on 2027-02-26; type one of them in the Model ID field to keep using it.", keyCheck = KeyCheckSpec.OPENAI,
+        "Use an OpenAI API key. whisper-1 and the gpt-4o transcribe models still work until OpenAI shuts them down on 2027-02-26. To keep using one of them, choose it in Advanced, Speech flow.", keyCheck = KeyCheckSpec.OPENAI,
         keyPage = "https://platform.openai.com/api-keys", // Verified 2026-11-25
     ),
     ConnectionPreset("ElevenLabs", ConnectionKind.ELEVENLABS, "https://api.elevenlabs.io/v1", speechModel = "scribe_v2",
@@ -194,6 +210,30 @@ internal fun connectionOrigin(baseUrl: String): String =
 
 internal fun connectionPresetFor(connection: Connection) = CONNECTION_PRESETS.firstOrNull { it.title == connection.preset }
     ?: CONNECTION_PRESETS.firstOrNull { it.baseUrl.isNotBlank() && it.kind == connection.kind && it.baseUrl.trimEnd('/') == connection.baseUrl.trim().trimEnd('/') }
+
+/** The kinds whose model list request goes to the address as typed, so one pointed at openrouter.ai gets the public OpenRouter list. */
+private val OPENROUTER_LISTING_KINDS = setOf(ConnectionKind.OPENAI_COMPATIBLE, ConnectionKind.OPENAI_RESPONSES, ConnectionKind.ANTHROPIC, ConnectionKind.GEMINI)
+
+/**
+ * The preset whose key check applies to [connection]: its own preset when that has a key check. Otherwise the preset of the provider whose
+ * public model list the address would reach: Deepgram for a Deepgram connection on one of Deepgram's own hosts (a migrated or restored
+ * connection may carry no preset), and OpenRouter for a connection of any kind that lists models through a generic address (OpenAI compatible,
+ * OpenAI Responses, Anthropic, Gemini) when that address is the exact host openrouter.ai (a "Custom ..." connection may point there). Those two
+ * lists are public and carry no key ([hasPublicModelList]), so without this Test connection would report any key as working. [KeyCheck.url] still
+ * pins the host, the port and the path, and the key still goes only to openrouter.ai. Only the key check path uses this: usage identity, prices,
+ * the guided buttons and the delete note keep [connectionPresetFor].
+ */
+internal fun keyCheckPresetFor(connection: Connection): ConnectionPreset? {
+    val own = connectionPresetFor(connection)
+    if (own?.keyCheck != null) return own
+    val host = normalizedHost(connection.baseUrl.trim().toHttpUrlOrNull()?.host)
+    val publicListPreset = when {
+        connection.kind == ConnectionKind.DEEPGRAM && host in DeepgramSpeechEngine.HOSTS -> CONNECTION_PRESETS.firstOrNull { it.kind == ConnectionKind.DEEPGRAM }
+        connection.kind in OPENROUTER_LISTING_KINDS && host == "openrouter.ai" -> CONNECTION_PRESETS.firstOrNull { it.title == "OpenRouter" }
+        else -> null
+    }
+    return publicListPreset ?: own
+}
 
 /** The model a new step starts with: the preset default for [task], else blank. */
 internal fun defaultModel(connection: Connection, task: Task) = connectionPresetFor(connection)?.modelFor(task).orEmpty()
@@ -266,8 +306,8 @@ object Connections {
     fun requireName(c: Context, connection: Connection) {
         val all = all(c)
         if (all.any { it.id == connection.id && it.name == connection.name }) return
-        require(all.none { it.id != connection.id && sameName(it.name, connection.name) }) {
-            "You already have a connection named ${connection.name.trim()}. Choose a different name."
+        if (all.any { it.id != connection.id && sameName(it.name, connection.name) }) {
+            throw ConnectionProblem(ConnectionNote.NAME_TAKEN, "You already have a connection named ${connection.name.trim()}. Choose a different name.", name = connection.name.trim())
         }
     }
 
@@ -303,7 +343,7 @@ object Connections {
         // The legacy single selection copied this connection's address and key: forget them with the steps, so nothing keeps pointing at the old address.
         if (removed && mirroredHere) edit.remove("selected_speech_profile").putBoolean("use_local", true).putBoolean("server_enabled", false).remove("server_url")
         edit.putString(KEY, Connection.encode(list.filterNot { it.id == connection.id } + connection))
-        check(edit.commit()) { "Could not save the connection. Nothing was changed." }
+        if (!edit.commit()) throw ConnectionProblem(ConnectionNote.NOT_SAVED, "Could not save the connection. Nothing was changed.")
         SecureKeyStorage.saveProfileApiKey(c, connection.id, key)
         // Best effort: the legacy mirror follows the flow's first usable step. A failure here cannot undo or skip a hold.
         if (removed && mirroredHere) runCatching { SecureKeyStorage.saveServerApiKey(c, "") }
@@ -313,9 +353,9 @@ object Connections {
 
     /** Throws when [newName] is blank, too long or taken, without changing anything. */
     fun rename(c: Context, id: String, newName: String): Connection {
-        val existing = get(c, id) ?: error("This connection no longer exists")
+        val existing = get(c, id) ?: throw ConnectionProblem(ConnectionNote.GONE, "This connection no longer exists")
         val renamed = existing.copy(name = newName.trim())
-        require(renamed.name.isNotBlank() && renamed.name.length <= 80) { "Enter a name of up to 80 characters" }
+        if (renamed.name.isBlank() || renamed.name.length > 80) throw ConnectionProblem(ConnectionNote.NAME_NEEDED, "Enter a name of up to 80 characters")
         requireName(c, renamed)
         write(c, all(c).map { if (it.id == id) renamed else it })
         return renamed
@@ -362,6 +402,36 @@ object Connections {
             if (SecureKeyStorage.groqApiKey(c) == removedKey) SecureKeyStorage.saveGroqApiKey(c, "")
             if (SecureKeyStorage.cleanupApiKey(c) == removedKey) SecureKeyStorage.saveCleanupApiKey(c, "")
         }
+    }
+
+    /**
+     * Undoes only what a guided confirm just wrote: acts only when the stored record equals [written] and its key slot holds
+     * [writtenKey] or nothing. Without [before], removes a connection this tap created unless any flow, writing choice, or legacy
+     * mirror names it. With [before], clears the new slot, restores the remembered record, and writes [beforeKey] back.
+     */
+    internal fun discard(c: Context, written: Connection, writtenKey: String, before: Connection? = null, beforeKey: String = ""): Boolean {
+        val list = all(c)
+        val stored = list.firstOrNull { it.id == written.id } ?: return false
+        if (stored != written) return false
+        val currentKey = SecureKeyStorage.profileApiKey(c, written.id)
+        if (currentKey != writtenKey && currentKey.isNotEmpty()) return false
+        if (before == null) {
+            val p = c.appPrefs()
+            val id = written.id
+            if (SpeechFlows.read(p).steps.any { it.target == id } ||
+                PolishFlows.read(p).steps.any { it.target == id } ||
+                SpeakerFlows.read(p).steps.any { it.target == id } ||
+                WritingChoices.read(p)?.target == id ||
+                p.getString("selected_speech_profile", null) == id
+            ) return false
+            SecureKeyStorage.saveProfileApiKey(c, id, "")
+            write(c, list.filterNot { it.id == id })
+            return true
+        }
+        SecureKeyStorage.saveProfileApiKey(c, written.id, "")
+        write(c, list.filterNot { it.id == written.id } + before)
+        SecureKeyStorage.saveProfileApiKey(c, before.id, beforeKey)
+        return true
     }
 
     /** Connections no route uses. The paired server is never listed. */
