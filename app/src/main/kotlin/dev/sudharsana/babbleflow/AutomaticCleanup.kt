@@ -764,7 +764,9 @@ object PolishSample {
         val cloudAllowed=SpeechFlows.load(c).cloudAllowed
         if(CleanupRouting.cloudBlocked(ungated,privateSession,cloudAllowed))return SamplePlan.Refused(if(PhoneOnly.isOn())PHONE_ONLY_SAMPLE else if(privateSession)CLOUD_OFF_PRIVATE else CLOUD_OFF_GATE)
         // A sample goes to one place and says where before it is sent, so it uses the first step the take may use and never falls back.
-        val route=CleanupRouting.capture(c,privateSession,cloudAllowed,style)?.copy(then=emptyList()) ?: return SamplePlan.Refused(PolishStyleCopy.polishingOff(c))
+        // The flow, a key or the installed model can change between the read above and this one: that is a refusal like the first, never an error out of the page.
+        val captured=runCatching {CleanupRouting.capture(c,privateSession,cloudAllowed,style)}.getOrElse {return SamplePlan.Refused(if(it.message==PolishFlows.HELD)PolishFlows.HELD else PolishStyleCopy.needsConnection(c,style.id))}
+        val route=captured?.copy(then=emptyList()) ?: return SamplePlan.Refused(PolishStyleCopy.polishingOff(c))
         return SamplePlan.Ready(route,destination(route))
     }
     /** Who ran a style other than the one asked for: this phone for a phone step, otherwise the paired server. */

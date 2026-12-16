@@ -130,6 +130,18 @@ class PhoneModelLoadProbe {
         }
     }
 
+    /** How many phone model checks have started on a background thread since [install]. Take it before the event that should start another check. */
+    val reads: Int get() = running.get()
+
+    /**
+     * Like [awaitPhoneModelLoaded], but for a check that an event started after [readsBefore] was taken: it waits for a check beyond that count to have
+     * started and finished, so a check that had already finished before the event cannot satisfy it. Use it after something that makes the page read the phone again.
+     */
+    fun awaitPhoneModelLoadedAfter(rule: ComposeTestRule, readsBefore: Int) {
+        rule.waitUntilIdling { running.get() > readsBefore }
+        awaitPhoneModelLoaded(rule)
+    }
+
     fun awaitPhoneModelLoaded(rule: ComposeTestRule) {
         // The provider has returned (it may park inside, as a slowed one does), and the thread that called it has gone back to waiting.
         rule.waitUntilIdling {
