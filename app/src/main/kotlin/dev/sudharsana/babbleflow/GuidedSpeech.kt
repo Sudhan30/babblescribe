@@ -399,7 +399,14 @@ internal fun usablePairedServer(c: Context): Connection? {
     }
 }
 
-@Composable private fun GuidedSpeechConfirm(
+/** Whether the stored record or key slot of [id] differs from what it was before the tap. Reads only, needs no Keystore. */
+private fun stillChanged(c: Context, id: String, before: Connection?, beforeSlot: SecureKeyStorage.KeySlot?): Boolean {
+    val now = Connections.get(c, id)
+    if (before == null) return now != null
+    return now != before || (beforeSlot != null && SecureKeyStorage.profileSlot(c, id).raw != beforeSlot.raw)
+}
+
+@Composable internal fun GuidedSpeechConfirm(
     c: Context,
     prefs: SharedPreferences,
     connection: Connection,
@@ -418,11 +425,12 @@ internal fun usablePairedServer(c: Context): Connection? {
     val errAddText = stringResource(R.string.flowscr_err_add)
     val netDeniedText = stringResource(R.string.l10n_fin_c_net_denied)
     val needsSetupText = stringResource(R.string.flow_reason_setup, connection.name)
+    val checkDetailsText = stringResource(R.string.l10n_srv_check_details)
 
     val switchedOffNames = remember(connection.id) { SpeechFlows.switchedOffBy(c, connection.id) }
     val skipsPrivate = remember(connection.id, confirmModel, confirmLanguage) {
         if (connection.kind == ConnectionKind.GEMINI) {
-            SpeechFlows.addedSkipInPrivate(SpeechFlows.load(c), connection, connection.id, confirmModel, confirmLanguage)
+            SpeechFlows.confirmedStepFor(c, connection, confirmModel, confirmLanguage).skipInPrivate
         } else false
     }
     val host = remember(connection.baseUrl) { connectionHost(connection.baseUrl) }
@@ -438,7 +446,8 @@ internal fun usablePairedServer(c: Context): Connection? {
             return
         }
         val beforeConn = Connections.get(c, connection.id)
-        val beforeKey = if (beforeConn != null) SecureKeyStorage.profileApiKey(c, beforeConn.id) else ""
+        // The slot as stored, not the decrypted key: the undo can put it back with no Keystore, and a slot the Keystore cannot read is not mistaken for an empty one.
+        val beforeSlot = if (beforeConn != null) SecureKeyStorage.profileSlot(c, beforeConn.id) else null
         var written: Connection? = null
         var writtenKey = ""
         runCatching {
@@ -464,14 +473,23 @@ internal fun usablePairedServer(c: Context): Connection? {
             BrowserPanel.endSession(c)
             onConfirmed()
         }.onFailure { err ->
-            written?.let { w ->
-                if (beforeConn == null) {
-                    Connections.discard(c, w, writtenKey)
-                } else {
-                    Connections.discard(c, w, writtenKey, before = beforeConn, beforeKey = beforeKey)
+            // The undo must never throw out of the tap. It restores the remembered record, then the old key as stored; when a step of it is refused, the message asks the person to check, and never says the old state is back.
+            val undone = written?.let { w ->
+                runCatching {
+                    val refused = !(if (beforeConn == null) {
+                        Connections.discard(c, w, writtenKey)
+                    } else {
+                        Connections.discard(c, w, writtenKey, before = beforeConn, beforeSlot = beforeSlot)
+                    })
+                    // False also means nothing was written (the save was refused first). Only a record or key still changed is a failed undo.
+                    check(!(refused && stillChanged(c, w.id, beforeConn, beforeSlot)))
                 }
             }
-            confirmError = if (err is StepNotReady) "$errAddText\n$needsSetupText" else errAddText
+            confirmError = when {
+                undone?.isFailure == true -> "$errAddText\n$checkDetailsText"
+                err is StepNotReady -> "$errAddText\n$needsSetupText"
+                else -> errAddText
+            }
         }
     }
 
