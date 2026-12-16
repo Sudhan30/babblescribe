@@ -64,6 +64,8 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
         runCatching { SpeechFlows.useFirst(c, PHONE_TARGET) }
             .onFailure { errorMessage = c.getString(R.string.l10n_fin_c_bk_save_change) }
             .onSuccess {
+                // Setup's saved choice follows the route, so the phone model is suggested and the chooser names the card.
+                FirstRun.choose(prefs, FirstRunChoice.PHONE)
                 errorMessage = ""
                 backupError = ""
                 version++

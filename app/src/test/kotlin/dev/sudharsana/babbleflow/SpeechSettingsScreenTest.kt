@@ -231,4 +231,17 @@ class SpeechSettingsScreenTest {
         compose.onNodeWithText("Groq").performScrollTo().performClick()
         compose.onNodeWithText("Use Groq for dictation?").assertIsDisplayed()
     }
+
+    @Test fun `choosing On my phone from Settings stores the phone as the setup choice and suggests a model`() {
+        FakeAndroidKeyStore.install()
+        c.saveConnection(speech("groq", "Groq"), "")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(st("groq"))))
+        c.appPrefs().edit().putString(FirstRun.KEY, "cloud").commit()
+        show()
+        compose.onNodeWithTag("first-run-card-phone").performScrollTo().performClick()
+        compose.onNodeWithText(c.getString(R.string.first_run_phone_only_confirm)).performClick()
+        compose.waitForIdle()
+        assertEquals(FirstRunChoice.PHONE, FirstRun.saved(c.appPrefs()))
+        assertTrue(c.appPrefs().getString("model_name", "").orEmpty().isNotBlank())
+    }
 }
