@@ -315,6 +315,13 @@ class SarvamSpeechEngineTest {
         assertEquals("Check the selected model and language", SarvamSpeechEngine.classify(422, Headers.headersOf(), "not json").note)
     }
 
+    @Test fun `a 404 that names the step's own model is a refused model, and one that names another model is not`() {
+        val named = """{"error":{"message":"The model saaras:v4 does not exist"}}"""
+        assertTrue(SarvamSpeechEngine.classify(404, Headers.headersOf(), named, model = "saaras:v4").modelHint)
+        assertFalse("no model id given: nothing is named", SarvamSpeechEngine.classify(404, Headers.headersOf(), named).modelHint)
+        assertFalse(SarvamSpeechEngine.classify(404, Headers.headersOf(), named, model = "saaras:v3").modelHint)
+    }
+
     @Test fun `5xx is SERVER_ERROR and maybe processed, and a raw body is never echoed`() {
         val outcome = failed(MockResponse().setResponseCode(500).setBody("secret internal stack $key"))
         assertEquals(FailureKind.SERVER_ERROR, outcome.kind); assertEquals(Delivery.MAYBE_PROCESSED, outcome.delivery)

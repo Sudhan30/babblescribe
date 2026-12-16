@@ -7,6 +7,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import kotlinx.coroutines.runBlocking
@@ -151,6 +153,7 @@ class InsightsUiTest {
         compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
         waitWords("6")
         compose.onNodeWithTag("insight-typing",useUnmergedTree=true).assertTextEquals("8s")
+        openMoreDetails()
         compose.onNodeWithText("Change typing pace").performScrollTo().performClick()
         compose.onNodeWithText("Words per minute").assertTextContains("45").performTextReplacement("30")
         compose.onNodeWithText("Save").performClick()
@@ -186,6 +189,7 @@ class InsightsUiTest {
         waitTyping("10s")
         compose.onNodeWithText("Typing equivalent · 10s").assertDoesNotExist()
         assertFalse(compose.activity.appPrefs().contains("insights_typing_wpm"))
+        openMoreDetails()
         compose.onNodeWithText("Change typing pace").performScrollTo().assertIsDisplayed()
         capture("insights-default-average")
     }
@@ -196,6 +200,7 @@ class InsightsUiTest {
         compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
         waitWords("6")
         compose.onNodeWithTag("insight-typing",useUnmergedTree=true).assertTextEquals("6s")
+        openMoreDetails()
         compose.onNodeWithText("Change typing pace").performScrollTo().performClick()
         compose.onNodeWithText("Use average (36 words/minute)").performClick()
         waitTyping("10s")
@@ -212,6 +217,7 @@ class InsightsUiTest {
         compose.setContent { BabbleFlowApp(compose.activity,"insights",history) }
         waitWords("6")
         compose.onNodeWithTag("insight-typing",useUnmergedTree=true).assertTextEquals("Set pace")
+        openMoreDetails()
         compose.onNodeWithText("Set your typing pace for a comparison").performScrollTo().performClick()
         compose.onNodeWithText("Words per minute").assertTextContains("36")
         compose.onNodeWithText("Use average (36 words/minute)").performClick()
@@ -251,6 +257,12 @@ class InsightsUiTest {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() == present
     }
 
+    /** The nine detail sections sit behind one closed row; a test that needs one opens the row first. */
+    private fun openMoreDetails() {
+        waitTag("insight-more-details")
+        compose.onNodeWithTag("insight-more-details").performScrollTo().performClick()
+    }
+
     @Test fun wordsCanBeHiddenAndShownAgainAndChartsOfferLists() {
         runBlocking {
             history.save(TranscriptEntry(id = "w", createdAt = System.currentTimeMillis() - 1, text = "x", original = "banana banana banana", languages = setOf("en")), history.policy())
@@ -273,6 +285,7 @@ class InsightsUiTest {
         compose.onNodeWithTag("insight-heatmap-list").performClick()
         compose.onNodeWithTag("insight-heat-0-0").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("insight-activity-summary").performScrollTo().assertIsDisplayed()
+        openMoreDetails()
         compose.onNodeWithTag("insight-cleanup-summary").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithTag("insight-range-MONTH").performScrollTo().performClick()
@@ -357,12 +370,69 @@ class InsightsUiTest {
             history.save(TranscriptEntry(id = "t", createdAt = System.currentTimeMillis() - 2, text = "x", original = "one two three four", durationMs = 60000, languages = setOf("en")), history.policy())
         }
         compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
+        openMoreDetails()
         waitTag("insight-pace-summary")
         compose.onNodeWithTag("insight-pace-chart").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("insight-pace-list").performScrollTo().performClick()
         waitTag("insight-pace-chart", present = false)
         compose.onNodeWithTag("insight-length-summary").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("insight-longest").performScrollTo().assertIsDisplayed()
+    }
+
+    private val isButton = SemanticsMatcher("has the button role") { it.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Button }
+    private fun stateOfMoreDetails(): String? = compose.onNodeWithTag("insight-more-details").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+    private fun hasLabel(text: String) = compose.onAllNodesWithText(text, ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun theLongTailSitsBehindOneClosedRowThatSaysItsState() {
+        val c = compose.activity
+        compose.setContent { BabbleFlowApp(c, "insights", history) }
+        waitWords("6")
+        waitTag("insight-more-details")
+        // In view without a tap: the figures, Activity, Your words and the weekly goal.
+        compose.onNodeWithTag("insight-summary").assertExists()
+        compose.onNodeWithTag("insight-activity-summary").assertExists()
+        assertTrue(hasLabel(c.getString(R.string.insx_weekly_goal)))
+        assertTrue(hasLabel(c.getString(R.string.insx_edit_goal)))
+        // The setups and processing sections, and the rest of the long tail, are absent while the row is closed.
+        listOf(R.string.insx_setups, R.string.insx_pace_processing, R.string.insx_rhythm, R.string.insx_where_dictate).forEach {
+            assertFalse("${c.getString(it)} must be hidden while closed", hasLabel(c.getString(it)))
+        }
+        compose.onAllNodesWithTag("insight-cleanup-summary").assertCountEquals(0)
+
+        val row = compose.onNodeWithTag("insight-more-details")
+        row.assert(isButton)
+        assertEquals(c.getString(R.string.state_collapsed), stateOfMoreDetails())
+
+        openMoreDetails()
+        compose.waitUntilIdling { idleMainLooper(); stateOfMoreDetails() == c.getString(R.string.state_expanded) }
+        listOf(R.string.insx_setups, R.string.insx_pace_processing, R.string.insx_rhythm, R.string.insx_where_dictate).forEach {
+            assertTrue("${c.getString(it)} must show once opened", hasLabel(c.getString(it)))
+        }
+        compose.onNodeWithTag("insight-cleanup-summary").assertExists()
+
+        compose.onNodeWithTag("insight-more-details").performClick()
+        compose.waitUntilIdling { idleMainLooper(); !hasLabel(c.getString(R.string.insx_setups)) }
+        assertEquals(c.getString(R.string.state_collapsed), stateOfMoreDetails())
+    }
+
+    @Test fun theMoreDetailsRowKeepsItsStateAcrossARotation() {
+        val c = compose.activity
+        val now = System.currentTimeMillis()
+        val entries = listOf(
+            TranscriptEntry(id = "r1", createdAt = now - 10, text = "hello there", original = "hello there", durationMs = 4000, provider = "My GPU", model = "whisper-large-v3", languages = setOf("en"), speechMode = "remote", source = "studio"),
+            TranscriptEntry(id = "r2", createdAt = now - 5, text = "second note", original = "second note", durationMs = 3000, provider = "My GPU", model = "whisper-large-v3", languages = setOf("en"), speechMode = "remote", source = "studio"),
+        )
+        val tester = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        tester.setContent { BabbleFlowTheme(false) { InsightsScreen(c, c.appPrefs(), entries, 0, false, "", {}) } }
+        waitTag("insight-more-details")
+        assertEquals(c.getString(R.string.state_collapsed), stateOfMoreDetails())
+        openMoreDetails()
+        compose.waitUntilIdling { idleMainLooper(); stateOfMoreDetails() == c.getString(R.string.state_expanded) }
+
+        tester.emulateSavedInstanceStateRestore()
+        waitTag("insight-more-details")
+        assertEquals("Open before a rotation, open after it", c.getString(R.string.state_expanded), stateOfMoreDetails())
+        assertTrue(hasLabel(c.getString(R.string.insx_pace_processing)))
     }
 
     @Test fun homeScorecardOpensDedicatedInsightsScreen() {
@@ -372,8 +442,7 @@ class InsightsUiTest {
             compose.onAllNodesWithTag("home-week-card").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("home-week-card").performScrollTo().assertIsDisplayed().performClick()
-        waitForText("See your voice\nadd up.")
-        compose.onNodeWithText("See your voice\nadd up.").assertIsDisplayed()
         waitWords("6")
+        compose.onNodeWithTag("insight-summary").assertIsDisplayed()
     }
 }

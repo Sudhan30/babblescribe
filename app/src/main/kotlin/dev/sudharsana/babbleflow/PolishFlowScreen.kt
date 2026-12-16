@@ -222,7 +222,7 @@ internal fun polishTraceLine(c: Context, entry: TranscriptEntry): String {
                         PhoneModelState.Ready -> stringResource(R.string.phone_add_supporting_ready, phone.model?.displayName.orEmpty())
                         else -> stringResource(R.string.phone_add_supporting, phone.model?.displayName.orEmpty(), sizeText(c, phone.model?.bytes ?: 0L))
                     },
-                    leadingIcon = Icons.Rounded.PhoneAndroid, onClick = { addingPhone = true }, divider = waiting.isNotEmpty(),
+                    leadingIcon = Icons.Rounded.PhoneAndroid, supportingMaxLines = Int.MAX_VALUE, onClick = { addingPhone = true }, divider = waiting.isNotEmpty(),
                 )
             }
             waiting.forEachIndexed { i, connection ->
@@ -309,7 +309,10 @@ internal fun polishTraceLine(c: Context, entry: TranscriptEntry): String {
 private const val NEW_POLISH_CONNECTION = "new-connection"
 
 /** The consent sheet (ADR-002 section 8, for polishing). Nothing joins the flow, and no held step is released, without the primary tap. */
-@Composable internal fun AddToPolishFlowDialog(c: Context, connection: Connection, model: String, savedNow: Boolean = true, onDone: () -> Unit) {
+@Composable internal fun AddToPolishFlowDialog(
+    c: Context, connection: Connection, model: String, savedNow: Boolean = true,
+    simple: Boolean = false, onConfirm: () -> Unit = {}, onDone: () -> Unit,
+) {
     val step = remember(connection.id, model) {
         PolishFlows.load(c).steps.let { steps -> steps.indexOfFirst { it.target == connection.id && it.model == model && it.held }.takeIf { it >= 0 }?.plus(1) ?: (steps.count { !(it.target == connection.id && it.model == model) } + 1) }
     }
@@ -322,14 +325,16 @@ private const val NEW_POLISH_CONNECTION = "new-connection"
     }
     var error by remember { mutableStateOf("") }
     EditorialDialog(
-        c.getString(R.string.polishscr_join_title, connection.name, step), onDismiss = onDone,
-        confirmText = c.getString(R.string.flowscr_join_confirm), dismissText = c.getString(if (savedNow) R.string.flowscr_join_dismiss_saved else R.string.flowscr_join_dismiss_not_now),
+        if (simple) c.getString(R.string.polish_use_title, connection.name) else c.getString(R.string.polishscr_join_title, connection.name, step),
+        onDismiss = onDone,
+        confirmText = c.getString(if (simple) R.string.polish_use_confirm else R.string.flowscr_join_confirm),
+        dismissText = c.getString(if (simple || !savedNow) R.string.flowscr_join_dismiss_not_now else R.string.flowscr_join_dismiss_saved),
         onConfirm = {
-            runCatching { PolishFlows.addToFlow(c, connection.id, model) }.onSuccess { onDone() }.onFailure { error = it.message ?: c.getString(R.string.flowscr_err_add) }
+            runCatching { PolishFlows.addToFlow(c, connection.id, model) }.onSuccess { onConfirm(); onDone() }.onFailure { error = it.message ?: c.getString(R.string.flowscr_err_add) }
         },
     ) {
-        DialogText(polishConsentText(c, connection.name, connectionHost(connection.baseUrl), stepAbove))
-        DataUse.chip(c, connection, words = true)?.let { chip ->
+        DialogText(polishConsentText(c, connection.name, connectionHost(connection.baseUrl), if (simple) false else stepAbove))
+        DataUse.chip(c, connection, words = true, simple = simple)?.let { chip ->
             Surface(
                 shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small),

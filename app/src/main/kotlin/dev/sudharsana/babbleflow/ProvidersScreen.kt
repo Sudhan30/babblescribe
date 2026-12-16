@@ -33,8 +33,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,94 +70,6 @@ import dev.sudharsana.babbleflow.ui.components.StatusKind
 import dev.sudharsana.babbleflow.ui.components.SwitchRow
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import okhttp3.Call
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.Callback
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
-import java.io.IOException
-import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-
-internal data class DiscoveredModel(val id:String,val name:String)
-
-/** Parses an OpenAI style `data[]` or Gemini `models[]` list; sorted by name, one entry per id. */
-internal fun parseModels(json:String,role:String,openRouter:Boolean,deepgram:Boolean=false,gemini:Boolean=false):List<DiscoveredModel> {
-    val root=JsonGuard.objectValue(json)
-    val found=when {
-        deepgram && root.has("stt") -> return DeepgramSpeechEngine.parseModels(json)
-        root.has("models") -> {
-            val array=root.getJSONArray("models")
-            (0 until array.length()).map {array.getJSONObject(it)}.filter {item->!gemini || GeminiSpeechEngine.speechModel(item)}.map {item->
-                val id=item.getString("name").removePrefix("models/")
-                DiscoveredModel(id,item.optString("displayName").ifBlank {id})
-            }
-        }
-        root.has("data") -> {
-            val data=root.getJSONArray("data")
-            (0 until data.length()).map {data.getJSONObject(it)}.filter {item->
-                val modalities=item.optJSONObject("architecture")?.optJSONArray("output_modalities")
-                !(openRouter && role=="speech" && modalities!=null && (0 until modalities.length()).none {modalities.optString(it)=="transcription"})
-            }.map {item->
-                val id=item.getString("id")
-                DiscoveredModel(id,item.optString("name").ifBlank {id})
-            }
-        }
-        else -> emptyList()
-    }
-    return found.distinctBy {it.id}.sortedBy {it.name.lowercase()}
-}
-
-/** True when [json] is an object with a `data[]` or `models[]` list: the two shapes [parseModels] understands. */
-internal fun isModelListFormat(json:String,deepgram:Boolean=false):Boolean = try {
-    val root=JsonGuard.objectValue(json)
-    root.optJSONArray("models")!=null || root.optJSONArray("data")!=null || (deepgram && root.optJSONArray("stt")!=null)
-} catch(_:Exception) {false}
-
-/** A model list answer. [recognized] is false when the service answered 2xx but not in the usual format, so an empty [models] means nothing. */
-internal data class ModelList(val models:List<DiscoveredModel>,val recognized:Boolean=true)
-
-internal fun ProviderProfile.isOpenRouter()=baseUrl.trim().toHttpUrlOrNull()?.host=="openrouter.ai"
-
-internal suspend fun discoverModels(profile:ProviderProfile,key:String):List<DiscoveredModel> = discoverModelList(profile,key).models
-
-/** The model list request got an HTTP answer that is not a success. [code] tells "this address has no model list" (404, 405, 501) from a rejected key or a server error. */
-internal class ModelListHttpException(val code:Int,message:String):IllegalArgumentException(message)
-
-internal suspend fun discoverModelList(profile:ProviderProfile,key:String):ModelList = suspendCancellableCoroutine { continuation ->
-    val client=OkHttpClient.Builder().privateHttpOnly().followRedirects(false).followSslRedirects(false).callTimeout(20,TimeUnit.SECONDS).build()
-    val request=Request.Builder().url(profile.modelsUrl()).header("User-Agent","BabbleScribe/0.3.0 Android")
-    if(profile.protocol=="anthropic") {
-        request.header("anthropic-version","2023-06-01")
-        if(key.isNotBlank())request.header("x-api-key",key)
-    } else if(profile.protocol=="gemini" || profile.protocol==GeminiSpeechEngine.PROTOCOL) {
-        if(key.isNotBlank())request.header("x-goog-api-key",key)
-    } else if(profile.protocol=="deepgram") {
-        request.header("Authorization","Token $key")
-    } else if(key.isNotBlank())request.header("Authorization","Bearer $key")
-    val call=client.newCall(request.build())
-    continuation.invokeOnCancellation {call.cancel()}
-    call.enqueue(object:Callback {
-        override fun onFailure(call:Call,e:IOException) {
-            if(continuation.isActive)continuation.resumeWithException(IOException(COULD_NOT_CONNECT_MESSAGE))
-        }
-        override fun onResponse(call:Call,response:Response) {
-            val result=runCatching {response.use {
-                if(!it.isSuccessful) throw ModelListHttpException(it.code,if(profile.protocol=="deepgram" && it.code in setOf(401,403)) "Key rejected by ${DeepgramSpeechEngine.NAME}" else "Connection returned HTTP ${it.code}; check the key and address")
-                val source=it.body?.source() ?: error("Empty response")
-                source.request(2_000_001)
-                require(source.buffer.size<=2_000_000) {"Model list is too large"}
-                val text=source.buffer.readUtf8()
-                val deepgram=profile.protocol=="deepgram"
-                if(isModelListFormat(text,deepgram)) ModelList(parseModels(text,profile.role,profile.isOpenRouter(),deepgram,gemini=profile.protocol==GeminiSpeechEngine.PROTOCOL)) else ModelList(emptyList(),recognized=false)
-            }}
-            if(continuation.isActive)result.fold({continuation.resume(it)},{continuation.resumeWithException(it)})
-        }
-    })
-}
 
 @Composable internal fun ProvidersScreen(c: Context, prefs: SharedPreferences, revision: Int, navigate: (String) -> Unit) {
     var listVersion by remember { mutableStateOf(0) }
@@ -285,65 +202,54 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
     }
 }
 
-/** Full-screen connection form: name, address, key and advanced settings. A connection holds no model. Its API key field is masked. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable internal fun ConnectionEditor(c: Context, existing: Connection?, preset: ConnectionPreset?, save: (Connection, Boolean) -> Unit, close: () -> Unit) {
-    val kind = existing?.kind ?: preset!!.kind
-    val presetTitle = existing?.preset ?: preset?.title
-    // The fields that hold nothing secret are saved, so a browser panel in front cannot cost the user what they typed if Android closes the app.
-    var name by rememberSaveable { mutableStateOf(existing?.name ?: uniqueName(preset?.title.orEmpty(), Connections.all(c).map { it.name })) }
-    var url by rememberSaveable { mutableStateOf(existing?.baseUrl ?: preset?.baseUrl.orEmpty()) }
-    // THE KEY IS NEVER SAVED STATE: Android may write saved state outside the app's encrypted storage. It stays in plain `remember`.
-    val storedKey = remember { existing?.let { SecureKeyStorage.profileApiKey(c, it.id) }.orEmpty() }
-    // The address is saved state and the stored key is not, so a restored editor can hold an address of another origin than the one the stored key
-    // belongs to. Then the stored key is never loaded: it must not be paired with an address the user edited before Android closed the app.
-    val restoredToOtherOrigin = remember { existing != null && storedKey.isNotEmpty() && connectionOrigin(url) != connectionOrigin(existing.baseUrl) }
-    var key by remember { mutableStateOf(if (restoredToOtherOrigin) "" else storedKey) }
-    // True once an address change has cleared a key that was in the field, so the note only appears when it is true.
-    var keyCleared by remember { mutableStateOf(restoredToOtherOrigin) }
-    var http by rememberSaveable { mutableStateOf(startsWithPrivateHttp(existing, preset)) }
-    var noKey by rememberSaveable { mutableStateOf(startsKeyless(existing, preset)) }
-    var advanced by rememberSaveable { mutableStateOf(http || noKey) }
-    // Only the sample test reads this; the connection itself never stores a model.
-    var testModel by rememberSaveable { mutableStateOf(existing?.let { defaultModel(it, Task.SPEECH) } ?: preset?.speechModel.orEmpty()) }
-    // True when this editor was rebuilt after Android closed the app. The key is gone then, by design, and the editor says so.
-    var seenBefore by rememberSaveable { mutableStateOf(false) }
-    val recreated = remember { seenBefore }
-    SideEffect { seenBefore = true }
-    // Set once the user typed, pasted or cleared the key in this run of the editor.
-    var keyTouched by remember { mutableStateOf(false) }
-    // The clip timestamp of a key pasted into the field, so Save can clear exactly that clip. Null when nothing was pasted. Kept when the user fixes a
-    // character: clearIfUnchanged clears only a clip that still has this timestamp. Holds no key.
-    var pastedClipStamp by remember { mutableStateOf<Long?>(null) }
-    var pastePreview by remember { mutableStateOf("") }
-    // After a paste that was not checked on its own: the user may ask for the check.
-    var offerCheckAnyway by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
-    var messageKind by remember { mutableStateOf(StatusKind.Neutral) }
-    var loading by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val id = rememberSaveable { existing?.id ?: java.util.UUID.randomUUID().toString() }
+/**
+ * Shared key-field, paste, key-check, browser-panel, and OpenRouter sign-in state used by both [ConnectionEditor] and [PlainKeyForm].
+ * [key] lives only in plain `remember` (never saved state). When [headlineOnly] is true, key checks show their headline alone
+ * with no exception text or bracketed provider detail.
+ */
+internal class KeyInputState(
+    private val c: Context,
+    private val id: String,
+    private val existing: Connection?,
+    private val storedKey: String,
+    initialKey: String,
+    restoredToOtherOrigin: Boolean,
+    private val name: () -> String,
+    private val url: () -> String,
+    private val draft: () -> Connection,
+    private val headlineOnly: Boolean,
+    private val scope: kotlinx.coroutines.CoroutineScope,
+) {
+    var key by mutableStateOf(initialKey)
+    var keyCleared by mutableStateOf(restoredToOtherOrigin)
+    var keyTouched by mutableStateOf(false)
+    var pastedClipStamp by mutableStateOf<Long?>(null)
+    var pastePreview by mutableStateOf("")
+    var offerCheckAnyway by mutableStateOf(false)
+    var message by mutableStateOf("")
+    var messageKind by mutableStateOf(StatusKind.Neutral)
+    var loading by mutableStateOf(false)
+    var signInLauncher: androidx.activity.result.ActivityResultLauncher<android.content.Intent>? = null
 
-    fun draft() = Connection(id, name.trim(), kind, url.trim(), http, noKey, presetTitle)
-    val keyPreset = connectionPresetFor(draft())
+    val keyPreset: ConnectionPreset? get() = connectionPresetFor(draft())
+    val panelAvailable: Boolean = BrowserPanel.available(c)
+    val signInShown: Boolean = OpenRouterSignIn.available(c)
+    val isOpenRouter: Boolean get() = keyPreset?.title == OpenRouterSignIn.PRESET_TITLE
 
-    /**
-     * The key a request may carry, or null when it may not. THE ONE GATE for Test, Save, the paste check and the sample test: a key that came from
-     * storage (not one typed or pasted in this editor) is never used for any origin but its connection's own.
-     */
-    fun requestKey(): String? = keyForRequest(existing, storedKey, key, url)
-    fun requestKeyOrThrow(): String = requestKey() ?: throw IllegalArgumentException(c.getString(R.string.connection_key_cleared_note))
-    val panelAvailable = remember { BrowserPanel.available(c) }
-    // The guided buttons are for a provider with a key page, while there is no stored key or the field is being edited.
-    val guided = keyPreset != null && keyPreset.keyPage.isNotBlank() && (storedKey.isEmpty() || key != storedKey)
-    // Get a key is hidden for lack of a browser panel: keep the code once per editor opening, never the provider.
-    LaunchedEffect(guided, panelAvailable) { if (guided && !panelAvailable) SetupTrouble.record(c, SetupTrouble.PANEL_UNAVAILABLE) }
+    fun requestKey(): String? = keyForRequest(existing, storedKey, key, url())
 
     fun showResult(result: KeyCheckResult) {
         when (result) {
             KeyCheckResult.Works -> { messageKind = StatusKind.Success; message = c.getString(R.string.key_check_works) }
-            is KeyCheckResult.Rejected -> { SetupTrouble.record(c, SetupTrouble.KEY_CHECK_REJECTED); messageKind = StatusKind.Problem; message = keyCheckLine(c, R.string.key_check_rejected, result.message) }
-            is KeyCheckResult.CouldNotCheck -> { messageKind = StatusKind.Neutral; message = keyCheckLine(c, R.string.key_check_could_not, result.message) }
+            is KeyCheckResult.Rejected -> {
+                SetupTrouble.record(c, SetupTrouble.KEY_CHECK_REJECTED)
+                messageKind = StatusKind.Problem
+                message = if (headlineOnly) c.getString(R.string.key_check_rejected) else c.connectionNote(result.note, name())
+            }
+            is KeyCheckResult.CouldNotCheck -> {
+                messageKind = StatusKind.Neutral
+                message = if (headlineOnly) c.getString(R.string.key_check_could_not) else c.connectionNote(result.note, name())
+            }
             KeyCheckResult.NotCheckedPhoneOnly -> { messageKind = StatusKind.Neutral; message = c.getString(R.string.key_check_phone_only) }
         }
     }
@@ -356,7 +262,6 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
             message = c.getString(R.string.key_check_phone_only)
             return
         }
-        // The connection and the key are taken together, now, so an address edit while the request runs cannot pair this key with a new address.
         val asked = requestKey()
         if (asked == null) {
             messageKind = StatusKind.Problem
@@ -372,7 +277,12 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
                 message = c.getString(R.string.prv_connecting)
                 GuidedKeyChecks.run(connection, asked)
             }.onSuccess { result -> if (key.trim() == asked) showResult(result) }
-                .onFailure { if (key.trim() == asked) { messageKind = StatusKind.Problem; message = it.message ?: c.getString(R.string.prv_could_not_connect) } }
+                .onFailure {
+                    if (key.trim() == asked) {
+                        messageKind = StatusKind.Problem
+                        message = if (headlineOnly) c.getString(R.string.key_check_could_not) else it.connectionProblem(c, name())
+                    }
+                }
             loading = false
         }
     }
@@ -382,7 +292,6 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
      * [clipStamp] is null). Cleans the text, fills the masked field, shows the preview and shape verdict, and checks the key only when that is safe.
      */
     fun applyKeyText(raw: String, clipStamp: Long?) {
-        // The cap applies to the raw text: cleaning removes spaces, so a long sentence would otherwise shrink into something key sized.
         val cleaned = if (raw.length > MAX_PASTED_KEY) "" else KeyCleaner.clean(raw)
         if (cleaned.isEmpty() || cleaned.length > MAX_PASTED_KEY) {
             messageKind = StatusKind.Neutral
@@ -390,7 +299,6 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
             return
         }
         key = cleaned
-        // A key arrived by hand, so the old "Sign in again" notice no longer describes this connection.
         OpenRouterSignIn.dismissNotice()
         keyCleared = false
         keyTouched = true
@@ -398,7 +306,7 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
         pastePreview = KeyCleaner.maskedPreview(cleaned)
         val provider = keyPreset ?: return
         val verdict = KeyCleaner.shapeVerdict(provider, cleaned)
-        val ownAddress = connectionOrigin(url) == connectionOrigin(provider.baseUrl)
+        val ownAddress = connectionOrigin(url()) == connectionOrigin(provider.baseUrl)
         offerCheckAnyway = false
         when {
             verdict is ShapeVerdict.LooksLike -> {
@@ -417,8 +325,6 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
                 offerCheckAnyway = provider.keyCheck != null
             }
             provider.keyCheck == null -> { messageKind = StatusKind.Neutral; message = String() }
-            // Only a key that fits the provider's own shape is sent on its own. A preset with no shape (OpenAI, ElevenLabs, ...) cannot tell a key from
-            // a stray transcript or password, so it waits for the second tap.
             verdict is ShapeVerdict.Matches -> checkPastedKey()
             else -> {
                 messageKind = StatusKind.Neutral
@@ -431,15 +337,8 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
     /** Reads the clipboard (only because the user tapped Paste key), cleans the text, fills the field and checks it when that is safe. */
     fun pasteKey() {
         val clipboard = c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        // Plain text only: never coerce a link or a file into text.
         val raw = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString().orEmpty()
         applyKeyText(raw, SensitiveClip.currentTimestamp(c))
-    }
-
-    // A key sent from the text menu waits in the inbox. Only the editor that opened the page may take it; the rest of the path is the Paste path.
-    val inboxText by GuidedKeyInbox.pending.collectAsState()
-    LaunchedEffect(inboxText) {
-        if (inboxText != null && BrowserPanel.activeSession()?.editorId == id) GuidedKeyInbox.take()?.let { applyKeyText(it, null) }
     }
 
     fun openKeyPage() {
@@ -448,15 +347,34 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
         BrowserPanel.open(activity, provider.keyPage, provider, id)
     }
 
-    // Sign in with OpenRouter (guided connect PR 5). Shown only for the OpenRouter preset, when a browser panel exists and babblescribe.com is verified
-    // for this app (or the phone is Android 11, which cannot be asked). Greyed out under On this phone only: the app's own exchange would break that promise.
-    val phoneOnly by PhoneOnly.state.collectAsState()
-    val signInAgain by OpenRouterSignIn.signInAgain.collectAsState()
-    val signInShown = remember { OpenRouterSignIn.available(c) }
-    val isOpenRouter = keyPreset?.title == OpenRouterSignIn.PRESET_TITLE
-    val signInPreset = keyPreset
-    // Auth Tab's launcher is registered straight on the registry (as rememberLauncherForActivityResult does), because registering through the activity throws
-    // once it is started. A result after Android closed the app is delivered here too, and finds no sign in waiting.
+    fun signIn() {
+        val provider = keyPreset ?: return
+        val activity = c.hostActivity() ?: return
+        if (PhoneOnly.isOn()) { messageKind = StatusKind.Neutral; message = c.getString(R.string.key_check_phone_only); return }
+        if (!OpenRouterSignIn.start(activity, id, provider, signInLauncher)) { messageKind = StatusKind.Neutral; message = c.getString(R.string.sign_in_failed) }
+    }
+}
+
+@Composable private fun rememberKeyInputState(
+    c: Context,
+    id: String,
+    existing: Connection?,
+    storedKey: String,
+    initialKey: String,
+    restoredToOtherOrigin: Boolean,
+    name: () -> String,
+    url: () -> String,
+    draft: () -> Connection,
+    headlineOnly: Boolean,
+): KeyInputState {
+    val scope = rememberCoroutineScope()
+    val state = remember(id) {
+        KeyInputState(c, id, existing, storedKey, initialKey, restoredToOtherOrigin, name, url, draft, headlineOnly, scope)
+    }
+    val inboxText by GuidedKeyInbox.pending.collectAsState()
+    LaunchedEffect(inboxText) {
+        if (inboxText != null && BrowserPanel.activeSession()?.editorId == id) GuidedKeyInbox.take()?.let { state.applyKeyText(it, null) }
+    }
     val registry = androidx.activity.compose.LocalActivityResultRegistryOwner.current?.activityResultRegistry
     val signInLauncher = remember(registry) {
         registry?.let { reg ->
@@ -468,29 +386,191 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
             }
             androidx.browser.auth.AuthTabIntent.registerActivityResultLauncher(caller) { result ->
                 scope.launch {
+                    val signInPreset = state.keyPreset
                     when (val outcome = OpenRouterSignIn.completeFromAuthTab(c, result.resultCode, result.resultUri)) {
                         SignInOutcome.Key, SignInOutcome.Again, SignInOutcome.Ignored -> Unit
-                        SignInOutcome.PhoneOnly -> { messageKind = StatusKind.Neutral; message = c.getString(R.string.key_check_phone_only) }
+                        SignInOutcome.PhoneOnly -> { state.messageKind = StatusKind.Neutral; state.message = c.getString(R.string.key_check_phone_only) }
                         is SignInOutcome.Failed -> {
-                            // The browser could not tie the domain to this app: the panel and the App Link are the other way back.
                             val activity = c.hostActivity()
                             if (outcome.code == "SIGN_IN_NOT_VERIFIED" && activity != null && signInPreset != null && OpenRouterSignIn.resumeInPanel(activity, signInPreset)) Unit
-                            else { messageKind = StatusKind.Neutral; message = c.getString(R.string.sign_in_failed) }
+                            else { state.messageKind = StatusKind.Neutral; state.message = c.getString(R.string.sign_in_failed) }
                         }
-                        else -> { messageKind = StatusKind.Neutral; message = c.getString(R.string.sign_in_failed) }
+                        else -> { state.messageKind = StatusKind.Neutral; state.message = c.getString(R.string.sign_in_failed) }
                     }
                 }
             }
         }
     }
+    state.signInLauncher = signInLauncher
     DisposableEffect(signInLauncher) { onDispose { signInLauncher?.unregister() } }
+    return state
+}
 
-    fun signIn() {
-        val provider = keyPreset ?: return
-        val activity = c.hostActivity() ?: return
-        if (PhoneOnly.isOn()) { messageKind = StatusKind.Neutral; message = c.getString(R.string.key_check_phone_only); return }
-        if (!OpenRouterSignIn.start(activity, id, provider, signInLauncher)) { messageKind = StatusKind.Neutral; message = c.getString(R.string.sign_in_failed) }
+/**
+ * Guided plain key form (S7): asks only for the API key of a preset or saved service, keeping name and address fixed and uneditable.
+ * Shows only fixed strings and a preset note that passes [GuidedWords], hides a revealed key when the activity stops, and hands the
+ * in-memory key to the confirm without saving anything.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable internal fun PlainKeyForm(
+    c: Context,
+    existing: Connection?,
+    preset: ConnectionPreset?,
+    keyDropped: Boolean = false,
+    onContinue: (Connection, String, Long?) -> Unit,
+    close: () -> Unit,
+) {
+    val kind = existing?.kind ?: preset!!.kind
+    val presetTitle = existing?.preset ?: preset?.title
+    val id = rememberSaveable { existing?.id ?: java.util.UUID.randomUUID().toString() }
+    val serviceName = rememberSaveable { existing?.name ?: uniqueName(preset?.title.orEmpty(), Connections.all(c).map { it.name }) }
+    val serviceUrl = rememberSaveable { existing?.baseUrl ?: preset?.baseUrl.orEmpty() }
+    val allowHttp = existing?.allowHttp ?: false
+    val allowNoKey = existing?.allowNoKey ?: false
+    fun draft() = Connection(id, serviceName.trim(), kind, serviceUrl.trim(), allowHttp, allowNoKey, presetTitle)
+
+    var seenBefore by rememberSaveable { mutableStateOf(false) }
+    val recreated = remember { seenBefore }
+    SideEffect { seenBefore = true }
+
+    val keyState = rememberKeyInputState(
+        c = c, id = id, existing = existing, storedKey = "", initialKey = "", restoredToOtherOrigin = false,
+        name = { serviceName }, url = { serviceUrl }, draft = ::draft, headlineOnly = true,
+    )
+    val keyPreset = keyState.keyPreset
+    val guided = keyPreset != null && keyPreset.keyPage.isNotBlank()
+    LaunchedEffect(guided, keyState.panelAvailable) { if (guided && !keyState.panelAvailable) SetupTrouble.record(c, SetupTrouble.PANEL_UNAVAILABLE) }
+
+    var hideGen by remember { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) hideGen++ }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
     }
+
+    val phoneOnly by PhoneOnly.state.collectAsState()
+    val signInAgain by OpenRouterSignIn.signInAgain.collectAsState()
+    val closeForm = { keyState.key = ""; BrowserPanel.endSession(c); close() }
+
+    fun continueToConfirm() {
+        runCatching {
+            val connection = draft()
+            val saveKey = keyState.requestKey() ?: throw IllegalStateException("empty")
+            connection.validate(saveKey)
+            Connections.requireName(c, connection)
+            keyState.key = ""
+            OpenRouterSignIn.dismissNotice()
+            onContinue(connection, saveKey, keyState.pastedClipStamp)
+        }.onFailure {
+            keyState.messageKind = StatusKind.Problem
+            keyState.message = c.getString(R.string.flowscr_err_add)
+        }
+    }
+
+    FullScreenDialog(closeForm) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            topBar = { AppTopBar(existing?.name ?: preset?.title.orEmpty(), onBack = closeForm, backDescription = c.getString(R.string.prv_back)) },
+        ) { padding ->
+            Box(Modifier.padding(padding)) {
+                SettingsColumn {
+                    val note = preset?.let { PresetNotes.text(c, it) }
+                    if (!note.isNullOrBlank() && GuidedWords.isAllowed(note)) {
+                        Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    key(hideGen) {
+                        FormField(
+                            c.getString(R.string.prv_api_key),
+                            keyState.key,
+                            { keyState.key = it; keyState.keyTouched = true; keyState.pastePreview = ""; keyState.offerCheckAnyway = false },
+                            secret = true,
+                        )
+                    }
+                    if (guided && keyPreset != null) {
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+                            modifier = Modifier.fillMaxWidth().testTag("key-buttons"),
+                        ) {
+                            if (keyState.panelAvailable) SecondaryButton(stringResource(R.string.get_key_from, keyPreset.title), keyState::openKeyPage, Modifier.fillMaxWidth())
+                            SecondaryButton(stringResource(R.string.paste_key), keyState::pasteKey, Modifier.fillMaxWidth(), enabled = !keyState.loading)
+                        }
+                        if (keyState.isOpenRouter && keyState.panelAvailable && keyState.signInShown) {
+                            SecondaryButton(stringResource(R.string.sign_in_with_openrouter), keyState::signIn, Modifier.fillMaxWidth(), enabled = !keyState.loading && !phoneOnly)
+                            if (phoneOnly) Text(
+                                stringResource(R.string.key_check_phone_only),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (keyState.isOpenRouter && signInAgain) InlineStatus(stringResource(R.string.sign_in_again), kind = StatusKind.Neutral)
+                    }
+                    if (keyState.pastePreview.isNotEmpty()) Text(
+                        stringResource(R.string.paste_key_pasted, keyState.pastePreview),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (keyState.offerCheckAnyway) SecondaryButton(stringResource(R.string.paste_key_check_anyway), keyState::checkPastedKey, Modifier.fillMaxWidth(), enabled = !keyState.loading)
+                    if ((recreated || keyDropped) && !keyState.keyTouched && keyState.key.isEmpty()) {
+                        InlineStatus(stringResource(R.string.paste_key_again), kind = StatusKind.Neutral)
+                    }
+                    if (keyState.message.isNotEmpty()) InlineStatus(keyState.message, kind = keyState.messageKind)
+                    PrimaryButton(c.getString(R.string.l10n_su_g_continue), ::continueToConfirm, Modifier.fillMaxWidth(), enabled = keyState.key.isNotBlank() && !keyState.loading)
+                }
+            }
+        }
+    }
+}
+
+/** Full-screen connection form: name, address, key and advanced settings. A connection holds no model. Its API key field is masked. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable internal fun ConnectionEditor(
+    c: Context,
+    existing: Connection?,
+    preset: ConnectionPreset?,
+    save: (Connection, Boolean) -> Unit,
+    close: () -> Unit,
+    keyDropped: Boolean = false,
+    onContinue: ((Connection, String, Long?) -> Unit)? = null,
+) {
+    val inPath = onContinue != null
+    val kind = existing?.kind ?: preset!!.kind
+    val presetTitle = existing?.preset ?: preset?.title
+    // The fields that hold nothing secret are saved, so a browser panel in front cannot cost the user what they typed if Android closes the app.
+    var name by rememberSaveable { mutableStateOf(existing?.name ?: uniqueName(preset?.title.orEmpty(), Connections.all(c).map { it.name })) }
+    var url by rememberSaveable { mutableStateOf(existing?.baseUrl ?: preset?.baseUrl.orEmpty()) }
+    // THE KEY IS NEVER SAVED STATE: Android may write saved state outside the app's encrypted storage. It stays in plain `remember`.
+    val storedKey = remember { existing?.let { SecureKeyStorage.profileApiKey(c, it.id) }.orEmpty() }
+    // The address is saved state and the stored key is not, so a restored editor can hold an address of another origin than the one the stored key
+    // belongs to. Then the stored key is never loaded: it must not be paired with an address the user edited before Android closed the app.
+    val restoredToOtherOrigin = remember { existing != null && storedKey.isNotEmpty() && connectionOrigin(url) != connectionOrigin(existing.baseUrl) }
+    var http by rememberSaveable { mutableStateOf(startsWithPrivateHttp(existing, preset)) }
+    var noKey by rememberSaveable { mutableStateOf(startsKeyless(existing, preset)) }
+    var advanced by rememberSaveable { mutableStateOf(http || noKey) }
+    // Only the sample test reads this; the connection itself never stores a model.
+    var testModel by rememberSaveable { mutableStateOf(existing?.let { defaultModel(it, Task.SPEECH) } ?: preset?.speechModel.orEmpty()) }
+    // True when this editor was rebuilt after Android closed the app. The key is gone then, by design, and the editor says so.
+    var seenBefore by rememberSaveable { mutableStateOf(false) }
+    val recreated = remember { seenBefore }
+    SideEffect { seenBefore = true }
+    val scope = rememberCoroutineScope()
+    val id = rememberSaveable { existing?.id ?: java.util.UUID.randomUUID().toString() }
+
+    fun draft() = Connection(id, name.trim(), kind, url.trim(), http, noKey, presetTitle)
+    val keyState = rememberKeyInputState(
+        c = c, id = id, existing = existing, storedKey = storedKey,
+        initialKey = if (restoredToOtherOrigin) "" else storedKey,
+        restoredToOtherOrigin = restoredToOtherOrigin,
+        name = { name }, url = { url }, draft = ::draft, headlineOnly = false,
+    )
+    val keyPreset = keyState.keyPreset
+
+    fun requestKeyOrThrow(): String = keyState.requestKey() ?: throw ConnectionProblem(ConnectionNote.KEY_CLEARED, "The saved key was cleared because the address changed")
+    // The guided buttons are for a provider with a key page, while there is no stored key or the field is being edited.
+    val guided = keyPreset != null && keyPreset.keyPage.isNotBlank() && (storedKey.isEmpty() || keyState.key != storedKey)
+    LaunchedEffect(guided, keyState.panelAvailable) { if (guided && !keyState.panelAvailable) SetupTrouble.record(c, SetupTrouble.PANEL_UNAVAILABLE) }
+
+    val phoneOnly by PhoneOnly.state.collectAsState()
+    val signInAgain by OpenRouterSignIn.signInAgain.collectAsState()
 
     val closeEditor = { BrowserPanel.endSession(c); close() }
 
@@ -500,33 +580,33 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
                 val connection = draft()
                 val sendKey = requestKeyOrThrow()
                 connection.validate(sendKey)
-                loading = true
-                messageKind = StatusKind.Neutral
-                message = c.getString(R.string.prv_connecting)
+                keyState.loading = true
+                keyState.messageKind = StatusKind.Neutral
+                keyState.message = c.getString(R.string.prv_connecting)
                 // A preset with a key check asks the provider about the key itself: a model list can be public (OpenRouter) or missing (ElevenLabs).
-                if (connectionPresetFor(connection)?.keyCheck != null) {
-                    showResult(GuidedKeyChecks.run(connection, sendKey))
-                    loading = false
+                if (keyCheckPresetFor(connection)?.keyCheck != null) {
+                    keyState.showResult(GuidedKeyChecks.run(connection, sendKey))
+                    keyState.loading = false
                     return@launch
                 }
                 val task = if (connection.supports(Task.SPEECH)) Task.SPEECH else Task.POLISH
                 val found = discoverModelListFor(connection, task, sendKey)
                 when {
-                    !found.recognized -> { messageKind = StatusKind.Neutral; message = MODEL_LIST_UNUSUAL }
-                    found.models.isEmpty() -> { messageKind = StatusKind.Neutral; message = MODEL_LIST_EMPTY }
-                    else -> { messageKind = StatusKind.Success; message = c.resources.getQuantityString(R.plurals.prv_connected_models, found.models.size, found.models.size) }
+                    !found.recognized -> { keyState.messageKind = StatusKind.Neutral; keyState.message = c.connectionNote(ConnectionNote.MODEL_LIST_UNUSUAL) }
+                    found.models.isEmpty() -> { keyState.messageKind = StatusKind.Neutral; keyState.message = c.connectionNote(ConnectionNote.MODEL_LIST_EMPTY) }
+                    else -> { keyState.messageKind = StatusKind.Success; keyState.message = c.resources.getQuantityString(R.plurals.prv_connected_models, found.models.size, found.models.size) }
                 }
             }.onFailure {
-                messageKind = StatusKind.Problem
-                message = it.message ?: c.getString(R.string.prv_could_not_connect)
+                keyState.messageKind = StatusKind.Problem
+                keyState.message = it.connectionProblem(c, name)
             }
-            loading = false
+            keyState.loading = false
         }
     }
 
     val localNetworkGate = rememberLocalNetworkGate(c) {
-        messageKind = StatusKind.Problem
-        message = c.getString(R.string.l10n_fin_c_net_denied)
+        keyState.messageKind = StatusKind.Problem
+        keyState.message = c.getString(R.string.l10n_fin_c_net_denied)
     }
     fun testConnection() = localNetworkGate(url) { runTest() }
 
@@ -536,18 +616,24 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
             val saveKey = requestKeyOrThrow()
             connection.validate(saveKey)
             Connections.requireName(c, connection)
+            if (onContinue != null) {
+                keyState.key = ""
+                OpenRouterSignIn.dismissNotice()
+                onContinue(connection, saveKey, keyState.pastedClipStamp)
+                return@runCatching
+            }
             // A new address is a new recipient, so Connections.save holds every step of this connection in both flows.
             val held = Connections.save(c, connection, saveKey)
-            key = ""
+            keyState.key = ""
             // A key pasted from the clipboard is taken off it, but only if the clipboard still holds that same item. The app never puts a key there.
-            SensitiveClip.clearIfUnchanged(c, pastedClipStamp)
-            pastedClipStamp = null
+            SensitiveClip.clearIfUnchanged(c, keyState.pastedClipStamp)
+            keyState.pastedClipStamp = null
             BrowserPanel.endSession(c)
             OpenRouterSignIn.dismissNotice()
             save(connection, held)
         }.onFailure {
-            messageKind = StatusKind.Problem
-            message = it.message ?: c.getString(R.string.prv_check_connection)
+            keyState.messageKind = StatusKind.Problem
+            keyState.message = it.connectionProblem(c, name, R.string.prv_check_connection)
         }
     }
     fun saveConnection() = localNetworkGate(url) { runSave() }
@@ -567,39 +653,39 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
                         )
                         Section(c.getString(R.string.prv_section_connection), style = GroupStyle.Primary) {
                             CardBody(spacing = Spacing.s16) {
-                                FormField(c.getString(R.string.prv_name), name, { name = it })
+                                FormField(c.getString(R.string.prv_name), name, { name = it }, enabled = !inPath)
                                 // A new origin must not inherit the old key: Test connection and model discovery would send it to the new host.
-                FormField(c.getString(R.string.prv_base_url), url, { url = it; if (existing != null && connectionOrigin(it) != connectionOrigin(existing.baseUrl)) { if (key.isNotEmpty()) keyCleared = true; key = ""; pastePreview = ""; offerCheckAnyway = false } }, hint = "https://api.example.com/v1", enabled = !kind.addressLocked)
-                                FormField(c.getString(R.string.prv_api_key), key, { key = it; keyTouched = true; pastePreview = ""; offerCheckAnyway = false }, secret = true)
+                FormField(c.getString(R.string.prv_base_url), url, { url = it; if (existing != null && connectionOrigin(it) != connectionOrigin(existing.baseUrl)) { if (keyState.key.isNotEmpty()) keyState.keyCleared = true; keyState.key = ""; keyState.pastePreview = ""; keyState.offerCheckAnyway = false } }, hint = "https://api.example.com/v1", enabled = !inPath && !kind.addressLocked)
+                                FormField(c.getString(R.string.prv_api_key), keyState.key, { keyState.key = it; keyState.keyTouched = true; keyState.pastePreview = ""; keyState.offerCheckAnyway = false }, secret = true)
                                 if (guided && keyPreset != null) {
                                     // Each button takes the full width, so at a large font or a narrow width the label wraps at word breaks inside its own button instead of being clipped.
                                     androidx.compose.foundation.layout.FlowRow(
                                         horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8),
                                         modifier = Modifier.fillMaxWidth().testTag("key-buttons"),
                                     ) {
-                                        if (panelAvailable) SecondaryButton(stringResource(R.string.get_key_from, keyPreset.title), ::openKeyPage, Modifier.fillMaxWidth())
-                                        SecondaryButton(stringResource(R.string.paste_key), ::pasteKey, Modifier.fillMaxWidth(), enabled = !loading)
+                                        if (keyState.panelAvailable) SecondaryButton(stringResource(R.string.get_key_from, keyPreset.title), keyState::openKeyPage, Modifier.fillMaxWidth())
+                                        SecondaryButton(stringResource(R.string.paste_key), keyState::pasteKey, Modifier.fillMaxWidth(), enabled = !keyState.loading)
                                     }
-                                    if (isOpenRouter && panelAvailable && signInShown) {
-                                        SecondaryButton(stringResource(R.string.sign_in_with_openrouter), ::signIn, Modifier.fillMaxWidth(), enabled = !loading && !phoneOnly)
+                                    if (keyState.isOpenRouter && keyState.panelAvailable && keyState.signInShown) {
+                                        SecondaryButton(stringResource(R.string.sign_in_with_openrouter), keyState::signIn, Modifier.fillMaxWidth(), enabled = !keyState.loading && !phoneOnly)
                                         if (phoneOnly) Text(
                                             stringResource(R.string.key_check_phone_only),
                                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    if (isOpenRouter && signInAgain) InlineStatus(stringResource(R.string.sign_in_again), kind = StatusKind.Neutral)
+                                    if (keyState.isOpenRouter && signInAgain) InlineStatus(stringResource(R.string.sign_in_again), kind = StatusKind.Neutral)
                                 }
-                                if (pastePreview.isNotEmpty()) Text(
-                                    stringResource(R.string.paste_key_pasted, pastePreview),
+                                if (keyState.pastePreview.isNotEmpty()) Text(
+                                    stringResource(R.string.paste_key_pasted, keyState.pastePreview),
                                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                if (offerCheckAnyway) SecondaryButton(stringResource(R.string.paste_key_check_anyway), ::checkPastedKey, Modifier.fillMaxWidth(), enabled = !loading)
+                                if (keyState.offerCheckAnyway) SecondaryButton(stringResource(R.string.paste_key_check_anyway), keyState::checkPastedKey, Modifier.fillMaxWidth(), enabled = !keyState.loading)
                                 // The key is not kept when Android closes the app, so a rebuilt editor with an empty key says to paste it again.
-                                if (recreated && !keyTouched && key.isEmpty() && name.isNotBlank() && keyPreset?.keyPage?.isNotBlank() == true) {
+                                if ((recreated || keyDropped) && !keyState.keyTouched && keyState.key.isEmpty() && name.isNotBlank() && keyPreset?.keyPage?.isNotBlank() == true) {
                                     InlineStatus(stringResource(R.string.paste_key_again), kind = StatusKind.Neutral)
                                 }
                                 // The wipe above is deliberate (a new address must not inherit the key), so say so instead of clearing it silently.
-                                if (keyCleared) {
+                                if (keyState.keyCleared) {
                                     InlineStatus(stringResource(R.string.connection_key_cleared_note), kind = StatusKind.Neutral)
                                 }
                                 if (kind == ConnectionKind.OPENAI_COMPATIBLE && (connectionPresetFor(draft())?.let { it.speechModel.isNotBlank() || it.baseUrl.isBlank() } ?: true)) {
@@ -610,8 +696,8 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
                         }
                         Section(c.getString(R.string.prv_section_test), style = GroupStyle.Primary) {
                             CardBody(spacing = Spacing.s12) {
-                                if (kind.hasModelList || connectionPresetFor(draft())?.keyCheck != null) SecondaryButton(c.getString(if (loading) R.string.prv_connecting else R.string.prv_test_connection), ::testConnection, Modifier.fillMaxWidth(), enabled = !loading)
-                                InlineStatus(message, kind = messageKind)
+                                if (kind.hasModelList || connectionPresetFor(draft())?.keyCheck != null) SecondaryButton(c.getString(if (keyState.loading) R.string.prv_connecting else R.string.prv_test_connection), ::testConnection, Modifier.fillMaxWidth(), enabled = !keyState.loading)
+                                InlineStatus(keyState.message, kind = keyState.messageKind)
                                 if (kind.speech && draft().supports(Task.SPEECH)) {
                                     FormField(c.getString(R.string.prv_sample_model), testModel, { testModel = it }, hint = c.getString(R.string.prv_sample_model_hint))
                                     SpeechSampleTest(c, { draft().also { it.validate(requestKeyOrThrow()) } }, { requestKeyOrThrow() }, { testModel }, { "auto" })
@@ -624,11 +710,11 @@ internal suspend fun discoverModelList(profile:ProviderProfile,key:String):Model
                         if (!kind.fixedProvider) Column {
                             DisclosureRow(c.getString(R.string.prv_advanced), advanced, { advanced = !advanced }, divider = !advanced)
                             if (advanced) {
-                                if (Distribution.allowPlainHttp) SwitchRow(c.getString(R.string.prv_allow_http), c.getString(R.string.prv_allow_http_body), http, { http = it; message = String() })
-                                SwitchRow(c.getString(R.string.prv_keyless), c.getString(R.string.prv_keyless_body), noKey, { noKey = it; message = String() }, divider = false)
+                                if (Distribution.allowPlainHttp) SwitchRow(c.getString(R.string.prv_allow_http), c.getString(R.string.prv_allow_http_body), http, { http = it; keyState.message = String() })
+                                SwitchRow(c.getString(R.string.prv_keyless), c.getString(R.string.prv_keyless_body), noKey, { noKey = it; keyState.message = String() }, divider = false)
                             }
                         }
-                        PrimaryButton(c.getString(R.string.prv_save_connection), ::saveConnection, Modifier.fillMaxWidth(), enabled = !loading)
+                        PrimaryButton(c.getString(if (inPath) R.string.l10n_su_g_continue else R.string.prv_save_connection), ::saveConnection, Modifier.fillMaxWidth(), enabled = !keyState.loading)
                         LearnMoreSettings(c.getString(R.string.prv_editor_learn))
                     }
                 }
@@ -660,10 +746,6 @@ internal tailrec fun Context.hostActivity(): Activity? = when (this) {
     is ContextWrapper -> baseContext.hostActivity()
     else -> null
 }
-
-/** A key check result line: our words, then the provider's own words when it gave any. */
-internal fun keyCheckLine(c: Context, headline: Int, providerMessage: String): String =
-    c.getString(headline).let { if (providerMessage.isBlank()) it else "$it ($providerMessage)" }
 
 /** The "Will it work?" line of the custom connection editor. [address] is what the user typed so far. */
 internal fun willItWorkHelp(c: Context, address: String): String {

@@ -93,6 +93,7 @@ import dev.sudharsana.babbleflow.ui.components.CardSlice
 import dev.sudharsana.babbleflow.ui.components.dialogNavigationBarsInsets
 import dev.sudharsana.babbleflow.ui.components.dialogNavigationBarsPadding
 import dev.sudharsana.babbleflow.ui.components.CardBody
+import dev.sudharsana.babbleflow.ui.components.ChoiceChip
 import dev.sudharsana.babbleflow.ui.components.AppTopBar
 import dev.sudharsana.babbleflow.ui.components.DocumentColumn
 import dev.sudharsana.babbleflow.ui.components.DocumentField
@@ -297,7 +298,7 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
         horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
         chips.forEach { f ->
-            InsightChip(label.getValue(f), f == chosen, "notes-filter-${f.name.lowercase()}", Modifier.heightIn(min = 48.dp)) { onChoose(f) }
+            ChoiceChip(label.getValue(f), f == chosen, { onChoose(f) }, Modifier.heightIn(min = 48.dp).testTag("notes-filter-${f.name.lowercase()}"))
         }
     }
 }

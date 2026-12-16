@@ -152,4 +152,8 @@
         <item quantity="one">%1$d parçacık eklendi</item>
         <item quantity="other">%1$d parçacık eklendi</item>
     </plurals>
+    <plurals name="themes_provenance_read">
+        <item quantity="one">%2$d nottan %1$d tanesi okundu · %3$s · %4$s</item>
+        <item quantity="other">%2$d nottan %1$d tanesi okundu · %3$s · %4$s</item>
+    </plurals>
 </resources>

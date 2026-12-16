@@ -186,7 +186,7 @@ Backups to a storage provider are end to end encrypted with a recovery key only 
 * **Is "GitHub APKs stay update compatible" true?** Only with the right choice. Android allows an update when the signing certificate matches. If the owner uploads the existing release key as Play's **app signing key** (Console: "Use a different key", export with Google's PEPK tool), Play signs every APK it serves with that same key, so a GitHub APK and a Play install update each other as long as `versionCode` rises. If the owner merely uses the existing key as the **upload key** and lets Google generate the app signing key (the default), they are **not** compatible and switching later means uninstalling, which loses all data (the history keys live in the Keystore). The choice is final once the first bundle is uploaded to any track. Confidence high.
 * Separate upload key: Google can reset a lost or leaked upload key; it cannot reset the app signing key. The residual risk stays because the same app signing key still signs GitHub APKs on the owner's machine.
 * One `versionCode` sequence for both channels; every release goes to Play too. On Android 14+ a GitHub APK over a Play install asks the user to confirm (update ownership). Confidence medium.
-* Before uploading, check the existing key with `keytool -list -v` (RSA 2048 or larger, expected) and that it is in Bitwarden.
+* Before uploading, check the existing key with `keytool -list -v` (RSA 2048 or larger, expected) and that it is in the maintainer's private secret storage.
 * Play installs avoid Android 13+ "restricted settings" for accessibility (session installs are exempt), so Play users skip the "Allow restricted settings" step; the help text stays for sideloads.
 
 ### 8. Listing wording
@@ -287,7 +287,7 @@ Then 0.17.0 (versionCode 27 or higher) to the internal track after P1 to P6 and 
 ## Owner questions
 
 1. Will GitHub APKs continue (there is no public download link right now)? The recommendation (upload the existing key as app signing key) holds either way, because it keeps the option open.
-2. Is the existing release key (3072 bit RSA, SHA384withRSA, valid to 2054, SHA-256 69:F9:A8:5E…) backed up in Bitwarden? PEPK accepts this key type.
+2. Is the existing release key (3072 bit RSA, SHA384withRSA, valid to 2054, SHA-256 69:F9:A8:5E…) backed up in private secret storage? PEPK accepts this key type.
 3. Encrypted in transit: answer "No" and keep plain HTTP to home network servers, or make the Play build HTTPS only and answer "Yes"?
 4. Target audience: 18+ (matches provider terms such as ElevenLabs; keeps the app out of the Families policy) or 13+?
 5. Personal voice in the Play build: keep it server gated as now, hide it in Play builds for the closed test, or add an in app "report generated audio" path first?
@@ -303,7 +303,7 @@ Then 0.17.0 (versionCode 27 or higher) to the internal track after P1 to P6 and 
 **Before the first upload**
 * [ ] Create the app: name, default language, App (not game), Free.
 * [ ] App signing: choose **"Use a different key"**, export the existing release key with PEPK, upload it. Do this before any bundle reaches any track.
-* [ ] Create a new upload key, store it in Bitwarden, register its certificate.
+* [ ] Create a new upload key, store it in private secret storage, register its certificate.
 * [ ] Confirm developer account identity verification is complete (also needed for Android developer verification of sideloaded apps; timeline by country, confidence medium).
 
 **App content**

@@ -162,7 +162,7 @@ Part 2 Checks ───────┼──> Part 3 Foundation (additive) ─�
 
 *   **Today**: section headings repeat page titles (`SpeechSettingsScreen`, `PolishingSettingsScreen`, `WritingSettingsScreen`); Typing repeats the teal mic badge on three sections; paragraph summaries in `NavRow`; a chooser block duplicated in `MoreSettingsScreen` and `SettingsScreen`; English headings in screens that are otherwise in the user's language; the Appearance value stored as its display label.
 *   **Change**: remove headings that repeat the page title; one line summaries (detail moves to the step page); each board row gets its tone medallion once in its leading slot and step page sections become neutral `Quiet` groups; one shared chooser block; every string on these screens into resources in all nine languages; Appearance labels shown in each language while the stored value stays exactly "System", "Light" or "Dark".
-*   **Kept as is**: the board's row order, the privacy switch at the top, the `settings-step-*` tags, each route reached exactly once.
+*   **Kept as is**: the board's row order, the privacy switch at the top, the `settings-step-*` tags, each route reached exactly once. The last rule is restated in [simple-by-default.md](simple-by-default.md): every expert screen has one standing row, on the Advanced page, and a simple page opens one only from the state it shows.
 
 #### 4b. Pickers to sheets
 

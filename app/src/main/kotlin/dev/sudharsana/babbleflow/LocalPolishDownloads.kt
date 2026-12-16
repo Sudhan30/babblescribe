@@ -139,7 +139,7 @@ internal object LocalPolishDownloads {
     /** Runs the download of [model] on the calling thread and publishes its states. A test passes its own [downloader]. */
     internal fun run(context: Context, model: LocalPolishModel, downloader: LocalModelDownloader = LocalModelDownloader(context.filesDir, File(context.cacheDir, "litertlm")), onState: (DownloadState) -> Unit = {}): DownloadState {
         val job = DownloadJob()
-        if (jobs.putIfAbsent(model.id, job) != null) return DownloadState.Error("Already downloading", DownloadFailure.OTHER)
+        if (jobs.putIfAbsent(model.id, job) != null) return DownloadState.Error(DownloadMessages.ALREADY_RUNNING, DownloadFailure.OTHER)
         try {
             val result = downloader.download(model, job) { st -> flow.update { it + (model.id to st) }; onState(st) }
             // A pause is shown as a pause (not as 0%): the model is back at the front of the queue and continues when the system reschedules the job.

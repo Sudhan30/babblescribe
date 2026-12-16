@@ -51,7 +51,8 @@ class SpeechConnectionSetupTest {
         for (code in listOf(404, 405)) {
             val r = answered(MockResponse().setResponseCode(code).setBody("<html>Not Found</html>"))
             assertEquals(SpeechSampleResult.Verdict.WRONG_ADDRESS, r.verdict)
-            assertEquals("This address does not accept speech in the usual format. The service may need its own setup in BabbleScribe.", r.message)
+            assertEquals(ConnectionNote.WRONG_ADDRESS, r.note)
+            assertEquals("This address does not accept speech in the usual format. The service may need its own setup in BabbleScribe.", app.connectionNote(r.note, r.name))
         }
     }
 
@@ -59,40 +60,56 @@ class SpeechConnectionSetupTest {
         for (code in listOf(401, 403)) {
             val r = answered(MockResponse().setResponseCode(code).setBody("""{"error":{"message":"bad key"}}"""), name = "Together")
             assertEquals(SpeechSampleResult.Verdict.KEY_REJECTED, r.verdict)
-            assertEquals("Key rejected by Together", r.message)
-            assertFalse(r.message.contains("pairing"))
+            assertEquals(ConnectionNote.KEY_NOT_ACCEPTED, r.note)
+            assertEquals("Together", r.name)
+            assertEquals("The key was not accepted by Together. Check it and try again.", app.connectionNote(r.note, r.name))
+            assertFalse(app.connectionNote(r.note, r.name).contains("pairing"))
         }
     }
 
-    @Test fun `a 400, 404 or 422 that names the model says the model was not accepted`() {
+    @Test fun `a refusal the strict rule proves says the model was not accepted`() {
+        val bodies = listOf(
+            400 to """{"error":{"message":"Invalid model","param":"model"}}""",
+            404 to """{"error":{"message":"model not found","code":"model_not_found"}}""",
+            404 to """{"error":{"message":"No such model: whisper-test"}}""",
+            422 to """{"error":{"message":"bad","param":"model"}}""",
+        )
+        for ((code, body) in bodies) {
+            val r = answered(MockResponse().setResponseCode(code).setBody(body))
+            assertEquals("$code $body", SpeechSampleResult.Verdict.MODEL_REJECTED, r.verdict)
+            assertEquals(ConnectionNote.MODEL_NOT_ACCEPTED, r.note)
+        }
+    }
+
+    @Test fun `a 400 or 422 that only talks about a model is not called a refused model`() {
         val bodies = listOf(
             400 to """{"error":{"message":"The model `nope` does not exist","type":"invalid_request_error"}}""",
-            404 to """{"error":{"message":"model not found","code":"model_not_found"}}""",
             422 to """{"detail":"Model 'nope' is not installed locally"}""",
         )
         for ((code, body) in bodies) {
             val r = answered(MockResponse().setResponseCode(code).setBody(body))
-            assertEquals("$code", SpeechSampleResult.Verdict.MODEL_REJECTED, r.verdict)
-            assertEquals("That model name was not accepted", r.message)
+            assertEquals("$code", SpeechSampleResult.Verdict.OTHER, r.verdict)
+            assertEquals(ConnectionNote.NOT_ACCEPTED, r.note)
         }
     }
 
     @Test fun `a 400 with no model hint does not blame the model, and a 404 page is still a wrong address`() {
         val bad = answered(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"unsupported audio"}}"""))
-        assertEquals(SpeechSampleResult.Verdict.OTHER, bad.verdict); assertTrue(bad.message.contains("HTTP 400"))
+        assertEquals(SpeechSampleResult.Verdict.OTHER, bad.verdict); assertEquals(ConnectionNote.NOT_ACCEPTED, bad.note)
+        assertFalse("no raw HTTP code reaches the sentence", app.connectionNote(bad.note, bad.name).contains("400"))
         val page = answered(MockResponse().setResponseCode(404).setBody("<html>no route for /v1/audio/transcriptions, a model of silence</html>"))
         assertEquals(SpeechSampleResult.Verdict.WRONG_ADDRESS, page.verdict)
     }
 
     @Test fun `an empty transcript on silence is a pass`() {
         val r = answered(MockResponse().setBody("""{"text":""}"""))
-        assertTrue(r.ok); assertTrue(r.message.startsWith("Works."))
+        assertTrue(r.ok); assertEquals(ConnectionNote.WORKS_SILENT, r.note); assertTrue(app.connectionNote(r.note, r.name).startsWith("Works."))
         assertTrue(answered(MockResponse().setBody("""{"text":"hmm"}""")).ok)
     }
 
     @Test fun `a 200 that is not a speech answer is not a pass`() {
         val r = answered(MockResponse().setBody("<html>hello</html>"))
-        assertFalse(r.ok); assertEquals(SpeechSample.UNUSUAL_ANSWER, r.message)
+        assertFalse(r.ok); assertEquals(ConnectionNote.UNUSUAL_ANSWER, r.note)
     }
 
     @Test fun `a server error and no network and a timeout each get their own words`() {
@@ -100,12 +117,12 @@ class SpeechConnectionSetupTest {
         MockWebServer().use { server ->
             server.start(); val c = connection(server); server.shutdown()
             val r = runBlocking { SpeechSample.run(app, c, "m", "auto", key, RecordingSink(), { null }) }
-            assertEquals(SpeechSampleResult.Verdict.OFFLINE, r.verdict); assertEquals(SpeechSample.NO_NETWORK, r.message)
+            assertEquals(SpeechSampleResult.Verdict.OFFLINE, r.verdict); assertEquals(ConnectionNote.CANNOT_REACH, r.note)
         }
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)); server.start()
             val r = sample(server, deadline = StepDeadline(1_000, 700))
-            assertEquals(SpeechSampleResult.Verdict.TIMEOUT, r.verdict); assertEquals(SpeechSample.TIMED_OUT, r.message)
+            assertEquals(SpeechSampleResult.Verdict.TIMEOUT, r.verdict); assertEquals(ConnectionNote.TOOK_TOO_LONG, r.note)
         }
     }
 
@@ -145,7 +162,7 @@ class SpeechConnectionSetupTest {
             server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"message":"bad $key"}}""")); server.start()
             val sink = RecordingSink()
             val r = sample(server, sink = sink)
-            assertFalse(r.message.contains(key))
+            assertFalse(app.connectionNote(r.note, r.name).contains(key)); assertFalse(r.toString().contains(key))
             assertFalse(sink.rows.toString().contains(key))
             assertTrue(ShadowLog.getLogs().none { it.msg.contains(key) || it.msg.contains("RIFF") || (it.throwable?.toString()?.contains(key) == true) })
         }
@@ -160,11 +177,11 @@ class SpeechConnectionSetupTest {
     }
 
     @Test fun `Phone and my server only blocks a cloud sample before anything is sent`() {
-        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)), OnEmpty.STOP, false))
+        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0)), OnEmpty.STOP)); assertTrue(SpeechFlows.setCloudAllowed(app, false))
         val sink = RecordingSink()
         val cloud = Connection("cloud-1", "Cloudy", ConnectionKind.OPENAI_COMPATIBLE, "https://api.example.invalid/v1")
         val r = runBlocking { SpeechSample.run(app, cloud, "m", "auto", key, sink, { null }) }
-        assertEquals(SpeechSampleResult.Verdict.BLOCKED, r.verdict); assertTrue(sink.rows.isEmpty())
+        assertEquals(SpeechSampleResult.Verdict.BLOCKED, r.verdict); assertEquals(ConnectionNote.NOT_SENT_PHONE_ONLY, r.note); assertTrue(sink.rows.isEmpty())
     }
 
     // The key wording at the engine, which every dictation uses too.
@@ -180,7 +197,7 @@ class SpeechConnectionSetupTest {
             val b = SpeechFlows.routeStepWith(FlowStep(paired.id, addedAt = 1, model = "m"), paired, key)
             val outB = runBlocking { b.engine.transcribe(SpeechRequest(ByteArray(3200), emptySet(), emptyList()), StepDeadline.SINGLE_STEP) } as SpeechOutcome.Failed
             assertEquals("Server rejected the pairing token", outB.note)
-            assertEquals("Server rejected the pairing token", SpeechSample.explain(outB, paired).message)
+            assertEquals(ConnectionNote.TOKEN_NOT_ACCEPTED, SpeechSample.explain(outB, paired).note)
         }
     }
 
@@ -216,7 +233,7 @@ class SpeechConnectionSetupTest {
             val local = connection(server)
             compose.setContent { BabbleFlowTheme(false) { SpeechSampleTest(app, { local }, { key }, { "m" }, { "auto" }) } }
             compose.onNodeWithText("Test with a short sample").performClick()
-            compose.waitUntilIdling { compose.onAllNodesWithText(SpeechSample.WRONG_ADDRESS).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntilIdling { compose.onAllNodesWithText(app.connectionNote(ConnectionNote.WRONG_ADDRESS)).fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodesWithText("Send sample").assertCountEquals(0)
         }
     }
@@ -236,18 +253,21 @@ class SpeechConnectionSetupTest {
         compose.waitUntilIdling { runCatching { compose.onNodeWithText("Model ID").assertIsFocused() }.isSuccess }
     }
 
-    private fun assertReasonNoHint(code: Int) {
+    /** A failed lookup in the model form says why in the phone's language: no HTTP code, and no word of the answer (the marker is in its body). */
+    private fun assertReasonNoHint(code: Int, expected: ConnectionNote) {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(code)); server.start(); showStep(server)
+            server.enqueue(MockResponse().setResponseCode(code).setBody("""{"error":{"message":"ZEBRAMARKER details"}}""")); server.start(); showStep(server)
             compose.onNodeWithText("Choose from latest models").performClick()
-            compose.waitUntilIdling { compose.onAllNodes(hasText("HTTP $code", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntilIdling { compose.onAllNodesWithText(app.connectionNote(expected, "My Whisper")).fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodesWithText(MODEL_LIST_HINT).assertCountEquals(0)
+            compose.onAllNodesWithText("ZEBRAMARKER", substring = true).assertCountEquals(0)
+            assertNoHttpCode()
         }
     }
 
-    @Test fun `a models request rejected with 401 shows the reason and no hint`() = assertReasonNoHint(401)
+    @Test fun `a models request rejected with 401 shows that the key was not accepted and no hint`() = assertReasonNoHint(401, ConnectionNote.KEY_NOT_ACCEPTED)
 
-    @Test fun `a models request that hits a server error shows the reason and no hint`() = assertReasonNoHint(500)
+    @Test fun `a models request that hits a server error shows that the service had a problem and no hint`() = assertReasonNoHint(500, ConnectionNote.SERVICE_PROBLEM)
 
     @Test fun `a models request answered with not found shows the hint and focuses Model ID`() {
         MockWebServer().use { server -> server.enqueue(MockResponse().setResponseCode(404)); server.start(); showStep(server); assertHintAndFocus() }
@@ -280,9 +300,84 @@ class SpeechConnectionSetupTest {
             Connections.save(app, local, "")
             compose.setContent { BabbleFlowTheme(false) { ConnectionEditor(app, local, null, { _, _ -> }, {}) } }
             compose.onNodeWithText("Test connection").performScrollTo().performClick()
-            compose.waitUntilIdling { compose.onAllNodesWithText("Connected, but this service does not list models in the usual format").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntilIdling { compose.onAllNodesWithText(app.getString(R.string.cm_model_list_unusual)).fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodesWithText("0 models", substring = true).assertCountEquals(0)
         }
+    }
+
+    // No word of an answer reaches the screen.
+
+    /** Fails when any message on screen holds "HTTP" followed by a number. The switch labelled "Allow private HTTP" has none, and the address field is not a message. */
+    private fun assertNoHttpCode() {
+        val texts = compose.messageTexts()
+        assertTrue(texts.toString(), texts.none { Regex("HTTP\\s*\\d").containsMatchIn(it) })
+    }
+
+    /** A server on a port whose digits hold [digits] (a random port holds them about once in 180 runs), so the address field shows them too. Already started. */
+    private fun serverOnPortContaining(digits: String): MockWebServer {
+        val candidates = (35_000..35_009) + (45_000..45_009) + (50_000..50_099) + (15_000..15_009) + (25_000..25_009)
+        for (port in candidates.filter { digits in it.toString() }) {
+            val server = MockWebServer()
+            try { server.start(port); return server } catch (_: java.io.IOException) { server.close() }
+        }
+        throw AssertionError("no port holding $digits was free")
+    }
+
+    /** The shared body: the editor tests the STARTED [server], which answers [code] with the marker in its body, and the status line says only [message]. */
+    private fun assertTestConnectionShows(server: MockWebServer, code: Int, message: String) {
+        server.enqueue(MockResponse().setResponseCode(code).setBody("""{"error":{"message":"ZEBRAMARKER details"}}"""))
+        val local = connection(server).copy(allowNoKey = true)
+        Connections.save(app, local, "")
+        compose.setContent { BabbleFlowTheme(false) { ConnectionEditor(app, local, null, { _, _ -> }, {}) } }
+        compose.onNodeWithText("Test connection").performScrollTo().performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+        // The address field holds the server's address, random port and all. It is not a message, so only messages are searched.
+        compose.assertNoMessageContains("ZEBRAMARKER", code.toString())
+        assertNoHttpCode()
+    }
+
+    @Test fun `Test connection against a server that answers 500 says the service had a problem, with no code and none of its words`() {
+        MockWebServer().use { server -> server.start(); assertTestConnectionShows(server, 500, app.getString(R.string.cm_service_problem)) }
+    }
+
+    @Test fun `a server on a port that holds the code in its digits does not fail the no code check, and a code in the message still does`() {
+        serverOnPortContaining("500").use { server ->
+            assertTrue("the port holds 500: ${server.port}", "500" in server.port.toString())
+            assertTestConnectionShows(server, 500, app.getString(R.string.cm_service_problem))
+            // The old check looked at every node, the address field included, and found the port.
+            assertEquals("the address field shows the port", 1, compose.onAllNodesWithText("500", substring = true).fetchSemanticsNodes().size)
+            assertThrows(AssertionError::class.java) { compose.onAllNodesWithText("500", substring = true).assertCountEquals(0) }
+            compose.assertNoMessageContains("500")
+        }
+    }
+
+    @Test fun `Test connection against a server that rejects the key says so by name, with no code and none of its words`() {
+        MockWebServer().use { server -> server.start(); assertTestConnectionShows(server, 401, app.getString(R.string.cm_key_not_accepted, "My Whisper")) }
+    }
+
+    @Test fun `the sample test shows no word of the answer and no code on screen`() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"ZEBRAMARKER unsupported audio"}}""")); server.start()
+            val local = connection(server)
+            compose.setContent { BabbleFlowTheme(false) { SpeechSampleTest(app, { local }, { key }, { "m" }, { "auto" }) } }
+            compose.onNodeWithText("Test with a short sample").performClick()
+            compose.waitUntilIdling { compose.onAllNodesWithText(app.getString(R.string.cm_not_accepted)).fetchSemanticsNodes().isNotEmpty() }
+            compose.assertNoMessageContains("ZEBRAMARKER", "400")
+            assertNoHttpCode()
+        }
+    }
+
+    @Test fun `a plain HTTP address that is not allowed or not private is told apart by note`() {
+        val off = Connection("c1", "Home", ConnectionKind.OPENAI_COMPATIBLE, "http://192.168.1.20:8000/v1", allowHttp = false, allowNoKey = true)
+        assertEquals(ConnectionNote.HTTP_OFF, assertThrows(ConnectionProblem::class.java) { off.validate("") }.note)
+        assertEquals(app.getString(R.string.cm_http_off), assertThrows(ConnectionProblem::class.java) { off.validate("") }.userProblem(app))
+        val open = off.copy(baseUrl = "http://public.example.com/v1", allowHttp = true)
+        assertEquals(ConnectionNote.HTTP_NOT_PRIVATE, assertThrows(ConnectionProblem::class.java) { open.validate("") }.note)
+        assertEquals(app.getString(R.string.cm_http_not_private), assertThrows(ConnectionProblem::class.java) { open.validate("") }.userProblem(app))
+        off.copy(allowHttp = true).validate("")
+        // The polishing config states the same rule with the same note.
+        val cfg = CleanupProviderConfig(CleanupProviderConfig.Provider.OPENAI_COMPATIBLE, "http://192.168.1.20:8000/v1", "m")
+        assertEquals(ConnectionNote.HTTP_OFF, assertThrows(ConnectionProblem::class.java) { cfg.endpoint() }.note)
     }
 
     // The language field a model takes.

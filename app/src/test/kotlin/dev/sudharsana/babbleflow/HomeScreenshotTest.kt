@@ -33,6 +33,7 @@ import javax.crypto.KeyGenerator
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class HomeScreenshotTest {
+    @get:org.junit.Rule val arm = ArmDeviceRule()
     @get:org.junit.Rule val nightModeReset = NightModeReset()
     @get:Rule val retrying = RetryOnComposeRace()
     private val compose get() = retrying.compose
@@ -190,7 +191,7 @@ class HomeScreenshotTest {
         home("Light")
         compose.onNodeWithText("Polishing off").performClick()
         compose.onNodeWithText("Polish my dictation").assertExists()
-        compose.onNodeWithText("Polishing style").assertExists()
+        compose.onNodeWithText("Polishing style", ignoreCase = true).assertExists()
         compose.onAllNodesWithText("Your connections").assertCountEquals(0)
     }
 

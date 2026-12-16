@@ -120,13 +120,13 @@ class PairSetupTest {
         assertFalse(exists("pair-setup"))
     }
 
-    @Test fun `on the chooser, the setup checklist and the model step the row is there, collapsed, and writes nothing`() {
+    @Test fun `on the chooser the row is gone, while on the setup checklist it stays collapsed and writes nothing`() {
         compose.setContent {
             androidx.compose.foundation.layout.Column {
                 SpeechChoiceContent({ })
             }
         }
-        assertTrue(exists("pair-setup-row")); assertFalse(exists("pair-skip"))
+        assertFalse(exists("pair-setup-row")); assertFalse(exists("pair-skip"))
         assertFalse(app.appPrefs().contains(LanguagePair.ON_KEY))
     }
 

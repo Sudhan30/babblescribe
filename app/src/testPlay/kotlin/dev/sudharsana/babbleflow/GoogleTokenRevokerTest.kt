@@ -36,6 +36,7 @@ class GoogleTokenRevokerTest {
         assertEquals("token=ya29.secret-token", request.body.readUtf8())
         assertNull("the token is not in the address", request.requestUrl!!.query)
         assertNull(request.getHeader("Authorization")); assertNull(request.getHeader("Cookie"))
+        assertEquals("the shared User-Agent, not OkHttp's with its version", USER_AGENT, request.getHeader("User-Agent"))
     }
     @Test fun `200 and 400 mean the grant is gone, anything else means it may not be`() {
         server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":"invalid_token"}"""))

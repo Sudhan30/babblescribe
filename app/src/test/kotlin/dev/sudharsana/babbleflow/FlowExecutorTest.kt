@@ -43,6 +43,21 @@ class FlowExecutorTest {
         assertTrue(exec(r, 1) is SpeechOutcome.Text);assertTrue(exec(r, 2) is SpeechOutcome.Text);assertTrue(exec(r, 3) is SpeechOutcome.Text)
         assertEquals(1, a.calls);assertEquals(3, b.calls);assertEquals(1, r.run!!.sticky)
     }
+    @Test fun `the failure that is kept names its step and carries the refusal flag`() {
+        fun refused() = FakeEngine { SpeechOutcome.Failed(FailureKind.BAD_REQUEST, Delivery.NOT_SENT, status = 404, note = "raw", modelHint = true) }
+        // The refused step is the best failure: BAD_REQUEST outranks OFFLINE.
+        val a = refused();val b = FakeEngine { failed(FailureKind.OFFLINE) }
+        val out = exec(route(listOf(step("a", a), step("b", b)))) as SpeechOutcome.Failed
+        assertTrue(out.modelHint);assertEquals("s-a", out.stepId);assertEquals(1, b.calls)
+        // A higher ranked failure from another step wins and carries no flag and its own step.
+        val key = exec(route(listOf(step("a", refused()), step("b", FakeEngine { failed(FailureKind.KEY_REJECTED) })))) as SpeechOutcome.Failed
+        assertFalse(key.modelHint);assertEquals("s-b", key.stepId)
+        // One failed step keeps today's words, with the step added.
+        val only = exec(route(listOf(step("a", refused())))) as SpeechOutcome.Failed
+        assertEquals("raw", only.note);assertEquals("s-a", only.stepId)
+        // A step that moved on to a working one leaves no failure at all.
+        assertTrue(exec(route(listOf(step("a", refused()), step("b", FakeEngine())))) is SpeechOutcome.Text)
+    }
     @Test fun `every non empty failure kind moves on to the next step exactly once`() {
         listOf(FailureKind.OFFLINE, FailureKind.KEY_REJECTED, FailureKind.QUOTA_EXHAUSTED, FailureKind.TOO_LONG, FailureKind.BAD_REQUEST,
             FailureKind.SERVER_ERROR, FailureKind.DEADLINE_OR_BAD_RESPONSE, FailureKind.RATE_LIMITED).forEach { kind ->

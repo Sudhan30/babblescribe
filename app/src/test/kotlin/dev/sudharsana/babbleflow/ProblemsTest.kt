@@ -134,7 +134,7 @@ class ProblemsTest {
         assertEquals(StudioFault.MODEL_MISSING,c.state.value.failure?.fault);assertEquals(Problems.MODEL_MISSING,c.state.value.message);assertNull(mic.done)
         val e=OverlayErrors.classify(c.state.value,ErrorFacts(), overlayTestText)
         assertEquals(ErrorClass.CONFIGURATION,e.kind);assertEquals(Routes.MODELS,e.settingsScreen);assertTrue(e.actions.contains(ErrorAction.SETTINGS));assertFalse(e.actions.contains(ErrorAction.RETRY))
-        assertTrue(e.detail.contains("Download"))
+        assertEquals(overlayTestText(R.string.overlay_err_model_missing),e.sentence)
     }
 
     @Test fun `setup errors for a missing model or low storage start a fresh state with nothing from the last take`()=runTest(dispatcher) {
@@ -168,7 +168,7 @@ class ProblemsTest {
         assertEquals(StudioPhase.ERROR,s.phase);assertEquals(StudioFault.LOW_STORAGE,s.failure?.fault);assertEquals(Problems.LOW_STORAGE_START,s.message)
         assertTrue(s.message.contains("Nothing was deleted"))
         val e=OverlayErrors.classify(s,ErrorFacts(), overlayTestText)
-        assertTrue(e.detail.contains("storage"));assertFalse(e.detail.contains("microphone is busy"));assertFalse(e.actions.contains(ErrorAction.RETRY))
+        assertEquals(overlayTestText(R.string.overlay_err_low_storage),e.sentence);assertFalse(e.actions.contains(ErrorAction.RETRY))
     }
 
     @Test fun `low storage reported by the capture thread is told apart from a busy microphone`()=runTest(dispatcher) {

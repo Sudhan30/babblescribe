@@ -18,6 +18,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class HomeLanguagesChipTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val arm = ArmDeviceRule()
 
     @Before fun reset() {
         compose.activity.appPrefs().edit().clear().putString(FirstRun.KEY, "phone").commit()

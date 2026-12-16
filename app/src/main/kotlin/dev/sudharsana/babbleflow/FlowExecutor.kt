@@ -212,7 +212,8 @@ class FlowExecutor(
                         failedSteps++
                         failedName = step.name
                         if (best == null || rank(outcome.kind) > rank(best.kind)) {
-                            best = outcome
+                            // Names the step that failed, for the notice a refused model gets. Memory only.
+                            best = outcome.copy(stepId = step.step.id)
                             bestName = step.name
                         }
                     }

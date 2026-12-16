@@ -24,9 +24,13 @@ import javax.crypto.spec.SecretKeySpec
 object FakeAndroidKeyStore {
     private val keys = ConcurrentHashMap<String, SecretKey>()
     private const val NAME = "AndroidKeyStore"
+    @Volatile var failGetKey: (() -> Boolean)? = null
 
     class Store : KeyStoreSpi() {
-        override fun engineGetKey(alias: String, password: CharArray?): Key? = keys[alias]
+        override fun engineGetKey(alias: String, password: CharArray?): Key? {
+            if (failGetKey?.invoke() == true) throw java.security.KeyStoreException("Simulated keystore failure")
+            return keys[alias]
+        }
         override fun engineGetCertificateChain(alias: String?): Array<Certificate>? = null
         override fun engineGetCertificate(alias: String?): Certificate? = null
         override fun engineGetCreationDate(alias: String?): Date? = null
@@ -61,5 +65,5 @@ object FakeAndroidKeyStore {
     }
 
     fun install() { Security.removeProvider(NAME); Security.addProvider(provider) }
-    fun remove() { Security.removeProvider(NAME); keys.clear() }
+    fun remove() { failGetKey = null; Security.removeProvider(NAME); keys.clear() }
 }

@@ -39,14 +39,18 @@ data class ProviderProfile(
         if(protocol==GeminiSpeechEngine.PROTOCOL) return GeminiSpeechEngine.modelsUrl(baseUrl,allowHttp)
         if(protocol=="gemini") {
             cleanupConfig().endpoint() // same scheme, credential and private-network checks as every other request
-            return baseUrl.trim().trimEnd('/') + "/models"
+            val list = baseUrl.trim().trimEnd('/') + "/models"
+            // Ask for the longest page: Google returns a short first page otherwise.
+            return list.toHttpUrlOrNull()?.newBuilder()?.addQueryParameter("pageSize","1000")?.build()?.toString() ?: list
         }
         val endpoint = if(role=="speech") speechConfig().endpoint() else cleanupConfig().endpoint().toString()
         val suffix = if(role=="speech") "/audio/transcriptions" else when(protocol) {"anthropic"->"/messages";"responses"->"/responses";else->"/chat/completions"}
         val url = endpoint.removeSuffix(suffix)+"/models"
         // OpenRouter lists only text models by default; speech models need an explicit output modality.
         val parsed = url.toHttpUrlOrNull()
-        if(parsed?.host=="openrouter.ai") return parsed.newBuilder().addQueryParameter("output_modalities",if(role=="speech") "transcription" else "text").build().toString()
+        if(parsed!=null && normalizedHost(parsed.host)=="openrouter.ai") return parsed.newBuilder().addQueryParameter("output_modalities",if(role=="speech") "transcription" else "text").build().toString()
+        // Anthropic pages 20 models by default. Ask for more on its own host only: another server that speaks the same API may not accept the parameter.
+        if(parsed!=null && protocol=="anthropic" && normalizedHost(parsed.host)=="api.anthropic.com") return parsed.newBuilder().addQueryParameter("limit","1000").build().toString()
         return url
     }
     fun validate(key:String) {
@@ -55,12 +59,13 @@ data class ProviderProfile(
         require(protocol in if(role=="speech") setOf("transcription","elevenlabs","sarvam","deepgram",GeminiSpeechEngine.PROTOCOL) else setOf("chat","anthropic","responses","gemini")) { "Unsupported task/protocol combination" }
         require(model.isNotBlank()) { "Choose a model" }
         endpoint()
-        if(protocol=="elevenlabs") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(model.length<=200) { "Enter a model name" }; require(key.isNotBlank()) { "Enter an ElevenLabs API key" } }
-        if(protocol=="sarvam") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(SarvamSpeechEngine.validModel(model)) { "Choose a Sarvam model such as ${SarvamSpeechEngine.DEFAULT_MODEL}" }; require(key.isNotBlank()) { "Enter a Sarvam API key" } }
-        if(protocol=="deepgram") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(DeepgramSpeechEngine.validModel(model)) { "Choose a Deepgram model such as ${DeepgramSpeechEngine.DEFAULT_MODEL}" }; require(key.isNotBlank()) { "Enter a Deepgram API key" } }
-        if(protocol==GeminiSpeechEngine.PROTOCOL) { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(GeminiSpeechEngine.validModel(model)) { "Choose a Gemini model such as ${GeminiSpeechEngine.DEFAULT_MODEL}" }; require(key.isNotBlank()) { "Enter a Google AI Studio API key" } }
-        require(key.isNotBlank() || allowNoKey) { NO_KEY_MESSAGE }
-        require(key.all { it in '!'..'~' }) { "Invalid API key characters" }
+        if(protocol=="elevenlabs") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(model.length<=200) { "Enter a model name" }; if(key.isBlank()) throw ConnectionProblem(ConnectionNote.KEY_NEEDED_FOR,"Enter an ElevenLabs API key",name=name.trim()) }
+        if(protocol=="sarvam") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(SarvamSpeechEngine.validModel(model)) { "Choose a Sarvam model such as ${SarvamSpeechEngine.DEFAULT_MODEL}" }; if(key.isBlank()) throw ConnectionProblem(ConnectionNote.KEY_NEEDED_FOR,"Enter a Sarvam API key",name=name.trim()) }
+        if(protocol=="deepgram") { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(DeepgramSpeechEngine.validModel(model)) { "Choose a Deepgram model such as ${DeepgramSpeechEngine.DEFAULT_MODEL}" }; if(key.isBlank()) throw ConnectionProblem(ConnectionNote.KEY_NEEDED_FOR,"Enter a Deepgram API key",name=name.trim()) }
+        if(protocol==GeminiSpeechEngine.PROTOCOL) { require(ServerConfig.validLanguage(language)) { "Enter a language code" }; require(GeminiSpeechEngine.validModel(model)) { "Choose a Gemini model such as ${GeminiSpeechEngine.DEFAULT_MODEL}" }; if(key.isBlank()) throw ConnectionProblem(ConnectionNote.KEY_NEEDED_FOR,"Enter a Google AI Studio API key",name=name.trim()) }
+        // The key rules are typed, so a screen renders them in the phone's language (ADR 0018). The English message stays for tests and the paired server screen.
+        if(key.isBlank() && !allowNoKey) throw ConnectionProblem(ConnectionNote.KEY_NEEDED,NO_KEY_MESSAGE)
+        if(!key.all { it in '!'..'~' }) throw ConnectionProblem(ConnectionNote.KEY_CHARACTERS,"Invalid API key characters")
     }
     fun json() = JSONObject().put("id",id).put("name",name).put("role",role).put("protocol",protocol)
         .put("base_url",baseUrl).put("model",model).put("language",language).put("allow_http",allowHttp).put("allow_no_key",allowNoKey)
@@ -72,26 +77,29 @@ data class ProviderProfile(
     }
 }
 
-data class ProviderPreset(val title:String,val role:String,val protocol:String,val baseUrl:String,val model:String,val note:String="")
-val PROVIDER_PRESETS = listOf(
-    ProviderPreset("Google Gemini","text","gemini","https://generativelanguage.googleapis.com/v1beta","gemini-2.5-flash","Use a Google AI Studio API key. Excellent for removing fillers and natural dictation polish."),
-    ProviderPreset("Groq Llama (Ultra fast)","text","chat","https://api.groq.com/openai/v1","llama-3.3-70b-versatile","Ultra-low latency dictation polish with Llama-3.3 on Groq."),
-    ProviderPreset("Ollama / Local Llama","text","chat","http://localhost:11434/v1","llama3.2","Local Llama via Ollama. Check 'Allow private HTTP' and 'Keyless server'."),
-    ProviderPreset("OpenRouter Llama","text","chat","https://openrouter.ai/api/v1","meta-llama/llama-3.3-70b-instruct","Llama-3.3 via OpenRouter API key."),
-    ProviderPreset("My GPU / compatible speech server","speech","transcription","","whisper-large-v3"),
-    ProviderPreset("OpenAI speech","speech","transcription","https://api.openai.com/v1","whisper-1"),
-    ProviderPreset("Groq speech","speech","transcription","https://api.groq.com/openai/v1","whisper-large-v3"),
-    ProviderPreset("ElevenLabs speech to text","speech","elevenlabs","https://api.elevenlabs.io/v1","scribe_v2","Use an ElevenLabs API key with speech to text access. The free plan includes about 30 minutes a month. Dictionary words are not sent, since ElevenLabs charges 20% more for them."),
-    ProviderPreset("OpenRouter speech","speech","transcription","https://openrouter.ai/api/v1","openai/whisper-large-v3","Tap Choose from latest models to pick from OpenRouter's current speech models. Prices differ a lot; Whisper Large V3 Turbo is the cheapest."),
-    ProviderPreset("Custom speech API","speech","transcription","","","Requires the audio/transcriptions protocol. A text-model key alone does not provide speech recognition."),
-    ProviderPreset("Anthropic / Claude","text","anthropic","https://api.anthropic.com/v1","","Use an Anthropic API key. Load models or enter a model available to your account."),
-    ProviderPreset("OpenAI / Codex API models","text","responses","https://api.openai.com/v1","","Use an OpenAI API key and a Responses-capable model. ChatGPT/Codex subscription sign-in is separate from API-key billing."),
-    ProviderPreset("OpenRouter","text","chat","https://openrouter.ai/api/v1","","Use an OpenRouter key. Choose a text model, including supported open models."),
-    ProviderPreset("Groq text","text","chat","https://api.groq.com/openai/v1","openai/gpt-oss-120b"),
-    ProviderPreset("Local / open-source text server","text","chat","","","Use an OpenAI-compatible server such as Ollama's /v1 API. Only allow HTTP on a trusted private connection."),
-    ProviderPreset("Custom Chat Completions API","text","chat","",""),
-    ProviderPreset("Custom Responses API","text","responses","",""),
-    ProviderPreset("Custom Anthropic Messages API","text","anthropic","",""),
+/**
+ * Titles the old profile screen gave new profiles. Kept only so the routing migration can tell a generic legacy
+ * profile name from one the user typed. Nothing else reads it.
+ */
+internal val LEGACY_PRESET_TITLES: List<String> = listOf(
+    "Google Gemini",
+    "Groq Llama (Ultra fast)",
+    "Ollama / Local Llama",
+    "OpenRouter Llama",
+    "My GPU / compatible speech server",
+    "OpenAI speech",
+    "Groq speech",
+    "ElevenLabs speech to text",
+    "OpenRouter speech",
+    "Custom speech API",
+    "Anthropic / Claude",
+    "OpenAI / Codex API models",
+    "OpenRouter",
+    "Groq text",
+    "Local / open-source text server",
+    "Custom Chat Completions API",
+    "Custom Responses API",
+    "Custom Anthropic Messages API",
 )
 
 /** The pairing screen always writes the paired GPU server under this id. */

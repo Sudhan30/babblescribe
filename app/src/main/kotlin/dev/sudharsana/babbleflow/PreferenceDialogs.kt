@@ -84,7 +84,6 @@ internal object PairDialogRules {
     if (kind == "dictionary") {
         DictionaryEditorDialog(Dictionary.load(prefs), onSave = { words ->
             Dictionary.save(prefs, words)
-            DictationOverlayService.instance?.reloadModel()
             close()
         }, onDismiss = close)
         return
@@ -124,7 +123,6 @@ internal object PairDialogRules {
                     if (pairOn && PairDialogRules.canSwitch(languages) && first != null) LanguagePair.setPair(c, first, languages.first { it != first })
                     else if (prefs.getBoolean(LanguagePair.ON_KEY, false)) LanguagePair.setOn(c, false)
                 }
-                DictationOverlayService.instance?.reloadModel()
             }
             "instructions" -> prefs.edit().putString("custom_instructions", value.trim()).apply()
             "commands" -> prefs.edit()

@@ -4,10 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -36,22 +32,11 @@ internal data class ChooserOption(val value: String, val label: String, val tag:
         verticalArrangement = Arrangement.spacedBy(Spacing.s8),
     ) {
         options.forEach { option ->
-            val isSelected = selected == option.value
-            FilterChip(
-                selected = isSelected,
+            ChoiceChip(
+                label = option.label,
+                selected = selected == option.value,
                 onClick = { onSelect(option.value) },
-                label = { Text(option.label, style = MaterialTheme.typography.labelLarge) },
                 modifier = if (option.tag != null) Modifier.testTag(option.tag) else Modifier,
-                shape = MaterialTheme.shapes.small,
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true, selected = isSelected,
-                    borderColor = MaterialTheme.colorScheme.outline,
-                    selectedBorderColor = MaterialTheme.colorScheme.primary,
-                ),
             )
         }
     }

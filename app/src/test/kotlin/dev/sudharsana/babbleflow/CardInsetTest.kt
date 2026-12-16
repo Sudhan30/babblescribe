@@ -137,6 +137,10 @@ class CardInsetTest {
         show(1.0f) { BabbleFlowApp(c, "home", history) }
         compose.waitUntilIdling { compose.onAllNodesWithText("Inset report").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Inset report").performClick()
+        // The technical cards are folded into one closed section, so open it first.
+        compose.waitUntilIdling { compose.onAllNodesWithText("Details").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("how-transcribed", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText("Details").performScrollTo().performClick()
         compose.waitUntilIdling { compose.onAllNodesWithTag("how-transcribed", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         listOf(1.0f, 1.3f).forEach { scale ->
             show(scale)
@@ -190,7 +194,7 @@ class CardInsetTest {
         show(1.0f) { androidx.compose.runtime.key(route.value) { BabbleFlowApp(c, route.value) } }
         // Screens that hold a field or button directly in a card must show at least one, or this test checks nothing.
         val mustHaveControls = setOf(Routes.SERVER, Routes.BACKUP)
-        listOf(Routes.SERVER, Routes.BACKUP, Routes.MODELS, Routes.USAGE, Routes.SETUP, Routes.SETTINGS, Routes.SNIPPETS, Routes.POLISH_STYLE, Routes.POLISH_FLOW, Routes.FLOW, Routes.PROVIDERS, Routes.INSIGHTS, Routes.STUDIO).forEach { target ->
+        listOf(Routes.SERVER, Routes.BACKUP, Routes.MODELS, Routes.USAGE, Routes.SETUP, Routes.SETTINGS, Routes.SNIPPETS, Routes.POLISHING, Routes.POLISH_FLOW, Routes.FLOW, Routes.PROVIDERS, Routes.INSIGHTS, Routes.STUDIO).forEach { target ->
             compose.runOnIdle { route.value = target }
             compose.waitForIdle()
             listOf(1.0f, 1.3f).forEach { scale ->

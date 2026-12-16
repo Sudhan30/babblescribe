@@ -20,7 +20,7 @@ class PolishSampleTest : PolishStylesFixture() {
     private fun gate(allowed: Boolean) {
         val speech = ProviderProfile("sp", "Speech", "speech", "transcription", "https://nas.local/v1", "w", allowNoKey = true)
         c.saveConnection(speech, "")
-        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")), cloudAllowed = allowed))
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")))); assertTrue(SpeechFlows.setCloudAllowed(c, allowed))
     }
     private fun useHosted() { c.saveConnection(hosted, ""); PolishFlows.choose(c, true, "or", "m") }
     private fun run(style: PolishStyle, cleaner: DictationCleaner, sample: String = PolishSample.EXAMPLE, privateSession: Boolean = false) =

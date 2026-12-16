@@ -49,10 +49,24 @@ class LabelsAndWordingTest {
     @Test fun `the add to flow sheet drops Their terms apply for a private connection`() {
         val own = conn(ConnectionKind.OPENAI_COMPATIBLE, "http://localhost:8000/v1")
         val cloud = conn(ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1")
-        assertEquals(R.string.flowscr_join_body_private, joinBodyRes(own))
-        assertEquals(R.string.flowscr_join_body, joinBodyRes(cloud))
-        assertFalse(c.getString(joinBodyRes(own), "n", "localhost:8000").contains("terms", ignoreCase = true))
-        assertTrue(c.getString(joinBodyRes(cloud), "n", "api.groq.com").contains("Their terms apply"))
+        assertEquals(R.string.flowscr_join_body_private, joinBodyRes(own, first = false))
+        assertEquals(R.string.flowscr_join_body, joinBodyRes(cloud, first = false))
+        assertFalse(c.getString(joinBodyRes(own, first = false), "n", "localhost:8000").contains("terms", ignoreCase = true))
+        assertTrue(c.getString(joinBodyRes(cloud, first = false), "n", "api.groq.com").contains("Their terms apply"))
+    }
+
+    @Test fun `a step that lands first reads When you dictate and a later one keeps the steps above wording`() {
+        val own = conn(ConnectionKind.OPENAI_COMPATIBLE, "http://localhost:8000/v1")
+        val cloud = conn(ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1")
+        val gemini = conn(ConnectionKind.GEMINI, GeminiSpeechEngine.DEFAULT_URL)
+        assertEquals(R.string.flowscr_join_body_first_private, joinBodyRes(own, first = true))
+        assertEquals(R.string.flowscr_join_body_first, joinBodyRes(cloud, first = true))
+        assertEquals(R.string.flowscr_join_body_first_gemini, joinBodyRes(gemini, first = true))
+        assertEquals(R.string.flowscr_join_body_gemini, joinBodyRes(gemini, first = false))
+        assertEquals("When you dictate, your audio goes to n (h), your own server.", c.getString(joinBodyRes(own, first = true), "n", "h"))
+        assertEquals("When you dictate, your audio goes to n (h). Their terms apply.", c.getString(joinBodyRes(cloud, first = true), "n", "h"))
+        assertEquals("When you dictate, your audio goes to n (h) with your own Google key. Their terms apply.", c.getString(joinBodyRes(gemini, first = true), "n", "h"))
+        assertFalse(listOf(own, cloud, gemini).any { c.getString(joinBodyRes(it, first = true), "n", "h").contains("steps above") })
     }
 
     // W-011
@@ -139,14 +153,22 @@ class LabelsAndWordingTest {
 
     // W-026
 
-    @Test fun `every locale says both limits of a locked quick take and none claims there is no limit`() {
+    @Test fun `the README says both limits of a take locked by a tap, every locale cue names the silence limit and none claims there is no limit`() {
         val minutes = (SilenceStop.IDLE_CAP_MS / 60_000).toString()
         val seconds = (SilenceStop.LIMIT_MS / 1000).toString()
+        // The 30 minute part lives in the README. The cue is a one line hint: it names the silence stop only.
+        val readme = File("../README.md").readText()
+        assertTrue("README names $seconds seconds of silence", readme.contains("$seconds seconds of silence"))
+        assertTrue("README names $minutes minutes without a touch", readme.contains("$minutes minutes"))
+        // Home's Record a thought locks without the rule, so the sentence must say the take starts on the bottom bar.
+        assertTrue("README ties the rule to the bottom bar button", readme.contains("quick tap on the bottom bar's record button stops by itself after $seconds seconds of silence"))
         listOf("values") .plus(locales.map { "values-$it" }).forEach { dir ->
             val strings = readStrings(dir)
-            val panel = strings.getValue("bar_mic_panel_locked_silence")
-            assertTrue("$dir panel names $seconds s", panel.contains(seconds))
-            assertTrue("$dir panel names $minutes min", panel.contains(minutes))
+            val silence = strings.getValue("bar_mic_panel_locked_silence")
+            assertTrue("$dir silence cue names $seconds s: $silence", Regex("(^|\\D)$seconds(\\D|$)").containsMatchIn(silence))
+            assertFalse("$dir silence cue stays short and drops the $minutes minute part: $silence", silence.contains(minutes))
+            val cue = strings.getValue("bar_mic_panel_locked")
+            assertFalse("$dir plain locked cue has no number: $cue", cue.any { it.isDigit() })
         }
         assertFalse(readStrings("values").getValue("l10n_st_tap_to_start").contains("no time limit", ignoreCase = true))
         assertNotEquals(readStrings("values").getValue("l10n_st_tap_to_start"), "Tap to start. There is no time limit.")

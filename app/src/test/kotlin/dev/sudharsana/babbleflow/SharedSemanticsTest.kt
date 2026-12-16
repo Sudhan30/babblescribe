@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.sudharsana.babbleflow.ui.components.AppTopBar
@@ -108,11 +109,15 @@ class SharedSemanticsTest {
             .assert(SemanticsMatcher("expanded") { it.config.getOrNull(SemanticsProperties.StateDescription) == expandedText })
     }
 
-    @Test fun `the Insights headline is a heading`() {
+    /** The page has no headline of its own: the top bar title is the page heading, and with no top bar the first section label is one. */
+    @Test fun `the Insights page opens on a heading`() {
         val c = compose.activity
         c.appPrefs().edit().clear().commit()
         compose.setContent { BabbleFlowTheme(false) { InsightsScreen(c, c.appPrefs(), emptyList(), 0, false, "", {}) } }
-        compose.onNodeWithText(c.getString(R.string.insx_headline)).assert(isHeading)
+        // The sections are worked out on another thread, so wait for the first one.
+        val activity = c.getString(R.string.insx_activity).uppercase()
+        compose.waitUntilIdling { compose.onAllNodesWithText(activity).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(activity).assert(isHeading)
     }
 
     @Test fun `the Backup headline is a heading`() {

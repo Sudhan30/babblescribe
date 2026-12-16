@@ -28,3 +28,6 @@ server.env
 # Local agent tooling
 .claude/
 site/dist/
+
+# A maintainer's own notes about their devices and setup (see docs/maintainers/README.md)
+docs/maintainers/local/

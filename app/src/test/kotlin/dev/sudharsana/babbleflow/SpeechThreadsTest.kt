@@ -48,7 +48,7 @@ class SpeechThreadsTest {
     }
 
     @Test fun `the reader gives every core's frequency, and null for an unreadable layout`() {
-        val root = File.createTempFile("cpu", "").apply { delete(); mkdirs(); deleteOnExit() }
+        val root = TestTempDirs.create("cpu")
         fun core(n: Int, freq: String?) { File(root, "cpu$n/cpufreq").mkdirs(); freq?.let { File(root, "cpu$n/cpufreq/cpuinfo_max_freq").writeText(it) } }
         assertNull("no cores found", SpeechThreads.readMaxFreqs(root))
         core(0, "1800000\n"); core(1, "3000000\n"); File(root, "cpufreq").mkdirs(); File(root, "cpuidle").mkdirs()

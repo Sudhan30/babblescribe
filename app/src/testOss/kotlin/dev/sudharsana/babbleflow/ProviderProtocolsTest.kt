@@ -55,7 +55,7 @@ class ProviderProtocolsTest {
     @Test fun `discovery follows each protocol without duplicating endpoints`() {
         val base=ProviderProfile(name="Speech",role="speech",protocol="transcription",baseUrl="https://server.example.com",model="whisper")
         assertEquals("https://server.example.com/v1/models",base.modelsUrl())
-        assertEquals("https://api.anthropic.com/v1/models",base.copy(role="text",protocol="anthropic",baseUrl="https://api.anthropic.com/v1/messages").modelsUrl())
+        assertEquals("https://api.anthropic.com/v1/models?limit=1000",base.copy(role="text",protocol="anthropic",baseUrl="https://api.anthropic.com/v1/messages").modelsUrl())
         assertEquals("https://api.openai.com/v1/models",base.copy(role="text",protocol="responses",baseUrl="https://api.openai.com/v1/responses").modelsUrl())
     }
     @Test fun `wrong task protocol is rejected before any network call`() {
@@ -73,8 +73,7 @@ class ProviderProtocolsTest {
         }
     }
     @Test fun `OpenRouter speech preset uses its documented multipart transcription endpoint`() {
-        val preset=PROVIDER_PRESETS.single { it.title=="OpenRouter speech" }
-        val profile=ProviderProfile(name=preset.title,role=preset.role,protocol=preset.protocol,baseUrl=preset.baseUrl,model=preset.model)
+        val profile=ProviderProfile(name="OpenRouter speech",role="speech",protocol="transcription",baseUrl="https://openrouter.ai/api/v1",model="openai/whisper-large-v3")
         profile.validate("router-key")
         val request=TranscriberClient.transcriptionRequest(byteArrayOf(1,2),"router-key",emptyList(),server=profile.speechConfig())
         assertEquals("https://openrouter.ai/api/v1/audio/transcriptions",request.url.toString())

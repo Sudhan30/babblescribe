@@ -27,18 +27,22 @@ internal object ModelFixtures {
 internal class BilingualTestState(private val c: Context) {
     private val oldFlag = BilingualFlags.feature
     private val oldNative = SpeechFlows.nativeAvailable
+    private val oldAbis = NativeEngine.deviceAbis
 
     fun setUp(feature: Boolean = true) {
         c.appPrefs().edit().clear().commit()
         ModelFixtures.clear(c)
         BilingualFlags.feature = feature
         SpeechFlows.nativeAvailable = { true }
+        // The reader asks the device's ABI where a take asks the engine, so the test phone is an arm64 phone (see ArmDeviceRule).
+        NativeEngine.deviceAbis = { listOf("arm64-v8a", "armeabi-v7a") }
         LanguagePair.install(c)
     }
 
     fun tearDown() {
         BilingualFlags.feature = oldFlag
         SpeechFlows.nativeAvailable = oldNative
+        NativeEngine.deviceAbis = oldAbis
         PhoneOnly.set(c, false)
         LanguagePair.refresh()
     }

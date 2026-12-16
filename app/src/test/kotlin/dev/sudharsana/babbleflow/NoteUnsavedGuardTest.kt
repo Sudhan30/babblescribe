@@ -21,6 +21,7 @@ import javax.crypto.KeyGenerator
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NoteUnsavedGuardTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val freshPageRead = FreshNotePageReadMemory()
     private val app get() = compose.activity
     private lateinit var repo: TranscriptRepository
 

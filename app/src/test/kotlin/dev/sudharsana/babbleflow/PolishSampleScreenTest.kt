@@ -30,7 +30,7 @@ class PolishSampleScreenTest {
 
     @Before fun setup() { app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit() }
 
-    private fun show(privateSession: Boolean = false) = compose.setContent { BabbleFlowTheme(false) { PolishStyleScreen(app, privateSession) } }
+    private fun show(privateSession: Boolean = false) = compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(app, app.appPrefs(), 0, privateSession = privateSession) {} } }
     /** The plan is read off the main thread. The line node exists with empty text until it answers, so wait for words, not for the node. */
     private fun ready() { compose.waitUntilIdling { compose.onAllNodesWithTag("sample-refusal").fetchSemanticsNodes().isNotEmpty() || lineText().isNotEmpty() } }
     private fun textOf(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull()
@@ -46,7 +46,7 @@ class PolishSampleScreenTest {
     }
     private fun gate(allowed: Boolean) {
         app.saveConnection(ProviderProfile("sp", "Speech", "speech", "transcription", "https://nas.local/v1", "w", allowNoKey = true), "")
-        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")), cloudAllowed = allowed))
+        SpeechFlows.save(app, SpeechFlow(2, listOf(FlowStep("sp", addedAt = 1, model = "w")))); assertTrue(SpeechFlows.setCloudAllowed(app, allowed))
     }
 
     @Test fun `the panel names the destination before the tap and the example is prefilled`() {
@@ -113,6 +113,15 @@ class PolishSampleScreenTest {
             compose.waitUntilIdling { compose.onAllNodesWithTag("sample-after").fetchSemanticsNodes().isNotEmpty() }
             assertEquals(1, sends)
         } finally { PolishSample.cleanerFor = { AndroidDictationCleaner(it) } }
+    }
+
+    @Test fun `a failed sample says the words are kept once, in the verdict, with no after row`() {
+        val failed = SampleResult(PolishSample.EXAMPLE, null, "Could not polish the sample · original words kept", false)
+        compose.setContent { BabbleFlowTheme(false) { PolishStyleContent(PolishStyles.POLISHED, emptyList(), "", "", null, false, "", {}, {}, {}, {}, {}, sample = ui(failed)) } }
+        compose.onNodeWithTag("sample-before").performScrollTo().assertTextEquals(PolishSample.EXAMPLE)
+        compose.onAllNodesWithText("Could not polish the sample. Your words are kept as they were.").assertCountEquals(1)
+        compose.onAllNodesWithTag("sample-after").assertCountEquals(0)
+        compose.onAllNodesWithText("Original words kept").assertCountEquals(0)
     }
 
     // Screenshots

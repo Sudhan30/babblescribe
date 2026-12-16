@@ -152,4 +152,8 @@
         <item quantity="one">スニペットを %1$d 件追加</item>
         <item quantity="other">スニペットを %1$d 件追加</item>
     </plurals>
+    <plurals name="themes_provenance_read">
+        <item quantity="one">%2$d 件中 %1$d 件のノートを読み取り · %3$s · %4$s</item>
+        <item quantity="other">%2$d 件中 %1$d 件のノートを読み取り · %3$s · %4$s</item>
+    </plurals>
 </resources>

@@ -46,7 +46,7 @@ case "$FAMILY" in
   "") PATTERNS="*" ;;
   settings) PATTERNS="settings speech polishing writing typing more models flow welcome speaker-flow polish-style polish-flow snippets typing-* more-* flow-*" ;;
   pickers) PATTERNS="*-dialog *-picker *-sheet transcribe-again-dialog" ;;
-  note) PATTERNS="transcript-detail transcript-detail-bottom transcribe-again-dialog history history-bottom" ;;
+  note) PATTERNS="transcript-detail transcript-detail-bottom transcript-detail-details transcript-detail-edited transcribe-again-dialog history history-bottom" ;;
   home) PATTERNS="home home-bottom" ;;
   flows-firstrun-insights) PATTERNS="flow polish-flow speaker-flow welcome insights insights-bottom setup" ;;
   *) echo "unknown family: $FAMILY (settings, pickers, note, home, flows-firstrun-insights)" >&2; exit 2 ;;

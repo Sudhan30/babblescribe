@@ -46,6 +46,7 @@ class DeepgramSpeechEngineTest {
             val sent = server.takeRequest()
             assertEquals("POST", sent.method); assertEquals("/v1/listen", sent.requestUrl!!.encodedPath)
             assertEquals("Token $key", sent.getHeader("Authorization")); assertEquals("audio/wav", sent.getHeader("Content-Type"))
+            assertEquals("BabbleScribe Android", sent.getHeader("User-Agent"))
             val url = sent.requestUrl!!
             assertEquals("nova-3", url.queryParameter("model")); assertEquals("multi", url.queryParameter("language"))
             assertEquals("true", url.queryParameter("smart_format")); assertEquals("true", url.queryParameter("punctuate")); assertEquals("true", url.queryParameter("mip_opt_out"))
@@ -144,13 +145,15 @@ class DeepgramSpeechEngineTest {
         assertEquals("only a Deepgram connection reads stt", emptyList<String>(), parseModels(json, "speech", false).map { it.id })
     }
 
-    @Test fun `listing models sends the Token header to v1 models and names a rejected key`() {
+    // A private plain http address is the person's own server, not Deepgram: it may read the key, so the list there still tests the key.
+    @Test fun `listing models on a private address sends the Token header and names a rejected key`() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"stt":[{"name":"nova-3","canonical_name":"nova-3","batch":true}]}""")); server.enqueue(MockResponse().setResponseCode(401).setBody("""{"err_code":"INVALID_AUTH"}""")); server.start()
             val profile = ProviderProfile("d", "Deepgram", "speech", "deepgram", server.url("/v1").toString(), "nova-3", allowHttp = true)
             assertEquals(listOf("nova-3"), runBlocking { discoverModels(profile, key) }.map { it.id })
             val sent = server.takeRequest()
             assertEquals("/v1/models", sent.path); assertEquals("Token $key", sent.getHeader("Authorization"))
+            assertEquals("BabbleScribe Android", sent.getHeader("User-Agent"))
             val e = assertThrows(Exception::class.java) { runBlocking { discoverModels(profile, key) } }
             assertEquals("Key rejected by Deepgram", e.message)
         }
@@ -179,6 +182,24 @@ class DeepgramSpeechEngineTest {
         val outcome = failed(MockResponse().setResponseCode(429).setHeader("Retry-After", "4").setBody("""{"err_code":"TOO_MANY_REQUESTS","err_msg":"Too many requests."}"""))
         assertEquals(FailureKind.RATE_LIMITED, outcome.kind); assertEquals(4000L, outcome.retryAfterMs); assertEquals("Deepgram is busy. Try again in a moment", outcome.note)
         assertNull(failed(MockResponse().setResponseCode(429)).retryAfterMs)
+    }
+
+    @Test fun `a refused model is a 400 or 404 whose err_msg names the step's model, and nothing looser`() {
+        fun hint(status: Int, body: String) = failed(MockResponse().setResponseCode(status).setBody(body)).modelHint
+        assertTrue(hint(400, """{"err_code":"INVALID_QUERY_PARAMETER","err_msg":"Invalid model: nova-3","request_id":"u"}"""))
+        assertTrue(hint(404, """{"err_code":"NOT_FOUND","err_msg":"The model nova-3 was not found"}"""))
+        assertTrue("the shared signals count too", hint(404, """{"err_code":"X","err_msg":"gone","error":{"code":"model_not_found"}}"""))
+        assertFalse("another model", hint(400, """{"err_code":"X","err_msg":"Invalid model: nova-2"}"""))
+        assertFalse("a longer id that starts with the step's", hint(400, """{"err_code":"X","err_msg":"Invalid model: nova-3-medical"}"""))
+        assertFalse("says model, names none", hint(400, """{"err_code":"Bad Request","err_msg":"Bad Request: No such model/language/tier combination found."}"""))
+        assertFalse("a language error", hint(400, """{"err_code":"INVALID_QUERY_PARAMETER","err_msg":"Language xx is not supported by model nova-3"}"""))
+        assertFalse("a 422", hint(422, """{"err_code":"X","err_msg":"Invalid model: nova-3"}"""))
+        assertFalse("a key problem", hint(401, """{"err_code":"INVALID_AUTH","err_msg":"Invalid model: nova-3"}"""))
+        assertFalse("a 500", hint(500, """{"err_code":"X","err_msg":"model nova-3 crashed"}"""))
+        assertFalse("html", hint(404, "<html>model nova-3</html>"))
+        // The words and the kind a refusal reads as are the same as without the flag.
+        val refused = failed(MockResponse().setResponseCode(400).setBody("""{"err_code":"INVALID_QUERY_PARAMETER","err_msg":"Invalid model: nova-3"}"""))
+        assertEquals(FailureKind.BAD_REQUEST, refused.kind); assertEquals("Server says: Invalid model: nova-3", refused.note)
     }
 
     @Test fun `400 shows Deepgram's short message in either error shape and 413 is TOO_LONG`() {

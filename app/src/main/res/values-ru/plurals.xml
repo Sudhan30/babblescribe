@@ -228,4 +228,10 @@
         <item quantity="many">Добавлено %1$d фрагментов</item>
         <item quantity="other">Добавлено %1$d фрагмента</item>
     </plurals>
+    <plurals name="themes_provenance_read">
+        <item quantity="one">Прочитано %1$d из %2$d заметки · %3$s · %4$s</item>
+        <item quantity="few">Прочитано %1$d из %2$d заметок · %3$s · %4$s</item>
+        <item quantity="many">Прочитано %1$d из %2$d заметок · %3$s · %4$s</item>
+        <item quantity="other">Прочитано %1$d из %2$d заметки · %3$s · %4$s</item>
+    </plurals>
 </resources>

@@ -175,7 +175,9 @@ internal object TranscribeAgainPlan {
  * (Q5), and a shared note starts with polishing off, as the note itself does.
  */
 @Composable internal fun TranscribeAgainSheetFor(c: Context, record: VoiceRecording, source: String, onDismiss: () -> Unit, onRun: (RouteOverride) -> Unit) {
-    var useCurrent by remember { mutableStateOf(false) }
+    // The common case is "run it again with the setup I have", so the sheet opens there. Choose a model is one tap away. A note kept off the cloud
+    // still shows its line at once: with no model picked, the cloud names are those of the saved flow (see cloudNames).
+    var useCurrent by remember { mutableStateOf(true) }
     var speech by remember { mutableStateOf<SpeechChoice?>(null) }
     var polish by remember { mutableStateOf<PolishChoice>(if (TranscriptSource.isOwnVoice(source)) PolishChoice.AsNow else PolishChoice.Off) }
     var picking by remember { mutableStateOf("") }
@@ -216,7 +218,11 @@ internal object TranscribeAgainPlan {
     val sendArmed = rememberArmedAfterTap(!addingApi && modelFor == null && picking.isEmpty())
     // Adding a connection ends in the connection editor (a full screen of its own). The sheet steps aside for it and comes back with every choice kept.
     if (addingApi) {
-        AddSpeechStep(c, onPicked = { connection -> revision++; addingApi = false; modelFor = true to connection }, onClose = { addingApi = false })
+        AddSpeechStep(c, onPicked = { connection ->
+        // Adding a speech API is only reachable from Choose a model. useCurrent is not saved, so after Android closed the app it is back on its default (true):
+        // set it here, or the model the person is about to pick would be ignored and Run would send the saved flow.
+        useCurrent = false; revision++; addingApi = false; modelFor = true to connection
+    }, onClose = { addingApi = false })
         return
     }
     val step = modelFor?.let { (isSpeech, connection) ->

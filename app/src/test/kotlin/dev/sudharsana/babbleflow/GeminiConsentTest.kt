@@ -23,8 +23,8 @@ class GeminiConsentTest {
     @Test fun `the consent sheet says audio goes to Google with the user's key and names the free tier terms`() {
         c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
         compose.setContent { AddToFlowDialog(c, gemini, "gemini-2.5-flash") {} }
-        compose.onNodeWithText("Google Gemini joins your flow as step", substring = true).assertExists()
-        compose.onNodeWithText("When the steps above can't take a dictation, your audio goes to Google Gemini (generativelanguage.googleapis.com) with your own Google key. Their terms apply.").assertExists()
+        compose.onNodeWithText("Google Gemini joins your flow as step 1").assertExists()
+        compose.onNodeWithText("When you dictate, your audio goes to Google Gemini (generativelanguage.googleapis.com) with your own Google key. Their terms apply.").assertExists()
         compose.onNodeWithText("On Google's free tier, Google may use your audio to improve its products, and people may review it").assertExists()
         compose.onNodeWithText("Add to flow").assertExists()
     }

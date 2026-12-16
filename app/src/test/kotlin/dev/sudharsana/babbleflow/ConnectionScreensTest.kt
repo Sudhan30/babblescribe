@@ -69,7 +69,7 @@ class ConnectionScreensTest {
         compose.onNodeWithText("Paste setup code").performScrollTo().performClick()
         compose.onNodeWithText("Paste complete setup JSON").performTextInput(pasted)
         compose.onNodeWithText("Import code").performClick()
-        compose.onNodeWithText("Invalid setup code. Check the JSON fields.").assertIsDisplayed()
+        compose.onNodeWithText("Invalid setup code. Copy the whole code again.").assertIsDisplayed()
         assertEquals("the pasted text stays so it can be fixed", pasted.length, compose.onNodeWithText("Paste complete setup JSON").fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text?.length)
         // Only the masked field holds it (its own text node); no message, label or error contains the key.
         assertEquals("no message shows the key", 0, compose.onAllNodes(hasText(secret, substring = true) and !hasSetTextAction()).fetchSemanticsNodes().size)

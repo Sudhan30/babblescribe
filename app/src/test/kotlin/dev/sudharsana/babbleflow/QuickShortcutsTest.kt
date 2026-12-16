@@ -97,6 +97,26 @@ class QuickShortcutsTest {
         assertEquals(TileAction.OPEN, tileAction(StudioState(phase = StudioPhase.ERROR, entryId = "note-1", retry = true)))
     }
 
+    @Test fun `every state that only opens the app shows the one open subtitle`() {
+        // The subtitle must be true in all of these (busy, waiting on the user, and every error), so its wording cannot say "busy".
+        val openStates = mapOf(
+            "take from the keyboard" to StudioState(phase = StudioPhase.RECORDING, source = "keyboard"),
+            "take from the floating mic" to StudioState(phase = StudioPhase.RECORDING, source = "overlay"),
+            "meeting recording" to StudioState(phase = StudioPhase.RECORDING, source = "meeting"),
+            "take being worked on" to StudioState(phase = StudioPhase.PROCESSING),
+            "result not saved yet" to StudioState(phase = StudioPhase.READY, entryId = null),
+            "result still saving" to StudioState(phase = StudioPhase.READY, entryId = "note-1", saving = true),
+            "result waiting to be copied" to StudioState(phase = StudioPhase.READY, entryId = "note-1", copyPending = true),
+            "polishing waiting on Retry" to StudioState(phase = StudioPhase.READY, entryId = "note-1", cleanupRetry = true),
+            "edited draft not saved" to StudioState(phase = StudioPhase.READY, entryId = "note-1", draftDirty = true),
+            "error" to StudioState(phase = StudioPhase.ERROR),
+            "error that can be retried" to StudioState(phase = StudioPhase.ERROR, entryId = "note-1", retry = true),
+        )
+        for ((name, state) in openStates) {
+            assertEquals(name, TileModel(false, R.string.quick_tile_subtitle_open), tileModel(state))
+        }
+    }
+
     @Test fun `tile is active only while a voice note records`() {
         assertEquals(TileModel(false, R.string.quick_tile_subtitle_idle), tileModel(null))
         assertEquals(TileModel(true, R.string.quick_tile_subtitle_recording), tileModel(StudioState(phase = StudioPhase.RECORDING, source = "studio")))

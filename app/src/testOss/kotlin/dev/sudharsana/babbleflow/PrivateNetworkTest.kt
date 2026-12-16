@@ -43,7 +43,7 @@ class PrivateNetworkTest {
         fun p(url: String, allow: Boolean) = ProviderProfile(name = "g", role = "text", protocol = "gemini", baseUrl = url, model = "m", allowHttp = allow)
         assertThrows(IllegalArgumentException::class.java) { p("http://generativelanguage.example.com/v1beta", true).modelsUrl() }
         assertThrows(IllegalArgumentException::class.java) { p("http://192.168.1.5/v1beta", false).modelsUrl() }
-        assertEquals("http://192.168.1.5/v1beta/models", p("http://192.168.1.5/v1beta/", true).modelsUrl())
-        assertEquals("https://generativelanguage.googleapis.com/v1beta/models", p("https://generativelanguage.googleapis.com/v1beta", false).modelsUrl())
+        assertEquals("http://192.168.1.5/v1beta/models?pageSize=1000", p("http://192.168.1.5/v1beta/", true).modelsUrl())
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", p("https://generativelanguage.googleapis.com/v1beta", false).modelsUrl())
     }
 }

@@ -2,7 +2,13 @@ package dev.sudharsana.babbleflow
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class LocalPolishModelsTest {
     private fun model(id: String = "m-1", rank: Int = 1, styles: Set<String> = setOf(PolishStyles.LIGHT), languages: Set<String> = emptySet()) =
         LocalPolishModel(id, "M", listOf("https://x/y"), 1, "0".repeat(64), 1L, "v", speedRank = rank, styles = styles, languages = languages)
@@ -34,5 +40,14 @@ class LocalPolishModelsTest {
         assertThrows(IllegalArgumentException::class.java) { model(languages = setOf("EN")) }
         assertThrows(IllegalArgumentException::class.java) { model(languages = setOf("en-US")) }
         assertThrows(IllegalArgumentException::class.java) { model(languages = setOf("")) }
+    }
+
+    @Test fun `the Models card names the styles as the rest of the app does`() {
+        val c = RuntimeEnvironment.getApplication()
+        val m = model(styles = PolishStyles.IDS.toSet())
+        val text = PolishingList.stylesText(m, c)
+        assertEquals("Remove fillers only, Light polish, Polished, Custom", text)
+        assertFalse(text.contains("Fillers only"))
+        assertEquals(text, PolishingList.stylesText(m))
     }
 }

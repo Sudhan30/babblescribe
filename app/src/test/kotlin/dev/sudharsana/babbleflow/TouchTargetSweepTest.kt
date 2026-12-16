@@ -63,7 +63,7 @@ class TouchTargetSweepTest {
             val record = RECORD
             val found = linkedMapOf<String, String>()
             val visited = mutableSetOf<String>()
-            app.walk { surface, _ -> visited += surface; TouchTargets.small(compose, density).forEach { (label, size) -> found.putIfAbsent("$surface|$label", size) } }
+            app.walk { surface, _, root -> visited += surface; TouchTargets.small(compose, density, root).forEach { (label, size) -> found.putIfAbsent("$surface|$label", size) } }
             assertTrue("The walk never reached ${AuditApp.newScreens(true) - visited}", visited.containsAll(AuditApp.newScreens(true)))
             if (record) {
                 val file = File("../artifacts/ui-audit/touch-findings.jsonl").apply { parentFile.mkdirs() }
@@ -259,9 +259,9 @@ internal object TouchTargets {
     private const val EPSILON = 0.5f
 
     /** Controls under [MIN_DP], as "label" to "WxHdp". The label is clock free. */
-    fun small(rule: ComposeTestRule, density: Float): List<Pair<String, String>> =
+    fun small(rule: ComposeTestRule, density: Float, rootTag: String? = null): List<Pair<String, String>> =
         rule.onAllNodes(hasClickAction() or isToggleable() or isSelectable(), useUnmergedTree = false).fetchSemanticsNodes()
-            .filter { visible(it) && !isSheetDragHandle(it, density) }
+            .filter { LayoutFindings.within(it, rootTag) && visible(it) && !isSheetDragHandle(it, density) }
             .mapNotNull { node ->
                 val w = node.layoutInfo.width / density
                 val h = node.layoutInfo.height / density

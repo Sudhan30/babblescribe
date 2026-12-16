@@ -157,7 +157,7 @@ internal class ScribeSpeakerEngine(
             return Request.Builder()
                 .url(endpoint)
                 .header("xi-api-key", apiKey)
-                .header("User-Agent", ElevenLabsSpeechEngine.USER_AGENT)
+                .header("User-Agent", USER_AGENT)
                 .post(multipart.build())
                 .build()
         }

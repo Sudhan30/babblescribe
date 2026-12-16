@@ -29,6 +29,7 @@ internal class GoogleTokenRevoker @VisibleForTesting internal constructor(
     constructor() : this(ENDPOINT.toHttpUrl(), null, TIMEOUT_MS)
 
     private val client: OkHttpClient = OkHttpClient.Builder()
+        .sharedUserAgent()
         .apply { tls?.let { sslSocketFactory(it.first, it.second) } }
         .followRedirects(false).followSslRedirects(false).cache(null).cookieJar(CookieJar.NO_COOKIES).retryOnConnectionFailure(false)
         // Every stage and the whole call are bound by the same limit, so "stops after 15 s" is true even for a server that trickles bytes.

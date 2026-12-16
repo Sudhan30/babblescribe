@@ -152,4 +152,8 @@
         <item quantity="one">%1$d trecho adicionado</item>
         <item quantity="other">%1$d trechos adicionados</item>
     </plurals>
+    <plurals name="themes_provenance_read">
+        <item quantity="one">%1$d de %2$d nota lida · %3$s · %4$s</item>
+        <item quantity="other">%1$d de %2$d notas lidas · %3$s · %4$s</item>
+    </plurals>
 </resources>

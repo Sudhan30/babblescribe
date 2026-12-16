@@ -159,6 +159,7 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
     )
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable internal fun MeetingContent(
     ui: MeetingUi,
     onStart: () -> Unit = {}, onContinue: () -> Unit = {}, onFinishInterrupted: () -> Unit = {},
@@ -166,6 +167,10 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
     onOpenMeeting: () -> Unit = {},
 ) {
     val recording = ui.phase == StudioPhase.RECORDING
+    // A finished meeting that is fully saved: its note is stored, its meeting details were written and it ended normally (RECORDED). The one main action is then Open meeting.
+    // Only the intro and the button layout follow this flag. The headline still says "Meeting saved" for every finished result that has a note id, as it always did, because the audio is kept as a note in all of those.
+    // Every other finished result keeps the intro, Start and Open Notes. Open meeting is removed from a refused or interrupted meeting and from a note whose meeting details were not written, because it would only open the page that says the meeting is no longer on this phone.
+    val saved = !recording && ui.finished?.let { it.noteId != null && it.detailsSaved && it.status == MeetingStatus.RECORDED } == true
     val c = androidx.compose.ui.platform.LocalContext.current
     NotesPage(lifts = true) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
@@ -180,7 +185,8 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
                 style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("meeting-headline"),
             )
-            if (!recording) {
+            // The intro explains what a meeting recording is. Once one is saved it is stale, so it goes.
+            if (!recording && !saved) {
                 Text(
                     stringResource(R.string.meeting_intro),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -201,7 +207,11 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
             Text(stringResource(R.string.meeting_background_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             if (ui.spaceLine.isNotBlank()) Text(ui.spaceLine, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("meeting-space"))
-            if (!ui.microphone) PrimaryButton(stringResource(R.string.vk_allow_mic), onAllowMicrophone, Modifier.fillMaxWidth().testTag("meeting-start"), icon = Icons.Rounded.Mic)
+            // After a save Start is a secondary button, so Open meeting is the only filled one. Same tag, same 48dp height, same place in the reading order.
+            if (!ui.microphone) {
+                if (saved) SecondaryButton(stringResource(R.string.vk_allow_mic), onAllowMicrophone, Modifier.fillMaxWidth().testTag("meeting-start"), icon = Icons.Rounded.Mic)
+                else PrimaryButton(stringResource(R.string.vk_allow_mic), onAllowMicrophone, Modifier.fillMaxWidth().testTag("meeting-start"), icon = Icons.Rounded.Mic)
+            } else if (saved) SecondaryButton(stringResource(R.string.share_sheet_start), onStart, Modifier.fillMaxWidth().testTag("meeting-start"), enabled = ui.phase == StudioPhase.IDLE, icon = Icons.Rounded.Mic)
             else PrimaryButton(stringResource(R.string.share_sheet_start), onStart, Modifier.fillMaxWidth().testTag("meeting-start"), enabled = ui.phase == StudioPhase.IDLE, icon = Icons.Rounded.Mic)
             if (ui.waiting.isNotBlank() && ui.microphone) {
                 Text(userText(c, ui.waiting), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -210,15 +220,19 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
             ui.interrupted?.let { kept ->
                 Column(Modifier.padding(top = Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                     Text(stringResource(R.string.meeting_stopped_early, kept), style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("meeting-interrupted"))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                    // Wraps like the Open Notes and Done pair below: at the largest text size on a narrow phone "Finish" drops to a second line instead of breaking mid word.
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                         SecondaryButton(stringResource(R.string.meeting_recovery_continue), onContinue, Modifier.testTag("meeting-continue"), enabled = ui.phase == StudioPhase.IDLE && ui.microphone)
                         SecondaryButton(stringResource(R.string.meeting_recovery_finish), onFinishInterrupted, Modifier.testTag("meeting-finish"))
                     }
                 }
             }
             if (ui.finished != null) {
-                if (ui.finished.noteId != null) PrimaryButton(stringResource(R.string.meeting_find_open), onOpenMeeting, Modifier.fillMaxWidth().testTag("meeting-open"))
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                if (saved) {
+                    PrimaryButton(stringResource(R.string.meeting_find_open), onOpenMeeting, Modifier.fillMaxWidth().testTag("meeting-open"))
+                    SecondaryButton(stringResource(R.string.versions_done), onDone, Modifier.testTag("meeting-done"))
+                } else androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                    // The buttons that stay for every other finished result. They wrap onto a second line at large text, so "Done" never breaks mid word.
                     SecondaryButton(stringResource(R.string.meeting_open_notes), onOpenNotes, Modifier.testTag("meeting-notes"))
                     SecondaryButton(stringResource(R.string.versions_done), onDone, Modifier.testTag("meeting-done"))
                 }

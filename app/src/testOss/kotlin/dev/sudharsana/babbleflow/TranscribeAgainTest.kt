@@ -86,7 +86,7 @@ class TranscribeAgainTest {
     private fun cloud(id:String="groq",name:String="Groq")=ProviderProfile(id,name,"speech","transcription","https://api.groq.com/openai/v1","whisper-large-v3",allowNoKey=true)
     private fun nas()=ProviderProfile("nas","NAS","speech","transcription","https://nas.local/v1","whisper-large-v3",allowNoKey=true)
     private fun flow(cloudAllowed:Boolean=true,vararg ids:String) {
-        SpeechFlows.save(app,SpeechFlow(2,ids.map {FlowStep(it,addedAt=10,id="s-$it",model="whisper-large-v3")},cloudAllowed=cloudAllowed))
+        SpeechFlows.save(app, SpeechFlow(2,ids.map {FlowStep(it,addedAt=10,id="s-$it",model="whisper-large-v3")})); assertTrue(SpeechFlows.setCloudAllowed(app, cloudAllowed))
     }
     private val choice=SpeechChoice("groq","whisper-large-v3",null)
 

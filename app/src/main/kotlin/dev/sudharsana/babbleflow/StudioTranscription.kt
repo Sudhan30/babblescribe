@@ -72,7 +72,7 @@ data class StudioRoute(
             val cleanup=when(val polish=override.polish) {
                 PolishChoice.Off->null
                 PolishChoice.AsNow->runCatching {CleanupRouting.capture(c,cloudAllowed=flow.cloudAllowed)}.also {r->
-                    cleanupWarning=r.exceptionOrNull()?.let {"Polishing setup needed · original words kept"}
+                    cleanupWarning=r.exceptionOrNull()?.let {PolishNotices.SETUP_NEEDED}
                         ?: if(r.getOrNull()==null && CleanupRouting.refusedForPrivacy(c,false,flow.cloudAllowed))CleanupRouting.privacyNotice() else null
                 }.getOrNull()
                 is PolishChoice.Step->if(PhoneOnly.isOn(c) && polish.target!=PHONE_TARGET){cleanupWarning=CleanupRouting.privacyNotice();null} else CleanupRouting.captureChoice(c,polish.target,polish.model,override.consentAt,flow.cloudAllowed)
@@ -105,7 +105,7 @@ data class StudioRoute(
             val refused=cleanup.isSuccess && cleanup.getOrNull()==null && CleanupRouting.refusedForPrivacy(c,false,flow.cloudAllowed)
             return StudioRoute(first.local,first.model,first.name,first.server,first.key,
                 if(language!=null)setOf(language) else TranscriptionLanguages.saved(prefs),Dictionary.load(prefs),
-                cleanupWarning=cleanup.exceptionOrNull()?.let {"Polishing setup needed · original words kept"} ?: if(refused)CleanupRouting.privacyNotice() else null,automaticCleanup=cleanup.getOrNull(),
+                cleanupWarning=cleanup.exceptionOrNull()?.let {PolishNotices.SETUP_NEEDED} ?: if(refused)CleanupRouting.privacyNotice() else null,automaticCleanup=cleanup.getOrNull(),
                 steps=steps,run=flowRun,cloudAllowed=flow.cloudAllowed,onEmpty=flow.onEmpty,fingerprint=FlowFingerprint.of(flow,steps,FlowFingerprint.salt(prefs)),pairLanguage=language)
         }
     }
@@ -127,13 +127,19 @@ data class StudioText(val original:String,val text:String=original,val language:
     /** Word and segment times of this part, chunk relative milliseconds, when a meeting asked for them and the step gave them (ADR-011 M3). Saved with the part. */
     val words:List<TimedWord>?=null,val segments:List<TimedSegment>?=null,
     /** How This phone's recognizer started for this part (onphone-speed S1a). Session only: never written to the part file or the entry. */
-    val engine:EngineFacts?=null) {
+    val engine:EngineFacts?=null,
+    /** The [FlowStep.id] of the polishing step whose model was refused, in memory only. */
+    val polishRefusedStepId:String?=null) {
     /** [warning] as the Studio message shows it. The saved warning stays the plain notice. */
     fun noticeLine()=warning.orEmpty()+(if(editStyleHint)" · "+EDIT_STYLE_HINT else "")
-    companion object {const val EDIT_STYLE_HINT="Edit your style in Settings › Polishing › Polishing style"}
+    companion object {const val EDIT_STYLE_HINT="Edit your style in Settings › Polishing"}
 }
 /** A provider answered with a failure. Keeps the engine's own [FailureKind] and [Delivery] for the surface that offers recovery. */
-class SpeechFailed(val kind:FailureKind,val delivery:Delivery,note:String):IllegalStateException(note)
+class SpeechFailed(val kind:FailureKind,val delivery:Delivery,note:String,
+    /** Why This phone's model did not load, when that is why the step failed. The screen renders it; [note] is never shown. */
+    val loadFailure:ModelLoadFailure?=null,
+    /** The service refused the step's model (the strict rule of [ModelRefusal]) and the id of the step that failed. Memory only: nothing about a refusal is stored. */
+    val modelHint:Boolean=false,val stepId:String?=null):IllegalStateException(note)
 class NoSpeechRecognized:IllegalStateException("No speech was recognized. Try speaking a little closer to the microphone.")
 fun interface StudioSpeechProcessor {suspend fun transcribe(audio:CapturedAudio,route:StudioRoute):StudioText}
 
@@ -147,7 +153,7 @@ class RoutedSpeech(private val c:Context,private val executor:FlowExecutor=FlowE
         val request=SpeechRequest(audio.pcm,route.languages,route.vocabulary,recognizer=audio.recognizer,flipped=route.flipped)
         return when(val outcome=executor.execute(route,steps,route.run ?: FlowRun(),request,audio.chunkIndex+1)) {
             is SpeechOutcome.Text->Triple(outcome.text,outcome.language,outcome.engine)
-            is SpeechOutcome.Failed->if(outcome.kind==FailureKind.EMPTY)throw NoSpeechRecognized() else throw SpeechFailed(outcome.kind,outcome.delivery,outcome.note)
+            is SpeechOutcome.Failed->if(outcome.kind==FailureKind.EMPTY)throw NoSpeechRecognized() else throw SpeechFailed(outcome.kind,outcome.delivery,outcome.note,outcome.loadFailure,outcome.modelHint,outcome.stepId)
         }
     }
     override suspend fun transcribe(audio:CapturedAudio,route:StudioRoute):StudioText {

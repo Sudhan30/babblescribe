@@ -25,12 +25,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 
-/** Title in Inter, optional back arrow, optional leading mark and trailing actions. No fill, no shadow; a hairline shows while [LocalTopBarLift] says the page is scrolled. */
+/** Title in Inter, optional back arrow, optional leading mark and trailing actions. A long title wraps to [titleMaxLines] lines. No fill, no shadow; a hairline shows while [LocalTopBarLift] says the page is scrolled. */
 @Composable internal fun AppTopBar(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     backDescription: String? = null,
+    titleMaxLines: Int = 2,
     leading: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -57,7 +58,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
         Text(
             title, Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis,
         )
         actions()
     }

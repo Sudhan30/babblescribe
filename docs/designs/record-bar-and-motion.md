@@ -210,7 +210,7 @@ The swipe up lock is kept because it is today's habit and costs nothing: it call
 *   **`MotionReduceTest` (new):** as in Part 6.
 *   **`NotesScreenshotTest`, `WholeAppLayoutAuditTest` (modify).**
 *   **Mutation proofs in the PR body:** change `HOLD_MS` in a test copy and show the 349 ms case fails; remove the reduce motion check and show `MotionReduceTest` fails.
-*   **On the phone (owner's S26), numbered in `docs/phone-lab.md`:** quick tap locks; hold copies; Discard deletes the take's folder; 15 s of silence stops; TalkBack double tap and each action; reduce motion on shows no movement; scrolling 500 notes stays smooth.
+*   **On a phone, numbered in `docs/maintainers/device-checks.md`:** quick tap locks; hold copies; Discard deletes the take's folder; 15 s of silence stops; TalkBack double tap and each action; reduce motion on shows no movement; scrolling 500 notes stays smooth.
 
 --------------------------------------------------------------------------------
 
@@ -227,7 +227,7 @@ Five PRs. Each passes the full AGENTS.md gate (the six commands in `AGENTS.md`, 
 3.  **`StudioScreen.kt` (Modify):** "Record a meeting" button when idle.
 4.  **Strings (Modify):** Discard, its dialog, the actions, in 9 locales.
 5.  **Tests:** `QuickRecordGestureTest` (Create); `HomeRecordCtaTest`, `VoiceKeyboardPolicyTest` (Modify).
-6.  **`docs/phone-lab.md` (Modify):** the numbered on phone checklist for the button.
+6.  **`docs/maintainers/device-checks.md` (Modify):** the numbered on phone checklist for the button.
 7.  **`CHANGELOG.md`:** `* Changed: a quick tap on the record button now keeps recording until you tap Stop, like the keyboard mic. Hold it to dictate and copy.`
 
 ### PR 2: `feat: a shorter bar with one large record button`
@@ -267,6 +267,6 @@ Five PRs. Each passes the full AGENTS.md gate (the six commands in `AGENTS.md`, 
 ## Additional Resources
 
 *   [Navigation redesign umbrella](navigation-redesign.md), [brief](navigation-redesign/brief.md)
-*   `docs/UI-THEME.md`, `docs/phone-lab.md`
+*   `docs/UI-THEME.md`, `docs/maintainers/device-checks.md`
 
 *Drafted with EGM*

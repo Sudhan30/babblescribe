@@ -48,7 +48,14 @@ class MeetingDeleteUiTest {
     private fun open(id: String) {
         val app = compose.activity
         compose.setContent { BabbleFlowTheme(false) { MeetingViewScreen(app, id) { sent += it } } }
-        compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-delete").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-more").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Delete meeting lives in the top bar's More menu, as Delete does on the note page. */
+    private fun tapDelete() {
+        compose.onAllNodesWithTag("meeting-view-delete").assertCountEquals(0)
+        compose.onNodeWithTag("meeting-view-more").performClick()
+        compose.onNodeWithTag("meeting-view-delete").performClick()
     }
 
     /**
@@ -70,7 +77,7 @@ class MeetingDeleteUiTest {
     @Test fun `a meeting with a note is deleted from the Meeting view with the note dialog`() {
         val id = seed(withNote = true)
         open(id)
-        compose.onNodeWithTag("meeting-view-delete").performClick()
+        tapDelete()
         compose.onNodeWithText("Delete this note?").assertExists()
         confirmDelete()
         compose.waitUntilIdling { gone(id) && sent.isNotEmpty() }
@@ -80,7 +87,7 @@ class MeetingDeleteUiTest {
     @Test fun `a meeting without a note is deleted from the Meeting view too`() {
         val id = seed(withNote = false)
         open(id)
-        compose.onNodeWithTag("meeting-view-delete").performClick()
+        tapDelete()
         compose.onNodeWithText("Delete this recording?").assertExists()
         confirmDelete()
         compose.waitUntilIdling { gone(id) && sent.isNotEmpty() }
@@ -90,7 +97,7 @@ class MeetingDeleteUiTest {
     @Test fun `keeping leaves the meeting alone`() {
         val id = seed(withNote = true)
         open(id)
-        compose.onNodeWithTag("meeting-view-delete").performClick()
+        tapDelete()
         compose.onNodeWithText("Keep note").performClick()
         compose.waitForIdle()
         assertFalse(gone(id)); assertTrue(sent.isEmpty())
@@ -99,7 +106,7 @@ class MeetingDeleteUiTest {
     @Test fun `an interrupted meeting can be deleted from its view`() {
         val id = seed(withNote = false, status = MeetingStatus.INTERRUPTED)
         open(id)
-        compose.onNodeWithTag("meeting-view-delete").performClick()
+        tapDelete()
         confirmDelete()
         compose.waitUntilIdling { gone(id) && sent.isNotEmpty() }
     }
@@ -107,7 +114,7 @@ class MeetingDeleteUiTest {
     @Test fun `a meeting note whose audio is missing can be deleted from its view`() {
         val id = seed(withNote = true, withAudio = false)
         open(id)
-        compose.onNodeWithTag("meeting-view-delete").performClick()
+        tapDelete()
         confirmDelete()
         compose.waitUntilIdling { gone(id) && sent.isNotEmpty() }
     }
@@ -118,7 +125,7 @@ class MeetingDeleteUiTest {
         val stranger = TranscriptRepository(compose.activity, TranscriptStore(TranscriptDatabase(compose.activity), AesHistoryCipher { other }))
         runBlocking { stranger.save(TranscriptEntry(id = "restore-lost", text = "x", recordingId = id), stranger.policy()) }
         open(id)
-        compose.onNodeWithTag("meeting-view-delete").performClick()
+        tapDelete()
         compose.waitUntilIdling { compose.onAllNodesWithTag("delete-unchecked-audio").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithTag("delete-also-server").assertCountEquals(0)
     }

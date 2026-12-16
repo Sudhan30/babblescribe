@@ -9,7 +9,8 @@ directly under one of the listed common parent folders (HOME_PARENTS below) plus
 volume forms (a volume name of up to four words, with a plain or backslash escaped space), a lower
 case users folder, and a path that climbs out of an allowed tool folder with "..". A home folder
 one level deeper or under another parent is not covered. It matches text only: it does not catch a
-machine or a network named in plain words.
+machine or a network named in plain words. It also flags the name of the maintainer's password manager, and one test
+reads every tracked text file for that name.
 """
 import re
 import subprocess
@@ -36,6 +37,9 @@ TOOL_DIRS = r"(?!\.(?:android|gradle|m2)[\\/])"
 VOLUME_WORD = r"[^/\s\\\"'`]+"
 VOLUME_NAME = VOLUME_WORD + r"(?:(?: |\\ )" + VOLUME_WORD + r"){0,3}"
 HOME_PARENTS = r"(?:var|export|net|srv|data|mnt|opt|usr|nfs|storage)"
+# The maintainer's password manager is named in no public file (the maintainer's decision of 2026-12-09): say "the
+# password manager" or "private secret storage". Any spacing or dash between the two halves is a hit.
+PASSWORD_MANAGER_NAME = re.compile(r"bit[\s_-]?warde[n]|vaultwarde[n]", re.IGNORECASE)
 PATTERNS = (
     re.compile(r"(?<![\w~])~/" + TOOL_DIRS + r"[A-Za-z0-9_.]"),
     # A backslash form needs a folder name of 3 or more characters, so a regex such as ~\d is not a hit.
@@ -60,6 +64,7 @@ PATTERNS = (
     re.compile(r"%HOMEPAT[H]%|\$\{?env:HOMEPAT[H]\}?", re.IGNORECASE),
     re.compile(BOUNDARY + r"/roo[t]/"),
     re.compile(r"/var/li[b]/"),
+    PASSWORD_MANAGER_NAME,
 )
 
 SUFFIXES = {".md", ".sh", ".py", ".html"}
@@ -241,6 +246,28 @@ class MatcherTest(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertEqual([], find_private_details(line), line)
 
+    def test_the_password_manager_name_is_flagged_in_any_case_and_spelling(self):
+        for line in (
+            "Keep the key in " + "Bit" + "warden.",
+            "keep it in " + "bit" + "warden and nowhere else",
+            "the " + "BIT" + "WARDEN item",
+            "the " + "Bit" + " " + "warden vault",
+            "a " + "bit" + "-" + "warden item",
+            "a self hosted " + "Vault" + "warden",
+        ):
+            with self.subTest(line=line):
+                self.assertTrue(find_private_details(line), line)
+
+    def test_plain_words_for_the_password_manager_are_not_flagged(self):
+        for line in (
+            "Keep the keystore password in the password manager.",
+            "Back the key up in private secret storage.",
+            "A bit of a warden, as in a prison guard, is not a product.",
+            "Password managers and passkeys mostly fail inside a WebView.",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual([], find_private_details(line), line)
+
     def test_state_directory_path_is_flagged(self):
         line = "data lives in /" + "var/lib/example/data"
         self.assertTrue(find_private_details(line), line)
@@ -277,6 +304,19 @@ class TrackedFilesTest(unittest.TestCase):
         self.assertIn("README.md", names)
         self.assertTrue(any(n.startswith("docs/designs/") for n in names), "design docs not scanned")
         self.assertTrue(any(n.startswith("scripts/") for n in names), "scripts not scanned")
+
+    def test_the_password_manager_name_is_in_no_tracked_text_file(self):
+        """The name guard reads every tracked text file, not only the folders the path scan reads: the name must be out of the whole tree."""
+        listing = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True).stdout.decode("utf-8")
+        hits = []
+        for tracked in filter(None, listing.split("\0")):
+            data = (ROOT / tracked).read_bytes()
+            if b"\0" in data:
+                continue
+            for number, line in enumerate(data.decode("utf-8", errors="replace").splitlines(), start=1):
+                if PASSWORD_MANAGER_NAME.search(line):
+                    hits.append(f"{tracked}:{number}")
+        self.assertEqual([], hits, "the password manager is named in a public file; say 'the password manager':\n" + "\n".join(hits))
 
     def test_no_home_directory_paths_in_tracked_files(self):
         hits = scan(tracked_files(), read_tracked)

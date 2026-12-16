@@ -6,7 +6,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.FlowRow
 import dev.sudharsana.babbleflow.ui.components.ActionChip
-import dev.sudharsana.babbleflow.ui.components.fitLabelSize
 import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
 import android.content.Context
 import dev.sudharsana.babbleflow.ui.components.localizedContext
@@ -31,7 +30,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
@@ -39,24 +37,18 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
@@ -84,7 +76,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -93,16 +84,11 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.text.rememberTextMeasurer
-import dev.sudharsana.babbleflow.ui.components.fitsWithoutCutting
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import dev.sudharsana.babbleflow.ui.components.CardSlice
 import dev.sudharsana.babbleflow.ui.components.dialogNavigationBarsInsets
@@ -113,6 +99,7 @@ import dev.sudharsana.babbleflow.ui.components.DocumentColumn
 import dev.sudharsana.babbleflow.ui.components.DocumentField
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.EmptyState
+import dev.sudharsana.babbleflow.ui.components.LearnMoreSettings
 import dev.sudharsana.babbleflow.ui.components.ListRow
 import dev.sudharsana.babbleflow.ui.components.NotesPage
 import dev.sudharsana.babbleflow.ui.components.PrimaryButton
@@ -121,6 +108,8 @@ import dev.sudharsana.babbleflow.ui.components.FormField
 import dev.sudharsana.babbleflow.ui.components.Section
 import dev.sudharsana.babbleflow.ui.components.SectionTone
 import dev.sudharsana.babbleflow.ui.components.TextAction
+import dev.sudharsana.babbleflow.ui.components.DockRows
+import dev.sudharsana.babbleflow.ui.components.DockItem
 import dev.sudharsana.babbleflow.ui.theme.BabbleScribe
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import dev.sudharsana.babbleflow.ui.theme.tabular
@@ -184,15 +173,22 @@ import java.util.UUID
     var text by rememberSaveable(entry.id) { mutableStateOf(entry.text) }
     var title by rememberSaveable(entry.id) { mutableStateOf(entry.title) }
     // A title that lands from outside (a suggestion) shows up unless the user has typed over the field.
+    // savedTitle is only the title the list last showed: no write of this page assigns it.
     val savedTitle = remember(entry.id) { mutableStateOf(entry.title) }
-    LaunchedEffect(entry.title) { if (title == savedTitle.value) title = entry.title; savedTitle.value = entry.title }
+    // The title this page itself wrote last, trimmed as the store keeps it. It holds until the list brings a changed title (the effect clears it).
+    // The unsaved test reads it as the saved title; the effect only uses it to leave a field alone that differs from it (an edit typed after the write).
+    var ownTitle by remember(entry.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(entry.title) {
+        if (title == savedTitle.value && (ownTitle == null || title.trim() == ownTitle)) title = entry.title
+        savedTitle.value = entry.title; ownTitle = null
+    }
     var suggesting by remember(entry.id) { mutableStateOf(false) }
     var suggestion by remember(entry.id) { mutableStateOf<String?>(null) }
     var titleNote by remember(entry.id) { mutableStateOf("") }
     // The route reads the key store, so it is read off the main thread.
     var titleRoute by remember(entry.id) { mutableStateOf<TitleButtonRoute?>(null) }
-    // Decided once per open, from the last read (kept across starts of the app), so the reserved row cannot come and go while this read is still out.
-    val holdTitleRow = remember(entry.id) { TitleButtonRoute.lastPageReadWasReady(c) != true }
+    // Decided once per open, from the last read (kept across starts of the app), so the title row cannot come and go while this read is still out.
+    val lastReadReady = remember(entry.id) { TitleButtonRoute.lastPageReadWasReady(c) }
     val titleConfirm = rememberSendConfirm(entry.id)
     val privateNowForTitle = controller?.state?.value?.let { it.gatesPrivate } ?: false
     // Read again at the tap and just before the send, so a Private session started after the last composition still counts.
@@ -207,6 +203,9 @@ import java.util.UUID
     var moreOpen by remember { mutableStateOf(false) }
     // The Tools sheet: opening or closing it never starts work. The tools' jobs live in [tools], not in the sheet.
     var toolsOpen by rememberSaveable(entry.id) { mutableStateOf(false) }
+    // The language list opened from the Tools sheet's polish row. A pick goes to the tab row once (PolishedInTabs), which saves the tab and opens its panel: nothing is sent.
+    var languageOpen by remember(entry.id) { mutableStateOf(false) }
+    var pickedLanguage by remember(entry.id) { mutableStateOf<String?>(null) }
     // Only whether the sheet is open is saved (never the recording or anything from the sheet), so it comes back when Android closes the app behind a browser panel.
     var rerunning by rememberSaveable(entry.id) { mutableStateOf(false) }
     var switching by remember { mutableStateOf<NoteVersion?>(null) }
@@ -280,14 +279,23 @@ import java.util.UUID
     fun save(thenClose: Boolean) {
         scope.launch {
             ownBusy = true
+            // What this save writes, taken now: the title field stays editable while the save runs, so a later read of [title] could count a keystroke as saved that was never written.
+            val savingText = text; val savingTitle = title
+            // The title the list showed when the save started: if the list moves while the save runs, the page cannot tell which of the two titles the store holds, so the save does not count its own title as saved, and the list's title stays the saved one until the next read of the history.
+            val listTitle = savedTitle.value
             // Read before the save: a note that holds an expansion is never mined for corrections.
             val usedSnippets = runCatching { history.entry(entry.id)?.snippetsUsed }.getOrNull() ?: entry.snippetsUsed
-            runCatching { history.update(entry.id, text, title, pinned, visit) }
-                .onSuccess {
+            runCatching { history.update(entry.id, savingText, savingTitle, pinned, visit) }
+                .onSuccess { written ->
+                    // The history gives null when the note is no longer there (deleted or cleared while this page was open): nothing was written, so this is a refused save, not a saved one.
+                    if (written == null) { message = c.getString(R.string.note_save_failed); return@onSuccess }
                     message = c.getString(R.string.note_saved)
                     val privateNow = controller?.state?.value?.let { it.gatesPrivate } ?: false
-                    offers = if (typedOnly) CorrectionOffers.forSave(savedText, text, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
-                    savedText = text
+                    offers = if (typedOnly) CorrectionOffers.forSave(savedText, savingText, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
+                    savedText = savingText
+                    // The title is written with the text, so it counts as saved now; waiting for the app to re-read the history would leave Save drawn over a saved note.
+                    // Exactly what the store wrote (the snapshot, trimmed as the store keeps it), unless the list moved while the save ran. savedTitle stays the list's title, so the page's own write never makes a re-read overwrite the field.
+                    if (savedTitle.value == listTitle) ownTitle = savingTitle.trim()
                     typedOnly = true
                     if (thenClose) close()
                 }
@@ -298,9 +306,10 @@ import java.util.UUID
             ownBusy = false
         }
     }
-    // Unsaved edits: the text or the title differs from what is saved (the title is saved trimmed). Save is enabled only then, and Back asks first.
+    // Unsaved edits: the text or the title differs from what is saved (the title is saved trimmed). Save is drawn only then, and Back asks first. The saved text moves to the new text only when a save lands,
+    // so a running save still counts as an unsaved edit: Save stays drawn (reading Saving) until it lands.
     // Read at call time, never captured: a Back right after a keystroke must see that keystroke, before the page recomposes.
-    val isDirty = { text != savedText || title.trim() != savedTitle.value.trim() }
+    val isDirty = { text != savedText || title.trim() != (ownTitle ?: savedTitle.value.trim()) }
     val dirty = isDirty()
     var confirmClose by remember { mutableStateOf(false) }
     val requestClose = { if (isDirty()) confirmClose = true else close() }
@@ -411,7 +420,20 @@ import java.util.UUID
                                         Modifier.testTag("transcript-title").semantics { contentDescription = titleLabel },
                                         textStyle = MaterialTheme.typography.headlineSmall, placeholder = stringResource(R.string.note_title_hint),
                                     )
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                                    // Suggest title is drawn only when a title can be written (ADR-006 section 3, amended 2026-12-09), or while a suggestion runs, a chip is shown or a
+                                    // note from a tap is up. With no route nothing is drawn: no greyed button and no reason line under every note.
+                                    // The row keeps its room, drawn invisible (no semantics, no tag), so nothing under the title moves when the route turns ready or stops being ready
+                                    // while the page is open. Room is held while the read is out and the last read was ready or never kept, while the page was opened in a Private session (it
+                                    // ends and the route may be ready again; a session that starts later holds nothing, a route that was ready had already drawn the row), and for the rest of the open once the row has been drawn or held.
+                                    // The one rise: where the last read found none, nothing is held, so a setup that turns ready under an open page (and the title then changes, which reads again) inserts the row once.
+                                    val titleLive = suggesting || suggestion != null || titleNote.isNotBlank()
+                                    val titleReady = titleRoute is TitleButtonRoute.Ready || (titleRoute == null && lastReadReady == true)
+                                    val buttonDrawn = titleReady || titleLive
+                                    val privateAtOpen = remember(entry.id) { privateNowForTitle }
+                                    val roomWanted = buttonDrawn || privateAtOpen || (titleRoute == null && lastReadReady == null)
+                                    val roomSeen = remember(entry.id) { booleanArrayOf(false) }
+                                    SideEffect { if (roomWanted) roomSeen[0] = true }
+                                    if (roomWanted || roomSeen[0]) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                                         TextAction(
                                             {
                                                 // On a note kept off the cloud, a title call to a cloud connection asks first (design share-audio-in, Q5).
@@ -443,7 +465,7 @@ import java.util.UUID
                                                     when {
                                                         result == null -> titleNote = c.getString(R.string.note_title_none)
                                                         typedNow() -> suggestion = result
-                                                        history.applySuggestedTitle(saved.id, result, NoteLabels.hash(saved.text), epoch, overwriteSuggested = true) -> title = result
+                                                        history.applySuggestedTitle(saved.id, result, NoteLabels.hash(saved.text), epoch, overwriteSuggested = true) -> { title = result; ownTitle = result.trim() }
                                                         typedNow() -> suggestion = result
                                                         else -> titleNote = c.getString(R.string.note_title_changed)
                                                     }
@@ -451,34 +473,23 @@ import java.util.UUID
                                                 }
                                                 }
                                             },
-                                            Modifier.testTag("suggest-title"), enabled = !suggesting && titleRoute is TitleButtonRoute.Ready && text.isNotBlank(),
+                                            if (buttonDrawn) Modifier.testTag("suggest-title") else Modifier.alpha(0f).clearAndSetSemantics {}, enabled = !suggesting && titleRoute is TitleButtonRoute.Ready && text.isNotBlank(),
                                         ) { Text(stringResource(if (suggesting) R.string.note_suggesting else R.string.note_suggest_title)) }
                                         suggestion?.let { s ->
                                             ActionChip(
                                                 {
                                                     scope.launch {
                                                         // Only the title is written, so no stale text from this screen can reach the note.
-                                                        if (history.setTypedTitle(entry.id, s)) { title = s; suggestion = null } else titleNote = c.getString(R.string.note_title_save_failed)
+                                                        if (history.setTypedTitle(entry.id, s)) { title = s.trim(); ownTitle = s.trim(); suggestion = null } else titleNote = c.getString(R.string.note_title_save_failed)
                                                     }
                                                 },
                                                 { Text(stringResource(R.string.note_use_title, s)) }, Modifier.testTag("title-chip"),
                                             )
                                         }
                                     }
-                                    val titleLine = titleNote.ifBlank { (titleRoute as? TitleButtonRoute.Unavailable)?.reason.orEmpty() }
-                                    if (titleLine.isNotBlank()) {
-                                        Text(titleLine, Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    } else if (titleRoute == null && holdTitleRow) {
-                                        // The route is still being read. Hold the line's room from the first frame (invisible, no tag, nothing for the screen reader)
-                                        // so the text and Save do not drop by the line when it lands. The page guesses from the last read (kept in the preferences, so it survives a start of the app): when that
-                                        // read found a route ready there is no line to hold room for, so nothing is reserved and nothing moves; when it found none, or
-                                        // nothing was ever kept, the room is held. Only the first open after an install or a change of setup can rise by the row once.
-                                        // The words are the ones the read gives most often: "paused" when On this phone only is on (a setting, known now), else the
-                                        // one an unset connection gives. A rarer reason of another length (cloud off) moves the page by the difference only.
-                                        Text(
-                                            if (PhoneOnly.isOn(c)) TitleButtonRoute.PHONE_ONLY else TitleButtonRoute.NOTHING_CHOSEN, Modifier.alpha(0f).clearAndSetSemantics {},
-                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                    // Only what a tap left (a note it wrote) is a line here. The reason the route is unavailable is not drawn: with no route there is no button to explain.
+                                    if (titleNote.isNotBlank()) {
+                                        Text(userText(c, titleNote), Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     SendConfirmLine(titleConfirm)
                                 }
@@ -488,6 +499,8 @@ import java.util.UUID
                                         c, history, entry.id, text, busy, { ownBusy = it }, { shownSaved(it) }, { message = it },
                                         privateSession = controller?.state?.value?.let { it.gatesPrivate } ?: false,
                                         source = entry.source,
+                                        picked = pickedLanguage, onPickHandled = { pickedLanguage = null },
+                                        activeVersionId = entry.activeVersionId,
                                     )
                                     val textLabel = stringResource(R.string.note_cd_text)
                                     DocumentField(
@@ -497,19 +510,28 @@ import java.util.UUID
                                         enabled = !busy, placeholder = stringResource(R.string.note_text_hint),
                                     )
                                 }
-                                // Save sits directly under the text and is enabled only while there are unsaved edits.
-                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-                                    PrimaryButton(
-                                        stringResource(if (busy) R.string.note_saving else R.string.note_save),
-                                        { save(false) },
-                                        Modifier.fillMaxWidth().testTag("note-save"), enabled = dirty && text.isNotBlank() && !busy,
-                                    )
+                                // Save sits directly under the text and is drawn only while there are unsaved edits (a running save counts as one). A note nobody has touched
+                                // shows no button. With nothing to show the group is left out whole, so it adds no gap of its own.
+                                if (dirty || message.isNotBlank() || offers.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                                    if (dirty) {
+                                        PrimaryButton(
+                                            stringResource(if (busy) R.string.note_saving else R.string.note_save),
+                                            { save(false) },
+                                            Modifier.fillMaxWidth().testTag("note-save"), enabled = dirty && text.isNotBlank() && !busy,
+                                        )
+                                    } else if (offers.isNotEmpty()) {
+                                        // The save just landed and offers dictionary words, which are tappable. Save keeps its room (drawn invisible, no semantics, no tag,
+                                        // not enabled) so the offer does not rise under a finger that is still on Save. The message line above it is text and may move.
+                                        PrimaryButton(
+                                            stringResource(R.string.note_save), {}, Modifier.fillMaxWidth().alpha(0f).clearAndSetSemantics {}, enabled = false,
+                                        )
+                                    }
                                     if (message.isNotBlank()) {
                                         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     if (offers.isNotEmpty()) CorrectionCard(offers, c.appPrefs(), { offers = emptyList() })
                                 }
-                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                                Column(Modifier.testTag("note-meta"), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                                     Text(
                                         transcriptMeta(localizedContext(), entry, savedWords), style = MaterialTheme.typography.bodySmall.tabular(),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -525,39 +547,41 @@ import java.util.UUID
                                 }
                             }
                         }
-                        if (entry.speechSteps.isNotEmpty()) {
-                            DocumentColumn(Modifier.fillMaxWidth()) {
-                                Section(stringResource(R.string.note_how_title), style = GroupStyle.Primary) {
-                                    CardBody(Modifier.testTag("how-transcribed"), spacing = Spacing.s8) {
-                                        if (entry.mixed) {
-                                            Text(
-                                                stringResource(R.string.note_how_mixed),
-                                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        entry.speechSteps.forEach {
-                                            Text(speechStepLine(localizedContext(), it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // The two technical cards (how the text was transcribed, and the recognition facts) are one section that starts closed: most people never
+                        // need them, and they made the page long. The content inside is the same as when each was a card of its own.
+                        DocumentColumn(Modifier.fillMaxWidth()) {
+                            LearnMoreSettings(Modifier.testTag("note-details"), label = stringResource(R.string.l10n_set_polish_details)) {
+                                if (entry.speechSteps.isNotEmpty()) {
+                                    Section(stringResource(R.string.note_how_title), style = GroupStyle.Primary) {
+                                        CardBody(Modifier.testTag("how-transcribed"), spacing = Spacing.s8) {
+                                            if (entry.mixed) {
+                                                Text(
+                                                    stringResource(R.string.note_how_mixed),
+                                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            entry.speechSteps.forEach {
+                                                Text(speechStepLine(localizedContext(), it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
                                         }
                                     }
                                 }
-                            }
-                        }
-                        DocumentColumn(Modifier.fillMaxWidth()) {
-                            Section(stringResource(R.string.note_recognition), style = GroupStyle.Primary) {
-                                val styleLine = polishStyleLine(localizedContext(), entry)
-                                ListRow(
-                                    entry.provider.ifBlank { stringResource(R.string.note_speech_recognition) },
-                                    supporting = recognitionMeta(localizedContext(), entry),
-                                    divider = styleLine != null,
-                                )
-                                styleLine?.let { ListRow(stringResource(R.string.note_polishing), Modifier.testTag("polish-style-line"), supporting = it, divider = false) }
-                                // With versions, the Versions item of More options shows every earlier text, original included.
-                                if (versions.isEmpty()) {
-                                    TextAction({ original = !original }) {
-                                        Text(stringResource(if (original) R.string.note_hide_original else R.string.note_show_original))
-                                    }
-                                    if (original) {
-                                        Text(entry.original, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Section(stringResource(R.string.note_recognition), style = GroupStyle.Primary) {
+                                    val styleLine = polishStyleLine(localizedContext(), entry)
+                                    ListRow(
+                                        entry.provider.ifBlank { stringResource(R.string.note_speech_recognition) },
+                                        supporting = recognitionMeta(localizedContext(), entry),
+                                        divider = styleLine != null,
+                                    )
+                                    styleLine?.let { ListRow(stringResource(R.string.note_polishing), Modifier.testTag("polish-style-line"), supporting = it, divider = false) }
+                                    // With versions, the Versions item of More options shows every earlier text, original included.
+                                    if (versions.isEmpty()) {
+                                        TextAction({ original = !original }) {
+                                            Text(stringResource(if (original) R.string.note_hide_original else R.string.note_show_original))
+                                        }
+                                        if (original) {
+                                            Text(entry.original, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
                                     }
                                 }
                             }
@@ -594,6 +618,15 @@ import java.util.UUID
                         )
                     },
                 )
+                // Polish in a chosen language: the row only opens the language list. Picking one saves its tab; the panel under the tabs holds the one button that sends.
+                ListRow(
+                    stringResource(R.string.polish_add_language),
+                    Modifier.testTag("tools-polish-language").alpha(if (busy) 0.38f else 1f).semantics { if (busy) disabled() },
+                    leadingIcon = Icons.Rounded.Language,
+                    onClick = if (busy) null else { { toolsOpen = false; languageOpen = true } },
+                    trailing = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    divider = false,
+                )
                 // The rewrite also reads the Private session switch itself at call time.
                 TextTools(
                     c, text, { external(it) }, privateSession = false, originalText = entry.original, savedText = savedText,
@@ -615,6 +648,7 @@ import java.util.UUID
                 )
             }
         }
+        if (languageOpen) LanguageSheet({ languageOpen = false }, { code -> languageOpen = false; pickedLanguage = code })
         // The recording is read again after a restore, so the sheet opens once it is back.
         recording?.takeIf { rerunning }?.let { record ->
             TranscribeAgainSheetFor(c, record, entry.source, { rerunning = false }) { override ->
@@ -685,59 +719,5 @@ import java.util.UUID
                 },
                 onDismiss = { deleting = false },
             )
-    }
-}
-
-/** One action in the note dock. [tag] is its test tag. */
-internal class DockItem(val icon: ImageVector, val label: String, val onClick: () -> Unit, val tag: String, val enabled: Boolean = true)
-
-/**
- * The dock's actions, every one the same height. They share one row while each label shows whole at the smallest size its row allows, and take two
- * rows of two when one cannot (a large font, a narrow phone, a long word) rather than cut a word. [compact] shows icons alone (the keyboard is up).
- */
-@Composable internal fun DockRows(actions: List<DockItem>, compact: Boolean) {
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelMedium
-    val largeText = LocalDensity.current.fontScale > 1.3f
-    // Every cell takes the height of the tallest one, in one row or two. The label sizes are worked out here (see fitLabelSize) so a cell's height is
-    // known before it is measured, and the cells are measured once, at that height.
-    SubcomposeLayout { constraints ->
-        val width = constraints.maxWidth
-        val padding = 2 * Spacing.s4.roundToPx()
-        fun sizes(perRow: Int) = actions.map { fitLabelSize(measurer, it.label, style, BAR_LABEL_MIN_SP.sp, width / perRow - padding) }
-        // All in one row when every label shows whole at its smallest size (or the keyboard is up and only icons show); otherwise two to a row.
-        val inOneRow = compact || (!largeText && actions.all {
-            measurer.measure(it.label, style.copy(fontSize = BAR_LABEL_MIN_SP.sp), maxLines = 2, constraints = Constraints(maxWidth = (width / actions.size - padding).coerceAtLeast(0))).fitsWithoutCutting()
-        })
-        val perRow = if (inOneRow) actions.size else 2
-        val labelSizes = if (compact) actions.map { style.fontSize } else sizes(perRow)
-        val cells = subcompose(Unit) {
-            actions.forEachIndexed { i, a -> DockAction(a.icon, a.label, a.onClick, Modifier.testTag(a.tag), a.enabled, compact, labelSizes[i]) }
-        }
-        val height = cells.maxOfOrNull { it.minIntrinsicHeight(width / perRow) } ?: 0
-        val rows = (cells.size + perRow - 1) / perRow
-        val placed = cells.mapIndexed { i, cell ->
-            val column = i % perRow
-            val left = width * column / perRow
-            Triple(cell.measure(Constraints.fixed(width * (column + 1) / perRow - left, height)), left, (i / perRow) * height)
-        }
-        layout(width, height * rows) { placed.forEach { (p, x, y) -> p.placeRelative(x, y) } }
-    }
-}
-
-/**
- * One dock action: an icon over a label, at least 48dp tall. The label is shown at [labelSize] (see [fitLabelSize]): on one line where it fits, at its
- * normal size on two lines where it does not, and never cut. [compact] shows the icon alone, named for TalkBack.
- */
-@Composable private fun DockAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, compact: Boolean, labelSize: TextUnit) {
-    val tint = MaterialTheme.colorScheme.onSurface.let { if (enabled) it else it.copy(alpha = 0.38f) }
-    Column(
-        modifier.fillMaxHeight().heightIn(min = if (compact) 48.dp else 56.dp).clip(MaterialTheme.shapes.medium)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = Spacing.s4, vertical = if (compact) Spacing.s12 else Spacing.s8),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, if (compact) label else null, Modifier.size(24.dp), tint = tint)
-        if (!compact) Text(label, style = MaterialTheme.typography.labelMedium.copy(fontSize = labelSize), color = tint, textAlign = TextAlign.Center, maxLines = 2)
     }
 }

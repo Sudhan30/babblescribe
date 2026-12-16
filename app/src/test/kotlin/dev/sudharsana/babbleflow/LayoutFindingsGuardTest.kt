@@ -13,6 +13,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,20 @@ class LayoutFindingsGuardTest {
 
     @Test fun `a line limit that ellipsizes text is a cutoff`() {
         assertTrue("cutoff" in kinds { Box(Modifier.width(80.dp)) { Text("A sentence that cannot fit on one short line", maxLines = 1, overflow = TextOverflow.Ellipsis) } })
+    }
+
+    @Test fun `a root tag keeps the findings of the nodes outside it out`() {
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                Column {
+                    Box(Modifier.width(80.dp)) { Text("Behind: a sentence that cannot fit on one short line", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Box(Modifier.testTag("popup-root")) { Text("Inside") }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertTrue("the cut text is found without a scope", "cutoff" in LayoutFindings.collect(compose).map { it.kind })
+        assertEquals(emptyList<LayoutFinding>(), LayoutFindings.collect(compose, "popup-root"))
     }
 
     @Test fun `a box shorter than its text is a height finding`() {

@@ -80,6 +80,7 @@ class DriveAppDataTest {
         assertEquals("appDataFolder", second.requestUrl!!.queryParameter("spaces"))
         assertEquals("t1", second.requestUrl!!.queryParameter("pageToken"))
         assertEquals("Bearer tok-1", first.getHeader("Authorization")); assertEquals("Bearer tok-2", second.getHeader("Authorization"))
+        assertEquals("the shared User-Agent, not OkHttp's with its version", USER_AGENT, first.getHeader("User-Agent"))
     }
     @Test fun `a listing can be filtered by name prefix and refuses bad entries and loops`() {
         server.enqueue(json("""{"files":[{"id":"a1","name":"B-1"},{"id":"a2","name":"M-1"}]}"""))

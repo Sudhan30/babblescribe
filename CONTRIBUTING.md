@@ -92,7 +92,7 @@ If a legacy name is genuinely needed (for example a frozen backup format), mark 
 ## Commits and pull requests
 
 * Use [Conventional Commits](https://www.conventionalcommits.org/): `feat`, `fix`, `docs`, `refactor`, `test`, `chore` or `ci`. Example: `fix(overlay): keep the mic visible after rotation`.
-* Branch from `main` as `feature/<description>` or `fix/<description>`. Do not push to `main`; open a pull request.
+* Branch from `main` as `feat/<description>`, `fix/<description>`, `docs/<description>`, `ci/<description>` or `chore/<description>`. Do not push to `main`; open a pull request.
 * Describe what changed and why, and how you tested it. Include screenshots for UI changes.
 * Never commit keys, tokens, pairing files, signing material or private server addresses.
 * The history before 0.33.3 is not published in this repository, so pull request numbers from before that release do not resolve here.

@@ -1,0 +1,23 @@
+name: Model freshness
+# A weekly look at the bundled model defaults (ADR 0017 section 6, docs/RELEASING.md "The weekly model check").
+# WHAT IT COVERS: live checks for 2 of 8 cloud services, OpenRouter and Deepgram, which publish a model list without a key. Groq, OpenAI, Gemini and
+# Together need a key to list, and ElevenLabs and Sarvam have no list, so those six are covered only by scripts/model-retirements.json, a table kept by hand.
+# It reads the repository and two public lists. It writes no file, opens no pull request and uses no secret. Nothing it downloads is ever printed.
+# TRUST BOUNDARY: keep the triggers to the schedule and workflow_dispatch. Never add pull_request, pull_request_target or push. Never add a secret,
+# a cache or an artifact. scripts/tests/test_model_freshness_workflow.py checks all of this.
+# A failed scheduled run emails whoever last changed the cron line below. GitHub turns scheduled workflows off after 60 days with no repository activity.
+on:
+  schedule:
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model-freshness:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -I scripts/check_model_defaults.py

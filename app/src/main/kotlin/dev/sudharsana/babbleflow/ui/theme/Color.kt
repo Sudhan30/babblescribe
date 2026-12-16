@@ -19,7 +19,7 @@ internal object Palette {
     val Ink = Color(0xFF243832)
     val Muted = Color(0xFF586C64)
     val Hairline = Color(0xFFDCE2D9)
-    val Outline = Color(0xFF899C92)
+    val Outline = Color(0xFF7A8D83)
     val Accent = Color(0xFF156B60)
     val AccentContainer = Color(0xFFDCEFE8)
     val Recording = Color(0xFFB3362B)

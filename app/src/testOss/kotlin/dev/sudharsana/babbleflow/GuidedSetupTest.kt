@@ -216,20 +216,21 @@ class GuidedSetupTest {
     }
 
     @Test fun `practice uses the shared recorder as a private take that is never saved`() = runTest(dispatcher) {
+        val practiceWords = "Testing one two three"
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "guided-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
         val audio = CapturedAudio(TestPcm.speech1s())
         val mic = StudioViewModelTest.FakeMic()
         var seen: StudioRoute? = null
         val route = StudioRoute(true, model.archive, "This phone")
-        val vm = main.own(StudioViewModel(app, repo, { mic }, StudioSpeechProcessor { _, r -> seen = r; StudioText(GuidedSetup.PRACTICE_SENTENCE) }, { route }, { true }))
+        val vm = main.own(StudioViewModel(app, repo, { mic }, StudioSpeechProcessor { _, r -> seen = r; StudioText(practiceWords) }, { route }, { true }))
         vm.start(ephemeral = true)
         assertTrue(mic.started)
         assertTrue(vm.state.value.ephemeral)
         mic.finish(audio); runCurrent()
         while (vm.state.value.phase == StudioPhase.PROCESSING) { delay(10); yield() }
         assertEquals(StudioPhase.READY, vm.state.value.phase)
-        assertEquals(GuidedSetup.PRACTICE_SENTENCE, vm.state.value.text?.text)
+        assertEquals(practiceWords, vm.state.value.text?.text)
         assertTrue(seen!!.privateTake)
         assertTrue(repo.entries().isEmpty())
         assertNull(vm.state.value.entryId)

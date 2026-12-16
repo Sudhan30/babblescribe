@@ -32,11 +32,22 @@ class PhoneEngine(
         // When the take holds another model, language or dictionary, the holder releases it first, so only this piece's own model is in memory.
         val shared = req.recognizer?.get(RecognizerKey.of(c, model, language)) as? SpeechTranscriber
         val threads = if (shared != null) (req.recognizer?.threads ?: LocalTranscriber.DEFAULT_THREADS) else threadsFor()
-        val own = if (shared != null) null else TakeRecognizer.countedLoad { create(model, language, threads) }
+        // A load that ran out of memory or could not start the native library says so; null is the one case of missing or unreadable files.
+        var loadFailure = ModelLoadFailure.FILES
+        val own = if (shared != null) null else try {
+            TakeRecognizer.countedLoad { create(model, language, threads) }
+        } catch (e: ModelLoadException) { loadFailure = e.reason; null }
+        catch (_: OutOfMemoryError) { loadFailure = ModelLoadFailure.MEMORY; null }
         val engine = shared ?: own
             ?: return@withContext SpeechOutcome.Failed(
                 FailureKind.SERVER_ERROR, Delivery.NOT_SENT,
-                note = "Could not load this model. Try downloading it again.",
+                note = when (loadFailure) {
+                    ModelLoadFailure.MEMORY -> NOT_ENOUGH_MEMORY
+                    ModelLoadFailure.FILES -> COULD_NOT_LOAD
+                    // A stored key a meeting pass keeps (UserText maps it), so no sentence of its own: the dictation screen shows the generic speech failure.
+                    ModelLoadFailure.RUNTIME -> RecordingMessages.TRANSCRIPTION_FAILED_KEPT
+                },
+                loadFailure = loadFailure,
             )
         // Nothing may sit between a counted load and this try: a line that threw there would leak the alive count and quietly turn preloading off.
         try {
@@ -105,6 +116,13 @@ class PhoneEngine(
     }
 
     companion object {
+        /**
+         * The notes of a failed load. They are stored keys of a meeting pass (its failure line holds the note), so the wording is frozen here and the
+         * dictation screen never shows them: it renders [SpeechOutcome.Failed.loadFailure] through string resources.
+         */
+        internal const val NOT_ENOUGH_MEMORY = "Not enough free memory for this model. Close other apps or pick a smaller model."
+        internal const val COULD_NOT_LOAD = "Could not load this model. Try downloading it again."
+
         /**
          * Opens a [Session] for [model] and the one [language] of the job. The key is the one [transcribe] builds from a request with that single language,
          * so the loaded model is the one the pieces ask for. Returns null when no key can be built (an unknown model).

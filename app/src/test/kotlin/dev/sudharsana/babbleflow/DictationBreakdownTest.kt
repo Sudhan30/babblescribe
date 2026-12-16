@@ -200,7 +200,7 @@ class DictationBreakdownTest {
         assertEquals(listOf("Not recorded", "Not recorded", "Not known"), x.summary.map { it.value })
         assertEquals(listOf(c.getString(R.string.insx_fig_not_recorded), c.getString(R.string.insx_fig_not_recorded), c.getString(R.string.l10n_st_bd_not_known)), x.summary.map { it.value })
         assertEquals(c.getString(R.string.l10n_st_bd_no_link), x.costNote)
-        assertEquals(c.getString(R.string.l10n_st_bd_no_rows), build(entry(), emptyList()).costNote)
+        assertEquals(c.getString(R.string.l10n_st_bd_no_rows, c.getString(R.string.notes_delete_all), c.getString(R.string.l10n_set_usage_clear_button)), build(entry(), emptyList()).costNote)
         assertNull(build(entry(), listOf(call())).costNote)
     }
 
@@ -277,6 +277,8 @@ class DictationBreakdownTest {
         compose.onAllNodesWithText("ZEBRA", substring = true).assertCountEquals(0)
         compose.onNodeWithText("Open note").performClick()
         assertEquals(listOf(Routes.note("note-1")), targets)
+        // The sheet is a dialog window: it leaves the tree when the frame after the tap has recomposed and disposed it, not inside the tap.
+        compose.waitUntilIdling { compose.onAllNodesWithTag("breakdown-sheet").fetchSemanticsNodes().isEmpty() }
         compose.onAllNodesWithTag("breakdown-sheet").assertCountEquals(0)
     }
 
@@ -287,6 +289,8 @@ class DictationBreakdownTest {
         compose.onNodeWithTag("breakdown-row-0").performScrollTo().performClick()
         compose.waitUntilIdling { compose.onAllNodesWithTag("breakdown-sheet").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Close").performClick()
+        // The sheet is a dialog window: it leaves the tree when the frame after the tap has recomposed and disposed it, not inside the tap.
+        compose.waitUntilIdling { compose.onAllNodesWithTag("breakdown-sheet").fetchSemanticsNodes().isEmpty() }
         compose.onAllNodesWithTag("breakdown-sheet").assertCountEquals(0)
         assertTrue(targets.isEmpty())
     }

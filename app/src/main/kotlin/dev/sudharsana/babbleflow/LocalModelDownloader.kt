@@ -128,11 +128,11 @@ internal class LocalModelDownloader internal constructor(
         else -> {
             val kind = ModelDownloader.classify(e, downloading = true, cancelled = job.cancelled)
             DownloadState.Error(when (kind) {
-                DownloadFailure.CANCELLED -> "Download cancelled"
-                DownloadFailure.STORAGE -> "Not enough free storage to download the polishing model."
-                DownloadFailure.CHECKSUM -> "The downloaded model failed its integrity check and was deleted."
-                DownloadFailure.NETWORK -> "Could not download the polishing model. Check your connection and try again."
-                DownloadFailure.OTHER -> "Could not download the polishing model."
+                DownloadFailure.CANCELLED -> DownloadMessages.CANCELLED
+                DownloadFailure.STORAGE -> DownloadMessages.POLISH_STORAGE
+                DownloadFailure.CHECKSUM -> DownloadMessages.POLISH_CHECKSUM
+                DownloadFailure.NETWORK -> DownloadMessages.POLISH_NETWORK
+                DownloadFailure.OTHER -> DownloadMessages.POLISH_OTHER
             }, kind)
         }
     }

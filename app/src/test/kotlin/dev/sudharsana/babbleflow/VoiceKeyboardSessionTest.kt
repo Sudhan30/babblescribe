@@ -23,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.File
 import java.util.UUID
 import javax.crypto.KeyGenerator
 
@@ -46,7 +47,9 @@ class VoiceKeyboardSessionTest {
     private class FakeMic : StudioAudioSource {
         var started = 0; var stopped = 0; var cancelled = 0
         private var complete: ((CapturedAudio) -> Unit)? = null
-        override fun start(onLevel: (Float, Long) -> Unit, onComplete: (CapturedAudio) -> Unit, onError: (String) -> Unit) { started++; complete = onComplete; onLevel(.5f, 1000) }
+        /** The take's level callback, so a test can feed more ticks. */
+        var level: ((Float, Long) -> Unit)? = null
+        override fun start(onLevel: (Float, Long) -> Unit, onComplete: (CapturedAudio) -> Unit, onError: (String) -> Unit) { started++; complete = onComplete; level = onLevel; onLevel(.5f, 1000) }
         override fun stop() { stopped++ }
         override fun cancel() { cancelled++ }
         fun finish(data: CapturedAudio) { complete!!(data) }
@@ -77,12 +80,21 @@ class VoiceKeyboardSessionTest {
         val models = mutableListOf<String>()
         override fun openModels(language: String) { models.add(language) }
         override fun postResultNotification(state: StudioState, kept: Boolean) { notifications.add(kept) }
-        override fun micGranted() = granted
-        override fun keyguardLocked() = locked
+        /** How often the session asked, so a test can see that a level tick does not. */
+        var micReads = 0; var keyguardReads = 0
+        override fun micGranted(): Boolean { micReads++; return granted }
+        override fun keyguardLocked(): Boolean { keyguardReads++; return locked }
         override fun autoReturn() = auto
         val undoRequests = mutableListOf<String>()
+        var storedMarker = ""
         var undoOutcome = UndoOutcome.DELETED
         override fun undoInsert(inserted: String): UndoOutcome { undoRequests += inserted; return undoOutcome }
+        override fun pillWords(): PillWords = object : PillWords {
+            override fun text(id: Int, vararg args: Any): String = overlayTestWords.text(id, *args)
+            // The keyboard's notices here are checked by their text, so a stored key comes back as written unless a test sets a marker.
+            override fun stored(key: String): String = storedMarker + key
+            override fun flow(notice: FlowNotice): String = overlayTestWords.flow(notice)
+        }
     }
     private val host = FakeHost()
 
@@ -808,6 +820,17 @@ class VoiceKeyboardSessionTest {
         session.onSelection(5 + committed.length, 5 + committed.length, -1, -1); runCurrent()
         assertTrue(session.ui.value.undo); assertEquals(StatusId.INSERTED, session.ui.value.status); assertEquals(PillKind.DONE, session.ui.value.icon)
     }
+    @Test fun `an inserted raw fallback with no warning shows the polishing notice and offers no Undo`() = runTest(dispatcher) {
+        // The route carries a polishing setup problem, so the controller marks the take a raw fallback and leaves the warning empty.
+        host.auto = false; route = route.copy(cleanupWarning = "Polishing setup needed"); spoken = { StudioText("Hello there") }
+        focus(undoInfo()); fullTake()
+        session.onSelection(5 + 11, 5 + 11, -1, -1); runCurrent()
+        assertEquals(listOf("Hello there"), host.committed.map { it.trim() })
+        assertEquals(PillKind.NOTICE, session.ui.value.icon)
+        assertEquals(StatusId.LITERAL, session.ui.value.status)
+        assertEquals(overlayTestWords.text(R.string.note_polish_unavailable), session.ui.value.literal)
+        assertFalse("the notice is read first, so Undo is not armed", session.ui.value.undo)
+    }
     @Test fun `with auto return on no Undo is offered`() = runTest(dispatcher) {
         host.auto = true; spoken = { StudioText("Hello there") }
         focus(undoInfo()); fullTake()
@@ -955,6 +978,14 @@ class VoiceKeyboardSessionTest {
         session.onSelection(5 + 11, 5 + 11, -1, -1); runCurrent()
         assertEquals("Polishing unavailable", session.ui.value.literal); assertFalse(session.ui.value.undo)
     }
+    @Test fun `a cleanup warning reaches the panel through the phone's words and never as the stored key`() = runTest(dispatcher) {
+        host.storedMarker = "phone-language:"
+        route = route.copy(cleanupWarning = "Polishing setup needed")
+        spoken = { StudioText("Hello there", warning = "Polishing unavailable", cleanupOutcome = "raw_fallback") }
+        focus(); fullTake()
+        assertEquals(StatusId.LITERAL, session.ui.value.status)
+        assertEquals("phone-language:Polishing unavailable", session.ui.value.literal)
+    }
     @Test fun `a caret that does not come back after the delete is reported, not dropped silently`() = runTest(dispatcher) {
         insert(); session.undo(); runCurrent()
         session.onSelection(9, 9, -1, -1); runCurrent()
@@ -1048,8 +1079,64 @@ class VoiceKeyboardSessionTest {
     @Test fun `the toggle is disabled while the phone is locked`() = runTest(dispatcher) {
         pairSession(); focus()
         assertTrue(session.ui.value.toggle!!.enabled)
-        host.locked = true; session.refresh()
+        // The screen off path reads the keyguard again, see the test on how often the session asks.
+        host.locked = true; session.onPanelHidden()
         assertFalse(session.ui.value.toggle!!.enabled)
+    }
+
+    @Test fun `a lock seen at the screen off does not outlive the unlock when the panel is redrawn`() = runTest(dispatcher) {
+        pairSession(); focus()
+        host.locked = true; session.onPanelHidden()
+        assertFalse(session.ui.value.toggle!!.enabled)
+        host.locked = false; session.refresh()
+        assertTrue("the unlock shows without another show", session.ui.value.toggle!!.enabled)
+    }
+
+    @Test fun `a tap after an unlock reads the keyguard anew and the mic works`() = runTest(dispatcher) {
+        pairSession(); focus()
+        host.locked = true; session.onPanelHidden()
+        assertEquals(MicAction.DISABLED, session.ui.value.mic)
+        host.locked = false
+        now = 0; session.micDown(); runCurrent()
+        assertEquals(StudioPhase.RECORDING, controller.state.value.phase)
+        session.micCancel(); controller.cancel(); runCurrent()
+    }
+
+    @Test fun `the microphone grant and the keyguard are read once per show, not on every level tick`() = runTest(dispatcher) {
+        focus()
+        val mics = host.micReads; val locks = host.keyguardReads
+        session.onPanelShown(); runCurrent()
+        assertEquals("one read of the grant per show", mics + 1, host.micReads); assertEquals("one read of the keyguard per show", locks + 1, host.keyguardReads)
+        session.onStartInput(info(field = 8), false); runCurrent()
+        assertEquals(mics + 2, host.micReads); assertEquals(locks + 2, host.keyguardReads)
+        now = 0; session.micDown(); runCurrent()
+        assertEquals(StudioPhase.RECORDING, controller.state.value.phase)
+        val micsInTake = host.micReads; val locksInTake = host.keyguardReads
+        for (i in 1..50) { mic.level!!(((i - 1) % 10 + 1) / 10f, i * 100L); runCurrent() }
+        assertEquals("the panel still follows the level", 1f, session.ui.value.level, 1e-6f)
+        assertEquals("no read of the grant on a level tick", micsInTake, host.micReads)
+        assertEquals("no read of the keyguard on a level tick", locksInTake, host.keyguardReads)
+        session.micCancel(); controller.cancel(); runCurrent()
+    }
+
+    @Test fun `a grant given while the panel is hidden shows at the next show`() = runTest(dispatcher) {
+        host.granted = false
+        focus()
+        assertEquals(MicAction.ALLOW, session.ui.value.mic)
+        session.onPanelHidden(); host.granted = true
+        session.onPanelShown(); runCurrent()
+        assertEquals(MicAction.START, session.ui.value.mic)
+    }
+
+    @Test fun `a grant given while the panel is only hidden shows on the next redraw, without a new show`() = runTest(dispatcher) {
+        host.granted = false
+        focus()
+        assertEquals(MicAction.ALLOW, session.ui.value.mic)
+        session.onPanelHidden()                            // reads the facts with the grant off
+        assertEquals(MicAction.ALLOW, session.ui.value.mic)
+        host.granted = true                                // the window is shown again without onStartInputView, so onPanelShown does not run
+        session.refresh()
+        assertEquals("the grant shows at once, as the redraw read it before the cache", MicAction.START, session.ui.value.mic)
     }
 
     @Test fun `loading the language model is its own status, with the language code kept for the panel`() {
@@ -1112,5 +1199,88 @@ class VoiceKeyboardSessionTest {
         session.setLanguage("ta"); session.onFinishInput(); assertEquals("ta", controller.state.value.nextLanguage)
         // A choice that was already there before the incognito field opened is not removed by it.
         focus(incognito); session.setLanguage("ta"); session.onFinishInput(); assertEquals("ta", controller.state.value.nextLanguage)
+    }
+
+    // --- a result only the shared state holds is never replaced from the keyboard (reliability-05) ---
+
+    /** A take on the Recorder's own surface, as the screen starts it, finished with [data]. */
+    private fun TestScope.recorderTake(data: CapturedAudio = audio) {
+        controller.start(); runCurrent(); controller.stop(); runCurrent(); mic.finish(data); settle()
+    }
+
+    private fun filesOf(root: File): Map<String, List<Byte>> = root.walkTopDown().filter { it.isFile }.associate { it.relativeTo(root).path to it.readBytes().toList() }
+
+    /** Taps the mic every way a person can (hold, then screen reader click): each is refused alike and nothing of [held] is touched. */
+    private suspend fun TestScope.assertRefused(held: StudioState, files: () -> Map<String, List<Byte>> = { emptyMap() }) {
+        val started = mic.started; val entries = repo.entries(); val before = files()
+        // The panel is read before the next suspending call: that lets the test clock run past the notice.
+        repeat(2) { round ->
+            when (round) { 0 -> { session.micDown(); runCurrent(); session.micUp(); runCurrent() }; else -> { session.micClick(); runCurrent() } }
+            assertEquals("no take started", started, mic.started)
+            assertEquals("the held result is untouched", held, controller.state.value)
+            val ui = session.ui.value
+            assertEquals(PanelMode.RESULT, ui.mode); assertEquals(StatusId.FINISH_LAST_TAKE, ui.status); assertEquals(PillKind.ERROR, ui.icon)
+            assertEquals("a tap on the notice opens the Recorder", Routes.STUDIO, ui.openApp)
+        }
+        session.openApp(session.ui.value.openApp!!); assertEquals(listOf(Routes.STUDIO), host.apps)
+        assertEquals(entries, repo.entries()); assertEquals(before, files())
+    }
+
+    @Test fun `an unsaved Recorder result is not replaced by a keyboard take`() = runTest(dispatcher) {
+        focus(); controller.privateSession(true); recorderTake()
+        val held = controller.state.value
+        assertEquals(StudioPhase.READY, held.phase); assertNull(held.entryId); assertEquals("studio", held.source)
+        assertRefused(held)
+    }
+
+    @Test fun `an edited unsaved draft is not replaced by a keyboard take`() = runTest(dispatcher) {
+        focus(); recorderTake()
+        assertNotNull(controller.state.value.entryId)
+        controller.setDraftDirty(true)
+        val held = controller.state.value
+        assertTrue(held.draftDirty)
+        assertRefused(held)
+    }
+
+    @Test fun `a failed take with a temporary recording and Retry is not replaced by a keyboard take`() = runTest(dispatcher) {
+        focus()
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val store = VoiceRecordingStore(File(app.cacheDir, "held-${UUID.randomUUID()}"), AesHistoryCipher { key })
+        store.create("held-take", 16000); store.append("held-take", audio.pcm)
+        spoken = { throw SpeechFailed(FailureKind.OFFLINE, Delivery.NOT_SENT, "No connection to your server") }
+        controller.privateSession(true)
+        recorderTake(CapturedAudio(recording = store.get("held-take"), store = store, temporary = true))
+        val held = controller.state.value
+        assertEquals(StudioPhase.ERROR, held.phase); assertTrue("Retry is offered", held.retry)
+        assertTrue("the recording is on disk", filesOf(store.root).isNotEmpty())
+        assertRefused(held) { filesOf(store.root) }
+        // Retry still works on the same audio afterwards: nothing was disposed.
+        spoken = { StudioText("Hello there") }
+        controller.retry(); settle()
+        assertEquals(StudioPhase.READY, controller.state.value.phase)
+        store.root.deleteRecursively()
+    }
+
+    @Test fun `a saved Recorder result does not block a keyboard take`() = runTest(dispatcher) {
+        focus(); recorderTake()
+        assertNotNull(controller.state.value.entryId); assertFalse(controller.state.value.holdsUnsavedText)
+        val started = mic.started
+        session.micDown(); runCurrent()
+        assertEquals(started + 1, mic.started); assertEquals("keyboard", controller.state.value.source)
+        assertNotEquals(StatusId.FINISH_LAST_TAKE, session.ui.value.status)
+        session.micCancel(); runCurrent()
+    }
+
+    @Test fun `the keyboard's own delivered result does not block its next take`() = runTest(dispatcher) {
+        focus(); controller.privateSession(true)
+        fullTake()
+        val own = controller.state.value
+        assertEquals(listOf("Hello there"), host.committed.map { it.trim() })
+        assertEquals(StudioPhase.READY, own.phase); assertNull(own.entryId); assertEquals("keyboard", own.source); assertFalse(own.copyPending)
+        val started = mic.started
+        now = 5_000; session.micDown(); runCurrent()
+        assertEquals(started + 1, mic.started); assertEquals(StudioPhase.RECORDING, controller.state.value.phase)
+        assertNotEquals(StatusId.FINISH_LAST_TAKE, session.ui.value.status)
+        session.micCancel(); runCurrent()
     }
 }

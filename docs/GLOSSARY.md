@@ -45,8 +45,11 @@ The English column is the source. The other columns are proposed words, not yet 
 | shared audio | Shared audio | Audio compartido | Audio partagé | Audio condiviso | 共有された音声 | Áudio compartilhado | Полученное аудио | Paylaşılan ses | 共享音频 |
 | voice note | Voice note | Nota de voz | Note vocale | Nota vocale | 音声メモ | Nota de voz | Голосовая заметка | Sesli not | 语音笔记 |
 | writing connection | Writing connection | Conexión de redacción | Connexion de rédaction | Connessione di scrittura | 文章作成の接続 | Conexão de escrita | Подключение для написания | Yazma bağlantısı | 写作连接 |
+| advanced | Advanced | Avanzado | Avancé | Avanzate | 詳細設定 | Avançado | Дополнительно | Gelişmiş | 高级 |
+| service | Service | Servicio | Service | Servizio | サービス | Serviço | Сервис | Hizmet | 服务 |
+| backup (of speech) | Backup | Respaldo | Secours | Riserva | 予備 | Reserva | Запасной вариант | Yedek seçenek | 备用 |
 
-`delete` matches the existing `delete` resource in each locale. `voice note` matches `quick_tile_label`. The other rows are new.
+`delete` matches the existing `delete` resource in each locale. `voice note` matches `quick_tile_label`. `advanced` matches `settings_more_advanced_title`. The other rows are new.
 
 ---
 
@@ -61,6 +64,7 @@ The English column is the source. The other columns are proposed words, not yet 
 | polishing | Runs on every take and tidies the words: punctuation, filler, fixes. | Must not read as erase, shine or beautify. |
 | writing | Runs only when asked: voice commands and Shape your thoughts rewrite or draft. | Must differ from Typing in every locale. |
 | typing | Where words go outside the app: voice keyboard, floating mic, snippets, dictionary. | Not "keyboard layout". |
+| polished in a chosen language | Polishing whose result is written in a language the user picks. | Say "Polish and write in <language>" for the action and "Polished, written in <language>" for the result. Never "in another language" or "into", which reads as turning text from one language into another. `LanguageNeutralWordingTest` pins the seven strings. |
 | delete | Remove for good. | Pick the word the phone's own apps use for permanent removal. |
 | status board | The top Settings screen: one row per step with its current choice. | Short enough for a row title. |
 | My GPU server | The server the user pairs with a setup code. One name on every screen: First Run, Settings, More, Flows, notices and the status lines. | Not "GPU server", "Paired server" or "My server" in a label. "Your server" stays for a connection on the user's own network. In a sentence, "your server" is fine. Lower case after a preposition where the language needs it ("mi servidor GPU"). |
@@ -69,6 +73,9 @@ The English column is the source. The other columns are proposed words, not yet 
 | detect automatically | The language choice that lets the model decide. | One phrase on Home, Settings and the share sheet. The keyboard key may say "Auto" because it is a few characters wide. |
 | private session | A take that is not saved or uploaded, set on the Recorder. | Never "private take" in a label or a trace line. |
 | shared audio | The notes made from a voice note shared in from another app, and the filter chip that lists them. | The chip is hidden when Share audio in is off. Other chips on Notes: All, Pinned, Meetings. |
+| advanced | The one Settings page that lists every expert screen: the flows, models on this phone, connections, My GPU server, usage and writing ([simple-by-default](designs/simple-by-default.md)). | One word for the row, the page title and every pointer to it, such as "Change it in Advanced". Not "Expert", "Developer" or "More options". |
+| service | A company's speech or text service that the user reaches with their own key, as the simple pages name it ("Private sessions are not sent to this service"). | The simple word for what Advanced calls a connection. Not "provider" on a simple page. "Connection" stays the word for the saved entry in Advanced. |
+| backup (of speech) | This phone taking over when the chosen service or server cannot answer ("Add this phone as a backup"). | Not the word of "Backup & restore", which is a copy of your data. Pick the word for a stand in, and keep the two apart in every locale. |
 
 ---
 
