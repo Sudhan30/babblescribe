@@ -48,7 +48,7 @@ class ThirdPartyNoticeTest {
 
     @Test fun `the Licences screen has one paged row for it and the asset is the one it opens`() {
         val paged = LEGAL_DOCUMENTS.filter { it.paged }
-        assertEquals(listOf(LITERTLM_NOTICE_ASSET), paged.map { it.asset })
+        assertEquals(listOf(ONNXRUNTIME_NOTICE_ASSET, LITERTLM_NOTICE_ASSET), paged.map { it.asset })
     }
 
     private companion object {

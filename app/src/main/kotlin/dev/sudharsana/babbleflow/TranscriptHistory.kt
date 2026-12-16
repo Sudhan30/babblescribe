@@ -499,7 +499,7 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         true
     }}
     /**
-     * The version [versionId] of [noteId], or null. A short lock-free read of one row on the caller's thread, for a screen that must know
+     * The version [versionId] of [noteId], or null. A short read of one row on the caller's thread that never takes the history lock or the version store's lock (it can wait only for a write's database transaction), for a screen that must know
      * what the note shows before its first frame (the note page decides from it whether the language tab row is drawn, so opening a note
      * never moves the text).
      */
