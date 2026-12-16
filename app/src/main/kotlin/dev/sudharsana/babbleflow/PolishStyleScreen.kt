@@ -168,6 +168,8 @@ internal class SampleUi(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = androidx.compose.ui.platform.LocalContext.current
+    // At large text a long style name needs the whole row width, so the Default label goes under the name instead of beside it.
+    val labelBelow = androidx.compose.ui.platform.LocalDensity.current.fontScale >= LABEL_BELOW_FROM_SCALE
     SettingsColumn {
         if (header != null) header()
         Section(stringResource(R.string.l10n_set_style_title), tone = SectionTone.WRITING, style = GroupStyle.Primary) {
@@ -175,9 +177,12 @@ internal class SampleUi(
                 ListRow(
                     PolishStyles.displayName(androidx.compose.ui.platform.LocalContext.current, id), Modifier.testTag("polish-style-$id"), supporting = PolishStyleCopy.description(c, id), supportingMaxLines = Int.MAX_VALUE,
                     divider = index < PolishStyles.IDS.lastIndex, onClick = { onSelect(id) },
+                    belowTitle = if (labelBelow && id == PolishStyles.LIGHT) ({
+                        Text(stringResource(R.string.l10n_set_style_default), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }) else null,
                     trailing = {
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
-                            if (id == PolishStyles.LIGHT) Text(stringResource(R.string.l10n_set_style_default), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (id == PolishStyles.LIGHT && !labelBelow) Text(stringResource(R.string.l10n_set_style_default), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (id == selected) Icon(Icons.Rounded.CheckCircle, stringResource(R.string.l10n_set_style_selected), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                         }
                     },
@@ -229,3 +234,6 @@ internal class SampleUi(
 /** Saved across rotation, except in a Private session, where the words stay out of the saved state. */
 @Composable internal fun textState(privateSession: Boolean, initial: String): MutableState<String> =
     if (privateSession) remember { mutableStateOf(initial) } else rememberSaveable { mutableStateOf(initial) }
+
+/** From this text scale the Default label sits under the style name, not beside it. */
+private const val LABEL_BELOW_FROM_SCALE = 1.5f
