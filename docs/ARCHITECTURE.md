@@ -1,25 +1,80 @@
-# Architecture and extension points
+# Architecture
 
-The app is a standalone Android client. A shared microphone foreground service captures lossless mono PCM16 (preferably 48 kHz) into independently encrypted five-second recovery segments. Once stopped, recordings are grouped into bounded 30-second ASR chunks plus one second of overlap, downsampled with a low-pass resampler to 16 kHz and sent to the selected `/v1/audio/transcriptions` endpoint. Session duration is not capped. It authenticates with an Android-Keystore-encrypted token. The response's `text` is inserted into the original focused accessibility node, with a sensitive-clipboard fallback.
+A short map of the app as it is. Code is named by symbol. Decisions live in the design document and the ADRs, which this page links and does not repeat:
 
-`ServerConfig` validates runtime configuration; the Settings step screens, reached through `Routes.kt`, handle one-paste setup, language/model selection and server discovery. `TranscriberClient` handles the wire protocol and response errors. No endpoint, VPN address or pairing token is compiled into the APK. The inherited accessibility overlay, dictionary, on-phone model selection and optional legacy cloud routes remain in the app.
+* [Simple by default](designs/simple-by-default.md) and [ADR-0016](adr/0016-simple-by-default.md): two choices for speech and one Advanced door.
+* [ADR-0017](adr/0017-model-defaults.md): the bundled model defaults and the refusal check.
+* [ADR-0018](adr/0018-user-messages.md): how code outside the screens reports a message a person reads.
 
-English and Tamil are convenience choices, not a product restriction. The client offers the inherited Whisper language catalog, can import another valid language code, and lets users enter arbitrary compatible model IDs.
+The app is a standalone Android client. It records or imports speech, turns it into text on the phone, on a paired server or with a cloud service the user connects, polishes the text, and keeps it as a note. No endpoint, address or key is compiled in.
 
-`ProviderProfiles` stores named speech/text profile metadata separately from encrypted `SecureKeyStorage` slots. The user selects speech and optional text routes independently. The service snapshots those destinations at microphone start. Native Anthropic Messages, OpenAI Responses and OpenAI-compatible Chat Completions are implemented for cleanup and enabled voice transformations; audio uses the multipart transcription protocol. Local/open-source servers may explicitly opt into private HTTP and keyless access. There is no protocol guessing or cross-provider retry. Cloud failures preserve raw dictation. Profile discovery uses each protocol's models endpoint, with no model inference or chargeable test request triggered automatically on save.
+---
 
-The Compose product layer also includes an independent in-app studio. `StudioViewModel` observes an application-scoped `StudioController` and never owns microphone lifetime. `RecordingService` publishes notification controls and declares microphone/dataSync foreground-service types. It is a microphone service while recording (never for a keyboard take) and a data sync service with a time capped partial wake lock for every take that is processing, whatever its source. The wake lock is capped at 2 hours from the first time it is taken; a very long take processed on the phone can outlast it, and then the processor may sleep and the take stalls until the phone wakes (the words arrive late, not never). Nothing renews the lock. A private or ephemeral (incognito keyboard) take that is processing shows the same Transcribing or Polishing notice with a fixed body and its lock screen visibility set to secret, so no words, field, app name or language appear and nothing shows on the lock screen. Every entry into PROCESSING asks for it: Stop, a language pair take and a Retry that captures the frozen language ask as soon as the phase changes and again in `process()`, while a plain Retry, a recovered recording and polishing again ask once. Only a stop the service makes itself (refused, timed out, destroyed: the `fromService` flag of `StudioController.stop`) never asks; a stop whose timing is not recorded (a failed Pause) still asks. A repeat start re-promotes a running service, and a repeat promotion that fails on an instance that has already promoted never ends it or its wake lock, and the service posts the processing notice in place so an old Recording notice does not stay. If Android times the service out, a take that is only processing carries on without it and is never cancelled, and no Transcript ready notice is posted for it if its keyboard is gone; the words wait in the Recorder. The accessibility overlay is another controller of that same session. `AndroidStudioAudio` spools bounded encrypted segments, and `RecordingLease` enforces a single microphone owner. `AndroidStudioSpeech` uses the same selected-provider transports as the overlay and supports cancellation, captured-route retries, local CPU inference and optional text cleanup with original-text preservation. Accessibility is not needed by this path.
+## Screens and the router
 
-`TranscriptRepository` controls a private SQLite history, with AES-GCM-encrypted per-note payloads bound to row ID and timestamp. Policy snapshots and a history epoch prevent private/off/cleared pending takes from being silently retained. Text edits retain original recognition for stats. Compose observes repository changes to update the library and device-local weekly scorecard. Exports are explicit user-selected JSON files; no history synchronization is implemented. See [history](HISTORY.md).
+`MainActivity` hosts the Compose app in `BabbleFlowApp.kt`, one `NavHost` that starts at Home.
 
-Automatic cleanup in 0.9.0 runs in `StudioController` after every ASR part has completed and overlap has been removed. `CleanupDocument` reads encrypted raw parts lazily; `FaithfulCleanup` creates bounded UTF-8 sections with read-only adjacent context. Ordinary dictation is one request. `AndroidDictationCleaner` snapshots a separate route, rechecks settings around requests, bounds response size and cancels HTTP on coroutine cancellation. It commits one cleanup outcome only after all sections succeed. Failure selects the entire raw document; successful sections remain reusable for an explicit cleanup-only retry. A retry never repeats ASR or automatically replaces a delivered clipboard/field.
+* `Routes.kt` holds the routing table. `Routes.destinations` lists every destination with its title, its Back label, the screens under it, the bottom bar item that lights and any aliases. Add a screen there and nowhere else.
+* The bottom bar has three items (`BarItem`): Home, Notes (route `history`) and Settings. The record button in the middle is not a destination.
+* An outside caller may send a `screen` name. `Routes.resolve` maps old names to today's screens (for example `flow` opens the Speech step), and an unknown name opens Home. A note, a meeting view, a meeting note and Advanced are never reachable from outside.
+* Settings is a status board (`SettingsBoard`): Speech, Polishing and Typing, then More and Advanced. Each step has its own screen: `SpeechSettingsScreen`, `PolishingSettingsScreen`, `TypingSettingsScreen`, `MoreSettingsScreen` and `AdvancedSettingsScreen`. `WritingSettingsScreen` is reached from Advanced.
 
-Cleaned sections use separate authenticated `clean-<revision>-<index>` members. Revision hashes bind the original parts, destination metadata, model, language, dictionary and prompt version; credentials are excluded. The manifest selects raw versus complete cleaned output. Voice archives and server restore include committed cleaned sections. Raw word counts and original audio are unchanged. Private-take audio is discarded after recognition, while ephemeral-key text remains until that take is closed or replaced, allowing a private cleanup retry without persisting history.
+### The Advanced door
 
-The voice keyboard (`VoiceKeyboardService`, an `InputMethodService`) is a third controller of that same `StudioController`, after the Recorder and the floating mic. `VoiceKeyboardSession` coordinates one take: it starts the shared session with source `keyboard`, tracks the field it started in, and inserts the result through the `InputConnection` only if that field is still focused. Ownership is a process wide rule held in `VoiceKeyboardPresence`: the id of a keyboard take is recorded so the in-app clipboard consumer and the "Transcript ready" notification leave that result to the keyboard, and the floating bubble hides while the keyboard panel is visible. Fields that ask for no personalised learning start an ephemeral take (a per-session flag, separate from the Recorder's private switch) that is never saved and is discarded after insertion. The keyboard does not start the microphone foreground service: the visible input method holds the microphone and recording stops when the panel hides. See [ADR 0001](adr/0001-voice-keyboard.md).
+Expert screens stay in the app and keep their routes, but only Advanced lists them: the speech flow (`FlowScreen`), the polishing flow (`PolishFlowScreen`), the speaker flow (`SpeakerFlowScreen`), models on this phone (`ModelsScreen`), connections (`ProvidersScreen`), My GPU server (`ServerScreen`), usage (`UsageScreen`) and writing. The Speech page offers three cards (`SpeechCard`: phone, cloud, server) chosen by the pure function `speechChoice` in `SpeechChoice.kt`, which reads no preferences so it can be ported.
 
-Messages a person reads: ADR 0018 proposes that code outside the screens report a reason value, not an English sentence, with one renderer in Android presentation code turning it into words, and that a message stored in a field be a frozen English key mapped by one table (`UserText` or `RecordingMessages`). Today the code still passes English sentences through several lookup tables, and the decision is **Proposed**, not yet in force. See [ADR 0018](adr/0018-user-messages.md).
+---
 
-## Servers
+## Speech, polishing and speaker flows
 
-The app works with any server that implements the OpenAI-compatible `POST /v1/audio/transcriptions` and `GET /v1/models` routes. Optional BabbleScribe extensions (capability discovery, text cleanup, text rewrites and an encrypted recording library) are specified in [API.md](API.md). The app treats a server as untrusted input: it validates every manifest and response, bounds sizes and waiting times, and never follows redirects while carrying a token.
+Each flow is an ordered list of steps (`FlowStep`) stored as JSON and read by a loader object.
+
+| Flow | Stored model | Runs in | What it does |
+| --- | --- | --- | --- |
+| Speech | `SpeechFlow`, loaded by `SpeechFlows` | `FlowExecutor` | Walks the steps for each audio chunk and switches step on failure. Engines implement `SpeechEngine`. |
+| Polishing | `PolishFlow`, loaded by `PolishFlows` | `PolishExecutor` | Sends text sections to the first eligible step. `WritingChoices` holds the separate writing connection. |
+| Speaker | `SpeakerFlow`, loaded by `SpeakerFlows` | `SpeakerFlowExecutor` | Labels who spoke in a meeting. `SpeakerPack` is the optional on phone pack. |
+
+`PhoneOnly` is the one switch that keeps speech on this phone. `RoutedSpeech` (in `StudioTranscription.kt`) is the speech step of a take: it builds a `FlowExecutor` from the saved flow.
+
+Text the app rewrites passes guards that must match the paired server: `NegationRules`, `ScriptGuard` and `FaithfulCleanup`. See `AGENTS.md`, invariant 3.
+
+---
+
+## Connections
+
+A `Connection` is one saved service with its key (`SecureKeyStorage` wraps the key with the Android Keystore). `Connections` loads them, `ConnectionPreset` describes each known service and its default models, and `ModelDefaults` holds the bundled preference lists. Guided setup is `GuidedSetup`, `GuidedKeyInbox` and `BrowserPanel`; a returning sign in lands on `ConnectReturnActivity`. `ServerConfig` and `PairSetup` handle the paired server. Cloud engines sit next to `SpeechEngine`, for example `OpenAiTranscriptionEngine` and `DeepgramSpeechEngine`. The server contract is in [API.md](API.md).
+
+---
+
+## The three controllers of one session
+
+One `StudioController` is the single recording session of the app. `RecordingRuntime.get` creates it and holds it for the process. Three front ends drive it and none owns the microphone's lifetime:
+
+1. **The Recorder.** `StudioScreen` observes it through `StudioViewModel`.
+2. **The floating mic.** `DictationOverlayService`, an accessibility service, draws the bubble over other apps and inserts the text.
+3. **The voice keyboard.** `VoiceKeyboardService` is an input method. `VoiceKeyboardSession` coordinates one take and `VoiceKeyboardPresence` says who owns a result. See [ADR-0001](adr/0001-voice-keyboard.md).
+
+`RecordingService` is the foreground service that keeps a take alive. `AndroidStudioAudio` captures the audio. `AndroidDictationCleaner` runs automatic polishing after speech finishes.
+
+---
+
+## Notes and meetings
+
+* `TranscriptRepository` (in `TranscriptHistory.kt`) is the encrypted note store. `HistoryScreen` lists notes, `NotePage` shows one and `NoteToolsSheet` holds its actions. `NotesIndex` (rows) and `rememberNotesIndex` (its host) feed the list.
+* Insights (`InsightsScreen`) reads the same notes on the phone.
+* Meetings have their own store, `MeetingStore`, with `MeetingScreen` to record and `MeetingViewScreen` to read. `MeetingPassService` and `MeetingPassWorker` run the speaker pass after a recording. See [ADR-0011](adr/0011-meeting-notes.md).
+* Audio shared in from another app arrives through `ShareAudioActivity` and is processed by `ShareImportService`. See [ADR-0015](adr/0015-share-audio-in.md).
+* Backup is `BackupScreen` and `BackupArchive`. Format details are in [BACKUP.md](BACKUP.md).
+
+---
+
+## The oss and play flavors
+
+Two flavors share one application id and one release key.
+
+* `app/src/main` holds almost everything.
+* `app/src/oss` is the GitHub APK. It has stub versions of the flavor hooks: `flavorCloudBackup` returns nothing and `flavorReviewPrompt` never asks.
+* `app/src/play` is Google Play. It refuses plain HTTP and is the only flavor with Google code: the optional Google account backup (`GoogleBackup`, `GoogleRestore`, `GoogleBackupAvailability`) and the review prompt (`PlayReviewPrompt`).
+
+`scripts/check_flavor_classpath.py` enforces that Google code stays in play. Tests live in `app/src/test`, `app/src/testOss` and `app/src/testPlay`.

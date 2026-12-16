@@ -18,6 +18,20 @@ This file backs the Settings and routing design ([settings-and-routing](designs/
 
 ---
 
+## Rules for English copy
+
+These rules are for the English source in `values/strings.xml`. The other locales follow the words in the tables below.
+
+* **One term per idea.** Look the idea up here before you write a word. Add a new word to this file before you use it.
+* **British spelling.** Write licence, centre, recognise, colour, organise. The strings already do.
+* **Say what happened, then one action.** An error says what went wrong in plain words, then names the one thing to do next ("Check the key, then try again"). Do not list three options.
+* **Keep technical detail out of user text.** No raw HTTP codes, token or key names, provider response bodies or stack messages. Diagnostics carry those, and carry no key or address.
+* **Keep an explanation short.** Aim for 25 words or fewer. Move more to a Learn more screen.
+* **Name keys by screen.** A new or rewritten key starts with the screen it appears on (`backup_`, `insights_`, `studio_` for the Recorder), never with the name of a pull request. Do not rename old keys in bulk: the locale files and their checks depend on them.
+* **The default voice command phrase is a spoken keyword.** Each locale keeps the phrase it ships today in `default_trigger_phrase`. The app reads that string only when the user never saved a phrase (`command_trigger_phrase`), so changing it would silently move the phrase for people who never saved one. Treat it as a stored value, not as copy to polish.
+
+---
+
 ## Today's inconsistency
 
 "Polishing", "Tidy your words", "Light polish" and "Clean up" all name one thing. Use **Polishing** for the step and **Light polish** and **Polished** for the styles. Never use "Clean up": in several locales it reads as erase.
