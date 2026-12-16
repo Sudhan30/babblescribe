@@ -193,8 +193,16 @@ class NoteVersions(private val db:NoteVersionDatabase,private val cipher:History
         }
         return result
     }
-    /** One version of the note in [epoch], or null when it is gone, oversize, will not decrypt or breaks the contract. Reads a single row. */
-    @Synchronized fun get(noteId:String,id:String,epoch:Long):NoteVersion? {
+    /**
+     * One version of the note in [epoch], or null when it is gone, oversize, will not decrypt or breaks the contract. Reads a single row.
+     * Deliberately not @Synchronized: the note page calls it on the main thread before its first frame, and [put], [list], [sweep] and [wipe]
+     * hold this object's monitor through encryption and eviction, so waiting on it could stall that frame. The read is safe without it:
+     * SQLiteOpenHelper hands out its database under its own lock; SQLite lets a read see only committed rows, so a concurrent [put] or
+     * [delete] gives the old row or the new one (or none), never a torn one, and a read that overlaps a write waits only for that write's
+     * transaction, not for encryption; the cipher builds a new Cipher per call and shares only the immutable key; a concurrent [wipe] makes the
+     * query return nothing or throw IllegalStateException on the closed file, and the callers catch that (see TranscriptHistory.activeVersionNow).
+     */
+    fun get(noteId:String,id:String,epoch:Long):NoteVersion? {
         if(!NoteLabels.ID.matches(noteId) || !VERSION_ID.matches(id))return null
         return db.readableDatabase.query("versions",arrayOf(BOUNDED),"note_id=? AND id=? AND epoch=?",
             arrayOf(noteId,id,epoch.toString()),null,null,null).use {cursor->

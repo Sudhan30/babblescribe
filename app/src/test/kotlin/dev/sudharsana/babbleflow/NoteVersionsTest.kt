@@ -49,6 +49,20 @@ class NoteVersionsTest {
         assertNull("a note id that breaks the contract",versions.get("a/b","v1",0))
         assertNull("a version id that breaks the contract",versions.get("n1","a/b",0))
     }
+    @Test fun `get returns while another thread holds the store lock`() {
+        versions.put(version("v1",1),0,NONE)
+        val held=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)
+        // put, list, sweep and wipe hold this monitor through their slow work; the first frame must not wait for it.
+        val holder=Thread {synchronized(versions) {held.countDown();release.await(30,java.util.concurrent.TimeUnit.SECONDS)}}.apply {isDaemon=true;start()}
+        try {
+            assertTrue(held.await(5,java.util.concurrent.TimeUnit.SECONDS))
+            val result=java.util.concurrent.atomic.AtomicReference<String?>()
+            val reader=Thread {result.set(versions.get("n1","v1",0)?.text)}.apply {isDaemon=true;start()}
+            reader.join(5000)
+            assertFalse("get waited for the store lock",reader.isAlive)
+            assertEquals("Some text v1",result.get())
+        } finally {release.countDown();holder.join(5000)}
+    }
     @Test fun `neither a note nor a label blob opens as a version`() {
         val note=cipher.encrypt("x".toByteArray(),"n1:1".toByteArray());val label=cipher.encrypt("x".toByteArray(),NoteLabels.aadFor("n1",0))
         listOf(note,label).forEach {assertThrows(Exception::class.java) {cipher.decrypt(it,NoteVersions.aadFor("n1","v1",0))}}
