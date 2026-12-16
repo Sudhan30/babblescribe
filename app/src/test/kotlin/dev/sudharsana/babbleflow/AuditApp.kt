@@ -270,6 +270,9 @@ internal class AuditApp(
         // The nine detail sections of Insights sit behind one closed row. Open it, once at its own edge and once at the bottom of the page, so they stay audited.
         Routes.INSIGHTS -> {
             fun openDetails() {
+                // The page first draws from an empty history and is rebuilt when the notes arrive from another thread. A tap made before that rebuild can land on a row that
+                // has moved off screen and is lost, so wait for the figures of the whole history, as the walk does, before scrolling to the row.
+                awaitInsightsLoaded()
                 compose.awaitTag("insight-more-details"); compose.onNodeWithTag("insight-more-details").performScrollTo().performClick(); compose.waitForIdle()
                 // The Rhythm section is the first detail section that is always there (also with no notes), so a row that did not open fails the walk here.
                 compose.awaitTag("insight-days")
@@ -311,6 +314,13 @@ internal class AuditApp(
         assertTrue("$surface is laid out at font scale $scales, not $scale", scales.all { it == scale })
     }
 
+    /** Waits until Insights shows the figures of the whole seeded history (12 notes, or 0 with no history), not the page it draws before the notes load. */
+    private fun awaitInsightsLoaded() = compose.waitUntilIdling {
+        compose.onAllNodesWithTag("insight-takes", useUnmergedTree = true).fetchSemanticsNodes().any { node ->
+            node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.any { it.text == if (populated) "12" else "0" }
+        }
+    }
+
     /**
      * Opens every screen and pop-up in turn and calls [onSurface] with the surface name (stable, used in allow lists) and a file name (unique, used for
      * pictures). The surface is settled and, for a pop-up, known to be a window over its screen.
@@ -321,11 +331,7 @@ internal class AuditApp(
             val target = visit.name
             open(visit)
             compose.mainClock.advanceTimeBy(1000)
-            if (target == Routes.INSIGHTS) compose.waitUntilIdling {
-                compose.onAllNodesWithTag("insight-takes", useUnmergedTree = true).fetchSemanticsNodes().any { node ->
-                    node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.any { it.text == if (populated) "12" else "0" }
-                }
-            }
+            if (target == Routes.INSIGHTS) awaitInsightsLoaded()
             here(target, target)
             val scrollables = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true).fetchSemanticsNodes()
             scrollables.firstOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0 }?.let { node ->
