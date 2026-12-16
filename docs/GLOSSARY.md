@@ -48,7 +48,7 @@ The English column is the source. The other columns are proposed words, not yet 
 | recording | Recording | Grabación | Enregistrement | Registrazione | 録音 | Gravação | Запись | Kayıt | 录音 |
 | pin | Pin | Fijar | Épingler | Fissa | ピン留め | Fixar | Закрепить | Sabitle | 置顶 |
 | speech | Speech | Voz | Voix | Voce | 音声 | Voz | Речь | Konuşma | 语音 |
-| polishing | Polishing | Pulido | Retouche | Rifinitura | 整形 | Refinamento | Улучшение текста | Metni düzenleme | 润色 |
+| polishing | Polishing | Pulido | Retouche | Rifinitura | 整形 | Refinamento | Улучшение текста | İyileştirme | 润色 |
 | writing | Writing | Redacción | Rédaction | Scrittura | 文章作成 | Escrita | Написание | Yazma | 写作 |
 | typing | Typing | Entrada | Saisie | Digitazione | 入力 | Digitação | Ввод | Yazı girişi | 输入 |
 | delete | Delete | Eliminar | Supprimer | Elimina | 削除 | Excluir | Удалить | Sil | 删除 |
@@ -62,6 +62,8 @@ The English column is the source. The other columns are proposed words, not yet 
 | advanced | Advanced | Avanzado | Avancé | Avanzate | 詳細設定 | Avançado | Дополнительно | Gelişmiş | 高级 |
 | service | Service | Servicio | Service | Servizio | サービス | Serviço | Сервис | Hizmet | 服务 |
 | backup (of speech) | Backup | Respaldo | Secours | Riserva | 予備 | Reserva | Запасной вариант | Yedek seçenek | 备用 |
+
+Polishing and Edit are never the same word in a locale. Turkish: the polishing word is "iyileştirme" or "iyileştir"; "düzenle" is only for Edit, "düzelt" is only for correcting a single word, and never "cila". Decided on 2026-12-16 (the owner delegated the decision). French: retouche or retoucher. Russian: улучшение or улучшить. Brazilian Portuguese: refinamento or refinar. Spanish: the writing connection is "conexión de redacción", never "de escritura". "Private session" is Приватный сеанс, Özel oturum and 私密会话 everywhere, and "Their terms apply" is condizioni in Italian and 利用条件 in Japanese. `GlossaryPolishingWordsTest` checks the retired words.
 
 `delete` matches the existing `delete` resource in each locale. `voice note` matches `quick_tile_label`. `advanced` matches `settings_more_advanced_title`. The other rows are new.
 

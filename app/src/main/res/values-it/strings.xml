@@ -77,9 +77,6 @@
     <string name="vk_cd_undo">Annulla inserimento</string>
     <string name="vk_undone">Rimosso dal campo</string>
     <string name="vk_undone_kept">Rimosso dal campo · ancora in Note</string>
-    <string name="vk_undo_changed">Impossibile annullare · il testo è cambiato</string>
-    <string name="vk_undo_refused">Impossibile annullare in questo campo</string>
-    <string name="vk_undo_unconfirmed">Impossibile confermare l’annullamento · controlla il campo</string>
     <string name="vk_cancelled_kept">Annullato · audio conservato in Note</string>
     <string name="vk_cancelled">Annullato</string>
     <string name="vk_kept">Il campo è cambiato · conservato in BabbleScribe</string>
@@ -92,7 +89,7 @@
     <string name="po_stays_backup">La tua voce e le tue parole restano su questo telefono · il backup Google cifrato continua</string>
     <string name="po_off_line">Attiva per tenere la tua voce e le tue parole su questo telefono</string>
     <string name="po_settings_off">Tieni la tua voce e le tue parole su questo telefono</string>
-    <string name="po_help">Nulla di ciò che dici o scrivi viene inviato a un server o a una connessione cloud finché è attivo, nemmeno al tuo server. Il parlato usa un modello su questo telefono, e la rifinitura con Questo telefono continua a funzionare, mentre le altre rifiniture, le riscritture, i titoli e i comandi vocali sono in pausa. Anche la sincronizzazione è in pausa e non viene eliminato nulla. I backup che hai attivato continuano ad andare al tuo account Google, cifrati con la tua password. È più rigido di Solo telefono e mio server, e lo sostituisce finché è attivo. Disattivalo quando vuoi.</string>
+    <string name="po_help">Nulla di ciò che dici o scrivi viene inviato a un server o a una connessione cloud finché è attivo, nemmeno al tuo server. Il parlato usa un modello su questo telefono, e la rifinitura con Questo telefono continua a funzionare, mentre le altre rifiniture, le riscritture, i titoli e i comandi vocali sono in pausa. Anche la sincronizzazione è in pausa e non viene eliminato nulla. I backup che hai attivato continuano ad andare al tuo account Google, cifrati con la tua password. È più rigido di Solo telefono e il mio server, e lo sostituisce finché è attivo. Disattivalo quando vuoi.</string>
     <string name="settings_board_title">Dalla voce al testo</string>
     <string name="settings_board_advanced_helper">Ordine di voce e rifinitura, servizi, modelli e scrittura</string>
     <string name="settings_polishing_off">La rifinitura è disattivata</string>
@@ -432,7 +429,7 @@
     <string name="phone_unavailable_memory">Servono circa %1$s di memoria</string>
     <string name="phone_unavailable_abi">Questo telefono non può eseguire questo modello</string>
     <string name="phone_dialog_title">Rifinire su questo telefono</string>
-    <string name="phone_dialog_body">%1$s rifinisce le tue parole su questo telefono. Non viene inviato nulla, quindi funziona anche con Solo su questo telefono e in una sessione privata.</string>
+    <string name="phone_dialog_body">%1$s rifinisce le tue parole su questo telefono. Non viene inviato nulla, quindi funziona anche con «Solo su questo telefono» e in una sessione privata.</string>
     <string name="phone_dialog_light">Usa sempre una rifinitura leggera: spariscono intercalari e correzioni parlate, le tue parole restano.</string>
     <string name="phone_dialog_styles">Usa lo stile che scegli: la rifinitura leggera mantiene le tue parole, quella completa corregge anche la grammatica.</string>
     <string name="setup_floating_keyboard_note">La tastiera vocale detta anche in altre app. Puoi attivarla più tardi in Impostazioni, sotto Digitazione.</string>
@@ -460,7 +457,7 @@
     <string name="phone_model_check_failed">Il file del modello non ha superato la verifica ed è stato rimosso.</string>
     <string name="phone_model_check_ok">Controllo del modello superato.</string>
     <string name="phone_model_partial">Download parziale: %1$s</string>
-    <string name="phone_model_privacy">La rifinitura su questo telefono resta su questo telefono. Solo il download passa da internet, da Hugging Face, e non invia nessuna delle tue parole. Funziona con Solo su questo telefono.</string>
+    <string name="phone_model_privacy">La rifinitura su questo telefono resta su questo telefono. Solo il download passa da internet, da Hugging Face, e non invia nessuna delle tue parole. Funziona con «Solo su questo telefono».</string>
     <string name="phone_model_failed_network">Download non riuscito. Controlla la connessione e riprova.</string>
     <string name="phone_model_notice_starting">Avvio</string>
     <string name="phone_model_notice_storage">Spazio libero insufficiente per scaricare il modello.</string>
@@ -560,7 +557,6 @@
     <string name="meeting_find_get_pack">Scarica le etichette dei parlanti per questo telefono · 30 MB · da GitHub e Hugging Face</string>
     <string name="meeting_find_pack_downloading">Download delle etichette dei parlanti · %1$d%%</string>
     <string name="meeting_find_pack_installing">Verifica e installazione…</string>
-    <string name="meeting_find_pack_paused">In pausa, in attesa della rete</string>
     <string name="meeting_find_pack_failed">Il download non è terminato. Riprova.</string>
     <string name="meeting_find_plain">Ottieni la trascrizione senza parlanti</string>
     <string name="meeting_find_retry">Riprova %1$s</string>
@@ -577,9 +573,9 @@
     <string name="meeting_time_plus_words">%1$s, più la scrittura delle parole</string>
     <string name="meeting_line_about_cost">Circa %1$s</string>
     <string name="meeting_line_phone_only">Resta su questo telefono · %1$s</string>
-    <string name="meeting_line_phone_cloud_words">I parlanti vengono trovati su questo telefono · %1$s. Poi %2$d min di audio vanno a %3$s (%4$s) per scrivere le parole. Si applicano i loro termini.%5$s</string>
+    <string name="meeting_line_phone_cloud_words">I parlanti vengono trovati su questo telefono · %1$s. Poi %2$d min di audio vanno a %3$s (%4$s) per scrivere le parole. Si applicano le loro condizioni.%5$s</string>
     <string name="meeting_line_phone_server_words">I parlanti vengono trovati su questo telefono · %1$s. Poi %2$d min di audio vanno al tuo server (%3$s) per scrivere le parole.</string>
-    <string name="meeting_line_cloud_speaker">Invia %1$d min di audio a %2$s (%3$s). Si applicano i loro termini.%4$s</string>
+    <string name="meeting_line_cloud_speaker">Invia %1$d min di audio a %2$s (%3$s). Si applicano le loro condizioni.%4$s</string>
     <string name="meeting_line_turn_phone">Scrive le parole in parti brevi, una per ogni intervento: fino a %1$d richieste a questo telefono. Nessun costo per richiesta. %2$s</string>
     <string name="meeting_line_turn_server">Scrive le parole in parti brevi, una per ogni intervento: fino a %1$d richieste al tuo server (%2$s). Nessun costo per richiesta. %3$s</string>
     <string name="meeting_line_next">Se questo non finisce, si prova poi %1$s. %2$s</string>
@@ -588,8 +584,8 @@
     <string name="meeting_line_none">Ottieni la trascrizione senza parlanti. %1$s</string>
     <string name="meeting_line_speech_phone">Resta su questo telefono.</string>
     <string name="meeting_line_speech_server">Va al tuo server (%1$s).</string>
-    <string name="meeting_line_speech_cloud">Invia %1$d min di audio a %2$s (%3$s). Si applicano i loro termini.%4$s</string>
-    <string name="meeting_line_terms">Si applicano i suoi termini.</string>
+    <string name="meeting_line_speech_cloud">Invia %1$d min di audio a %2$s (%3$s). Si applicano le loro condizioni.%4$s</string>
+    <string name="meeting_line_terms">Si applicano le sue condizioni.</string>
     <string name="meeting_line_speech_none">Nessun passaggio vocale può essere eseguito ora. Controlla il tuo flusso vocale.</string>
     <string name="meeting_pass_channel">Ricerca di chi ha parlato</string>
     <string name="meeting_pass_notify_title">Ricerca di chi ha parlato</string>
@@ -955,7 +951,7 @@
     <string name="share_sheet_this_phone">questo telefono</string>
     <string name="share_sheet_backup_note">Le tue impostazioni di backup restano valide.</string>
     <string name="share_sheet_block_phone_only">Solo su questo telefono è attivo</string>
-    <string name="share_sheet_block_cloud_off">Solo telefono e mio server è attivo</string>
+    <string name="share_sheet_block_cloud_off">Solo telefono e il mio server è attivo</string>
     <string name="share_sheet_block_no_model">Nessun modello su questo telefono per %1$s e nessun server</string>
     <string name="share_sheet_block_no_model_auto">Nessun modello vocale su questo telefono e nessun server</string>
     <string name="share_sheet_block_no_runnable_step">Nessun passaggio del tuo flusso vocale può ancora essere eseguito. Scarica un modello in Modelli o aggiungi una connessione in Connessioni</string>
@@ -1072,7 +1068,7 @@
     <string name="flowscr_removed_connection">Connessione rimossa</string>
     <string name="flowscr_err_check">Controlla il tuo flusso</string>
     <string name="flowscr_phone_only_title">Solo telefono e il mio server</string>
-    <string name="flowscr_phone_only_body">L’audio resta su questo telefono oppure va a server della tua rete, come casa, ufficio, VPN o Tailscale, o al tuo server GPU abbinato. Il tuo server GPU viene usato anche quando è raggiunto via internet. Le connessioni cloud vengono saltate finché questa opzione è attiva.</string>
+    <string name="flowscr_phone_only_body">L’audio resta su questo telefono oppure va a server della tua rete, come casa, ufficio, VPN o Tailscale, o al tuo server GPU. Il tuo server GPU viene usato anche quando è raggiunto via internet. Le connessioni cloud vengono saltate finché questa opzione è attiva.</string>
     <string name="flowscr_phone_only_override">Sostituito al momento: Solo su questo telefono è attivo, quindi nulla esce dal telefono, nemmeno verso il tuo server. %1$s</string>
     <string name="flowscr_https_note">Usa https per questi server quando puoi. L\'http semplice su una rete condivisa permette ad altri di leggere il tuo audio.</string>
     <string name="flowscr_your_flow">Il tuo flusso</string>
@@ -1389,7 +1385,7 @@
     <string name="prv_delete_n">Elimina %1$d</string>
     <string name="prv_keep_them">Mantienile</string>
     <string name="prv_unused_intro">Non sono usate per audio, rifinitura o scrittura e verranno eliminate:</string>
-    <string name="prv_unused_keys">Le chiavi salvate vengono rimosse da questo telefono. Il server GPU associato non viene mai eliminato qui.</string>
+    <string name="prv_unused_keys">Le chiavi salvate vengono rimosse da questo telefono. Il tuo server GPU non viene mai eliminato qui.</string>
     <string name="prv_delete_title">Eliminare %1$s?</string>
     <string name="prv_delete_connection">Elimina connessione</string>
     <string name="prv_keep_connection">Mantieni connessione</string>
@@ -2063,7 +2059,7 @@
     <string name="l10n_st_ss_title">Inviare un breve campione a %1$s?</string>
     <string name="l10n_st_ss_this_service">questo servizio</string>
     <string name="l10n_st_ss_send">Invia campione</string>
-    <string name="l10n_st_ss_body">Invia un secondo di silenzio a %1$s, con la tua chiave. Si applicano i loro termini e la chiamata può essere conteggiata nel tuo utilizzo.</string>
+    <string name="l10n_st_ss_body">Invia un secondo di silenzio a %1$s, con la tua chiave. Si applicano le loro condizioni e la chiamata può essere conteggiata nel tuo utilizzo.</string>
     <string name="l10n_st_ss_testing">Test in corso…</string>
     <string name="l10n_st_ss_test">Prova con un breve campione</string>
     <string name="l10n_st_sj_title">Voce generata</string>
@@ -2516,9 +2512,9 @@
     <string name="lo_ta_polish_first">Invia le parole a %1$s per rifinirle e, se non riesce, può inviarle a %2$s. Si applicano le loro condizioni. Potrebbe essere a pagamento.</string>
     <string name="lo_ta_polish_later">La rifinitura può inviare le tue parole a %1$s se i passaggi precedenti falliscono. Si applicano le loro condizioni. Potrebbe essere a pagamento.</string>
     <string name="lo_ta_send_to">Invia a %1$s</string>
-    <string name="lo_ta_consent_both">Il tuo audio e le tue parole vanno a %1$s (%2$s) solo per questa esecuzione. Si applicano le loro condizioni. Non viene aggiunto al tuo flusso.</string>
-    <string name="lo_ta_consent_words">Le tue parole vanno a %1$s (%2$s) solo per questa esecuzione. Si applicano le loro condizioni. Non viene aggiunto al tuo flusso.</string>
-    <string name="lo_ta_consent_audio">Il tuo audio va a %1$s (%2$s) solo per questa esecuzione. Si applicano le loro condizioni. Non viene aggiunto al tuo flusso.</string>
+    <string name="lo_ta_consent_both">Il tuo audio e le tue parole vanno a %1$s (%2$s) solo per questa esecuzione. Si applicano le loro condizioni. Questa connessione non viene aggiunta al tuo flusso.</string>
+    <string name="lo_ta_consent_words">Le tue parole vanno a %1$s (%2$s) solo per questa esecuzione. Si applicano le loro condizioni. Questa connessione non viene aggiunta al tuo flusso.</string>
+    <string name="lo_ta_consent_audio">Il tuo audio va a %1$s (%2$s) solo per questa esecuzione. Si applicano le loro condizioni. Questa connessione non viene aggiunta al tuo flusso.</string>
     <string name="lo_ta_removed_connection">Una connessione rimossa</string>
     <string name="lo_ta_off_phone_only">disattivato mentre Solo su questo telefono è attivo</string>
     <string name="lo_ta_off_server_only">disattivato mentre Solo telefono e il mio server è attivo</string>
