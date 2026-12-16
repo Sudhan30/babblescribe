@@ -518,7 +518,7 @@ class TextCallTest {
             assertEquals("My GPU server had a problem. Try again later.", redirected.message); assertEquals(302, redirected.status)
             assertEquals(0, other.requestCount)
             server.enqueue(MockResponse().setResponseCode(401))
-            assertEquals("Pair with your private server again", assertThrows(VoiceServerError::class.java) { runBlocking { TranscriptRewrite.rewrite(c, "hello", "formal", true, privateTake = false) } }.message)
+            assertEquals("Pair your GPU server again", assertThrows(VoiceServerError::class.java) { runBlocking { TranscriptRewrite.rewrite(c, "hello", "formal", true, privateTake = false) } }.message)
             server.enqueue(MockResponse().setBody("x".repeat(1_000_001)))
             assertEquals("Server response is too large", assertThrows(IllegalStateException::class.java) { runBlocking { TranscriptRewrite.rewrite(c, "hello", "formal", true, privateTake = false) } }.message)
         } }

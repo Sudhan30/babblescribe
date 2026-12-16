@@ -113,10 +113,10 @@ class RecorderButtonStaysPutTest {
         hold(); open()
         assertFalse(badgeShown())
         // The merged tree is what the screen reader walks: before the read lands nothing in it carries the route wording.
-        compose.onAllNodesWithContentDescription("This take goes to", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("This recording goes to", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("On phone").assertCountEquals(0)
         release(); waitForBadge()
-        compose.onNodeWithTag("route-badge").assertContentDescriptionContains("This take goes to: On phone")
+        compose.onNodeWithTag("route-badge").assertContentDescriptionContains("This recording goes to: On phone")
     }
 
     @Test fun `with no route the row is gone once loaded and the screen is the one it always was`() {
