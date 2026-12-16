@@ -62,7 +62,7 @@ object SecureKeyStorage {
      * a stored slot, which [profileApiKey] cannot tell from an empty one. The text never leaves this class's callers: [toString] hides it.
      */
     internal class KeySlot internal constructor(internal val raw: String?) {
-        override fun toString() = "KeySlot"
+        override fun toString(): String = javaClass.simpleName
     }
 
     /** The slot as stored. Needs no Keystore, so it works when the Keystore does not. */

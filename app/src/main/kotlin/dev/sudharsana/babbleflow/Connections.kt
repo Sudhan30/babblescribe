@@ -437,8 +437,8 @@ object Connections {
             return true
         }
         if (!unchangedOld) SecureKeyStorage.saveProfileApiKey(c, written.id, "")
-        check(c.appPrefs().edit().putString(KEY, Connection.encode(list.filterNot { it.id == written.id } + before)).commit()) { "Could not restore the connection" }
-        if (!unchangedOld && beforeSlot != null) check(SecureKeyStorage.restoreProfileSlot(c, before.id, beforeSlot)) { "Could not restore the key" }
+        check(c.appPrefs().edit().putString(KEY, Connection.encode(list.filterNot { it.id == written.id } + before)).commit())
+        if (!unchangedOld && beforeSlot != null) check(SecureKeyStorage.restoreProfileSlot(c, before.id, beforeSlot))
         return true
     }
 

@@ -57,3 +57,11 @@ class ConnectionDiscardTest {
         assertEquals("My GPU server", Connections.get(c, PAIRED_SERVER_ID)?.name)
     }
 }
+
+class KeySlotTextTest {
+    @org.junit.Test fun `a key slot never shows the stored text`() {
+        val slot = SecureKeyStorage.KeySlot("ENCRYPTED-SECRET-TEXT")
+        org.junit.Assert.assertFalse(slot.toString().contains("SECRET"))
+        org.junit.Assert.assertFalse("$slot".contains("ENCRYPTED"))
+    }
+}
