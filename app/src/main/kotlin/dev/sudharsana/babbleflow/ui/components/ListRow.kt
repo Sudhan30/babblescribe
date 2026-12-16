@@ -46,6 +46,8 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
     onClickLabel: String? = null,
     /** A custom leading slot, such as a tone badge. Wins over [leadingIcon] when both are set. */
     leading: (@Composable () -> Unit)? = null,
+    /** A small line between the title and the supporting text, for a row whose trailing label has no room beside a long name at large text. */
+    belowTitle: (@Composable () -> Unit)? = null,
 ) {
     val hairline = BabbleScribe.colors.hairline
     val inset = LocalCardInset.current
@@ -62,6 +64,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = titleStyle, color = MaterialTheme.colorScheme.onSurface, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis)
+            belowTitle?.invoke()
             if (supporting != null) {
                 Text(supporting, style = supportingStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = supportingMaxLines, overflow = TextOverflow.Ellipsis)
             }

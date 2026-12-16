@@ -162,8 +162,7 @@ import kotlin.math.sin
                                 BarSlot.NOTES->Triple(BarItem.NOTES.route,notes,Icons.AutoMirrored.Rounded.Notes)
                                 else->Triple(BarItem.SETTINGS.route,settings,Icons.Rounded.Settings)}
                             ShortNavigationBarItem(selected=navSelected(screen,route),onClick={navigate(route)},icon={Icon(icon,null)},
-                                label={Text(label,style=MaterialTheme.typography.labelMedium,maxLines=1,textAlign=androidx.compose.ui.text.style.TextAlign.Center,
-                                    autoSize=TextAutoSize.StepBased(minFontSize=BAR_LABEL_MIN_SP.sp,maxFontSize=MaterialTheme.typography.labelMedium.fontSize))},
+                                label={BarLabel(label)},
                                 colors=itemColors)
                         }
                     }
@@ -201,6 +200,17 @@ internal fun swipeLeftWins(dx:Float,dy:Float)=dy>=0f || kotlin.math.abs(dx)>kotl
 
 /** Bar labels shrink to fit but never below this size. */
 internal const val BAR_LABEL_MIN_SP=9
+/**
+ * One bar label. The slot is a quarter of the width, so the label keeps 4 dp of air on each side and shrinks rather than touch the window edge or lose
+ * its last letters. The smallest size is [BAR_LABEL_MIN_SP] in dp whatever the text scale: at 200 percent a 9 sp floor is 18 dp, and a long word such as
+ * "Configurações" cannot fit a quarter of 320 dp at that size.
+ */
+@Composable private fun BarLabel(label:String) {
+    val style=MaterialTheme.typography.labelMedium
+    val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+    Text(label,Modifier.padding(horizontal=4.dp),style=style,maxLines=1,textAlign=androidx.compose.ui.text.style.TextAlign.Center,
+        autoSize=TextAutoSize.StepBased(minFontSize=(BAR_LABEL_MIN_SP/scale).sp,maxFontSize=style.fontSize))
+}
 
 /** The four bar slots in order. Record is the only slot that is not a destination. */
 internal enum class BarSlot {HOME,NOTES,RECORD,SETTINGS}
