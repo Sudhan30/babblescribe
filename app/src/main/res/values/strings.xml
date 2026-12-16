@@ -75,9 +75,6 @@
     <string name="vk_cd_undo">Undo insertion</string>
     <string name="vk_undone">Removed from the field</string>
     <string name="vk_undone_kept">Removed from the field · still in Notes</string>
-    <string name="vk_undo_changed">Undo not possible · the text changed</string>
-    <string name="vk_undo_refused">Undo not possible in this field</string>
-    <string name="vk_undo_unconfirmed">Could not confirm the undo · check the field</string>
     <string name="vk_cancelled_kept">Cancelled · audio kept in Notes</string>
     <string name="vk_cancelled">Cancelled</string>
     <string name="vk_kept">The field changed · kept in BabbleScribe</string>
@@ -565,7 +562,6 @@
     <string name="meeting_find_get_pack">Download speaker labels for this phone · 30 MB · from GitHub and Hugging Face</string>
     <string name="meeting_find_pack_downloading">Downloading speaker labels · %1$d%%</string>
     <string name="meeting_find_pack_installing">Verifying and installing…</string>
-    <string name="meeting_find_pack_paused">Paused, waiting for network</string>
     <string name="meeting_find_pack_failed">The download did not finish. Try again.</string>
     <string name="meeting_find_plain">Get the transcript without speakers</string>
     <string name="meeting_find_retry">Retry %1$s</string>
@@ -1077,7 +1073,7 @@
     <string name="flowscr_removed_connection">Removed connection</string>
     <string name="flowscr_err_check">Check your flow</string>
     <string name="flowscr_phone_only_title">Phone and my server only</string>
-    <string name="flowscr_phone_only_body">Audio stays on this phone or goes to servers on your own network, such as home, office, VPN or Tailscale, or to your paired GPU server. Your GPU server is used even when it is reached over the internet. Cloud connections are skipped while this is on.</string>
+    <string name="flowscr_phone_only_body">Audio stays on this phone or goes to servers on your own network, such as home, office, VPN or Tailscale, or to your GPU server. Your GPU server is used even when it is reached over the internet. Cloud connections are skipped while this is on.</string>
     <string name="flowscr_phone_only_override">Overridden right now: On this phone only is on, so nothing leaves the phone, not even to your own server. %1$s</string>
     <string name="flowscr_https_note">Use https for these servers when you can. Plain http on a shared network lets others on it read your audio.</string>
     <string name="flowscr_your_flow">Your flow</string>
@@ -1394,7 +1390,7 @@
     <string name="prv_delete_n">Delete %1$d</string>
     <string name="prv_keep_them">Keep them</string>
     <string name="prv_unused_intro">These are not used for audio, polishing or writing, and will be deleted:</string>
-    <string name="prv_unused_keys">Their saved keys are removed from this phone. The paired GPU server is never deleted here.</string>
+    <string name="prv_unused_keys">Their saved keys are removed from this phone. Your GPU server is never deleted here.</string>
     <string name="prv_delete_title">Delete %1$s?</string>
     <string name="prv_delete_connection">Delete connection</string>
     <string name="prv_keep_connection">Keep connection</string>

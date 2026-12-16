@@ -77,9 +77,6 @@
     <string name="vk_cd_undo">挿入を元に戻す</string>
     <string name="vk_undone">入力欄から削除しました</string>
     <string name="vk_undone_kept">入力欄から削除しました · ノートには残っています</string>
-    <string name="vk_undo_changed">元に戻せません · テキストが変更されています</string>
-    <string name="vk_undo_refused">このフィールドでは元に戻せません</string>
-    <string name="vk_undo_unconfirmed">元に戻したか確認できません · 入力欄を確認してください</string>
     <string name="vk_cancelled_kept">キャンセル · 音声はノートに保存されています</string>
     <string name="vk_cancelled">キャンセルしました</string>
     <string name="vk_kept">入力欄が変わりました · BabbleScribe に保存しました</string>
@@ -92,7 +89,7 @@
     <string name="po_stays_backup">あなたの声と言葉はこのスマートフォンにとどまります · 暗号化されたGoogleバックアップは引き続き動作します</string>
     <string name="po_off_line">オンにすると、声と言葉をこのスマートフォンにとどめます</string>
     <string name="po_settings_off">声と言葉をこのスマートフォンにとどめる</string>
-    <string name="po_help">オンの間は、あなたが話したり書いたりした内容は、ご自身のサーバーを含め、どのサーバーやクラウド接続にも送られません。音声認識はこのスマートフォンのモデルを使い、「このスマートフォン」での整文は引き続き使えますが、それ以外の整文、書き換え、タイトル、音声コマンドは一時停止します。同期も一時停止し、何も削除されません。オンにしたバックアップは、パスワードで暗号化されたまま引き続きGoogleアカウントに送られます。これは「スマートフォンと自分のサーバーのみ」より厳しく、オンの間はそちらより優先されます。いつでもオフにできます。</string>
+    <string name="po_help">オンの間は、あなたが話したり書いたりした内容は、ご自身のサーバーを含め、どのサーバーやクラウド接続にも送られません。音声認識はこのスマートフォンのモデルを使い、「このスマートフォン」での整形は引き続き使えますが、それ以外の整形、書き換え、タイトル、音声コマンドは一時停止します。同期も一時停止し、何も削除されません。オンにしたバックアップは、パスワードで暗号化されたまま引き続きGoogleアカウントに送られます。これは「このスマートフォンと自分のサーバーのみ」より厳しく、オンの間はそちらより優先されます。いつでもオフにできます。</string>
     <string name="settings_board_title">声から文章まで</string>
     <string name="settings_board_advanced_helper">音声と仕上げの順序、サービス、モデル、文章作成</string>
     <string name="settings_polishing_off">整形はオフです</string>
@@ -227,7 +224,7 @@
     <string name="first_run_title">BabbleScribeにどのように声を聞き取らせますか？</string>
     <string name="first_run_subtitle">まず1つ選んでください。あとで設定からいつでも変更できます。</string>
     <string name="first_run_phone_line">音声はこのスマートフォンの外に出ません。約%1$d MBのダウンロードを1回行えば、オフラインで使えます。</string>
-    <string name="first_run_cloud_line">お持ちのOpenAIやGroqなどのキーを使います。音声はその会社の規約のもとで送られます。</string>
+    <string name="first_run_cloud_line">お持ちのOpenAIやGroqなどのキーを使います。音声はその会社の利用条件のもとで送られます。</string>
     <string name="first_run_server_line">設定コードでGPUサーバーをペアリングします。音声はそのサーバーに送られます。</string>
     <string name="first_run_phone_only_title">このスマートフォンだけを使いますか？</string>
     <string name="first_run_phone_only_confirm">このスマートフォンだけを使う</string>
@@ -560,7 +557,6 @@
     <string name="meeting_find_get_pack">このスマートフォン用の話者ラベルをダウンロード · 30 MB · GitHub と Hugging Face から</string>
     <string name="meeting_find_pack_downloading">話者ラベルをダウンロード中 · %1$d%%</string>
     <string name="meeting_find_pack_installing">確認してインストール中…</string>
-    <string name="meeting_find_pack_paused">一時停止中、ネットワークを待っています</string>
     <string name="meeting_find_pack_failed">ダウンロードが完了しませんでした。もう一度お試しください。</string>
     <string name="meeting_find_plain">話者なしで文字起こしを取得</string>
     <string name="meeting_find_retry">%1$s を再試行</string>
@@ -576,20 +572,20 @@
     <string name="meeting_time_about_hm">約%1$d時間%2$d分</string>
     <string name="meeting_time_plus_words">%1$s、ほかに文字起こしの時間</string>
     <string name="meeting_line_about_cost">約%1$s</string>
-    <string name="meeting_line_phone_only">このスマートフォンの中だけで処理されます · %1$s</string>
-    <string name="meeting_line_phone_cloud_words">話者はこのスマートフォンで判別します · %1$s。そのあと、文字起こしのため%2$d分の音声を%3$s（%4$s）に送信します。先方の利用規約が適用されます。%5$s</string>
+    <string name="meeting_line_phone_only">このスマートフォンにとどまります · %1$s</string>
+    <string name="meeting_line_phone_cloud_words">話者はこのスマートフォンで判別します · %1$s。そのあと、文字起こしのため%2$d分の音声を%3$s（%4$s）に送信します。先方の利用条件が適用されます。%5$s</string>
     <string name="meeting_line_phone_server_words">話者はこのスマートフォンで判別します · %1$s。そのあと、文字起こしのため%2$d分の音声をあなたのサーバー（%3$s）に送信します。</string>
-    <string name="meeting_line_cloud_speaker">%1$d分の音声を%2$s（%3$s）に送信します。先方の利用規約が適用されます。%4$s</string>
+    <string name="meeting_line_cloud_speaker">%1$d分の音声を%2$s（%3$s）に送信します。先方の利用条件が適用されます。%4$s</string>
     <string name="meeting_line_turn_phone">発言ごとに短く区切って文字起こしします。このスマートフォンへのリクエストは最大%1$d回です。リクエストごとの料金はかかりません。%2$s</string>
     <string name="meeting_line_turn_server">発言ごとに短く区切って文字起こしします。あなたのサーバー（%2$s）へのリクエストは最大%1$d回です。リクエストごとの料金はかかりません。%3$s</string>
     <string name="meeting_line_next">これが完了しない場合は、次に%1$sを試します。%2$s</string>
     <string name="meeting_line_next_cloud_short">録音全体が送信されます。</string>
-    <string name="meeting_line_next_phone_short">このスマートフォンの中だけで処理されます。</string>
+    <string name="meeting_line_next_phone_short">このスマートフォンにとどまります。</string>
     <string name="meeting_line_none">話者なしで文字起こしを取得します。%1$s</string>
-    <string name="meeting_line_speech_phone">このスマートフォンの中だけで処理されます。</string>
+    <string name="meeting_line_speech_phone">このスマートフォンにとどまります。</string>
     <string name="meeting_line_speech_server">あなたのサーバー（%1$s）に送信されます。</string>
-    <string name="meeting_line_speech_cloud">%1$d分の音声を%2$s（%3$s）に送信します。先方の利用規約が適用されます。%4$s</string>
-    <string name="meeting_line_terms">先方の利用規約が適用されます。</string>
+    <string name="meeting_line_speech_cloud">%1$d分の音声を%2$s（%3$s）に送信します。先方の利用条件が適用されます。%4$s</string>
+    <string name="meeting_line_terms">先方の利用条件が適用されます。</string>
     <string name="meeting_line_speech_none">今は実行できる音声ステップがありません。音声フローを確認してください。</string>
     <string name="meeting_pass_channel">話した人を判別中</string>
     <string name="meeting_pass_notify_title">話した人を判別中</string>
@@ -955,7 +951,7 @@
     <string name="share_sheet_this_phone">このスマートフォン</string>
     <string name="share_sheet_backup_note">バックアップの設定は引き続き適用されます。</string>
     <string name="share_sheet_block_phone_only">「このスマートフォンのみ」がオンです</string>
-    <string name="share_sheet_block_cloud_off">「スマートフォンと自分のサーバーのみ」がオンです</string>
+    <string name="share_sheet_block_cloud_off">「このスマートフォンと自分のサーバーのみ」がオンです</string>
     <string name="share_sheet_block_no_model">このスマートフォンに%1$s用のモデルがなく、サーバーもありません</string>
     <string name="share_sheet_block_no_model_auto">このスマートフォンに音声モデルがなく、サーバーもありません</string>
     <string name="share_sheet_block_no_runnable_step">音声フローに実行できるステップがまだありません。「モデル」でモデルを入手するか、「接続」で接続を追加してください</string>
@@ -1062,7 +1058,7 @@
     <string name="flowscr_paired_note">自分のGPUサーバー(インターネット経由)</string>
     <string name="flowscr_trace_none">処理できるステップがありませんでした</string>
     <string name="flowscr_trace_trouble">%1$s で問題が発生し、%2$s が引き継ぎました</string>
-    <string name="flowscr_chip_google_words">Googleの無料プランでは、Googleが入力内容を製品の改善に使用することがあり、担当者が確認する場合があります</string>
+    <string name="flowscr_chip_google_words">Googleの無料プランでは、Googleがあなたの言葉を製品の改善に使用することがあり、担当者が確認する場合があります</string>
     <string name="flowscr_chip_google_audio">Googleの無料プランでは、Googleが音声を製品の改善に使用することがあり、担当者が確認する場合があります</string>
     <string name="flowscr_chip_sarvam">Sarvamアカウントで拒否しない限り、音声がモデルの改善に使用されることがあります</string>
     <string name="flowscr_chip_deepgram">リクエストごとにDeepgramのモデル学習と保存を拒否しています。Deepgramの料金が変わる場合があります</string>
@@ -1072,7 +1068,7 @@
     <string name="flowscr_removed_connection">削除された接続</string>
     <string name="flowscr_err_check">フローを確認してください</string>
     <string name="flowscr_phone_only_title">このスマートフォンと自分のサーバーのみ</string>
-    <string name="flowscr_phone_only_body">音声はこのスマートフォンにとどまるか、自宅、職場、VPN、Tailscaleなど自分のネットワーク上のサーバー、またはペアリング済みのGPUサーバーにのみ送られます。GPUサーバーは、インターネット経由で接続する場合でも使われます。オンの間、クラウド接続はスキップされます。</string>
+    <string name="flowscr_phone_only_body">音声はこのスマートフォンにとどまるか、自宅、職場、VPN、Tailscaleなど自分のネットワーク上のサーバー、または自分のGPUサーバーにのみ送られます。GPUサーバーは、インターネット経由で接続する場合でも使われます。オンの間、クラウド接続はスキップされます。</string>
     <string name="flowscr_phone_only_override">現在は上書きされています。「このスマートフォンのみ」がオンのため、ご自身のサーバーを含め、何もスマートフォンの外に出ません。%1$s</string>
     <string name="flowscr_https_note">可能な場合は、これらのサーバーにhttpsを使ってください。共有ネットワークでhttpを使うと、ほかの人に音声を読み取られるおそれがあります。</string>
     <string name="flowscr_your_flow">フロー</string>
@@ -1141,8 +1137,8 @@
     <string name="speakerscr_join_title">%1$s がステップ %2$d として話者ラベルに加わります</string>
     <string name="speakerscr_join_confirm">話者ラベルに追加</string>
     <string name="polishscr_err_settings">設定を確認してください</string>
-    <string name="polishscr_consent_above">上のステップで音声入力を整形できないとき、入力内容は %1$s(%2$s)に送られます。先方の利用条件が適用されます。</string>
-    <string name="polishscr_consent_first">整形を実行するとき、入力内容は %1$s(%2$s)に送られます。先方の利用条件が適用されます。</string>
+    <string name="polishscr_consent_above">上のステップで音声入力を整形できないとき、あなたの言葉は %1$s(%2$s)に送られます。先方の利用条件が適用されます。</string>
+    <string name="polishscr_consent_first">整形を実行するとき、あなたの言葉は %1$s(%2$s)に送られます。先方の利用条件が適用されます。</string>
     <string name="polishscr_trace_none">整形できるステップがありませんでした</string>
     <string name="polishscr_paired_note">サーバーに設定されたモデルで整形します</string>
     <string name="polishscr_fillers_only">整形スタイルが「フィラーの削除のみ」のため、音声入力はこのスマートフォンで整形され、下のステップは音声入力には使われません。ノートで「タイトルを提案」「句読点を修正」「整形」をタップしたときは、引き続きこれらのステップが使われます。</string>
@@ -1151,7 +1147,7 @@
     <string name="polishscr_add_step">ステップを追加</string>
     <string name="polishscr_recent_section">最近のノート</string>
     <string name="polishscr_recent_empty">まだありません。次に整形した音声入力がここに表示されます。</string>
-    <string name="polishscr_learn_more">入力内容は、設定した順にこのフロー内の接続にのみ送られます。プライベートセッションの間や「このスマートフォンと自分のサーバーのみ」がオンの間は、クラウド接続には送られません。接続がフローに加わるのは「フローに追加」をタップしたときだけです。ノートを開くと、どのステップが整形したかを確認できます。</string>
+    <string name="polishscr_learn_more">あなたの言葉は、設定した順にこのフロー内の接続にのみ送られます。プライベートセッションの間や「このスマートフォンと自分のサーバーのみ」がオンの間は、クラウド接続には送られません。接続がフローに加わるのは「フローに追加」をタップしたときだけです。ノートを開くと、どのステップが整形したかを確認できます。</string>
     <string name="polishscr_add_connection_title">整形の接続を追加</string>
     <string name="polishscr_join_title">%1$s がステップ %2$d として整形フローに加わります</string>
     <!-- Insights page (finished look PR 11) -->
@@ -1389,7 +1385,7 @@
     <string name="prv_delete_n">%1$d 件を削除</string>
     <string name="prv_keep_them">残す</string>
     <string name="prv_unused_intro">これらは音声、整形、文章作成のいずれにも使われておらず、削除されます:</string>
-    <string name="prv_unused_keys">保存されているキーはこのスマートフォンから削除されます。ペアリング済みのGPUサーバーはここでは削除されません。</string>
+    <string name="prv_unused_keys">保存されているキーはこのスマートフォンから削除されます。自分のGPUサーバーはここでは削除されません。</string>
     <string name="prv_delete_title">%1$s を削除しますか?</string>
     <string name="prv_delete_connection">接続を削除</string>
     <string name="prv_keep_connection">接続を残す</string>
@@ -2066,7 +2062,7 @@
     <string name="l10n_st_ss_title">%1$s に短いサンプルを送信しますか?</string>
     <string name="l10n_st_ss_this_service">このサービス</string>
     <string name="l10n_st_ss_send">サンプルを送信</string>
-    <string name="l10n_st_ss_body">キーを使って %1$s に 1 秒の無音を送信します。先方の利用規約が適用され、この呼び出しは利用量に含まれる場合があります。</string>
+    <string name="l10n_st_ss_body">キーを使って %1$s に 1 秒の無音を送信します。先方の利用条件が適用され、この呼び出しは利用量に含まれる場合があります。</string>
     <string name="l10n_st_ss_testing">テスト中…</string>
     <string name="l10n_st_ss_test">短いサンプルでテスト</string>
     <string name="l10n_st_sj_title">生成された音声</string>
@@ -2700,7 +2696,7 @@
     <string name="polish_with">%1$s で整える</string>
     <string name="polish_use_title">整えに %1$s を使いますか？</string>
     <string name="polish_use_confirm">整えに使う</string>
-    <string name="use_chip_passes_on">%1$s は送信した内容をモデルを動かす会社に渡します。その会社の規約も適用されます。</string>
+    <string name="use_chip_passes_on">%1$s は送信した内容をモデルを動かす会社に渡します。その会社の利用条件も適用されます。</string>
     <string name="meeting_pass_already_finding">この会議では話者の特定をすでに実行中です。「話者の特定を完了」を使ってください。</string>
     <string name="meeting_pass_gone">この会議はこの端末から削除されました。</string>
     <string name="meeting_pass_not_closed">先に録音を完了してから、話者を特定してください。</string>
