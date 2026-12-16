@@ -55,6 +55,26 @@ class RoutingMigrationTest {
         assertTrue(migrated.active)
     }
 
+    @Test fun `a version 1 step with no consent time and an explicit hold stays held`() {
+        val p = plan(state(trio, flowJson(FlowStep("or-s", addedAt = 0, held = true)), useLocal = false, selected = "or-s"))
+        val migrated = p.speech.steps.single { it.target == "or-s" }
+        assertTrue(migrated.held)
+        assertFalse(migrated.active)
+        assertEquals(0L, migrated.addedAt)
+    }
+
+    @Test fun `a version 1 step with a consent time and an explicit hold stays held`() {
+        val p = plan(state(trio, flowJson(FlowStep("or-s", addedAt = 5, held = true)), useLocal = false, selected = "or-s"))
+        val migrated = p.speech.steps.single { it.target == "or-s" }
+        assertTrue(migrated.held)
+        assertEquals(5L, migrated.addedAt)
+    }
+
+    @Test fun `an unstamped step that is not the old selection stays held and does not replace the phone choice`() {
+        val p = plan(state(trio, flowJson(FlowStep("or-s", addedAt = 0)), useLocal = true))
+        assertTrue(p.speech.steps.single().isPhone)
+    }
+
     @Test fun `the same host with different keys stays two connections`() {
         val p = plan(state(trio), keyOf = { if (it == "or-t") "OTHER" else "K" })
         assertEquals(3, p.connections.size)

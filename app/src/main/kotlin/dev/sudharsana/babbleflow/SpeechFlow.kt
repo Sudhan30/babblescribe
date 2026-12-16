@@ -143,14 +143,25 @@ object SpeechFlows {
     internal fun legacyV1From(storedJson: String?, useLocal: Boolean, selectedSpeech: String?, now: Long): SpeechFlow =
         resolveV1(parseStored(storedJson), legacyTargetOf(useLocal, selectedSpeech), now)
 
-    private fun parseStored(json: String?): SpeechFlow? =
-        json?.let { runCatching { SpeechFlow.fromJson(JsonGuard.objectValue(it)) }.getOrNull() }?.takeIf { it.version == 1 }
+    /** A stored version 1 flow, and the targets whose stored JSON says `held: true`: reading also marks an unstamped step held, and only the stored word is an explicit hold. */
+    private class StoredV1(val flow: SpeechFlow, val explicitlyHeld: Set<String>)
 
-    /** Returns [stored] itself when it agrees with the legacy selection; otherwise a flow derived from the selection. */
-    private fun resolveV1(storedRaw: SpeechFlow?, legacy: String?, now: Long): SpeechFlow {
-        // A version 1 step without a consent time that is the old selection was the person's own choice: it migrates stamped, not held (reading marks every unstamped step held).
-        val stored = storedRaw?.copy(steps = storedRaw.steps.map { if (!it.isPhone && it.target == legacy && it.addedAt <= 0) it.copy(held = false, addedAt = now) else it })
-        if (stored != null && (stored.primary?.target == legacy || (stored.primary == null && legacy == PHONE_TARGET && stored.steps.any { it.held }))) return stored
+    private fun parseStored(json: String?): StoredV1? {
+        val obj = json?.let { runCatching { JsonGuard.objectValue(it) }.getOrNull() } ?: return null
+        val flow = runCatching { SpeechFlow.fromJson(obj) }.getOrNull()?.takeIf { it.version == 1 } ?: return null
+        val steps = obj.optJSONArray("steps")
+        val held = (0 until (steps?.length() ?: 0)).mapNotNull { steps!!.optJSONObject(it) }.filter { it.optBoolean("held") }.map { it.optString("target") }.toSet()
+        return StoredV1(flow, held)
+    }
+
+    /** Returns the stored flow itself when it agrees with the legacy selection; otherwise a flow derived from the selection. */
+    private fun resolveV1(parsed: StoredV1?, legacy: String?, now: Long): SpeechFlow {
+        // A version 1 step without a consent time that is the old selection was the person's own choice: it migrates stamped and released. Only the hold that reading
+        // inferred from the missing stamp is released; a stored `held: true` stays held until a tap on the consent sheet.
+        val stored = parsed?.flow?.let { f ->
+            f.copy(steps = f.steps.map { if (!it.isPhone && it.target == legacy && it.addedAt <= 0 && it.target !in parsed.explicitlyHeld) it.copy(held = false, addedAt = now) else it })
+        }
+        if (stored != null && (stored.primary?.target == legacy || (stored.primary == null && legacy == PHONE_TARGET && stored.steps.any { it.held && it.target in parsed.explicitlyHeld }))) return stored
         val step = stored?.steps?.firstOrNull { it.target == legacy }?.copy(enabled = true)
             ?: legacy?.let { FlowStep(it, addedAt = now) } // the old selection was the user's explicit choice
         return SpeechFlow(
