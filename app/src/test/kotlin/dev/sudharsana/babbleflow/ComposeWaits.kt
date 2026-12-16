@@ -102,3 +102,41 @@ fun awaitIdling(what: String, timeoutMillis: Long = WAIT_MILLIS, seen: () -> Any
 }
 
 private const val POLL_MILLIS = 5L
+
+/**
+ * Lets a Compose test wait for the phone model check that a polishing screen runs on `Dispatchers.IO` (`produceState` reading [LocalPhoneModel.deviceProvider]).
+ *
+ * Until that check lands the screen holds no phone model, and the switch takes its "nothing to run on" path: a tap made first never opens the consent
+ * dialog or adds the installed model, whatever the test set up. Nothing on screen says the check is done (a first run with no steps shows no model line),
+ * so this watches the thread that did it. [install] wraps the current provider to remember the first thread that is not the test thread to call it. That
+ * thread runs the whole check without suspending, so once the provider has returned and the thread is parked (WAITING or TIMED_WAITING) the check has finished and its result is posted to the main
+ * looper, which [awaitPhoneModelLoaded] then idles. Call [install] after the test sets its own provider and before `setContent`.
+ */
+class PhoneModelLoadProbe {
+    @Volatile private var loader: Thread? = null
+    private val running = java.util.concurrent.atomic.AtomicInteger()
+    private val returned = java.util.concurrent.atomic.AtomicInteger()
+
+    fun install() {
+        val test = Thread.currentThread()
+        val real = LocalPhoneModel.deviceProvider
+        loader = null
+        running.set(0)
+        returned.set(0)
+        LocalPhoneModel.deviceProvider = { context ->
+            val background = Thread.currentThread() !== test
+            if (background) { loader = Thread.currentThread(); running.incrementAndGet() }
+            try { real(context) } finally { if (background) returned.incrementAndGet() }
+        }
+    }
+
+    fun awaitPhoneModelLoaded(rule: ComposeTestRule) {
+        // The provider has returned (it may park inside, as a slowed one does), and the thread that called it has gone back to waiting.
+        rule.waitUntilIdling {
+            returned.get() > 0 && returned.get() == running.get() && loader?.state.let { it == Thread.State.WAITING || it == Thread.State.TIMED_WAITING }
+        }
+        // The result was posted just before the thread parked, after the last idle of the wait above.
+        shadowOf(Looper.getMainLooper()).idle()
+        rule.waitForIdle()
+    }
+}
