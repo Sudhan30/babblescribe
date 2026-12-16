@@ -47,6 +47,8 @@ internal val LEGAL_DOCUMENTS = listOf(
     LegalDocument(licenceOf("sherpa-onnx"), literal("Apache License 2.0"), "legal/licenses/sherpa-onnx-Apache-2.0.txt"),
     LegalDocument(licenceOf("ONNX Runtime"), literal("MIT License"), "legal/licenses/onnxruntime-MIT.txt"),
     // THIRD_PARTY_NOTICE.txt from the litertlm-android AAR, byte for byte (about 2.25 MB). ThirdPartyNoticeTest keeps it equal to the pinned AAR.
+    // ThirdPartyNotices.txt of the ONNX Runtime version inside the sherpa-onnx AAR, byte for byte. OnnxRuntimeNoticeTest keeps it equal to the pinned release.
+    LegalDocument(thirdPartyOf("ONNX Runtime"), resource(R.string.l10n_set_licences_third_party_sub), ONNXRUNTIME_NOTICE_ASSET, paged = true),
     LegalDocument(thirdPartyOf("LiteRT LM"), resource(R.string.l10n_set_licences_third_party_sub), LITERTLM_NOTICE_ASSET, paged = true),
     LegalDocument(licenceOf("pyannote segmentation"), withSpeakers("MIT License"), "legal/licenses/pyannote-segmentation-MIT.txt"),
     LegalDocument(licenceOf("Nemotron"), withSpeechModel("OpenMDW License 1.1"), "legal/licenses/OpenMDW-1.1.txt"),
@@ -54,6 +56,7 @@ internal val LEGAL_DOCUMENTS = listOf(
 )
 
 internal const val LIBRARIES_ASSET = "legal/aboutlibraries.json"
+internal const val ONNXRUNTIME_NOTICE_ASSET = "legal/licenses/onnxruntime-THIRD_PARTY_NOTICE.txt"
 internal const val LITERTLM_NOTICE_ASSET = "legal/licenses/litertlm-THIRD_PARTY_NOTICE.txt"
 
 internal fun readLegalAsset(c: Context, path: String): String =
