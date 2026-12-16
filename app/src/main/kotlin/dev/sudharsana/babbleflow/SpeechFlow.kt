@@ -301,18 +301,6 @@ object SpeechFlows {
             .putBoolean("server_allow_http", profile.allowHttp).putBoolean("server_allow_no_key", profile.allowNoKey).apply()
     }
 
-    /**
-     * Makes [connection] with [model] the whole flow. The step is the user's explicit choice, so it is stamped now. A step that is
-     * already in the flow keeps its place data. Replaces every other step, so only a caller that really means "only this" may use it;
-     * choosing a phone model goes through [usePhone] instead.
-     */
-    fun activate(c: Context, connection: Connection?, model: String, language: String = "auto") {
-        val current = load(c)
-        val target = connection?.id ?: PHONE_TARGET
-        val existing = current.steps.firstOrNull { it.target == target && (connection == null || (it.model == model && it.language == language)) }
-        val step = existing?.copy(enabled = true, held = false) ?: FlowStep(target, addedAt = System.currentTimeMillis(), id = newStepId("s"), model = model, language = language)
-        save(c, current.copy(steps = listOf(step)))
-    }
 
     /**
      * The user picked a phone model (the `model_name` pref already names it). Only the phone step changes: it is switched on, released

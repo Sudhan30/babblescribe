@@ -250,4 +250,20 @@ class SuggestTitleUiTest {
             assertTrue("no title call was made",sent.isEmpty());assertEquals(0,built.get());assertEquals("",stored().title)
         } finally {TextCall.built=null}
     }
+
+    @Test fun `a polishing step never agreed to is not the title route and the writing choice is tried next`() {
+        val never=ProviderProfile("or","OpenRouter","text","chat","https://openrouter.ai/api/v1","m",allowNoKey=true)
+        app.saveConnection(never,"")
+        val writer=ProviderProfile("writer","Writer","text","chat","https://writer.local/v1","wm",allowNoKey=true)
+        app.saveConnection(writer,"");WritingChoices.save(app,WritingChoice(1,"writer","wm"))
+        app.appPrefs().edit().putString(PolishFlows.KEY,PolishFlow(1,true,listOf(FlowStep("or",addedAt=0,model="m"))).json().toString()).commit()
+        val ready=TitleButtonRoute.capture(app) as TitleButtonRoute.Ready
+        assertEquals("writer",ready.route.profile?.id)
+    }
+    @Test fun `a polishing step never agreed to alone leaves the title route with nothing chosen`() {
+        val never=ProviderProfile("or","OpenRouter","text","chat","https://openrouter.ai/api/v1","m",allowNoKey=true)
+        app.saveConnection(never,"")
+        app.appPrefs().edit().putString(PolishFlows.KEY,PolishFlow(1,true,listOf(FlowStep("or",addedAt=0,model="m"))).json().toString()).commit()
+        assertTrue(TitleButtonRoute.capture(app) is TitleButtonRoute.Unavailable)
+    }
 }

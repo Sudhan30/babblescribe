@@ -109,7 +109,8 @@ object CleanupRouting {
         val enabled=flow.steps.filter {it.enabled}
         val step=enabled.firstOrNull() ?: error(PolishNotices.CHOOSE_MODEL)
         if(!chain) {
-            check(!step.held) {PolishFlows.HELD}
+            // The same refusal as the chain below: a held step, or a connection step the person never agreed to (the This phone step sends nothing, so it needs no consent time).
+            check(!step.held && (step.addedAt>0 || step.isPhone)) {if(step.held)PolishFlows.HELD else PolishNotices.CHOOSE_MODEL}
             return captureStep(c,step.target,step.model).copy(style=style,stepId=step.id)
         }
         // The This phone step sends nothing anywhere, so it needs no consent time (the stamp the connections carry).
@@ -763,7 +764,9 @@ object PolishSample {
         val cloudAllowed=SpeechFlows.load(c).cloudAllowed
         if(CleanupRouting.cloudBlocked(ungated,privateSession,cloudAllowed))return SamplePlan.Refused(if(PhoneOnly.isOn())PHONE_ONLY_SAMPLE else if(privateSession)CLOUD_OFF_PRIVATE else CLOUD_OFF_GATE)
         // A sample goes to one place and says where before it is sent, so it uses the first step the take may use and never falls back.
-        val route=CleanupRouting.capture(c,privateSession,cloudAllowed,style)?.copy(then=emptyList()) ?: return SamplePlan.Refused(PolishStyleCopy.polishingOff(c))
+        // The flow, a key or the installed model can change between the read above and this one: that is a refusal like the first, never an error out of the page.
+        val captured=runCatching {CleanupRouting.capture(c,privateSession,cloudAllowed,style)}.getOrElse {return SamplePlan.Refused(if(it.message==PolishFlows.HELD)PolishFlows.HELD else PolishStyleCopy.needsConnection(c,style.id))}
+        val route=captured?.copy(then=emptyList()) ?: return SamplePlan.Refused(PolishStyleCopy.polishingOff(c))
         return SamplePlan.Ready(route,destination(route))
     }
     /** Who ran a style other than the one asked for: this phone for a phone step, otherwise the paired server. */

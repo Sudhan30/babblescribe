@@ -389,6 +389,16 @@ class PolishFlowScreenTest {
         assertFalse(step.held)
         assertTrue("the sheet said words will go there", step.enabled)
     }
+
+    @Test fun `the consent sheet does not count a step that was never agreed to as a step above`() {
+        val never = st("alpha").copy(addedAt = 0)
+        val held = st("beta").copy(held = true)
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(never, held)).json().toString()).commit()
+        show()
+        compose.onNodeWithText("Beta", useUnmergedTree = true).performScrollTo().performClick()
+        val host = connectionHost(Connections.all(c).first { it.id == "beta" }.baseUrl)
+        compose.onNodeWithText(polishConsentText(c, "Beta", host, false)).assertExists()
+    }
 }
 
 /** The empty Recent notes card must not clip its text at a large font scale. */
