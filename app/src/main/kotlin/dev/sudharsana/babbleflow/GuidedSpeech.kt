@@ -399,7 +399,7 @@ internal fun usablePairedServer(c: Context): Connection? {
     }
 }
 
-@Composable private fun GuidedSpeechConfirm(
+@Composable internal fun GuidedSpeechConfirm(
     c: Context,
     prefs: SharedPreferences,
     connection: Connection,
@@ -422,7 +422,7 @@ internal fun usablePairedServer(c: Context): Connection? {
     val switchedOffNames = remember(connection.id) { SpeechFlows.switchedOffBy(c, connection.id) }
     val skipsPrivate = remember(connection.id, confirmModel, confirmLanguage) {
         if (connection.kind == ConnectionKind.GEMINI) {
-            SpeechFlows.addedSkipInPrivate(SpeechFlows.load(c), connection, connection.id, confirmModel, confirmLanguage)
+            SpeechFlows.confirmedStepFor(c, connection, confirmModel, confirmLanguage).skipInPrivate
         } else false
     }
     val host = remember(connection.baseUrl) { connectionHost(connection.baseUrl) }

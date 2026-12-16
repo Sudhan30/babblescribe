@@ -459,9 +459,7 @@ object SpeechFlows {
             require(connection.supports(Task.SPEECH)) { "${connection.name} is not a speech connection" }
             val existing = kept.firstOrNull { it.target == target }
             require(existing != null || model.isNotBlank() || connection.kind == ConnectionKind.PAIRED) { "Choose a model for ${connection.name}" }
-            val chosen = existing?.copy(
-                enabled = true, held = false, addedAt = now, skipInPrivate = addedSkipInPrivate(flow, connection, target, existing.model, existing.language),
-            ) ?: freshStep(connection, target, model, language.ifBlank { "auto" }, now)
+            val chosen = confirmedStep(flow, connection, kept, model, language, now)
             try {
                 speechProfile(connection, chosen).validate(SecureKeyStorage.profileApiKey(c, connection.id))
             } catch (e: Exception) {
@@ -471,6 +469,25 @@ object SpeechFlows {
             listOf(chosen) + net + kept.filter { !it.isPhone && it.id != chosen.id }.map { it.copy(enabled = false) }
         }
         saveChecked(c, flow.copy(steps = steps))
+    }
+
+    /**
+     * The step [useFirst] leaves for [connection]: its first stored step in [kept] (keeping its own model, language and private session rule) or a new one
+     * from [model] and [language]. The consent dialog reads the same answer, so what it says about the model, language and private sessions is what is stored.
+     */
+    internal fun confirmedStep(flow: SpeechFlow, connection: Connection, kept: List<FlowStep>, model: String, language: String, now: Long): FlowStep {
+        val existing = kept.firstOrNull { it.target == connection.id }
+        return existing?.copy(
+            enabled = true, held = false, addedAt = now, skipInPrivate = addedSkipInPrivate(flow, connection, connection.id, existing.model, existing.language),
+        ) ?: freshStep(connection, connection.id, model, language.ifBlank { "auto" }, now)
+    }
+
+    /** The step the consent dialog describes: the one [useFirst] will store for [connection] given the stored flow. Reads only. */
+    fun confirmedStepFor(c: Context, connection: Connection, model: String, language: String): FlowStep {
+        val flow = load(c)
+        val connections = Connections.all(c)
+        val kept = flow.steps.filter { it.isPhone || connections.any { x -> x.id == it.target } }
+        return confirmedStep(flow, connection, kept, model, language, 0)
     }
 
     /** Whether a phone model is ready for the automatic last resort. Asks the ABI and never waits for the engine to load, so a tap never blocks. */

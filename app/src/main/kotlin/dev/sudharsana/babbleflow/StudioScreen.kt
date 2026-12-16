@@ -84,6 +84,8 @@ import dev.sudharsana.babbleflow.ui.MicOrbState
 import dev.sudharsana.babbleflow.ui.components.DialogText
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.GroupStyle
+import dev.sudharsana.babbleflow.ui.components.InlineStatus
+import dev.sudharsana.babbleflow.ui.components.StatusKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -485,6 +487,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 }
                 var speechFixed by remember(state.phase, state.failure?.stepId, state.message) { mutableStateOf(false) }
                 var pickingFor by remember { mutableStateOf<RefusedModelAction?>(null) }
+                var fixFailed by remember(state.phase, state.failure?.stepId, state.message) { mutableStateOf(false) }
                 if (speechRefused != null) {
                     Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
@@ -501,8 +504,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                         actionLabel,
                         {
                             if (speechRefused.nextModel != null) {
-                                speechRefused.applyNext(c)
-                                speechFixed = true
+                                if (speechRefused.applyNext(c)) speechFixed = true else fixFailed = true
                                 stepRevision++
                             } else {
                                 pickingFor = speechRefused
@@ -516,12 +518,12 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                         c, action.connection, action.task, action.connection.name, action.step.model, action.step.language,
                         stringResource(R.string.l10n_set_save), browseOnOpen = true, onDismiss = { pickingFor = null },
                     ) { model, lang ->
-                        SpeechFlows.updateStep(c, action.step.id, model, lang)
+                        if (action.apply(c, model, lang)) speechFixed = true else fixFailed = true
                         pickingFor = null
-                        speechFixed = true
                         stepRevision++
                     }
                 }
+                if (fixFailed && !speechFixed) InlineStatus(stringResource(R.string.flowscr_err_save_step), kind = StatusKind.Problem)
                 PrimaryButton(
                     stringResource(if (state.retry) R.string.l10n_dr_st_retry_transcription else R.string.l10n_dr_st_record_again), onRetry,
                     // A retry reuses the saved audio, so it needs no microphone; only recording again does.
@@ -790,6 +792,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
     var polishStepRevision by remember { mutableIntStateOf(0) }
     var polishFixed by remember(output.original, output.warning, output.polishRefusedStepId) { mutableStateOf(false) }
     var pickingPolish by remember { mutableStateOf<RefusedModelAction?>(null) }
+    var polishFixFailed by remember(output.original, output.warning, output.polishRefusedStepId) { mutableStateOf(false) }
     val polishAction = remember(output.warning, output.polishRefusedStepId, polishStepRevision) {
         if (isModelRefusedWarning(output.warning)) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
     }
@@ -798,9 +801,8 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
             c, action.connection, Task.POLISH, action.connection.name, action.step.model, null,
             stringResource(R.string.l10n_set_save), browseOnOpen = true, onDismiss = { pickingPolish = null },
         ) { model, _ ->
-            PolishFlows.updateStep(c, action.step.id, model)
+            if (action.apply(c, model, null)) polishFixed = true else polishFixFailed = true
             pickingPolish = null
-            polishFixed = true
             polishStepRevision++
         }
     }
@@ -816,8 +818,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
                 actionLabel, Modifier.testTag("refused-polish-action"), leadingIcon = Icons.Rounded.Refresh,
                 onClick = {
                     if (polishAction.nextModel != null) {
-                        polishAction.applyNext(c)
-                        polishFixed = true
+                        if (polishAction.applyNext(c)) polishFixed = true else polishFixFailed = true
                         polishStepRevision++
                     } else {
                         pickingPolish = polishAction
@@ -825,6 +826,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
                 },
             )
         }
+        if (polishFixFailed && !polishFixed && ready) InlineStatus(stringResource(R.string.flowscr_err_save_step), kind = StatusKind.Problem)
         if (state.cleanupRetry && ready) {
             ListRow(stringResource(R.string.l10n_st_retry_polishing), leadingIcon = Icons.Rounded.Refresh, onClick = controller::retryCleanup)
         }
@@ -855,15 +857,14 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
     onUpdated: () -> Unit,
 ) {
     var picking by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     if (picking) {
         ModelStepDialog(
             c, action.connection, action.task, action.connection.name, action.step.model,
             if (action.task == Task.SPEECH) action.step.language else null,
             stringResource(R.string.l10n_set_save), browseOnOpen = true, onDismiss = onDismiss,
         ) { model, lang ->
-            if (action.task == Task.SPEECH) SpeechFlows.updateStep(c, action.step.id, model, lang)
-            else PolishFlows.updateStep(c, action.step.id, model)
-            onUpdated()
+            if (action.apply(c, model, lang)) onUpdated() else { failed = true; picking = false }
         }
         return
     }
@@ -876,8 +877,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
             if (action.nextModel != null) {
-                action.applyNext(c)
-                onUpdated()
+                if (action.applyNext(c)) onUpdated() else failed = true
             } else {
                 picking = true
             }
@@ -885,5 +885,6 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
         modifier = Modifier.testTag("refused-model-dialog"),
     ) {
         DialogText(stringResource(R.string.model_refused_notice, action.connection.name))
+        if (failed) InlineStatus(stringResource(R.string.flowscr_err_save_step), kind = StatusKind.Problem)
     }
 }
