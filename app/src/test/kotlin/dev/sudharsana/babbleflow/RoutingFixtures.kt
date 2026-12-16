@@ -21,6 +21,18 @@ internal fun ProviderProfile.toConnection() = Connection(id, name, kind(), baseU
 internal fun Context.saveConnection(profile: ProviderProfile, key: String = ""): Connection =
     profile.toConnection().also { Connections.save(this, it, key) }
 
+/**
+ * Test only: makes [connection] with [model] the whole speech flow, or the phone for null. It writes a stamped, released step the way a finished
+ * consent would, so the app never calls it: only a tap on the consent sheet may release a hold.
+ */
+internal fun SpeechFlows.activate(c: Context, connection: Connection?, model: String, language: String = "auto") {
+    val current = load(c)
+    val target = connection?.id ?: PHONE_TARGET
+    val existing = current.steps.firstOrNull { it.target == target && (connection == null || (it.model == model && it.language == language)) }
+    val step = existing?.copy(enabled = true, held = false) ?: FlowStep(target, addedAt = System.currentTimeMillis(), id = newStepId("s"), model = model, language = language)
+    save(c, current.copy(steps = listOf(step)))
+}
+
 /** Makes [profile] the whole speech flow, or the phone for null. */
 internal fun Context.activateSpeech(profile: ProviderProfile?) {
     SpeechFlows.activate(this, profile?.toConnection(), profile?.model.orEmpty(), profile?.language ?: "auto")
