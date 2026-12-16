@@ -473,7 +473,8 @@ object SpeechFlows {
 
     /**
      * The step [useFirst] leaves for [connection]: its first stored step in [kept] (keeping its own model, language and private session rule) or a new one
-     * from [model] and [language]. The consent dialog reads the same answer, so what it says about the model, language and private sessions is what is stored.
+     * from [model] and [language]. The consent dialog reads the same answer for the private session line, so what it says about private takes is what is stored.
+     * The dialog does not show the model or language.
      */
     internal fun confirmedStep(flow: SpeechFlow, connection: Connection, kept: List<FlowStep>, model: String, language: String, now: Long): FlowStep {
         val existing = kept.firstOrNull { it.target == connection.id }
@@ -528,11 +529,11 @@ object SpeechFlows {
         }
     }
 
-    /** Changes the model and language of the one step [stepId]. Nothing else in the flow changes, and it needs no new consent. */
+    /** Changes the model and language of the one step [stepId]. Nothing else in the flow changes, and it needs no new consent. Throws, with the flow as it was, when it cannot be stored: the write is [saveChecked]. */
     fun updateStep(c: Context, stepId: String, model: String, language: String) {
         val flow = load(c)
         require(flow.steps.any { it.id == stepId }) { "This step no longer exists" }
-        save(c, flow.copy(steps = flow.steps.map { if (it.id == stepId) it.copy(model = model.trim(), language = language.trim().ifBlank { "auto" }) else it }))
+        saveChecked(c, flow.copy(steps = flow.steps.map { if (it.id == stepId) it.copy(model = model.trim(), language = language.trim().ifBlank { "auto" }) else it }))
     }
 
     /** Marks every stored step of [id] held inside [edit], editing the stored JSON directly: no validation of the rest of the flow. */

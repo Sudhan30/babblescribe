@@ -187,6 +187,22 @@ class RefusedModelActionTest {
         assertEquals("openai/whisper-large-v3", SpeechFlows.load(c).steps.single().model)
     }
 
+    @Test fun `RefusedModelDialog shows its error and does not report an update when the switch is refused`() {
+        saveOpenRouter("or")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("or", addedAt = 1, id = "step-gone", model = "openai/whisper-large-v3", language = "auto"))))
+        val action = refusedModelAction(c, "step-gone", Task.SPEECH)!!
+        // The step is removed before the tap, so the flow refuses the change.
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0, id = "p"))))
+        var updated = false
+        compose.setContent {
+            BabbleFlowTheme(false) { RefusedModelDialog(c, action, onDismiss = {}, onUpdated = { updated = true }) }
+        }
+        compose.onNodeWithText(action.buttonLabel(c)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(c.getString(R.string.flowscr_err_save_step)).assertExists()
+        assertEquals(false, updated)
+    }
+
     @Test fun `floating mic OverlayErrors uses model_refused_notice and opens STUDIO with in-memory handoff`() {
         val state = StudioState(
             phase = StudioPhase.ERROR,

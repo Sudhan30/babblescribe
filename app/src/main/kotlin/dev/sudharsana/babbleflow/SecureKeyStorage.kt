@@ -57,6 +57,24 @@ object SecureKeyStorage {
     }
     fun saveProfileApiKey(context: Context, id: String, value: String) = save(context, "profile_" + id, value)
 
+    /**
+     * One profile key slot exactly as stored: the encrypted text, or null for an empty slot. A slot the Keystore cannot decrypt is still
+     * a stored slot, which [profileApiKey] cannot tell from an empty one. The text never leaves this class's callers: [toString] hides it.
+     */
+    internal class KeySlot internal constructor(internal val raw: String?) {
+        override fun toString() = "KeySlot"
+    }
+
+    /** The slot as stored. Needs no Keystore, so it works when the Keystore does not. */
+    internal fun profileSlot(context: Context, id: String): KeySlot = synchronized(lock) { KeySlot(securePrefs(context).getString("profile_" + id, null)) }
+
+    /** Puts [slot] back as it was, byte for byte, with no Keystore. True when the commit succeeded. */
+    internal fun restoreProfileSlot(context: Context, id: String, slot: KeySlot): Boolean = synchronized(lock) {
+        val editor = securePrefs(context).edit()
+        if (slot.raw == null) editor.remove("profile_" + id) else editor.putString("profile_" + id, slot.raw)
+        editor.commit()
+    }
+
     fun serverApiKey(context: Context): String = synchronized(lock) {
         securePrefs(context).getString("server_api_key", null)?.let { decrypt(it) } ?: ""
     }

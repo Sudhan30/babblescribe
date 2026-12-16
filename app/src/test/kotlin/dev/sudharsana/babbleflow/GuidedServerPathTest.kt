@@ -74,12 +74,15 @@ class GuidedServerPathTest {
     private val oldServer = Connection(PAIRED_SERVER_ID, "My GPU server", ConnectionKind.PAIRED, "https://old.example.org/v1", allowNoKey = false)
     private val newServer = Connection(PAIRED_SERVER_ID, "My GPU server", ConnectionKind.PAIRED, "https://new.example.org/v1", allowNoKey = false)
 
+    private var armedRefusal = false
+
     private fun showServerConfirm() {
         Connections.save(c, oldServer, "tok-old")
+        val host = FlakyPrefsContext(c) { name -> name == Prefs.FILE && armedRefusal }
         compose.setContent {
             BabbleFlowTheme(false) {
                 GuidedSpeechConfirm(
-                    c, prefs, newServer, "tok-new", writeConnection = true, isServer = true, confirmModel = "whisper-large-v3", confirmLanguage = "auto",
+                    host, prefs, newServer, "tok-new", writeConnection = true, isServer = true, confirmModel = "whisper-large-v3", confirmLanguage = "auto",
                     clipStamp = null, onConfirmed = {}, onDismiss = {},
                 )
             }
@@ -88,25 +91,36 @@ class GuidedServerPathTest {
 
     @Test fun `failed confirm restores remembered server record and token together`() {
         showServerConfirm()
-        // The step write fails after the new record and token were committed; the undo must put the old record and the old token back.
         FakeAndroidKeyStore.failGetKey = { Throwable().stackTrace.any { it.methodName == "useFirst" } }
         compose.onNodeWithText("Use for dictation").performClick()
+        FakeAndroidKeyStore.failGetKey = null
         compose.onNodeWithText(c.getString(R.string.flowscr_err_add), substring = true).assertIsDisplayed()
         compose.onAllNodesWithText(c.getString(R.string.l10n_srv_check_details), substring = true).assertCountEquals(0)
-        FakeAndroidKeyStore.failGetKey = null
         assertEquals("https://old.example.org/v1", Connections.get(c, PAIRED_SERVER_ID)?.baseUrl)
         assertEquals("tok-old", SecureKeyStorage.profileApiKey(c, PAIRED_SERVER_ID))
     }
 
-    @Test fun `a failing undo does not crash the tap and the person is told to check the connection`() {
+    @Test fun `the old token survives when the Keystore fails at the key write and again during the undo`() {
         showServerConfirm()
         FakeAndroidKeyStore.failGetKey = {
-            Throwable().stackTrace.any { it.methodName == "useFirst" || (it.className.endsWith("Connections") && it.methodName.startsWith("discard")) }
+            Throwable().stackTrace.any { it.className.endsWith("Connections") && (it.methodName == "save" || it.methodName.startsWith("discard")) }
         }
+        compose.onNodeWithText("Use for dictation").performClick()
+        FakeAndroidKeyStore.failGetKey = null
+        compose.onNodeWithText(c.getString(R.string.flowscr_err_add), substring = true).assertIsDisplayed()
+        assertEquals("https://old.example.org/v1", Connections.get(c, PAIRED_SERVER_ID)?.baseUrl)
+        assertEquals("tok-old", SecureKeyStorage.profileApiKey(c, PAIRED_SERVER_ID))
+    }
+
+    @Test fun `a refused undo does not crash the tap and the person is told to check the connection`() {
+        showServerConfirm()
+        FakeAndroidKeyStore.failGetKey = { Throwable().stackTrace.any { it.methodName == "useFirst" }.also { if (it) armedRefusal = true } }
         compose.onNodeWithText("Use for dictation").performClick()
         FakeAndroidKeyStore.failGetKey = null
         compose.onNodeWithText(c.getString(R.string.l10n_srv_check_details), substring = true).assertIsDisplayed()
         compose.onNodeWithText(c.getString(R.string.flowscr_err_add), substring = true).assertIsDisplayed()
+        // Nothing was restored after the refusal, and no old key sits beside the new address.
+        assertNull(SecureKeyStorage.profileSlot(c, PAIRED_SERVER_ID).raw)
     }
 
     @Test fun `already paired server with no step goes straight to confirm with blank model and survives rotation`() {

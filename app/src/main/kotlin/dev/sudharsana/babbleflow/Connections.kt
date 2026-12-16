@@ -407,14 +407,22 @@ object Connections {
     /**
      * Undoes only what a guided confirm just wrote: acts only when the stored record equals [written] and its key slot holds
      * [writtenKey] or nothing. Without [before], removes a connection this tap created unless any flow, writing choice, or legacy
-     * mirror names it. With [before], clears the new slot, restores the remembered record, and writes [beforeKey] back.
+     * mirror names it. With [before], clears the new slot, commits the remembered record, and only when that commit succeeded puts the old key
+     * slot back exactly as it was stored ([beforeSlot], needing no Keystore). A slot that still holds that text is left alone.
+     * The order keeps an old key from ever sitting beside a new address. Throws when a step of the undo is refused: the caller must then not
+     * claim the old state is back.
      */
-    internal fun discard(c: Context, written: Connection, writtenKey: String, before: Connection? = null, beforeKey: String = ""): Boolean {
+    internal fun discard(c: Context, written: Connection, writtenKey: String, before: Connection? = null, beforeSlot: SecureKeyStorage.KeySlot? = null): Boolean {
         val list = all(c)
         val stored = list.firstOrNull { it.id == written.id } ?: return false
         if (stored != written) return false
-        val currentKey = SecureKeyStorage.profileApiKey(c, written.id)
-        if (currentKey != writtenKey && currentKey.isNotEmpty()) return false
+        val slotNow = SecureKeyStorage.profileSlot(c, written.id)
+        val unchangedOld = before != null && beforeSlot != null && slotNow.raw == beforeSlot.raw &&
+            connectionOrigin(before.baseUrl) == connectionOrigin(written.baseUrl)
+        if (!unchangedOld) {
+            val currentKey = SecureKeyStorage.profileApiKey(c, written.id)
+            if (currentKey != writtenKey && currentKey.isNotEmpty()) return false
+        }
         if (before == null) {
             val p = c.appPrefs()
             val id = written.id
@@ -428,9 +436,9 @@ object Connections {
             write(c, list.filterNot { it.id == id })
             return true
         }
-        SecureKeyStorage.saveProfileApiKey(c, written.id, "")
-        write(c, list.filterNot { it.id == written.id } + before)
-        SecureKeyStorage.saveProfileApiKey(c, before.id, beforeKey)
+        if (!unchangedOld) SecureKeyStorage.saveProfileApiKey(c, written.id, "")
+        check(c.appPrefs().edit().putString(KEY, Connection.encode(list.filterNot { it.id == written.id } + before)).commit()) { "Could not restore the connection" }
+        if (!unchangedOld && beforeSlot != null) check(SecureKeyStorage.restoreProfileSlot(c, before.id, beforeSlot)) { "Could not restore the key" }
         return true
     }
 

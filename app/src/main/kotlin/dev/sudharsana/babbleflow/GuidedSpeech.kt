@@ -439,7 +439,8 @@ internal fun usablePairedServer(c: Context): Connection? {
             return
         }
         val beforeConn = Connections.get(c, connection.id)
-        val beforeKey = if (beforeConn != null) SecureKeyStorage.profileApiKey(c, beforeConn.id) else ""
+        // The slot as stored, not the decrypted key: the undo can put it back with no Keystore, and a slot the Keystore cannot read is not mistaken for an empty one.
+        val beforeSlot = if (beforeConn != null) SecureKeyStorage.profileSlot(c, beforeConn.id) else null
         var written: Connection? = null
         var writtenKey = ""
         runCatching {
@@ -465,13 +466,13 @@ internal fun usablePairedServer(c: Context): Connection? {
             BrowserPanel.endSession(c)
             onConfirmed()
         }.onFailure { err ->
-            // The undo must never throw out of the tap: a second Keystore failure here would crash it and lose the old key.
+            // The undo must never throw out of the tap. It restores the remembered record, then the old key as stored; when a step of it is refused, the message asks the person to check, and never says the old state is back.
             val undone = written?.let { w ->
                 runCatching {
                     if (beforeConn == null) {
                         Connections.discard(c, w, writtenKey)
                     } else {
-                        Connections.discard(c, w, writtenKey, before = beforeConn, beforeKey = beforeKey)
+                        Connections.discard(c, w, writtenKey, before = beforeConn, beforeSlot = beforeSlot)
                     }
                 }
             }
