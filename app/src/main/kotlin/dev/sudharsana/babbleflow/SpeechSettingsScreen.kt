@@ -259,7 +259,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
         GuidedCloudPath(
             c = c,
             prefs = prefs,
-            selectedCloudId = out.first?.target,
+            selectedCloudId = if (out.card == SpeechCard.CLOUD) out.first?.target else null,
             inFirstRun = false,
             onConfirmed = { guidedPath = ""; version++ },
             onClose = { guidedPath = "" },

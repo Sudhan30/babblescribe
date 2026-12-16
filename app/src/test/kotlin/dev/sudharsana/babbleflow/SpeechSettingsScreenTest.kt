@@ -34,6 +34,8 @@ class SpeechSettingsScreenTest {
     private val c get() = compose.activity
     private val navigated = mutableListOf<String>()
 
+    @org.junit.After fun removeKeyStore() { FakeAndroidKeyStore.remove() }
+
     @Before fun reset() {
         c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
         File(c.filesDir, "models").deleteRecursively()
@@ -215,5 +217,18 @@ class SpeechSettingsScreenTest {
         compose.setContent { BabbleFlowTheme(false) { ModelsScreenFor(c, c.appPrefs(), 0, null) {} } }
         compose.onNodeWithText("Use").performScrollTo().performClick()
         compose.onNodeWithText("Could not add it").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun `in the mixed state the first service is not asked for a key it already has`() {
+        FakeAndroidKeyStore.install()
+        val groq = Connection("g1", "Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", preset = "Groq")
+        val openai = Connection("o1", "OpenAI", ConnectionKind.OPENAI_COMPATIBLE, "https://api.openai.com/v1", preset = "OpenAI")
+        Connections.save(c, groq, "gsk_1")
+        Connections.save(c, openai, "sk-1")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("g1", addedAt = 1, model = "whisper-large-v3"), FlowStep("o1", addedAt = 1, model = "gpt-transcribe"))))
+        show()
+        compose.onNodeWithText("My cloud key").performScrollTo().performClick()
+        compose.onNodeWithText("Groq").performScrollTo().performClick()
+        compose.onNodeWithText("Use Groq for dictation?").assertIsDisplayed()
     }
 }

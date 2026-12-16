@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -240,5 +242,66 @@ class PolishingPageActionTest {
         PolishStyles.saveCustom(c, "Make bullets")
         show()
         compose.onAllNodesWithText(c.getString(R.string.polish_style_phone_custom_light, e2b.displayName)).assertCountEquals(0)
+    }
+
+    @Test fun `an unsaved Custom choice and its typed text survive a resume and a preference write`() {
+        val openrouter = ProviderProfile("or", "OpenRouter", "text", "openai", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep("or", addedAt = 1, model = "openai/gpt-4o-mini"))))
+        val revision = androidx.compose.runtime.mutableIntStateOf(0)
+        compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(c, c.appPrefs(), revision.intValue) { opened = it } } }
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithTag("custom-editor").performTextInput("Make bullets")
+        compose.onNodeWithTag("custom-editor").assertExists()
+        // The person leaves to copy a prompt and comes back: a resume raises the revision. Another preference write comes with it.
+        compose.runOnIdle { c.appPrefs().edit().putBoolean("something_else", true).commit(); revision.intValue++ }
+        compose.waitForIdle()
+        compose.onNodeWithTag("custom-editor").assertExists().assertTextContains("Make bullets")
+        assertEquals(PolishStyles.LIGHT, PolishStyles.storedId(c))
+    }
+
+    @Test fun `a style stored elsewhere shows when there is no unsaved choice`() {
+        val revision = androidx.compose.runtime.mutableIntStateOf(0)
+        compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(c, c.appPrefs(), revision.intValue) { opened = it } } }
+        compose.onAllNodesWithTag("custom-editor").assertCountEquals(0)
+        compose.runOnIdle { PolishStyles.saveCustom(c, "Make bullets"); revision.intValue++ }
+        compose.waitForIdle()
+        compose.onNodeWithTag("custom-editor").assertExists()
+    }
+
+    @Test fun `Not now then Polish with the service then confirm ends with polishing on`() {
+        val openrouter = ProviderProfile("or", "OpenRouter", "both", "openai", "https://openrouter.ai/api/v1", "openai/whisper-1", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("or", addedAt = 1, model = "openai/whisper-1"))))
+        show()
+        tapSwitch()
+        compose.waitForIdle()
+        compose.onNodeWithText("Not now").performClick()
+        compose.waitForIdle()
+        assertFalse(PolishFlows.load(c).enabled)
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Use for polishing").performClick()
+        compose.waitForIdle()
+        val flow = PolishFlows.load(c)
+        assertEquals(listOf("or"), flow.steps.map { it.target })
+        assertTrue(flow.enabled)
+    }
+
+    @Test fun `a cancelled phone download leaves a button to download again`() {
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("polish-hint").assertExists()
+        compose.onNodeWithTag("polish-action").assertExists()
+    }
+
+    @Test fun `On this phone only with only a cloud step says polishing is paused`() {
+        PhoneOnly.set(c, true)
+        val openrouter = ProviderProfile("or", "OpenRouter", "text", "openai", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep("or", addedAt = 1, model = "openai/gpt-4o-mini"))))
+        show()
+        compose.onNodeWithTag("polish-paused").assertExists()
     }
 }

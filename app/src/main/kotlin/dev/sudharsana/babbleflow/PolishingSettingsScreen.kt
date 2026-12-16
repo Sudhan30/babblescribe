@@ -66,10 +66,15 @@ import kotlinx.coroutines.withContext
     val phoneStep = flow.steps.firstOrNull { it.enabled && !it.held && it.isPhone }
     val stepModel = phoneStep?.model?.takeIf { it.isNotBlank() }?.let(LocalPolishModels::find) ?: phoneInfo?.model
     val stepDownload = stepModel?.let { downloads[it.id] }
+    // Only a step that can run now counts: On this phone only stops every step that is not on the phone (the rule CleanupRouting.cloudBlocked uses),
+    // and a phone step counts once its model is installed, or while it is downloading or being checked. Until the phone is read it counts, so the page does not flash a warning.
+    val stepRuns = { step: FlowStep ->
+        step.enabled && !step.held && if (step.isPhone) phoneInfo == null || phoneInfo.ready || stepDownload is DownloadState.Downloading else !phoneOnly
+    }
     val hasStep = when (selectedStyle) {
         PolishStyles.FILLERS -> true
-        PolishStyles.CUSTOM -> flow.steps.any { it.enabled && !it.held && !it.isPhone }
-        else -> flow.steps.any { it.enabled && !it.held }
+        PolishStyles.CUSTOM -> flow.steps.any { !it.isPhone && stepRuns(it) }
+        else -> flow.steps.any(stepRuns)
     }
     val nowhereToRun = !hasStep
 
@@ -191,7 +196,7 @@ import kotlinx.coroutines.withContext
             c, connection, model, savedNow = false, simple = true,
             onConfirm = {
                 confirmed = true
-                if (joiningFromSwitch) PolishFlows.setEnabled(c, true)
+                PolishFlows.setEnabled(c, true)
                 declined = false
                 onChanged()
             },
@@ -229,7 +234,10 @@ import kotlinx.coroutines.withContext
 ) {
     var version by remember { mutableIntStateOf(0) }
     val flow = remember(revision, version) { PolishFlows.load(c) }
-    var selected by remember(revision) { mutableStateOf(PolishStyles.storedId(c)) }
+    // An unsaved choice (Custom before a prompt is saved) lives until the person saves or picks again; a resume or a preference write must not drop it.
+    var chosen by remember { mutableStateOf<String?>(null) }
+    val storedId = remember(revision, version) { PolishStyles.storedId(c) }
+    val selected = chosen ?: storedId
     var saved by remember(revision, version) { mutableStateOf(PolishStyles.customPromptText(c)) }
     var text by textState(privateSession, saved)
     var notice by remember { mutableStateOf("") }
@@ -261,7 +269,6 @@ import kotlinx.coroutines.withContext
     }
 
     val resolved = remember(revision, version) { PolishStyles.read(c) }
-    val storedId = remember(revision, version) { PolishStyles.storedId(c) }
     val problem = PolishStyleCopy.problem(c, text)
     val canSave = problem == null && (CustomPrompt.normalize(text) != saved || storedId != PolishStyles.CUSTOM)
 
@@ -298,9 +305,9 @@ import kotlinx.coroutines.withContext
         PolishStyleContent(
             selected, PolishStyleCopy.statuses(c, flow, selected, storedId, resolved, capability, phoneModel), text, notice, problem, canSave, saved,
             onSelect = { id ->
-                selected = id
+                chosen = id
                 if (id != PolishStyles.CUSTOM || (saved.isNotEmpty() && CustomPrompt.problem(saved) == null)) {
-                    PolishStyles.save(c, id); version++
+                    PolishStyles.save(c, id); chosen = null; version++
                 }
             },
             onText = { value ->
@@ -310,7 +317,7 @@ import kotlinx.coroutines.withContext
             },
             onPreset = { presetPicker = true },
             onSave = {
-                runCatching { PolishStyles.saveCustom(c, text) }.onSuccess { saved = it; text = it; notice = c.getString(R.string.lo_style_saved_custom); version++ }
+                runCatching { PolishStyles.saveCustom(c, text) }.onSuccess { saved = it; text = it; chosen = null; notice = c.getString(R.string.lo_style_saved_custom); version++ }
                     .onFailure { notice = PolishStyleCopy.problem(c, text) ?: it.message.orEmpty() }
             },
             onClear = { PolishStyles.clearCustomPrompt(c); saved = ""; text = ""; notice = ""; version++ },
