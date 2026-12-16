@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -75,6 +76,14 @@ class PolishingPageActionTest {
         phoneModel.install()
         compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(c, c.appPrefs(), 0) { opened = it } } }
         phoneModel.awaitPhoneModelLoaded(compose)
+    }
+
+    /**
+     * Waits for the action button that opens the phone model dialog. The button that shows while the page still reads the phone for the model a step names
+     * ("Open Polishing flow") carries the same tag, so the tag alone is there too early and a tap on it opens no dialog.
+     */
+    private fun awaitPhoneButton() = compose.waitUntilIdling {
+        compose.onAllNodes(hasTestTag("polish-action") and hasText(c.getString(R.string.phone_dialog_title))).fetchSemanticsNodes().isNotEmpty()
     }
 
     private fun tapSwitch() = compose.onNode(hasText("Polish my dictation") and isToggleable()).performScrollTo().performClick()
@@ -373,7 +382,7 @@ class PolishingPageActionTest {
         PolishFlows.addPhone(c, e2b.id, enable = true)
         PhoneOnly.set(c, true)
         show()
-        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        awaitPhoneButton()
         compose.onAllNodesWithTag("polish-paused").assertCountEquals(0)
         compose.onNodeWithTag("polish-hint").assertExists()
         compose.onNodeWithTag("polish-action").performScrollTo().performClick()
@@ -445,7 +454,7 @@ class PolishingPageActionTest {
     @Test fun `a cancelled E2B step is offered E2B and keeps it, not the larger model`() {
         PolishFlows.addPhone(c, e2b.id, enable = true)
         show()
-        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        awaitPhoneButton()
         compose.onNodeWithTag("polish-action").performScrollTo().performClick()
         compose.onNodeWithText(c.getString(R.string.phone_dialog_body, e2b.displayName)).assertExists()
         compose.onAllNodesWithText(e4b.displayName, substring = true).assertCountEquals(0)
@@ -562,7 +571,7 @@ class PolishingPageActionTest {
         LocalPhoneModel.deviceProvider = { LocalPolishDevice(listOf("arm64-v8a"), 6 * gib, 50 * gib) }
         PolishFlows.addPhone(c, e4b.id, enable = true)
         show()
-        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        awaitPhoneButton()
         compose.onNodeWithTag("polish-action").performScrollTo().performClick()
         compose.onNodeWithText(c.getString(R.string.phone_dialog_body, e2b.displayName)).assertExists()
         compose.onAllNodesWithText(c.getString(R.string.phone_dialog_body, e4b.displayName)).assertCountEquals(0)
