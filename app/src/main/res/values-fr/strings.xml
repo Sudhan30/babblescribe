@@ -2467,7 +2467,7 @@
     <string name="lo_paired_no_polished">Votre serveur GPU n’a pas encore Soigné. Il utilise Retouche légère jusqu’à sa mise à jour.</string>
     <string name="lo_paired_no_custom">Votre serveur GPU ne peut pas encore suivre un style personnalisé. Vos mots d’origine sont conservés jusqu’à sa mise à jour.</string>
     <string name="lo_custom_attention">Votre style personnalisé demande votre attention</string>
-    <string name="lo_custom_unsaved">Personnalisé n’est pas utilisé tant que vous ne l’enregistrez pas. %1$s est utilisé pour le moment.</string>
+    <string name="lo_custom_unsaved">Personnalisé n’est pas utilisé tant que vous ne l’enregistrez pas.</string>
     <string name="lo_style_sends_note">Vos mots et ces instructions sont envoyés à votre connexion de retouche.</string>
     <string name="lo_style_empty_prompt">Écrivez vos instructions pour enregistrer.</string>
     <string name="lo_style_preset_note">Cela démarre en Personnalisé, donc le résultat est vérifié moins strictement.</string>

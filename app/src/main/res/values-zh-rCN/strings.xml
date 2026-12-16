@@ -2464,7 +2464,7 @@
     <string name="lo_paired_no_polished">你的 GPU 服务器还没有“精修”。更新之前会使用“轻度润色”。</string>
     <string name="lo_paired_no_custom">你的 GPU 服务器暂时无法使用自定义风格。更新之前会保留你的原话。</string>
     <string name="lo_custom_attention">你的自定义风格需要处理</string>
-    <string name="lo_custom_unsaved">保存之前不会使用自定义。目前使用的是%1$s。</string>
+    <string name="lo_custom_unsaved">保存之前不会使用自定义。</string>
     <string name="lo_style_sends_note">你的文字和这些指令会发送到你的润色连接。</string>
     <string name="lo_style_empty_prompt">请先写下指令再保存。</string>
     <string name="lo_style_preset_note">这会作为“自定义”开始，因此对结果的检查没那么严格。</string>

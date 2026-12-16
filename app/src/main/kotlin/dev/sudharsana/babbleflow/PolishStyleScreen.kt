@@ -53,9 +53,9 @@ internal object PolishStyleCopy {
     fun pairedNoCustom(c: Context): String = c.getString(R.string.lo_paired_no_custom)
     fun customAttention(c: Context): String = c.getString(R.string.lo_custom_attention)
     /** True for a status line that a change to the polishing flow could mend (the two Custom lines are mended by saving). */
-    fun isAboutFlow(c: Context, line: String): Boolean = line != customAttention(c) && PolishStyles.IDS.none { line == customUnsaved(c, it) }
-    /** Custom is picked but not saved: the style that really runs is named, so the page never reads as if Custom were in use. */
-    fun customUnsaved(c: Context, runningId: String): String = c.getString(R.string.lo_custom_unsaved, PolishStyles.displayName(c, runningId))
+    fun isAboutFlow(c: Context, line: String): Boolean = line != customAttention(c) && line != customUnsaved(c)
+    /** Custom is picked but not saved, so the page never reads as if Custom were in use. */
+    fun customUnsaved(c: Context): String = c.getString(R.string.lo_custom_unsaved)
     fun sendsNote(c: Context): String = c.getString(R.string.lo_style_sends_note)
     fun emptyPrompt(c: Context): String = c.getString(R.string.lo_style_empty_prompt)
     fun presetNote(c: Context): String = c.getString(R.string.lo_style_preset_note)
@@ -117,7 +117,7 @@ internal object PolishStyleCopy {
             }
         }
         if (storedId == PolishStyles.CUSTOM && resolved.id != PolishStyles.CUSTOM) add(customAttention(c))
-        if (selected == PolishStyles.CUSTOM && storedId != PolishStyles.CUSTOM && flow.enabled) add(customUnsaved(c, resolved.id))
+        if (selected == PolishStyles.CUSTOM && storedId != PolishStyles.CUSTOM && flow.enabled) add(customUnsaved(c))
     }
 }
 

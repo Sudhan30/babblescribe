@@ -326,6 +326,19 @@ class PolishFlowScreenTest {
         assertTrue(Routes.isKnown("polish-flow"))
         assertEquals(listOf(Routes.SETTINGS), Routes.parents(Routes.POLISH_FLOW))
     }
+
+    @Test fun `a step never agreed to says it needs your OK and its tap asks for consent`() {
+        val never = st("alpha").copy(addedAt = 0)
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(never, st("beta"))).json().toString()).commit()
+        show()
+        compose.onAllNodesWithText("Needs your OK").assertCountEquals(1)
+        compose.onNodeWithText("Alpha", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Not now").performClick()
+        assertEquals("closing the sheet agrees to nothing", 0L, flow().steps.first { it.target == "alpha" }.addedAt)
+        compose.onNodeWithText("Alpha", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Add to flow").performClick()
+        assertTrue(flow().steps.first { it.target == "alpha" }.addedAt > 0L)
+    }
 }
 
 /** The empty Recent notes card must not clip its text at a large font scale. */

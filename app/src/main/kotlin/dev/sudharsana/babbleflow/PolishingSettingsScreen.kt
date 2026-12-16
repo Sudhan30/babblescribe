@@ -85,6 +85,8 @@ import kotlinx.coroutines.withContext
             runCatching {
                 val downloader = LocalModelDownloader(c.filesDir, java.io.File(c.cacheDir, "litertlm"))
                 val device = base?.device ?: LocalPhoneModel.deviceProvider(c)
+                // The step's own model is offered only when it fits this phone; otherwise the model the phone would pick is.
+                if (!LocalPhoneModel.fits(stepModel, device)) return@runCatching base
                 val ready = downloader.isReady(stepModel)
                 PhoneModelInfo(device, stepModel, ready, downloader.partialBytes(stepModel), ready || LocalPolishGate.check(stepModel, device) != LocalPolishGateResult.NOT_ENOUGH_STORAGE)
             }.getOrNull()
@@ -105,8 +107,16 @@ import kotlinx.coroutines.withContext
         }.map { it.id }.toSet()
     }
     val choice = phoneChoice
-    // A download that runs, is paused (it resumes by itself) or has just finished counts as running: Done holds until the phone is read again.
-    val phoneDownloading = stepDownload is DownloadState.Downloading || stepDownload is DownloadState.Paused || stepDownload is DownloadState.Done
+    // A download that runs or is paused (it resumes by itself) counts as running, whichever polishing model it is: a step naming E4B is not offered E4B on top of an
+    // E2B download, which will run once it ends. The model shown for it is the one downloading.
+    val activeModel = (listOfNotNull(stepModel) + LocalPolishModels.ALL).firstOrNull { downloads[it.id].let { st -> st is DownloadState.Downloading || st is DownloadState.Paused } }
+    val activeDownload = activeModel?.let { downloads[it.id] }
+    // A download that has just finished counts as running until the phone has been read again: the read after Done is a new object, so a Done seen
+    // before it ends the allowance, and an old Done entry (a model since removed) never counts.
+    val doneIds = LocalPolishModels.ALL.filter { downloads[it.id] is DownloadState.Done }.map { it.id }
+    val infoWhenDone = remember(doneIds) { phoneInfo }
+    val justFinished = doneIds.isNotEmpty() && phoneInfo === infoWhenDone
+    val phoneDownloading = activeDownload != null || justFinished
     val stepRuns = { step: FlowStep ->
         if (step.isPhone) step.enabled && !step.held && (phoneInfo == null || phoneInfo.ready || phoneDownloading)
         else step.id in runnable
@@ -175,13 +185,13 @@ import kotlinx.coroutines.withContext
 
     val progressLine: @Composable () -> Unit = {
         if (phoneStep != null && stepModel != null) {
-            if (stepDownload is DownloadState.Downloading || stepDownload is DownloadState.Paused) {
+            if (activeModel != null && activeDownload != null) {
                 val state = when {
-                    stepDownload is DownloadState.Paused -> PhoneModelState.Paused
-                    (stepDownload as DownloadState.Downloading).progress >= 0.999f -> PhoneModelState.Checking
-                    else -> PhoneModelState.Downloading(stepDownload.progress)
+                    activeDownload is DownloadState.Paused -> PhoneModelState.Paused
+                    (activeDownload as DownloadState.Downloading).progress >= 0.999f -> PhoneModelState.Checking
+                    else -> PhoneModelState.Downloading(activeDownload.progress)
                 }
-                val label = "${stepModel.displayName} · ${phoneStatusLabel(c, state).first}"
+                val label = "${activeModel.displayName} · ${phoneStatusLabel(c, state).first}"
                 InlineStatus(label, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-phone-progress"))
                 if (firstRun) {
                     androidx.compose.material3.Text(
@@ -190,7 +200,7 @@ import kotlinx.coroutines.withContext
                         color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            } else if (phoneInfo != null && !phoneInfo.ready && phoneInfo.model != null && stepDownload !is DownloadState.Done) {
+            } else if (phoneInfo != null && !phoneInfo.ready && phoneInfo.model != null && !justFinished) {
                 val label = "${stepModel.displayName} · ${stringResource(R.string.phone_status_needs_model)}"
                 InlineStatus(label, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-phone-progress"))
             }
@@ -249,6 +259,8 @@ import kotlinx.coroutines.withContext
         var confirmed = false
         AddToPolishFlowDialog(
             c, connection, model, savedNow = false, simple = true,
+            // The flow could not take the step (a connection in it is gone): the one translated line and the way to mend it, never an English error.
+            onFailed = { errorNotice = c.getString(R.string.polishscr_err_settings); writeFailed = true },
             onConfirm = {
                 confirmed = true
                 if (write { PolishFlows.setEnabled(c, true) }) declined = false
@@ -345,7 +357,8 @@ import kotlinx.coroutines.withContext
     val sampleRefusal = when {
         selected == PolishStyles.CUSTOM && problem != null -> if (problem == PolishStyleCopy.emptyPrompt(c)) c.getString(R.string.lo_style_write_to_try) else problem
         rawRefusal == PolishStyleCopy.polishingOff(c) -> c.getString(R.string.settings_polishing_off)
-        rawRefusal == PolishStyleCopy.needsConnection(c, selected) -> ""
+        // The hint above the styles already says it, but only for the style that really runs.
+        rawRefusal == PolishStyleCopy.needsConnection(c, selected) && selected == resolved.id -> ""
         rawRefusal != null -> rawRefusal
         else -> null
     }
