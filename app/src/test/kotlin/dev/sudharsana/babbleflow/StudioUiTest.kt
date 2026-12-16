@@ -137,6 +137,52 @@ class StudioUiTest {
         compose.onNodeWithText("Private session · this transcript is not saved").performScrollTo().assertIsDisplayed()
         compose.runOnIdle {assertTrue(runBlocking {history.entries().isEmpty()});assertNull(studio.state.value.entryId);studio.cancel()}
     }
+    @Test fun closeResultIsHiddenWhileASaveRuns() {
+        val unsaved=StudioState(phase=StudioPhase.READY,text=StudioText("Hi"),entryId=null)
+        assertTrue(showsCloseResult(unsaved))
+        assertFalse(showsCloseResult(unsaved.copy(saving=true)))
+        assertFalse(showsCloseResult(unsaved.copy(entryId="n")))
+    }
+    @Test fun closeResultAsksEvenForAQuickCaptureWhoseCopyFailed() {
+        // clipboardFinished(false) and a field that took nothing clear copyPending, so the words may be on screen only.
+        val quick=StudioState(phase=StudioPhase.READY,text=StudioText("Hi"),entryId=null,quickCapture=true,copyPending=false)
+        assertTrue(closeResultAsks(quick,"Hi"))
+        assertFalse(closeResultAsks(quick.copy(entryId="n"),"Hi"))
+        assertTrue(closeResultAsks(quick.copy(entryId="n"),"Hi edited"))
+    }
+    @Test fun closeResultAsksBeforeDroppingUnsavedWordsAndThenFreesTheMicAndKeyboard() {
+        compose.setContent {BabbleFlowApp(compose.activity,"studio",history,studio)}
+        compose.onNodeWithText("Private session").performScrollTo().performClick()
+        record()
+        compose.runOnIdle {assertEquals(TakeHold.UNSAVED_TEXT,studio.state.value.heldFor(SURFACE_OVERLAY,true))}
+        compose.onNodeWithTag("close-result").performScrollTo().performClick()
+        compose.onNodeWithTag("close-result-keep").assertIsDisplayed()
+        compose.onNodeWithTag("close-result-keep").performClick()
+        compose.runOnIdle {assertEquals(StudioPhase.READY,studio.state.value.phase);assertEquals(words,studio.state.value.text?.text)}
+        compose.onNodeWithTag("close-result").performScrollTo().performClick()
+        compose.onNodeWithTag("close-result-confirm").performClick()
+        compose.waitUntilIdling {studio.state.value.text==null}
+        compose.runOnIdle {
+            assertNull(studio.state.value.text);assertFalse(studio.state.value.draftDirty)
+            for(asker in listOf(SURFACE_OVERLAY,SURFACE_KEYBOARD))assertEquals(TakeHold.NONE,studio.state.value.heldFor(asker,false))
+        }
+        compose.onAllNodesWithTag("close-result").assertCountEquals(0)
+    }
+    @Test fun aCloseQuestionAskedForOneTakeNeverActsOnTheNextTake() {
+        compose.setContent {BabbleFlowApp(compose.activity,"studio",history,studio)}
+        compose.onNodeWithText("Private session").performScrollTo().performClick()
+        record()
+        val takeA=studio.state.value.sessionId
+        compose.onNodeWithTag("close-result").performScrollTo().performClick()
+        compose.onNodeWithTag("close-result-confirm").assertIsDisplayed()
+        // Another surface (the keyboard or the floating mic) starts a new take while the question is open.
+        compose.runOnIdle {studio.cancel();studio.start(copyOnReady=true)}
+        compose.waitUntilIdling {studio.state.value.phase==StudioPhase.RECORDING}
+        compose.runOnIdle {assertNotEquals(takeA,studio.state.value.sessionId)}
+        compose.onAllNodesWithTag("close-result-confirm").assertCountEquals(0)
+        compose.runOnIdle {assertEquals("the new take was not cancelled",StudioPhase.RECORDING,studio.state.value.phase)}
+        compose.runOnIdle {studio.cancel()}
+    }
     @Test fun centerButtonRecordsWhileHeldAndCopiesOnceOnRelease() {
         compose.setContent {BabbleFlowApp(compose.activity,repository=history,studioController=studio)}
         val clipboard=compose.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -231,11 +277,11 @@ class StudioUiTest {
         SpeechFlows.save(c,SpeechFlow(2,listOf(FlowStep(connection.id,languages=setOf("ta"),addedAt=5,id="c",model="whisper-1"),FlowStep(PHONE_TARGET,addedAt=0,id="p"))))
         showStudio();compose.runOnIdle {LanguagePair.setPair(c,"en","ta")}
         compose.waitUntilIdling {toggleShown()}
-        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This recording goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithTag("lang-toggle-ta").performClick()
-        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: Cloud").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This recording goes to: Cloud").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithTag("lang-toggle-en").performClick()
-        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This recording goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
         ModelFixtures.clear(c)
     }
     /** The reviewer's steps: a phone step limited to one language, a cloud step behind it, the toggle flipped. The line names the step the badge describes. */
@@ -252,14 +298,14 @@ class StudioUiTest {
         c.appPrefs().edit().putString(LanguagePair.LAST_KEY,"ta").commit()
         showStudio();compose.runOnIdle {LanguagePair.setPair(c,"en","ta")}
         compose.waitUntilIdling {toggleShown()}
-        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This recording goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
         assertTrue("before the flip the line names the phone step the badge describes",lineShows(phoneName));assertFalse(lineShows(cloudName))
         compose.onNodeWithTag("lang-toggle-en").performClick()
-        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: Cloud").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This recording goes to: Cloud").fetchSemanticsNodes().isNotEmpty()}
         compose.waitUntilIdling {lineShows(cloudName)}
         assertFalse("after the flip the line no longer names the phone",lineShows(phoneName))
         compose.onNodeWithTag("lang-toggle-ta").performClick()
-        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This recording goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
         compose.waitUntilIdling {lineShows(phoneName)}
         assertFalse(lineShows(cloudName))
         ModelFixtures.clear(c)

@@ -68,7 +68,7 @@ class ProvidersSaveAtOnceTest {
     @Test fun `a held step stays held when the screen opens`() {
         connection(); PolishFlows.choose(app, true, "conn-a", "m1"); PolishFlows.hold(app, "conn-a")
         compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(app, app.appPrefs(), 0) {} } }
-        compose.onNodeWithText("Open the Polishing flow and tap the step to confirm it.", substring = true).assertExists()
+        compose.onNodeWithTag("polish-held").assertTextContains("Open the Polishing flow and tap the step to confirm it.", substring = true)
         compose.runOnIdle { assertTrue(polishFlow().steps.single().held) }
         compose.runOnIdle { assertTrue(polishFlow().enabled) }
     }

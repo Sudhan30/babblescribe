@@ -150,5 +150,33 @@ class PhoneModelLoadProbe {
         // The result was posted just before the thread parked, after the last idle of the wait above.
         shadowOf(Looper.getMainLooper()).idle()
         rule.waitForIdle()
+        // That read is the first of several: the screen starts a second one for the model a step names, and one for the line under the styles, each only
+        // after the first has landed. Until they land the page shows the state from before them.
+        rule.awaitBackgroundWorkDone()
     }
+}
+
+/**
+ * Waits until no task is running on the coroutine worker threads (`Dispatchers.IO` and `Default`), looking again after each idle of the paused main looper,
+ * because a result that lands on the screen can start the next load. Quiet means three looks in a row with every worker parked and nothing left to run on
+ * the looper. A worker is busy when a task is on its stack (`CoroutineScheduler.runSafely`), whether it computes, reads a file or sleeps inside the task.
+ *
+ * This is for a screen whose state is filled in by loads that follow one another and shows something else until the last one lands: a tag that an earlier state
+ * has too (a fallback button under the same tag), or an assertion that something is absent. For a tap that needs one specific button, wait for that button
+ * with its real text as well.
+ */
+fun ComposeTestRule.awaitBackgroundWorkDone() {
+    var quiet = 0
+    waitUntilIdling {
+        waitForIdle()
+        val looperBusy = !shadowOf(Looper.getMainLooper()).isIdle
+        quiet = if (!looperBusy && !coroutineWorkersBusy()) quiet + 1 else 0
+        quiet >= QUIET_LOOKS
+    }
+}
+
+private const val QUIET_LOOKS = 3
+
+private fun coroutineWorkersBusy(): Boolean = Thread.getAllStackTraces().any { (thread, frames) ->
+    thread.name.startsWith("DefaultDispatcher-worker") && frames.any { it.className.startsWith("kotlinx.coroutines.scheduling.CoroutineScheduler") && it.methodName == "runSafely" }
 }

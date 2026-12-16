@@ -130,7 +130,7 @@ class RoutesTableTest {
         for ((route, title) in titles) assertEquals(route, title, Routes.title(context, route))
         assertEquals("Home", Routes.title(context, null))
         val backs = mapOf(
-            "models" to "models on this phone", "providers" to "providers", "flow" to "speech flow", "polish-flow" to "polishing flow",
+            "models" to "models on this phone", "providers" to "connections", "flow" to "speech flow", "polish-flow" to "polishing flow",
             "speaker-flow" to "speaker labels", "server" to "My GPU server", "backup" to "backup", "setup" to "setup", "studio" to "recorder",
             "meeting" to "meeting", "insights" to "insights", "licences" to "licences", "model-licences" to "model licences",
             "usage" to "usage", "snippets" to "snippets",

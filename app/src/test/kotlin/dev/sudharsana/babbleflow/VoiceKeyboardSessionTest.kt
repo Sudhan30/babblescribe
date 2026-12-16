@@ -136,7 +136,7 @@ class VoiceKeyboardSessionTest {
         focus(); host.before = "Hi"
         fullTake()
         assertEquals(listOf(" Hello there"), host.committed)
-        assertEquals("Inserted · saved in History", controller.state.value.message)
+        assertEquals("Inserted · saved in Notes", controller.state.value.message)
         // Check the panel before any suspending call lets the test clock run past the notice.
         assertEquals(PanelMode.RESULT, session.ui.value.mode); assertEquals(StatusId.INSERTED, session.ui.value.status)
         assertNull(controller.consumeClipboardText())

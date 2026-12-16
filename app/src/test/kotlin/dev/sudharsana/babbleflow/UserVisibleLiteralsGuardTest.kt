@@ -83,7 +83,7 @@ class UserVisibleLiteralsGuardTest {
     private val labelKeys = listOf(
         "settings_speech_choice_server", "settings_writing_paired_summary", "settings_writing_paired_server", "settings_more_server_title", "routes_title_server", "routes_back_server",
         "share_sheet_dest_server", "share_sheet_dest_both", "l10n_fin_b_your_server", "l10n_fin_b_k_gpu_server", "flowscr_paired_note", "lo_use_paired_server", "lo_route_server", "l10n_su_w_paired_later",
-        "tt_server_paired", "server_save_and_use", "delete_note_also_server",
+        "tt_server_paired", "server_save_and_use", "delete_note_also_server", "l10n_st_lr_pair_first", "l10n_set_cmd_uses_text_model", "settings_typing_commands_on",
     )
 
     private fun readStrings(res: String): Map<String, String> {

@@ -203,11 +203,11 @@ class TidyRunTest : PolishStylesFixture() {
         val ready = SamplePlan.Ready(DictationCleanupRoute(onPhone = true), "x")
         assertNull(tidyBlock(c, "Saved", "Saved", ready))
         assertEquals("Save your changes first", tidyBlock(c, "Saved plus typing", "Saved", ready))
-        assertEquals(TidyRun.NOTHING_TO_TIDY, tidyBlock(c, "  ", "  ", ready))
+        assertEquals("Nothing to polish", tidyBlock(c, "  ", "  ", ready))
         assertEquals("Cloud is off", tidyBlock(c, "Saved", "Saved", SamplePlan.Refused("Cloud is off")))
         assertEquals("", tidyBlock(c, "Saved", "Saved", null))
         val long = "a".repeat(TidyRun.MAX_CHARS + 1)
-        assertEquals(TidyRun.TOO_BIG, tidyBlock(c, long, long, ready))
+        assertEquals("This note is too long to polish at once", tidyBlock(c, long, long, ready))
     }
     @Test fun `the word counts read as a before and after`() {
         assertEquals("5 to 3 words", wordCountLine(c, "one two three four five", "one two three"))

@@ -170,7 +170,7 @@ class GuidedConnectEditorTest {
         show(groq)
         copy(orKey)
         tapPaste()
-        compose.onNodeWithText(app.getString(R.string.key_shape_looks_like, "OpenRouter"), substring = true).assertExists()
+        compose.onNodeWithText(app.getString(R.string.key_shape_looks_like, "OpenRouter")).assertExists()
         compose.onNodeWithText(app.getString(R.string.paste_key_check_anyway)).assertExists()
         assertTrue("nothing is sent without a second tap", asked.isEmpty())
         compose.onNodeWithText(app.getString(R.string.paste_key_check_anyway)).performScrollTo().performClick()
@@ -183,7 +183,7 @@ class GuidedConnectEditorTest {
         show(groq)
         copy("hello this is something I dictated earlier")
         tapPaste()
-        compose.onNodeWithText(app.getString(R.string.key_shape_mismatch, "Groq"), substring = true).assertExists()
+        compose.onNodeWithText(app.getString(R.string.key_shape_mismatch, "Groq")).assertExists()
         assertTrue(asked.isEmpty())
         compose.onNodeWithText(app.getString(R.string.paste_key_check_anyway)).assertExists()
     }

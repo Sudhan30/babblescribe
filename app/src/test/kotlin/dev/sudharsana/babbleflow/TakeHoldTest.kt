@@ -29,7 +29,11 @@ class TakeHoldTest {
         for (asker in surfaces) {
             assertEquals(TakeHold.UNSAVED_TEXT, held(savedStudio.copy(saving = true), asker))
             assertEquals(TakeHold.UNSAVED_TEXT, held(savedStudio.copy(copyPending = true), asker))
-            assertEquals(TakeHold.UNSAVED_TEXT, held(savedStudio.copy(cleanupRetry = true), asker))
+            assertEquals(TakeHold.UNSAVED_TEXT, held(savedStudio.copy(entryId = null, cleanupRetry = true), asker))
+            // A saved take keeps its words and audio in Notes, so a polishing Retry alone never blocks; saving or waiting to be copied still does.
+            assertEquals(TakeHold.NONE, held(savedStudio.copy(cleanupRetry = true), asker))
+            assertEquals(TakeHold.UNSAVED_TEXT, held(savedStudio.copy(cleanupRetry = true, saving = true), asker))
+            assertEquals(TakeHold.DRAFT, held(savedStudio.copy(cleanupRetry = true, draftDirty = true), asker))
         }
     }
 
