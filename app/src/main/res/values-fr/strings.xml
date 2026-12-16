@@ -92,7 +92,7 @@
     <string name="po_stays_backup">Votre voix et vos mots restent sur ce téléphone · votre sauvegarde Google chiffrée continue</string>
     <string name="po_off_line">Activez pour garder votre voix et vos mots sur ce téléphone</string>
     <string name="po_settings_off">Gardez votre voix et vos mots sur ce téléphone</string>
-    <string name="po_help">Rien de ce que vous dites ou écrivez n\'est envoyé à un serveur ou à une connexion cloud tant que ceci est activé, pas même à votre propre serveur. La voix utilise un modèle sur ce téléphone, et la retouche avec Ce téléphone continue de fonctionner, mais les autres retouches, les réécritures, les titres et les commandes vocales sont suspendus. La synchronisation est aussi suspendue et rien n\'est supprimé. Les sauvegardes que vous avez activées vont toujours vers votre compte Google, chiffrées avec votre mot de passe. C\'est plus strict que Téléphone et mon serveur seulement, et cela le remplace tant que c\'est activé. Désactivez-le à tout moment.</string>
+    <string name="po_help">Rien de ce que vous dites ou écrivez n\'est envoyé à un serveur ou à une connexion cloud tant que ceci est activé, pas même à votre propre serveur. La voix utilise un modèle sur ce téléphone, et la retouche avec Ce téléphone continue de fonctionner, mais les autres retouches, les réécritures, les titres et les commandes vocales sont suspendus. La synchronisation est aussi suspendue et rien n\'est supprimé. Les sauvegardes que vous avez activées vont toujours vers votre compte Google, chiffrées avec votre mot de passe. C\'est plus strict que Téléphone et mon serveur uniquement, et cela le remplace tant que c\'est activé. Désactivez-le à tout moment.</string>
     <string name="settings_board_title">De la voix au texte</string>
     <string name="settings_board_advanced_helper">Ordre de la voix et de la retouche, services, modèles et rédaction</string>
     <string name="settings_polishing_off">La retouche est désactivée</string>
@@ -1969,7 +1969,7 @@
     <string name="l10n_su_g_pr_failed">Cela n\'a pas fonctionné. Réessayez.</string>
     <string name="l10n_su_p_head">Retouche</string>
     <string name="l10n_su_p_body">Après que vous avez parlé, BabbleScribe peut retirer les tics de langage comme « euh », corriger la ponctuation et les majuscules, et garder votre sens.</string>
-    <string name="setup_polish_later">Vous pouvez activer la retouche plus tard dans Paramètres, Retouche.</string>
+    <string name="setup_polish_later">Vous pouvez activer la retouche plus tard dans Réglages, Retouche.</string>
     <string name="l10n_su_p_keep_going">Vous pouvez continuer. Le téléchargement se poursuit en arrière-plan.</string>
     <string name="l10n_su_f_head">Ajoutez le micro flottant</string>
     <string name="l10n_su_f_body">Un petit micro flotte au-dessus de n\'importe quelle appli. Touchez-le pour dicter dans le champ où vous êtes.</string>
@@ -2143,7 +2143,7 @@
     <string name="l10n_st_lr_cant_reach">Impossible de joindre %1$s</string>
     <string name="l10n_st_lr_cancelled">Annulé</string>
     <string name="l10n_st_lr_went_wrong">Un problème est survenu · réessayez</string>
-    <string name="l10n_st_lr_themes_paused">Les thèmes sont en pause tant que « Sur ce téléphone uniquement » est activé</string>
+    <string name="l10n_st_lr_themes_paused">Les thèmes sont en pause tant que « Uniquement sur ce téléphone » est activé</string>
     <string name="l10n_st_lr_cloud_off">Les thèmes demandent un serveur sur votre propre réseau tant qu’une session privée est activée</string>
     <string name="l10n_st_lr_pair_first">Configurez d\'abord Mon serveur GPU</string>
     <string name="l10n_set_usage_loading">Chargement</string>
@@ -2693,9 +2693,9 @@
     <string name="themes_provenance_server">%1$d sur votre serveur</string>
     <string name="themes_provenance_phone">%1$d sur ce téléphone</string>
     <string name="themes_provenance_host">%1$d avec %2$s</string>
-    <string name="polish_with">Affiner avec %1$s</string>
-    <string name="polish_use_title">Utiliser %1$s pour l’affinage ?</string>
-    <string name="polish_use_confirm">Utiliser pour l’affinage</string>
+    <string name="polish_with">Retoucher avec %1$s</string>
+    <string name="polish_use_title">Utiliser %1$s pour la retouche ?</string>
+    <string name="polish_use_confirm">Utiliser pour la retouche</string>
     <string name="use_chip_passes_on">%1$s transmet ce que vous envoyez à l’entreprise qui exécute le modèle. Les conditions de cette entreprise s’appliquent aussi.</string>
     <string name="meeting_pass_already_finding">L’identification des intervenants est déjà en cours pour cette réunion. Utilisez Terminer l’identification.</string>
     <string name="meeting_pass_gone">Cette réunion n’est plus sur ce téléphone.</string>

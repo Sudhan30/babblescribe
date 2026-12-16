@@ -89,7 +89,7 @@
     <string name="po_stays_backup">Sua voz e suas palavras ficam neste celular · seu backup criptografado do Google continua</string>
     <string name="po_off_line">Ative para manter sua voz e suas palavras neste celular</string>
     <string name="po_settings_off">Mantenha sua voz e suas palavras neste celular</string>
-    <string name="po_help">Nada do que você fala ou escreve é enviado a nenhum servidor ou conexão na nuvem enquanto isto estiver ativado, nem mesmo ao seu próprio servidor. A fala usa um modelo deste celular, e o refinamento com Este celular continua funcionando, mas o restante do refinamento, as reescritas, os títulos e os comandos de voz ficam em pausa. A sincronização também fica em pausa e nada é apagado. Os backups que você ativou continuam indo para sua conta do Google, criptografados com sua senha. É mais rígido que Somente celular e meu servidor, e o substitui enquanto estiver ativado. Desative quando quiser.</string>
+    <string name="po_help">Nada do que você fala ou escreve é enviado a nenhum servidor ou conexão na nuvem enquanto isto estiver ativado, nem mesmo ao seu próprio servidor. A fala usa um modelo deste celular, e o refinamento com Este celular continua funcionando, mas o restante do refinamento, as reescritas, os títulos e os comandos de voz ficam em pausa. A sincronização também fica em pausa e nada é apagado. Os backups que você ativou continuam indo para sua conta do Google, criptografados com sua senha. É mais rígido que Somente o celular e o meu servidor, e o substitui enquanto estiver ativado. Desative quando quiser.</string>
     <string name="settings_board_title">Da voz ao texto</string>
     <string name="settings_board_advanced_helper">Ordem de fala e refinamento, serviços, modelos e escrita</string>
     <string name="settings_polishing_off">O refinamento está desativado</string>
@@ -417,7 +417,7 @@
 
     <!-- On phone polishing (design onphone-polishing, PR 6) -->
     <string name="phone_this_phone">Este celular</string>
-    <string name="phone_step_note">Poliu neste celular. Nada é enviado.</string>
+    <string name="phone_step_note">Refina neste celular. Nada é enviado.</string>
     <string name="phone_model_automatic">Automático</string>
     <string name="phone_status_needs_model">Download necessário</string>
     <string name="phone_model_downloading">Baixando %1$d%%</string>
@@ -734,7 +734,7 @@
     <string name="bar_mic_state_working">Processando</string>
     <string name="bar_banner_dismiss">Dispensar</string>
     <string name="bar_banner_open">Abrir</string>
-    <string name="bar_banner_processing">Transcrevendo e polindo · você pode trocar de app</string>
+    <string name="bar_banner_processing">Transcrevendo e refinando · você pode trocar de app</string>
     <string name="bar_mic_action_dictate">Ditar e copiar</string>
     <string name="bar_mic_action_meeting">Gravar uma reunião</string>
     <string name="bar_mic_action_pause">Pausar</string>
@@ -755,7 +755,7 @@
     <string name="delete_note_keep">Manter nota</string>
     <string name="delete_note_shared_audio">Outra nota usa este áudio, então ele continua neste telefone e no seu servidor.</string>
     <string name="delete_note_unchecked_audio">O BabbleScribe não conseguiu verificar todas as notas, então este áudio continua neste telefone.</string>
-    <string name="delete_note_server_waits">«Somente neste telefone» está ativado, então a exclusão no servidor espera até que seja desativado.</string>
+    <string name="delete_note_server_waits">«Somente neste celular» está ativado, então a exclusão no servidor espera até que seja desativado.</string>
     <string name="vk_busy_meeting">Reunião em gravação</string>
     <string name="overlay_meeting_recording">Uma reunião está sendo gravada. Encerre-a na tela Reunião.</string>
     <string name="bar_panel_end_meeting">Encerrar reunião</string>
@@ -824,7 +824,7 @@
     <string name="recording_notify_title_meeting">Gravando uma reunião</string>
     <string name="recording_notify_title_paused">Gravação pausada</string>
     <string name="recording_notify_title_recording">O BabbleScribe está gravando</string>
-    <string name="recording_notify_title_polishing">Polindo</string>
+    <string name="recording_notify_title_polishing">Refinando</string>
     <string name="recording_notify_title_transcribing">Transcrevendo sua gravação</string>
     <string name="recording_notify_action_resume">Retomar</string>
     <string name="recording_notify_action_pause">Pausar</string>
@@ -951,7 +951,7 @@
     <string name="share_sheet_this_phone">este celular</string>
     <string name="share_sheet_backup_note">Suas configurações de backup continuam valendo.</string>
     <string name="share_sheet_block_phone_only">Somente neste celular está ativado</string>
-    <string name="share_sheet_block_cloud_off">Somente celular e meu servidor está ativado</string>
+    <string name="share_sheet_block_cloud_off">Somente o celular e o meu servidor está ativado</string>
     <string name="share_sheet_block_no_model">Não há modelo neste celular para %1$s nem servidor</string>
     <string name="share_sheet_block_no_model_auto">Não há modelo de voz neste celular nem servidor</string>
     <string name="share_sheet_block_no_runnable_step">Nenhuma etapa do seu fluxo de voz pode ser executada ainda. Baixe um modelo em Modelos ou adicione uma conexão em Conexões</string>

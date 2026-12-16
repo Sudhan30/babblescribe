@@ -89,7 +89,7 @@
     <string name="po_stays_backup">あなたの声と言葉はこのスマートフォンにとどまります · 暗号化されたGoogleバックアップは引き続き動作します</string>
     <string name="po_off_line">オンにすると、声と言葉をこのスマートフォンにとどめます</string>
     <string name="po_settings_off">声と言葉をこのスマートフォンにとどめる</string>
-    <string name="po_help">オンの間は、あなたが話したり書いたりした内容は、ご自身のサーバーを含め、どのサーバーやクラウド接続にも送られません。音声認識はこのスマートフォンのモデルを使い、「このスマートフォン」での整形は引き続き使えますが、それ以外の整形、書き換え、タイトル、音声コマンドは一時停止します。同期も一時停止し、何も削除されません。オンにしたバックアップは、パスワードで暗号化されたまま引き続きGoogleアカウントに送られます。これは「スマートフォンと自分のサーバーのみ」より厳しく、オンの間はそちらより優先されます。いつでもオフにできます。</string>
+    <string name="po_help">オンの間は、あなたが話したり書いたりした内容は、ご自身のサーバーを含め、どのサーバーやクラウド接続にも送られません。音声認識はこのスマートフォンのモデルを使い、「このスマートフォン」での整形は引き続き使えますが、それ以外の整形、書き換え、タイトル、音声コマンドは一時停止します。同期も一時停止し、何も削除されません。オンにしたバックアップは、パスワードで暗号化されたまま引き続きGoogleアカウントに送られます。これは「このスマートフォンと自分のサーバーのみ」より厳しく、オンの間はそちらより優先されます。いつでもオフにできます。</string>
     <string name="settings_board_title">声から文章まで</string>
     <string name="settings_board_advanced_helper">音声と仕上げの順序、サービス、モデル、文章作成</string>
     <string name="settings_polishing_off">整形はオフです</string>
@@ -951,7 +951,7 @@
     <string name="share_sheet_this_phone">このスマートフォン</string>
     <string name="share_sheet_backup_note">バックアップの設定は引き続き適用されます。</string>
     <string name="share_sheet_block_phone_only">「このスマートフォンのみ」がオンです</string>
-    <string name="share_sheet_block_cloud_off">「スマートフォンと自分のサーバーのみ」がオンです</string>
+    <string name="share_sheet_block_cloud_off">「このスマートフォンと自分のサーバーのみ」がオンです</string>
     <string name="share_sheet_block_no_model">このスマートフォンに%1$s用のモデルがなく、サーバーもありません</string>
     <string name="share_sheet_block_no_model_auto">このスマートフォンに音声モデルがなく、サーバーもありません</string>
     <string name="share_sheet_block_no_runnable_step">音声フローに実行できるステップがまだありません。「モデル」でモデルを入手するか、「接続」で接続を追加してください</string>
@@ -1068,7 +1068,7 @@
     <string name="flowscr_removed_connection">削除された接続</string>
     <string name="flowscr_err_check">フローを確認してください</string>
     <string name="flowscr_phone_only_title">このスマートフォンと自分のサーバーのみ</string>
-    <string name="flowscr_phone_only_body">音声はこのスマートフォンにとどまるか、自宅、職場、VPN、Tailscaleなど自分のネットワーク上のサーバー、またはGPUサーバーにのみ送られます。GPUサーバーは、インターネット経由で接続する場合でも使われます。オンの間、クラウド接続はスキップされます。</string>
+    <string name="flowscr_phone_only_body">音声はこのスマートフォンにとどまるか、自宅、職場、VPN、Tailscaleなど自分のネットワーク上のサーバー、または自分のGPUサーバーにのみ送られます。GPUサーバーは、インターネット経由で接続する場合でも使われます。オンの間、クラウド接続はスキップされます。</string>
     <string name="flowscr_phone_only_override">現在は上書きされています。「このスマートフォンのみ」がオンのため、ご自身のサーバーを含め、何もスマートフォンの外に出ません。%1$s</string>
     <string name="flowscr_https_note">可能な場合は、これらのサーバーにhttpsを使ってください。共有ネットワークでhttpを使うと、ほかの人に音声を読み取られるおそれがあります。</string>
     <string name="flowscr_your_flow">フロー</string>
@@ -1385,7 +1385,7 @@
     <string name="prv_delete_n">%1$d 件を削除</string>
     <string name="prv_keep_them">残す</string>
     <string name="prv_unused_intro">これらは音声、整形、文章作成のいずれにも使われておらず、削除されます:</string>
-    <string name="prv_unused_keys">保存されているキーはこのスマートフォンから削除されます。GPUサーバーはここでは削除されません。</string>
+    <string name="prv_unused_keys">保存されているキーはこのスマートフォンから削除されます。自分のGPUサーバーはここでは削除されません。</string>
     <string name="prv_delete_title">%1$s を削除しますか?</string>
     <string name="prv_delete_connection">接続を削除</string>
     <string name="prv_keep_connection">接続を残す</string>

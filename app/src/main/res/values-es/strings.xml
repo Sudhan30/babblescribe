@@ -89,7 +89,7 @@
     <string name="po_stays_backup">Tu voz y tus palabras se quedan en este teléfono · tu copia cifrada de Google sigue activa</string>
     <string name="po_off_line">Actívalo para que tu voz y tus palabras se queden en este teléfono</string>
     <string name="po_settings_off">Mantén tu voz y tus palabras en este teléfono</string>
-    <string name="po_help">Nada de lo que dices o escribes se envía a ningún servidor ni conexión en la nube mientras esto esté activado, ni siquiera a tu propio servidor. El habla usa un modelo de este teléfono, y el pulido con Este teléfono sigue funcionando, pero el resto del pulido, las reescrituras, los títulos y los comandos de voz quedan en pausa. La sincronización también se pausa y no se borra nada. Las copias de seguridad que activaste siguen yendo a tu cuenta de Google, cifradas con tu contraseña. Es más estricto que Solo teléfono y mi servidor, y lo anula mientras esté activado. Desactívalo cuando quieras.</string>
+    <string name="po_help">Nada de lo que dices o escribes se envía a ningún servidor ni conexión en la nube mientras esto esté activado, ni siquiera a tu propio servidor. El habla usa un modelo de este teléfono, y el pulido con Este teléfono sigue funcionando, pero el resto del pulido, las reescrituras, los títulos y los comandos de voz quedan en pausa. La sincronización también se pausa y no se borra nada. Las copias de seguridad que activaste siguen yendo a tu cuenta de Google, cifradas con tu contraseña. Es más estricto que Solo el teléfono y mi servidor, y lo anula mientras esté activado. Desactívalo cuando quieras.</string>
     <string name="settings_board_title">De la voz al texto</string>
     <string name="settings_board_advanced_helper">Orden de voz y pulido, servicios, modelos y redacción</string>
     <string name="settings_polishing_off">El pulido está desactivado</string>
@@ -951,7 +951,7 @@
     <string name="share_sheet_this_phone">este teléfono</string>
     <string name="share_sheet_backup_note">Se siguen aplicando tus ajustes de copia de seguridad.</string>
     <string name="share_sheet_block_phone_only">Solo en este teléfono está activado</string>
-    <string name="share_sheet_block_cloud_off">Solo teléfono y mi servidor está activado</string>
+    <string name="share_sheet_block_cloud_off">Solo el teléfono y mi servidor está activado</string>
     <string name="share_sheet_block_no_model">No hay modelo en este teléfono para %1$s ni servidor</string>
     <string name="share_sheet_block_no_model_auto">No hay modelo de voz en este teléfono ni servidor</string>
     <string name="share_sheet_block_no_runnable_step">Ningún paso de tu flujo de voz puede ejecutarse todavía. Consigue un modelo en Modelos o añade una conexión en Conexiones</string>
@@ -2512,9 +2512,9 @@
     <string name="lo_ta_polish_first">Envía las palabras a %1$s para pulirlas y, si eso falla, puede enviarlas a %2$s. Se aplican sus condiciones. Puede tener coste.</string>
     <string name="lo_ta_polish_later">El pulido puede enviar tus palabras a %1$s si fallan los pasos anteriores. Se aplican sus condiciones. Puede tener coste.</string>
     <string name="lo_ta_send_to">Enviar a %1$s</string>
-    <string name="lo_ta_consent_both">Tu audio y tus palabras van a %1$s (%2$s) solo en esta ejecución. Se aplican sus condiciones. No se añade a tu flujo.</string>
-    <string name="lo_ta_consent_words">Tus palabras van a %1$s (%2$s) solo en esta ejecución. Se aplican sus condiciones. No se añade a tu flujo.</string>
-    <string name="lo_ta_consent_audio">Tu audio va a %1$s (%2$s) solo en esta ejecución. Se aplican sus condiciones. No se añade a tu flujo.</string>
+    <string name="lo_ta_consent_both">Tu audio y tus palabras van a %1$s (%2$s) solo en esta ejecución. Se aplican sus condiciones. Esta conexión no se añade a tu flujo.</string>
+    <string name="lo_ta_consent_words">Tus palabras van a %1$s (%2$s) solo en esta ejecución. Se aplican sus condiciones. Esta conexión no se añade a tu flujo.</string>
+    <string name="lo_ta_consent_audio">Tu audio va a %1$s (%2$s) solo en esta ejecución. Se aplican sus condiciones. Esta conexión no se añade a tu flujo.</string>
     <string name="lo_ta_removed_connection">Una conexión eliminada</string>
     <string name="lo_ta_off_phone_only">desactivado mientras Solo en este teléfono esté activado</string>
     <string name="lo_ta_off_server_only">desactivado mientras Solo el teléfono y mi servidor esté activado</string>

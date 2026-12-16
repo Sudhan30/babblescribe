@@ -91,7 +91,7 @@
     <string name="po_settings_off">Держать голос и слова на этом телефоне</string>
     <string name="po_help">Пока это включено, ничто из сказанного или написанного вами не отправляется ни на какой сервер или облачное подключение, даже на ваш собственный сервер. Распознавание речи использует модель на этом телефоне, улучшение текста с помощью «Этот телефон» продолжает работать, а остальное улучшение текста, переписывание, заголовки и голосовые команды приостановлены. Синхронизация тоже приостановлена, ничего не удаляется. Включённые вами резервные копии по-прежнему отправляются в ваш аккаунт Google, зашифрованные вашим паролем. Это строже, чем «Только телефон и мой сервер», и перекрывает этот режим, пока включено. Выключить можно в любой момент.</string>
     <string name="settings_board_title">От голоса к тексту</string>
-    <string name="settings_board_advanced_helper">Порядок речи и полировки, сервисы, модели и написание</string>
+    <string name="settings_board_advanced_helper">Порядок речи и улучшения, сервисы, модели и написание</string>
     <string name="settings_polishing_off">Улучшение текста выключено</string>
     <string name="settings_floating_mic_off">Выключено · включите в настройках Android</string>
     <string name="settings_polishing_paused">Приостановлено, пока включено «Только на этом телефоне»</string>
@@ -429,7 +429,7 @@
     <string name="phone_unavailable_memory">Нужно около %1$s памяти</string>
     <string name="phone_unavailable_abi">Этот телефон не может запустить эту модель</string>
     <string name="phone_dialog_title">Улучшить текст на этом телефоне</string>
-    <string name="phone_dialog_body">%1$s обрабатывает ваш текст на этом телефоне. Ничего никуда не отправляется, поэтому это работает и в режиме «Только на этом телефоне», и в приватном сеансе.</string>
+    <string name="phone_dialog_body">%1$s улучшает ваш текст на этом телефоне. Ничего никуда не отправляется, поэтому это работает и в режиме «Только на этом телефоне», и в приватном сеансе.</string>
     <string name="phone_dialog_light">Всегда лёгкое улучшение: убираются слова-паразиты и исправления по ходу речи, ваши формулировки остаются.</string>
     <string name="phone_dialog_styles">Используется выбранный вами стиль: лёгкое улучшение сохраняет ваши слова, полное ещё и исправляет грамматику.</string>
     <string name="setup_floating_keyboard_note">Голосовая клавиатура тоже диктует в других приложениях. Включить её можно позже в Настройках, в разделе «Ввод».</string>
@@ -1355,7 +1355,7 @@
     <string name="tdy_nothing_to_change">Менять нечего</string>
     <string name="tdy_nothing_came_back">Ответа не пришло · оригинал сохранён</string>
     <string name="tdy_could_not_finish">Не удалось завершить · оригинал сохранён</string>
-    <string name="tdy_cloud_off_private">Пока включён приватный сеанс, написание текста в облаке отключено. Завершите или отмените запись, либо выключите переключатель в рекордере, либо выберите подключение для написания текста в вашей собственной сети.</string>
+    <string name="tdy_cloud_off_private">Пока включён приватный сеанс, написание текста в облаке отключено. Завершите или отмените запись, либо выключите переключатель в диктофоне, либо выберите подключение для написания текста в вашей собственной сети.</string>
     <string name="tdy_cloud_off_phone_only">Пока включено «Только телефон и мой сервер», написание текста в облаке отключено. Выберите подключение для написания текста в вашей собственной сети.</string>
     <string name="tdy_title_nothing_chosen">Чтобы предлагать заголовки, выберите подключение для улучшения текста или для написания в разделе «Подключения»</string>
     <string name="tdy_title_cloud_off">Пока включено «Только телефон и мой сервер», облачные подключения отключены</string>
@@ -1966,7 +1966,7 @@
     <string name="l10n_su_g_pr_failed">Не получилось. Попробуйте ещё раз.</string>
     <string name="l10n_su_p_head">Улучшение текста</string>
     <string name="l10n_su_p_body">После того как вы договорите, BabbleScribe может убрать слова-паразиты вроде «э-э», исправить пунктуацию и заглавные буквы и сохранить смысл.</string>
-    <string name="setup_polish_later">Улучшение можно включить позже в Настройки, Улучшение текста.</string>
+    <string name="setup_polish_later">Улучшение можно включить позже в разделе «Настройки», «Улучшение текста».</string>
     <string name="l10n_su_p_keep_going">Можно продолжать. Загрузка идёт в фоне.</string>
     <string name="l10n_su_f_head">Добавьте плавающий микрофон</string>
     <string name="l10n_su_f_body">Небольшой микрофон плавает поверх любого приложения. Нажмите на него, чтобы диктовать в текущее поле.</string>
@@ -2275,7 +2275,7 @@
     <string name="l10n_fin_a_private_session">Приватный сеанс · эта расшифровка не сохраняется</string>
     <string name="l10n_fin_a_not_saved">Не сохранено · история отключена или очищена</string>
     <string name="l10n_fin_a_removing_filler">Убираем слова-паразиты…</string>
-    <string name="l10n_fin_a_polishing_style">Обрабатываем в вашем стиле…</string>
+    <string name="l10n_fin_a_polishing_style">Улучшаем в вашем стиле…</string>
     <string name="l10n_fin_a_polishing_punct">Расставляем знаки препинания и убираем слова-паразиты…</string>
     <string name="l10n_fin_a_polishing_part">Улучшение · часть %1$d…</string>
     <string name="l10n_fin_a_configure_polish">Сначала настройте модель улучшения</string>
@@ -2358,7 +2358,7 @@
     <string name="l10n_fin_c_speed_slowest">Самая медленная</string>
     <string name="l10n_fin_c_style_fillers">Убрать только слова-паразиты</string>
     <string name="l10n_fin_c_style_light">Лёгкое улучшение</string>
-    <string name="l10n_fin_c_style_custom">Своя</string>
+    <string name="l10n_fin_c_style_custom">Свой</string>
     <string name="l10n_fin_c_style_polished">Улучшенный</string>
     <string name="l10n_fin_c_all_languages">Все языки</string>
     <string name="l10n_fin_c_fact_size">Размер</string>
@@ -2462,10 +2462,10 @@
     <string name="lo_paired_no_polished">На вашем сервере GPU пока нет стиля «Улучшенный». Пока он не обновлён, используется «Лёгкое улучшение».</string>
     <string name="lo_paired_no_custom">Ваш сервер GPU пока не может следовать собственному стилю. Ваши исходные слова сохраняются, пока он не обновлён.</string>
     <string name="lo_custom_attention">Вашему собственному стилю нужно внимание</string>
-    <string name="lo_custom_unsaved">«Своя» не используется, пока вы её не сохраните.</string>
+    <string name="lo_custom_unsaved">«Свой» не используется, пока вы его не сохраните.</string>
     <string name="lo_style_sends_note">Ваши слова и эти инструкции отправляются вашему подключению для улучшения текста.</string>
     <string name="lo_style_empty_prompt">Напишите инструкции, чтобы сохранить.</string>
-    <string name="lo_style_preset_note">Это начнётся как «Своя», поэтому результат проверяется менее строго.</string>
+    <string name="lo_style_preset_note">Это начнётся как «Свой», поэтому результат проверяется менее строго.</string>
     <string name="lo_style_fillers_on_phone">При стиле «Убрать только слова-паразиты» диктовка ничего не отправляет, поэтому подключение для улучшения текста не нужно. «Предложить название», «Исправить пунктуацию» и «Улучшить» отправляют заметку только по вашему нажатию, на указанное в них подключение.</string>
     <string name="lo_style_desc_fillers">Убирает звуки-запинки вроде «э» и «ну». Все остальные слова остаются как распознаны. Выполняется на этом телефоне.</string>
     <string name="lo_style_desc_light">Пунктуация, заглавные буквы и меньше слов-паразитов. Ваши формулировки сохраняются.</string>
@@ -2477,9 +2477,9 @@
     <string name="lo_style_hidden_not_allowed">Скрытые символы не допускаются</string>
     <string name="lo_style_marker">Удалите любую строку «%1$s» или «%2$s»</string>
     <string name="lo_style_write_to_try">Напишите инструкции, чтобы их проверить.</string>
-    <string name="lo_style_saved_custom">Сохранено. Стиль улучшения текста: «Своя».</string>
+    <string name="lo_style_saved_custom">Сохранено. Стиль улучшения текста: «Свой».</string>
     <string name="lo_sample_cloud_off_gate">Пока включено «Только телефон и мой сервер», улучшение текста в облаке отключено. Выберите шаг улучшения в вашей собственной сети или «Убрать только слова-паразиты».</string>
-    <string name="lo_sample_cloud_off_private">Пока включён приватный сеанс, улучшение текста в облаке отключено. Завершите или отмените запись, либо выключите переключатель в рекордере, выберите шаг улучшения в вашей собственной сети или выберите «Убрать только слова-паразиты».</string>
+    <string name="lo_sample_cloud_off_private">Пока включён приватный сеанс, улучшение текста в облаке отключено. Завершите или отмените запись, либо выключите переключатель в диктофоне, выберите шаг улучшения в вашей собственной сети или выберите «Убрать только слова-паразиты».</string>
     <string name="lo_sample_empty">Напишите образец текста, чтобы попробовать.</string>
     <string name="lo_sample_too_big">Образец может содержать не более 1000 символов</string>
     <string name="lo_sample_too_slow">Обработка образца заняла слишком много времени</string>
@@ -2690,9 +2690,9 @@
     <string name="themes_provenance_server">%1$d на вашем сервере</string>
     <string name="themes_provenance_phone">%1$d на этом телефоне</string>
     <string name="themes_provenance_host">%1$d через %2$s</string>
-    <string name="polish_with">Редактировать через %1$s</string>
-    <string name="polish_use_title">Использовать %1$s для редактуры?</string>
-    <string name="polish_use_confirm">Использовать для редактуры</string>
+    <string name="polish_with">Улучшать через %1$s</string>
+    <string name="polish_use_title">Использовать %1$s для улучшения текста?</string>
+    <string name="polish_use_confirm">Использовать для улучшения</string>
     <string name="use_chip_passes_on">%1$s передаёт отправленное компании, которая запускает модель. Условия этой компании тоже действуют.</string>
     <string name="meeting_pass_already_finding">Поиск говорящих для этой встречи уже идёт. Нажмите Завершить определение говорящих.</string>
     <string name="meeting_pass_gone">Этой встречи больше нет на телефоне.</string>

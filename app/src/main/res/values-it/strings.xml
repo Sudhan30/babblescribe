@@ -89,7 +89,7 @@
     <string name="po_stays_backup">La tua voce e le tue parole restano su questo telefono · il backup Google cifrato continua</string>
     <string name="po_off_line">Attiva per tenere la tua voce e le tue parole su questo telefono</string>
     <string name="po_settings_off">Tieni la tua voce e le tue parole su questo telefono</string>
-    <string name="po_help">Nulla di ciò che dici o scrivi viene inviato a un server o a una connessione cloud finché è attivo, nemmeno al tuo server. Il parlato usa un modello su questo telefono, e la rifinitura con Questo telefono continua a funzionare, mentre le altre rifiniture, le riscritture, i titoli e i comandi vocali sono in pausa. Anche la sincronizzazione è in pausa e non viene eliminato nulla. I backup che hai attivato continuano ad andare al tuo account Google, cifrati con la tua password. È più rigido di Solo telefono e mio server, e lo sostituisce finché è attivo. Disattivalo quando vuoi.</string>
+    <string name="po_help">Nulla di ciò che dici o scrivi viene inviato a un server o a una connessione cloud finché è attivo, nemmeno al tuo server. Il parlato usa un modello su questo telefono, e la rifinitura con Questo telefono continua a funzionare, mentre le altre rifiniture, le riscritture, i titoli e i comandi vocali sono in pausa. Anche la sincronizzazione è in pausa e non viene eliminato nulla. I backup che hai attivato continuano ad andare al tuo account Google, cifrati con la tua password. È più rigido di Solo telefono e il mio server, e lo sostituisce finché è attivo. Disattivalo quando vuoi.</string>
     <string name="settings_board_title">Dalla voce al testo</string>
     <string name="settings_board_advanced_helper">Ordine di voce e rifinitura, servizi, modelli e scrittura</string>
     <string name="settings_polishing_off">La rifinitura è disattivata</string>
@@ -951,7 +951,7 @@
     <string name="share_sheet_this_phone">questo telefono</string>
     <string name="share_sheet_backup_note">Le tue impostazioni di backup restano valide.</string>
     <string name="share_sheet_block_phone_only">Solo su questo telefono è attivo</string>
-    <string name="share_sheet_block_cloud_off">Solo telefono e mio server è attivo</string>
+    <string name="share_sheet_block_cloud_off">Solo telefono e il mio server è attivo</string>
     <string name="share_sheet_block_no_model">Nessun modello su questo telefono per %1$s e nessun server</string>
     <string name="share_sheet_block_no_model_auto">Nessun modello vocale su questo telefono e nessun server</string>
     <string name="share_sheet_block_no_runnable_step">Nessun passaggio del tuo flusso vocale può ancora essere eseguito. Scarica un modello in Modelli o aggiungi una connessione in Connessioni</string>
