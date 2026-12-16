@@ -64,11 +64,17 @@ internal data class RefusedModelAction(
     fun buttonLabel(c: Context): String =
         if (nextModel != null) c.getString(R.string.model_refused_use, friendlyModelName(nextModel))
         else c.getString(R.string.rerun_choose_model)
-    fun applyNext(c: Context) {
-        val model = nextModel ?: return
-        if (task == Task.SPEECH) SpeechFlows.updateStep(c, step.id, model, step.language)
-        else PolishFlows.updateStep(c, step.id, model)
+    /** Switches the step to [nextModel]. False when the flow refuses it (the model is already held, the step is gone): nothing changes then. */
+    fun applyNext(c: Context): Boolean {
+        val model = nextModel ?: return false
+        return apply(c, model, step.language)
     }
+
+    /** Switches the step to [model] (and [language] for speech). False when the flow refuses it: nothing changes then. */
+    fun apply(c: Context, model: String, language: String?): Boolean = runCatching {
+        if (task == Task.SPEECH) SpeechFlows.updateStep(c, step.id, model, language ?: step.language)
+        else PolishFlows.updateStep(c, step.id, model)
+    }.isSuccess
 }
 
 internal fun refusedModelAction(c: Context, stepId: String?, task: Task): RefusedModelAction? {
@@ -81,7 +87,13 @@ internal fun refusedModelAction(c: Context, stepId: String?, task: Task): Refuse
     val bundled = runCatching { ModelDefaults.load(c).models(preset, task) }.getOrDefault(emptyList())
     val candidates = bundled.ifEmpty { listOfNotNull(defaultModel(connection, task).takeIf { it.isNotBlank() }) }
     val refused = step.model.trim()
-    val nextModel = candidates.firstOrNull { it != refused }
+    // A model the flow already holds for this connection (and language, for speech) cannot be applied: updateStep refuses a duplicate, even a switched off one.
+    val held = if (task == Task.SPEECH) {
+        SpeechFlows.load(c).steps.filter { it.id != step.id && it.target == step.target && it.language == step.language }.map { it.model }
+    } else {
+        PolishFlows.load(c).steps.filter { it.id != step.id && it.target == step.target }.map { it.model }
+    }.toSet()
+    val nextModel = candidates.firstOrNull { it != refused && it !in held }
     return RefusedModelAction(step, task, connection, nextModel)
 }
 
