@@ -398,7 +398,8 @@ class PolishingPageActionTest {
         compose.waitForIdle()
         assertTrue(PolishFlows.load(c).steps.none { it.isPhone })
         compose.onNodeWithText("Open Polishing flow").assertExists()
-        compose.onNodeWithText("no longer exists", substring = true).assertExists()
+        compose.onNodeWithText(c.getString(R.string.polishscr_err_settings)).assertExists()
+        compose.onAllNodesWithText("no longer exists", substring = true).assertCountEquals(0)
     }
 
     @Test fun `a connection that needs a key and has none does not count as able to run`() {
@@ -504,5 +505,39 @@ class PolishingPageActionTest {
         PolishFlows.addPhone(c, e4b.id, enable = true)
         show()
         compose.waitUntilIdling { compose.onAllNodesWithText(c.getString(R.string.polish_style_phone_light_only, e2b.displayName, PolishStyles.displayName(c, PolishStyles.POLISHED))).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `a step naming E2B with only E4B installed can run and shows no hint, no download needed line and no button`() {
+        installModel(e4b)
+        PolishFlows.addPhone(c, e2b.id, enable = true)
+        show()
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+        compose.onAllNodesWithTag("polish-action").assertCountEquals(0)
+        compose.onAllNodesWithTag("polish-phone-progress").assertCountEquals(0)
+    }
+
+    private fun unsavedLine(running: String) = c.getString(R.string.lo_custom_unsaved, running)
+
+    @Test fun `an unsaved Custom says it is not in use and names the style that runs, and the line goes when it is saved or another style is picked`() {
+        installModel(e4b)
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        compose.onAllNodesWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertCountEquals(0)
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertExists()
+        compose.onNodeWithTag("polish-style-light").performScrollTo().performClick()
+        compose.onAllNodesWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertCountEquals(0)
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertExists()
+        compose.onNodeWithTag("custom-editor").performTextInput("Make bullets")
+        compose.onNodeWithTag("custom-save").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertCountEquals(0)
+    }
+
+    @Test fun `an unsaved Custom shows no line while polishing is off`() {
+        show()
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onAllNodesWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertCountEquals(0)
     }
 }

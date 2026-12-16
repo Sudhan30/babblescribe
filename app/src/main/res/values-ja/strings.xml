@@ -2464,6 +2464,7 @@
     <string name="lo_paired_no_polished">お使いのGPUサーバーはまだ「仕上げ」に対応していません。更新されるまで「軽い仕上げ」を使います。</string>
     <string name="lo_paired_no_custom">お使いのGPUサーバーはまだカスタムスタイルに対応していません。更新されるまで、元の言葉はそのまま残ります。</string>
     <string name="lo_custom_attention">カスタムスタイルの確認が必要です</string>
+    <string name="lo_custom_unsaved">カスタムは保存するまで使われません。今は%1$sが使われます。</string>
     <string name="lo_style_sends_note">言葉とこの指示は、整形の接続に送られます。</string>
     <string name="lo_style_empty_prompt">保存するには指示を入力してください。</string>
     <string name="lo_style_preset_note">カスタムとして始まるため、結果の確認は厳しくありません。</string>
