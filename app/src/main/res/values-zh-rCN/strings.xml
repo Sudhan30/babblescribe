@@ -2025,9 +2025,8 @@
     <string name="l10n_st_close_result">关闭结果</string>
     <string name="l10n_st_close_unsaved_title">关闭此结果？</string>
     <string name="l10n_st_close_unsaved_body">屏幕上的文字尚未保存，将被清除。如需保留，请先复制或导出。</string>
-    <string name="l10n_st_close_failed_title">不重试就关闭？</string>
-    <string name="l10n_st_close_failed_body">此录音尚未保存。关闭后将无法重试转写。</string>
-    <string name="l10n_st_close_failed_keep">保留以便重试</string>
+    <string name="studio_close_failed_title">不重试就关闭？</string>
+    <string name="studio_close_failed_body">此录音尚未保存。关闭后音频将丢失，无法重试。</string>
     <string name="l10n_st_choose_speech_connection">选择语音连接</string>
     <string name="l10n_st_choose_offline_model">选择离线模型</string>
     <string name="l10n_st_route_on_phone">在手机上</string>

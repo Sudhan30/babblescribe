@@ -2025,9 +2025,8 @@
     <string name="l10n_st_close_result">Sonucu kapat</string>
     <string name="l10n_st_close_unsaved_title">Bu sonuç kapatılsın mı?</string>
     <string name="l10n_st_close_unsaved_body">Ekrandaki sözcükler kaydedilmedi ve silinecek. Saklamak istiyorsanız önce kopyalayın veya dışa aktarın.</string>
-    <string name="l10n_st_close_failed_title">Yeniden denemeden kapatılsın mı?</string>
-    <string name="l10n_st_close_failed_body">Bu kayıt kaydedilmedi. Kapatırsanız yazıya dökmeyi yeniden deneyemezsiniz.</string>
-    <string name="l10n_st_close_failed_keep">Yeniden denemek için sakla</string>
+    <string name="studio_close_failed_title">Yeniden denemeden kapatılsın mı?</string>
+    <string name="studio_close_failed_body">Bu kayıt kaydedilmedi. Kapatırsanız sesi kaybolur ve yeniden deneyemezsiniz.</string>
     <string name="l10n_st_choose_speech_connection">Bir konuşma bağlantısı seçin</string>
     <string name="l10n_st_choose_offline_model">Bir çevrimdışı model seçin</string>
     <string name="l10n_st_route_on_phone">Telefonda</string>

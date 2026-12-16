@@ -371,10 +371,10 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     if (confirmCloseFailed) {
         AdaptiveAlertDialog(
             onDismissRequest = { askCloseFailed = null },
-            title = { Text(stringResource(R.string.l10n_st_close_failed_title)) },
-            text = { Text(stringResource(R.string.l10n_st_close_failed_body)) },
+            title = { Text(stringResource(R.string.studio_close_failed_title)) },
+            text = { Text(stringResource(R.string.studio_close_failed_body)) },
             confirmButton = { TextButton({ val asked = askCloseFailed; askCloseFailed = null; if (stillAsked(asked)) controller.cancel() }, Modifier.testTag("close-failed-confirm")) { Text(stringResource(R.string.l10n_st_close_result)) } },
-            dismissButton = { TextButton({ askCloseFailed = null }, Modifier.testTag("close-failed-keep")) { Text(stringResource(R.string.l10n_st_close_failed_keep)) } },
+            dismissButton = { TextButton({ askCloseFailed = null }, Modifier.testTag("close-failed-keep")) { Text(stringResource(R.string.l10n_su_q_keep)) } },
         )
     }
     if (confirmClose) {
