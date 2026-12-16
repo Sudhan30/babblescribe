@@ -77,9 +77,6 @@
     <string name="vk_cd_undo">撤销插入</string>
     <string name="vk_undone">已从输入框移除</string>
     <string name="vk_undone_kept">已从输入框移除 · 仍在“笔记”中</string>
-    <string name="vk_undo_changed">无法撤销 · 文字已更改</string>
-    <string name="vk_undo_refused">此输入框无法撤销</string>
-    <string name="vk_undo_unconfirmed">无法确认撤销 · 请检查输入框</string>
     <string name="vk_cancelled_kept">已取消 · 音频保留在“笔记”中</string>
     <string name="vk_cancelled">已取消</string>
     <string name="vk_kept">输入框已变化 · 已保留在 BabbleScribe</string>
@@ -239,8 +236,8 @@
     <string name="speech_use_switches_off">BabbleScribe 将停止使用 %1$s 进行语音识别。您可以在“高级”、“语音流程”中重新开启。</string>
     <string name="speech_use_title">使用 %1$s 进行听写？</string>
     <string name="speech_use_confirm">用于听写</string>
-    <string name="speech_use_private_skip">隐私会话不会发送到此服务。您可以在“高级”、“语音流程”中更改。</string>
-    <string name="speech_use_private_use">隐私会话会发送到此服务。您可以在“高级”、“语音流程”中更改。</string>
+    <string name="speech_use_private_skip">私密会话不会发送到此服务。您可以在“高级”、“语音流程”中更改。</string>
+    <string name="speech_use_private_use">私密会话会发送到此服务。您可以在“高级”、“语音流程”中更改。</string>
     <string name="speech_other_service">其他服务或服务器</string>
     <string name="server_code_https_only">此版本的 BabbleScribe 仅通过 HTTPS 连接。请使用包含 https:// 地址的设置代码。</string>
     <string name="server_code_by_hand">手动输入地址</string>
@@ -560,7 +557,6 @@
     <string name="meeting_find_get_pack">下载这部手机的发言人标签 · 30 MB · 来自 GitHub 和 Hugging Face</string>
     <string name="meeting_find_pack_downloading">正在下载说话人标签 · %1$d%%</string>
     <string name="meeting_find_pack_installing">正在验证并安装…</string>
-    <string name="meeting_find_pack_paused">已暂停，等待网络</string>
     <string name="meeting_find_pack_failed">下载未完成。请重试。</string>
     <string name="meeting_find_plain">获取不含发言人的文字记录</string>
     <string name="meeting_find_retry">重试 %1$s</string>
@@ -1072,7 +1068,7 @@
     <string name="flowscr_removed_connection">已移除的连接</string>
     <string name="flowscr_err_check">请检查你的流程</string>
     <string name="flowscr_phone_only_title">仅限手机和我的服务器</string>
-    <string name="flowscr_phone_only_body">音频只会保留在这部手机上,或发送到你自己网络中的服务器,例如家里、办公室、VPN 或 Tailscale,或发送到已配对的 GPU 服务器。即使 GPU 服务器是通过互联网连接的,也会被使用。此开关开启期间,云端连接会被跳过。</string>
+    <string name="flowscr_phone_only_body">音频只会保留在这部手机上,或发送到你自己网络中的服务器,例如家里、办公室、VPN 或 Tailscale,或发送到你的 GPU 服务器。即使 GPU 服务器是通过互联网连接的,也会被使用。此开关开启期间,云端连接会被跳过。</string>
     <string name="flowscr_phone_only_override">当前已被覆盖:“仅在此手机上”已开启,因此任何内容都不会离开手机,连你自己的服务器也不例外。%1$s</string>
     <string name="flowscr_https_note">如有可能,请为这些服务器使用 https。在共享网络上使用普通 http,同一网络中的其他人可能读取你的音频。</string>
     <string name="flowscr_your_flow">你的流程</string>
@@ -1389,7 +1385,7 @@
     <string name="prv_delete_n">删除 %1$d 个</string>
     <string name="prv_keep_them">保留</string>
     <string name="prv_unused_intro">这些连接未用于音频、润色或写作,将被删除:</string>
-    <string name="prv_unused_keys">它们保存的密钥会从这部手机中移除。已配对的 GPU 服务器绝不会在这里被删除。</string>
+    <string name="prv_unused_keys">它们保存的密钥会从这部手机中移除。你的 GPU 服务器绝不会在这里被删除。</string>
     <string name="prv_delete_title">删除 %1$s?</string>
     <string name="prv_delete_connection">删除连接</string>
     <string name="prv_keep_connection">保留连接</string>
