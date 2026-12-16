@@ -30,7 +30,7 @@
     <string name="overlay_content_description">フローティングマイク。録音を開始または停止します。</string>
     <string name="no_command_after_trigger">トリガーフレーズの後にコマンドが検出されませんでした。</string>
     <string name="command_failed">コマンドに失敗しました: %1$s</string>
-    <string name="command_choose_writing_connection">「設定」の「文章作成」で文章作成の接続を選んでください</string>
+    <string name="command_choose_writing_connection">「設定」の「詳細設定」にある「文章作成」で文章作成の接続を選んでください</string>
     <string name="empty_response">サービスから何も返されませんでした。もう一度お試しください。</string>
     <string name="command_not_recognized">コマンドを認識できませんでした。「要約」「流れの改善」「トーン変更」「箇条書き」を試してください。</string>
     <string name="overlay_undo_pill">挿入しました · タップで元に戻す</string>
@@ -145,7 +145,7 @@
     <string name="settings_typing_keyboard_current">現在のキーボード</string>
     <string name="settings_typing_return_title">挿入後に元のキーボードへ戻る</string>
     <string name="settings_typing_return_summary">言葉が入力されると、元のキーボードに戻ります。</string>
-    <string name="settings_typing_keyboard_learn">音声キーボードは、キーボードのマイクキーから開くか、キーボード切り替えボタンで切り替えてください。パスワード欄は受け付けず、非公開の欄は保存されません。</string>
+    <string name="settings_typing_keyboard_learn">一部のキーボードでは、マイクキーから音声キーボードを開けます。開けない場合は、キーボード切り替えボタンで切り替えてください。パスワード欄は受け付けず、非公開の欄は保存されません。「挿入後に元のキーボードへ戻る」をオフにすると、音声入力のたびに元に戻すが使えます。</string>
     <string name="settings_typing_position_title">キーボードの位置</string>
     <string name="settings_typing_position_hint">左または右にすると、片手の親指だけで全体に届くようキーボードが狭くなります。空いた側のボタンで元に戻せます。</string>
     <string name="settings_typing_position_left">左</string>
@@ -369,7 +369,7 @@
     <string name="snippets_problem_cue_collides">あるフレーズにすでにこの呼び出し語が含まれています。</string>
     <string name="snippets_problem_cue_command">呼び出し語を音声コマンドのフレーズと同じにすることはできません。</string>
     <string name="snippets_warning_longer_wins">両方に一致する場合は、長いフレーズが優先されます。</string>
-    <string name="snippets_warning_one_word">この語だけのノートは置き換えられます。</string>
+    <string name="snippets_warning_one_word">この語だけの録音は置き換えられます。</string>
     <string name="snippets_try_title">試す</string>
     <string name="snippets_try_label">文を入力</string>
     <string name="snippets_try_result">結果</string>
@@ -1359,7 +1359,7 @@
     <string name="tdy_nothing_to_change">変更するものはありません</string>
     <string name="tdy_nothing_came_back">何も返ってきませんでした · 元のテキストはそのまま残ります</string>
     <string name="tdy_could_not_finish">完了できませんでした · 元のテキストはそのまま残ります</string>
-    <string name="tdy_cloud_off_private">プライベートセッションがオンの間は、クラウドでの文章作成はオフです。プライベートセッションを終了するか、レコーダーでスイッチをオフにするか、自分のネットワーク上の文章作成の接続を選んでください。</string>
+    <string name="tdy_cloud_off_private">プライベートセッションがオンの間は、クラウドでの文章作成はオフです。録音を終了または破棄するか、レコーダーでスイッチをオフにするか、自分のネットワーク上の文章作成の接続を選んでください。</string>
     <string name="tdy_cloud_off_phone_only">「このスマートフォンと自分のサーバーのみ」がオンの間は、クラウドでの文章作成はオフです。自分のネットワーク上の文章作成の接続を選んでください。</string>
     <string name="tdy_title_nothing_chosen">タイトルを提案するには、接続で整形または文章作成の接続を選んでください</string>
     <string name="tdy_title_cloud_off">「このスマートフォンと自分のサーバーのみ」がオンの間は、クラウドの接続はオフです</string>
@@ -1903,7 +1903,7 @@
     <string name="l10n_su_trouble">うまくいきませんか?</string>
     <string name="l10n_su_help_restricted">Android がユーザー補助のスイッチをブロックする場合は、アプリ情報を開き、3 つの点のメニューをタップして「制限付き設定を許可」を選んでください。求められたら PIN または生体認証で確認します。</string>
     <string name="l10n_su_open_appinfo">BabbleScribe のアプリ情報を開く</string>
-    <string name="l10n_su_help_blocked">高度な保護または仕事用プロファイルのあるスマートフォンでは、Android がこれをブロックすることがあります。音声キーボードと BabbleScribe 内での録音は引き続き使えます。</string>
+    <string name="l10n_su_help_blocked">機種によっては、スイッチはユーザー補助の「インストール済みのアプリ」または「ダウンロードしたアプリ」にあります。高度な保護または仕事用プロファイルのあるスマートフォンでは、Android がブロックすることもあります。音声キーボードと BabbleScribe 内での録音は引き続き使えます。</string>
     <string name="l10n_su_open_security">端末のセキュリティ設定を開く</string>
     <string name="l10n_su_refresh_kbd">フローティングマイクを更新</string>
     <string name="l10n_su_help_battery">バッテリー設定では Android のリストが開きます。BabbleScribe を選んで「最適化しない」を選ぶと、画面がオフの間も Android に停止されません。</string>
@@ -2480,7 +2480,7 @@
     <string name="lo_style_write_to_try">試すには指示を入力してください。</string>
     <string name="lo_style_saved_custom">保存しました。カスタムが整形のスタイルになりました。</string>
     <string name="lo_sample_cloud_off_gate">「このスマートフォンと自分のサーバーのみ」がオンの間は、クラウドでの整形はオフです。自分のネットワーク上の整形ステップを選ぶか、「フィラーのみ削除」を選んでください。</string>
-    <string name="lo_sample_cloud_off_private">プライベートセッションがオンの間は、クラウドでの整形はオフです。プライベートセッションを終了するか、レコーダーでスイッチをオフにするか、自分のネットワーク上の整形ステップを選ぶか、「フィラーのみ削除」を選んでください。</string>
+    <string name="lo_sample_cloud_off_private">プライベートセッションがオンの間は、クラウドでの整形はオフです。録音を終了または破棄するか、レコーダーでスイッチをオフにするか、自分のネットワーク上の整形ステップを選ぶか、「フィラーのみ削除」を選んでください。</string>
     <string name="lo_sample_empty">試すにはサンプルを入力してください。</string>
     <string name="lo_sample_too_big">サンプルは1,000文字までです</string>
     <string name="lo_sample_too_slow">サンプルの処理に時間がかかりすぎました</string>
@@ -2712,9 +2712,9 @@
     <string name="problem_low_storage_start">録音するための空き容量が足りません。空き容量を増やしてもう一度お試しください。何も削除されていません。</string>
     <string name="problem_low_storage_during">容量が不足しました。ここまでの音声は保持されています。空き容量を増やしてからノートを開いてください。</string>
     <string name="problem_low_storage_empty">何も記録される前に容量が不足しました。空き容量を増やしてもう一度お試しください。</string>
-    <string name="problem_low_storage_during_private">容量が不足しました。このプライベートセッションは保存されません。空き容量を増やしてもう一度録音してください。</string>
+    <string name="problem_low_storage_during_private">容量が不足しました。このプライベート録音は保存されません。空き容量を増やしてもう一度録音してください。</string>
     <string name="problem_low_storage_save">保存中に容量が不足しました。保存された部分はノートにあります。先に空き容量を増やしてください。</string>
-    <string name="problem_low_storage_save_private">保存中に容量が不足しました。このプライベートセッションは保存されません。空き容量を増やしてください。</string>
+    <string name="problem_low_storage_save_private">保存中に容量が不足しました。このプライベート録音は保存されません。空き容量を増やしてください。</string>
     <string name="problem_speech_offline">音声サービスに接続できませんでした。接続を確認してから「再試行」をタップしてください。</string>
     <string name="problem_speech_key_rejected">キーまたはトークンが受け付けられませんでした。接続で更新してください。</string>
     <string name="problem_speech_quota_exhausted">音声の利用枠を使い切りました。クレジットを追加するか接続を切り替えてください。</string>

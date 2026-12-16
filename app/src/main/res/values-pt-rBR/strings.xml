@@ -30,7 +30,7 @@
     <string name="overlay_content_description">Microfone flutuante. Inicia ou para a gravação.</string>
     <string name="no_command_after_trigger">Nenhum comando foi detectado após a frase de ativação.</string>
     <string name="command_failed">Falha no comando: %1$s</string>
-    <string name="command_choose_writing_connection">Escolha uma conexão de escrita em Configurações, Escrita</string>
+    <string name="command_choose_writing_connection">Escolha uma conexão de escrita em Configurações, Avançado, Escrita</string>
     <string name="empty_response">O serviço não retornou nada. Tente de novo.</string>
     <string name="command_not_recognized">Comando não reconhecido. Tente resumir, melhorar o fluxo, mudar o tom ou criar uma lista.</string>
     <string name="overlay_undo_pill">Inserido · toque para desfazer</string>
@@ -145,7 +145,7 @@
     <string name="settings_typing_keyboard_current">Seu teclado atual</string>
     <string name="settings_typing_return_title">Voltar ao meu teclado após inserir</string>
     <string name="settings_typing_return_summary">Volta ao seu próprio teclado assim que suas palavras são inseridas.</string>
-    <string name="settings_typing_keyboard_learn">Abra o teclado de voz pela tecla de microfone do seu teclado ou troque para ele com o botão de teclado. Campos de senha são recusados e campos privados nunca são salvos.</string>
+    <string name="settings_typing_keyboard_learn">Alguns teclados abrem o teclado de voz pela tecla de microfone. Se o seu não abrir, troque pelo botão de teclado. Campos de senha são recusados e campos privados nunca são salvos. Desative Voltar ao meu teclado para ter Desfazer após cada ditado.</string>
     <string name="settings_typing_position_title">Posição do teclado</string>
     <string name="settings_typing_position_hint">Esquerda ou direita estreita o teclado para que um polegar alcance tudo. Os botões do lado vazio o trazem de volta.</string>
     <string name="settings_typing_position_left">Esquerda</string>
@@ -369,7 +369,7 @@
     <string name="snippets_problem_cue_collides">Uma frase já contém esta palavra de chamada.</string>
     <string name="snippets_problem_cue_command">A palavra de chamada não pode ser igual à sua frase de comando de voz.</string>
     <string name="snippets_warning_longer_wins">Quando as duas se encaixam, a frase mais longa vence.</string>
-    <string name="snippets_warning_one_word">Uma nota que seja só esta palavra será substituída.</string>
+    <string name="snippets_warning_one_word">Uma gravação que seja só esta palavra será substituída.</string>
     <string name="snippets_try_title">Experimente</string>
     <string name="snippets_try_label">Digite uma frase</string>
     <string name="snippets_try_result">Resultado</string>
@@ -1359,7 +1359,7 @@
     <string name="tdy_nothing_to_change">Nada para mudar</string>
     <string name="tdy_nothing_came_back">Nada voltou · o seu original foi mantido</string>
     <string name="tdy_could_not_finish">Não foi possível concluir · o seu original foi mantido</string>
-    <string name="tdy_cloud_off_private">A escrita na nuvem fica desativada enquanto uma sessão privada estiver ativa. Encerre a sessão privada, ou desative a chave no gravador, ou escolha uma conexão de escrita na sua própria rede.</string>
+    <string name="tdy_cloud_off_private">A escrita na nuvem fica desativada enquanto uma sessão privada estiver ativa. Termine ou descarte a gravação, ou desative a chave no gravador, ou escolha uma conexão de escrita na sua própria rede.</string>
     <string name="tdy_cloud_off_phone_only">A escrita na nuvem fica desativada enquanto Somente o celular e o meu servidor estiver ativado. Escolha uma conexão de escrita na sua própria rede.</string>
     <string name="tdy_title_nothing_chosen">Escolha uma conexão de refinamento ou de escrita em Conexões para sugerir títulos</string>
     <string name="tdy_title_cloud_off">As conexões na nuvem ficam desativadas enquanto Somente o celular e o meu servidor estiver ativado</string>
@@ -1903,7 +1903,7 @@
     <string name="l10n_su_trouble">Está com problemas?</string>
     <string name="l10n_su_help_restricted">Se o Android bloquear a chave de Acessibilidade, abra as informações do app, toque no menu de três pontos e escolha Permitir configurações restritas. Confirme com seu PIN ou biometria, se solicitado.</string>
     <string name="l10n_su_open_appinfo">Abrir as informações do app BabbleScribe</string>
-    <string name="l10n_su_help_blocked">O Android pode bloquear isso em um celular com Proteção avançada ou perfil de trabalho. O teclado de voz e a gravação dentro do BabbleScribe continuam funcionando.</string>
+    <string name="l10n_su_help_blocked">Em alguns celulares, a chave fica em Apps instalados ou Apps baixados, dentro de Acessibilidade. O Android também pode bloquear isso em um celular com Proteção avançada ou perfil de trabalho. O teclado de voz e a gravação dentro do BabbleScribe continuam funcionando.</string>
     <string name="l10n_su_open_security">Abrir as configurações de segurança do dispositivo</string>
     <string name="l10n_su_refresh_kbd">Atualizar o microfone flutuante</string>
     <string name="l10n_su_help_battery">As configurações de bateria abrem a lista do Android. Escolha o BabbleScribe e selecione Não otimizar, para que o Android não o pare com a tela desligada.</string>
@@ -2480,7 +2480,7 @@
     <string name="lo_style_write_to_try">Escreva suas instruções para testá-las.</string>
     <string name="lo_style_saved_custom">Salvo. Personalizado é o seu estilo de refinamento.</string>
     <string name="lo_sample_cloud_off_gate">O refinamento na nuvem fica desativado enquanto Somente o celular e o meu servidor estiver ativado. Escolha uma etapa de refinamento na sua própria rede, ou Remover só os vícios de fala.</string>
-    <string name="lo_sample_cloud_off_private">O refinamento na nuvem fica desativado enquanto uma sessão privada estiver ativa. Encerre a sessão privada, ou desative a chave no gravador, escolha uma etapa de refinamento na sua própria rede ou escolha Remover só os vícios de fala.</string>
+    <string name="lo_sample_cloud_off_private">O refinamento na nuvem fica desativado enquanto uma sessão privada estiver ativa. Termine ou descarte a gravação, ou desative a chave no gravador, escolha uma etapa de refinamento na sua própria rede ou escolha Remover só os vícios de fala.</string>
     <string name="lo_sample_empty">Escreva uma amostra para testar.</string>
     <string name="lo_sample_too_big">As amostras são limitadas a 1.000 caracteres</string>
     <string name="lo_sample_too_slow">A amostra demorou demais</string>
@@ -2712,9 +2712,9 @@
     <string name="problem_low_storage_start">Sem espaço suficiente para gravar. Libere espaço e tente de novo. Nada foi excluído.</string>
     <string name="problem_low_storage_during">O espaço acabou. Seu áudio até aqui foi mantido. Libere espaço e abra Notas.</string>
     <string name="problem_low_storage_empty">O espaço acabou antes de capturar algo. Libere espaço e tente de novo.</string>
-    <string name="problem_low_storage_during_private">O espaço acabou. Esta sessão privada não foi mantida. Libere espaço e grave de novo.</string>
+    <string name="problem_low_storage_during_private">O espaço acabou. Esta gravação privada não foi mantida. Libere espaço e grave de novo.</string>
     <string name="problem_low_storage_save">O espaço acabou ao salvar. As partes salvas estão em Notas. Libere espaço primeiro.</string>
-    <string name="problem_low_storage_save_private">O espaço acabou ao salvar. Esta sessão privada não foi mantida. Libere espaço.</string>
+    <string name="problem_low_storage_save_private">O espaço acabou ao salvar. Esta gravação privada não foi mantida. Libere espaço.</string>
     <string name="problem_speech_offline">Não foi possível alcançar o serviço de voz. Confira sua conexão e toque em Tentar de novo.</string>
     <string name="problem_speech_key_rejected">Sua chave ou token não foi aceito. Atualize em Conexões.</string>
     <string name="problem_speech_quota_exhausted">Sua cota de voz acabou. Adicione crédito ou troque de conexão.</string>

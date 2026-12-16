@@ -48,7 +48,7 @@ class UserTextTest {
 
     @Test fun `in English every Suggest title reason reads as it always did`() {
         titleReasons.filter { it != UserText.CLOUD_OFF_PRIVATE }.forEach { assertEquals(it, userText(c, it)) }
-        assertTrue(!userText(c, UserText.CLOUD_OFF_PRIVATE).contains("private take"))
+        assertEquals("Cloud writing is off while a Private session is on. Finish or discard the recording, or turn the switch off on the Recorder, or choose a writing connection on your own network.", userText(c, UserText.CLOUD_OFF_PRIVATE))
     }
 
     @Test @Config(qualifiers = "ja") fun `in Japanese every Suggest title reason is in the phone's language`() {

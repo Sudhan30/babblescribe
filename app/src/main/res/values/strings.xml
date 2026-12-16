@@ -30,7 +30,7 @@
     <string name="overlay_content_description">Floating mic. Starts or stops recording.</string>
     <string name="no_command_after_trigger">No command was detected after the trigger phrase.</string>
     <string name="command_failed">Command failed: %1$s</string>
-    <string name="command_choose_writing_connection">Choose a writing connection in Settings, Writing</string>
+    <string name="command_choose_writing_connection">Choose a writing connection in Settings, Advanced, Writing</string>
     <string name="empty_response">The service sent back nothing. Try again.</string>
     <string name="command_not_recognized">Command not recognised. Try summarize, improve the flow, change the tone, or make a list.</string>
     <string name="overlay_undo_pill">Inserted · tap for Undo</string>
@@ -143,7 +143,7 @@
     <string name="settings_typing_keyboard_current">Your current keyboard</string>
     <string name="settings_typing_return_title">Return to my keyboard after inserting</string>
     <string name="settings_typing_return_summary">Switches back to your own keyboard once your words are in.</string>
-    <string name="settings_typing_keyboard_learn">Open the voice keyboard from your keyboard\'s mic key, or switch to it with the keyboard button. Password fields are refused and private fields are never saved.</string>
+    <string name="settings_typing_keyboard_learn">Some keyboards open the voice keyboard from their mic key. If yours does not, switch with the keyboard button. Password fields are refused and private fields are never saved. Turn off Return to my keyboard to get Undo after each dictation.</string>
     <string name="settings_typing_position_title">Keyboard position</string>
     <string name="settings_typing_position_hint">Left or right narrows the keyboard so one thumb reaches everything. Buttons on the empty side bring it back.</string>
     <string name="settings_typing_position_left">Left</string>
@@ -368,7 +368,7 @@
     <string name="snippets_problem_cue_collides">A phrase already contains this cue word.</string>
     <string name="snippets_problem_cue_command">The cue word cannot match your voice command phrase.</string>
     <string name="snippets_warning_longer_wins">When both fit, the longer phrase wins.</string>
-    <string name="snippets_warning_one_word">A note that is only this word will be replaced.</string>
+    <string name="snippets_warning_one_word">A recording that is only this word will be replaced.</string>
     <string name="snippets_try_title">Try it</string>
     <string name="snippets_try_label">Type a sentence</string>
     <string name="snippets_try_result">Result</string>
@@ -1364,7 +1364,7 @@
     <string name="tdy_nothing_to_change">Nothing to change</string>
     <string name="tdy_nothing_came_back">Nothing came back · your original is kept</string>
     <string name="tdy_could_not_finish">Could not finish · your original is kept</string>
-    <string name="tdy_cloud_off_private">Cloud writing is off while a Private session is on. Finish the session or turn the switch off on the Recorder, or choose a writing connection on your own network.</string>
+    <string name="tdy_cloud_off_private">Cloud writing is off while a Private session is on. Finish or discard the recording, or turn the switch off on the Recorder, or choose a writing connection on your own network.</string>
     <string name="tdy_cloud_off_phone_only">Cloud writing is off while Phone and my server only is on. Choose a writing connection on your own network.</string>
     <string name="tdy_title_nothing_chosen">Choose a polishing or writing connection in Connections to suggest titles</string>
     <string name="tdy_title_cloud_off">Cloud connections are off while Phone and my server only is on</string>
@@ -1909,7 +1909,7 @@
     <string name="l10n_su_trouble">Having trouble?</string>
     <string name="l10n_su_help_restricted">If Android blocks the Accessibility switch, open App info, tap the three dot menu, then Allow restricted settings. Confirm with your PIN or biometrics if asked.</string>
     <string name="l10n_su_open_appinfo">Open BabbleScribe App info</string>
-    <string name="l10n_su_help_blocked">Android may block this on a phone with Advanced Protection or a work profile. The voice keyboard and recording inside BabbleScribe still work.</string>
+    <string name="l10n_su_help_blocked">On some phones the switch is under Installed apps or Downloaded apps in Accessibility. Android may also block it on a phone with Advanced Protection or a work profile. The voice keyboard and recording inside BabbleScribe still work.</string>
     <string name="l10n_su_open_security">Open device security settings</string>
     <string name="l10n_su_refresh_kbd">Refresh floating mic</string>
     <string name="l10n_su_help_battery">Battery settings opens Android\'s list. Pick BabbleScribe and choose Don\'t optimize, so Android does not stop it while the screen is off.</string>
@@ -2486,7 +2486,7 @@
     <string name="lo_style_write_to_try">Write your instructions to try them.</string>
     <string name="lo_style_saved_custom">Saved. Custom is your polishing style.</string>
     <string name="lo_sample_cloud_off_gate">Cloud polishing is off while Phone and my server only is on. Choose a polishing step on your own network, or Remove fillers only.</string>
-    <string name="lo_sample_cloud_off_private">Cloud polishing is off while a Private session is on. Finish the session or turn the switch off on the Recorder, choose a polishing step on your own network, or choose Remove fillers only.</string>
+    <string name="lo_sample_cloud_off_private">Cloud polishing is off while a Private session is on. Finish or discard the recording, or turn the switch off on the Recorder, choose a polishing step on your own network, or choose Remove fillers only.</string>
     <string name="lo_sample_empty">Write a sample to try.</string>
     <string name="lo_sample_too_big">Samples are limited to 1,000 characters</string>
     <string name="lo_sample_too_slow">The sample took too long</string>
@@ -2718,9 +2718,9 @@
     <string name="problem_low_storage_start">Not enough storage to record. Free up space and try again. Nothing was deleted.</string>
     <string name="problem_low_storage_during">Storage ran out. Your audio so far is kept. Free up space, then open Notes.</string>
     <string name="problem_low_storage_empty">Storage ran out before anything was captured. Free up space and try again.</string>
-    <string name="problem_low_storage_during_private">Storage ran out. This Private session is not kept. Free up space and record again.</string>
+    <string name="problem_low_storage_during_private">Storage ran out. This private recording is not kept. Free up space and record again.</string>
     <string name="problem_low_storage_save">Storage ran out while saving. Saved parts are in Notes. Free up space first.</string>
-    <string name="problem_low_storage_save_private">Storage ran out while saving. This Private session is not kept. Free up space.</string>
+    <string name="problem_low_storage_save_private">Storage ran out while saving. This private recording is not kept. Free up space.</string>
     <string name="problem_speech_offline">Could not reach the speech service. Check your connection, then tap Retry.</string>
     <string name="problem_speech_key_rejected">Your key or token was not accepted. Update it in Connections.</string>
     <string name="problem_speech_quota_exhausted">Your speech allowance is used up. Add credit or switch connection.</string>

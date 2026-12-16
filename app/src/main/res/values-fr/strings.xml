@@ -30,7 +30,7 @@
     <string name="overlay_content_description">Micro flottant. Démarre ou arrête l’enregistrement.</string>
     <string name="no_command_after_trigger">Aucune commande n’a été détectée après la phrase déclencheuse.</string>
     <string name="command_failed">Échec de la commande : %1$s</string>
-    <string name="command_choose_writing_connection">Choisissez une connexion de rédaction dans Réglages, Rédaction</string>
+    <string name="command_choose_writing_connection">Choisissez une connexion de rédaction dans Réglages, Avancé, Rédaction</string>
     <string name="empty_response">Le service n\'a rien renvoyé. Réessayez.</string>
     <string name="command_not_recognized">Commande non reconnue. Essayez de résumer, d’améliorer la fluidité, de changer le ton ou de créer une liste.</string>
     <string name="overlay_undo_pill">Inséré · touchez pour annuler</string>
@@ -148,7 +148,7 @@
     <string name="settings_typing_keyboard_current">Votre clavier actuel</string>
     <string name="settings_typing_return_title">Revenir à mon clavier après l’insertion</string>
     <string name="settings_typing_return_summary">Revient à votre propre clavier dès que vos mots sont insérés.</string>
-    <string name="settings_typing_keyboard_learn">Ouvrez le clavier vocal avec la touche micro de votre clavier, ou passez-y avec le bouton clavier. Les champs de mot de passe sont refusés et les champs privés ne sont jamais enregistrés.</string>
+    <string name="settings_typing_keyboard_learn">Certains claviers ouvrent le clavier vocal avec leur touche micro. Si le vôtre ne le fait pas, changez avec le bouton clavier. Les champs de mot de passe sont refusés et les champs privés ne sont jamais enregistrés. Désactivez Revenir à mon clavier pour obtenir Annuler après chaque dictée.</string>
     <string name="settings_typing_position_title">Position du clavier</string>
     <string name="settings_typing_position_hint">Gauche ou droite rétrécit le clavier pour qu’un seul pouce atteigne tout. Les boutons du côté vide le ramènent.</string>
     <string name="settings_typing_position_left">Gauche</string>
@@ -372,7 +372,7 @@
     <string name="snippets_problem_cue_collides">Une expression contient déjà ce mot d\'appel.</string>
     <string name="snippets_problem_cue_command">Le mot d\'appel ne peut pas être identique à votre phrase de commande vocale.</string>
     <string name="snippets_warning_longer_wins">Quand les deux correspondent, l\'expression la plus longue l\'emporte.</string>
-    <string name="snippets_warning_one_word">Une note qui n\'est que ce mot sera remplacée.</string>
+    <string name="snippets_warning_one_word">Un enregistrement qui n\'est que ce mot sera remplacé.</string>
     <string name="snippets_try_title">Essayer</string>
     <string name="snippets_try_label">Tapez une phrase</string>
     <string name="snippets_try_result">Résultat</string>
@@ -1362,7 +1362,7 @@
     <string name="tdy_nothing_to_change">Rien à changer</string>
     <string name="tdy_nothing_came_back">Rien n\'est revenu · votre original est conservé</string>
     <string name="tdy_could_not_finish">Impossible de terminer · votre original est conservé</string>
-    <string name="tdy_cloud_off_private">La rédaction dans le cloud est désactivée tant qu’une session privée est active. Terminez la session privée ou désactivez le réglage dans l’enregistreur, ou choisissez une connexion de rédaction sur votre propre réseau.</string>
+    <string name="tdy_cloud_off_private">La rédaction dans le cloud est désactivée tant qu’une session privée est active. Terminez ou abandonnez l’enregistrement, ou désactivez le réglage dans l’enregistreur, ou choisissez une connexion de rédaction sur votre propre réseau.</string>
     <string name="tdy_cloud_off_phone_only">La rédaction dans le cloud est désactivée tant que Téléphone et mon serveur uniquement est activé. Choisissez une connexion de rédaction sur votre propre réseau.</string>
     <string name="tdy_title_nothing_chosen">Choisissez une connexion de retouche ou de rédaction dans Connexions pour suggérer des titres</string>
     <string name="tdy_title_cloud_off">Les connexions cloud sont désactivées tant que Téléphone et mon serveur uniquement est activé</string>
@@ -1906,7 +1906,7 @@
     <string name="l10n_su_trouble">Un problème ?</string>
     <string name="l10n_su_help_restricted">Si Android bloque l\'interrupteur d\'Accessibilité, ouvrez les infos de l\'appli, touchez le menu à trois points, puis Autoriser les paramètres restreints. Confirmez avec votre code PIN ou votre biométrie si on vous le demande.</string>
     <string name="l10n_su_open_appinfo">Ouvrir les infos de l\'appli BabbleScribe</string>
-    <string name="l10n_su_help_blocked">Android peut le bloquer sur un téléphone avec la Protection avancée ou un profil professionnel. Le clavier vocal et l\'enregistrement dans BabbleScribe fonctionnent toujours.</string>
+    <string name="l10n_su_help_blocked">Sur certains téléphones, le réglage se trouve sous Applications installées ou Applications téléchargées, dans Accessibilité. Android peut aussi le bloquer sur un téléphone avec la Protection avancée ou un profil professionnel. Le clavier vocal et l\'enregistrement dans BabbleScribe fonctionnent toujours.</string>
     <string name="l10n_su_open_security">Ouvrir les réglages de sécurité de l\'appareil</string>
     <string name="l10n_su_refresh_kbd">Actualiser le micro flottant</string>
     <string name="l10n_su_help_battery">Les réglages de batterie ouvrent la liste d\'Android. Choisissez BabbleScribe puis Ne pas optimiser, pour qu\'Android ne l\'arrête pas quand l\'écran est éteint.</string>
@@ -2483,7 +2483,7 @@
     <string name="lo_style_write_to_try">Écrivez vos instructions pour les essayer.</string>
     <string name="lo_style_saved_custom">Enregistré. Personnalisé est votre style de retouche.</string>
     <string name="lo_sample_cloud_off_gate">La retouche dans le cloud est désactivée tant que Téléphone et mon serveur uniquement est activé. Choisissez une étape de retouche sur votre propre réseau, ou Supprimer seulement les parasites.</string>
-    <string name="lo_sample_cloud_off_private">La retouche dans le cloud est désactivée tant qu’une session privée est active. Terminez la session privée ou désactivez le réglage dans l’enregistreur, choisissez une étape de retouche sur votre propre réseau, ou choisissez Supprimer seulement les parasites.</string>
+    <string name="lo_sample_cloud_off_private">La retouche dans le cloud est désactivée tant qu’une session privée est active. Terminez ou abandonnez l’enregistrement, ou désactivez le réglage dans l’enregistreur, choisissez une étape de retouche sur votre propre réseau, ou choisissez Supprimer seulement les parasites.</string>
     <string name="lo_sample_empty">Écrivez un exemple pour essayer.</string>
     <string name="lo_sample_too_big">Les exemples sont limités à 1 000 caractères</string>
     <string name="lo_sample_too_slow">L’exemple a pris trop de temps</string>
@@ -2715,9 +2715,9 @@
     <string name="problem_low_storage_start">Espace insuffisant pour enregistrer. Libérez de l’espace et réessayez. Rien n’a été supprimé.</string>
     <string name="problem_low_storage_during">Espace épuisé. Votre audio jusqu’ici est conservé. Libérez de l’espace, puis ouvrez Notes.</string>
     <string name="problem_low_storage_empty">Espace épuisé avant toute capture. Libérez de l’espace et réessayez.</string>
-    <string name="problem_low_storage_during_private">Espace épuisé. Cette session privée n’est pas conservée. Libérez de l’espace et enregistrez à nouveau.</string>
+    <string name="problem_low_storage_during_private">Espace épuisé. Cet enregistrement privé n’est pas conservé. Libérez de l’espace et enregistrez à nouveau.</string>
     <string name="problem_low_storage_save">Espace épuisé lors de l’enregistrement. Les parties enregistrées sont dans Notes. Libérez de l’espace d’abord.</string>
-    <string name="problem_low_storage_save_private">Espace épuisé lors de l’enregistrement. Cette session privée n’est pas conservée. Libérez de l’espace.</string>
+    <string name="problem_low_storage_save_private">Espace épuisé lors de l’enregistrement. Cet enregistrement privé n’est pas conservé. Libérez de l’espace.</string>
     <string name="problem_speech_offline">Impossible de joindre le service vocal. Vérifiez votre connexion, puis touchez Réessayer.</string>
     <string name="problem_speech_key_rejected">Votre clé ou jeton n’a pas été accepté. Mettez-le à jour dans Connexions.</string>
     <string name="problem_speech_quota_exhausted">Votre forfait vocal est épuisé. Ajoutez du crédit ou changez de connexion.</string>

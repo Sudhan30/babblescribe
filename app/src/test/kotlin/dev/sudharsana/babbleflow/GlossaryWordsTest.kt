@@ -17,15 +17,24 @@ class GlossaryWordsTest {
             banned.filter { value.lowercase().contains(it) }.map { "$key: $it" }
         }
 
-    private fun english(): Map<String, String> {
+    private fun strings(res: String): Map<String, String> {
         val src = listOf("src", "app/src").map(::File).first { it.isDirectory }
-        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(src, "main/res/values/strings.xml"))
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(src, "main/res/$res/strings.xml"))
         val nodes = doc.getElementsByTagName("string")
         return (0 until nodes.length).associate { i -> val e = nodes.item(i) as Element; e.getAttribute("name") to e.textContent }
     }
 
     @Test fun retiredWordsStayOutOfTheEnglishStrings() {
-        assertEquals(emptyList<String>(), offenders(english()))
+        assertEquals(emptyList<String>(), offenders(strings("values")))
+    }
+
+    @Test fun theWritingConnectionNoticeNamesSettingsAdvancedWritingInEveryLocale() {
+        listOf("values", "values-es", "values-fr", "values-it", "values-ja", "values-pt-rBR", "values-ru", "values-tr", "values-zh-rCN").forEach { res ->
+            val s = strings(res)
+            val text = s.getValue("command_choose_writing_connection")
+            val path = listOf("routes_title_settings", "settings_more_advanced_title", "routes_title_writing").map { s.getValue(it) }
+            assertTrue("$res: $text", path.all { text.contains(it) } && path == path.sortedBy { text.indexOf(it) })
+        }
     }
 
     @Test fun theScanFailsOnARetiredWordAndSkipsOnlyTheDisclosure() {

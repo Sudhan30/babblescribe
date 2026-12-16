@@ -30,7 +30,7 @@
     <string name="overlay_content_description">Kayan mikrofon. Kaydı başlatır veya durdurur.</string>
     <string name="no_command_after_trigger">Tetikleyici ifadeden sonra komut algılanmadı.</string>
     <string name="command_failed">Komut başarısız: %1$s</string>
-    <string name="command_choose_writing_connection">Ayarlar, Yazma bölümünde bir yazma bağlantısı seçin</string>
+    <string name="command_choose_writing_connection">Ayarlar, Gelişmiş, Yazma bölümünde bir yazma bağlantısı seçin</string>
     <string name="empty_response">Hizmet hiçbir şey döndürmedi. Yeniden deneyin.</string>
     <string name="command_not_recognized">Komut tanınmadı. Özetle, akışı iyileştir, tonu değiştir veya liste yap komutlarını deneyin.</string>
     <string name="overlay_undo_pill">Eklendi · geri almak için dokunun</string>
@@ -145,7 +145,7 @@
     <string name="settings_typing_keyboard_current">Şu anki klavyeniz</string>
     <string name="settings_typing_return_title">Eklemeden sonra klavyeme dön</string>
     <string name="settings_typing_return_summary">Sözleriniz eklendiğinde kendi klavyenize geri döner.</string>
-    <string name="settings_typing_keyboard_learn">Sesli klavyeyi klavyenizin mikrofon tuşundan açın ya da klavye düğmesiyle ona geçin. Parola alanları reddedilir ve gizli alanlar asla kaydedilmez.</string>
+    <string name="settings_typing_keyboard_learn">Bazı klavyeler sesli klavyeyi mikrofon tuşundan açar. Sizinki açmıyorsa klavye düğmesiyle geçin. Parola alanları reddedilir ve gizli alanlar asla kaydedilmez. Her dikteden sonra Geri al seçeneğini görmek için Eklemeden sonra klavyeme dön ayarını kapatın.</string>
     <string name="settings_typing_position_title">Klavye konumu</string>
     <string name="settings_typing_position_hint">Sol veya sağ, klavyeyi daraltır; böylece tek başparmak her yere ulaşır. Boş taraftaki düğmeler onu geri getirir.</string>
     <string name="settings_typing_position_left">Sol</string>
@@ -369,7 +369,7 @@
     <string name="snippets_problem_cue_collides">Bir ifade bu çağrı sözcüğünü zaten içeriyor.</string>
     <string name="snippets_problem_cue_command">Çağrı sözcüğü sesli komut ifadenizle aynı olamaz.</string>
     <string name="snippets_warning_longer_wins">İkisi de uyuyorsa daha uzun ifade kazanır.</string>
-    <string name="snippets_warning_one_word">Yalnızca bu sözcükten oluşan bir not değiştirilir.</string>
+    <string name="snippets_warning_one_word">Yalnızca bu sözcükten oluşan bir kayıt değiştirilir.</string>
     <string name="snippets_try_title">Dene</string>
     <string name="snippets_try_label">Bir cümle yazın</string>
     <string name="snippets_try_result">Sonuç</string>
@@ -1359,7 +1359,7 @@
     <string name="tdy_nothing_to_change">Değiştirilecek bir şey yok</string>
     <string name="tdy_nothing_came_back">Hiçbir şey dönmedi · özgün metniniz korunur</string>
     <string name="tdy_could_not_finish">Tamamlanamadı · özgün metniniz korunur</string>
-    <string name="tdy_cloud_off_private">Özel oturum açıkken bulutta yazma kapalıdır. Özel oturumu bitirin ya da kaydedicideki anahtarı kapatın, veya kendi ağınızdaki bir yazma bağlantısını seçin.</string>
+    <string name="tdy_cloud_off_private">Özel oturum açıkken bulutta yazma kapalıdır. Kaydı bitirin veya silin ya da kaydedicideki anahtarı kapatın, veya kendi ağınızdaki bir yazma bağlantısını seçin.</string>
     <string name="tdy_cloud_off_phone_only">Yalnızca telefon ve sunucum açıkken bulutta yazma kapalıdır. Kendi ağınızdaki bir yazma bağlantısını seçin.</string>
     <string name="tdy_title_nothing_chosen">Başlık önermek için Bağlantılar bölümünden bir metni düzenleme bağlantısı veya yazma bağlantısı seçin</string>
     <string name="tdy_title_cloud_off">Yalnızca telefon ve sunucum açıkken bulut bağlantıları kapalıdır</string>
@@ -1903,7 +1903,7 @@
     <string name="l10n_su_trouble">Sorun mu yaşıyorsunuz?</string>
     <string name="l10n_su_help_restricted">Android Erişilebilirlik anahtarını engellerse uygulama bilgilerini açın, üç nokta menüsüne dokunun ve Kısıtlanmış ayarlara izin ver\'i seçin. İstenirse PIN veya biyometrik doğrulamayla onaylayın.</string>
     <string name="l10n_su_open_appinfo">BabbleScribe uygulama bilgilerini aç</string>
-    <string name="l10n_su_help_blocked">Android bunu Gelişmiş Koruma veya iş profili olan bir telefonda engelleyebilir. Sesli klavye ve BabbleScribe içinde kayıt yine de çalışır.</string>
+    <string name="l10n_su_help_blocked">Bazı telefonlarda anahtar, Erişilebilirlik içinde Yüklü uygulamalar veya İndirilen uygulamalar bölümündedir. Android bunu Gelişmiş Koruma veya iş profili olan bir telefonda da engelleyebilir. Sesli klavye ve BabbleScribe içinde kayıt yine de çalışır.</string>
     <string name="l10n_su_open_security">Cihaz güvenlik ayarlarını aç</string>
     <string name="l10n_su_refresh_kbd">Kayan mikrofonu yenile</string>
     <string name="l10n_su_help_battery">Pil ayarları Android\'in listesini açar. BabbleScribe\'i seçip Optimize etme\'yi işaretleyin; böylece ekran kapalıyken Android uygulamayı durdurmaz.</string>
@@ -2480,7 +2480,7 @@
     <string name="lo_style_write_to_try">Denemek için yönergelerinizi yazın.</string>
     <string name="lo_style_saved_custom">Kaydedildi. Özel artık metin düzenleme stiliniz.</string>
     <string name="lo_sample_cloud_off_gate">Yalnızca telefon ve sunucum açıkken bulutta metin düzenleme kapalıdır. Kendi ağınızdaki bir düzenleme adımını veya Yalnızca dolgu sözcüklerini kaldır seçeneğini seçin.</string>
-    <string name="lo_sample_cloud_off_private">Özel oturum açıkken bulutta metin düzenleme kapalıdır. Özel oturumu bitirin ya da kaydedicideki anahtarı kapatın, kendi ağınızdaki bir düzenleme adımını seçin veya Yalnızca dolgu sözcüklerini kaldır seçeneğini seçin.</string>
+    <string name="lo_sample_cloud_off_private">Özel oturum açıkken bulutta metin düzenleme kapalıdır. Kaydı bitirin veya silin ya da kaydedicideki anahtarı kapatın, kendi ağınızdaki bir düzenleme adımını seçin veya Yalnızca dolgu sözcüklerini kaldır seçeneğini seçin.</string>
     <string name="lo_sample_empty">Denemek için bir örnek yazın.</string>
     <string name="lo_sample_too_big">Örnekler 1.000 karakterle sınırlıdır</string>
     <string name="lo_sample_too_slow">Örnek çok uzun sürdü</string>
@@ -2712,9 +2712,9 @@
     <string name="problem_low_storage_start">Kayıt için yeterli depolama alanı yok. Yer açıp tekrar deneyin. Hiçbir şey silinmedi.</string>
     <string name="problem_low_storage_during">Depolama doldu. Şu ana kadarki sesiniz korundu. Yer açın, sonra Notlar’ı açın.</string>
     <string name="problem_low_storage_empty">Hiçbir şey yakalanmadan depolama doldu. Yer açıp tekrar deneyin.</string>
-    <string name="problem_low_storage_during_private">Depolama doldu. Bu Özel oturum korunmaz. Yer açıp yeniden kaydedin.</string>
+    <string name="problem_low_storage_during_private">Depolama doldu. Bu özel kayıt korunmaz. Yer açıp yeniden kaydedin.</string>
     <string name="problem_low_storage_save">Kaydederken depolama doldu. Kaydedilen bölümler Notlar’da. Önce yer açın.</string>
-    <string name="problem_low_storage_save_private">Kaydederken depolama doldu. Bu Özel oturum korunmaz. Yer açın.</string>
+    <string name="problem_low_storage_save_private">Kaydederken depolama doldu. Bu özel kayıt korunmaz. Yer açın.</string>
     <string name="problem_speech_offline">Konuşma hizmetine ulaşılamadı. Bağlantınızı kontrol edip Tekrar dene’ye dokunun.</string>
     <string name="problem_speech_key_rejected">Anahtarınız veya belirteciniz kabul edilmedi. Bağlantılar’da güncelleyin.</string>
     <string name="problem_speech_quota_exhausted">Konuşma hakkınız tükendi. Kredi ekleyin veya bağlantıyı değiştirin.</string>

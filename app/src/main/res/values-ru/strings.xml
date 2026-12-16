@@ -30,7 +30,7 @@
     <string name="overlay_content_description">Плавающий микрофон. Начинает или останавливает запись.</string>
     <string name="no_command_after_trigger">После фразы-триггера команда не обнаружена.</string>
     <string name="command_failed">Команда не выполнена: %1$s</string>
-    <string name="command_choose_writing_connection">Выберите подключение для написания текста в разделе «Настройки», «Написание»</string>
+    <string name="command_choose_writing_connection">Выберите подключение для написания текста в разделе «Настройки», «Дополнительно», «Написание»</string>
     <string name="empty_response">Служба ничего не вернула. Попробуйте ещё раз.</string>
     <string name="command_not_recognized">Команда не распознана. Попробуйте: сократить, улучшить связность, изменить тон или составить список.</string>
     <string name="overlay_undo_pill">Вставлено · нажмите, чтобы отменить</string>
@@ -145,7 +145,7 @@
     <string name="settings_typing_keyboard_current">Ваша текущая клавиатура</string>
     <string name="settings_typing_return_title">Возвращаться к моей клавиатуре после вставки</string>
     <string name="settings_typing_return_summary">Возвращает вашу клавиатуру, как только слова вставлены.</string>
-    <string name="settings_typing_keyboard_learn">Откройте голосовую клавиатуру клавишей микрофона на вашей клавиатуре или переключитесь на неё кнопкой клавиатуры. Поля паролей отклоняются, а закрытые поля никогда не сохраняются.</string>
+    <string name="settings_typing_keyboard_learn">Некоторые клавиатуры открывают голосовую клавиатуру клавишей микрофона. Если ваша не открывает, переключитесь кнопкой клавиатуры. Поля паролей отклоняются, а закрытые поля никогда не сохраняются. Выключите «Возвращаться к моей клавиатуре после вставки», чтобы после каждой диктовки была доступна отмена.</string>
     <string name="settings_typing_position_title">Положение клавиатуры</string>
     <string name="settings_typing_position_hint">Слева или справа клавиатура становится уже, и всё достаётся одним большим пальцем. Кнопки на пустой стороне возвращают прежний вид.</string>
     <string name="settings_typing_position_left">Слева</string>
@@ -369,7 +369,7 @@
     <string name="snippets_problem_cue_collides">Какая-то фраза уже содержит это ключевое слово.</string>
     <string name="snippets_problem_cue_command">Ключевое слово не может совпадать с вашей фразой голосовой команды.</string>
     <string name="snippets_warning_longer_wins">Если подходят обе, побеждает более длинная фраза.</string>
-    <string name="snippets_warning_one_word">Заметка, состоящая только из этого слова, будет заменена.</string>
+    <string name="snippets_warning_one_word">Запись, состоящая только из этого слова, будет заменена.</string>
     <string name="snippets_try_title">Попробовать</string>
     <string name="snippets_try_label">Введите предложение</string>
     <string name="snippets_try_result">Результат</string>
@@ -1359,7 +1359,7 @@
     <string name="tdy_nothing_to_change">Менять нечего</string>
     <string name="tdy_nothing_came_back">Ответа не пришло · оригинал сохранён</string>
     <string name="tdy_could_not_finish">Не удалось завершить · оригинал сохранён</string>
-    <string name="tdy_cloud_off_private">Пока включён приватный сеанс, написание текста в облаке отключено. Завершите приватный сеанс либо выключите переключатель в рекордере, либо выберите подключение в вашей собственной сети.</string>
+    <string name="tdy_cloud_off_private">Пока включён приватный сеанс, написание текста в облаке отключено. Завершите или отмените запись, либо выключите переключатель в рекордере, либо выберите подключение в вашей собственной сети.</string>
     <string name="tdy_cloud_off_phone_only">Пока включено «Только телефон и мой сервер», написание текста в облаке отключено. Выберите подключение в вашей собственной сети.</string>
     <string name="tdy_title_nothing_chosen">Чтобы предлагать заголовки, выберите подключение для улучшения текста или для написания в разделе «Подключения»</string>
     <string name="tdy_title_cloud_off">Пока включено «Только телефон и мой сервер», облачные подключения отключены</string>
@@ -1903,7 +1903,7 @@
     <string name="l10n_su_trouble">Возникли трудности?</string>
     <string name="l10n_su_help_restricted">Если Android блокирует переключатель специальных возможностей, откройте сведения о приложении, нажмите меню с тремя точками и выберите «Разрешить ограниченные настройки». При необходимости подтвердите PIN-кодом или биометрией.</string>
     <string name="l10n_su_open_appinfo">Открыть сведения о приложении BabbleScribe</string>
-    <string name="l10n_su_help_blocked">Android может блокировать это на телефоне с расширенной защитой или рабочим профилем. Голосовая клавиатура и запись внутри BabbleScribe всё равно работают.</string>
+    <string name="l10n_su_help_blocked">На некоторых телефонах переключатель находится в разделе «Установленные приложения» или «Скачанные приложения» в специальных возможностях. Android также может блокировать его на телефоне с расширенной защитой или рабочим профилем. Голосовая клавиатура и запись внутри BabbleScribe всё равно работают.</string>
     <string name="l10n_su_open_security">Открыть настройки безопасности устройства</string>
     <string name="l10n_su_refresh_kbd">Обновить плавающий микрофон</string>
     <string name="l10n_su_help_battery">Настройки батареи открывают список Android. Выберите BabbleScribe и нажмите «Не оптимизировать», чтобы Android не останавливал приложение при выключенном экране.</string>
@@ -2480,7 +2480,7 @@
     <string name="lo_style_write_to_try">Напишите инструкции, чтобы их проверить.</string>
     <string name="lo_style_saved_custom">Сохранено. Стиль улучшения текста: «Своя».</string>
     <string name="lo_sample_cloud_off_gate">Пока включено «Только телефон и мой сервер», улучшение текста в облаке отключено. Выберите шаг улучшения в вашей собственной сети или «Убрать только слова-паразиты».</string>
-    <string name="lo_sample_cloud_off_private">Пока включён приватный сеанс, улучшение текста в облаке отключено. Завершите приватный сеанс либо выключите переключатель в рекордере, выберите шаг улучшения в вашей собственной сети или выберите «Убрать только слова-паразиты».</string>
+    <string name="lo_sample_cloud_off_private">Пока включён приватный сеанс, улучшение текста в облаке отключено. Завершите или отмените запись, либо выключите переключатель в рекордере, выберите шаг улучшения в вашей собственной сети или выберите «Убрать только слова-паразиты».</string>
     <string name="lo_sample_empty">Напишите образец текста, чтобы попробовать.</string>
     <string name="lo_sample_too_big">Образец может содержать не более 1000 символов</string>
     <string name="lo_sample_too_slow">Обработка образца заняла слишком много времени</string>
@@ -2712,9 +2712,9 @@
     <string name="problem_low_storage_start">Недостаточно места для записи. Освободите место и повторите попытку. Ничего не удалено.</string>
     <string name="problem_low_storage_during">Место закончилось. Записанное аудио сохранено. Освободите место и откройте Заметки.</string>
     <string name="problem_low_storage_empty">Место закончилось до начала записи. Освободите место и повторите попытку.</string>
-    <string name="problem_low_storage_during_private">Место закончилось. Этот приватный сеанс не сохранён. Освободите место и запишите снова.</string>
+    <string name="problem_low_storage_during_private">Место закончилось. Эта приватная запись не сохранена. Освободите место и запишите снова.</string>
     <string name="problem_low_storage_save">Место закончилось при сохранении. Сохранённые части в Заметках. Сначала освободите место.</string>
-    <string name="problem_low_storage_save_private">Место закончилось при сохранении. Этот приватный сеанс не сохранён. Освободите место.</string>
+    <string name="problem_low_storage_save_private">Место закончилось при сохранении. Эта приватная запись не сохранена. Освободите место.</string>
     <string name="problem_speech_offline">Не удалось связаться со службой речи. Проверьте подключение и нажмите Повторить.</string>
     <string name="problem_speech_key_rejected">Ваш ключ или токен не принят. Обновите его в Подключениях.</string>
     <string name="problem_speech_quota_exhausted">Лимит службы речи исчерпан. Пополните баланс или смените подключение.</string>

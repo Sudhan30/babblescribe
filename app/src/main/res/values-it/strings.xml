@@ -30,7 +30,7 @@
     <string name="overlay_content_description">Microfono flottante. Avvia o interrompe la registrazione.</string>
     <string name="no_command_after_trigger">Nessun comando rilevato dopo la frase di attivazione.</string>
     <string name="command_failed">Comando non riuscito: %1$s</string>
-    <string name="command_choose_writing_connection">Scegli una connessione di scrittura in Impostazioni, Scrittura</string>
+    <string name="command_choose_writing_connection">Scegli una connessione di scrittura in Impostazioni, Avanzate, Scrittura</string>
     <string name="empty_response">Il servizio non ha restituito nulla. Riprova.</string>
     <string name="command_not_recognized">Comando non riconosciuto. Prova a riassumere, migliorare la scorrevolezza, cambiare il tono o creare un elenco.</string>
     <string name="overlay_undo_pill">Inserito · tocca per annullare</string>
@@ -145,7 +145,7 @@
     <string name="settings_typing_keyboard_current">La tua tastiera attuale</string>
     <string name="settings_typing_return_title">Torna alla mia tastiera dopo l’inserimento</string>
     <string name="settings_typing_return_summary">Torna alla tua tastiera appena le tue parole sono inserite.</string>
-    <string name="settings_typing_keyboard_learn">Apri la tastiera vocale dal tasto microfono della tua tastiera, oppure selezionala con il pulsante della tastiera. I campi password vengono rifiutati e i campi privati non vengono mai salvati.</string>
+    <string name="settings_typing_keyboard_learn">Alcune tastiere aprono la tastiera vocale dal loro tasto microfono. Se la tua non lo fa, cambia con il pulsante della tastiera. I campi password vengono rifiutati e i campi privati non vengono mai salvati. Disattiva Torna alla mia tastiera per avere Annulla dopo ogni dettato.</string>
     <string name="settings_typing_position_title">Posizione della tastiera</string>
     <string name="settings_typing_position_hint">Sinistra o destra restringe la tastiera così un solo pollice raggiunge tutto. I pulsanti sul lato vuoto la riportano com’era.</string>
     <string name="settings_typing_position_left">Sinistra</string>
@@ -369,7 +369,7 @@
     <string name="snippets_problem_cue_collides">Una frase contiene già questa parola chiave.</string>
     <string name="snippets_problem_cue_command">La parola chiave non può coincidere con la tua frase di comando vocale.</string>
     <string name="snippets_warning_longer_wins">Quando corrispondono entrambe, vince la frase più lunga.</string>
-    <string name="snippets_warning_one_word">Una nota che è solo questa parola verrà sostituita.</string>
+    <string name="snippets_warning_one_word">Una registrazione che è solo questa parola verrà sostituita.</string>
     <string name="snippets_try_title">Provalo</string>
     <string name="snippets_try_label">Scrivi una frase</string>
     <string name="snippets_try_result">Risultato</string>
@@ -1359,7 +1359,7 @@
     <string name="tdy_nothing_to_change">Niente da cambiare</string>
     <string name="tdy_nothing_came_back">Non è tornato nulla · l\'originale è conservato</string>
     <string name="tdy_could_not_finish">Impossibile completare · l\'originale è conservato</string>
-    <string name="tdy_cloud_off_private">La scrittura nel cloud è disattivata finché una sessione privata è attiva. Termina la sessione privata oppure disattiva l’interruttore nel registratore, oppure scegli una connessione di scrittura sulla tua rete.</string>
+    <string name="tdy_cloud_off_private">La scrittura nel cloud è disattivata finché una sessione privata è attiva. Termina o scarta la registrazione, oppure disattiva l’interruttore nel registratore, oppure scegli una connessione di scrittura sulla tua rete.</string>
     <string name="tdy_cloud_off_phone_only">La scrittura nel cloud è disattivata mentre Solo telefono e il mio server è attivo. Scegli una connessione di scrittura sulla tua rete.</string>
     <string name="tdy_title_nothing_chosen">Scegli una connessione di rifinitura o di scrittura in Connessioni per suggerire titoli</string>
     <string name="tdy_title_cloud_off">Le connessioni cloud sono disattivate mentre Solo telefono e il mio server è attivo</string>
@@ -1903,7 +1903,7 @@
     <string name="l10n_su_trouble">Hai problemi?</string>
     <string name="l10n_su_help_restricted">Se Android blocca l\'interruttore di Accessibilità, apri le informazioni sull\'app, tocca il menu con tre puntini, poi Consenti impostazioni con restrizioni. Conferma con PIN o dati biometrici se richiesto.</string>
     <string name="l10n_su_open_appinfo">Apri le informazioni sull\'app BabbleScribe</string>
-    <string name="l10n_su_help_blocked">Android può bloccarlo su un telefono con Protezione avanzata o un profilo di lavoro. La tastiera vocale e la registrazione dentro BabbleScribe funzionano comunque.</string>
+    <string name="l10n_su_help_blocked">Su alcuni telefoni l\'interruttore è in App installate o App scaricate, dentro Accessibilità. Android può anche bloccarlo su un telefono con Protezione avanzata o un profilo di lavoro. La tastiera vocale e la registrazione dentro BabbleScribe funzionano comunque.</string>
     <string name="l10n_su_open_security">Apri le impostazioni di sicurezza del dispositivo</string>
     <string name="l10n_su_refresh_kbd">Aggiorna il microfono flottante</string>
     <string name="l10n_su_help_battery">Le impostazioni della batteria aprono l\'elenco di Android. Scegli BabbleScribe e seleziona Non ottimizzare, così Android non lo ferma quando lo schermo è spento.</string>
@@ -2480,7 +2480,7 @@
     <string name="lo_style_write_to_try">Scrivi le tue istruzioni per provarle.</string>
     <string name="lo_style_saved_custom">Salvato. Personalizzato è il tuo stile di rifinitura.</string>
     <string name="lo_sample_cloud_off_gate">La rifinitura nel cloud è disattivata mentre Solo telefono e il mio server è attivo. Scegli un passaggio di rifinitura sulla tua rete, oppure Rimuovi solo gli intercalari.</string>
-    <string name="lo_sample_cloud_off_private">La rifinitura nel cloud è disattivata finché una sessione privata è attiva. Termina la sessione privata oppure disattiva l’interruttore nel registratore, scegli un passaggio di rifinitura sulla tua rete, oppure scegli Rimuovi solo gli intercalari.</string>
+    <string name="lo_sample_cloud_off_private">La rifinitura nel cloud è disattivata finché una sessione privata è attiva. Termina o scarta la registrazione, oppure disattiva l’interruttore nel registratore, scegli un passaggio di rifinitura sulla tua rete, oppure scegli Rimuovi solo gli intercalari.</string>
     <string name="lo_sample_empty">Scrivi un campione da provare.</string>
     <string name="lo_sample_too_big">I campioni sono limitati a 1000 caratteri</string>
     <string name="lo_sample_too_slow">Il campione ha impiegato troppo tempo</string>
@@ -2712,9 +2712,9 @@
     <string name="problem_low_storage_start">Spazio insufficiente per registrare. Libera spazio e riprova. Nulla è stato eliminato.</string>
     <string name="problem_low_storage_during">Spazio esaurito. L’audio finora è conservato. Libera spazio, poi apri Note.</string>
     <string name="problem_low_storage_empty">Spazio esaurito prima di acquisire nulla. Libera spazio e riprova.</string>
-    <string name="problem_low_storage_during_private">Spazio esaurito. Questa sessione privata non viene conservata. Libera spazio e registra di nuovo.</string>
+    <string name="problem_low_storage_during_private">Spazio esaurito. Questa registrazione privata non viene conservata. Libera spazio e registra di nuovo.</string>
     <string name="problem_low_storage_save">Spazio esaurito durante il salvataggio. Le parti salvate sono in Note. Libera prima spazio.</string>
-    <string name="problem_low_storage_save_private">Spazio esaurito durante il salvataggio. Questa sessione privata non viene conservata. Libera spazio.</string>
+    <string name="problem_low_storage_save_private">Spazio esaurito durante il salvataggio. Questa registrazione privata non viene conservata. Libera spazio.</string>
     <string name="problem_speech_offline">Impossibile raggiungere il servizio vocale. Controlla la connessione, poi tocca Riprova.</string>
     <string name="problem_speech_key_rejected">Chiave o token non accettati. Aggiornali in Connessioni.</string>
     <string name="problem_speech_quota_exhausted">La tua quota vocale è esaurita. Aggiungi credito o cambia connessione.</string>

@@ -30,7 +30,7 @@
     <string name="overlay_content_description">Micrófono flotante. Inicia o detiene la grabación.</string>
     <string name="no_command_after_trigger">No se detectó ningún comando después de la frase de activación.</string>
     <string name="command_failed">El comando falló: %1$s</string>
-    <string name="command_choose_writing_connection">Elige una conexión de redacción en Ajustes, Redacción</string>
+    <string name="command_choose_writing_connection">Elige una conexión de redacción en Ajustes, Avanzado, Redacción</string>
     <string name="empty_response">El servicio no devolvió nada. Inténtalo de nuevo.</string>
     <string name="command_not_recognized">Comando no reconocido. Prueba con resumir, mejorar la fluidez, cambiar el tono o hacer una lista.</string>
     <string name="overlay_undo_pill">Insertado · toca para deshacer</string>
@@ -145,7 +145,7 @@
     <string name="settings_typing_keyboard_current">Tu teclado actual</string>
     <string name="settings_typing_return_title">Volver a mi teclado después de insertar</string>
     <string name="settings_typing_return_summary">Vuelve a tu propio teclado en cuanto tus palabras están insertadas.</string>
-    <string name="settings_typing_keyboard_learn">Abre el teclado de voz desde la tecla de micrófono de tu teclado o cámbiate a él con el botón de teclado. Los campos de contraseña se rechazan y los campos privados nunca se guardan.</string>
+    <string name="settings_typing_keyboard_learn">Algunos teclados abren el teclado de voz desde su tecla de micrófono. Si el tuyo no lo hace, cambia con el botón de teclado. Los campos de contraseña se rechazan y los campos privados nunca se guardan. Desactiva Volver a mi teclado para tener Deshacer después de cada dictado.</string>
     <string name="settings_typing_position_title">Posición del teclado</string>
     <string name="settings_typing_position_hint">Izquierda o derecha estrecha el teclado para que un pulgar llegue a todo. Los botones del lado vacío lo devuelven.</string>
     <string name="settings_typing_position_left">Izquierda</string>
@@ -369,7 +369,7 @@
     <string name="snippets_problem_cue_collides">Una frase ya contiene esta palabra clave.</string>
     <string name="snippets_problem_cue_command">La palabra clave no puede coincidir con tu frase de comando de voz.</string>
     <string name="snippets_warning_longer_wins">Cuando encajan ambas, gana la frase más larga.</string>
-    <string name="snippets_warning_one_word">Una nota que sea solo esta palabra se reemplazará.</string>
+    <string name="snippets_warning_one_word">Una grabación que sea solo esta palabra se reemplazará.</string>
     <string name="snippets_try_title">Pruébalo</string>
     <string name="snippets_try_label">Escribe una frase</string>
     <string name="snippets_try_result">Resultado</string>
@@ -1359,7 +1359,7 @@
     <string name="tdy_nothing_to_change">Nada que cambiar</string>
     <string name="tdy_nothing_came_back">No volvió nada · se conserva tu original</string>
     <string name="tdy_could_not_finish">No se pudo terminar · se conserva tu original</string>
-    <string name="tdy_cloud_off_private">La escritura en la nube está desactivada mientras haya una sesión privada. Termina la sesión privada o desactiva el interruptor en la grabadora, o elige una conexión de escritura en tu propia red.</string>
+    <string name="tdy_cloud_off_private">La escritura en la nube está desactivada mientras haya una sesión privada. Termina o descarta la grabación o desactiva el interruptor en la grabadora, o elige una conexión de escritura en tu propia red.</string>
     <string name="tdy_cloud_off_phone_only">La escritura en la nube está desactivada mientras Solo el teléfono y mi servidor esté activado. Elige una conexión de escritura en tu propia red.</string>
     <string name="tdy_title_nothing_chosen">Elige una conexión de pulido o de redacción en Conexiones para sugerir títulos</string>
     <string name="tdy_title_cloud_off">Las conexiones en la nube están desactivadas mientras Solo el teléfono y mi servidor esté activado</string>
@@ -1903,7 +1903,7 @@
     <string name="l10n_su_trouble">¿Tienes problemas?</string>
     <string name="l10n_su_help_restricted">Si Android bloquea el interruptor de Accesibilidad, abre la información de la app, toca el menú de tres puntos y elige Permitir ajustes restringidos. Confirma con tu PIN o tu biometría si te lo piden.</string>
     <string name="l10n_su_open_appinfo">Abrir la información de la app BabbleScribe</string>
-    <string name="l10n_su_help_blocked">Android puede bloquearlo en un teléfono con Protección avanzada o un perfil de trabajo. El teclado de voz y la grabación dentro de BabbleScribe siguen funcionando.</string>
+    <string name="l10n_su_help_blocked">En algunos teléfonos el interruptor está en Aplicaciones instaladas o Aplicaciones descargadas, dentro de Accesibilidad. Android también puede bloquearlo en un teléfono con Protección avanzada o un perfil de trabajo. El teclado de voz y la grabación dentro de BabbleScribe siguen funcionando.</string>
     <string name="l10n_su_open_security">Abrir los ajustes de seguridad del dispositivo</string>
     <string name="l10n_su_refresh_kbd">Actualizar el micrófono flotante</string>
     <string name="l10n_su_help_battery">Los ajustes de batería abren la lista de Android. Elige BabbleScribe y selecciona No optimizar, para que Android no lo detenga con la pantalla apagada.</string>
@@ -2480,7 +2480,7 @@
     <string name="lo_style_write_to_try">Escribe tus instrucciones para probarlas.</string>
     <string name="lo_style_saved_custom">Guardado. Personalizado es tu estilo de pulido.</string>
     <string name="lo_sample_cloud_off_gate">El pulido en la nube está desactivado mientras Solo el teléfono y mi servidor esté activado. Elige un paso de pulido en tu propia red, o Quitar solo las muletillas.</string>
-    <string name="lo_sample_cloud_off_private">El pulido en la nube está desactivado mientras haya una sesión privada. Termina la sesión privada o desactiva el interruptor en la grabadora, elige un paso de pulido en tu propia red, o elige Quitar solo las muletillas.</string>
+    <string name="lo_sample_cloud_off_private">El pulido en la nube está desactivado mientras haya una sesión privada. Termina o descarta la grabación o desactiva el interruptor en la grabadora, elige un paso de pulido en tu propia red, o elige Quitar solo las muletillas.</string>
     <string name="lo_sample_empty">Escribe una muestra para probar.</string>
     <string name="lo_sample_too_big">Las muestras están limitadas a 1000 caracteres</string>
     <string name="lo_sample_too_slow">La muestra tardó demasiado</string>
@@ -2712,9 +2712,9 @@
     <string name="problem_low_storage_start">No hay espacio suficiente para grabar. Libera espacio e inténtalo de nuevo. No se borró nada.</string>
     <string name="problem_low_storage_during">Se agotó el espacio. Tu audio hasta ahora se conserva. Libera espacio y abre Notas.</string>
     <string name="problem_low_storage_empty">Se agotó el espacio antes de capturar nada. Libera espacio e inténtalo de nuevo.</string>
-    <string name="problem_low_storage_during_private">Se agotó el espacio. Esta sesión privada no se guarda. Libera espacio y graba de nuevo.</string>
+    <string name="problem_low_storage_during_private">Se agotó el espacio. Esta grabación privada no se guarda. Libera espacio y graba de nuevo.</string>
     <string name="problem_low_storage_save">Se agotó el espacio al guardar. Las partes guardadas están en Notas. Libera espacio primero.</string>
-    <string name="problem_low_storage_save_private">Se agotó el espacio al guardar. Esta sesión privada no se guarda. Libera espacio.</string>
+    <string name="problem_low_storage_save_private">Se agotó el espacio al guardar. Esta grabación privada no se guarda. Libera espacio.</string>
     <string name="problem_speech_offline">No se pudo contactar con el servicio de voz. Revisa tu conexión y toca Reintentar.</string>
     <string name="problem_speech_key_rejected">No se aceptó tu clave o token. Actualízalo en Conexiones.</string>
     <string name="problem_speech_quota_exhausted">Se agotó tu saldo de voz. Añade crédito o cambia de conexión.</string>
