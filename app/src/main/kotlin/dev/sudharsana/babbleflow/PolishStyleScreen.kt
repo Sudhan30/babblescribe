@@ -52,6 +52,10 @@ internal object PolishStyleCopy {
     fun pairedNoPolished(c: Context): String = c.getString(R.string.lo_paired_no_polished)
     fun pairedNoCustom(c: Context): String = c.getString(R.string.lo_paired_no_custom)
     fun customAttention(c: Context): String = c.getString(R.string.lo_custom_attention)
+    /** True for a status line that a change to the polishing flow could mend (the two Custom lines are mended by saving). */
+    fun isAboutFlow(c: Context, line: String): Boolean = line != customAttention(c) && line != customUnsaved(c)
+    /** Custom is picked but not saved, so the page never reads as if Custom were in use. */
+    fun customUnsaved(c: Context): String = c.getString(R.string.lo_custom_unsaved)
     fun sendsNote(c: Context): String = c.getString(R.string.lo_style_sends_note)
     fun emptyPrompt(c: Context): String = c.getString(R.string.lo_style_empty_prompt)
     fun presetNote(c: Context): String = c.getString(R.string.lo_style_preset_note)
@@ -113,6 +117,7 @@ internal object PolishStyleCopy {
             }
         }
         if (storedId == PolishStyles.CUSTOM && resolved.id != PolishStyles.CUSTOM) add(customAttention(c))
+        if (selected == PolishStyles.CUSTOM && storedId != PolishStyles.CUSTOM && flow.enabled) add(customUnsaved(c))
     }
 }
 
@@ -207,7 +212,7 @@ internal class SampleUi(
         if (statuses.isNotEmpty() || afterStatuses != null) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 statuses.forEach { InlineStatus(it, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-status")) }
-                if (onOpenFlow != null && statuses.any { it != PolishStyleCopy.customAttention(c) }) {
+                if (onOpenFlow != null && statuses.any { PolishStyleCopy.isAboutFlow(c, it) }) {
                     SecondaryButton(stringResource(R.string.polish_style_open_flow), onOpenFlow, Modifier.testTag("polish-status-action"))
                 }
                 if (afterStatuses != null) afterStatuses()

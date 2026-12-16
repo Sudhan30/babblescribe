@@ -172,7 +172,7 @@ internal class ModelStorage(val count: Int, val usedBytes: Long) {
         when (LocalModelDownloader(c.filesDir, File(c.cacheDir, "litertlm")).removeResult(m)) {
             RemoveResult.REMOVED -> { LocalPolishDownloads.forget(m.id); tick++; onChanged() }
             RemoveResult.BUSY -> message = c.getString(R.string.phone_model_busy)
-            RemoveResult.INCOMPLETE -> { message = c.getString(R.string.phone_model_remove_failed); tick++; onChanged() }
+            RemoveResult.INCOMPLETE -> { LocalPolishDownloads.forget(m.id); message = c.getString(R.string.phone_model_remove_failed); tick++; onChanged() }
         }
     }
     val unavailableAll = rows.isNotEmpty() && rows.all { it.state is PolishingRowState.Unavailable }
