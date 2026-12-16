@@ -835,8 +835,15 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
         if (ready) {
             ListRow(
                 stringResource(R.string.l10n_st_new_recording), leadingIcon = Icons.Rounded.Mic,
-                onClick = onNewRecording.takeIf { microphone }, divider = state.entryId != null,
+                onClick = onNewRecording.takeIf { microphone }, divider = true,
             )
+            // A result that cannot be saved (a private take, or history off) would otherwise block the floating mic and the voice keyboard until a new recording is discarded.
+            if (state.entryId == null) {
+                ListRow(
+                    stringResource(R.string.l10n_st_close_result), Modifier.testTag("close-result"), onClick = controller::cancel,
+                    divider = false,
+                )
+            }
         }
             if (state.entryId != null) {
                 ListRow(

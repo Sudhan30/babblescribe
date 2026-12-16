@@ -91,8 +91,36 @@ internal fun StudioState.heldFor(asker:String,audioTemporary:Boolean):TakeHold =
     phase!=StudioPhase.READY && phase!=StudioPhase.ERROR -> TakeHold.NONE
     text!=null && draftDirty -> TakeHold.DRAFT
     phase==StudioPhase.ERROR && retry && audioTemporary -> TakeHold.TEMPORARY_AUDIO
+    // A take saved in Notes whose only open item is a polishing Retry keeps its words and audio there: starting over loses nothing, so it never blocks.
+    entryId!=null && !saving && !copyPending -> TakeHold.NONE
     unsavedWords && !(source==asker && delivered) -> TakeHold.UNSAVED_TEXT
     else -> TakeHold.NONE
+}
+
+/**
+ * Whether [fresh] goes to the same connection, address and key as [captured] and differs only in the model of the step the service refused ([refusedStepId]).
+ * Anything else (another connection, address, key, language, step list, order or flag) is false, because it could send the audio somewhere the person did not choose for this take.
+ * A phone step never qualifies: only a service refuses a model.
+ */
+internal fun sameConnectionNewModel(captured:StudioRoute,fresh:StudioRoute,refusedStepId:String?):Boolean {
+    if(refusedStepId.isNullOrBlank() || captured.steps.isEmpty() || captured.steps.size!=fresh.steps.size)return false
+    if(captured.local!=fresh.local || captured.key!=fresh.key || captured.cloudAllowed!=fresh.cloudAllowed || captured.onEmpty!=fresh.onEmpty || captured.pairLanguage!=fresh.pairLanguage)return false
+    if(captured.server?.copy(model="")!=fresh.server?.copy(model=""))return false
+    fun blind(json:String):String=runCatching {org.json.JSONObject(json).apply {remove("model")}.toString()}.getOrDefault(json)
+    var changed=false
+    captured.steps.zip(fresh.steps).forEachIndexed {i,(a,b)->
+        if(a.step.copy(model="")!=b.step.copy(model="") || a.name!=b.name || a.key!=b.key || a.server?.copy(model="")!=b.server?.copy(model=""))return false
+        val sameProfile=a.profileJson==b.profileJson
+        if(!sameProfile && (a.local || blind(a.profileJson)!=blind(b.profileJson)))return false
+        val modelMoved=a.model!=b.model || a.step.model!=b.step.model || a.server?.model!=b.server?.model || !sameProfile
+        if(modelMoved) {
+            if(a.local || a.step.id!=refusedStepId)return false
+            changed=true
+        }
+        // The route level model is the first step's own.
+        if(i==0 && (captured.model!=fresh.model) && !modelMoved)return false
+    }
+    return changed
 }
 
 const val SURFACE_OVERLAY="overlay"
@@ -895,6 +923,15 @@ class StudioController(
             else override?.let {languageOverrideRoute(it,language)} ?: languageRoute(language,null)
         }.getOrNull()
         if(current==null || current.local!=selected.local || current.model!=selected.model || current.server!=selected.server || current.key!=selected.key || current.fingerprint!=selected.fingerprint) {
+            // A service refused the model and the person picked another one: ADR 0017 says Retry uses it. Only when the route is the same in every other way.
+            val failure=mutable.value.failure
+            if(current!=null && failure?.modelHint==true && sameConnectionNewModel(selected,current,failure.stepId)) {
+                val next=runCatching {gate(selected.copy(model=current.model,server=current.server,steps=current.steps,fingerprint=current.fingerprint),selected.privateTake).copy(run=selected.run ?: current.run)}.getOrNull()
+                if(next==null) {mutable.update {it.copy(message=context.getString(R.string.l10n_fin_a_choose_speech))};return}
+                route=next;timing=null
+                process(generation,pcm,next,resume=true,loadOnce=true)
+                return
+            }
             mutable.update {it.copy(message=context.getString(R.string.l10n_fin_a_settings_changed),retry=false)};return
         }
         timing=null // a retried take is not measured: its Stop to text time would include the wait
