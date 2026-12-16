@@ -459,6 +459,7 @@ class DictationOverlayService : AccessibilityService() {
                             state=State.TRANSCRIBING;commandRunning=true;applyPill(OverlayPill.command(pillWords))
                             val privateTake=session.privateResult
                             if(instruction!=null)handleVoiceCommand(instruction,privateTake=privateTake) else handleVoiceCommand(trailing!!.instruction,trailing.content,privateTake)
+                            controller.commandHandled()
                         } else {done=if(injectText(text,feedback=null,arm=true))PillDone.INSERTED else PillDone.NOT_INSERTED;if(done==PillDone.INSERTED)hapticStep(MicOrbState.INSERTED);controller.clipboardFinished(true)}
                     }
                 }

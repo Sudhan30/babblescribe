@@ -2025,6 +2025,9 @@
     <string name="l10n_st_close_result">結果を閉じる</string>
     <string name="l10n_st_close_unsaved_title">この結果を閉じますか？</string>
     <string name="l10n_st_close_unsaved_body">画面の文章は保存されておらず、消去されます。残したい場合は先にコピーまたは書き出してください。</string>
+    <string name="l10n_st_close_failed_title">やり直さずに閉じますか？</string>
+    <string name="l10n_st_close_failed_body">この録音は保存されていません。閉じると、文字起こしをやり直せなくなります。</string>
+    <string name="l10n_st_close_failed_keep">やり直し用に残す</string>
     <string name="l10n_st_choose_speech_connection">音声認識の接続を選択</string>
     <string name="l10n_st_choose_offline_model">オフラインモデルを選択</string>
     <string name="l10n_st_route_on_phone">スマートフォン上</string>

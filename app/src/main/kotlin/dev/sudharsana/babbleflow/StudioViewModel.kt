@@ -55,7 +55,13 @@ data class StudioState(val phase:StudioPhase=StudioPhase.IDLE,val level:Float=0f
     /** The language pair as the controller last saw it, or null while it is not active. */
     val pair:PairState?=null,
     /** The Recorder's editor holds changes that are not saved. Set by the screen, so a surface outside it (the bar, the tile) can refuse to replace them. Cleared by start, cancel, acceptEdits, a save and when the screen leaves. */
-    val draftDirty:Boolean=false)
+    val draftDirty:Boolean=false,
+    /**
+     * The words that a surface confirmed it delivered: set by [StudioController.clipboardFinished] with true and [StudioController.keyboardDelivered] with true, never by a
+     * failed copy, a field that changed, or the start of a copy. It holds the text itself, so any later change of the shown text (an edit, Retry polishing, a new result)
+     * ends the delivery without anyone having to clear it. Read through [delivered].
+     */
+    val deliveredText:String?=null)
 
 /**
  * True when starting a new take would lose something the user can still use: a result that is not saved (and not already delivered) or is being saved, an edited draft,
@@ -134,7 +140,8 @@ val StudioState.gatesPrivate:Boolean get()=privateSession || ephemeral || (takeP
 val StudioState.blocksRecover:Boolean get()=privateSession || takePrivate
 
 /** A quick capture take whose words were already copied or inserted: with history off nothing is kept, but the user has the text. */
-private val StudioState.delivered:Boolean get()=quickCapture && !copyPending
+/** The shown words are exactly the words a surface confirmed it delivered, so they exist in a field or on the clipboard as well. */
+internal val StudioState.delivered:Boolean get()=deliveredText!=null && text?.text==deliveredText
 
 /** How a meeting ended: [noteId] and [status] are null when nothing was kept. */
 /** [detailsSaved] is true only when the meeting details were written next to the note. A note can exist without them (the audio is kept), and then "Open meeting" has nothing to open. */
@@ -826,10 +833,12 @@ class StudioController(
     fun keyboardDelivered(inserted:Boolean) {
         mutable.update {
             if(it.phase!=StudioPhase.READY || it.source!="keyboard")it
-            else it.copy(message=if(!inserted)context.getString(R.string.l10n_fin_a_field_changed)
+            else it.copy(deliveredText=if(inserted)it.text?.text else null,message=if(!inserted)context.getString(R.string.l10n_fin_a_field_changed)
                 else if(it.entryId!=null)context.getString(R.string.l10n_fin_a_inserted_saved) else context.getString(R.string.l10n_fin_a_inserted_unsaved))
         }
     }
+    /** The take's words were a voice command and a surface ran it: they are handled, not lost, so they no longer hold the next take. Touches only a READY result. */
+    fun commandHandled() {mutable.update {if(it.phase!=StudioPhase.READY)it else it.copy(deliveredText=it.text?.text)}}
     fun clipboardFinished(success:Boolean) {
         val before=mutable.value;val line=before.flowNotice?.takeIf {success && before.phase==StudioPhase.READY && before.quickCapture}
         mutable.update {
@@ -838,7 +847,7 @@ class StudioController(
             else {
                 val copied=(if(it.text?.cleanupOutcome=="raw_fallback")context.getString(R.string.l10n_fin_a_copied_original) else if(it.text?.cleanupOutcome=="partial")context.getString(R.string.l10n_fin_a_copied_partial) else context.getString(R.string.l10n_fin_a_copied_clip))+
                     (if(it.entryId!=null) " · "+context.getString(R.string.l10n_fin_a_suffix_saved) else if(it.takePrivate || it.privateSession) " · "+context.getString(R.string.l10n_fin_a_suffix_private) else  " · "+context.getString(R.string.l10n_fin_a_suffix_nosave))
-                it.copy(message=copied+(line?.let {n->" · ${n.text()}"} ?: ""))
+                it.copy(deliveredText=it.text?.text,message=copied+(line?.let {n->" · ${n.text()}"} ?: ""))
             }
         }
         // The banner shows this message, so the notice in it counts as shown.
@@ -1295,6 +1304,8 @@ class StudioViewModel internal constructor(private val controller:StudioControll
     fun setLanguage(code:String,forNext:Boolean=false)=controller.setLanguage(code,forNext)
     fun clearNextLanguage(only:String?=null)=controller.clearNextLanguage(only)
     fun lock()=controller.lock()
+    /** See [StudioController.takeHeldFor]. */
+    fun takeHeldFor(asker:String)=controller.takeHeldFor(asker)
     fun lockByTap()=controller.lockByTap()
     fun interacted()=controller.interacted()
     fun startMeeting(continueId:String?=null)=controller.startMeeting(continueId)

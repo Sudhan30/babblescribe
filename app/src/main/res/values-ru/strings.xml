@@ -2025,6 +2025,9 @@
     <string name="l10n_st_close_result">Закрыть результат</string>
     <string name="l10n_st_close_unsaved_title">Закрыть этот результат?</string>
     <string name="l10n_st_close_unsaved_body">Слова на экране не сохранены и будут стёрты. Сначала скопируйте или экспортируйте их, если хотите сохранить.</string>
+    <string name="l10n_st_close_failed_title">Закрыть без повтора?</string>
+    <string name="l10n_st_close_failed_body">Эта запись не сохранена. Если закрыть её, повторить расшифровку будет нельзя.</string>
+    <string name="l10n_st_close_failed_keep">Оставить для повтора</string>
     <string name="l10n_st_choose_speech_connection">Выберите подключение для речи</string>
     <string name="l10n_st_choose_offline_model">Выберите офлайн-модель</string>
     <string name="l10n_st_route_on_phone">На телефоне</string>

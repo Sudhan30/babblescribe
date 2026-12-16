@@ -183,6 +183,44 @@ class StudioUiTest {
         compose.runOnIdle {assertEquals("the new take was not cancelled",StudioPhase.RECORDING,studio.state.value.phase)}
         compose.runOnIdle {studio.cancel()}
     }
+    @Test fun closingAFailedTakeAsksBeforeDroppingAudioThatStillOffersRetry() {
+        val c=compose.activity
+        val profile=ProviderProfile("fixture","My GPU","speech","transcription","https://speech.example/v1","whisper-large-v3",allowNoKey=true)
+        val failing=StudioViewModel(c,history,{object:StudioAudioSource {
+            var complete:((CapturedAudio)->Unit)?=null
+            override fun start(onLevel:(Float,Long)->Unit,onComplete:(CapturedAudio)->Unit,onError:(String)->Unit) {complete=onComplete;onLevel(.65f,1000)}
+            // A private take's recording is temporary: deleted when the take ends.
+            override fun stop() {complete!!(CapturedAudio(TestPcm.speech1s(),temporary=true))}
+            override fun cancel() {}
+        }},StudioSpeechProcessor {_,_->error("GPU busy")},{StudioRoute(false,profile.model,profile.name,profile.speechConfig())},{true})
+        compose.setContent {BabbleFlowApp(c,"studio",history,failing)}
+        compose.onNodeWithText("Private session").performScrollTo().performClick()
+        compose.startRecordingOnScreen(c,failing)
+        compose.onNodeWithContentDescription("Stop and transcribe").performScrollTo().performClick()
+        compose.waitUntilIdling {shadowOf(android.os.Looper.getMainLooper()).idle();failing.state.value.phase==StudioPhase.ERROR}
+        compose.runOnIdle {assertTrue(failing.state.value.retry);assertEquals(TakeHold.TEMPORARY_AUDIO,failing.takeHeldFor(SURFACE_OVERLAY))}
+        compose.onNodeWithTag("close-failed").performScrollTo().performClick()
+        compose.onNodeWithTag("close-failed-confirm").assertIsDisplayed()
+        compose.onNodeWithTag("close-failed-keep").performClick()
+        compose.runOnIdle {assertEquals(StudioPhase.ERROR,failing.state.value.phase);assertTrue("Retry survives Keep",failing.state.value.retry)}
+        compose.onNodeWithTag("close-failed").performScrollTo().performClick()
+        compose.onNodeWithTag("close-failed-confirm").performClick()
+        compose.waitUntilIdling {failing.state.value.phase==StudioPhase.IDLE}
+    }
+    @Test fun closingAFailedTakeWhoseAudioIsKeptNeedsNoQuestion() {
+        val c=compose.activity
+        val profile=ProviderProfile("fixture","My GPU","speech","transcription","https://speech.example/v1","whisper-large-v3",allowNoKey=true)
+        // The recording is not temporary (kept in Notes), so closing loses nothing.
+        val failing=StudioViewModel(c,history,{Mic()},StudioSpeechProcessor {_,_->error("GPU busy")},{StudioRoute(false,profile.model,profile.name,profile.speechConfig())},{true})
+        compose.setContent {BabbleFlowApp(c,"studio",history,failing)}
+        compose.startRecordingOnScreen(c,failing)
+        compose.onNodeWithContentDescription("Stop and transcribe").performScrollTo().performClick()
+        compose.waitUntilIdling {shadowOf(android.os.Looper.getMainLooper()).idle();failing.state.value.phase==StudioPhase.ERROR}
+        compose.runOnIdle {assertEquals(TakeHold.NONE,failing.takeHeldFor(SURFACE_OVERLAY))}
+        compose.onNodeWithTag("close-failed").performScrollTo().performClick()
+        compose.waitUntilIdling {failing.state.value.phase==StudioPhase.IDLE}
+        compose.onAllNodesWithTag("close-failed-confirm").assertCountEquals(0)
+    }
     @Test fun centerButtonRecordsWhileHeldAndCopiesOnceOnRelease() {
         compose.setContent {BabbleFlowApp(compose.activity,repository=history,studioController=studio)}
         val clipboard=compose.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
