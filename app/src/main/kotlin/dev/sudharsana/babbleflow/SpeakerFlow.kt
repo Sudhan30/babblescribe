@@ -27,7 +27,7 @@ data class SpeakerFlow(val version: Int = 1, val steps: List<FlowStep> = emptyLi
             }
             val kind = kindOf(step.target) ?: return "A connection in your speaker labels no longer exists"
             if (!kind.speakers) return "This connection cannot find speakers"
-            if (step.addedAt <= 0) return "Add the connection to your speaker labels before using it"
+            if (!step.held && step.addedAt <= 0) return "Add the connection to your speaker labels before using it"
             if (step.model.isBlank()) return "Choose a model"
         }
         if (steps.map { it.id }.toSet().size != steps.size) return "Each step needs its own id"
@@ -144,7 +144,7 @@ object SpeakerFlows {
     fun addToFlow(c: Context, connectionId: String, model: String, now: Long = System.currentTimeMillis()) {
         val flow = load(c)
         val same = { s: FlowStep -> s.target == connectionId && s.model == model }
-        val steps = if (flow.steps.any { same(it) && it.held }) flow.steps.map { if (same(it) && it.held) it.copy(held = false, addedAt = now) else it }
+        val steps = if (flow.steps.any { same(it) && it.held }) flow.steps.map { if (same(it) && it.held) it.copy(held = false, enabled = true, addedAt = now) else it }
         else flow.steps.filterNot(same) + FlowStep(connectionId, addedAt = now, id = newStepId("k"), model = model)
         save(c, flow.copy(steps = steps))
     }

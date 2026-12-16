@@ -20,7 +20,7 @@ data class PolishFlow(val version: Int = 1, val enabled: Boolean = true, val ste
             }
             val kind = kindOf(step.target) ?: return "A connection in your polishing flow no longer exists"
             if (!kind.text) return "This connection cannot polish text"
-            if (step.addedAt <= 0) return "Add the connection to your polishing flow before using it"
+            if (!step.held && step.addedAt <= 0) return "Add the connection to your polishing flow before using it"
             if (step.model.isBlank() && step.target != PAIRED_SERVER_ID) return "Choose a model"
         }
         if (steps.map { it.target to it.model }.toSet().size != steps.size) return "Each model can appear in the flow only once per connection"
@@ -111,9 +111,9 @@ object PolishFlows {
         p.getString(KEY, null)?.let { runCatching { PolishFlow.fromJson(JsonGuard.objectValue(it)) }.getOrNull() } ?: PolishFlow(1, false, emptyList())
 
     /** Writes the flow and the legacy `use_post_processing` mirror, so older readers and a downgraded build agree on "on" or "off". */
-    fun save(c: Context, flow: PolishFlow) {
+    fun save(c: Context, flow: PolishFlow, validate: Boolean = true) {
         val connections = Connections.all(c)
-        flow.problem { id -> connections.firstOrNull { it.id == id }?.kind }?.let { throw IllegalArgumentException(it) }
+        if (validate) flow.problem { id -> connections.firstOrNull { it.id == id }?.kind }?.let { throw IllegalArgumentException(it) }
         c.appPrefs().edit().putString(KEY, flow.json().toString()).putBoolean("use_post_processing", flow.enabled).apply()
     }
 
@@ -131,7 +131,8 @@ object PolishFlows {
     /** Switches polishing on or off and changes nothing else: the steps, their order and any held step stay as they are. */
     fun setEnabled(c: Context, on: Boolean) {
         val flow = load(c)
-        if (flow.enabled != on) save(c, flow.copy(enabled = on))
+        // Switching off always works, whatever state a step is in (a connection gone, a step never agreed to): nothing is sent once it is off. Switching on keeps the full check.
+        if (flow.enabled != on) save(c, flow.copy(enabled = on), validate = on)
     }
 
     /**
@@ -141,7 +142,7 @@ object PolishFlows {
     fun addToFlow(c: Context, connectionId: String, model: String, now: Long = System.currentTimeMillis()) {
         val flow = load(c)
         val same = { s: FlowStep -> s.target == connectionId && s.model == model }
-        val steps = if (flow.steps.any { same(it) && it.held }) flow.steps.map { if (same(it) && it.held) it.copy(held = false, addedAt = now) else it }
+        val steps = if (flow.steps.any { same(it) && it.held }) flow.steps.map { if (same(it) && it.held) it.copy(held = false, enabled = true, addedAt = now) else it }
         else flow.steps.filterNot(same) + FlowStep(connectionId, addedAt = now, id = newStepId("c"), model = model)
         save(c, flow.copy(steps = steps))
     }
