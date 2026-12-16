@@ -168,6 +168,21 @@ class StudioUiTest {
         }
         compose.onAllNodesWithTag("close-result").assertCountEquals(0)
     }
+    @Test fun aCloseQuestionAskedForOneTakeNeverActsOnTheNextTake() {
+        compose.setContent {BabbleFlowApp(compose.activity,"studio",history,studio)}
+        compose.onNodeWithText("Private session").performScrollTo().performClick()
+        record()
+        val takeA=studio.state.value.sessionId
+        compose.onNodeWithTag("close-result").performScrollTo().performClick()
+        compose.onNodeWithTag("close-result-confirm").assertIsDisplayed()
+        // Another surface (the keyboard or the floating mic) starts a new take while the question is open.
+        compose.runOnIdle {studio.cancel();studio.start(copyOnReady=true)}
+        compose.waitUntilIdling {studio.state.value.phase==StudioPhase.RECORDING}
+        compose.runOnIdle {assertNotEquals(takeA,studio.state.value.sessionId)}
+        compose.onAllNodesWithTag("close-result-confirm").assertCountEquals(0)
+        compose.runOnIdle {assertEquals("the new take was not cancelled",StudioPhase.RECORDING,studio.state.value.phase)}
+        compose.runOnIdle {studio.cancel()}
+    }
     @Test fun centerButtonRecordsWhileHeldAndCopiesOnceOnRelease() {
         compose.setContent {BabbleFlowApp(compose.activity,repository=history,studioController=studio)}
         val clipboard=compose.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
