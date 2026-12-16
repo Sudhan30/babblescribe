@@ -165,12 +165,12 @@ class NoteActionsScreenTest {
         editor = big
         show(Fake(DictationCleanupResult("x", "cleaned")), saved = big)
         lineReady()
-        compose.onNodeWithTag("tidy-line").assertTextEquals(TidyRun.TOO_BIG); compose.onNodeWithTag("tidy-light").assertIsNotEnabled()
+        compose.onNodeWithTag("tidy-line").assertTextEquals("This note is too long to polish at once"); compose.onNodeWithTag("tidy-light").assertIsNotEnabled()
     }
     @Test fun `the screen's Private session flag disables a cloud step with its reason`() {
         show(Fake(DictationCleanupResult("x", "cleaned")), private = true)
         lineReady()
-        compose.onNodeWithTag("tidy-line").assertTextEquals(PolishSample.CLOUD_OFF_PRIVATE); compose.onNodeWithTag("tidy-light").assertIsNotEnabled()
+        compose.onNodeWithTag("tidy-line").assertTextEquals("Cloud polishing is off while a Private session is on. Finish or discard the recording, or turn the switch off on the Recorder, choose a polishing step on your own network, or choose Remove fillers only."); compose.onNodeWithTag("tidy-light").assertIsNotEnabled()
     }
     private fun writingModel() {
         val p = ProviderProfile("w", "Groq", "text", "chat", "https://api.groq.com/openai/v1", "wm", allowNoKey = true)

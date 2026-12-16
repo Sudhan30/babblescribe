@@ -231,11 +231,11 @@ class StudioUiTest {
         SpeechFlows.save(c,SpeechFlow(2,listOf(FlowStep(connection.id,languages=setOf("ta"),addedAt=5,id="c",model="whisper-1"),FlowStep(PHONE_TARGET,addedAt=0,id="p"))))
         showStudio();compose.runOnIdle {LanguagePair.setPair(c,"en","ta")}
         compose.waitUntilIdling {toggleShown()}
-        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This recording goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithTag("lang-toggle-ta").performClick()
-        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: Cloud").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This recording goes to: Cloud").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithTag("lang-toggle-en").performClick()
-        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This recording goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
         ModelFixtures.clear(c)
     }
     /** The reviewer's steps: a phone step limited to one language, a cloud step behind it, the toggle flipped. The line names the step the badge describes. */
@@ -252,14 +252,14 @@ class StudioUiTest {
         c.appPrefs().edit().putString(LanguagePair.LAST_KEY,"ta").commit()
         showStudio();compose.runOnIdle {LanguagePair.setPair(c,"en","ta")}
         compose.waitUntilIdling {toggleShown()}
-        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This recording goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
         assertTrue("before the flip the line names the phone step the badge describes",lineShows(phoneName));assertFalse(lineShows(cloudName))
         compose.onNodeWithTag("lang-toggle-en").performClick()
-        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: Cloud").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This recording goes to: Cloud").fetchSemanticsNodes().isNotEmpty()}
         compose.waitUntilIdling {lineShows(cloudName)}
         assertFalse("after the flip the line no longer names the phone",lineShows(phoneName))
         compose.onNodeWithTag("lang-toggle-ta").performClick()
-        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This take goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilIdling {compose.onAllNodesWithContentDescription("This recording goes to: On phone").fetchSemanticsNodes().isNotEmpty()}
         compose.waitUntilIdling {lineShows(phoneName)}
         assertFalse(lineShows(cloudName))
         ModelFixtures.clear(c)

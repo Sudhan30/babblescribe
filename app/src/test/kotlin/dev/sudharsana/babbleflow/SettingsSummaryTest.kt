@@ -120,7 +120,7 @@ class SettingsSummaryTest {
             .putBoolean("use_post_processing", true).putBoolean(BubbleSize.ON_LEFT_KEY, true).commit()
         val summary = settingsSummary(app, app.appPrefs())
         assertEquals("Paused everywhere", summary.floatingMic)
-        assertEquals("On · uses your writing connection, or your GPU server", summary.commands)
+        assertEquals("On · uses your writing connection, or My GPU server", summary.commands)
         assertEquals("On this phone · Polishing on", summary.providers)
         assertEquals("85% size · 40% see-through · left side", summary.bubble)
     }
