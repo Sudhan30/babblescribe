@@ -33,13 +33,13 @@ class ShareAndNoticePolishTest {
         assertEquals("0:02", ShareTitles.clock(2_000)); assertEquals("0:11", ShareTitles.clock(11_000)); assertEquals("0:25", ShareTitles.clock(25_000))
         assertEquals("0:01", ShareTitles.clock(0)); assertEquals("0:12", ShareTitles.clock(11_200))
         assertEquals("1:05", ShareTitles.clock(65_000)); assertEquals("1:02:03", ShareTitles.clock(3_723_000))
-        assertEquals("Shared voice note, 0:11", ShareTitles.title(c, 11_000))
+        assertEquals("Shared audio, 0:11", ShareTitles.title(c, 11_000))
         assertNotEquals(ShareTitles.title(c, 6_000), ShareTitles.title(c, 20_000))
     }
 
     @Test fun `the Notes row of a running job uses the same length title`() {
         val job = ShareJob("j", ShareDestination.NO_CLOUD, "en", 1, ShareState.RUNNING, durationMs = 6_000)
-        assertEquals("Shared voice note, 0:06", ShareJobRows.rows(c, listOf(job)).single().title)
+        assertEquals("Shared audio, 0:06", ShareJobRows.rows(c, listOf(job)).single().title)
     }
 
     // W-013

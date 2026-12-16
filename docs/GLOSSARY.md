@@ -18,6 +18,20 @@ This file backs the Settings and routing design ([settings-and-routing](designs/
 
 ---
 
+## Rules for English copy
+
+These rules are for the English source in `values/strings.xml`. The other locales follow the words in the tables below.
+
+* **One term per idea.** Look the idea up here before you write a word. Add a new word to this file before you use it.
+* **British spelling.** Write licence, centre, recognise, colour, organise. The strings already do.
+* **Say what happened, then one action.** An error says what went wrong in plain words, then names the one thing to do next ("Check the key, then try again"). Do not list three options.
+* **Keep technical detail out of user text.** No raw HTTP codes, token or key names, provider response bodies or stack messages. Diagnostics carry those, and carry no key or address.
+* **Keep an explanation short.** Aim for 25 words or fewer. Move more to a Learn more screen.
+* **Name keys by screen.** A new or rewritten key starts with the screen it appears on (`backup_`, `insights_`, `studio_` for the Recorder), never with the name of a pull request. Do not rename old keys in bulk: the locale files and their checks depend on them.
+* **The default voice command phrase is a spoken keyword.** Each locale keeps the phrase it ships today in `default_trigger_phrase`. The app reads that string only when the user never saved a phrase (`command_trigger_phrase`), so changing it would silently move the phrase for people who never saved one. Treat it as a stored value, not as copy to polish.
+
+---
+
 ## Today's inconsistency
 
 "Polishing", "Tidy your words", "Light polish" and "Clean up" all name one thing. Use **Polishing** for the step and **Light polish** and **Polished** for the styles. Never use "Clean up": in several locales it reads as erase.
@@ -34,7 +48,7 @@ The English column is the source. The other columns are proposed words, not yet 
 | recording | Recording | Grabación | Enregistrement | Registrazione | 録音 | Gravação | Запись | Kayıt | 录音 |
 | pin | Pin | Fijar | Épingler | Fissa | ピン留め | Fixar | Закрепить | Sabitle | 置顶 |
 | speech | Speech | Voz | Voix | Voce | 音声 | Voz | Речь | Konuşma | 语音 |
-| polishing | Polishing | Pulido | Retouche | Rifinitura | 整形 | Refinamento | Улучшение текста | Metni düzenleme | 润色 |
+| polishing | Polishing | Pulido | Retouche | Rifinitura | 整形 | Refinamento | Улучшение текста | İyileştirme | 润色 |
 | writing | Writing | Redacción | Rédaction | Scrittura | 文章作成 | Escrita | Написание | Yazma | 写作 |
 | typing | Typing | Entrada | Saisie | Digitazione | 入力 | Digitação | Ввод | Yazı girişi | 输入 |
 | delete | Delete | Eliminar | Supprimer | Elimina | 削除 | Excluir | Удалить | Sil | 删除 |
@@ -48,6 +62,8 @@ The English column is the source. The other columns are proposed words, not yet 
 | advanced | Advanced | Avanzado | Avancé | Avanzate | 詳細設定 | Avançado | Дополнительно | Gelişmiş | 高级 |
 | service | Service | Servicio | Service | Servizio | サービス | Serviço | Сервис | Hizmet | 服务 |
 | backup (of speech) | Backup | Respaldo | Secours | Riserva | 予備 | Reserva | Запасной вариант | Yedek seçenek | 备用 |
+
+Polishing and Edit are never the same word in a locale. Turkish: the polishing word is "iyileştirme" or "iyileştir"; "düzenle" is only for Edit, "düzelt" is only for correcting a single word, and never "cila". Decided on 2026-12-16 (the owner delegated the decision). French: retouche or retoucher. Russian: улучшение or улучшить. Brazilian Portuguese: refinamento or refinar. Spanish: the writing connection is "conexión de redacción", never "de escritura". "Private session" is Приватный сеанс, Özel oturum and 私密会话 everywhere, and "Their terms apply" is condizioni in Italian and 利用条件 in Japanese. `GlossaryPolishingWordsTest` checks the retired words.
 
 `delete` matches the existing `delete` resource in each locale. `voice note` matches `quick_tile_label`. `advanced` matches `settings_more_advanced_title`. The other rows are new.
 

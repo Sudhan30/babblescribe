@@ -88,6 +88,10 @@ internal object FloatingMicSetup {
                         stringResource(R.string.l10n_su_f_blocked),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Text(
+                        stringResource(R.string.l10n_su_help_blocked),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     SecondaryButton(stringResource(R.string.l10n_su_f_open_info), onAppInfo, Modifier.fillMaxWidth())
                 }
             }

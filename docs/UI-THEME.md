@@ -13,6 +13,8 @@ The feeling is a comfortable writing studio. Most of each screen is warm paper w
 | Paper | `#FAF8F3` | `#121C19` | Screen background |
 | Surface | `#FFFEFB` | `#1B2823` | Reading areas, grouped rows, navigation |
 | Ink | `#243832` | `#F3F1E9` | Titles and body text |
+| Muted ink | `#586C64` | `#B2C4B9` | Secondary text and supporting lines (`onSurfaceVariant`) |
+| Hairline | `#DCE2D9` | `#34463C` | Dividers and card borders |
 | Outline | `#7A8D83` | `#768E80` | Control borders and slider tracks, at least 3:1 against the screen and card fills |
 | Teal | `#156B60` | `#92D5C4` | Primary actions, selected navigation, capture badges |
 | Soft teal | `#DCEFE8` | `#234B40` | Home recording panel, selected controls |
@@ -20,21 +22,23 @@ The feeling is a comfortable writing studio. Most of each screen is warm paper w
 | Soft lavender | `#EEE7F7` | `#393047` | Writing badge backgrounds |
 | Peach ink | `#925138` | `#F1B899` | Weekly progress and insight badges |
 | Soft peach | `#FAE6D9` | `#493429` | Weekly recap and insight badge backgrounds |
-| Recording red | `#B3362B` | `#E5786D` | Active recording and errors, always with a label or icon |
+| Recording red | `#B3362B` | `#E5786D` | Active recording, errors and delete actions, always with a label or icon. In code it is both `Palette.Recording` and the theme's `error` role |
 
 Primary buttons stay teal even in a writing or insights section. Lavender and peach identify content rather than competing with the main action. Ordinary settings and saved text keep neutral surfaces. Secondary text uses the theme's readable muted ink, never a pastel foreground.
 
 ## Screen plan
 
+Tones come from `SectionTone` (neutral, capture, writing, insights). This is what the code applies today.
+
 | Area | Treatment |
 | --- | --- |
-| Home | Soft teal panel around the existing headline, compact speech status chips and single action. Lavender Recent badge, peach weekly badge and progress, peach recap. |
-| Settings | Teal badges for Dictation, Floating mic and Voice keyboard. Peach badge for Your data. Appearance and About stay neutral. |
-| Providers | Teal Speech badge. Lavender Polishing and Writing badges. Connection forms stay neutral. |
-| Writing styles | Lavender section badges. Editable samples remain neutral and readable. |
-| History | Neutral notes with a peach This week badge and teal Recordings badge. |
-| Recorder | Teal recording section badges and controls. Active recording retains its red state. |
-| Insights | Peach Activity, Weekly goal and Rhythm badges. Charts retain the primary teal series for clear selection and continuity. |
+| Home | Soft teal panel around the headline, compact speech status chips and a single action. Writing tone on the Recent heading, insights tone on the weekly row, capture tone on the other apps group. |
+| Settings | A status board. Each row carries one badge: capture for Speech and Typing, writing for Polishing, neutral for More and Advanced. The privacy group has a capture badge with a lock. The step pages below the board carry no badge of their own. |
+| Advanced and its screens | Neutral quiet groups. Connection forms stay neutral. The writing style editor uses writing badges. |
+| Notes | Neutral rows. The empty state uses a capture medallion. |
+| Recorder | A capture badge on the group for the current recording. Active recording keeps its red state. |
+| Insights | Insights badges on Activity, Weekly goal and Rhythm, and on its empty states. Charts keep the primary teal series for clear selection. |
+| First run | Each of the three speech cards has its own tone: capture, writing and insights. The tone tells the cards apart and never carries meaning. |
 | Keyboard and floating mic | Shared teal, cream and dark tokens. Recording red remains recognisable. |
 | Launcher and splash | Teal identity colour with the existing speech bubble artwork. |
 
@@ -60,6 +64,23 @@ Keep Inter, the established type scale, 24dp page gutters, 48dp action targets a
 
 A caller tags a chip or badge through `modifier` (`Modifier.testTag(...)`). Do not build a `FilterChip` or copy `filterChipBorder` on a new screen: `SharedChipsTest` fails on it. That test lists the held screens that still keep their own copy (Models, Server, Speech jobs, Personal voice). The list may only shrink as the Settings redesign moves them onto these parts. The Recorder's private session chip also keeps its own look for now (a small rounded rectangle with the larger label type), so adopting `StatusBadge` there is a visible change and needs an owner decision.
 
+**Destructive actions.** Red is for active recording, errors and delete. A delete action shows its label in the `error` colour and never as a filled red button: a menu item or a text action ("Delete" in the note menu, "Delete" on an audio only note, "Delete meeting" in the meeting menu), and the confirm button of the note delete dialog (`NoteDeleteDialog`). Nothing is deleted from the menu itself: the action opens a confirmation dialog first, and the dialog's cancel button keeps the neutral colour. A refusal shown inside that dialog uses the same `error` colour as text. The words still say what happens, so the colour is never the only signal.
+
+**Type roles.** One scale, all Inter (`ui/theme/Type.kt`). The roles in real use, most common first:
+
+| Role | Style | Used for |
+| --- | --- | --- |
+| Body | `bodyMedium` (14sp) | Most text: row summaries, hints, dialog bodies |
+| Body small | `bodySmall` (12sp) | Supporting lines, notices, fine print |
+| Label | `labelLarge` (14sp, medium) | Buttons, chips and row labels |
+| Body large | `bodyLarge` (16sp) | Row titles, the main reading text |
+| Title | `titleMedium` (16sp, medium), with `titleSmall` and `titleLarge` for smaller and larger titles | Screen and dialog titles, card titles |
+| Small label | `labelMedium` and `labelSmall` (12sp, medium) | Chips, badges. Section headings are `labelSmall` in capitals with `CapsTracking` |
+| Headline | `headlineMedium` (28sp, semibold, display cut), `headlineSmall` (24sp) | Page headlines on Home, first run, setup and meeting screens |
+| Timer | `displaySmall` (Recorder) and `displayMedium` (meetings), both with `.tabular()` | The recording time |
+
+`displayLarge` and `headlineLarge` exist in the scale and no screen uses them. Counts and timers use tabular figures (`.tabular()`) so digits do not jitter. A new screen picks a role from this table and does not set its own size, except small chart labels (11sp) and the monospace diagnostics preview.
+
 Dark mode uses the same roles with deep green surfaces and lighter accents. It never reuses a light pastel as a large dark background. System, Light and Dark appearance preferences continue to work. Wallpaper colours do not override the palette.
 
 ## Delivery and acceptance
@@ -74,7 +95,7 @@ This change concerns presentation. Backup activation, provider routing, permissi
 
 ## App renders
 
-These are native app renders from the existing Robolectric screenshot suite with synthetic sample notes. They are review images rather than phone acceptance evidence.
+These are native app renders at 412 by 892dp from the Robolectric screenshot suite with synthetic sample notes. They are review images rather than phone acceptance evidence.
 
 | Home light | Home dark |
 | --- | --- |
@@ -84,7 +105,7 @@ These are native app renders from the existing Robolectric screenshot suite with
 | --- | --- |
 | ![Settings in light mode](screenshots/theme/settings-light.png) | ![Settings in dark mode](screenshots/theme/settings-dark.png) |
 
-The narrow Home examples use a 360dp viewport and 150% text: [light](screenshots/theme/home-large-text-light.png) and [dark](screenshots/theme/home-large-text-dark.png).
+Regenerate them with `scripts/render_review.sh --no-before --configs "normalLight normalDark"` (it needs the toolchain from `AGENTS.md` and no phone), then copy `home` and `settings` from `artifacts/review/after`.
 
 ## Motion
 

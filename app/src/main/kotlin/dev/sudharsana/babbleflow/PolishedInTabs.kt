@@ -112,7 +112,7 @@ import kotlinx.coroutines.launch
     val byId = remember(versions) { versions.associateBy { it.id } }
     val active = byId[saved?.activeVersionId]
     fun codeOf(v: NoteVersion?) = v?.takeIf { it.kind == VersionKind.REWRITE }?.let { PolishedIn.codeOf(it.style) }
-    // Before the first load, the language of the shown version is read directly (one row, lock-free), so the row is there on the first frame
+    // Before the first load, the language of the shown version is read directly (one row, no history or version store lock), so the row is there on the first frame
     // when it belongs there and a note that is merely opened never moves its text. Skipped when no tab is saved and activeVersionId is null.
     val firstCode = remember(noteId, activeVersionId) {
         if (tabs.isEmpty() && activeVersionId != null) codeOf(runCatching { history.activeVersionNow(noteId, activeVersionId) }.getOrNull())

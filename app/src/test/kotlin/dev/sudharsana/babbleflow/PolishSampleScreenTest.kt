@@ -65,9 +65,9 @@ class PolishSampleScreenTest {
     }
     @Test fun `a Private session disables a cloud step and the reason says so`() {
         hosted(); gate(true); show(privateSession = true); ready()
-        readyRefusal(PolishSample.CLOUD_OFF_PRIVATE)
+        readyRefusal("Cloud polishing is off while a Private session is on. Finish or discard the recording, or turn the switch off on the Recorder, choose a polishing step on your own network, or choose Remove fillers only.")
         compose.onNodeWithTag("sample-run").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithTag("sample-refusal").assertTextEquals(PolishSample.CLOUD_OFF_PRIVATE)
+        compose.onNodeWithTag("sample-refusal").assertTextEquals("Cloud polishing is off while a Private session is on. Finish or discard the recording, or turn the switch off on the Recorder, choose a polishing step on your own network, or choose Remove fillers only.")
         // Remove fillers only needs no connection, so the same session may try it.
         compose.onNodeWithTag("polish-style-fillers").performClick()
         readyLine(PolishSample.ON_PHONE)

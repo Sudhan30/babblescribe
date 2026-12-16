@@ -29,14 +29,18 @@ class TakeHoldTest {
         for (asker in surfaces) {
             assertEquals(TakeHold.UNSAVED_TEXT, held(savedStudio.copy(saving = true), asker))
             assertEquals(TakeHold.UNSAVED_TEXT, held(savedStudio.copy(copyPending = true), asker))
-            assertEquals(TakeHold.UNSAVED_TEXT, held(savedStudio.copy(cleanupRetry = true), asker))
+            assertEquals(TakeHold.UNSAVED_TEXT, held(savedStudio.copy(entryId = null, cleanupRetry = true), asker))
+            // A saved take keeps its words and audio in Notes, so a polishing Retry alone never blocks; saving or waiting to be copied still does.
+            assertEquals(TakeHold.NONE, held(savedStudio.copy(cleanupRetry = true), asker))
+            assertEquals(TakeHold.UNSAVED_TEXT, held(savedStudio.copy(cleanupRetry = true, saving = true), asker))
+            assertEquals(TakeHold.DRAFT, held(savedStudio.copy(cleanupRetry = true, draftDirty = true), asker))
         }
     }
 
     @Test fun `an edited draft blocks, even on a saved result and even on the surface's own result`() {
         for (asker in surfaces) {
             assertEquals(asker, TakeHold.DRAFT, held(savedStudio.copy(draftDirty = true), asker))
-            val own = savedStudio.copy(source = asker, quickCapture = true, copyPending = false, draftDirty = true)
+            val own = savedStudio.copy(source = asker, quickCapture = true, copyPending = false, deliveredText = text.text, draftDirty = true)
             assertEquals("$asker own", TakeHold.DRAFT, held(own, asker))
         }
     }
@@ -64,7 +68,7 @@ class TakeHoldTest {
 
     @Test fun `the surface's own delivered result does not block, even unsaved or waiting on Retry polishing`() {
         for (asker in surfaces) {
-            val ownDelivered = StudioState(phase = StudioPhase.READY, text = text, entryId = null, source = asker, quickCapture = true, copyPending = false)
+            val ownDelivered = StudioState(phase = StudioPhase.READY, text = text, entryId = null, source = asker, quickCapture = true, copyPending = false, deliveredText = text.text)
             assertEquals(asker, TakeHold.NONE, held(ownDelivered, asker))
             assertEquals("$asker polishing retry", TakeHold.NONE, held(ownDelivered.copy(cleanupRetry = true), asker))
             assertEquals("$asker saving", TakeHold.NONE, held(ownDelivered.copy(saving = true), asker))
@@ -80,7 +84,7 @@ class TakeHoldTest {
 
     @Test fun `the result of the other surface is not the asker's own`() {
         // Cleanup retry on a delivered keyboard result is exempt only for the keyboard: the floating mic did not deliver it.
-        val keyboardDelivered = StudioState(phase = StudioPhase.READY, text = text, entryId = null, source = "keyboard", quickCapture = true, cleanupRetry = true)
+        val keyboardDelivered = StudioState(phase = StudioPhase.READY, text = text, entryId = null, source = "keyboard", quickCapture = true, deliveredText = text.text, cleanupRetry = true)
         assertEquals(TakeHold.NONE, held(keyboardDelivered, SURFACE_KEYBOARD))
         assertEquals(TakeHold.UNSAVED_TEXT, held(keyboardDelivered, SURFACE_OVERLAY))
         val overlayDelivered = keyboardDelivered.copy(source = "overlay")
@@ -106,7 +110,7 @@ class TakeHoldTest {
             for (withText in bools) for (quick in bools) for (copy in bools) for (saving in bools) for (cleanup in bools) for (draft in bools) for (retry in bools)
                 for (asker in surfaces) for (temporary in bools) {
                     val s = StudioState(phase = phase, text = if (withText) text else null, entryId = entry, source = source, quickCapture = quick,
-                        copyPending = copy, saving = saving, cleanupRetry = cleanup, draftDirty = draft, retry = retry)
+                        copyPending = copy, saving = saving, cleanupRetry = cleanup, draftDirty = draft, retry = retry, deliveredText = if (quick && !copy && withText) text.text else null)
                     if (s.heldFor(asker, temporary) == TakeHold.NONE) continue
                     refused++
                     assertEquals("tile for $s", TileAction.OPEN, tileAction(s))
@@ -120,6 +124,6 @@ class TakeHoldTest {
         assertTrue(savedStudio.copy(draftDirty = true).holdsUnsavedText)
         assertTrue(savedStudio.copy(entryId = null).holdsUnsavedText)
         assertTrue(StudioState(phase = StudioPhase.ERROR, retry = true).holdsUnsavedText)
-        assertFalse(savedStudio.copy(entryId = null, quickCapture = true, copyPending = false).holdsUnsavedText)
+        assertFalse(savedStudio.copy(entryId = null, quickCapture = true, copyPending = false, deliveredText = text.text).holdsUnsavedText)
     }
 }

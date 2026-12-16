@@ -311,12 +311,12 @@ internal class KeyInputState(
         when {
             verdict is ShapeVerdict.LooksLike -> {
                 messageKind = StatusKind.Problem
-                message = c.getString(R.string.key_shape_looks_like, verdict.other.title) + ". " + c.getString(R.string.paste_key_nothing_sent)
+                message = c.getString(R.string.key_shape_looks_like, verdict.other.title)
                 offerCheckAnyway = provider.keyCheck != null
             }
             verdict is ShapeVerdict.DoesNotMatch -> {
                 messageKind = StatusKind.Problem
-                message = c.getString(R.string.key_shape_mismatch, provider.title) + ". " + c.getString(R.string.paste_key_nothing_sent)
+                message = c.getString(R.string.key_shape_mismatch, provider.title)
                 offerCheckAnyway = provider.keyCheck != null
             }
             !ownAddress -> {
@@ -529,10 +529,7 @@ internal class KeyInputState(
     preset: ConnectionPreset?,
     save: (Connection, Boolean) -> Unit,
     close: () -> Unit,
-    keyDropped: Boolean = false,
-    onContinue: ((Connection, String, Long?) -> Unit)? = null,
 ) {
-    val inPath = onContinue != null
     val kind = existing?.kind ?: preset!!.kind
     val presetTitle = existing?.preset ?: preset?.title
     // The fields that hold nothing secret are saved, so a browser panel in front cannot cost the user what they typed if Android closes the app.
@@ -616,12 +613,6 @@ internal class KeyInputState(
             val saveKey = requestKeyOrThrow()
             connection.validate(saveKey)
             Connections.requireName(c, connection)
-            if (onContinue != null) {
-                keyState.key = ""
-                OpenRouterSignIn.dismissNotice()
-                onContinue(connection, saveKey, keyState.pastedClipStamp)
-                return@runCatching
-            }
             // A new address is a new recipient, so Connections.save holds every step of this connection in both flows.
             val held = Connections.save(c, connection, saveKey)
             keyState.key = ""
@@ -653,9 +644,9 @@ internal class KeyInputState(
                         )
                         Section(c.getString(R.string.prv_section_connection), style = GroupStyle.Primary) {
                             CardBody(spacing = Spacing.s16) {
-                                FormField(c.getString(R.string.prv_name), name, { name = it }, enabled = !inPath)
+                                FormField(c.getString(R.string.prv_name), name, { name = it })
                                 // A new origin must not inherit the old key: Test connection and model discovery would send it to the new host.
-                FormField(c.getString(R.string.prv_base_url), url, { url = it; if (existing != null && connectionOrigin(it) != connectionOrigin(existing.baseUrl)) { if (keyState.key.isNotEmpty()) keyState.keyCleared = true; keyState.key = ""; keyState.pastePreview = ""; keyState.offerCheckAnyway = false } }, hint = "https://api.example.com/v1", enabled = !inPath && !kind.addressLocked)
+                FormField(c.getString(R.string.prv_base_url), url, { url = it; if (existing != null && connectionOrigin(it) != connectionOrigin(existing.baseUrl)) { if (keyState.key.isNotEmpty()) keyState.keyCleared = true; keyState.key = ""; keyState.pastePreview = ""; keyState.offerCheckAnyway = false } }, hint = "https://api.example.com/v1", enabled = !kind.addressLocked)
                                 FormField(c.getString(R.string.prv_api_key), keyState.key, { keyState.key = it; keyState.keyTouched = true; keyState.pastePreview = ""; keyState.offerCheckAnyway = false }, secret = true)
                                 if (guided && keyPreset != null) {
                                     // Each button takes the full width, so at a large font or a narrow width the label wraps at word breaks inside its own button instead of being clipped.
@@ -681,7 +672,7 @@ internal class KeyInputState(
                                 )
                                 if (keyState.offerCheckAnyway) SecondaryButton(stringResource(R.string.paste_key_check_anyway), keyState::checkPastedKey, Modifier.fillMaxWidth(), enabled = !keyState.loading)
                                 // The key is not kept when Android closes the app, so a rebuilt editor with an empty key says to paste it again.
-                                if ((recreated || keyDropped) && !keyState.keyTouched && keyState.key.isEmpty() && name.isNotBlank() && keyPreset?.keyPage?.isNotBlank() == true) {
+                                if (recreated && !keyState.keyTouched && keyState.key.isEmpty() && name.isNotBlank() && keyPreset?.keyPage?.isNotBlank() == true) {
                                     InlineStatus(stringResource(R.string.paste_key_again), kind = StatusKind.Neutral)
                                 }
                                 // The wipe above is deliberate (a new address must not inherit the key), so say so instead of clearing it silently.
@@ -714,7 +705,7 @@ internal class KeyInputState(
                                 SwitchRow(c.getString(R.string.prv_keyless), c.getString(R.string.prv_keyless_body), noKey, { noKey = it; keyState.message = String() }, divider = false)
                             }
                         }
-                        PrimaryButton(c.getString(if (inPath) R.string.l10n_su_g_continue else R.string.prv_save_connection), ::saveConnection, Modifier.fillMaxWidth(), enabled = !keyState.loading)
+                        PrimaryButton(c.getString(R.string.prv_save_connection), ::saveConnection, Modifier.fillMaxWidth(), enabled = !keyState.loading)
                         LearnMoreSettings(c.getString(R.string.prv_editor_learn))
                     }
                 }

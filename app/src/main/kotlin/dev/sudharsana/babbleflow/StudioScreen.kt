@@ -84,6 +84,8 @@ import dev.sudharsana.babbleflow.ui.MicOrbState
 import dev.sudharsana.babbleflow.ui.components.DialogText
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.GroupStyle
+import dev.sudharsana.babbleflow.ui.components.InlineStatus
+import dev.sudharsana.babbleflow.ui.components.StatusKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -180,8 +182,18 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     // False once the text was changed by something other than typing (a draft applied, Show as spoken): the next save offers nothing.
     var typedOnly by remember(state.text) { mutableStateOf(true) }
     var editing by remember { mutableStateOf(false) }
-    var confirmNew by remember { mutableStateOf(false) }
-    var confirmDiscard by remember { mutableStateOf(false) }
+    // Each question is tied to the take it was asked for: it holds that take's session id, shows only while the screen still shows that take, and acts only if the
+    // controller still holds it at the tap. A take started meanwhile (the keyboard, the floating mic) is never cancelled by an old answer.
+    var askNew by remember { mutableStateOf<String?>(null) }
+    var askClose by remember { mutableStateOf<String?>(null) }
+    var askDiscard by remember { mutableStateOf<String?>(null) }
+    var askCloseFailed by remember { mutableStateOf<String?>(null) }
+    val confirmNew = askNew != null && askNew == state.sessionId
+    val confirmClose = askClose != null && askClose == state.sessionId
+    val confirmDiscard = askDiscard != null && askDiscard == state.sessionId
+    val confirmCloseFailed = askCloseFailed != null && askCloseFailed == state.sessionId
+    LaunchedEffect(state.sessionId) { askNew = null; askClose = null; askDiscard = null; askCloseFailed = null }
+    fun stillAsked(asked: String?) = asked != null && controller.state.value.sessionId == asked
     // Keyed on the take, so a "Changes saved" line from one take never shows under the next.
     var resultMessage by remember(state.sessionId) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -199,7 +211,19 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     }
 
     fun newRecording() {
-        if (unsavedText) confirmNew = true else startFresh()
+        if (unsavedText) askNew = state.sessionId else startFresh()
+    }
+
+    // Closing a failed take drops its recording when that recording is temporary (a private take, history off, a keyboard take) and still offers Retry:
+    // the only copy of the audio. A recording kept in Notes, or a take with no Retry, closes at once.
+    fun closeFailedTake() {
+        if (controller.takeHeldFor(SURFACE_OVERLAY) == TakeHold.TEMPORARY_AUDIO) askCloseFailed = state.sessionId else controller.cancel()
+    }
+
+    // Closing a result that cannot be saved clears the take (and with it the editor, which is keyed on the result's text). Always ask when words would go:
+    // "delivered" flags do not prove a copy happened (a failed clipboard copy or an unchanged field clears them too).
+    fun closeResult() {
+        if (closeResultAsks(state, draft)) askClose = state.sessionId else controller.cancel()
     }
 
     // The take the export was started for. The file picker can outlast the take, and the export must not write, or report on, a different one.
@@ -259,8 +283,9 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 onMeeting = { navigate(Routes.MEETING) },
                 onStop = controller::stop,
                 onPauseResume = controller::pauseResume,
-                onDiscard = { confirmDiscard = true },
+                onDiscard = { askDiscard = state.sessionId },
                 onCancel = controller::cancel,
+                onCloseFailed = ::closeFailedTake,
                 onRetry = { if (state.retry) controller.retry() else startFresh() },
                 compact = landscape,
             )
@@ -310,6 +335,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 },
                 onExport = { exportFor = state.sessionId; export.launch("BabbleScribe-transcript.txt") },
                 onNewRecording = ::newRecording,
+                onClose = ::closeResult,
                 navigate = navigate,
             )
         }
@@ -335,14 +361,32 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
 
     if (confirmDiscard) {
         AdaptiveAlertDialog(
-            onDismissRequest = { confirmDiscard = false },
+            onDismissRequest = { askDiscard = null },
             title = { Text(stringResource(R.string.l10n_st_discard_title)) },
             text = { Text(stringResource(R.string.l10n_st_discard_body)) },
-            confirmButton = { TextButton({ confirmDiscard = false; controller.cancel() }) { Text(stringResource(R.string.l10n_st_discard_confirm)) } },
-            dismissButton = { TextButton({ confirmDiscard = false }) { Text(stringResource(R.string.l10n_st_keep_recording)) } },
+            confirmButton = { TextButton({ val asked = askDiscard; askDiscard = null; if (stillAsked(asked)) controller.cancel() }) { Text(stringResource(R.string.l10n_st_discard_confirm)) } },
+            dismissButton = { TextButton({ askDiscard = null }) { Text(stringResource(R.string.l10n_st_keep_recording)) } },
         )
     }
-    if (confirmNew) NewRecordingConfirm(onStart = { confirmNew = false; startFresh() }, onKeep = { confirmNew = false })
+    if (confirmCloseFailed) {
+        AdaptiveAlertDialog(
+            onDismissRequest = { askCloseFailed = null },
+            title = { Text(stringResource(R.string.studio_close_failed_title)) },
+            text = { Text(stringResource(R.string.studio_close_failed_body)) },
+            confirmButton = { TextButton({ val asked = askCloseFailed; askCloseFailed = null; if (stillAsked(asked)) controller.cancel() }, Modifier.testTag("close-failed-confirm")) { Text(stringResource(R.string.l10n_st_close_result)) } },
+            dismissButton = { TextButton({ askCloseFailed = null }, Modifier.testTag("close-failed-keep")) { Text(stringResource(R.string.studio_close_failed_keep)) } },
+        )
+    }
+    if (confirmClose) {
+        AdaptiveAlertDialog(
+            onDismissRequest = { askClose = null },
+            title = { Text(stringResource(R.string.l10n_st_close_unsaved_title)) },
+            text = { Text(stringResource(R.string.l10n_st_close_unsaved_body)) },
+            confirmButton = { TextButton({ val asked = askClose; askClose = null; if (stillAsked(asked)) controller.cancel() }, Modifier.testTag("close-result-confirm")) { Text(stringResource(R.string.l10n_st_close_result)) } },
+            dismissButton = { TextButton({ askClose = null }, Modifier.testTag("close-result-keep")) { Text(stringResource(R.string.l10n_su_q_keep)) } },
+        )
+    }
+    if (confirmNew) NewRecordingConfirm(onStart = { val asked = askNew; askNew = null; if (stillAsked(asked)) startFresh() }, onKeep = { askNew = null })
 }
 
 /**
@@ -407,6 +451,8 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     onMeeting: () -> Unit = {},
     /** Landscape: tighter gaps and a shorter waveform, so the timer and the orb fit above the bottom bar. */
     compact: Boolean = false,
+    /** Close result on a failed take. The screen asks first when closing would drop audio that still offers Retry. */
+    onCloseFailed: () -> Unit = onCancel,
 ) {
     val c = androidx.compose.ui.platform.LocalContext.current
     var stepRevision by remember { mutableIntStateOf(0) }
@@ -485,6 +531,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 }
                 var speechFixed by remember(state.phase, state.failure?.stepId, state.message) { mutableStateOf(false) }
                 var pickingFor by remember { mutableStateOf<RefusedModelAction?>(null) }
+                var fixFailed by remember(state.phase, state.failure?.stepId, state.message) { mutableStateOf(false) }
                 if (speechRefused != null) {
                     Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
@@ -501,8 +548,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                         actionLabel,
                         {
                             if (speechRefused.nextModel != null) {
-                                speechRefused.applyNext(c)
-                                speechFixed = true
+                                if (speechRefused.applyNext(c)) speechFixed = true else fixFailed = true
                                 stepRevision++
                             } else {
                                 pickingFor = speechRefused
@@ -516,12 +562,12 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                         c, action.connection, action.task, action.connection.name, action.step.model, action.step.language,
                         stringResource(R.string.l10n_set_save), browseOnOpen = true, onDismiss = { pickingFor = null },
                     ) { model, lang ->
-                        SpeechFlows.updateStep(c, action.step.id, model, lang)
+                        if (action.apply(c, model, lang)) speechFixed = true else fixFailed = true
                         pickingFor = null
-                        speechFixed = true
                         stepRevision++
                     }
                 }
+                if (fixFailed && !speechFixed) InlineStatus(stringResource(R.string.flowscr_err_save_step), kind = StatusKind.Problem)
                 PrimaryButton(
                     stringResource(if (state.retry) R.string.l10n_dr_st_retry_transcription else R.string.l10n_dr_st_record_again), onRetry,
                     // A retry reuses the saved audio, so it needs no microphone; only recording again does.
@@ -533,7 +579,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextAction(onCancel) { Text(stringResource(R.string.l10n_st_close_result)) }
+                TextAction(onCloseFailed, Modifier.testTag("close-failed")) { Text(stringResource(R.string.l10n_st_close_result)) }
             }
             StudioPhase.READY -> Unit
         }
@@ -547,6 +593,12 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
         }
     }
 }
+
+/** Whether closing drops words nothing else holds: any unsaved result, or an edited draft. Never decided by a delivered flag. */
+internal fun closeResultAsks(state: StudioState, draft: String): Boolean = state.text != null && (state.entryId == null || draft != state.text.text)
+
+/** Whether a finished result offers Close result: only one that cannot be saved. Not while a save runs: entryId is still null then, and a cancel would raise the generation in the middle of it. */
+internal fun showsCloseResult(state: StudioState): Boolean = state.phase == StudioPhase.READY && state.entryId == null && !state.saving
 
 /** Retrying a failed take reuses its saved audio, so it needs no microphone; only recording again does. */
 internal fun retryEnabled(state: StudioState, microphone: Boolean): Boolean = microphone || state.retry
@@ -672,6 +724,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
     onSaveEdits: () -> Unit,
     onExport: () -> Unit,
     onNewRecording: () -> Unit,
+    onClose: () -> Unit,
     navigate: (String) -> Unit,
 ) {
     val ready = state.phase == StudioPhase.READY
@@ -790,6 +843,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
     var polishStepRevision by remember { mutableIntStateOf(0) }
     var polishFixed by remember(output.original, output.warning, output.polishRefusedStepId) { mutableStateOf(false) }
     var pickingPolish by remember { mutableStateOf<RefusedModelAction?>(null) }
+    var polishFixFailed by remember(output.original, output.warning, output.polishRefusedStepId) { mutableStateOf(false) }
     val polishAction = remember(output.warning, output.polishRefusedStepId, polishStepRevision) {
         if (isModelRefusedWarning(output.warning)) refusedModelAction(c, output.polishRefusedStepId, Task.POLISH) else null
     }
@@ -798,9 +852,8 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
             c, action.connection, Task.POLISH, action.connection.name, action.step.model, null,
             stringResource(R.string.l10n_set_save), browseOnOpen = true, onDismiss = { pickingPolish = null },
         ) { model, _ ->
-            PolishFlows.updateStep(c, action.step.id, model)
+            if (action.apply(c, model, null)) polishFixed = true else polishFixFailed = true
             pickingPolish = null
-            polishFixed = true
             polishStepRevision++
         }
     }
@@ -816,8 +869,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
                 actionLabel, Modifier.testTag("refused-polish-action"), leadingIcon = Icons.Rounded.Refresh,
                 onClick = {
                     if (polishAction.nextModel != null) {
-                        polishAction.applyNext(c)
-                        polishFixed = true
+                        if (polishAction.applyNext(c)) polishFixed = true else polishFixFailed = true
                         polishStepRevision++
                     } else {
                         pickingPolish = polishAction
@@ -825,6 +877,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
                 },
             )
         }
+        if (polishFixFailed && !polishFixed && ready) InlineStatus(stringResource(R.string.flowscr_err_save_step), kind = StatusKind.Problem)
         if (state.cleanupRetry && ready) {
             ListRow(stringResource(R.string.l10n_st_retry_polishing), leadingIcon = Icons.Rounded.Refresh, onClick = controller::retryCleanup)
         }
@@ -835,8 +888,16 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
         if (ready) {
             ListRow(
                 stringResource(R.string.l10n_st_new_recording), leadingIcon = Icons.Rounded.Mic,
-                onClick = onNewRecording.takeIf { microphone }, divider = state.entryId != null,
+                onClick = onNewRecording.takeIf { microphone }, divider = true,
             )
+            // A result that cannot be saved (a private take, or history off) would otherwise block the floating mic and the voice keyboard until a new recording is discarded.
+            // Not while a save runs: entryId is still null then, and a cancel would raise the generation in the middle of it.
+            if (showsCloseResult(state)) {
+                ListRow(
+                    stringResource(R.string.l10n_st_close_result), Modifier.testTag("close-result"), onClick = onClose,
+                    divider = false,
+                )
+            }
         }
             if (state.entryId != null) {
                 ListRow(
@@ -855,15 +916,14 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
     onUpdated: () -> Unit,
 ) {
     var picking by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     if (picking) {
         ModelStepDialog(
             c, action.connection, action.task, action.connection.name, action.step.model,
             if (action.task == Task.SPEECH) action.step.language else null,
             stringResource(R.string.l10n_set_save), browseOnOpen = true, onDismiss = onDismiss,
         ) { model, lang ->
-            if (action.task == Task.SPEECH) SpeechFlows.updateStep(c, action.step.id, model, lang)
-            else PolishFlows.updateStep(c, action.step.id, model)
-            onUpdated()
+            if (action.apply(c, model, lang)) onUpdated() else { failed = true; picking = false }
         }
         return
     }
@@ -876,8 +936,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
             if (action.nextModel != null) {
-                action.applyNext(c)
-                onUpdated()
+                if (action.applyNext(c)) onUpdated() else failed = true
             } else {
                 picking = true
             }
@@ -885,5 +944,6 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
         modifier = Modifier.testTag("refused-model-dialog"),
     ) {
         DialogText(stringResource(R.string.model_refused_notice, action.connection.name))
+        if (failed) InlineStatus(stringResource(R.string.flowscr_err_save_step), kind = StatusKind.Problem)
     }
 }

@@ -49,7 +49,9 @@ data class FlowStep(
         fun fromJson(j: JSONObject) = FlowStep(
             j.getString("target"), j.optBoolean("enabled", true), j.optBoolean("skip_in_private"),
             j.optJSONArray("languages")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() },
-            j.optLong("added_at"), j.optBoolean("held"),
+            // A connection step with no consent time (stored before the stamp existed, or by hand) reads as held: it waits for the person's OK in every flow and
+            // every screen, and each flow can still be repaired, because a held step passes the save check. This phone sends nothing, so it needs no stamp.
+            j.optLong("added_at"), j.optBoolean("held") || (j.getString("target") != PHONE_TARGET && j.optLong("added_at") <= 0),
             j.optString("id").ifBlank { "s-" + j.getString("target") }, j.optString("model"), j.optString("language", "auto").ifBlank { "auto" },
         )
     }
@@ -141,12 +143,25 @@ object SpeechFlows {
     internal fun legacyV1From(storedJson: String?, useLocal: Boolean, selectedSpeech: String?, now: Long): SpeechFlow =
         resolveV1(parseStored(storedJson), legacyTargetOf(useLocal, selectedSpeech), now)
 
-    private fun parseStored(json: String?): SpeechFlow? =
-        json?.let { runCatching { SpeechFlow.fromJson(JsonGuard.objectValue(it)) }.getOrNull() }?.takeIf { it.version == 1 }
+    /** A stored version 1 flow, and the targets whose stored JSON says `held: true`: reading also marks an unstamped step held, and only the stored word is an explicit hold. */
+    private class StoredV1(val flow: SpeechFlow, val explicitlyHeld: Set<String>)
 
-    /** Returns [stored] itself when it agrees with the legacy selection; otherwise a flow derived from the selection. */
-    private fun resolveV1(stored: SpeechFlow?, legacy: String?, now: Long): SpeechFlow {
-        if (stored != null && (stored.primary?.target == legacy || (stored.primary == null && legacy == PHONE_TARGET && stored.steps.any { it.held }))) return stored
+    private fun parseStored(json: String?): StoredV1? {
+        val obj = json?.let { runCatching { JsonGuard.objectValue(it) }.getOrNull() } ?: return null
+        val flow = runCatching { SpeechFlow.fromJson(obj) }.getOrNull()?.takeIf { it.version == 1 } ?: return null
+        val steps = obj.optJSONArray("steps")
+        val held = (0 until (steps?.length() ?: 0)).mapNotNull { steps!!.optJSONObject(it) }.filter { it.optBoolean("held") }.map { it.optString("target") }.toSet()
+        return StoredV1(flow, held)
+    }
+
+    /** Returns the stored flow itself when it agrees with the legacy selection; otherwise a flow derived from the selection. */
+    private fun resolveV1(parsed: StoredV1?, legacy: String?, now: Long): SpeechFlow {
+        // A version 1 step without a consent time that is the old selection was the person's own choice: it migrates stamped and released. Only the hold that reading
+        // inferred from the missing stamp is released; a stored `held: true` stays held until a tap on the consent sheet.
+        val stored = parsed?.flow?.let { f ->
+            f.copy(steps = f.steps.map { if (!it.isPhone && it.target == legacy && it.addedAt <= 0 && it.target !in parsed.explicitlyHeld) it.copy(held = false, addedAt = now) else it })
+        }
+        if (stored != null && (stored.primary?.target == legacy || (stored.primary == null && legacy == PHONE_TARGET && stored.steps.any { it.held && it.target in parsed.explicitlyHeld }))) return stored
         val step = stored?.steps?.firstOrNull { it.target == legacy }?.copy(enabled = true)
             ?: legacy?.let { FlowStep(it, addedAt = now) } // the old selection was the user's explicit choice
         return SpeechFlow(
@@ -219,7 +234,7 @@ object SpeechFlows {
         for (step in flow.steps.filterNot { it.isPhone }) {
             val connection = connections.firstOrNull { it.id == step.target } ?: throw IllegalArgumentException("A connection in your flow no longer exists")
             require(connection.supports(Task.SPEECH)) { "${connection.name} is not a speech connection" }
-            require(step.addedAt > 0) { "Add ${connection.name} to your flow before using it" }
+            require(step.held || step.addedAt > 0) { "Add ${connection.name} to your flow before using it" }
             require(step.model.isNotBlank() || connection.kind == ConnectionKind.PAIRED) { "Choose a model for ${connection.name}" }
         }
         val primary = flow.primary // null when every enabled step is held: legacy readers then use the phone, never the held host
@@ -286,18 +301,6 @@ object SpeechFlows {
             .putBoolean("server_allow_http", profile.allowHttp).putBoolean("server_allow_no_key", profile.allowNoKey).apply()
     }
 
-    /**
-     * Makes [connection] with [model] the whole flow. The step is the user's explicit choice, so it is stamped now. A step that is
-     * already in the flow keeps its place data. Replaces every other step, so only a caller that really means "only this" may use it;
-     * choosing a phone model goes through [usePhone] instead.
-     */
-    fun activate(c: Context, connection: Connection?, model: String, language: String = "auto") {
-        val current = load(c)
-        val target = connection?.id ?: PHONE_TARGET
-        val existing = current.steps.firstOrNull { it.target == target && (connection == null || (it.model == model && it.language == language)) }
-        val step = existing?.copy(enabled = true, held = false) ?: FlowStep(target, addedAt = System.currentTimeMillis(), id = newStepId("s"), model = model, language = language)
-        save(c, current.copy(steps = listOf(step)))
-    }
 
     /**
      * The user picked a phone model (the `model_name` pref already names it). Only the phone step changes: it is switched on, released
@@ -325,6 +328,7 @@ object SpeechFlows {
         // No captured language: a take filters the step's own language list by the saved transcription languages ([StepFilters.skip]), and
         // sits the step out when none are saved or none is listed. Only a caller that passes them (the reader) asks for this.
         if (language == null && savedLanguages != null && step.languages != null && savedLanguages.none { it in step.languages }) return false
+        if (!step.isPhone && step.addedAt <= 0) return false
         if (step.isPhone) {
             if (language == null) return runCatching { phoneModelFor(c, step) }.isSuccess
             // A step with its own model runs only when that model is installed and lists the language; a step with none follows the pick rule.
@@ -398,7 +402,8 @@ object SpeechFlows {
         // backup brought stay held until each is confirmed on its own.
         val same = { s: FlowStep -> s.target == connectionId && s.model == model && s.language == language }
         val skip = addedSkipInPrivate(flow, Connections.get(c, connectionId), connectionId, model, language)
-        val unheld = flow.steps.map { if (same(it) && it.held) it.copy(held = false, addedAt = now, skipInPrivate = skip) else it }
+        // The consent tap says words will go there, so the released step is switched on as well.
+        val unheld = flow.steps.map { if (same(it) && it.held) it.copy(held = false, enabled = true, addedAt = now, skipInPrivate = skip) else it }
         val fresh = freshStep(Connections.get(c, connectionId), connectionId, model, language, now).copy(skipInPrivate = skip)
         val at = placementIndex(c, flow, connectionId, model, language)
         val steps = if (flow.steps.any { same(it) && it.held }) unheld else unheld.filterNot { same(it) }.toMutableList().apply { add(at, fresh) }
@@ -459,9 +464,7 @@ object SpeechFlows {
             require(connection.supports(Task.SPEECH)) { "${connection.name} is not a speech connection" }
             val existing = kept.firstOrNull { it.target == target }
             require(existing != null || model.isNotBlank() || connection.kind == ConnectionKind.PAIRED) { "Choose a model for ${connection.name}" }
-            val chosen = existing?.copy(
-                enabled = true, held = false, addedAt = now, skipInPrivate = addedSkipInPrivate(flow, connection, target, existing.model, existing.language),
-            ) ?: freshStep(connection, target, model, language.ifBlank { "auto" }, now)
+            val chosen = confirmedStep(flow, connection, kept, model, language, now)
             try {
                 speechProfile(connection, chosen).validate(SecureKeyStorage.profileApiKey(c, connection.id))
             } catch (e: Exception) {
@@ -471,6 +474,26 @@ object SpeechFlows {
             listOf(chosen) + net + kept.filter { !it.isPhone && it.id != chosen.id }.map { it.copy(enabled = false) }
         }
         saveChecked(c, flow.copy(steps = steps))
+    }
+
+    /**
+     * The step [useFirst] leaves for [connection]: its first stored step in [kept] (keeping its own model, language and private session rule) or a new one
+     * from [model] and [language]. The consent dialog reads the same answer for the private session line, so what it says about private takes is what is stored.
+     * The dialog does not show the model or language.
+     */
+    internal fun confirmedStep(flow: SpeechFlow, connection: Connection, kept: List<FlowStep>, model: String, language: String, now: Long): FlowStep {
+        val existing = kept.firstOrNull { it.target == connection.id }
+        return existing?.copy(
+            enabled = true, held = false, addedAt = now, skipInPrivate = addedSkipInPrivate(flow, connection, connection.id, existing.model, existing.language),
+        ) ?: freshStep(connection, connection.id, model, language.ifBlank { "auto" }, now)
+    }
+
+    /** The step the consent dialog describes: the one [useFirst] will store for [connection] given the stored flow. Reads only. */
+    fun confirmedStepFor(c: Context, connection: Connection, model: String, language: String): FlowStep {
+        val flow = load(c)
+        val connections = Connections.all(c)
+        val kept = flow.steps.filter { it.isPhone || connections.any { x -> x.id == it.target } }
+        return confirmedStep(flow, connection, kept, model, language, 0)
     }
 
     /** Whether a phone model is ready for the automatic last resort. Asks the ABI and never waits for the engine to load, so a tap never blocks. */
@@ -511,11 +534,11 @@ object SpeechFlows {
         }
     }
 
-    /** Changes the model and language of the one step [stepId]. Nothing else in the flow changes, and it needs no new consent. */
+    /** Changes the model and language of the one step [stepId]. Nothing else in the flow changes, and it needs no new consent. Throws, with the flow as it was, when it cannot be stored: the write is [saveChecked]. */
     fun updateStep(c: Context, stepId: String, model: String, language: String) {
         val flow = load(c)
         require(flow.steps.any { it.id == stepId }) { "This step no longer exists" }
-        save(c, flow.copy(steps = flow.steps.map { if (it.id == stepId) it.copy(model = model.trim(), language = language.trim().ifBlank { "auto" }) else it }))
+        saveChecked(c, flow.copy(steps = flow.steps.map { if (it.id == stepId) it.copy(model = model.trim(), language = language.trim().ifBlank { "auto" }) else it }))
     }
 
     /** Marks every stored step of [id] held inside [edit], editing the stored JSON directly: no validation of the rest of the flow. */
@@ -572,7 +595,8 @@ object SpeechFlows {
     internal fun resolve(c: Context, flow: SpeechFlow, run: FlowRun? = null, language: String? = null): List<RouteStep> {
         val connections = Connections.all(c)
         var firstProblem: Throwable? = null
-        val steps = flow.steps.filter { it.active }.mapNotNull { step ->
+        // A connection step the person never agreed to (no consent time) receives nothing; the This phone step sends nothing, so it needs none.
+        val steps = flow.steps.filter { it.active && (it.isPhone || it.addedAt > 0) }.mapNotNull { step ->
             runCatching { routeStep(c, step, connections, language) }.onFailure {
                 if (firstProblem == null) firstProblem = it
                 // A step that cannot run still shows in History, so a missing key is never silent.

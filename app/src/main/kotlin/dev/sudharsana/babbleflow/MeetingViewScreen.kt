@@ -181,7 +181,7 @@ internal fun confirmCanSend(kind: ConfirmKind, hasSpeakerStep: Boolean): Boolean
                 Column(Modifier.fillMaxWidth().testTag("find-pack-progress"), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                     Text(
                         when (ui.pack) {
-                            is DownloadState.Paused -> stringResource(R.string.meeting_find_pack_paused)
+                            is DownloadState.Paused -> stringResource(R.string.phone_model_paused)
                             is DownloadState.Extracting -> stringResource(R.string.meeting_find_pack_installing)
                             else -> stringResource(R.string.meeting_find_pack_downloading, ((percent ?: 0f) * 100).toInt())
                         },

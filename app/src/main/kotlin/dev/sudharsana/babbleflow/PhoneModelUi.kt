@@ -214,6 +214,8 @@ internal fun isMetered(c: Context): Boolean = runCatching { (c.getSystemService(
                         if (!checking) { checking = true; message = NO_MESSAGE; scope.launch {
                             val r = withContext(Dispatchers.IO) { LocalModelDownloader(c.filesDir, File(c.cacheDir, "litertlm")).checkResult(model) }
                             checking = false
+                            // A check that removed the marker leaves no model: the finished download it followed must not keep reading as a model that runs.
+                            if (r != CheckResult.OK && r != CheckResult.BUSY) LocalPolishDownloads.forget(model.id)
                             // Busy is not a failed check: the model is untouched, so it must not say the file failed.
                             messageKind = if (r == CheckResult.OK) StatusKind.Success else StatusKind.Problem
                             message = when (r) {
@@ -229,7 +231,7 @@ internal fun isMetered(c: Context): Boolean = runCatching { (c.getSystemService(
                         when (LocalModelDownloader(c.filesDir, File(c.cacheDir, "litertlm")).removeResult(model)) {
                             RemoveResult.REMOVED -> { LocalPolishDownloads.forget(model.id); onChanged() }
                             RemoveResult.BUSY -> message = c.getString(R.string.phone_model_busy)
-                            RemoveResult.INCOMPLETE -> { message = c.getString(R.string.phone_model_remove_failed); onChanged() }
+                            RemoveResult.INCOMPLETE -> { LocalPolishDownloads.forget(model.id); message = c.getString(R.string.phone_model_remove_failed); onChanged() }
                         }
                     }, Modifier.testTag("phone-model-remove"))
                 }

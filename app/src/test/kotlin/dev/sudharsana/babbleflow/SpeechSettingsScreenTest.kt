@@ -34,6 +34,8 @@ class SpeechSettingsScreenTest {
     private val c get() = compose.activity
     private val navigated = mutableListOf<String>()
 
+    @org.junit.After fun removeKeyStore() { FakeAndroidKeyStore.remove() }
+
     @Before fun reset() {
         c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
         File(c.filesDir, "models").deleteRecursively()
@@ -146,7 +148,7 @@ class SpeechSettingsScreenTest {
         SpeechFlows.save(c, SpeechFlow(2, listOf(st(PHONE_TARGET), st("or", held = true))))
         show()
         compose.onNodeWithText("Needs your OK").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Waiting for your OK: OpenRouter").assertIsDisplayed()
+        compose.onNodeWithText("Needs your OK: OpenRouter").assertIsDisplayed()
         compose.onNodeWithText("Needs your OK").performClick()
         assertEquals(listOf(Routes.FLOW), navigated)
     }
@@ -215,5 +217,31 @@ class SpeechSettingsScreenTest {
         compose.setContent { BabbleFlowTheme(false) { ModelsScreenFor(c, c.appPrefs(), 0, null) {} } }
         compose.onNodeWithText("Use").performScrollTo().performClick()
         compose.onNodeWithText("Could not add it").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun `in the mixed state the first service is not asked for a key it already has`() {
+        FakeAndroidKeyStore.install()
+        val groq = Connection("g1", "Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", preset = "Groq")
+        val openai = Connection("o1", "OpenAI", ConnectionKind.OPENAI_COMPATIBLE, "https://api.openai.com/v1", preset = "OpenAI")
+        Connections.save(c, groq, "gsk_1")
+        Connections.save(c, openai, "sk-1")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("g1", addedAt = 1, model = "whisper-large-v3"), FlowStep("o1", addedAt = 1, model = "gpt-transcribe"))))
+        show()
+        compose.onNodeWithText("My cloud key").performScrollTo().performClick()
+        compose.onNodeWithText("Groq").performScrollTo().performClick()
+        compose.onNodeWithText("Use Groq for dictation?").assertIsDisplayed()
+    }
+
+    @Test fun `choosing On my phone from Settings stores the phone as the setup choice and suggests a model`() {
+        FakeAndroidKeyStore.install()
+        c.saveConnection(speech("groq", "Groq"), "")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(st("groq"))))
+        c.appPrefs().edit().putString(FirstRun.KEY, "cloud").commit()
+        show()
+        compose.onNodeWithTag("first-run-card-phone").performScrollTo().performClick()
+        compose.onNodeWithText(c.getString(R.string.first_run_phone_only_confirm)).performClick()
+        compose.waitForIdle()
+        assertEquals(FirstRunChoice.PHONE, FirstRun.saved(c.appPrefs()))
+        assertTrue(c.appPrefs().getString("model_name", "").orEmpty().isNotBlank())
     }
 }

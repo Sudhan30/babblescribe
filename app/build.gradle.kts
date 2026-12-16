@@ -185,6 +185,8 @@ tasks.withType<Test> {
     }
     // ThirdPartyNoticeTest compares the shipped notice with the file inside the resolved litertlm-android AAR, so a version bump without a refresh fails in CI.
     doFirst { systemProperty("litertlm.aar", litertlmAarFile()?.absolutePath ?: "") }
+    // OnnxRuntimeNoticeTest reads the ONNX Runtime version out of libonnxruntime.so inside the resolved sherpa-onnx AAR.
+    doFirst { systemProperty("sherpa.aar", sherpaAarFile()?.absolutePath ?: "") }
     // Source scan tests read src/main/kotlin, so a change there must rerun them.
     inputs.dir("src/main/kotlin").withPathSensitivity(PathSensitivity.RELATIVE)
     // The suite runs 3 to 4+ minutes on CI runners; 4 minutes timed out on a healthy run.
@@ -267,6 +269,11 @@ tasks.register("printFlavorClasspaths") {
 fun litertlmAarFile(): File? =
     configurations.getByName("ossReleaseRuntimeClasspath").resolvedConfiguration.resolvedArtifacts
         .firstOrNull { it.moduleVersion.id.group == "com.google.ai.edge.litertlm" && it.extension == "aar" }?.file
+
+// The resolved sherpa-onnx AAR file (null when it is not on the classpath); OnnxRuntimeNoticeTest reads the ONNX Runtime version out of it.
+fun sherpaAarFile(): File? =
+    configurations.getByName("ossReleaseRuntimeClasspath").resolvedConfiguration.resolvedArtifacts
+        .firstOrNull { it.moduleVersion.id.group == "com.k2fsa" && it.moduleVersion.id.name == "sherpa-onnx" && it.extension == "aar" }?.file
 
 // The LiteRT LM AAR's native libraries, read from the resolved AAR itself. Release builds ship them (on phone polishing is wired); the abiFilters
 // above keep only arm64-v8a. scripts/check_litertlm_packaging.py checks the APKs against this list: present for arm64-v8a, no other ABI.
