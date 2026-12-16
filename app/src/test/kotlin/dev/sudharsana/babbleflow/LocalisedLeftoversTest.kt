@@ -32,7 +32,8 @@ class LocalisedLeftoversTest {
     )
 
     @Test fun `in English the fixed messages read as they always did`() {
-        messages.forEach { assertEquals(it, userText(c, it)) }
+        messages.filter { it != PolishSample.CLOUD_OFF_PRIVATE && it != PolishFlows.HELD }.forEach { assertEquals(it, userText(c, it)) }
+        assertTrue(!userText(c, PolishSample.CLOUD_OFF_PRIVATE).contains("private take")) // the stored key stays, its words follow the glossary
     }
 
     @Test @Config(qualifiers = "ja") fun `in Japanese the fixed messages change and the name in a sentence survives`() {

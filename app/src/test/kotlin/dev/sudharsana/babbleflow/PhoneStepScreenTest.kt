@@ -238,4 +238,27 @@ class PhoneStepScreenTest {
             compose.onNodeWithTag("phone-model-remove").assertExists()
         } finally { release.countDown(); holder.join(10_000) }
     }
+
+    @Test fun `a check that fails forgets the finished download of that model`() {
+        installModel(e4b)
+        PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep(PHONE_TARGET, addedAt = 1, id = "phone-polish")))); show()
+        publish(e4b.id, DownloadState.Done); compose.waitForIdle()
+        compose.onNodeWithTag("phone-model-check").performScrollTo().performClick()
+        compose.waitUntilIdling { LocalPolishDownloads.states.value[e4b.id] == null }
+    }
+
+    @Test fun `a remove that leaves files behind forgets the finished download of that model`() {
+        installModel(e4b)
+        PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep(PHONE_TARGET, addedAt = 1, id = "phone-polish")))); show()
+        publish(e4b.id, DownloadState.Done); compose.waitForIdle()
+        val dir = File(c.filesDir, "models/polish")
+        File(dir, ".${e4b.id}.lock").createNewFile()
+        dir.setWritable(false) // the files cannot be deleted now, so the remove ends INCOMPLETE
+        try {
+            compose.onNodeWithTag("phone-model-remove").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText(string(R.string.phone_model_remove_failed)).assertExists()
+            assertNull(LocalPolishDownloads.states.value[e4b.id])
+        } finally { dir.setWritable(true) }
+    }
 }

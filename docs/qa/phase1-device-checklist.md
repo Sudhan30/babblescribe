@@ -17,7 +17,7 @@ Automated tests cover the logic behind many of these (see the end). This list is
 ## 1. Install, upgrade and restore
 
 - [ ] Fresh install shows the speech choice screen once, and never again after a choice is made
-- [ ] Upgrade from the previous public release keeps History, Library recordings, the speech flow, providers and the dictionary
+- [ ] Upgrade from the previous public release keeps History, Library recordings, the speech flow, connections and the dictionary
 - [ ] After the upgrade the first launch does not repeat the first run chooser or the guided first dictation
 - [ ] Restore an encrypted backup on a second phone: notes, dictionary and flow come back, and keys must be entered again
 - [ ] Restore with a wrong recovery key says so and changes nothing
@@ -86,7 +86,7 @@ Use a cloud speech provider and, separately, a paired server.
 - [ ] Offline, then Retry from the Recorder: reuses the same audio, no second recording, one note after success
 - [ ] Network drops mid upload: Retry is offered only when it cannot be charged twice
 - [ ] Timeout on a slow network: clear message, audio kept, one note after a later success
-- [ ] **Rejected key (401)**: set a wrong key. The message says the key or token was not accepted and points to Providers & routing. No Retry on the floating mic
+- [ ] **Rejected key (401)**: set a wrong key. The message says the key or token was not accepted and points to Connections. No Retry on the floating mic
 - [ ] **Allowance used up (quota or 402)**: the message says the allowance is used up and suggests another provider
 - [ ] Rate limit (429): message says the service is busy, Retry works after a moment
 - [ ] Server unreachable (paired server off): same offline message, and with a fallback step the flow moves on and says so
@@ -168,14 +168,14 @@ Use a cloud speech provider and, separately, a paired server.
 - [ ] **Retry** (offline, nothing sent): runs once on the same audio, inserts once into the same field
 - [ ] **Copy**: puts the words on the clipboard when words exist
 - [ ] **Open**: opens the saved note or the saved recording, whichever exists
-- [ ] **Settings**: opens Providers & routing, Models for a missing model, or the microphone permission for a denied one
+- [ ] **Settings**: opens the Speech settings page for a key or setup problem, Models for a missing model, or the microphone permission for a denied one
 - [ ] **Dismiss**: removes the panel and the chip and leaves nothing covering the field
 - [ ] The panel never takes focus from the keyboard or the field, and a touch outside closes it and still reaches the app behind
 - [ ] A new recording while an error is showing replaces it cleanly
 
 ### BW-005 Reliability, privacy and diagnostics
 
-- [ ] Settings, About lists "Export diagnostics"
+- [ ] Settings, More, About lists "Export diagnostics"
 - [ ] Opening it shows the full text first, before any file picker
 - [ ] The preview lists the app version, Android SDK, device, route types, three checks and recent takes with dates with no time of day
 - [ ] The preview shows no transcript text, no note titles, no dictionary words, no key, no address or host name and no provider name (set up a provider with a recognisable name and address, then search the preview for them)

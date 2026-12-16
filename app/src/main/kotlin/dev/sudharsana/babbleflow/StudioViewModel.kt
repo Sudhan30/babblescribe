@@ -55,7 +55,13 @@ data class StudioState(val phase:StudioPhase=StudioPhase.IDLE,val level:Float=0f
     /** The language pair as the controller last saw it, or null while it is not active. */
     val pair:PairState?=null,
     /** The Recorder's editor holds changes that are not saved. Set by the screen, so a surface outside it (the bar, the tile) can refuse to replace them. Cleared by start, cancel, acceptEdits, a save and when the screen leaves. */
-    val draftDirty:Boolean=false)
+    val draftDirty:Boolean=false,
+    /**
+     * The words that a surface confirmed it delivered: set by [StudioController.clipboardFinished] with true and [StudioController.keyboardDelivered] with true, never by a
+     * failed copy, a field that changed, or the start of a copy. It holds the text itself, so any later change of the shown text (an edit, Retry polishing, a new result)
+     * ends the delivery without anyone having to clear it. Read through [delivered].
+     */
+    val deliveredText:String?=null)
 
 /**
  * True when starting a new take would lose something the user can still use: a result that is not saved (and not already delivered) or is being saved, an edited draft,
@@ -91,8 +97,36 @@ internal fun StudioState.heldFor(asker:String,audioTemporary:Boolean):TakeHold =
     phase!=StudioPhase.READY && phase!=StudioPhase.ERROR -> TakeHold.NONE
     text!=null && draftDirty -> TakeHold.DRAFT
     phase==StudioPhase.ERROR && retry && audioTemporary -> TakeHold.TEMPORARY_AUDIO
+    // A take saved in Notes whose only open item is a polishing Retry keeps its words and audio there: starting over loses nothing, so it never blocks.
+    entryId!=null && !saving && !copyPending -> TakeHold.NONE
     unsavedWords && !(source==asker && delivered) -> TakeHold.UNSAVED_TEXT
     else -> TakeHold.NONE
+}
+
+/**
+ * Whether [fresh] goes to the same connection, address and key as [captured] and differs only in the model of the step the service refused ([refusedStepId]).
+ * Anything else (another connection, address, key, language, step list, order or flag) is false, because it could send the audio somewhere the person did not choose for this take.
+ * A phone step never qualifies: only a service refuses a model.
+ */
+internal fun sameConnectionNewModel(captured:StudioRoute,fresh:StudioRoute,refusedStepId:String?):Boolean {
+    if(refusedStepId.isNullOrBlank() || captured.steps.isEmpty() || captured.steps.size!=fresh.steps.size)return false
+    if(captured.local!=fresh.local || captured.key!=fresh.key || captured.cloudAllowed!=fresh.cloudAllowed || captured.onEmpty!=fresh.onEmpty || captured.pairLanguage!=fresh.pairLanguage)return false
+    if(captured.server?.copy(model="")!=fresh.server?.copy(model=""))return false
+    fun blind(json:String):String=runCatching {JsonGuard.objectValue(json).apply {remove("model")}.toString()}.getOrDefault(json)
+    var changed=false
+    captured.steps.zip(fresh.steps).forEachIndexed {i,(a,b)->
+        if(a.step.copy(model="")!=b.step.copy(model="") || a.name!=b.name || a.key!=b.key || a.server?.copy(model="")!=b.server?.copy(model=""))return false
+        val sameProfile=a.profileJson==b.profileJson
+        if(!sameProfile && (a.local || blind(a.profileJson)!=blind(b.profileJson)))return false
+        val modelMoved=a.model!=b.model || a.step.model!=b.step.model || a.server?.model!=b.server?.model || !sameProfile
+        if(modelMoved) {
+            if(a.local || a.step.id!=refusedStepId)return false
+            changed=true
+        }
+        // The route level model is the first step's own.
+        if(i==0 && (captured.model!=fresh.model) && !modelMoved)return false
+    }
+    return changed
 }
 
 const val SURFACE_OVERLAY="overlay"
@@ -105,8 +139,15 @@ val StudioState.gatesPrivate:Boolean get()=privateSession || ephemeral || (takeP
 /** Whether Transcribe again of a saved recording is refused: the switch is on, or a private take's result is still being held. */
 val StudioState.blocksRecover:Boolean get()=privateSession || takePrivate
 
-/** A quick capture take whose words were already copied or inserted: with history off nothing is kept, but the user has the text. */
-private val StudioState.delivered:Boolean get()=quickCapture && !copyPending
+/** The shown words are exactly the words a surface confirmed it delivered, so they exist in a field or on the clipboard as well. */
+internal val StudioState.delivered:Boolean get()=deliveredText!=null && text?.text==deliveredText
+
+/** What became of text a surface tried to place: nothing, the clipboard only, or the field as well. */
+enum class Placement {
+    NONE,CLIPBOARD,INSERTED;
+    /** The words exist outside the Recorder: inserted, or at least copied. */
+    val reached:Boolean get()=this!=NONE
+}
 
 /** How a meeting ended: [noteId] and [status] are null when nothing was kept. */
 /** [detailsSaved] is true only when the meeting details were written next to the note. A note can exist without them (the audio is kept), and then "Open meeting" has nothing to open. */
@@ -303,6 +344,8 @@ class StudioController(
     }
     /** No phone model installed gets the download prompt; any other failure to capture the route says what it said, or to choose speech. */
     private fun refreshMessage(failure:Throwable)=if(failure is ModelUnavailable)PhoneOnly.NO_MODEL else failure.message ?: context.getString(R.string.l10n_fin_a_choose_speech)
+    /** Whether polishing may run for a note from [noteSource]: always for the person's own voice; for another person's words only a connection picked on purpose, never "as now". One rule for the start of a re-run and for every route gated after it. */
+    private fun polishRuns(noteSource:String,override:RouteOverride?)=TranscriptSource.isOwnVoice(noteSource) || (override!=null && override.polish!=PolishChoice.AsNow)
     /**
      * The privacy rules for one route, in one place: a private take is marked, and its polishing never goes through a cloud connection, whatever the route
      * was captured as. Cloud steps are left out of the polishing flow, and a step that stays only because its address looks private is held to the real
@@ -314,7 +357,7 @@ class StudioController(
                 CleanupRouting.gate(c,r.privateTake,r.cloudAllowed)?.let {g->r.copy(automaticCleanup=g)} ?: r.copy(automaticCleanup=null,cleanupWarning=CleanupRouting.privacyNotice())
             } ?: r}
             // A shared voice note is another person's words: automatic polishing is off whatever the settings say (PolishChoice.Off).
-            .let {r->if(TranscriptSource.isOwnVoice(source))r else r.copy(automaticCleanup=null,cleanupWarning=null)}
+            .let {r->if(polishRuns(source,override))r else r.copy(automaticCleanup=null,cleanupWarning=null)}
     /** Writes [code] into the manifest of recording [recordingId] on a background thread. Never fails the take. */
     private fun writeLanguage(store:VoiceRecordingStore,ticket:Long,recordingId:String,code:String) {
         startLanguageWrite=sessionScope.launch(Dispatchers.IO) {runCatching {if(ticket==generation)store.setLanguage(recordingId,code)}}
@@ -796,10 +839,17 @@ class StudioController(
     fun keyboardDelivered(inserted:Boolean) {
         mutable.update {
             if(it.phase!=StudioPhase.READY || it.source!="keyboard")it
-            else it.copy(message=if(!inserted)context.getString(R.string.l10n_fin_a_field_changed)
+            else it.copy(deliveredText=if(inserted)it.text?.text else null,message=if(!inserted)context.getString(R.string.l10n_fin_a_field_changed)
                 else if(it.entryId!=null)context.getString(R.string.l10n_fin_a_inserted_saved) else context.getString(R.string.l10n_fin_a_inserted_unsaved))
         }
     }
+    /**
+     * The take's words were a voice command and a surface ran it: they are handled, not lost, so they no longer hold the next take. Touches only a READY result of
+     * the take [sessionId], so a late answer never marks a newer take.
+     */
+    fun commandHandled(sessionId:String) {mutable.update {if(it.phase!=StudioPhase.READY || it.sessionId!=sessionId)it else it.copy(deliveredText=it.text?.text)}}
+    /** A command that came with dictated words was answered: the take is handled only if the answer reached a field or the clipboard. */
+    fun commandPlaced(sessionId:String,placement:Placement) {if(placement.reached)commandHandled(sessionId)}
     fun clipboardFinished(success:Boolean) {
         val before=mutable.value;val line=before.flowNotice?.takeIf {success && before.phase==StudioPhase.READY && before.quickCapture}
         mutable.update {
@@ -808,7 +858,7 @@ class StudioController(
             else {
                 val copied=(if(it.text?.cleanupOutcome=="raw_fallback")context.getString(R.string.l10n_fin_a_copied_original) else if(it.text?.cleanupOutcome=="partial")context.getString(R.string.l10n_fin_a_copied_partial) else context.getString(R.string.l10n_fin_a_copied_clip))+
                     (if(it.entryId!=null) " · "+context.getString(R.string.l10n_fin_a_suffix_saved) else if(it.takePrivate || it.privateSession) " · "+context.getString(R.string.l10n_fin_a_suffix_private) else  " · "+context.getString(R.string.l10n_fin_a_suffix_nosave))
-                it.copy(message=copied+(line?.let {n->" · ${n.text()}"} ?: ""))
+                it.copy(deliveredText=it.text?.text,message=copied+(line?.let {n->" · ${n.text()}"} ?: ""))
             }
         }
         // The banner shows this message, so the notice in it counts as shown.
@@ -895,6 +945,15 @@ class StudioController(
             else override?.let {languageOverrideRoute(it,language)} ?: languageRoute(language,null)
         }.getOrNull()
         if(current==null || current.local!=selected.local || current.model!=selected.model || current.server!=selected.server || current.key!=selected.key || current.fingerprint!=selected.fingerprint) {
+            // A service refused the model and the person picked another one: ADR 0017 says Retry uses it. Only when the route is the same in every other way.
+            val failure=mutable.value.failure
+            if(current!=null && failure?.modelHint==true && sameConnectionNewModel(selected,current,failure.stepId)) {
+                val next=runCatching {gate(selected.copy(model=current.model,server=current.server,steps=current.steps,fingerprint=current.fingerprint),selected.privateTake).copy(run=selected.run ?: current.run)}.getOrNull()
+                if(next==null) {mutable.update {it.copy(message=context.getString(R.string.l10n_fin_a_choose_speech))};return}
+                route=next;timing=null
+                process(generation,pcm,next,resume=true,loadOnce=true)
+                return
+            }
             mutable.update {it.copy(message=context.getString(R.string.l10n_fin_a_settings_changed),retry=false)};return
         }
         timing=null // a retried take is not measured: its Stop to text time would include the wait
@@ -1025,7 +1084,7 @@ class StudioController(
     private val recoverPending=AtomicBoolean(false)
     private fun startRecover(record:VoiceRecording,override:RouteOverride?,noteId:String?,selected:StudioRoute,noteSource:String) {
         // Polishing "as now" is automatic polishing, which is off for another person's words. A connection the user picked on purpose still runs.
-        val shown=if(TranscriptSource.isOwnVoice(noteSource) || (override!=null && override.polish!=PolishChoice.AsNow))selected else selected.copy(automaticCleanup=null,cleanupWarning=null)
+        val shown=if(polishRuns(noteSource,override))selected else selected.copy(automaticCleanup=null,cleanupWarning=null)
         timing=null;frozenLanguage=null;id=noteId ?: record.id;created=record.createdAt;route=shown;this.override=override;rerunSession=override!=null;policy=history.policy();active=AtomicBoolean(true)
         takePhrase=commandPhrase(noteSource)
         mutable.value=StudioState(sessionId=id,source=noteSource,durationMs=record.durationMs,locked=true,commandPhrase=takePhrase).carry(mutable.value)
@@ -1256,6 +1315,8 @@ class StudioViewModel internal constructor(private val controller:StudioControll
     fun setLanguage(code:String,forNext:Boolean=false)=controller.setLanguage(code,forNext)
     fun clearNextLanguage(only:String?=null)=controller.clearNextLanguage(only)
     fun lock()=controller.lock()
+    /** See [StudioController.takeHeldFor]. */
+    fun takeHeldFor(asker:String)=controller.takeHeldFor(asker)
     fun lockByTap()=controller.lockByTap()
     fun interacted()=controller.interacted()
     fun startMeeting(continueId:String?=null)=controller.startMeeting(continueId)

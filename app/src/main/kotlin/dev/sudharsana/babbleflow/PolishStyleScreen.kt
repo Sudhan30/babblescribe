@@ -52,6 +52,10 @@ internal object PolishStyleCopy {
     fun pairedNoPolished(c: Context): String = c.getString(R.string.lo_paired_no_polished)
     fun pairedNoCustom(c: Context): String = c.getString(R.string.lo_paired_no_custom)
     fun customAttention(c: Context): String = c.getString(R.string.lo_custom_attention)
+    /** True for a status line that a change to the polishing flow could mend (the two Custom lines are mended by saving). */
+    fun isAboutFlow(c: Context, line: String): Boolean = line != customAttention(c) && line != customUnsaved(c)
+    /** Custom is picked but not saved, so the page never reads as if Custom were in use. */
+    fun customUnsaved(c: Context): String = c.getString(R.string.lo_custom_unsaved)
     fun sendsNote(c: Context): String = c.getString(R.string.lo_style_sends_note)
     fun emptyPrompt(c: Context): String = c.getString(R.string.lo_style_empty_prompt)
     fun presetNote(c: Context): String = c.getString(R.string.lo_style_preset_note)
@@ -113,6 +117,7 @@ internal object PolishStyleCopy {
             }
         }
         if (storedId == PolishStyles.CUSTOM && resolved.id != PolishStyles.CUSTOM) add(customAttention(c))
+        if (selected == PolishStyles.CUSTOM && storedId != PolishStyles.CUSTOM && flow.enabled) add(customUnsaved(c))
     }
 }
 
@@ -163,6 +168,8 @@ internal class SampleUi(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = androidx.compose.ui.platform.LocalContext.current
+    // At large text a long style name needs the whole row width, so the Default label goes under the name instead of beside it.
+    val labelBelow = androidx.compose.ui.platform.LocalDensity.current.fontScale >= LABEL_BELOW_FROM_SCALE
     SettingsColumn {
         if (header != null) header()
         Section(stringResource(R.string.l10n_set_style_title), tone = SectionTone.WRITING, style = GroupStyle.Primary) {
@@ -170,9 +177,12 @@ internal class SampleUi(
                 ListRow(
                     PolishStyles.displayName(androidx.compose.ui.platform.LocalContext.current, id), Modifier.testTag("polish-style-$id"), supporting = PolishStyleCopy.description(c, id), supportingMaxLines = Int.MAX_VALUE,
                     divider = index < PolishStyles.IDS.lastIndex, onClick = { onSelect(id) },
+                    belowTitle = if (labelBelow && id == PolishStyles.LIGHT) ({
+                        Text(stringResource(R.string.l10n_set_style_default), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }) else null,
                     trailing = {
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
-                            if (id == PolishStyles.LIGHT) Text(stringResource(R.string.l10n_set_style_default), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (id == PolishStyles.LIGHT && !labelBelow) Text(stringResource(R.string.l10n_set_style_default), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (id == selected) Icon(Icons.Rounded.CheckCircle, stringResource(R.string.l10n_set_style_selected), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                         }
                     },
@@ -207,7 +217,7 @@ internal class SampleUi(
         if (statuses.isNotEmpty() || afterStatuses != null) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 statuses.forEach { InlineStatus(it, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-status")) }
-                if (onOpenFlow != null && statuses.any { it != PolishStyleCopy.customAttention(c) }) {
+                if (onOpenFlow != null && statuses.any { PolishStyleCopy.isAboutFlow(c, it) }) {
                     SecondaryButton(stringResource(R.string.polish_style_open_flow), onOpenFlow, Modifier.testTag("polish-status-action"))
                 }
                 if (afterStatuses != null) afterStatuses()
@@ -224,3 +234,6 @@ internal class SampleUi(
 /** Saved across rotation, except in a Private session, where the words stay out of the saved state. */
 @Composable internal fun textState(privateSession: Boolean, initial: String): MutableState<String> =
     if (privateSession) remember { mutableStateOf(initial) } else rememberSaveable { mutableStateOf(initial) }
+
+/** From this text scale the Default label sits under the style name, not beside it. */
+private const val LABEL_BELOW_FROM_SCALE = 1.5f

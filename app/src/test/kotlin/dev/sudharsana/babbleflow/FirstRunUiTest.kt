@@ -229,4 +229,38 @@ class FirstRunUiTest {
         val lines = listOf(R.string.first_run_phone_line, R.string.first_run_cloud_line, R.string.first_run_server_line).map { compose.activity.getString(it, 150) }
         lines.forEach { line -> listOf("never", "encrypted", "delete", "anonymous", "no one", "nobody").forEach { assertFalse("$line says $it", line.lowercase().contains(it)) } }
     }
+
+    @Test fun aFreshInstallMarksNoCard() {
+        compose.setContent { BabbleFlowApp(compose.activity) }
+        showsChooser()
+        compose.onNode(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Selected, true)).assertDoesNotExist()
+    }
+
+    @Test fun aCloudKeyConfirmedAfterTheModelWasReadyKeepsTheCloudRoute() {
+        FakeAndroidKeyStore.install()
+        try {
+            val model = FirstRun.suggestedModel(prefs = prefs)
+            // An installed model: choosing the phone activates it on the model step.
+            ModelDownloader.modelDir(compose.activity, model).apply {
+                mkdirs()
+                File(this, "base-tokens.txt").writeText("a 0")
+                File(this, "base-encoder.int8.onnx").writeText("enc")
+                File(this, "base-decoder.int8.onnx").writeText("dec")
+            }
+            assertTrue(ModelDownloader.isInstalled(compose.activity, model))
+            compose.setContent { BabbleFlowApp(compose.activity) }
+            compose.onNodeWithText("On my phone").performClick()
+            compose.waitForIdle()
+            compose.activity.onBackPressedDispatcher.onBackPressed()
+            compose.waitForIdle()
+            compose.onNodeWithText("My cloud key").performClick()
+            compose.onNodeWithText("Groq").performScrollTo().performClick()
+            compose.onNodeWithText("API key").performTextInput("gsk_new_1")
+            compose.onNodeWithText("Continue").performScrollTo().performClick()
+            compose.onNodeWithText("Use for dictation").performClick()
+            compose.waitForIdle()
+            assertEquals(SpeechCard.CLOUD, SpeechFlows.choice(compose.activity).card)
+            assertFalse(FirstRun.saved(prefs) == FirstRunChoice.PHONE)
+        } finally { FakeAndroidKeyStore.remove() }
+    }
 }

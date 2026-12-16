@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -59,33 +60,89 @@ import kotlinx.coroutines.withContext
     var declined by remember { mutableStateOf(false) }
     var errorNotice by remember { mutableStateOf("") }
     var joining by remember { mutableStateOf<Pair<Connection, String>?>(null) }
-    var joiningFromSwitch by remember { mutableStateOf(false) }
     var addPhoneOpen by remember { mutableStateOf(false) }
-    var addPhoneFromSwitch by remember { mutableStateOf(false) }
+
+    var writeFailed by remember { mutableStateOf(false) }
+    // Every write on this page goes through here: a flow that no longer validates (a connection that is gone) must show a notice, never crash or report success.
+    fun write(block: () -> Unit): Boolean = runCatching(block).fold(
+        { writeFailed = false; true },
+        // Always the one translated line: PolishFlow.problem is English text that userText cannot translate.
+        { errorNotice = c.getString(R.string.polishscr_err_settings); writeFailed = true; false },
+    )
 
     val phoneStep = flow.steps.firstOrNull { it.enabled && !it.held && it.isPhone }
     val stepModel = phoneStep?.model?.takeIf { it.isNotBlank() }?.let(LocalPolishModels::find) ?: phoneInfo?.model
     val stepDownload = stepModel?.let { downloads[it.id] }
+    // Two facts kept apart. What RUNS is phoneInfo: the app runs the named model if installed, else the largest installed one that fits (LocalPhoneModel.choose),
+    // so a phone step can run whenever phoneInfo.ready is true. What to OFFER is phoneChoice, used only when nothing can run: the step's own model, for the
+    // dialog and the download. Nothing here changes the step's model by itself.
+    val phoneChoice by produceState(
+        initialValue = phoneInfo?.takeIf { phoneStep == null || stepModel == null || it.model?.id == stepModel.id },
+        phoneInfo, stepModel?.id, stepDownload?.javaClass, version, revision,
+    ) {
+        val base = phoneInfo
+        value = if (phoneStep == null || stepModel == null || base?.model?.id == stepModel.id) base else withContext(Dispatchers.IO) {
+            runCatching {
+                val downloader = LocalModelDownloader(c.filesDir, java.io.File(c.cacheDir, "litertlm"))
+                val device = base?.device ?: LocalPhoneModel.deviceProvider(c)
+                // The step's own model is offered only when it fits this phone; otherwise the model the phone would pick is.
+                if (!LocalPhoneModel.fits(stepModel, device)) return@runCatching base
+                val ready = downloader.isReady(stepModel)
+                PhoneModelInfo(device, stepModel, ready, downloader.partialBytes(stepModel), ready || LocalPolishGate.check(stepModel, device) != LocalPolishGateResult.NOT_ENOUGH_STORAGE)
+            }.getOrNull()
+        }
+    }
+    // Only a step that can run now counts, by the rule CleanupRouting.cloudBlocked uses and the facts the Polishing flow screen shows (polishStepCanRun):
+    // under On this phone only no step off the phone runs; with Phone and my server only on a public cloud connection does not; a missing key, a connection
+    // that cannot polish, a profile that does not validate or a step never agreed to does not run either.
+    // A phone step counts once its model is installed, or while its download runs or is paused (a pause resumes by itself), and until the phone is read.
+    // The polish downloader emits only Downloading, Paused, Done and Error: it never extracts.
+    val cloudAllowed = remember(revision, version) { SpeechFlows.load(c).cloudAllowed }
+    val connections = remember(revision, version) { Connections.all(c) }
+    val runnable = remember(flow, connections, cloudAllowed, phoneOnly) {
+        flow.steps.filter { !it.isPhone }.filter { step ->
+            val connection = connections.firstOrNull { it.id == step.target }
+            val key = connection?.let { runCatching { SecureKeyStorage.profileApiKey(c, it.id) }.getOrDefault("") }.orEmpty()
+            polishStepCanRun(step, connection, key, cloudAllowed, phoneOnly)
+        }.map { it.id }.toSet()
+    }
+    val choice = phoneChoice
+    // A download that runs or is paused (it resumes by itself) counts as running, whichever polishing model it is: a step naming E4B is not offered E4B on top of an
+    // E2B download, which will run once it ends. The model shown for it is the one downloading.
+    val activeModel = (listOfNotNull(stepModel) + LocalPolishModels.ALL).firstOrNull { downloads[it.id].let { st -> st is DownloadState.Downloading || st is DownloadState.Paused } }
+    val activeDownload = activeModel?.let { downloads[it.id] }
+    // A download that has just finished counts as running until the phone has been read again: the read after Done is a new object, so a Done seen
+    // before it ends the allowance, and an old Done entry (a model since removed) never counts.
+    val doneIds = LocalPolishModels.ALL.filter { downloads[it.id] is DownloadState.Done }.map { it.id }
+    val infoWhenDone = remember(doneIds) { phoneInfo }
+    val justFinished = doneIds.isNotEmpty() && phoneInfo === infoWhenDone
+    val phoneDownloading = activeDownload != null || justFinished
+    val stepRuns = { step: FlowStep ->
+        if (step.isPhone) step.enabled && !step.held && (phoneInfo == null || phoneInfo.ready || phoneDownloading)
+        else step.id in runnable
+    }
     val hasStep = when (selectedStyle) {
         PolishStyles.FILLERS -> true
-        PolishStyles.CUSTOM -> flow.steps.any { it.enabled && !it.held && !it.isPhone }
-        else -> flow.steps.any { it.enabled && !it.held }
+        PolishStyles.CUSTOM -> flow.steps.any { !it.isPhone && stepRuns(it) }
+        else -> flow.steps.any(stepRuns)
     }
+    // A phone step whose model is missing, failed or cancelled: its own model is offered first, also under On this phone only (a model download is exempt).
+    val phoneStepNeedsModel = phoneStep != null && selectedStyle in setOf(PolishStyles.LIGHT, PolishStyles.POLISHED) &&
+        phoneInfo?.let { !it.ready } == true && choice?.model != null && !phoneDownloading
     val nowhereToRun = !hasStep
 
     val caseA = selectedStyle in setOf(PolishStyles.LIGHT, PolishStyles.POLISHED) &&
         phoneInfo != null && phoneInfo.ready && phoneInfo.model != null
     val speechFirst = remember(revision, version, phoneOnly) { SpeechFlows.choice(c).first }
-    val cloudAllowed = remember(revision, version) { SpeechFlows.load(c).cloudAllowed }
     val speechConnection = remember(revision, version, speechFirst) {
-        speechFirst?.takeIf { !it.isPhone }?.let { step -> Connections.all(c).firstOrNull { it.id == step.target } }
+        speechFirst?.takeIf { !it.isPhone }?.let { step -> connections.firstOrNull { it.id == step.target } }
     }
     val caseBConnection = if (!phoneOnly && speechConnection != null && speechConnection.supports(Task.POLISH) && (cloudAllowed || speechConnection.isPrivate())) speechConnection else null
     val caseBModel = caseBConnection?.let { if (it.kind == ConnectionKind.PAIRED) PAIRED_DEFAULT_MODEL else defaultModel(it, Task.POLISH) }?.takeIf { it.isNotBlank() }
     val caseB = if (caseBConnection != null && caseBModel != null) caseBConnection to caseBModel else null
     val caseC = !phoneOnly && selectedStyle in setOf(PolishStyles.LIGHT, PolishStyles.POLISHED) &&
-        phoneInfo != null && phoneInfo.model != null &&
-        phoneModelState(phoneInfo.device, phoneInfo.model, phoneInfo.ready, phoneInfo.partialBytes, null) !is PhoneModelState.Unavailable
+        choice != null && choice.model != null &&
+        phoneModelState(choice.device, choice.model, choice.ready, choice.partialBytes, null) !is PhoneModelState.Unavailable
 
     val switchBlock: @Composable () -> Unit = {
         Section(label = "", style = GroupStyle.Quiet) {
@@ -97,23 +154,24 @@ import kotlinx.coroutines.withContext
                     errorNotice = ""
                     if (!on) {
                         errorNotice = setPolishing(c, false)
+                        writeFailed = errorNotice.isNotBlank()
                         declined = false
                         onChanged()
                     } else if (!nowhereToRun) {
                         errorNotice = setPolishing(c, true)
+                        writeFailed = errorNotice.isNotBlank()
                         declined = false
                         onChanged()
                     } else if (caseA) {
-                        PolishFlows.addPhone(c, phoneInfo!!.model!!.id, enable = true)
-                        declined = false
+                        if (write { PolishFlows.addPhone(c, phoneInfo!!.model!!.id, enable = true) }) declined = false
                         onChanged()
+                    } else if (phoneStepNeedsModel) {
+                        addPhoneOpen = true
                     } else if (phoneOnly) {
                         declined = true
                     } else if (caseB != null) {
-                        joiningFromSwitch = true
                         joining = caseB
                     } else if (caseC) {
-                        addPhoneFromSwitch = true
                         addPhoneOpen = true
                     } else {
                         declined = true
@@ -127,9 +185,13 @@ import kotlinx.coroutines.withContext
 
     val progressLine: @Composable () -> Unit = {
         if (phoneStep != null && stepModel != null) {
-            if (stepDownload is DownloadState.Downloading) {
-                val state = if (stepDownload.progress >= 0.999f) PhoneModelState.Checking else PhoneModelState.Downloading(stepDownload.progress)
-                val label = "${stepModel.displayName} · ${phoneStatusLabel(c, state).first}"
+            if (activeModel != null && activeDownload != null) {
+                val state = when {
+                    activeDownload is DownloadState.Paused -> PhoneModelState.Paused
+                    (activeDownload as DownloadState.Downloading).progress >= 0.999f -> PhoneModelState.Checking
+                    else -> PhoneModelState.Downloading(activeDownload.progress)
+                }
+                val label = "${activeModel.displayName} · ${phoneStatusLabel(c, state).first}"
                 InlineStatus(label, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-phone-progress"))
                 if (firstRun) {
                     androidx.compose.material3.Text(
@@ -138,8 +200,9 @@ import kotlinx.coroutines.withContext
                         color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            } else if (phoneInfo != null && !phoneInfo.ready && phoneInfo.model != null) {
-                val label = "${stepModel.displayName} · ${stringResource(R.string.phone_status_needs_model)}"
+            } else if (phoneInfo != null && !phoneInfo.ready && phoneInfo.model != null && !justFinished) {
+                // The model the button offers, which is the step's own only when it fits this phone.
+                val label = "${(choice?.model ?: stepModel).displayName} · ${stringResource(R.string.phone_status_needs_model)}"
                 InlineStatus(label, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-phone-progress"))
             }
         }
@@ -150,26 +213,34 @@ import kotlinx.coroutines.withContext
             if (nowhereToRun && declined) {
                 InlineStatus(stringResource(R.string.setup_polish_later), kind = StatusKind.Neutral, modifier = Modifier.testTag("setup-polish-later"))
             }
+        } else if (writeFailed && !firstRun) {
+            // The flow could not be saved: say so (the notice is under the switch) and offer the one place that can mend it.
+            SecondaryButton(stringResource(R.string.polish_style_open_flow), onOpenFlow, Modifier.testTag("polish-action"))
         } else if (nowhereToRun && (flow.enabled || declined)) {
-            if (phoneOnly && !caseA) {
+            if (phoneOnly && !caseA && !phoneStepNeedsModel) {
                 InlineStatus(stringResource(R.string.settings_polishing_paused), kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-paused"))
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                     InlineStatus(PolishStyleCopy.needsConnection(c, selectedStyle), kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-hint"))
                     when {
+                        phoneStepNeedsModel -> SecondaryButton(
+                            stringResource(R.string.phone_dialog_title),
+                            { addPhoneOpen = true },
+                            Modifier.testTag("polish-action"),
+                        )
                         caseA -> SecondaryButton(
                             stringResource(R.string.phone_dialog_title),
-                            { PolishFlows.addPhone(c, phoneInfo!!.model!!.id, enable = true); declined = false; onChanged() },
+                            { if (write { PolishFlows.addPhone(c, phoneInfo!!.model!!.id, enable = true) }) declined = false; onChanged() },
                             Modifier.testTag("polish-action"),
                         )
                         caseB != null -> SecondaryButton(
                             stringResource(R.string.polish_with, caseB.first.name),
-                            { joiningFromSwitch = false; joining = caseB },
+                            { joining = caseB },
                             Modifier.testTag("polish-action"),
                         )
                         caseC -> SecondaryButton(
                             stringResource(R.string.phone_dialog_title),
-                            { addPhoneFromSwitch = false; addPhoneOpen = true },
+                            { addPhoneOpen = true },
                             Modifier.testTag("polish-action"),
                         )
                         else -> SecondaryButton(
@@ -189,10 +260,11 @@ import kotlinx.coroutines.withContext
         var confirmed = false
         AddToPolishFlowDialog(
             c, connection, model, savedNow = false, simple = true,
+            // The flow could not take the step (a connection in it is gone): the one translated line and the way to mend it, never an English error.
+            onFailed = { errorNotice = c.getString(R.string.polishscr_err_settings); writeFailed = true },
             onConfirm = {
                 confirmed = true
-                if (joiningFromSwitch) PolishFlows.setEnabled(c, true)
-                declined = false
+                if (write { PolishFlows.setEnabled(c, true) }) declined = false
                 onChanged()
             },
             onDone = {
@@ -202,13 +274,14 @@ import kotlinx.coroutines.withContext
         )
     }
 
-    if (addPhoneOpen && phoneInfo != null && phoneInfo.model != null) {
+    if (addPhoneOpen && choice != null && choice.model != null) {
         AddPhoneStepDialog(
-            c, phoneInfo,
+            c, choice,
             onAdd = { download ->
-                PolishFlows.addPhone(c, phoneInfo.model.id, enable = true)
-                if (download) errorNotice = startPhoneModelDownload(c, phoneInfo.model).orEmpty()
-                declined = false
+                if (write { PolishFlows.addPhone(c, choice.model.id, enable = true) }) {
+                    if (download) errorNotice = startPhoneModelDownload(c, choice.model).orEmpty()
+                    declined = false
+                }
                 addPhoneOpen = false
                 onChanged()
             },
@@ -229,7 +302,11 @@ import kotlinx.coroutines.withContext
 ) {
     var version by remember { mutableIntStateOf(0) }
     val flow = remember(revision, version) { PolishFlows.load(c) }
-    var selected by remember(revision) { mutableStateOf(PolishStyles.storedId(c)) }
+    // An unsaved choice (Custom before a prompt is saved) lives until the person saves or picks again; a resume or a preference write must not drop it.
+    // Saved with the page. It holds a style id, never words, so a Private session saves it too (the text beside it is not saved there).
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val storedId = remember(revision, version) { PolishStyles.storedId(c) }
+    val selected = chosen ?: storedId
     var saved by remember(revision, version) { mutableStateOf(PolishStyles.customPromptText(c)) }
     var text by textState(privateSession, saved)
     var notice by remember { mutableStateOf("") }
@@ -241,13 +318,16 @@ import kotlinx.coroutines.withContext
     val phoneOnly by PhoneOnly.state.collectAsState()
     val downloads by LocalPolishDownloads.states.collectAsState()
 
-    LaunchedEffect(revision, version) {
+    // A download that ends changes what is installed: read the phone again then, so the page never keeps the state from before it.
+    val finished = downloads.filterValues { it is DownloadState.Done }.keys
+    LaunchedEffect(revision, version, finished) {
         val info = withContext(Dispatchers.IO) { runCatching { PhoneModelInfo.read(c) }.getOrNull() }
         phoneInfo = info
         phoneModel = withContext(Dispatchers.IO) {
             runCatching {
                 val step = flow.steps.firstOrNull { it.enabled && !it.held }
-                if (step?.isPhone == true) step.model.takeIf { it.isNotBlank() }?.let(LocalPolishModels::find) ?: info?.model else null
+                // The app runs the largest installed model that fits, whichever the step names; with nothing installed the step's own model is what would run.
+                if (step?.isPhone == true) info?.takeIf { it.ready }?.model ?: step.model.takeIf { it.isNotBlank() }?.let(LocalPolishModels::find) ?: info?.model else null
             }.getOrNull()
         }
     }
@@ -261,7 +341,6 @@ import kotlinx.coroutines.withContext
     }
 
     val resolved = remember(revision, version) { PolishStyles.read(c) }
-    val storedId = remember(revision, version) { PolishStyles.storedId(c) }
     val problem = PolishStyleCopy.problem(c, text)
     val canSave = problem == null && (CustomPrompt.normalize(text) != saved || storedId != PolishStyles.CUSTOM)
 
@@ -279,7 +358,8 @@ import kotlinx.coroutines.withContext
     val sampleRefusal = when {
         selected == PolishStyles.CUSTOM && problem != null -> if (problem == PolishStyleCopy.emptyPrompt(c)) c.getString(R.string.lo_style_write_to_try) else problem
         rawRefusal == PolishStyleCopy.polishingOff(c) -> c.getString(R.string.settings_polishing_off)
-        rawRefusal == PolishStyleCopy.needsConnection(c, selected) -> ""
+        // The hint above the styles already says it, but only for the style that really runs.
+        rawRefusal == PolishStyleCopy.needsConnection(c, selected) && selected == resolved.id -> ""
         rawRefusal != null -> rawRefusal
         else -> null
     }
@@ -292,15 +372,15 @@ import kotlinx.coroutines.withContext
     }
 
     PolishingSwitchControl(
-        c, flow, selected, phoneOnly, phoneInfo, downloads, revision, version,
+        c, flow, resolved.id, phoneOnly, phoneInfo, downloads, revision, version,
         onChanged = { version++ }, onOpenFlow = openFlow,
     ) { switchBlock, hintAndAction, progressLine ->
         PolishStyleContent(
             selected, PolishStyleCopy.statuses(c, flow, selected, storedId, resolved, capability, phoneModel), text, notice, problem, canSave, saved,
             onSelect = { id ->
-                selected = id
+                chosen = id
                 if (id != PolishStyles.CUSTOM || (saved.isNotEmpty() && CustomPrompt.problem(saved) == null)) {
-                    PolishStyles.save(c, id); version++
+                    PolishStyles.save(c, id); chosen = null; version++
                 }
             },
             onText = { value ->
@@ -310,7 +390,7 @@ import kotlinx.coroutines.withContext
             },
             onPreset = { presetPicker = true },
             onSave = {
-                runCatching { PolishStyles.saveCustom(c, text) }.onSuccess { saved = it; text = it; notice = c.getString(R.string.lo_style_saved_custom); version++ }
+                runCatching { PolishStyles.saveCustom(c, text) }.onSuccess { saved = it; text = it; chosen = null; notice = c.getString(R.string.lo_style_saved_custom); version++ }
                     .onFailure { notice = PolishStyleCopy.problem(c, text) ?: it.message.orEmpty() }
             },
             onClear = { PolishStyles.clearCustomPrompt(c); saved = ""; text = ""; notice = ""; version++ },

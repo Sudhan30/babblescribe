@@ -1,6 +1,6 @@
 # Snippets
 
-A snippet is a short phrase you say (the trigger) that stands for longer text (what is inserted), such as an address or a meeting link. Manage them in Settings, Dictation, Snippets.
+A snippet is a short phrase you say (the trigger) that stands for longer text (what is inserted), such as an address or a meeting link. Manage them in Settings, Typing, Snippets.
 
 ## Saying one
 

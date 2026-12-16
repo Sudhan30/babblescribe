@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -26,6 +27,8 @@ class PolishFlowScreenTest {
         FlowStep(target, enabled = enabled, addedAt = 1, id = "c-$target-$model", model = model)
     private fun flow() = PolishFlows.load(c)
     private fun targets() = flow().steps.map { it.target }
+
+    @After fun restorePhone() { LocalPhoneModel.deviceProvider = LocalPhoneModel::device }
 
     @Before fun seed() {
         c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
@@ -229,17 +232,18 @@ class PolishFlowScreenTest {
 
     @Test fun `the switch with no step runs the one action and stays off until confirmed`() {
         PolishFlows.save(c, PolishFlow(1, false, emptyList()))
+        // A phone that can run a model, set before the page is shown, and waited for: the switch then opens the phone dialog. A tap before the page has read the
+        // phone takes the other way (Polishing flow), and a test that accepts both passes whichever way the read went.
+        LocalPhoneModel.deviceProvider = { LocalPolishDevice(listOf("arm64-v8a"), 12L * 1024 * 1024 * 1024, 50L * 1024 * 1024 * 1024) }
+        val phone = PhoneModelLoadProbe().also { it.install() }
         var opened = ""
         compose.setContent { PolishingSettingsScreen(c, c.appPrefs(), 0) { opened = it } }
+        phone.awaitPhoneModelLoaded(compose)
         compose.onNodeWithText("Polish my dictation").performScrollTo().performClick()
-        // Depending on phone ABI, case c opens the phone dialog (Cancel leaves it off and shows the hint) or case d opens Polishing flow.
-        val cancelNodes = compose.onAllNodesWithText("Cancel").fetchSemanticsNodes()
-        if (cancelNodes.isNotEmpty()) {
-            compose.onNodeWithText("Cancel").performClick()
-            compose.onNodeWithTag("polish-hint").assertExists()
-        } else {
-            assertEquals(Routes.POLISH_FLOW, opened)
-        }
+        compose.onNodeWithText("Cancel").assertExists()
+        assertEquals("", opened)
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithTag("polish-hint").assertExists()
         assertFalse(flow().enabled)
     }
 
@@ -325,6 +329,75 @@ class PolishFlowScreenTest {
         assertEquals(Routes.POLISH_FLOW, Routes.resolveInternal("polish-flow")); assertEquals(Routes.POLISHING, Routes.resolve("polish-flow"))
         assertTrue(Routes.isKnown("polish-flow"))
         assertEquals(listOf(Routes.SETTINGS), Routes.parents(Routes.POLISH_FLOW))
+    }
+
+    @Test fun `a step never agreed to says it needs your OK and its tap asks for consent`() {
+        val never = st("alpha").copy(addedAt = 0)
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(never, st("beta"))).json().toString()).commit()
+        show()
+        compose.onAllNodesWithText("Needs your OK").assertCountEquals(1)
+        compose.onNodeWithText("Alpha", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Not now").performClick()
+        assertEquals("closing the sheet agrees to nothing", 0L, flow().steps.first { it.target == "alpha" }.addedAt)
+        compose.onNodeWithText("Alpha", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Add to flow").performClick()
+        assertTrue(flow().steps.first { it.target == "alpha" }.addedAt > 0L)
+    }
+
+    @Test fun `unstamped steps read as held and every repair still works`() {
+        val raw = PolishFlow(1, true, listOf(st("alpha").copy(addedAt = 0), st("beta").copy(addedAt = 0)))
+        c.appPrefs().edit().putString(PolishFlows.KEY, raw.json().toString()).commit()
+        assertTrue(flow().steps.all { it.held })
+        PolishFlows.setEnabled(c, false); PolishFlows.setEnabled(c, true) // the check passes: a held step is repairable
+        PolishFlows.addPhone(c, LocalPolishModels.GEMMA_4_E2B.id)
+        assertTrue(flow().steps.any { it.isPhone })
+        PolishFlows.addToFlow(c, "alpha", "model-alpha")
+        assertFalse(flow().steps.first { it.target == "alpha" }.held)
+        PolishFlows.save(c, flow().let { f -> f.copy(steps = f.steps.filterNot { it.target == "beta" }) })
+        assertFalse(flow().steps.any { it.target == "beta" })
+    }
+
+    @Test fun `the Transcribe again line names the good step when an unstamped one sits above it`() {
+        val raw = PolishFlow(1, true, listOf(st("alpha").copy(addedAt = 0), st("beta")))
+        c.appPrefs().edit().putString(PolishFlows.KEY, raw.json().toString()).commit()
+        val line = TranscribeAgainPlan.polishLine(c, PolishChoice.AsNow)
+        assertNotNull(line)
+        assertTrue(line!!.contains("Beta"))
+        assertFalse(line.contains("Alpha"))
+    }
+
+    @Test fun `switching polishing off works while a step is bad and switching it on keeps the check`() {
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(st("ghost"), st("beta"))).json().toString()).commit()
+        PolishFlows.setEnabled(c, false)
+        assertFalse("off is stored", flow().enabled)
+        assertFalse(c.appPrefs().getBoolean("use_post_processing", true))
+        assertThrows(IllegalArgumentException::class.java) { PolishFlows.setEnabled(c, true) }
+        assertFalse("a refused switch on stores nothing", flow().enabled)
+    }
+
+    @Test fun `switching polishing off works when a connection is gone`() {
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(st("ghost"), st("beta"))).json().toString()).commit()
+        assertThrows(IllegalArgumentException::class.java) { PolishFlows.save(c, flow()) }
+        PolishFlows.setEnabled(c, false)
+        assertFalse(flow().enabled)
+    }
+
+    @Test fun `a consent tap on a held step that is switched off also switches it on`() {
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(st("alpha").copy(held = true, enabled = false), st("beta"))).json().toString()).commit()
+        PolishFlows.addToFlow(c, "alpha", "model-alpha")
+        val step = flow().steps.first { it.target == "alpha" }
+        assertFalse(step.held)
+        assertTrue("the sheet said words will go there", step.enabled)
+    }
+
+    @Test fun `the consent sheet does not count a step that was never agreed to as a step above`() {
+        val never = st("alpha").copy(addedAt = 0)
+        val held = st("beta").copy(held = true)
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(never, held)).json().toString()).commit()
+        show()
+        compose.onNodeWithText("Beta", useUnmergedTree = true).performScrollTo().performClick()
+        val host = connectionHost(Connections.all(c).first { it.id == "beta" }.baseUrl)
+        compose.onNodeWithText(polishConsentText(c, "Beta", host, false)).assertExists()
     }
 }
 

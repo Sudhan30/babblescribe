@@ -72,7 +72,7 @@ internal fun setupProgress(c: Context, prefs: SharedPreferences, microphone: Boo
 internal fun setupSpeechRoute(progress: SetupProgress): String = if (progress.localSpeech) Routes.MODELS else Routes.SPEECH
 
 /** Reconnects the floating mic, or asks first (the disclosure) before sending the user to Accessibility settings when the service is not connected. */
-private fun refreshKeyboardMic(c: Context, askAccessibility: () -> Unit) {
+private fun refreshFloatingMic(c: Context, askAccessibility: () -> Unit) {
     c.appPrefs().edit().putBoolean("service_master_enabled", true).apply()
     val service = DictationOverlayService.instance
     if (service != null) {
@@ -117,7 +117,7 @@ private fun refreshKeyboardMic(c: Context, askAccessibility: () -> Unit) {
         onAppInfo = { c.openSystem(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true) },
         onSecurity = { c.openSystem(Settings.ACTION_SECURITY_SETTINGS) },
         onBattery = { c.openBatterySettings() },
-        onRefresh = { refreshKeyboardMic(c) { fromRefresh = true; disclosure = true } },
+        onRefresh = { refreshFloatingMic(c) { fromRefresh = true; disclosure = true } },
         onRecord = { navigate("studio") },
     )
 }
@@ -206,7 +206,7 @@ private fun refreshKeyboardMic(c: Context, askAccessibility: () -> Unit) {
                 LinkButton(stringResource(R.string.l10n_su_open_appinfo), onAppInfo)
             }
             Text(
-                stringResource(R.string.l10n_su_help_samsung),
+                stringResource(R.string.l10n_su_help_blocked),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             LinkButton(stringResource(R.string.l10n_su_open_security), onSecurity)

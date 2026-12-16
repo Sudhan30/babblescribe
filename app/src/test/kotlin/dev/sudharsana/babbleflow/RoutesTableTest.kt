@@ -46,7 +46,7 @@ class RoutesTableTest {
     }
 
     @Test fun `an unknown name is not known and opens Home`() {
-        for (name in listOf("", "HOME", "nonsense", "history/abc", Routes.NOTE, Routes.MEETING_VIEW, "meeting-view/abc", Routes.MEETING_NOTE, "meeting-note/abc", Routes.STUDIO_STEP, "studio/step-1", "studio ", "../x")) {
+        for (name in listOf("", "HOME", "nonsense", "history/abc", Routes.NOTE, Routes.MEETING_VIEW, "meeting-view/abc", Routes.MEETING_NOTE, "meeting-note/abc", "studio/{stepId}", "studio/step-1", "studio ", "../x")) {
             assertFalse("$name must be unknown", Routes.isKnown(name))
             assertEquals(Routes.HOME, Routes.resolve(name))
         }
@@ -54,7 +54,7 @@ class RoutesTableTest {
     }
 
     @Test fun `every Routes constant is a destination so a new route cannot skip the table`() {
-        val skipped = setOf("LANGUAGE_ARG", "MODELS_PATTERN", "NOTE_ARG", "STEP_ARG")
+        val skipped = setOf("LANGUAGE_ARG", "MODELS_PATTERN", "NOTE_ARG")
         val constants = Routes::class.java.declaredFields
             .filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java && it.name !in skipped }
             .onEach { it.isAccessible = true }
@@ -130,7 +130,7 @@ class RoutesTableTest {
         for ((route, title) in titles) assertEquals(route, title, Routes.title(context, route))
         assertEquals("Home", Routes.title(context, null))
         val backs = mapOf(
-            "models" to "models on this phone", "providers" to "providers", "flow" to "speech flow", "polish-flow" to "polishing flow",
+            "models" to "models on this phone", "providers" to "connections", "flow" to "speech flow", "polish-flow" to "polishing flow",
             "speaker-flow" to "speaker labels", "server" to "My GPU server", "backup" to "backup", "setup" to "setup", "studio" to "recorder",
             "meeting" to "meeting", "insights" to "insights", "licences" to "licences", "model-licences" to "model licences",
             "usage" to "usage", "snippets" to "snippets",
@@ -170,6 +170,6 @@ class RoutesTableTest {
             assertEquals("$target resolves to Home from outside", Routes.HOME, Routes.resolve(target))
         }
         for (bare in listOf(Routes.NOTE, Routes.MEETING_VIEW, Routes.MEETING_NOTE)) assertFalse(bare, Routes.isKnown(bare))
-        for (name in listOf("home", "history", "meeting", "settings", "models?language=en", "meeting-view", "meeting-note")) assertFalse(name, Routes.isIdTarget(name))
+        for (name in listOf("home", "history", "meeting", "settings", "models?language=en", "meeting-view", "meeting-note", "studio/step-1")) assertFalse(name, Routes.isIdTarget(name))
     }
 }

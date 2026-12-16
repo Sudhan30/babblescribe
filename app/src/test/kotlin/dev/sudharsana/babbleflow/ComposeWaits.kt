@@ -102,3 +102,81 @@ fun awaitIdling(what: String, timeoutMillis: Long = WAIT_MILLIS, seen: () -> Any
 }
 
 private const val POLL_MILLIS = 5L
+
+/**
+ * Lets a Compose test wait for the phone model check that a polishing screen runs on `Dispatchers.IO` (`produceState` reading [LocalPhoneModel.deviceProvider]).
+ *
+ * Until that check lands the screen holds no phone model, and the switch takes its "nothing to run on" path: a tap made first never opens the consent
+ * dialog or adds the installed model, whatever the test set up. Nothing on screen says the check is done (a first run with no steps shows no model line),
+ * so this watches the thread that did it. [install] wraps the current provider to remember the first thread that is not the test thread to call it. That
+ * thread runs the whole check without suspending, so once the provider has returned and the thread is parked (WAITING or TIMED_WAITING) the check has finished and its result is posted to the main
+ * looper, which [awaitPhoneModelLoaded] then idles. Call [install] after the test sets its own provider and before `setContent`.
+ */
+class PhoneModelLoadProbe {
+    @Volatile private var loader: Thread? = null
+    private val running = java.util.concurrent.atomic.AtomicInteger()
+    private val returned = java.util.concurrent.atomic.AtomicInteger()
+
+    fun install() {
+        val test = Thread.currentThread()
+        val real = LocalPhoneModel.deviceProvider
+        loader = null
+        running.set(0)
+        returned.set(0)
+        LocalPhoneModel.deviceProvider = { context ->
+            val background = Thread.currentThread() !== test
+            if (background) { loader = Thread.currentThread(); running.incrementAndGet() }
+            try { real(context) } finally { if (background) returned.incrementAndGet() }
+        }
+    }
+
+    /** How many phone model checks have started on a background thread since [install]. Take it before the event that should start another check. */
+    val reads: Int get() = running.get()
+
+    /**
+     * Like [awaitPhoneModelLoaded], but for a check that an event started after [readsBefore] was taken: it waits for a check beyond that count to have
+     * started and finished, so a check that had already finished before the event cannot satisfy it. Use it after something that makes the page read the phone again.
+     */
+    fun awaitPhoneModelLoadedAfter(rule: ComposeTestRule, readsBefore: Int) {
+        rule.waitUntilIdling { running.get() > readsBefore }
+        awaitPhoneModelLoaded(rule)
+    }
+
+    fun awaitPhoneModelLoaded(rule: ComposeTestRule) {
+        // The provider has returned (it may park inside, as a slowed one does), and the thread that called it has gone back to waiting.
+        rule.waitUntilIdling {
+            returned.get() > 0 && returned.get() == running.get() && loader?.state.let { it == Thread.State.WAITING || it == Thread.State.TIMED_WAITING }
+        }
+        // The result was posted just before the thread parked, after the last idle of the wait above.
+        shadowOf(Looper.getMainLooper()).idle()
+        rule.waitForIdle()
+        // That read is the first of several: the screen starts a second one for the model a step names, and one for the line under the styles, each only
+        // after the first has landed. Until they land the page shows the state from before them.
+        rule.awaitBackgroundWorkDone()
+    }
+}
+
+/**
+ * Waits until no task is running on the coroutine worker threads (`Dispatchers.IO` and `Default`), looking again after each idle of the paused main looper,
+ * because a result that lands on the screen can start the next load. Quiet means three looks in a row with every worker parked and nothing left to run on
+ * the looper. A worker is busy when a task is on its stack (`CoroutineScheduler.runSafely`), whether it computes, reads a file or sleeps inside the task.
+ *
+ * This is for a screen whose state is filled in by loads that follow one another and shows something else until the last one lands: a tag that an earlier state
+ * has too (a fallback button under the same tag), or an assertion that something is absent. For a tap that needs one specific button, wait for that button
+ * with its real text as well.
+ */
+fun ComposeTestRule.awaitBackgroundWorkDone() {
+    var quiet = 0
+    waitUntilIdling {
+        waitForIdle()
+        val looperBusy = !shadowOf(Looper.getMainLooper()).isIdle
+        quiet = if (!looperBusy && !coroutineWorkersBusy()) quiet + 1 else 0
+        quiet >= QUIET_LOOKS
+    }
+}
+
+private const val QUIET_LOOKS = 3
+
+private fun coroutineWorkersBusy(): Boolean = Thread.getAllStackTraces().any { (thread, frames) ->
+    thread.name.startsWith("DefaultDispatcher-worker") && frames.any { it.className.startsWith("kotlinx.coroutines.scheduling.CoroutineScheduler") && it.methodName == "runSafely" }
+}
