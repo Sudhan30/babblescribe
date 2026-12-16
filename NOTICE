@@ -138,6 +138,10 @@ BUNDLED NATIVE LIBRARIES
 
   ONNX Runtime, Copyright (c) Microsoft Corporation. MIT License
   (licenses/onnxruntime-MIT.txt). https://github.com/microsoft/onnxruntime
+  The version inside the sherpa-onnx library is 1.28.2. Its third party
+  notices (ThirdPartyNotices.txt at the v1.28.2 tag) ship in the app, byte for
+  byte, as licenses/onnxruntime-THIRD_PARTY_NOTICE.txt, and the Licences screen
+  opens them from the row "ONNX Runtime third party notices".
 
   LiteRT LM (com.google.ai.edge.litertlm:litertlm-android), Copyright The
   LiteRT-LM Authors. Apache License 2.0 (licenses/sherpa-onnx-Apache-2.0.txt, the

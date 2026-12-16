@@ -62,8 +62,25 @@ internal fun polishStepName(connection: Connection): String = if (connection.kin
  */
 internal fun polishStepStatus(c: Context, step: FlowStep, connection: Connection?, key: String, cloudAllowed: Boolean, lastFailure: String? = null, phoneOnly: Boolean = false): Pair<String, Boolean> {
     val paired = connection?.kind == ConnectionKind.PAIRED
-    val profile = connection?.takeIf { it.supports(Task.POLISH) }?.asProfile(Task.POLISH, step.model.ifBlank { if (paired) PAIRED_DEFAULT_MODEL else "" })
-    return stepStatus(c, step, profile, key, cloudAllowed || paired, phoneReady = true, lastFailure = lastFailure, phoneOnly = phoneOnly)
+    return stepStatus(c, step, polishStepProfile(connection, step), key, cloudAllowed || paired, phoneReady = true, lastFailure = lastFailure, phoneOnly = phoneOnly)
+}
+
+/** The text profile a polishing step runs with, or null when its connection is gone or cannot polish. */
+internal fun polishStepProfile(connection: Connection?, step: FlowStep): ProviderProfile? {
+    val paired = connection?.kind == ConnectionKind.PAIRED
+    return connection?.takeIf { it.supports(Task.POLISH) }?.asProfile(Task.POLISH, step.model.ifBlank { if (paired) PAIRED_DEFAULT_MODEL else "" })
+}
+
+/**
+ * True when a step that is not on the phone can run a polishing now: the same facts [polishStepStatus] reads (the connection exists and polishes, a key or
+ * allowNoKey, a profile that validates, the cloud gate), plus the step was agreed to. The Polishing page and the Polishing flow screen share it.
+ */
+internal fun polishStepCanRun(step: FlowStep, connection: Connection?, key: String, cloudAllowed: Boolean, phoneOnly: Boolean): Boolean {
+    if (step.isPhone || !step.enabled || step.held || step.addedAt <= 0L || phoneOnly) return false
+    val profile = polishStepProfile(connection, step) ?: return false
+    if (key.isBlank() && !profile.allowNoKey) return false
+    if (runCatching { profile.validate(key) }.isFailure) return false
+    return cloudAllowed || connection?.kind == ConnectionKind.PAIRED || profile.isPrivateStep()
 }
 
 /**

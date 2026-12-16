@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -66,9 +68,13 @@ class PolishingPageActionTest {
         )
     }
 
+    private val phoneModel = PhoneModelLoadProbe()
+
+    /** Shows the page and waits for the phone model check, so a tap on the switch sees the phone the test set up. */
     private fun show() {
+        phoneModel.install()
         compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(c, c.appPrefs(), 0) { opened = it } } }
-        compose.waitForIdle()
+        phoneModel.awaitPhoneModelLoaded(compose)
     }
 
     private fun tapSwitch() = compose.onNode(hasText("Polish my dictation") and isToggleable()).performScrollTo().performClick()
@@ -240,5 +246,298 @@ class PolishingPageActionTest {
         PolishStyles.saveCustom(c, "Make bullets")
         show()
         compose.onAllNodesWithText(c.getString(R.string.polish_style_phone_custom_light, e2b.displayName)).assertCountEquals(0)
+    }
+
+    @Test fun `an unsaved Custom choice and its typed text survive a resume and a preference write`() {
+        val openrouter = ProviderProfile("or", "OpenRouter", "text", "openai", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep("or", addedAt = 1, model = "openai/gpt-4o-mini"))))
+        val revision = androidx.compose.runtime.mutableIntStateOf(0)
+        compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(c, c.appPrefs(), revision.intValue) { opened = it } } }
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithTag("custom-editor").performTextInput("Make bullets")
+        compose.onNodeWithTag("custom-editor").assertExists()
+        // The person leaves to copy a prompt and comes back: a resume raises the revision. Another preference write comes with it.
+        compose.runOnIdle { c.appPrefs().edit().putBoolean("something_else", true).commit(); revision.intValue++ }
+        compose.waitForIdle()
+        compose.onNodeWithTag("custom-editor").assertExists().assertTextContains("Make bullets")
+        assertEquals(PolishStyles.LIGHT, PolishStyles.storedId(c))
+    }
+
+    @Test fun `a style stored elsewhere shows when there is no unsaved choice`() {
+        val revision = androidx.compose.runtime.mutableIntStateOf(0)
+        compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(c, c.appPrefs(), revision.intValue) { opened = it } } }
+        compose.onAllNodesWithTag("custom-editor").assertCountEquals(0)
+        compose.runOnIdle { PolishStyles.saveCustom(c, "Make bullets"); revision.intValue++ }
+        compose.waitForIdle()
+        compose.onNodeWithTag("custom-editor").assertExists()
+    }
+
+    @Test fun `Not now then Polish with the service then confirm ends with polishing on`() {
+        val openrouter = ProviderProfile("or", "OpenRouter", "both", "openai", "https://openrouter.ai/api/v1", "openai/whisper-1", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("or", addedAt = 1, model = "openai/whisper-1"))))
+        show()
+        tapSwitch()
+        compose.waitForIdle()
+        compose.onNodeWithText("Not now").performClick()
+        compose.waitForIdle()
+        assertFalse(PolishFlows.load(c).enabled)
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Use for polishing").performClick()
+        compose.waitForIdle()
+        val flow = PolishFlows.load(c)
+        assertEquals(listOf("or"), flow.steps.map { it.target })
+        assertTrue(flow.enabled)
+    }
+
+    @Test fun `a cancelled phone download leaves a button to download again`() {
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("polish-hint").assertExists()
+        compose.onNodeWithTag("polish-action").assertExists()
+    }
+
+    @Test fun `On this phone only with only a cloud step says polishing is paused`() {
+        PhoneOnly.set(c, true)
+        val openrouter = ProviderProfile("or", "OpenRouter", "text", "openai", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep("or", addedAt = 1, model = "openai/gpt-4o-mini"))))
+        show()
+        compose.onNodeWithTag("polish-paused").assertExists()
+    }
+
+    private fun cloudAllowedOffWith(connection: Connection) {
+        FakeAndroidKeyStore.install()
+        Connections.save(c, connection, "k")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("phone", addedAt = 1))))
+        assertTrue(SpeechFlows.setCloudAllowed(c, false))
+        assertFalse(SpeechFlows.load(c).cloudAllowed)
+        PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep(connection.id, addedAt = 1, model = "m"))))
+        show()
+    }
+
+    @Test fun `with Phone and my server only on a public cloud step shows the hint`() {
+        try {
+            cloudAllowedOffWith(Connection("or", "OpenRouter", ConnectionKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1"))
+            compose.onNodeWithTag("polish-hint").assertExists()
+        } finally { FakeAndroidKeyStore.remove() }
+    }
+
+    @Test fun `with Phone and my server only on a private connection step runs and shows no hint`() {
+        try {
+            cloudAllowedOffWith(Connection("lan", "Home", ConnectionKind.OPENAI_COMPATIBLE, "https://192.168.1.5:8080/v1"))
+            compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+        } finally { FakeAndroidKeyStore.remove() }
+    }
+
+    @Test fun `with Phone and my server only on the paired server runs and shows no hint`() {
+        try {
+            cloudAllowedOffWith(Connection(PAIRED_SERVER_ID, "Server", ConnectionKind.PAIRED, "https://gpu.example.com", allowNoKey = true))
+            compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+        } finally { FakeAndroidKeyStore.remove() }
+    }
+
+    @Test fun `a step whose connection is gone does not count`() {
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(FlowStep("gone", addedAt = 1, model = "m"))).json().toString()).commit()
+        show()
+        compose.onNodeWithTag("polish-hint").assertExists()
+    }
+
+    @Test fun `a paused phone download is not treated like a cancelled one`() {
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        LocalPolishDownloads.publish(e4b.id, DownloadState.Paused)
+        show()
+        compose.onNodeWithTag("polish-phone-progress").assertExists()
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+    }
+
+    @Test fun `an unsaved Custom choice survives the app being recreated`() {
+        val openrouter = ProviderProfile("or", "OpenRouter", "text", "openai", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep("or", addedAt = 1, model = "openai/gpt-4o-mini"))))
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restoration.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(c, c.appPrefs(), 0) { opened = it } } }
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithTag("custom-editor").assertExists()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        compose.onNodeWithTag("custom-editor").assertExists()
+    }
+
+    private fun saveRawFlow(flow: PolishFlow) { c.appPrefs().edit().putString(PolishFlows.KEY, flow.json().toString()).commit() }
+
+    @Test fun `On this phone only with a phone step whose model is missing offers its download and not the paused line`() {
+        PolishFlows.addPhone(c, e2b.id, enable = true)
+        PhoneOnly.set(c, true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("polish-paused").assertCountEquals(0)
+        compose.onNodeWithTag("polish-hint").assertExists()
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.onNodeWithText(c.getString(R.string.phone_dialog_body, e2b.displayName)).assertExists()
+    }
+
+    @Test fun `On this phone only with a phone step and polishing off opens the download when the switch is turned on`() {
+        PolishFlows.addPhone(c, e2b.id, enable = false)
+        PhoneOnly.set(c, true)
+        show()
+        compose.waitForIdle()
+        tapSwitch()
+        compose.waitForIdle()
+        compose.onNodeWithText("Cancel").assertExists()
+    }
+
+    @Test fun `the phone button with a step whose connection is gone shows a notice and Open Polishing flow instead of crashing`() {
+        installModel(e4b)
+        saveRawFlow(PolishFlow(1, true, listOf(FlowStep("gone", addedAt = 1, model = "m"))))
+        show()
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertTrue(PolishFlows.load(c).steps.none { it.isPhone })
+        compose.onNodeWithText("Open Polishing flow").assertExists()
+        compose.onNodeWithText(c.getString(R.string.polishscr_err_settings)).assertExists()
+        compose.onAllNodesWithText("no longer exists", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun `a connection that needs a key and has none does not count as able to run`() {
+        FakeAndroidKeyStore.install()
+        try {
+            c.saveConnection(ProviderProfile("or", "OpenRouter", "text", "openai", "https://openrouter.ai/api/v1", "m"), "sk-1")
+            SecureKeyStorage.saveProfileApiKey(c, "or", "") // the key is gone, as after a wipe or a restore
+            saveRawFlow(PolishFlow(1, true, listOf(FlowStep("or", addedAt = 1, model = "m"))))
+            show()
+            compose.onNodeWithTag("polish-hint").assertExists()
+        } finally { FakeAndroidKeyStore.remove() }
+    }
+
+    @Test fun `a step that was never agreed to does not count as able to run`() {
+        val openrouter = ProviderProfile("or", "OpenRouter", "text", "openai", "https://openrouter.ai/api/v1", "m", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        saveRawFlow(PolishFlow(1, true, listOf(FlowStep("or", addedAt = 0, model = "m"))))
+        show()
+        compose.onNodeWithTag("polish-hint").assertExists()
+    }
+
+    @Test fun `a connection that cannot polish does not count as able to run`() {
+        FakeAndroidKeyStore.install()
+        try {
+            val speechOnly = Connection("dg", "Deepgram", ConnectionKind.DEEPGRAM, DeepgramSpeechEngine.DEFAULT_URL, preset = "Deepgram")
+            Connections.save(c, speechOnly, "k")
+            saveRawFlow(PolishFlow(1, true, listOf(FlowStep("dg", addedAt = 1, model = "m"))))
+            show()
+            compose.onNodeWithTag("polish-hint").assertExists()
+        } finally { FakeAndroidKeyStore.remove() }
+    }
+
+    @Test fun `with Light running, tapping Custom unsaved does not say Custom has nowhere to run`() {
+        installModel(e4b)
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+        assertEquals(PolishStyles.LIGHT, PolishStyles.storedId(c))
+    }
+
+    @Test fun `a cancelled E2B step is offered E2B and keeps it, not the larger model`() {
+        PolishFlows.addPhone(c, e2b.id, enable = true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.onNodeWithText(c.getString(R.string.phone_dialog_body, e2b.displayName)).assertExists()
+        compose.onAllNodesWithText(e4b.displayName, substring = true).assertCountEquals(0)
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(e2b.id, PolishFlows.load(c).steps.single { it.isPhone }.model)
+    }
+
+    @Test fun `the unsaved Custom choice stays when the Private session switch changes`() {
+        val priv = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(c, c.appPrefs(), 0, privateSession = priv.value) { opened = it } } }
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithTag("custom-editor").assertExists()
+        compose.runOnIdle { priv.value = true }
+        compose.waitForIdle()
+        compose.onNodeWithTag("custom-editor").assertExists()
+    }
+
+    @Test fun `Clear with an unsaved Custom choice keeps the editor and changes no stored style`() {
+        show()
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithTag("custom-editor").performTextInput("Make bullets")
+        compose.onNodeWithTag("custom-clear").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("custom-editor").assertExists()
+        assertEquals(PolishStyles.LIGHT, PolishStyles.storedId(c))
+    }
+
+    @Test fun `a download that finishes while the page is open leaves no hint, no button and no download needed line`() {
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        // The phone was read with no model: the page offers the download. Then the download runs to its end while the page stays open.
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { LocalPolishDownloads.publish(e4b.id, DownloadState.Downloading(0.5f)) }
+        compose.waitForIdle()
+        compose.runOnIdle { installModel(e4b); LocalPolishDownloads.publish(e4b.id, DownloadState.Done) }
+        compose.waitForIdle()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-phone-progress").fetchSemanticsNodes().isEmpty() }
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+        compose.onAllNodesWithTag("polish-action").assertCountEquals(0)
+        compose.onAllNodesWithText("Needs a model", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun `the style line describes the installed model when the step names another one, in both directions`() {
+        // Step names E2B (Light only), only E4B (Light and Polished) is installed: Polished runs, so no light only line.
+        PolishStyles.save(c, PolishStyles.POLISHED)
+        installModel(e4b)
+        PolishFlows.addPhone(c, e2b.id, enable = true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-style-polished").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText(c.getString(R.string.polish_style_phone_light_only, e2b.displayName, PolishStyles.displayName(c, PolishStyles.POLISHED))).assertCountEquals(0)
+        compose.onAllNodesWithText(c.getString(R.string.polish_style_phone_light_only, e4b.displayName, PolishStyles.displayName(c, PolishStyles.POLISHED))).assertCountEquals(0)
+    }
+
+    @Test fun `the style line says light only when the installed model is E2B though the step names E4B`() {
+        PolishStyles.save(c, PolishStyles.POLISHED)
+        installModel(e2b)
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithText(c.getString(R.string.polish_style_phone_light_only, e2b.displayName, PolishStyles.displayName(c, PolishStyles.POLISHED))).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `a step naming E2B with only E4B installed can run and shows no hint, no download needed line and no button`() {
+        installModel(e4b)
+        PolishFlows.addPhone(c, e2b.id, enable = true)
+        show()
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+        compose.onAllNodesWithTag("polish-action").assertCountEquals(0)
+        compose.onAllNodesWithTag("polish-phone-progress").assertCountEquals(0)
+    }
+
+    private fun unsavedLine(running: String) = c.getString(R.string.lo_custom_unsaved, running)
+
+    @Test fun `an unsaved Custom says it is not in use and names the style that runs, and the line goes when it is saved or another style is picked`() {
+        installModel(e4b)
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        compose.onAllNodesWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertCountEquals(0)
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertExists()
+        compose.onNodeWithTag("polish-style-light").performScrollTo().performClick()
+        compose.onAllNodesWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertCountEquals(0)
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertExists()
+        compose.onNodeWithTag("custom-editor").performTextInput("Make bullets")
+        compose.onNodeWithTag("custom-save").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertCountEquals(0)
+    }
+
+    @Test fun `an unsaved Custom shows no line while polishing is off`() {
+        show()
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onAllNodesWithText(unsavedLine(PolishStyles.displayName(c, PolishStyles.LIGHT))).assertCountEquals(0)
     }
 }

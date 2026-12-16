@@ -2464,6 +2464,7 @@
     <string name="lo_paired_no_polished">GPU sunucunuzda henüz Cilalı yok. Güncellenene kadar Hafif cilalama kullanılır.</string>
     <string name="lo_paired_no_custom">GPU sunucunuz henüz özel bir stili uygulayamıyor. Güncellenene kadar özgün sözleriniz korunur.</string>
     <string name="lo_custom_attention">Özel stiliniz ilgi bekliyor</string>
+    <string name="lo_custom_unsaved">Özel, kaydedene kadar kullanılmaz. Şimdilik %1$s kullanılıyor.</string>
     <string name="lo_style_sends_note">Sözleriniz ve bu yönergeler metin düzenleme bağlantınıza gider.</string>
     <string name="lo_style_empty_prompt">Kaydetmek için yönergelerinizi yazın.</string>
     <string name="lo_style_preset_note">Bu, Özel olarak başlar; bu yüzden sonuç daha az sıkı denetlenir.</string>

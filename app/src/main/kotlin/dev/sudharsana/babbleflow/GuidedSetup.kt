@@ -225,8 +225,8 @@ internal class ModelSetup(
     // Keyed on the step too: a download that finished while the chooser was showing still activates when the user comes back.
     val ready = phase is ModelPhase.Ready
     // A recommended model that is already installed is activated on entering the model step. No network is involved.
-    LaunchedEffect(ready, archive, stage) {
-        if (ready && !viaProvider && current != SetupStage.CHOICE) GuidedSetup.activate(activity, prefs, model)
+    LaunchedEffect(ready, archive, stage, isProviderPath) {
+        if (ready && !isProviderPath && current != SetupStage.CHOICE) GuidedSetup.activate(activity, prefs, model)
     }
 
     var granted by remember { mutableStateOf(micGranted(activity)) }

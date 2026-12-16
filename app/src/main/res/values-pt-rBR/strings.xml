@@ -2464,6 +2464,7 @@
     <string name="lo_paired_no_polished">Seu servidor GPU ainda não tem Polido. Ele usa Polimento leve até ser atualizado.</string>
     <string name="lo_paired_no_custom">Seu servidor GPU ainda não consegue seguir um estilo personalizado. Suas palavras originais são mantidas até ele ser atualizado.</string>
     <string name="lo_custom_attention">Seu estilo personalizado precisa de atenção</string>
+    <string name="lo_custom_unsaved">Personalizado não é usado até você salvar. Por enquanto, %1$s é usado.</string>
     <string name="lo_style_sends_note">Suas palavras e estas instruções vão para a sua conexão de refinamento.</string>
     <string name="lo_style_empty_prompt">Escreva suas instruções para salvar.</string>
     <string name="lo_style_preset_note">Isso começa como Personalizado, então o resultado é verificado com menos rigor.</string>

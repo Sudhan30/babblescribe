@@ -2470,6 +2470,7 @@
     <string name="lo_paired_no_polished">Your GPU server does not have Polished yet. It uses Light polish until it is updated.</string>
     <string name="lo_paired_no_custom">Your GPU server cannot follow a custom style yet. Your original words are kept until it is updated.</string>
     <string name="lo_custom_attention">Your custom style needs attention</string>
+    <string name="lo_custom_unsaved">Custom is not in use until you save it. %1$s is used for now.</string>
     <string name="lo_style_sends_note">Your words and these instructions go to your polishing connection.</string>
     <string name="lo_style_empty_prompt">Write your instructions to save.</string>
     <string name="lo_style_preset_note">This starts as Custom, so the result is checked less strictly.</string>

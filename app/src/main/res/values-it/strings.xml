@@ -2464,6 +2464,7 @@
     <string name="lo_paired_no_polished">Il tuo server GPU non ha ancora Rifinito. Usa Rifinitura leggera finché non viene aggiornato.</string>
     <string name="lo_paired_no_custom">Il tuo server GPU non può ancora seguire uno stile personalizzato. Le tue parole originali restano invariate finché non viene aggiornato.</string>
     <string name="lo_custom_attention">Il tuo stile personalizzato richiede attenzione</string>
+    <string name="lo_custom_unsaved">Personalizzato non viene usato finché non lo salvi. Per ora si usa %1$s.</string>
     <string name="lo_style_sends_note">Le tue parole e queste istruzioni vanno alla tua connessione di rifinitura.</string>
     <string name="lo_style_empty_prompt">Scrivi le tue istruzioni per salvare.</string>
     <string name="lo_style_preset_note">Parte come Personalizzato, quindi il risultato viene controllato in modo meno rigoroso.</string>
