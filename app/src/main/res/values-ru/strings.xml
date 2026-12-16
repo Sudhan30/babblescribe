@@ -2023,6 +2023,8 @@
     <string name="l10n_st_discard_recording">Удалить запись</string>
     <string name="l10n_st_stop_transcription">Остановить расшифровку</string>
     <string name="l10n_st_close_result">Закрыть результат</string>
+    <string name="l10n_st_close_unsaved_title">Закрыть этот результат?</string>
+    <string name="l10n_st_close_unsaved_body">Слова на экране не сохранены и будут стёрты. Сначала скопируйте или экспортируйте их, если хотите сохранить.</string>
     <string name="l10n_st_choose_speech_connection">Выберите подключение для речи</string>
     <string name="l10n_st_choose_offline_model">Выберите офлайн-модель</string>
     <string name="l10n_st_route_on_phone">На телефоне</string>

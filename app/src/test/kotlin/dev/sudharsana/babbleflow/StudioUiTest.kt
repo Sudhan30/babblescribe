@@ -137,6 +137,30 @@ class StudioUiTest {
         compose.onNodeWithText("Private session · this transcript is not saved").performScrollTo().assertIsDisplayed()
         compose.runOnIdle {assertTrue(runBlocking {history.entries().isEmpty()});assertNull(studio.state.value.entryId);studio.cancel()}
     }
+    @Test fun closeResultIsHiddenWhileASaveRuns() {
+        val unsaved=StudioState(phase=StudioPhase.READY,text=StudioText("Hi"),entryId=null)
+        assertTrue(showsCloseResult(unsaved))
+        assertFalse(showsCloseResult(unsaved.copy(saving=true)))
+        assertFalse(showsCloseResult(unsaved.copy(entryId="n")))
+    }
+    @Test fun closeResultAsksBeforeDroppingUnsavedWordsAndThenFreesTheMicAndKeyboard() {
+        compose.setContent {BabbleFlowApp(compose.activity,"studio",history,studio)}
+        compose.onNodeWithText("Private session").performScrollTo().performClick()
+        record()
+        compose.runOnIdle {assertEquals(TakeHold.UNSAVED_TEXT,studio.state.value.heldFor(SURFACE_OVERLAY,true))}
+        compose.onNodeWithTag("close-result").performScrollTo().performClick()
+        compose.onNodeWithTag("close-result-keep").assertIsDisplayed()
+        compose.onNodeWithTag("close-result-keep").performClick()
+        compose.runOnIdle {assertEquals(StudioPhase.READY,studio.state.value.phase);assertEquals(words,studio.state.value.text?.text)}
+        compose.onNodeWithTag("close-result").performScrollTo().performClick()
+        compose.onNodeWithTag("close-result-confirm").performClick()
+        compose.waitUntilIdling {studio.state.value.text==null}
+        compose.runOnIdle {
+            assertNull(studio.state.value.text);assertFalse(studio.state.value.draftDirty)
+            for(asker in listOf(SURFACE_OVERLAY,SURFACE_KEYBOARD))assertEquals(TakeHold.NONE,studio.state.value.heldFor(asker,false))
+        }
+        compose.onAllNodesWithTag("close-result").assertCountEquals(0)
+    }
     @Test fun centerButtonRecordsWhileHeldAndCopiesOnceOnRelease() {
         compose.setContent {BabbleFlowApp(compose.activity,repository=history,studioController=studio)}
         val clipboard=compose.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

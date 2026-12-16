@@ -181,6 +181,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     var typedOnly by remember(state.text) { mutableStateOf(true) }
     var editing by remember { mutableStateOf(false) }
     var confirmNew by remember { mutableStateOf(false) }
+    var confirmClose by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     // Keyed on the take, so a "Changes saved" line from one take never shows under the next.
     var resultMessage by remember(state.sessionId) { mutableStateOf("") }
@@ -200,6 +201,12 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
 
     fun newRecording() {
         if (unsavedText) confirmNew = true else startFresh()
+    }
+
+    // Closing a result that cannot be saved clears the take (and with it the editor, which is keyed on the result's text). Words already delivered to a field or the clipboard are not lost.
+    fun closeResult() {
+        val delivered = state.quickCapture && !state.copyPending && draft == state.text?.text
+        if (unsavedText && !delivered) confirmClose = true else controller.cancel()
     }
 
     // The take the export was started for. The file picker can outlast the take, and the export must not write, or report on, a different one.
@@ -310,6 +317,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 },
                 onExport = { exportFor = state.sessionId; export.launch("BabbleScribe-transcript.txt") },
                 onNewRecording = ::newRecording,
+                onClose = ::closeResult,
                 navigate = navigate,
             )
         }
@@ -340,6 +348,15 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             text = { Text(stringResource(R.string.l10n_st_discard_body)) },
             confirmButton = { TextButton({ confirmDiscard = false; controller.cancel() }) { Text(stringResource(R.string.l10n_st_discard_confirm)) } },
             dismissButton = { TextButton({ confirmDiscard = false }) { Text(stringResource(R.string.l10n_st_keep_recording)) } },
+        )
+    }
+    if (confirmClose) {
+        AdaptiveAlertDialog(
+            onDismissRequest = { confirmClose = false },
+            title = { Text(stringResource(R.string.l10n_st_close_unsaved_title)) },
+            text = { Text(stringResource(R.string.l10n_st_close_unsaved_body)) },
+            confirmButton = { TextButton({ confirmClose = false; controller.cancel() }, Modifier.testTag("close-result-confirm")) { Text(stringResource(R.string.l10n_st_close_result)) } },
+            dismissButton = { TextButton({ confirmClose = false }, Modifier.testTag("close-result-keep")) { Text(stringResource(R.string.l10n_su_q_keep)) } },
         )
     }
     if (confirmNew) NewRecordingConfirm(onStart = { confirmNew = false; startFresh() }, onKeep = { confirmNew = false })
@@ -548,6 +565,9 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     }
 }
 
+/** Whether a finished result offers Close result: only one that cannot be saved. Not while a save runs: entryId is still null then, and a cancel would raise the generation in the middle of it. */
+internal fun showsCloseResult(state: StudioState): Boolean = state.phase == StudioPhase.READY && state.entryId == null && !state.saving
+
 /** Retrying a failed take reuses its saved audio, so it needs no microphone; only recording again does. */
 internal fun retryEnabled(state: StudioState, microphone: Boolean): Boolean = microphone || state.retry
 
@@ -672,6 +692,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
     onSaveEdits: () -> Unit,
     onExport: () -> Unit,
     onNewRecording: () -> Unit,
+    onClose: () -> Unit,
     navigate: (String) -> Unit,
 ) {
     val ready = state.phase == StudioPhase.READY
@@ -838,9 +859,10 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
                 onClick = onNewRecording.takeIf { microphone }, divider = true,
             )
             // A result that cannot be saved (a private take, or history off) would otherwise block the floating mic and the voice keyboard until a new recording is discarded.
-            if (state.entryId == null) {
+            // Not while a save runs: entryId is still null then, and a cancel would raise the generation in the middle of it.
+            if (showsCloseResult(state)) {
                 ListRow(
-                    stringResource(R.string.l10n_st_close_result), Modifier.testTag("close-result"), onClick = controller::cancel,
+                    stringResource(R.string.l10n_st_close_result), Modifier.testTag("close-result"), onClick = onClose,
                     divider = false,
                 )
             }
