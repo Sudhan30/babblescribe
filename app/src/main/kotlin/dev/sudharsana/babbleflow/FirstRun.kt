@@ -137,6 +137,8 @@ internal object FirstRun {
     var choiceVersion by remember { mutableIntStateOf(0) }
     val phoneOnly by PhoneOnly.state.collectAsState()
     val out = remember(choiceVersion) { if (c.appPrefs().contains(SpeechFlows.KEY)) SpeechFlows.choice(c) else null }
+    // On a fresh install the flow only holds the phone step the migration stored; nobody chose it, so no card is marked until someone does.
+    val untouched = remember(choiceVersion) { out != null && FirstRun.needed(c, c.appPrefs()) }
     val choose = { choice: FirstRunChoice ->
         saveError = ""
         val names = if (choice == FirstRunChoice.PHONE && c.appPrefs().contains(SpeechFlows.KEY)) {
@@ -177,7 +179,7 @@ internal object FirstRun {
         // Three separate cards, one per route. Each line says only what PRIVACY.md says about that route: on phone recognition sends no audio;
         // a cloud key sends audio to that company under its terms; a paired server gets the audio under its operator's policy.
         SpeechChoiceCards(
-            selectedCard = out?.card,
+            selectedCard = if (untouched) null else out?.card,
             phoneSupported = NativeEngine.abiSupported(),
             sizeMb = sizeMb,
             cloudEnabled = !phoneOnly && !(out?.cloudOff ?: false),

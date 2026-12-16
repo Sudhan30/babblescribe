@@ -2464,6 +2464,7 @@
     <string name="lo_paired_no_polished">Tu servidor GPU aún no tiene Pulido. Usa Pulido ligero hasta que se actualice.</string>
     <string name="lo_paired_no_custom">Tu servidor GPU aún no puede seguir un estilo personalizado. Se conservan tus palabras originales hasta que se actualice.</string>
     <string name="lo_custom_attention">Tu estilo personalizado necesita atención</string>
+    <string name="lo_custom_unsaved">Personalizado no se usa hasta que lo guardes. Por ahora se usa %1$s.</string>
     <string name="lo_style_sends_note">Tus palabras y estas instrucciones van a tu conexión de pulido.</string>
     <string name="lo_style_empty_prompt">Escribe tus instrucciones para guardar.</string>
     <string name="lo_style_preset_note">Esto empieza como Personalizado, así que el resultado se revisa con menos rigor.</string>
