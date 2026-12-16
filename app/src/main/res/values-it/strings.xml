@@ -429,7 +429,7 @@
     <string name="phone_unavailable_memory">Servono circa %1$s di memoria</string>
     <string name="phone_unavailable_abi">Questo telefono non può eseguire questo modello</string>
     <string name="phone_dialog_title">Rifinire su questo telefono</string>
-    <string name="phone_dialog_body">%1$s rifinisce le tue parole su questo telefono. Non viene inviato nulla, quindi funziona anche con Solo su questo telefono e in una sessione privata.</string>
+    <string name="phone_dialog_body">%1$s rifinisce le tue parole su questo telefono. Non viene inviato nulla, quindi funziona anche con «Solo su questo telefono» e in una sessione privata.</string>
     <string name="phone_dialog_light">Usa sempre una rifinitura leggera: spariscono intercalari e correzioni parlate, le tue parole restano.</string>
     <string name="phone_dialog_styles">Usa lo stile che scegli: la rifinitura leggera mantiene le tue parole, quella completa corregge anche la grammatica.</string>
     <string name="setup_floating_keyboard_note">La tastiera vocale detta anche in altre app. Puoi attivarla più tardi in Impostazioni, sotto Digitazione.</string>
@@ -457,7 +457,7 @@
     <string name="phone_model_check_failed">Il file del modello non ha superato la verifica ed è stato rimosso.</string>
     <string name="phone_model_check_ok">Controllo del modello superato.</string>
     <string name="phone_model_partial">Download parziale: %1$s</string>
-    <string name="phone_model_privacy">La rifinitura su questo telefono resta su questo telefono. Solo il download passa da internet, da Hugging Face, e non invia nessuna delle tue parole. Funziona con Solo su questo telefono.</string>
+    <string name="phone_model_privacy">La rifinitura su questo telefono resta su questo telefono. Solo il download passa da internet, da Hugging Face, e non invia nessuna delle tue parole. Funziona con «Solo su questo telefono».</string>
     <string name="phone_model_failed_network">Download non riuscito. Controlla la connessione e riprova.</string>
     <string name="phone_model_notice_starting">Avvio</string>
     <string name="phone_model_notice_storage">Spazio libero insufficiente per scaricare il modello.</string>

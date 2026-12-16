@@ -432,7 +432,7 @@
     <string name="phone_unavailable_memory">Nécessite environ %1$s de mémoire</string>
     <string name="phone_unavailable_abi">Ce téléphone ne peut pas exécuter ce modèle</string>
     <string name="phone_dialog_title">Retoucher sur ce téléphone</string>
-    <string name="phone_dialog_body">%1$s retouche vos mots sur ce téléphone. Rien n\'est envoyé, donc cela fonctionne aussi avec Uniquement sur ce téléphone et pendant une session privée.</string>
+    <string name="phone_dialog_body">%1$s retouche vos mots sur ce téléphone. Rien n\'est envoyé, donc cela fonctionne aussi avec « Uniquement sur ce téléphone » et pendant une session privée.</string>
     <string name="phone_dialog_light">Il utilise toujours une retouche légère : les hésitations et les corrections parlées disparaissent, vos mots restent.</string>
     <string name="phone_dialog_styles">Il suit le style que vous choisissez : la retouche légère garde vos mots, la retouche complète corrige aussi la grammaire.</string>
     <string name="setup_floating_keyboard_note">Le clavier vocal dicte aussi dans d\'autres applications. Vous pourrez l\'activer plus tard dans Réglages, sous Saisie.</string>
@@ -460,7 +460,7 @@
     <string name="phone_model_check_failed">Le fichier du modèle a échoué à la vérification et a été supprimé.</string>
     <string name="phone_model_check_ok">La vérification du modèle a réussi.</string>
     <string name="phone_model_partial">Téléchargement partiel : %1$s</string>
-    <string name="phone_model_privacy">La retouche sur ce téléphone reste sur ce téléphone. Seul le téléchargement passe par internet, depuis Hugging Face, et il n\'envoie aucun de vos mots. Cela fonctionne avec Uniquement sur ce téléphone.</string>
+    <string name="phone_model_privacy">La retouche sur ce téléphone reste sur ce téléphone. Seul le téléchargement passe par internet, depuis Hugging Face, et il n\'envoie aucun de vos mots. Cela fonctionne avec « Uniquement sur ce téléphone ».</string>
     <string name="phone_model_failed_network">Téléchargement impossible. Vérifiez votre connexion et réessayez.</string>
     <string name="phone_model_notice_starting">Démarrage</string>
     <string name="phone_model_notice_storage">Espace libre insuffisant pour télécharger le modèle.</string>

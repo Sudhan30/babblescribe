@@ -429,7 +429,7 @@
     <string name="phone_unavailable_memory">Precisa de cerca de %1$s de memória</string>
     <string name="phone_unavailable_abi">Este celular não consegue executar este modelo</string>
     <string name="phone_dialog_title">Refinar neste celular</string>
-    <string name="phone_dialog_body">%1$s refina suas palavras neste celular. Nada é enviado, então também funciona com Somente neste celular e em uma sessão privada.</string>
+    <string name="phone_dialog_body">%1$s refina suas palavras neste celular. Nada é enviado, então também funciona com «Somente neste celular» e em uma sessão privada.</string>
     <string name="phone_dialog_light">Sempre usa refinamento leve: as hesitações e as correções faladas saem, e suas palavras ficam.</string>
     <string name="phone_dialog_styles">Ele usa o estilo que você escolher: o refinamento leve mantém suas palavras, o completo também corrige a gramática.</string>
     <string name="setup_floating_keyboard_note">O teclado de voz também dita em outros apps. Você pode ativá-lo depois em Configurações, em Digitação.</string>
@@ -457,7 +457,7 @@
     <string name="phone_model_check_failed">O arquivo do modelo falhou na verificação e foi removido.</string>
     <string name="phone_model_check_ok">Verificação do modelo concluída.</string>
     <string name="phone_model_partial">Download parcial: %1$s</string>
-    <string name="phone_model_privacy">Refinar neste celular fica neste celular. Só o download acessa a internet, a partir do Hugging Face, e não envia nenhuma das suas palavras. Funciona com Somente neste celular.</string>
+    <string name="phone_model_privacy">Refinar neste celular fica neste celular. Só o download acessa a internet, a partir do Hugging Face, e não envia nenhuma das suas palavras. Funciona com «Somente neste celular».</string>
     <string name="phone_model_failed_network">Não foi possível baixar. Verifique sua conexão e tente de novo.</string>
     <string name="phone_model_notice_starting">Iniciando</string>
     <string name="phone_model_notice_storage">Armazenamento livre insuficiente para baixar o modelo.</string>

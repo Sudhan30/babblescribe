@@ -23,7 +23,7 @@ class GlossaryPolishingWordsTest {
 
     /** The glossary word every text about polishing must carry. Japanese keeps the everyday verb and the finishing word too. */
     private val polishWord = mapOf(
-        "values-es" to Regex("pul", RegexOption.IGNORE_CASE),
+        "values-es" to Regex("\\bpul(?!s)", RegexOption.IGNORE_CASE),
         "values-fr" to Regex("retouch", RegexOption.IGNORE_CASE),
         "values-it" to Regex("rifin", RegexOption.IGNORE_CASE),
         "values-ja" to Regex("整形|整え|仕上げ"),
@@ -33,12 +33,11 @@ class GlossaryPolishingWordsTest {
         "values-zh-rCN" to Regex("润色"),
     )
 
-    /** Texts that rightly lack the word: a style name that is the same everywhere, a sentence that does not name polishing. */
+    /** Texts that rightly lack the word: a style name that is the same everywhere, a sentence that names the step another way. */
     private val lacksTheWord = mapOf(
         "values-fr" to setOf("settings_polishing_style_polished", "l10n_fin_c_style_polished"),
         "values-zh-rCN" to setOf("settings_polishing_style_polished", "l10n_fin_c_style_polished"),
         "values-ru" to setOf("l10n_fin_a_polishing_punct"),
-        "values-tr" to setOf("polishscr_learn_more"),
     )
 
     private fun file(res: String, name: String): File {
@@ -64,9 +63,13 @@ class GlossaryPolishingWordsTest {
     internal fun offenders(strings: Map<String, String>, pattern: Regex): List<String> =
         strings.filterValues { pattern.containsMatchIn(it) }.map { (key, value) -> "$key: ${pattern.find(value)!!.value}" }
 
+    /** Local keys whose English text (or, for a plural form English lacks such as ru few, the English `other`) says polish but whose own text lacks the glossary word. */
     internal fun missingTheWord(english: Map<String, String>, local: Map<String, String>, word: Regex, allowed: Set<String>): List<String> =
-        english.filter { (key, value) -> value.contains("polish", ignoreCase = true) && key.substringBefore(':') !in allowed }
-            .keys.filter { key -> local[key]?.let { !word.containsMatchIn(it) } ?: false }
+        local.keys.filter { key ->
+            val name = key.substringBefore(':')
+            val source = english[key] ?: if (':' in key) english["$name:other"] else null
+            source != null && source.contains("polish", ignoreCase = true) && name !in allowed && !word.containsMatchIn(local.getValue(key))
+        }
 
     @Test fun thePolishActionDiffersFromEditInEveryLocale() {
         locales.forEach { res ->
@@ -90,10 +93,14 @@ class GlossaryPolishingWordsTest {
         val fr = retired.getValue("values-fr")
         assertEquals(listOf("a: mise en forme", "b: lissage", "d: Affin"), offenders(mapOf("a" to "La mise en forme", "b" to "Le lissage", "c" to "Les mots de remplissage", "d" to "Affiner avec"), fr))
         assertTrue(offenders(mapOf("a" to "Retouche"), fr).isEmpty())
-        val english = mapOf("polish_with" to "Polish with %1\$s", "x:one" to "Polished %1\$d section", "other" to "Nothing")
+        val english = mapOf("polish_with" to "Polish with %1\$s", "x:one" to "Polished %1\$d section", "x:other" to "Polished %1\$d sections", "other" to "Nothing")
         val tr = polishWord.getValue("values-tr")
         assertEquals(listOf("polish_with", "x:one"), missingTheWord(english, mapOf("polish_with" to "ile düzelt", "x:one" to "bölüm düzenlendi", "other" to "x"), tr, emptySet()))
         assertTrue(missingTheWord(english, mapOf("polish_with" to "ile düzelt", "x:one" to "bölüm iyileştirildi"), tr, setOf("polish_with")).isEmpty())
+        val ru = polishWord.getValue("values-ru")
+        assertEquals(listOf("x:few"), missingTheWord(english, mapOf("x:one" to "Улучшен раздел", "x:few" to "Отредактировано раздела"), ru, emptySet()))
+        val es = polishWord.getValue("values-es")
+        assertEquals(listOf("polish_with"), missingTheWord(english, mapOf("polish_with" to "Pulsa con %1\$s"), es, emptySet()))
         assertTrue(missingTheWord(english, mapOf("polish_with" to "ile iyileştir", "x:one" to "bölüm iyileştirildi"), tr, emptySet()).isEmpty())
     }
 }
