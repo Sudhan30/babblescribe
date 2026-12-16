@@ -154,7 +154,7 @@ internal fun polishTraceLine(c: Context, entry: TranscriptEntry): String {
             lastPolishFailureFor(step.target, entries, step.model.ifBlank { null }), phoneOnly,
         )
         val paired = connection?.kind == ConnectionKind.PAIRED
-        FlowRowModel(name, if (paired) "" else step.model, status, problem, if (paired) c.getString(R.string.polishscr_paired_note) else null, step.enabled, step.held || (step.enabled && step.addedAt <= 0L))
+        FlowRowModel(name, if (paired) "" else step.model, status, problem, if (paired) c.getString(R.string.polishscr_paired_note) else null, step.enabled, step.held)
     }
     val waiting = connections.filter { it.supports(Task.POLISH) && flow.steps.none { s -> s.target == it.id } }
     val recent = entries.filter { it.polishSteps.isNotEmpty() }.sortedByDescending { it.createdAt }.take(5)

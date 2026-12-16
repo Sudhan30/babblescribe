@@ -20,7 +20,7 @@ data class PolishFlow(val version: Int = 1, val enabled: Boolean = true, val ste
             }
             val kind = kindOf(step.target) ?: return "A connection in your polishing flow no longer exists"
             if (!kind.text) return "This connection cannot polish text"
-            if (step.addedAt <= 0) return "Add the connection to your polishing flow before using it"
+            if (!step.held && step.addedAt <= 0) return "Add the connection to your polishing flow before using it"
             if (step.model.isBlank() && step.target != PAIRED_SERVER_ID) return "Choose a model"
         }
         if (steps.map { it.target to it.model }.toSet().size != steps.size) return "Each model can appear in the flow only once per connection"

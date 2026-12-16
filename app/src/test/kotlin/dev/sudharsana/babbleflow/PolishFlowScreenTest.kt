@@ -340,9 +340,30 @@ class PolishFlowScreenTest {
         assertTrue(flow().steps.first { it.target == "alpha" }.addedAt > 0L)
     }
 
+    @Test fun `unstamped steps read as held and every repair still works`() {
+        val raw = PolishFlow(1, true, listOf(st("alpha").copy(addedAt = 0), st("beta").copy(addedAt = 0)))
+        c.appPrefs().edit().putString(PolishFlows.KEY, raw.json().toString()).commit()
+        assertTrue(flow().steps.all { it.held })
+        PolishFlows.setEnabled(c, false); PolishFlows.setEnabled(c, true) // the check passes: a held step is repairable
+        PolishFlows.addPhone(c, LocalPolishModels.GEMMA_4_E2B.id)
+        assertTrue(flow().steps.any { it.isPhone })
+        PolishFlows.addToFlow(c, "alpha", "model-alpha")
+        assertFalse(flow().steps.first { it.target == "alpha" }.held)
+        PolishFlows.save(c, flow().let { f -> f.copy(steps = f.steps.filterNot { it.target == "beta" }) })
+        assertFalse(flow().steps.any { it.target == "beta" })
+    }
+
+    @Test fun `the Transcribe again line names the good step when an unstamped one sits above it`() {
+        val raw = PolishFlow(1, true, listOf(st("alpha").copy(addedAt = 0), st("beta")))
+        c.appPrefs().edit().putString(PolishFlows.KEY, raw.json().toString()).commit()
+        val line = TranscribeAgainPlan.polishLine(c, PolishChoice.AsNow)
+        assertNotNull(line)
+        assertTrue(line!!.contains("Beta"))
+        assertFalse(line.contains("Alpha"))
+    }
+
     @Test fun `switching polishing off works while a step is bad and switching it on keeps the check`() {
-        val never = st("alpha").copy(addedAt = 0)
-        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(never, st("beta"))).json().toString()).commit()
+        c.appPrefs().edit().putString(PolishFlows.KEY, PolishFlow(1, true, listOf(st("ghost"), st("beta"))).json().toString()).commit()
         PolishFlows.setEnabled(c, false)
         assertFalse("off is stored", flow().enabled)
         assertFalse(c.appPrefs().getBoolean("use_post_processing", true))

@@ -99,8 +99,6 @@ internal fun stepStatus(
 ): Pair<String, Boolean> {
     if (!step.enabled) return c.getString(R.string.flowscr_status_off) to false
     if (step.held) return c.getString(R.string.flowscr_status_needs_ok) to true
-    // A connection step the person never agreed to receives nothing, so it reads as waiting for their OK, as a held step does.
-    if (!step.isPhone && step.addedAt <= 0L) return c.getString(R.string.flowscr_status_needs_ok) to true
     // On this phone only skips every step that is not this phone, whatever its address.
     if (phoneOnly && !step.isPhone) return c.getString(R.string.flowscr_status_skipped_phone_only) to false
     if (step.isPhone && !phoneSupported) return c.getString(R.string.phone_speech_unsupported_short) to true
@@ -217,7 +215,7 @@ internal data class StepDraft(val connection: Connection, val model: String, val
             lastFailureFor(name, entries, profile?.model), phoneOnly,
         )
         val model = if (step.isPhone) c.appPrefs().getString("model_name", "").orEmpty().let { archive -> MODEL_CATALOG.firstOrNull { it.archive == archive }?.name?.substringBefore(" (").orEmpty() } else profile?.model.orEmpty()
-        FlowRowModel(name, model, status, problem, if (connection?.id == PAIRED_SERVER_ID) c.getString(R.string.flowscr_paired_note) else null, step.enabled, step.held || (!step.isPhone && step.addedAt <= 0L),
+        FlowRowModel(name, model, status, problem, if (connection?.id == PAIRED_SERVER_ID) c.getString(R.string.flowscr_paired_note) else null, step.enabled, step.held,
             skipPrivate = if (step.isPhone) null else step.skipInPrivate)
     }
     val waiting = connections.filter { it.supports(Task.SPEECH) && flow.steps.none { s -> s.target == it.id } }

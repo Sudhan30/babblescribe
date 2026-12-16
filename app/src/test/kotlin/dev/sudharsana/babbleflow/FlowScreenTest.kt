@@ -272,6 +272,44 @@ class FlowScreenTest {
         assertTrue(step.enabled)
     }
 
+    private fun unstamped(id: String) = st(id).copy(addedAt = 0)
+
+    @Test fun oneUnstampedStepReadsHeldAndEveryRepairStillWorks() {
+        storeRaw(unstamped("alpha"), st("beta").copy(enabled = false))
+        assertTrue("a connection step without a consent time reads as held", SpeechFlows.load(c).steps[0].held)
+        // The phone card (useFirst) must not throw because of the one unstamped step.
+        SpeechFlows.useFirst(c, PHONE_TARGET)
+        assertTrue(SpeechFlows.load(c).steps.first().isPhone)
+        // Adding another service works, and consent to the unstamped one repairs it.
+        SpeechFlows.addToFlow(c, "beta", "model-beta")
+        assertTrue(SpeechFlows.load(c).steps.any { it.target == "beta" && it.active })
+        SpeechFlows.addToFlow(c, "alpha", "model-alpha")
+        val alpha = SpeechFlows.load(c).steps.first { it.target == "alpha" }
+        assertFalse(alpha.held); assertTrue(alpha.addedAt > 0); assertTrue(alpha.enabled)
+    }
+
+    @Test fun twoUnstampedStepsCanBeRepairedOneByOne() {
+        storeRaw(unstamped("alpha"), unstamped("beta"), FlowStep(PHONE_TARGET, addedAt = 0))
+        assertTrue(SpeechFlows.load(c).steps.filterNot { it.isPhone }.all { it.held })
+        SpeechFlows.addToFlow(c, "alpha", "model-alpha")
+        assertFalse(SpeechFlows.load(c).steps.first { it.target == "alpha" }.held)
+        assertTrue("the other one still waits", SpeechFlows.load(c).steps.first { it.target == "beta" }.held)
+        // Removing the other one is a save of the flow without it.
+        SpeechFlows.save(c, SpeechFlows.load(c).let { f -> f.copy(steps = f.steps.filterNot { it.target == "beta" }) })
+        assertEquals(listOf("alpha", PHONE_TARGET), targets())
+    }
+
+    @Test fun anUnstampedStepAboveAGoodOneStillLetsTheGoodOneRun() {
+        storeRaw(unstamped("alpha"), st("beta"))
+        assertEquals(listOf("beta"), SpeechFlows.resolve(c, SpeechFlows.load(c)).map { it.step.target })
+    }
+
+    @Test fun theStatusOfAnUnstampedStepIsNeedsYourOk() {
+        storeRaw(unstamped("alpha"), st("beta"))
+        show()
+        compose.onNodeWithText("Needs your OK").performScrollTo().assertExists()
+    }
+
     @Test fun acceptingAHeldStepRestoresItInPlaceWithANewStamp() {
         threeSteps()
         SpeechFlows.hold(c, "beta")

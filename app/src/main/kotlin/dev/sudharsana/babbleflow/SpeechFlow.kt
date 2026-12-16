@@ -49,7 +49,9 @@ data class FlowStep(
         fun fromJson(j: JSONObject) = FlowStep(
             j.getString("target"), j.optBoolean("enabled", true), j.optBoolean("skip_in_private"),
             j.optJSONArray("languages")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() },
-            j.optLong("added_at"), j.optBoolean("held"),
+            // A connection step with no consent time (stored before the stamp existed, or by hand) reads as held: it waits for the person's OK in every flow and
+            // every screen, and each flow can still be repaired, because a held step passes the save check. This phone sends nothing, so it needs no stamp.
+            j.optLong("added_at"), j.optBoolean("held") || (j.getString("target") != PHONE_TARGET && j.optLong("added_at") <= 0),
             j.optString("id").ifBlank { "s-" + j.getString("target") }, j.optString("model"), j.optString("language", "auto").ifBlank { "auto" },
         )
     }
@@ -145,7 +147,9 @@ object SpeechFlows {
         json?.let { runCatching { SpeechFlow.fromJson(JsonGuard.objectValue(it)) }.getOrNull() }?.takeIf { it.version == 1 }
 
     /** Returns [stored] itself when it agrees with the legacy selection; otherwise a flow derived from the selection. */
-    private fun resolveV1(stored: SpeechFlow?, legacy: String?, now: Long): SpeechFlow {
+    private fun resolveV1(storedRaw: SpeechFlow?, legacy: String?, now: Long): SpeechFlow {
+        // A version 1 step without a consent time that is the old selection was the person's own choice: it migrates stamped, not held (reading marks every unstamped step held).
+        val stored = storedRaw?.copy(steps = storedRaw.steps.map { if (!it.isPhone && it.target == legacy && it.addedAt <= 0) it.copy(held = false, addedAt = now) else it })
         if (stored != null && (stored.primary?.target == legacy || (stored.primary == null && legacy == PHONE_TARGET && stored.steps.any { it.held }))) return stored
         val step = stored?.steps?.firstOrNull { it.target == legacy }?.copy(enabled = true)
             ?: legacy?.let { FlowStep(it, addedAt = now) } // the old selection was the user's explicit choice
@@ -219,7 +223,7 @@ object SpeechFlows {
         for (step in flow.steps.filterNot { it.isPhone }) {
             val connection = connections.firstOrNull { it.id == step.target } ?: throw IllegalArgumentException("A connection in your flow no longer exists")
             require(connection.supports(Task.SPEECH)) { "${connection.name} is not a speech connection" }
-            require(step.addedAt > 0) { "Add ${connection.name} to your flow before using it" }
+            require(step.held || step.addedAt > 0) { "Add ${connection.name} to your flow before using it" }
             require(step.model.isNotBlank() || connection.kind == ConnectionKind.PAIRED) { "Choose a model for ${connection.name}" }
         }
         val primary = flow.primary // null when every enabled step is held: legacy readers then use the phone, never the held host
@@ -606,7 +610,7 @@ object SpeechFlows {
         if (steps.isEmpty()) {
             // On this phone only: the one honest answer is to get a model, never a hint about connections.
             if (PhoneOnly.isOn()) throw ModelUnavailable(PhoneOnly.NO_MODEL)
-            if (firstProblem == null && flow.steps.any { it.enabled && (it.held || (!it.isPhone && it.addedAt <= 0)) }) throw IllegalStateException(HELD_FLOW)
+            if (firstProblem == null && flow.steps.any { it.enabled && it.held }) throw IllegalStateException(HELD_FLOW)
             throw firstProblem ?: IllegalStateException("Choose a speech connection in Connections")
         }
         return steps
