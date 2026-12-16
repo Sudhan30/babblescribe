@@ -81,16 +81,17 @@ class RefusedModelActionTest {
         assertEquals("gpt-transcribe", after[1].model)
     }
 
-    @Test fun `a preset with one default offers that default to a step on another model, and Choose a model when on the only model`() {
+    @Test fun `a preset with one default offers that default to a step on another model, and Choose a model when on the only model or when the default is already held`() {
         saveOpenAi("oa")
         val older = FlowStep("oa", addedAt = 1, id = "oa-old", model = "whisper-1", language = "auto")
         val only = FlowStep("oa", addedAt = 2, id = "oa-only", model = "gpt-transcribe", language = "auto")
-        SpeechFlows.save(c, SpeechFlow(2, listOf(older, only)))
-
+        SpeechFlows.save(c, SpeechFlow(2, listOf(older)))
         val offerDefault = refusedModelAction(c, "oa-old", Task.SPEECH)!!
         assertEquals("gpt-transcribe", offerDefault.nextModel)
         assertEquals("Use ${friendlyModelName("gpt-transcribe")}", offerDefault.buttonLabel(c))
 
+        SpeechFlows.save(c, SpeechFlow(2, listOf(older, only)))
+        assertNull("the default is already in the flow, so the flow would refuse it", refusedModelAction(c, "oa-old", Task.SPEECH)!!.nextModel)
         val offerPicker = refusedModelAction(c, "oa-only", Task.SPEECH)!!
         assertNull(offerPicker.nextModel)
         assertEquals("Choose a model", offerPicker.buttonLabel(c))
@@ -186,6 +187,22 @@ class RefusedModelActionTest {
         assertEquals("openai/whisper-large-v3", SpeechFlows.load(c).steps.single().model)
     }
 
+    @Test fun `RefusedModelDialog shows its error and does not report an update when the switch is refused`() {
+        saveOpenRouter("or")
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("or", addedAt = 1, id = "step-gone", model = "openai/whisper-large-v3", language = "auto"))))
+        val action = refusedModelAction(c, "step-gone", Task.SPEECH)!!
+        // The step is removed before the tap, so the flow refuses the change.
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0, id = "p"))))
+        var updated = false
+        compose.setContent {
+            BabbleFlowTheme(false) { RefusedModelDialog(c, action, onDismiss = {}, onUpdated = { updated = true }) }
+        }
+        compose.onNodeWithText(action.buttonLabel(c)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(c.getString(R.string.flowscr_err_save_step)).assertExists()
+        assertEquals(false, updated)
+    }
+
     @Test fun `floating mic OverlayErrors uses model_refused_notice and opens STUDIO with in-memory handoff`() {
         val state = StudioState(
             phase = StudioPhase.ERROR,
@@ -261,4 +278,67 @@ class RefusedModelActionTest {
     }
 
     private fun assertTrue(b: Boolean) = org.junit.Assert.assertTrue(b)
+}
+
+/** A refused model switch must never throw: the flow refuses a model it already holds, and the offer must not name one. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class RefusedModelSwitchFailureTest {
+    private val c: android.content.Context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext()
+
+    @Before fun setup() {
+        FakeAndroidKeyStore.install()
+        c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        c.saveConnection(ProviderProfile("or", "OpenRouter", "both", "openai", "https://openrouter.ai/api/v1", "openai/whisper-large-v3", allowNoKey = true), "")
+    }
+
+    @After fun tearDown() { FakeAndroidKeyStore.remove() }
+
+    @Test fun `speech offer skips a model the flow already holds for that connection and language, even switched off`() {
+        SpeechFlows.save(c, SpeechFlow(2, listOf(
+            FlowStep("or", addedAt = 1, id = "a", model = "openai/whisper-large-v3", language = "auto"),
+            FlowStep("or", addedAt = 2, id = "b", enabled = false, model = "openai/whisper-large-v3-turbo", language = "auto"),
+        )))
+        val action = refusedModelAction(c, "a", Task.SPEECH)!!
+        assertNull("the only other bundled model is held", action.nextModel)
+        assertEquals("Choose a model", action.buttonLabel(c))
+    }
+
+    @Test fun `speech offer still names a model held only in another language`() {
+        SpeechFlows.save(c, SpeechFlow(2, listOf(
+            FlowStep("or", addedAt = 1, id = "a", model = "openai/whisper-large-v3", language = "auto"),
+            FlowStep("or", addedAt = 2, id = "b", model = "openai/whisper-large-v3-turbo", language = "ta"),
+        )))
+        assertEquals("openai/whisper-large-v3-turbo", refusedModelAction(c, "a", Task.SPEECH)!!.nextModel)
+    }
+
+    @Test fun `speech applyNext returns false and changes nothing when the step is gone`() {
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep("or", addedAt = 1, id = "a", model = "openai/whisper-large-v3", language = "auto"))))
+        val action = refusedModelAction(c, "a", Task.SPEECH)!!
+        SpeechFlows.save(c, SpeechFlow(2, listOf(FlowStep(PHONE_TARGET, addedAt = 0, id = "p"))))
+        assertEquals(false, action.applyNext(c))
+        assertEquals(false, action.apply(c, "x", "auto"))
+    }
+
+    @Test fun `speech apply returns false when the chosen model is already held`() {
+        SpeechFlows.save(c, SpeechFlow(2, listOf(
+            FlowStep("or", addedAt = 1, id = "a", model = "openai/whisper-large-v3", language = "auto"),
+            FlowStep("or", addedAt = 2, id = "b", enabled = false, model = "other", language = "auto"),
+        )))
+        val action = refusedModelAction(c, "a", Task.SPEECH)!!
+        assertEquals(false, action.apply(c, "other", "auto"))
+        assertEquals("openai/whisper-large-v3", SpeechFlows.load(c).steps.first { it.id == "a" }.model)
+    }
+
+    @Test fun `polish offer skips a held model and apply returns false for a held or missing step`() {
+        PolishFlows.save(c, PolishFlow(steps = listOf(
+            FlowStep("or", addedAt = 1, id = "pa", model = "bad"),
+            FlowStep("or", addedAt = 2, id = "pb", enabled = false, model = "held"),
+        )))
+        val action = refusedModelAction(c, "pa", Task.POLISH)!!
+        assertEquals(false, action.apply(c, "held", null))
+        assertEquals("bad", PolishFlows.load(c).steps.first { it.id == "pa" }.model)
+        PolishFlows.save(c, PolishFlow(steps = listOf(FlowStep("or", addedAt = 2, id = "pb", model = "held"))))
+        assertEquals(false, action.apply(c, "new", null))
+    }
 }
