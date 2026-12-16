@@ -610,4 +610,41 @@ class PolishingPageActionTest {
         compose.onAllNodesWithText("no longer exists", substring = true).assertCountEquals(0)
         compose.onNodeWithText("Open Polishing flow").assertExists()
     }
+
+    @Test fun `the download needed line names the model the button offers`() {
+        LocalPhoneModel.deviceProvider = { LocalPolishDevice(listOf("arm64-v8a"), 6 * gib, 50 * gib) }
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithText("${e2b.displayName} · ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText(e4b.displayName, substring = true).assertCountEquals(0)
+    }
+
+    @Test fun `the phone is read again when a different model finishes while the count of finished ones stays the same`() {
+        PolishFlows.save(c, PolishFlow(1, true, emptyList()))
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        val firstReads = phoneModel.reads
+        compose.runOnIdle { LocalPolishDownloads.publish(e2b.id, DownloadState.Done) }
+        phoneModel.awaitPhoneModelLoadedAfter(compose, firstReads)
+        // One finished entry is swapped for another in one step, so the count is still one, and the model that now exists is the one the phone picks.
+        val readsBefore = phoneModel.reads
+        compose.runOnIdle { installModel(e4b); LocalPolishDownloads.forget(e2b.id); LocalPolishDownloads.publish(e4b.id, DownloadState.Done) }
+        // The page reads the phone on a background thread, and the fallback button has the same tag before and after that read: tap only once the read the swap starts is on screen.
+        phoneModel.awaitPhoneModelLoadedAfter(compose, readsBefore)
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.waitUntilIdling { PolishFlows.load(c).steps.any { it.isPhone } }
+        compose.onAllNodesWithText("Cancel").assertCountEquals(0)
+    }
+
+    @Test fun `the sample plan refuses instead of throwing when the phone stops fitting between its two reads`() {
+        installModel(e4b)
+        PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep(PHONE_TARGET, addedAt = 1, id = "phone-polish", model = e4b.id))))
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val good = LocalPolishDevice(listOf("arm64-v8a"), 12 * gib, 50 * gib)
+        val bad = LocalPolishDevice(listOf("x86_64"), 12 * gib, 50 * gib)
+        LocalPhoneModel.deviceProvider = { if (calls.incrementAndGet() == 1) good else bad }
+        val plan = PolishSample.plan(c, PolishStyle(PolishStyles.LIGHT), false)
+        assertTrue("the second read saw the phone change: $plan", calls.get() >= 2)
+        assertTrue(plan is SamplePlan.Refused)
+    }
 }

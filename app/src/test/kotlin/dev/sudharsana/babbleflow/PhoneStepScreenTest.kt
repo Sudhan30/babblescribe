@@ -257,6 +257,7 @@ class PhoneStepScreenTest {
         try {
             compose.onNodeWithTag("phone-model-remove").performScrollTo().performClick()
             compose.waitForIdle()
+            compose.onNodeWithText(string(R.string.phone_model_remove_failed)).assertExists()
             assertNull(LocalPolishDownloads.states.value[e4b.id])
         } finally { dir.setWritable(true) }
     }
