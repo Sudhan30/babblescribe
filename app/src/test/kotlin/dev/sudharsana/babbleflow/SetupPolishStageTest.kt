@@ -157,4 +157,15 @@ class SetupPolishStageTest {
         compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
         compose.onNodeWithTag("setup-polish-continue").assertIsDisplayed()
     }
+
+    @Test fun `On this phone only with a phone step whose model is missing opens the download dialog for that model`() {
+        PolishFlows.addPhone(c, e2b.id, enable = false)
+        PhoneOnly.set(c, true)
+        try {
+            compose.setContent { BabbleFlowTheme(false) { SetupPolishStep(c, onContinue = {}, onBack = {}) } }
+            compose.waitForIdle()
+            compose.onNode(isToggleable()).performClick()
+            compose.onNodeWithText(c.getString(R.string.phone_dialog_body, e2b.displayName)).assertIsDisplayed()
+        } finally { PhoneOnly.set(c, false) }
+    }
 }

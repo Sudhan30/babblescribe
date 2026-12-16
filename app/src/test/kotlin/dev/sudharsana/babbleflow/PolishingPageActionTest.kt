@@ -362,4 +362,109 @@ class PolishingPageActionTest {
         compose.waitForIdle()
         compose.onNodeWithTag("custom-editor").assertExists()
     }
+
+    private fun saveRawFlow(flow: PolishFlow) { c.appPrefs().edit().putString(PolishFlows.KEY, flow.json().toString()).commit() }
+
+    @Test fun `On this phone only with a phone step whose model is missing offers its download and not the paused line`() {
+        PolishFlows.addPhone(c, e2b.id, enable = true)
+        PhoneOnly.set(c, true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("polish-paused").assertCountEquals(0)
+        compose.onNodeWithTag("polish-hint").assertExists()
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.onNodeWithText(c.getString(R.string.phone_dialog_body, e2b.displayName)).assertExists()
+    }
+
+    @Test fun `On this phone only with a phone step and polishing off opens the download when the switch is turned on`() {
+        PolishFlows.addPhone(c, e2b.id, enable = false)
+        PhoneOnly.set(c, true)
+        show()
+        compose.waitForIdle()
+        tapSwitch()
+        compose.waitForIdle()
+        compose.onNodeWithText("Cancel").assertExists()
+    }
+
+    @Test fun `the phone button with a step whose connection is gone shows a notice and Open Polishing flow instead of crashing`() {
+        installModel(e4b)
+        saveRawFlow(PolishFlow(1, true, listOf(FlowStep("gone", addedAt = 1, model = "m"))))
+        show()
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertTrue(PolishFlows.load(c).steps.none { it.isPhone })
+        compose.onNodeWithText("Open Polishing flow").assertExists()
+        compose.onNodeWithText("no longer exists", substring = true).assertExists()
+    }
+
+    @Test fun `a connection that needs a key and has none does not count as able to run`() {
+        FakeAndroidKeyStore.install()
+        try {
+            c.saveConnection(ProviderProfile("or", "OpenRouter", "text", "openai", "https://openrouter.ai/api/v1", "m"), "sk-1")
+            SecureKeyStorage.saveProfileApiKey(c, "or", "") // the key is gone, as after a wipe or a restore
+            saveRawFlow(PolishFlow(1, true, listOf(FlowStep("or", addedAt = 1, model = "m"))))
+            show()
+            compose.onNodeWithTag("polish-hint").assertExists()
+        } finally { FakeAndroidKeyStore.remove() }
+    }
+
+    @Test fun `a step that was never agreed to does not count as able to run`() {
+        val openrouter = ProviderProfile("or", "OpenRouter", "text", "openai", "https://openrouter.ai/api/v1", "m", allowNoKey = true)
+        c.saveConnection(openrouter, "")
+        saveRawFlow(PolishFlow(1, true, listOf(FlowStep("or", addedAt = 0, model = "m"))))
+        show()
+        compose.onNodeWithTag("polish-hint").assertExists()
+    }
+
+    @Test fun `a connection that cannot polish does not count as able to run`() {
+        FakeAndroidKeyStore.install()
+        try {
+            val speechOnly = Connection("dg", "Deepgram", ConnectionKind.DEEPGRAM, DeepgramSpeechEngine.DEFAULT_URL, preset = "Deepgram")
+            Connections.save(c, speechOnly, "k")
+            saveRawFlow(PolishFlow(1, true, listOf(FlowStep("dg", addedAt = 1, model = "m"))))
+            show()
+            compose.onNodeWithTag("polish-hint").assertExists()
+        } finally { FakeAndroidKeyStore.remove() }
+    }
+
+    @Test fun `with Light running, tapping Custom unsaved does not say Custom has nowhere to run`() {
+        installModel(e4b)
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+        assertEquals(PolishStyles.LIGHT, PolishStyles.storedId(c))
+    }
+
+    @Test fun `a cancelled E2B step is offered E2B and keeps it, not the larger model`() {
+        PolishFlows.addPhone(c, e2b.id, enable = true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.onNodeWithText(c.getString(R.string.phone_dialog_body, e2b.displayName)).assertExists()
+        compose.onAllNodesWithText(e4b.displayName, substring = true).assertCountEquals(0)
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(e2b.id, PolishFlows.load(c).steps.single { it.isPhone }.model)
+    }
+
+    @Test fun `the unsaved Custom choice stays when the Private session switch changes`() {
+        val priv = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent { BabbleFlowTheme(false) { PolishingSettingsScreen(c, c.appPrefs(), 0, privateSession = priv.value) { opened = it } } }
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithTag("custom-editor").assertExists()
+        compose.runOnIdle { priv.value = true }
+        compose.waitForIdle()
+        compose.onNodeWithTag("custom-editor").assertExists()
+    }
+
+    @Test fun `Clear with an unsaved Custom choice keeps the editor and changes no stored style`() {
+        show()
+        compose.onNodeWithTag("polish-style-custom").performScrollTo().performClick()
+        compose.onNodeWithTag("custom-editor").performTextInput("Make bullets")
+        compose.onNodeWithTag("custom-clear").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("custom-editor").assertExists()
+        assertEquals(PolishStyles.LIGHT, PolishStyles.storedId(c))
+    }
 }
