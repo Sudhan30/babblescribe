@@ -46,6 +46,17 @@ class AdvancedSettingsScreenTest {
 
     private fun st(target: String) = FlowStep(target, addedAt = 1, model = "model-$target")
 
+    @Test fun `the writing connection notice names the place where the Writing row really is`() {
+        val text = c.getString(R.string.command_choose_writing_connection)
+        val path = listOf(R.string.routes_title_settings, R.string.settings_more_advanced_title, R.string.routes_title_writing).map { c.getString(it) }
+        assertEquals(path, path.sortedBy { text.indexOf(it) })
+        assertTrue(text, path.all { text.contains(it) })
+        assertEquals(listOf(Routes.SETTINGS), Routes.destination(Routes.ADVANCED).parents)
+        show()
+        compose.onNodeWithText(c.getString(R.string.routes_title_writing)).performScrollTo().performClick()
+        assertEquals(listOf(Routes.WRITING), navigated)
+    }
+
     @Test fun `every row opens its route`() {
         show()
         val rows = listOf(

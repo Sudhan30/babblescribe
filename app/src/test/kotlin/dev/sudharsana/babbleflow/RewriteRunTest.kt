@@ -147,11 +147,11 @@ class RewriteRunTest : PolishStylesFixture() {
         val ready = RewritePlan.Ready(false, "x", "m")
         assertNull(rewriteBlock(c, "Saved", "Saved", ready))
         assertEquals("Save your changes first", rewriteBlock(c, "Saved more", "Saved", ready))
-        assertEquals(TidyRun.NOTHING_TO_TIDY, rewriteBlock(c, " ", " ", ready))
+        assertEquals("Nothing to polish", rewriteBlock(c, " ", " ", ready))
         assertEquals("Needs", rewriteBlock(c, "Saved", "Saved", RewritePlan.Refused("Needs")))
         assertEquals("", rewriteBlock(c, "Saved", "Saved", null))
         val long = "a".repeat(TidyRun.MAX_CHARS + 1)
-        assertEquals(TidyRun.TOO_BIG, rewriteBlock(c, long, long, ready))
+        assertEquals("This note is too long to polish at once", rewriteBlock(c, long, long, ready))
     }
     @Test fun `the capability lists are read from the rewrite block only`() {
         assertEquals(setOf("note", "concise"), RewriteCapability.parse(org.json.JSONObject("""{"rewrite":{"formats":["note","concise",""]}}""")))

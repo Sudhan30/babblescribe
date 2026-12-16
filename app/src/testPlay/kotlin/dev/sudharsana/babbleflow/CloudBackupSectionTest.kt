@@ -321,7 +321,7 @@ class CloudBackupSectionTest {
         compose.onNodeWithText("Connections and flows (no keys)").performClick()
         assertEquals(listOf(true), cloud.routingChoices)
         cloud.status.value = CloudBackupStatus(available = true, setUp = true, includeRouting = true)
-        compose.onNodeWithText("Saves where your speech and text go, never your API keys or pairing token. Restored connections need their key typed again, and their steps wait for your OK.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Saves where your speech and text go, never your API keys or pairing token. Restored connections need their key typed again, and their steps need your OK.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Connections and flows (no keys)").performClick()
         assertEquals(listOf(true, false), cloud.routingChoices)
     }

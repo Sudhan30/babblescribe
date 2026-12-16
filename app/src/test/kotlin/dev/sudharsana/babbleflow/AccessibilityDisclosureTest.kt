@@ -94,7 +94,7 @@ class AccessibilityDisclosureTest {
         assertNull(DictationOverlayService.instance)
         compose.setContent { BabbleFlowApp(compose.activity, "setup") }
         compose.onNodeWithText("Having trouble?").performScrollTo().performClick()
-        compose.onNodeWithText("Refresh keyboard mic").performScrollTo().performClick()
+        compose.onNodeWithText("Refresh floating mic").performScrollTo().performClick()
         assertShownAndIdle()
     }
 

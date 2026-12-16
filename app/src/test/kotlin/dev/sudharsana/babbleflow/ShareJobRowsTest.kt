@@ -29,7 +29,7 @@ class ShareJobRowsTest {
         ))
         assertEquals("failed ones last, the rest oldest first", listOf("run", "wait", "paused", "q", "failed"), rows.map { it.id })
         assertEquals(listOf("Transcribing, 3 of 9", "Waiting for your server", "Tap to continue", "Waiting for its turn"), rows.take(4).map { it.line })
-        assertEquals("Shared voice note, 5:00", rows.first().title)
+        assertEquals("Shared audio, 5:00", rows.first().title)
         assertEquals(app.getString(R.string.share_import_failed_route), rows.last().line)
     }
     @Test fun `each row offers the actions that can help`() {
