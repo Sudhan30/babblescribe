@@ -2029,6 +2029,8 @@
     <string name="l10n_st_discard_recording">Discard recording</string>
     <string name="l10n_st_stop_transcription">Stop transcription</string>
     <string name="l10n_st_close_result">Close result</string>
+    <string name="l10n_st_close_unsaved_title">Close this result?</string>
+    <string name="l10n_st_close_unsaved_body">The words on screen are not saved and will be cleared. Copy or export them first if you want to keep them.</string>
     <string name="l10n_st_choose_speech_connection">Choose a speech connection</string>
     <string name="l10n_st_choose_offline_model">Choose an offline model</string>
     <string name="l10n_st_route_on_phone">On phone</string>

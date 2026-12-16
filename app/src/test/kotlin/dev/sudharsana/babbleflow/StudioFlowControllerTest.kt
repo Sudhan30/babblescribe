@@ -570,4 +570,87 @@ class StudioFlowControllerTest {
         held.runAll();runCurrent()
         assertTrue(afterReadyJobs(controller).isEmpty())
     }
+
+    // Retry after a service refused the model and the person picked another one (ADR 0017).
+    private class Rec(private val refuse:Boolean):SpeechEngine {
+        override val caps=EngineCaps(null,null,true,true,null,EngineNetwork.CLOUD)
+        val seen=java.util.concurrent.CopyOnWriteArrayList<Int>()
+        override suspend fun transcribe(req:SpeechRequest,deadline:StepDeadline):SpeechOutcome {
+            seen+=req.pcm.size
+            return if(refuse)SpeechOutcome.Failed(FailureKind.BAD_REQUEST,Delivery.NOT_SENT,null,400,"model refused",modelHint=true) else SpeechOutcome.Text("part",null)
+        }
+    }
+    private fun svc(engine:SpeechEngine,model:String,url:String="https://a.example/v1",key:String="k1",target:String="svc",skip:Boolean=false,profile:String=target):RouteStep {
+        val server=ServerConfig(baseUrl=url,model=model)
+        val json=org.json.JSONObject().put("id",profile).put("base_url",url).put("model",model).toString()
+        return RouteStep(FlowStep(target,addedAt=1,id="s-$target",model=model,skipInPrivate=skip),"Svc $target",model,engine,server,key,json)
+    }
+    private fun routeOf(vararg steps:RouteStep,run:FlowRun=FlowRun()):StudioRoute {
+        val first=steps.first()
+        return StudioRoute(false,first.model,first.name,first.server,first.key,steps=steps.toList(),run=run,fingerprint="fp:"+steps.joinToString {it.model})
+    }
+    /** A take whose only step refuses model m1; [fresh] is what the route provider answers when Retry captures again. */
+    private suspend fun TestScope.refusedTake(fresh:(StudioRoute)->StudioRoute,privateTake:Boolean=false,first:(Rec)->StudioRoute={routeOf(svc(it,"m1"))}):Triple<StudioController,Rec,()->StudioRoute> {
+        val mic=Mic();val refused=Rec(true)
+        var current=first(refused)
+        val captured=current
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{current},{true}))
+        if(privateTake)controller.privateSession(true)
+        controller.start();mic.done(if(privateTake)CapturedAudio(TestPcm.speech1s()) else take(1));runCurrent();settle(controller)
+        assertEquals(StudioPhase.ERROR,controller.state.value.phase)
+        assertTrue(controller.state.value.retry);assertTrue(controller.state.value.failure?.modelHint==true)
+        current=fresh(captured)
+        return Triple(controller,refused,{current})
+    }
+    @Test fun retryAfterTheModelWasChangedResendsTheSameAudioWithTheNewModel()=runTest(dispatcher) {
+        val ok=Rec(false)
+        val (controller,refused,_)=refusedTake({routeOf(svc(ok,"m2"))})
+        controller.retry();runCurrent();settle(controller)
+        assertEquals(StudioPhase.READY,controller.state.value.phase)
+        assertEquals(1,refused.seen.size);assertEquals(listOf(refused.seen[0]),ok.seen.toList())
+        controller.close()
+    }
+    @Test fun retryStillRefusesWhenAnythingButTheModelChanged()=runTest(dispatcher) {
+        val variants:Map<String,(Rec)->RouteStep> = linkedMapOf(
+            "address" to { e:Rec -> svc(e,"m2",url="https://b.example/v1") },
+            "key" to { e:Rec -> svc(e,"m2",key="k2") },
+            "connection" to { e:Rec -> svc(e,"m2",target="other",profile="other") },
+            "profile" to { e:Rec -> svc(e,"m2",profile="svc2") },
+        )
+        for((name,make) in variants) {
+            val ok=Rec(false)
+            val (controller,refused,_)=refusedTake({routeOf(make(ok))})
+            controller.retry();runCurrent()
+            assertEquals(name,0,ok.seen.size);assertEquals(name,1,refused.seen.size)
+            assertFalse(name,controller.state.value.retry);assertTrue(name,controller.state.value.message.contains("changed"))
+            controller.close()
+        }
+    }
+    @Test fun retryStillRefusesWhenTheFailureWasNotAModelRefusal()=runTest(dispatcher) {
+        val mic=Mic();val bad=FakeEngine {failed(FailureKind.SERVER_ERROR)};val ok=Rec(false)
+        var current=routeOf(svc(bad,"m1"))
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{current},{true}))
+        controller.start();mic.done(take(1));runCurrent();settle(controller)
+        current=routeOf(svc(ok,"m2"));controller.retry();runCurrent()
+        assertEquals(0,ok.seen.size);assertFalse(controller.state.value.retry);controller.close()
+    }
+    @Test fun aPrivateTakeKeepsItsPrivacyGateOnTheRetryRoute()=runTest(dispatcher) {
+        val skipped=Rec(false);val ok=Rec(false)
+        // Step a may not run in a private take; step b refuses model m1. The fresh route captures both again and must still skip a.
+        val (controller,refused,_)=refusedTake({routeOf(svc(skipped,"ma",target="a",skip=true),svc(ok,"m2",target="b"))},privateTake=true,
+            first={routeOf(svc(Rec(false),"ma",target="a",skip=true),svc(it,"m1",target="b"))})
+        controller.retry();runCurrent();settle(controller)
+        assertEquals("nothing went to the step a private take may not use",0,skipped.seen.size)
+        assertEquals(1,ok.seen.size);assertEquals(StudioPhase.READY,controller.state.value.phase)
+        assertEquals(1,refused.seen.size)
+        controller.close()
+    }
+    @Test fun aSecondRefusalOffersTheModelActionAgain()=runTest(dispatcher) {
+        val again=Rec(true)
+        val (controller,_,_)=refusedTake({routeOf(svc(again,"m2"))})
+        controller.retry();runCurrent();settle(controller)
+        assertEquals(StudioPhase.ERROR,controller.state.value.phase);assertTrue(controller.state.value.retry)
+        assertTrue(controller.state.value.failure?.modelHint==true);assertEquals("s-svc",controller.state.value.failure?.stepId)
+        controller.close()
+    }
 }

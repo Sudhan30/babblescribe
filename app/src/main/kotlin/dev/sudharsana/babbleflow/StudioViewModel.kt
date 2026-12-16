@@ -91,8 +91,36 @@ internal fun StudioState.heldFor(asker:String,audioTemporary:Boolean):TakeHold =
     phase!=StudioPhase.READY && phase!=StudioPhase.ERROR -> TakeHold.NONE
     text!=null && draftDirty -> TakeHold.DRAFT
     phase==StudioPhase.ERROR && retry && audioTemporary -> TakeHold.TEMPORARY_AUDIO
+    // A take saved in Notes whose only open item is a polishing Retry keeps its words and audio there: starting over loses nothing, so it never blocks.
+    entryId!=null && !saving && !copyPending -> TakeHold.NONE
     unsavedWords && !(source==asker && delivered) -> TakeHold.UNSAVED_TEXT
     else -> TakeHold.NONE
+}
+
+/**
+ * Whether [fresh] goes to the same connection, address and key as [captured] and differs only in the model of the step the service refused ([refusedStepId]).
+ * Anything else (another connection, address, key, language, step list, order or flag) is false, because it could send the audio somewhere the person did not choose for this take.
+ * A phone step never qualifies: only a service refuses a model.
+ */
+internal fun sameConnectionNewModel(captured:StudioRoute,fresh:StudioRoute,refusedStepId:String?):Boolean {
+    if(refusedStepId.isNullOrBlank() || captured.steps.isEmpty() || captured.steps.size!=fresh.steps.size)return false
+    if(captured.local!=fresh.local || captured.key!=fresh.key || captured.cloudAllowed!=fresh.cloudAllowed || captured.onEmpty!=fresh.onEmpty || captured.pairLanguage!=fresh.pairLanguage)return false
+    if(captured.server?.copy(model="")!=fresh.server?.copy(model=""))return false
+    fun blind(json:String):String=runCatching {JsonGuard.objectValue(json).apply {remove("model")}.toString()}.getOrDefault(json)
+    var changed=false
+    captured.steps.zip(fresh.steps).forEachIndexed {i,(a,b)->
+        if(a.step.copy(model="")!=b.step.copy(model="") || a.name!=b.name || a.key!=b.key || a.server?.copy(model="")!=b.server?.copy(model=""))return false
+        val sameProfile=a.profileJson==b.profileJson
+        if(!sameProfile && (a.local || blind(a.profileJson)!=blind(b.profileJson)))return false
+        val modelMoved=a.model!=b.model || a.step.model!=b.step.model || a.server?.model!=b.server?.model || !sameProfile
+        if(modelMoved) {
+            if(a.local || a.step.id!=refusedStepId)return false
+            changed=true
+        }
+        // The route level model is the first step's own.
+        if(i==0 && (captured.model!=fresh.model) && !modelMoved)return false
+    }
+    return changed
 }
 
 const val SURFACE_OVERLAY="overlay"
@@ -303,6 +331,8 @@ class StudioController(
     }
     /** No phone model installed gets the download prompt; any other failure to capture the route says what it said, or to choose speech. */
     private fun refreshMessage(failure:Throwable)=if(failure is ModelUnavailable)PhoneOnly.NO_MODEL else failure.message ?: context.getString(R.string.l10n_fin_a_choose_speech)
+    /** Whether polishing may run for a note from [noteSource]: always for the person's own voice; for another person's words only a connection picked on purpose, never "as now". One rule for the start of a re-run and for every route gated after it. */
+    private fun polishRuns(noteSource:String,override:RouteOverride?)=TranscriptSource.isOwnVoice(noteSource) || (override!=null && override.polish!=PolishChoice.AsNow)
     /**
      * The privacy rules for one route, in one place: a private take is marked, and its polishing never goes through a cloud connection, whatever the route
      * was captured as. Cloud steps are left out of the polishing flow, and a step that stays only because its address looks private is held to the real
@@ -314,7 +344,7 @@ class StudioController(
                 CleanupRouting.gate(c,r.privateTake,r.cloudAllowed)?.let {g->r.copy(automaticCleanup=g)} ?: r.copy(automaticCleanup=null,cleanupWarning=CleanupRouting.privacyNotice())
             } ?: r}
             // A shared voice note is another person's words: automatic polishing is off whatever the settings say (PolishChoice.Off).
-            .let {r->if(TranscriptSource.isOwnVoice(source))r else r.copy(automaticCleanup=null,cleanupWarning=null)}
+            .let {r->if(polishRuns(source,override))r else r.copy(automaticCleanup=null,cleanupWarning=null)}
     /** Writes [code] into the manifest of recording [recordingId] on a background thread. Never fails the take. */
     private fun writeLanguage(store:VoiceRecordingStore,ticket:Long,recordingId:String,code:String) {
         startLanguageWrite=sessionScope.launch(Dispatchers.IO) {runCatching {if(ticket==generation)store.setLanguage(recordingId,code)}}
@@ -895,6 +925,15 @@ class StudioController(
             else override?.let {languageOverrideRoute(it,language)} ?: languageRoute(language,null)
         }.getOrNull()
         if(current==null || current.local!=selected.local || current.model!=selected.model || current.server!=selected.server || current.key!=selected.key || current.fingerprint!=selected.fingerprint) {
+            // A service refused the model and the person picked another one: ADR 0017 says Retry uses it. Only when the route is the same in every other way.
+            val failure=mutable.value.failure
+            if(current!=null && failure?.modelHint==true && sameConnectionNewModel(selected,current,failure.stepId)) {
+                val next=runCatching {gate(selected.copy(model=current.model,server=current.server,steps=current.steps,fingerprint=current.fingerprint),selected.privateTake).copy(run=selected.run ?: current.run)}.getOrNull()
+                if(next==null) {mutable.update {it.copy(message=context.getString(R.string.l10n_fin_a_choose_speech))};return}
+                route=next;timing=null
+                process(generation,pcm,next,resume=true,loadOnce=true)
+                return
+            }
             mutable.update {it.copy(message=context.getString(R.string.l10n_fin_a_settings_changed),retry=false)};return
         }
         timing=null // a retried take is not measured: its Stop to text time would include the wait
@@ -1025,7 +1064,7 @@ class StudioController(
     private val recoverPending=AtomicBoolean(false)
     private fun startRecover(record:VoiceRecording,override:RouteOverride?,noteId:String?,selected:StudioRoute,noteSource:String) {
         // Polishing "as now" is automatic polishing, which is off for another person's words. A connection the user picked on purpose still runs.
-        val shown=if(TranscriptSource.isOwnVoice(noteSource) || (override!=null && override.polish!=PolishChoice.AsNow))selected else selected.copy(automaticCleanup=null,cleanupWarning=null)
+        val shown=if(polishRuns(noteSource,override))selected else selected.copy(automaticCleanup=null,cleanupWarning=null)
         timing=null;frozenLanguage=null;id=noteId ?: record.id;created=record.createdAt;route=shown;this.override=override;rerunSession=override!=null;policy=history.policy();active=AtomicBoolean(true)
         takePhrase=commandPhrase(noteSource)
         mutable.value=StudioState(sessionId=id,source=noteSource,durationMs=record.durationMs,locked=true,commandPhrase=takePhrase).carry(mutable.value)
