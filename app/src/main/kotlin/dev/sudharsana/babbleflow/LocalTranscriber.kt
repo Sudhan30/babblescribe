@@ -377,6 +377,9 @@ class LocalTranscriber private constructor(
                 )
             }
 
+            // A catalog transducer folder without its joiner is incomplete, never a Whisper model: encoder and decoder alone would pass as Whisper.
+            if (joiner == null && MODEL_CATALOG.firstOrNull { it.archive == dir.name }?.architecture == ModelArchitecture.NEMO_TRANSDUCER) return null
+
             if (encoder != null && decoder != null) {
                 return DetectedConfig(
                     OfflineRecognizerConfig(
