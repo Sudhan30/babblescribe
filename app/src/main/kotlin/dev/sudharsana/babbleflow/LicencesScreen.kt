@@ -46,9 +46,9 @@ internal val LEGAL_DOCUMENTS = listOf(
     LegalDocument(fontLicenceOf("Inter"), literal("SIL Open Font License 1.1"), "legal/licenses/Inter-OFL.txt"),
     LegalDocument(licenceOf("sherpa-onnx"), literal("Apache License 2.0"), "legal/licenses/sherpa-onnx-Apache-2.0.txt"),
     LegalDocument(licenceOf("ONNX Runtime"), literal("MIT License"), "legal/licenses/onnxruntime-MIT.txt"),
-    // THIRD_PARTY_NOTICE.txt from the litertlm-android AAR, byte for byte (about 2.25 MB). ThirdPartyNoticeTest keeps it equal to the pinned AAR.
     // ThirdPartyNotices.txt of the ONNX Runtime version inside the sherpa-onnx AAR, byte for byte. OnnxRuntimeNoticeTest keeps it equal to the pinned release.
     LegalDocument(thirdPartyOf("ONNX Runtime"), resource(R.string.l10n_set_licences_third_party_sub), ONNXRUNTIME_NOTICE_ASSET, paged = true),
+    // THIRD_PARTY_NOTICE.txt from the litertlm-android AAR, byte for byte (about 2.25 MB). ThirdPartyNoticeTest keeps it equal to the pinned AAR.
     LegalDocument(thirdPartyOf("LiteRT LM"), resource(R.string.l10n_set_licences_third_party_sub), LITERTLM_NOTICE_ASSET, paged = true),
     LegalDocument(licenceOf("pyannote segmentation"), withSpeakers("MIT License"), "legal/licenses/pyannote-segmentation-MIT.txt"),
     LegalDocument(licenceOf("Nemotron"), withSpeechModel("OpenMDW License 1.1"), "legal/licenses/OpenMDW-1.1.txt"),
