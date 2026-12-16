@@ -93,8 +93,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.sudharsana.babbleflow.ui.components.DocumentField
@@ -151,6 +153,24 @@ internal fun studioHeadline(c: Context, state: StudioState, microphone: Boolean)
     StudioPhase.READY -> R.string.studio_head_ready
     StudioPhase.ERROR -> R.string.studio_head_error
 })
+
+/** What a screen reader announces when [studioHeadline] changes: the phase without a step counter. */
+internal fun studioAnnouncement(c: Context, state: StudioState, microphone: Boolean): String = studioHeadline(c, state.copy(chunk = 0, section = 0), microphone)
+
+/**
+ * The Recorder headline. Two things a screen reader does with it, kept apart:
+ * * Touching it reads the visible words in full, step counter included ("Transcribing 2 of 5"). The text is not a live region, so a tick of the counter says nothing by itself.
+ * * Starting, pausing or failing is announced once, politely, by the box around it: a live region whose description is the phase alone ([studioAnnouncement]).
+ *
+ * The box is not a second stop when swiping: it has a child, does not merge its children, so the reader lands on the text and not on the box.
+ */
+@Composable
+internal fun StudioHeadline(state: StudioState, microphone: Boolean, modifier: Modifier = Modifier) {
+    val context = localizedContext()
+    Box(modifier.testTag("studio-headline").semantics { liveRegion = LiveRegionMode.Polite; contentDescription = studioAnnouncement(context, state, microphone) }) {
+        Text(studioHeadline(context, state, microphone), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
 
 private fun resultLabel(c: Context, outcome: String): String = c.getString(when (outcome) {
     "cleaned" -> R.string.l10n_dr_st_polished_text
@@ -252,10 +272,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     NotesPage(lifts = true) {
       RecorderPanes(landscape, left = {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-            Text(
-                studioHeadline(localizedContext(), state, microphone), style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            StudioHeadline(state, microphone)
             StatusLine(listOf(StatusSegment(model.substringBefore(" ("), { navigate(if (local) Routes.MODELS else Routes.SPEECH) })))
         }
 
@@ -533,11 +550,11 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 var pickingFor by remember { mutableStateOf<RefusedModelAction?>(null) }
                 var fixFailed by remember(state.phase, state.failure?.stepId, state.message) { mutableStateOf(false) }
                 if (speechRefused != null) {
-                    Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                         Text(stringResource(R.string.model_refused_notice, speechRefused.connection.name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                     }
-                } else if (state.message.isNotBlank()) Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                } else if (state.message.isNotBlank()) Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                     Text(userText(androidx.compose.ui.platform.LocalContext.current, state.message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
@@ -589,6 +606,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             Text(
                 userText(androidx.compose.ui.platform.LocalContext.current, state.message), style = MaterialTheme.typography.bodyMedium,
                 color = if (state.phase == StudioPhase.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("studio-message"),
             )
         }
     }
