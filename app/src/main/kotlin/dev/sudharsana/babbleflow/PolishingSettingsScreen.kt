@@ -75,11 +75,14 @@ import kotlinx.coroutines.withContext
     // The phone as it stands for the step's own model: a step that names another model than the one this phone would pick is judged, offered and downloaded
     // as that model, and nothing here changes its model. Null while it is being read, when the step counts as running so the page does not flash a warning.
     val phoneChoice by produceState(
-        initialValue = phoneInfo?.takeIf { phoneStep == null || stepModel == null || it.model?.id == stepModel.id },
+        initialValue = phoneInfo?.takeIf { stepDownload !is DownloadState.Done && (phoneStep == null || stepModel == null || it.model?.id == stepModel.id) },
         phoneInfo, stepModel?.id, stepDownload?.javaClass, version, revision,
     ) {
         val base = phoneInfo
-        value = if (phoneStep == null || stepModel == null || base?.model?.id == stepModel.id) base else withContext(Dispatchers.IO) {
+        val justFinished = stepDownload is DownloadState.Done
+        // A finished download is read again from disk, and counts as running until that read is back.
+        if (justFinished) value = null
+        value = if (phoneStep == null || stepModel == null || (!justFinished && base?.model?.id == stepModel.id)) base else withContext(Dispatchers.IO) {
             runCatching {
                 val downloader = LocalModelDownloader(c.filesDir, java.io.File(c.cacheDir, "litertlm"))
                 val device = base?.device ?: LocalPhoneModel.deviceProvider(c)
@@ -302,13 +305,16 @@ import kotlinx.coroutines.withContext
     val phoneOnly by PhoneOnly.state.collectAsState()
     val downloads by LocalPolishDownloads.states.collectAsState()
 
-    LaunchedEffect(revision, version) {
+    // A download that ends changes what is installed: read the phone again then, so the page never keeps the state from before it.
+    val finished = downloads.values.count { it is DownloadState.Done }
+    LaunchedEffect(revision, version, finished) {
         val info = withContext(Dispatchers.IO) { runCatching { PhoneModelInfo.read(c) }.getOrNull() }
         phoneInfo = info
         phoneModel = withContext(Dispatchers.IO) {
             runCatching {
                 val step = flow.steps.firstOrNull { it.enabled && !it.held }
-                if (step?.isPhone == true) step.model.takeIf { it.isNotBlank() }?.let(LocalPolishModels::find) ?: info?.model else null
+                // The app runs the largest installed model that fits, whichever the step names; with nothing installed the step's own model is what would run.
+                if (step?.isPhone == true) info?.takeIf { it.ready }?.model ?: step.model.takeIf { it.isNotBlank() }?.let(LocalPolishModels::find) ?: info?.model else null
             }.getOrNull()
         }
     }

@@ -467,4 +467,38 @@ class PolishingPageActionTest {
         compose.onNodeWithTag("custom-editor").assertExists()
         assertEquals(PolishStyles.LIGHT, PolishStyles.storedId(c))
     }
+
+    @Test fun `a download that finishes while the page is open leaves no hint, no button and no download needed line`() {
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        // The phone was read with no model: the page offers the download. Then the download runs to its end while the page stays open.
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { LocalPolishDownloads.publish(e4b.id, DownloadState.Downloading(0.5f)) }
+        compose.waitForIdle()
+        compose.runOnIdle { installModel(e4b); LocalPolishDownloads.publish(e4b.id, DownloadState.Done) }
+        compose.waitForIdle()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-phone-progress").fetchSemanticsNodes().isEmpty() }
+        compose.onAllNodesWithTag("polish-hint").assertCountEquals(0)
+        compose.onAllNodesWithTag("polish-action").assertCountEquals(0)
+        compose.onAllNodesWithText("Needs a model", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun `the style line describes the installed model when the step names another one, in both directions`() {
+        // Step names E2B (Light only), only E4B (Light and Polished) is installed: Polished runs, so no light only line.
+        PolishStyles.save(c, PolishStyles.POLISHED)
+        installModel(e4b)
+        PolishFlows.addPhone(c, e2b.id, enable = true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-style-polished").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText(c.getString(R.string.polish_style_phone_light_only, e2b.displayName, PolishStyles.displayName(c, PolishStyles.POLISHED))).assertCountEquals(0)
+        compose.onAllNodesWithText(c.getString(R.string.polish_style_phone_light_only, e4b.displayName, PolishStyles.displayName(c, PolishStyles.POLISHED))).assertCountEquals(0)
+    }
+
+    @Test fun `the style line says light only when the installed model is E2B though the step names E4B`() {
+        PolishStyles.save(c, PolishStyles.POLISHED)
+        installModel(e2b)
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithText(c.getString(R.string.polish_style_phone_light_only, e2b.displayName, PolishStyles.displayName(c, PolishStyles.POLISHED))).fetchSemanticsNodes().isNotEmpty() }
+    }
 }
