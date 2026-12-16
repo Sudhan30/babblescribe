@@ -411,11 +411,13 @@ object Connections {
      * slot back exactly as it was stored ([beforeSlot], needing no Keystore). A slot that still holds that text is left alone.
      * The order keeps an old key from ever sitting beside a new address. Throws when a step of the undo is refused: the caller must then not
      * claim the old state is back.
+     * Answers true when the old state is back: the undo ran, or [repairOldKey] put the old key back beside the old record. Answers false when it
+     * changed nothing (the stored record is neither [written] nor [before], or the slot holds a key somebody else wrote, or a flow still names it).
      */
     internal fun discard(c: Context, written: Connection, writtenKey: String, before: Connection? = null, beforeSlot: SecureKeyStorage.KeySlot? = null): Boolean {
         val list = all(c)
         val stored = list.firstOrNull { it.id == written.id } ?: return false
-        if (stored != written) return false
+        if (stored != written) return repairOldKey(c, stored, written, writtenKey, before, beforeSlot)
         val slotNow = SecureKeyStorage.profileSlot(c, written.id)
         val unchangedOld = before != null && beforeSlot != null && slotNow.raw == beforeSlot.raw &&
             connectionOrigin(before.baseUrl) == connectionOrigin(written.baseUrl)
@@ -439,6 +441,23 @@ object Connections {
         if (!unchangedOld) SecureKeyStorage.saveProfileApiKey(c, written.id, "")
         check(c.appPrefs().edit().putString(KEY, Connection.encode(list.filterNot { it.id == written.id } + before)).commit())
         if (!unchangedOld && beforeSlot != null) check(SecureKeyStorage.restoreProfileSlot(c, before.id, beforeSlot))
+        return true
+    }
+
+    /**
+     * The first key clear of an address change can be refused (a full disk) after the running app already lost the old key, while the old record stays
+     * stored. The record is then [before] and the slot differs from [beforeSlot]. Puts [beforeSlot] back, only beside that old record (same id and
+     * address). A slot that is empty or holds [writtenKey] is replaced; a slot with any other key is left alone, somebody else wrote it. Throws when
+     * the restore is refused. True when the old key is back, false when nothing was changed.
+     */
+    private fun repairOldKey(c: Context, stored: Connection, written: Connection, writtenKey: String, before: Connection?, beforeSlot: SecureKeyStorage.KeySlot?): Boolean {
+        if (before == null || beforeSlot == null || stored != before) return false
+        val slotNow = SecureKeyStorage.profileSlot(c, before.id)
+        if (slotNow.raw == beforeSlot.raw) return false
+        val currentKey = SecureKeyStorage.profileApiKey(c, before.id)
+        val ours = slotNow.raw == null || (writtenKey.isNotEmpty() && currentKey == writtenKey)
+        if (!ours) return false
+        check(SecureKeyStorage.restoreProfileSlot(c, before.id, beforeSlot))
         return true
     }
 

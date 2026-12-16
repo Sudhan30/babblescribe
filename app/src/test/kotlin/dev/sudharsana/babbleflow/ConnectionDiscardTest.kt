@@ -56,6 +56,41 @@ class ConnectionDiscardTest {
         assertEquals(slot.raw, SecureKeyStorage.profileSlot(c, PAIRED_SERVER_ID).raw)
         assertEquals("My GPU server", Connections.get(c, PAIRED_SERVER_ID)?.name)
     }
+
+    // The first key clear of an address change was refused: the old record is still stored, the running app lost the old key.
+    private fun loseKeyKeepOldRecord() { SecureKeyStorage.restoreProfileSlot(c, PAIRED_SERVER_ID, SecureKeyStorage.KeySlot(null)) }
+
+    @Test fun `an old record stored with a lost key gets the old key back`() {
+        val slot = SecureKeyStorage.profileSlot(c, PAIRED_SERVER_ID)
+        loseKeyKeepOldRecord()
+        assertEquals(true, Connections.discard(c, new, "tok-new", before = old, beforeSlot = slot))
+        assertEquals("https://old.example.org/v1", Connections.get(c, PAIRED_SERVER_ID)?.baseUrl)
+        assertEquals("tok-old", SecureKeyStorage.profileApiKey(c, PAIRED_SERVER_ID))
+    }
+
+    @Test fun `a key somebody else wrote is left alone`() {
+        val slot = SecureKeyStorage.profileSlot(c, PAIRED_SERVER_ID)
+        loseKeyKeepOldRecord()
+        SecureKeyStorage.saveProfileApiKey(c, PAIRED_SERVER_ID, "tok-foreign")
+        assertEquals(false, Connections.discard(c, new, "tok-new", before = old, beforeSlot = slot))
+        assertEquals("tok-foreign", SecureKeyStorage.profileApiKey(c, PAIRED_SERVER_ID))
+    }
+
+    @Test fun `the repair never puts the old key beside a record that is not the old one`() {
+        val slot = SecureKeyStorage.profileSlot(c, PAIRED_SERVER_ID)
+        Connections.save(c, new, "tok-new") // the record moved on
+        loseKeyKeepOldRecord()
+        val other = new.copy(baseUrl = "https://third.example.org/v1")
+        assertEquals(false, Connections.discard(c, other, "tok-x", before = old, beforeSlot = slot))
+        assertNull(SecureKeyStorage.profileSlot(c, PAIRED_SERVER_ID).raw)
+    }
+
+    @Test fun `a refused key restore during the repair throws`() {
+        val slot = SecureKeyStorage.profileSlot(c, PAIRED_SERVER_ID)
+        loseKeyKeepOldRecord()
+        val flaky = FlakyPrefsContext(c) { it != Prefs.FILE }
+        assertThrows(IllegalStateException::class.java) { Connections.discard(flaky, new, "tok-new", before = old, beforeSlot = slot) }
+    }
 }
 
 class KeySlotTextTest {
