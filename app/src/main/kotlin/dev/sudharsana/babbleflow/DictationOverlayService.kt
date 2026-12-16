@@ -458,8 +458,11 @@ class DictationOverlayService : AccessibilityService() {
                         if(sessionProviders?.commands==true && session.commandPhrase!=null && originalTargetValid() && (instruction!=null || trailing!=null)) {
                             state=State.TRANSCRIBING;commandRunning=true;applyPill(OverlayPill.command(pillWords))
                             val privateTake=session.privateResult
-                            if(instruction!=null)handleVoiceCommand(instruction,privateTake=privateTake) else handleVoiceCommand(trailing!!.instruction,trailing.content,privateTake)
-                        } else {done=if(injectText(text,feedback=null,arm=true))PillDone.INSERTED else PillDone.NOT_INSERTED;if(done==PillDone.INSERTED)hapticStep(MicOrbState.INSERTED);controller.clipboardFinished(true)}
+                            // A pure instruction consumed the whole take. With dictated words before the command the take is handled only once the answer was really placed.
+                            val takeId=session.sessionId
+                            if(instruction!=null) {handleVoiceCommand(instruction,privateTake=privateTake);controller.commandHandled(takeId)}
+                            else runVoiceCommand(trailing!!.instruction,trailing.content,privateTake) {placed->controller.commandPlaced(takeId,placed)}
+                        } else {val placed=placeText(text,feedback=null,arm=true);done=if(placed==Placement.INSERTED)PillDone.INSERTED else PillDone.NOT_INSERTED;if(done==PillDone.INSERTED)hapticStep(MicOrbState.INSERTED);controller.clipboardFinished(placed.reached)}
                     }
                 }
                 updatePill(session,done)
@@ -2162,7 +2165,10 @@ class DictationOverlayService : AccessibilityService() {
      * field's entire content with the result. With [dictated] (text spoken
      * before the trigger phrase) the command runs on that text instead, and
      * the result is inserted like normal dictation. */
-    private fun handleVoiceCommand(instruction: String, dictated: String? = null, privateTake: Boolean = true) {
+    private fun handleVoiceCommand(instruction: String, dictated: String? = null, privateTake: Boolean = true) = runVoiceCommand(instruction, dictated, privateTake)
+
+    /** Runs a voice command. [onPlaced] hears what became of the answer when it was placed (only for a command with dictated words). */
+    private fun runVoiceCommand(instruction: String, dictated: String?, privateTake: Boolean, onPlaced: (Placement) -> Unit = {}) {
         if(PhoneOnly.isOn()) {handler.post {toast(userText(this,PhoneOnly.COMMAND_PAUSED));goIdle()};return}
         val route=sessionProviders ?: return
         // Read now, not when recording started: the user may have turned Phone and my server only on since.
@@ -2214,8 +2220,11 @@ class DictationOverlayService : AccessibilityService() {
                         toast(getString(R.string.command_failed, localProblem(result.error ?: getString(R.string.empty_response))))
                     out == CommandProcessor.UNSUPPORTED ->
                         toast(getString(R.string.command_not_recognized))
-                    dictated != null ->
-                        if (injectText(out)) { hapticStep(MicOrbState.INSERTED); showFeedback(getString(R.string.command_applied), 2000) }
+                    dictated != null -> {
+                        val placed = placeText(out)
+                        if (placed == Placement.INSERTED) { hapticStep(MicOrbState.INSERTED); showFeedback(getString(R.string.command_applied), 2000) }
+                        onPlaced(placed)
+                    }
                     else -> replaceFieldText(out, expectedHash)
                 }
                 goIdle()
@@ -2329,10 +2338,18 @@ class DictationOverlayService : AccessibilityService() {
         feedback: String? = getString(R.string.copied_to_clipboard),
         feedbackDurationMs: Long = 2000,
         arm: Boolean = false,
-    ): Boolean {
+    ): Boolean = placeText(rawText, feedback, feedbackDurationMs, arm) == Placement.INSERTED
+
+    /** Puts [rawText] on the clipboard and into the original field when it can. Says what really happened, so the take is marked delivered only when it was. */
+    private fun placeText(
+        rawText: String,
+        feedback: String? = getString(R.string.copied_to_clipboard),
+        feedbackDurationMs: Long = 2000,
+        arm: Boolean = false,
+    ): Placement {
         lastInsertion?.node?.recycle(); lastInsertion = null
         val text = sanitizeInsertedText(rawText)
-        if (instance !== this || !prefs().getBoolean("service_master_enabled", true)) return false
+        if (instance !== this || !prefs().getBoolean("service_master_enabled", true)) return Placement.NONE
         copyToClipboard(text)
 
         // Bind insertion to the field that was focused when recording began.
@@ -2362,7 +2379,7 @@ class DictationOverlayService : AccessibilityService() {
         Log.i(TAG, if (injected) "Text injection action reported success" else "No injection action succeeded; clipboard fallback only") // language-neutral-ok: log line, never shown
         if (!injected) feedback?.let { showFeedback(it, feedbackDurationMs) }
         if (injected && expectation != null) lastInsertion = PreparedInsertion(expectation, before!!.copy(), target!!.windowId, targetGeneration)
-        return injected
+        return if (injected) Placement.INSERTED else Placement.CLIPBOARD
     }
 
     /** [privacy] Puts dictated text on the clipboard (needed: paste-based

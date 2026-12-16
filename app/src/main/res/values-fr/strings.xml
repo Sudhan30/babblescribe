@@ -2024,6 +2024,9 @@
     <string name="l10n_st_close_result">Fermer le résultat</string>
     <string name="l10n_st_close_unsaved_title">Fermer ce résultat ?</string>
     <string name="l10n_st_close_unsaved_body">Les mots à l\'écran ne sont pas enregistrés et seront effacés. Copiez-les ou exportez-les d\'abord si vous voulez les garder.</string>
+    <string name="studio_close_failed_title">Fermer sans réessayer ?</string>
+    <string name="studio_close_failed_body">Cet enregistrement n\'est pas sauvegardé. Si vous le fermez, son audio sera perdu et vous ne pourrez plus réessayer.</string>
+    <string name="studio_close_failed_keep">Garder pour réessayer</string>
     <string name="l10n_st_choose_speech_connection">Choisissez une connexion vocale</string>
     <string name="l10n_st_choose_offline_model">Choisissez un modèle hors ligne</string>
     <string name="l10n_st_route_on_phone">Sur le téléphone</string>

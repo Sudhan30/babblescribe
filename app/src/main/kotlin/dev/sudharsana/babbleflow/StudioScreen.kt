@@ -187,10 +187,12 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     var askNew by remember { mutableStateOf<String?>(null) }
     var askClose by remember { mutableStateOf<String?>(null) }
     var askDiscard by remember { mutableStateOf<String?>(null) }
+    var askCloseFailed by remember { mutableStateOf<String?>(null) }
     val confirmNew = askNew != null && askNew == state.sessionId
     val confirmClose = askClose != null && askClose == state.sessionId
     val confirmDiscard = askDiscard != null && askDiscard == state.sessionId
-    LaunchedEffect(state.sessionId) { askNew = null; askClose = null; askDiscard = null }
+    val confirmCloseFailed = askCloseFailed != null && askCloseFailed == state.sessionId
+    LaunchedEffect(state.sessionId) { askNew = null; askClose = null; askDiscard = null; askCloseFailed = null }
     fun stillAsked(asked: String?) = asked != null && controller.state.value.sessionId == asked
     // Keyed on the take, so a "Changes saved" line from one take never shows under the next.
     var resultMessage by remember(state.sessionId) { mutableStateOf("") }
@@ -210,6 +212,12 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
 
     fun newRecording() {
         if (unsavedText) askNew = state.sessionId else startFresh()
+    }
+
+    // Closing a failed take drops its recording when that recording is temporary (a private take, history off, a keyboard take) and still offers Retry:
+    // the only copy of the audio. A recording kept in Notes, or a take with no Retry, closes at once.
+    fun closeFailedTake() {
+        if (controller.takeHeldFor(SURFACE_OVERLAY) == TakeHold.TEMPORARY_AUDIO) askCloseFailed = state.sessionId else controller.cancel()
     }
 
     // Closing a result that cannot be saved clears the take (and with it the editor, which is keyed on the result's text). Always ask when words would go:
@@ -277,6 +285,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 onPauseResume = controller::pauseResume,
                 onDiscard = { askDiscard = state.sessionId },
                 onCancel = controller::cancel,
+                onCloseFailed = ::closeFailedTake,
                 onRetry = { if (state.retry) controller.retry() else startFresh() },
                 compact = landscape,
             )
@@ -359,6 +368,15 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             dismissButton = { TextButton({ askDiscard = null }) { Text(stringResource(R.string.l10n_st_keep_recording)) } },
         )
     }
+    if (confirmCloseFailed) {
+        AdaptiveAlertDialog(
+            onDismissRequest = { askCloseFailed = null },
+            title = { Text(stringResource(R.string.studio_close_failed_title)) },
+            text = { Text(stringResource(R.string.studio_close_failed_body)) },
+            confirmButton = { TextButton({ val asked = askCloseFailed; askCloseFailed = null; if (stillAsked(asked)) controller.cancel() }, Modifier.testTag("close-failed-confirm")) { Text(stringResource(R.string.l10n_st_close_result)) } },
+            dismissButton = { TextButton({ askCloseFailed = null }, Modifier.testTag("close-failed-keep")) { Text(stringResource(R.string.studio_close_failed_keep)) } },
+        )
+    }
     if (confirmClose) {
         AdaptiveAlertDialog(
             onDismissRequest = { askClose = null },
@@ -433,6 +451,8 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     onMeeting: () -> Unit = {},
     /** Landscape: tighter gaps and a shorter waveform, so the timer and the orb fit above the bottom bar. */
     compact: Boolean = false,
+    /** Close result on a failed take. The screen asks first when closing would drop audio that still offers Retry. */
+    onCloseFailed: () -> Unit = onCancel,
 ) {
     val c = androidx.compose.ui.platform.LocalContext.current
     var stepRevision by remember { mutableIntStateOf(0) }
@@ -559,7 +579,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextAction(onCancel) { Text(stringResource(R.string.l10n_st_close_result)) }
+                TextAction(onCloseFailed, Modifier.testTag("close-failed")) { Text(stringResource(R.string.l10n_st_close_result)) }
             }
             StudioPhase.READY -> Unit
         }

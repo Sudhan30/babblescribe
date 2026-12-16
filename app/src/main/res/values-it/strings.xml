@@ -2021,6 +2021,9 @@
     <string name="l10n_st_close_result">Chiudi il risultato</string>
     <string name="l10n_st_close_unsaved_title">Chiudere questo risultato?</string>
     <string name="l10n_st_close_unsaved_body">Le parole sullo schermo non sono salvate e verranno cancellate. Copiale o esportale prima se vuoi conservarle.</string>
+    <string name="studio_close_failed_title">Chiudere senza riprovare?</string>
+    <string name="studio_close_failed_body">Questa registrazione non è salvata. Se la chiudi, il suo audio andrà perso e non potrai riprovare.</string>
+    <string name="studio_close_failed_keep">Tieni per riprovare</string>
     <string name="l10n_st_choose_speech_connection">Scegli una connessione vocale</string>
     <string name="l10n_st_choose_offline_model">Scegli un modello offline</string>
     <string name="l10n_st_route_on_phone">Sul telefono</string>
