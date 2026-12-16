@@ -399,6 +399,13 @@ internal fun usablePairedServer(c: Context): Connection? {
     }
 }
 
+/** Whether the stored record or key slot of [id] differs from what it was before the tap. Reads only, needs no Keystore. */
+private fun stillChanged(c: Context, id: String, before: Connection?, beforeSlot: SecureKeyStorage.KeySlot?): Boolean {
+    val now = Connections.get(c, id)
+    if (before == null) return now != null
+    return now != before || (beforeSlot != null && SecureKeyStorage.profileSlot(c, id).raw != beforeSlot.raw)
+}
+
 @Composable internal fun GuidedSpeechConfirm(
     c: Context,
     prefs: SharedPreferences,
@@ -469,11 +476,13 @@ internal fun usablePairedServer(c: Context): Connection? {
             // The undo must never throw out of the tap. It restores the remembered record, then the old key as stored; when a step of it is refused, the message asks the person to check, and never says the old state is back.
             val undone = written?.let { w ->
                 runCatching {
-                    if (beforeConn == null) {
+                    val refused = !(if (beforeConn == null) {
                         Connections.discard(c, w, writtenKey)
                     } else {
                         Connections.discard(c, w, writtenKey, before = beforeConn, beforeSlot = beforeSlot)
-                    }
+                    })
+                    // False also means nothing was written (the save was refused first). Only a record or key still changed is a failed undo.
+                    check(!(refused && stillChanged(c, w.id, beforeConn, beforeSlot)))
                 }
             }
             confirmError = when {
