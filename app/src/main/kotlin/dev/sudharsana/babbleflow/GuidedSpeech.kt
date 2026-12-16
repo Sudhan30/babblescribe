@@ -418,6 +418,7 @@ internal fun usablePairedServer(c: Context): Connection? {
     val errAddText = stringResource(R.string.flowscr_err_add)
     val netDeniedText = stringResource(R.string.l10n_fin_c_net_denied)
     val needsSetupText = stringResource(R.string.flow_reason_setup, connection.name)
+    val checkDetailsText = stringResource(R.string.l10n_srv_check_details)
 
     val switchedOffNames = remember(connection.id) { SpeechFlows.switchedOffBy(c, connection.id) }
     val skipsPrivate = remember(connection.id, confirmModel, confirmLanguage) {
@@ -464,14 +465,21 @@ internal fun usablePairedServer(c: Context): Connection? {
             BrowserPanel.endSession(c)
             onConfirmed()
         }.onFailure { err ->
-            written?.let { w ->
-                if (beforeConn == null) {
-                    Connections.discard(c, w, writtenKey)
-                } else {
-                    Connections.discard(c, w, writtenKey, before = beforeConn, beforeKey = beforeKey)
+            // The undo must never throw out of the tap: a second Keystore failure here would crash it and lose the old key.
+            val undone = written?.let { w ->
+                runCatching {
+                    if (beforeConn == null) {
+                        Connections.discard(c, w, writtenKey)
+                    } else {
+                        Connections.discard(c, w, writtenKey, before = beforeConn, beforeKey = beforeKey)
+                    }
                 }
             }
-            confirmError = if (err is StepNotReady) "$errAddText\n$needsSetupText" else errAddText
+            confirmError = when {
+                undone?.isFailure == true -> "$errAddText\n$checkDetailsText"
+                err is StepNotReady -> "$errAddText\n$needsSetupText"
+                else -> errAddText
+            }
         }
     }
 

@@ -71,21 +71,42 @@ class GuidedServerPathTest {
         }
     }
 
-    @Test fun `failed confirm restores remembered server record and token together`() {
-        val oldConn = Connection(PAIRED_SERVER_ID, "My GPU server", ConnectionKind.PAIRED, "https://old.example.org/v1", allowNoKey = true)
-        Connections.save(c, oldConn, "")
-        // oldConn has no key (allowNoKey), so usablePairedServer is true? Make it invalid by clearing key while allowNoKey=false:
-        val invalidOld = Connection(PAIRED_SERVER_ID, "My GPU server", ConnectionKind.PAIRED, "https://old.example.org/v1", allowNoKey = false)
-        prefs.edit().putString(Connections.KEY, Connection.encode(listOf(invalidOld))).commit()
-        SecureKeyStorage.saveProfileApiKey(c, PAIRED_SERVER_ID, "")
+    private val oldServer = Connection(PAIRED_SERVER_ID, "My GPU server", ConnectionKind.PAIRED, "https://old.example.org/v1", allowNoKey = false)
+    private val newServer = Connection(PAIRED_SERVER_ID, "My GPU server", ConnectionKind.PAIRED, "https://new.example.org/v1", allowNoKey = false)
 
-        // Put a valid token on oldConn? Wait: if oldConn had a blank token and allowNoKey=false, usablePairedServer is null, so code dialog shows.
-        // Test discard directly with a remembered record + token when key write fails:
-        val newConn = Connection(PAIRED_SERVER_ID, "My GPU server", ConnectionKind.PAIRED, "https://new.example.org/v1", allowNoKey = false)
-        Connections.save(c, newConn, "tok-new")
-        assertTrue(Connections.discard(c, newConn, "tok-new", before = invalidOld, beforeKey = "tok-old"))
+    private fun showServerConfirm() {
+        Connections.save(c, oldServer, "tok-old")
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                GuidedSpeechConfirm(
+                    c, prefs, newServer, "tok-new", writeConnection = true, isServer = true, confirmModel = "whisper-large-v3", confirmLanguage = "auto",
+                    clipStamp = null, onConfirmed = {}, onDismiss = {},
+                )
+            }
+        }
+    }
+
+    @Test fun `failed confirm restores remembered server record and token together`() {
+        showServerConfirm()
+        // The step write fails after the new record and token were committed; the undo must put the old record and the old token back.
+        FakeAndroidKeyStore.failGetKey = { Throwable().stackTrace.any { it.methodName == "useFirst" } }
+        compose.onNodeWithText("Use for dictation").performClick()
+        compose.onNodeWithText(c.getString(R.string.flowscr_err_add), substring = true).assertIsDisplayed()
+        compose.onAllNodesWithText(c.getString(R.string.l10n_srv_check_details), substring = true).assertCountEquals(0)
+        FakeAndroidKeyStore.failGetKey = null
         assertEquals("https://old.example.org/v1", Connections.get(c, PAIRED_SERVER_ID)?.baseUrl)
         assertEquals("tok-old", SecureKeyStorage.profileApiKey(c, PAIRED_SERVER_ID))
+    }
+
+    @Test fun `a failing undo does not crash the tap and the person is told to check the connection`() {
+        showServerConfirm()
+        FakeAndroidKeyStore.failGetKey = {
+            Throwable().stackTrace.any { it.methodName == "useFirst" || (it.className.endsWith("Connections") && it.methodName.startsWith("discard")) }
+        }
+        compose.onNodeWithText("Use for dictation").performClick()
+        FakeAndroidKeyStore.failGetKey = null
+        compose.onNodeWithText(c.getString(R.string.l10n_srv_check_details), substring = true).assertIsDisplayed()
+        compose.onNodeWithText(c.getString(R.string.flowscr_err_add), substring = true).assertIsDisplayed()
     }
 
     @Test fun `already paired server with no step goes straight to confirm with blank model and survives rotation`() {
