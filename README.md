@@ -55,7 +55,7 @@
 * Bring your own speech service: OpenAI, Groq, OpenRouter, ElevenLabs, Sarvam, Deepgram, Google Gemini (a free AI Studio key works), another compatible API, or your own server.
 
 **Polishing**
-* Optional punctuation, fewer filler words and light grammar, using a text connection you choose. Off by default. A failure always keeps your raw transcript.
+* Optional punctuation, fewer filler words and light grammar, with a model on your phone or a connection you choose. Off until you turn on Polish my dictation in Settings, Polishing. A failure always keeps your raw transcript.
 
 **Notes**
 * Transcripts and original audio stay on the phone, encrypted, in the Notes tab. Search, edit, pin, share or export them, or use a private session.
