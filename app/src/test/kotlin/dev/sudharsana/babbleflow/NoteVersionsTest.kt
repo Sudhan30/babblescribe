@@ -19,6 +19,7 @@ class NoteVersionsTest {
     private val cipher=AesHistoryCipher {key}
     private lateinit var versionDb:NoteVersionDatabase
     private lateinit var versions:NoteVersions
+    private lateinit var versions2:NoteVersions
     @Before fun setup() {
         versionDb=NoteVersionDatabase(app,"v-${UUID.randomUUID()}.db");versions=NoteVersions(versionDb,cipher)
     }
@@ -48,6 +49,40 @@ class NoteVersionsTest {
         assertNull("a missing id",versions.get("n1","nope",0))
         assertNull("a note id that breaks the contract",versions.get("a/b","v1",0))
         assertNull("a version id that breaks the contract",versions.get("n1","a/b",0))
+    }
+    @Test fun `get returns while another thread holds the store lock`() {
+        versions.put(version("v1",1),0,NONE)
+        val held=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)
+        // put, list, sweep and wipe hold this monitor through their slow work; the first frame must not wait for it.
+        val holder=Thread {synchronized(versions) {held.countDown();release.await(30,java.util.concurrent.TimeUnit.SECONDS)}}.apply {isDaemon=true;start()}
+        try {
+            assertTrue(held.await(5,java.util.concurrent.TimeUnit.SECONDS))
+            val result=java.util.concurrent.atomic.AtomicReference<String?>()
+            val reader=Thread {result.set(versions.get("n1","v1",0)?.text)}.apply {isDaemon=true;start()}
+            reader.join(5000)
+            assertFalse("get waited for the store lock",reader.isAlive)
+            assertEquals("Some text v1",result.get())
+        } finally {release.countDown();holder.join(5000)}
+    }
+    @Test fun `a read that starts while the store is wiped cannot reopen the file being deleted`() {
+        val name="w-${UUID.randomUUID()}.db"
+        var reader:Thread?=null
+        // The read starts inside deleteDatabase, between close and delete. Without one lock over both, it reopens the old file and the helper keeps a handle to a deleted file.
+        val context=object:android.content.ContextWrapper(app) {
+            override fun deleteDatabase(name:String):Boolean {
+                reader=Thread {runCatching {versions2.get("n1","v1",0)}}.apply {isDaemon=true;start()}
+                reader!!.join(500)
+                return super.deleteDatabase(name)
+            }
+        }
+        val database=NoteVersionDatabase(context,name);versions2=NoteVersions(database,cipher)
+        versions2.put(version("v1",1),0,NONE)
+        versions2.wipe()
+        reader?.join(5000)
+        versions2.put(version("v2",2),0,NONE)
+        database.close()
+        val reopened=NoteVersions(NoteVersionDatabase(app,name),cipher)
+        assertEquals(listOf("v2"),reopened.list("n1",0).map {it.id})
     }
     @Test fun `neither a note nor a label blob opens as a version`() {
         val note=cipher.encrypt("x".toByteArray(),"n1:1".toByteArray());val label=cipher.encrypt("x".toByteArray(),NoteLabels.aadFor("n1",0))
