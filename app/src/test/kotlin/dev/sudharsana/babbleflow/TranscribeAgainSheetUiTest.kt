@@ -50,7 +50,7 @@ class TranscribeAgainSheetUiTest {
         restoration.setContent {TranscribeAgainSheet(app,record,{dismissed++},{ran=it})}
         chooseModel()
         compose.onNodeWithTag("rerun-speech").performScrollTo().performClick()
-        compose.onNodeWithText("Add speech API").performScrollTo().performClick()
+        compose.onNodeWithText("Add speech connection").performScrollTo().performClick()
         compose.onNodeWithText("Add speech connection").assertExists()
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
@@ -165,7 +165,7 @@ class TranscribeAgainSheetUiTest {
 
     @Test fun `a speech API can be added here without being added to the flow`() {
         show(); chooseModel(); compose.onNodeWithTag("rerun-speech").performClick()
-        compose.onNodeWithText("Add speech API").performClick()
+        compose.onNodeWithText("Add speech connection").performClick()
         compose.onNodeWithText("New connection…").performClick()
         compose.onNodeWithText("Custom OpenAI compatible").performClick()
         compose.onNodeWithText("Name").performTextClearance(); compose.onNodeWithText("Name").performTextInput("Another API")
@@ -311,7 +311,7 @@ class TranscribeAgainSheetUiTest {
 
     @Test fun `coming back from adding a speech API shows its Send label and sends nothing`() {
         show(); chooseModel(); compose.onNodeWithTag("rerun-speech").performClick()
-        compose.onNodeWithText("Add speech API").performClick()
+        compose.onNodeWithText("Add speech connection").performClick()
         compose.onNodeWithText("New connection…").performClick()
         compose.onNodeWithText("Custom OpenAI compatible").performClick()
         compose.onNodeWithText("Name").performTextClearance(); compose.onNodeWithText("Name").performTextInput("Another API")

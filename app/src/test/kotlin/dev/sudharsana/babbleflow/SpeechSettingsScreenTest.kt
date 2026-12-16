@@ -146,7 +146,7 @@ class SpeechSettingsScreenTest {
         SpeechFlows.save(c, SpeechFlow(2, listOf(st(PHONE_TARGET), st("or", held = true))))
         show()
         compose.onNodeWithText("Needs your OK").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Waiting for your OK: OpenRouter").assertIsDisplayed()
+        compose.onNodeWithText("Needs your OK: OpenRouter").assertIsDisplayed()
         compose.onNodeWithText("Needs your OK").performClick()
         assertEquals(listOf(Routes.FLOW), navigated)
     }

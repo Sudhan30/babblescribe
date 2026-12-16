@@ -206,7 +206,7 @@ class StudioViewModelTest {
         mic.finish(audio);runCurrent()
         while(controller.state.value.phase==StudioPhase.PROCESSING) {delay(10);yield()}
         assertEquals("keyboard",repo.entries().single().source)
-        controller.keyboardDelivered(true);assertEquals("Inserted · saved in History",controller.state.value.message)
+        controller.keyboardDelivered(true);assertEquals("Inserted · saved in Notes",controller.state.value.message)
         controller.keyboardDelivered(false);assertEquals("The field changed · kept in BabbleScribe",controller.state.value.message)
         controller.cancel();controller.close()
     }

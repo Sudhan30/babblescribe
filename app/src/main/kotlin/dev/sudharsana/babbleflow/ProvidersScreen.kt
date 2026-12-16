@@ -311,12 +311,12 @@ internal class KeyInputState(
         when {
             verdict is ShapeVerdict.LooksLike -> {
                 messageKind = StatusKind.Problem
-                message = c.getString(R.string.key_shape_looks_like, verdict.other.title) + ". " + c.getString(R.string.paste_key_nothing_sent)
+                message = c.getString(R.string.key_shape_looks_like, verdict.other.title)
                 offerCheckAnyway = provider.keyCheck != null
             }
             verdict is ShapeVerdict.DoesNotMatch -> {
                 messageKind = StatusKind.Problem
-                message = c.getString(R.string.key_shape_mismatch, provider.title) + ". " + c.getString(R.string.paste_key_nothing_sent)
+                message = c.getString(R.string.key_shape_mismatch, provider.title)
                 offerCheckAnyway = provider.keyCheck != null
             }
             !ownAddress -> {

@@ -148,8 +148,8 @@ class SettingsScreenshotTest {
         // More holds the data, backup, permissions, appearance and About rows.
         compose.onNodeWithText("More").performClick()
         compose.onNodeWithText("Backup & restore").performScrollTo()
-        compose.waitUntilIdling { compose.onAllNodesWithText("42 saved notes · clears your scorecard").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("42 saved notes · clears your scorecard").assertIsDisplayed()
+        compose.waitUntilIdling { compose.onAllNodesWithText("42 saved notes · clears your Insights").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("42 saved notes · clears your Insights").assertIsDisplayed()
         capture("history-settings", appearance)
         compose.onNodeWithText("Licences").performScrollTo()
         compose.onNodeWithText("ABOUT").assertIsDisplayed()
@@ -167,7 +167,7 @@ class SettingsScreenshotTest {
     @Test fun settingsHasNoDuplicateEntryPoints() {
         seedPhone("Light"); app("typing")
         // The keyboard mic refresh lives in setup, not in settings, and insights is reached from Home and History.
-        compose.onNodeWithText("Refresh keyboard mic").assertDoesNotExist()
+        compose.onNodeWithText("Refresh floating mic").assertDoesNotExist()
         compose.onNodeWithText("Insights").assertDoesNotExist()
         assertEquals(1, compose.onAllNodesWithText("Floating mic").fetchSemanticsNodes().size)
     }
@@ -364,7 +364,7 @@ class SettingsScreenshotTest {
 
     @Test fun learnMoreStartsCollapsedAndExpandsInPlace() {
         seedPhone("Light"); seedProviders(); app("polishing")
-        val detail = "Only the transcript goes to the connections in your polishing flow, in the order you set, and only when the step before cannot polish a part. Your paired server polishes when its polishing model is activated. If every step fails, BabbleScribe keeps your original words and shows Retry polishing. Every language and script you speak is kept."
+        val detail = "Only the transcript goes to the connections in your polishing flow, in the order you set, and only when the step before cannot polish a part. Your GPU server polishes when its polishing model is activated. If every step fails, BabbleScribe keeps your original words and shows Retry polishing. Every language and script you speak is kept."
         compose.onNodeWithText(detail).assertDoesNotExist()
         compose.onAllNodesWithText("Learn more")[0].performScrollTo().performClick()
         compose.onNodeWithText(detail).performScrollTo().assertIsDisplayed()

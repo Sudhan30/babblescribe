@@ -16,12 +16,21 @@ class UserTextTest {
 
     @Test fun `in English every known message reads as it always did and an unknown one passes through`() {
         listOf(
-            TidyRun.TOO_BIG, TidyRun.NOTHING_TO_TIDY, TidyRun.UNCHANGED, TidyRun.PLAN_FAILED, RewriteRun.NEEDS_ROUTE, TranscriptRewrite.SERVER_CANNOT,
+            TidyRun.PLAN_FAILED, RewriteRun.NEEDS_ROUTE, TranscriptRewrite.SERVER_CANNOT,
             PhoneOnly.REWRITE_PAUSED, PolishSample.ON_PHONE, VersionKeepException.MESSAGE, PhoneOnly.RELATIONSHIP, "Accepted",
             "Goes to your server (a.example).", "Sends this note to Groq (api.groq.com). Their terms apply. May be charged.",
             "Where this goes changed. Goes to your server (a.example). Tap again to continue.", "Accepted · this phone ran Polished instead",
-            "Stopped early · Accepted", "2 of 5 parts tidied · the rest kept as it was", "A provider said no",
+            "Stopped early · Accepted", "A provider said no",
         ).forEach { assertEquals(it, userText(c, it)) }
+    }
+
+    /** The stored English keys (code constants) stay, and each still displays, now in the polish words. */
+    @Test fun `saved tidy messages still display, in the polish words`() {
+        assertEquals("This note is too long to polish at once", userText(c, TidyRun.TOO_BIG))
+        assertEquals("Nothing to polish", userText(c, TidyRun.NOTHING_TO_TIDY))
+        assertEquals("Already polished · nothing to change", userText(c, TidyRun.UNCHANGED))
+        assertEquals("2 of 5 parts polished · the rest kept as it was", userText(c, "2 of 5 parts tidied · the rest kept as it was"))
+        assertEquals("Accepted · your GPU server ran X instead", userText(c, "Accepted · your paired server ran X instead"))
     }
 
     @Test @Config(qualifiers = "es") fun `in Spanish the known messages change and the host and counts survive`() {
@@ -38,7 +47,8 @@ class UserTextTest {
     private val titleReasons = listOf(TitleButtonRoute.NOTHING_CHOSEN, TitleButtonRoute.CLOUD_OFF, TitleButtonRoute.PHONE_ONLY, PhoneOnly.TITLE_PAUSED, UserText.CLOUD_OFF_PRIVATE)
 
     @Test fun `in English every Suggest title reason reads as it always did`() {
-        titleReasons.forEach { assertEquals(it, userText(c, it)) }
+        titleReasons.filter { it != UserText.CLOUD_OFF_PRIVATE }.forEach { assertEquals(it, userText(c, it)) }
+        assertTrue(!userText(c, UserText.CLOUD_OFF_PRIVATE).contains("private take"))
     }
 
     @Test @Config(qualifiers = "ja") fun `in Japanese every Suggest title reason is in the phone's language`() {
