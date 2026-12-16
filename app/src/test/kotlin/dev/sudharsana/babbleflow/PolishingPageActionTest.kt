@@ -601,4 +601,26 @@ class PolishingPageActionTest {
         compose.onAllNodesWithText("no longer exists", substring = true).assertCountEquals(0)
         compose.onNodeWithText("Open Polishing flow").assertExists()
     }
+
+    @Test fun `the download needed line names the model the button offers`() {
+        LocalPhoneModel.deviceProvider = { LocalPolishDevice(listOf("arm64-v8a"), 6 * gib, 50 * gib) }
+        PolishFlows.addPhone(c, e4b.id, enable = true)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithText("${e2b.displayName} · ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText(e4b.displayName, substring = true).assertCountEquals(0)
+    }
+
+    @Test fun `the phone is read again when a different model finishes while the count of finished ones stays the same`() {
+        PolishFlows.save(c, PolishFlow(1, true, emptyList()))
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("polish-action").fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { LocalPolishDownloads.publish(e2b.id, DownloadState.Done) }
+        compose.waitForIdle()
+        // One finished entry is swapped for another in one step, so the count is still one, and the model that now exists is the one the phone picks.
+        compose.runOnIdle { installModel(e4b); LocalPolishDownloads.forget(e2b.id); LocalPolishDownloads.publish(e4b.id, DownloadState.Done) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("polish-action").performScrollTo().performClick()
+        compose.waitUntilIdling { PolishFlows.load(c).steps.any { it.isPhone } }
+        compose.onAllNodesWithText("Cancel").assertCountEquals(0)
+    }
 }

@@ -201,7 +201,8 @@ import kotlinx.coroutines.withContext
                     )
                 }
             } else if (phoneInfo != null && !phoneInfo.ready && phoneInfo.model != null && !justFinished) {
-                val label = "${stepModel.displayName} · ${stringResource(R.string.phone_status_needs_model)}"
+                // The model the button offers, which is the step's own only when it fits this phone.
+                val label = "${(choice?.model ?: stepModel).displayName} · ${stringResource(R.string.phone_status_needs_model)}"
                 InlineStatus(label, kind = StatusKind.Neutral, modifier = Modifier.testTag("polish-phone-progress"))
             }
         }
@@ -318,7 +319,7 @@ import kotlinx.coroutines.withContext
     val downloads by LocalPolishDownloads.states.collectAsState()
 
     // A download that ends changes what is installed: read the phone again then, so the page never keeps the state from before it.
-    val finished = downloads.values.count { it is DownloadState.Done }
+    val finished = downloads.filterValues { it is DownloadState.Done }.keys
     LaunchedEffect(revision, version, finished) {
         val info = withContext(Dispatchers.IO) { runCatching { PhoneModelInfo.read(c) }.getOrNull() }
         phoneInfo = info
