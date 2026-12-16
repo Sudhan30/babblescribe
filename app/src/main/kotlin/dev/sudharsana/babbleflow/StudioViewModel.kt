@@ -106,7 +106,7 @@ internal fun sameConnectionNewModel(captured:StudioRoute,fresh:StudioRoute,refus
     if(refusedStepId.isNullOrBlank() || captured.steps.isEmpty() || captured.steps.size!=fresh.steps.size)return false
     if(captured.local!=fresh.local || captured.key!=fresh.key || captured.cloudAllowed!=fresh.cloudAllowed || captured.onEmpty!=fresh.onEmpty || captured.pairLanguage!=fresh.pairLanguage)return false
     if(captured.server?.copy(model="")!=fresh.server?.copy(model=""))return false
-    fun blind(json:String):String=runCatching {org.json.JSONObject(json).apply {remove("model")}.toString()}.getOrDefault(json)
+    fun blind(json:String):String=runCatching {JsonGuard.objectValue(json).apply {remove("model")}.toString()}.getOrDefault(json)
     var changed=false
     captured.steps.zip(fresh.steps).forEachIndexed {i,(a,b)->
         if(a.step.copy(model="")!=b.step.copy(model="") || a.name!=b.name || a.key!=b.key || a.server?.copy(model="")!=b.server?.copy(model=""))return false
@@ -331,6 +331,8 @@ class StudioController(
     }
     /** No phone model installed gets the download prompt; any other failure to capture the route says what it said, or to choose speech. */
     private fun refreshMessage(failure:Throwable)=if(failure is ModelUnavailable)PhoneOnly.NO_MODEL else failure.message ?: context.getString(R.string.l10n_fin_a_choose_speech)
+    /** Whether polishing may run for a note from [noteSource]: always for the person's own voice; for another person's words only a connection picked on purpose, never "as now". One rule for the start of a re-run and for every route gated after it. */
+    private fun polishRuns(noteSource:String,override:RouteOverride?)=TranscriptSource.isOwnVoice(noteSource) || (override!=null && override.polish!=PolishChoice.AsNow)
     /**
      * The privacy rules for one route, in one place: a private take is marked, and its polishing never goes through a cloud connection, whatever the route
      * was captured as. Cloud steps are left out of the polishing flow, and a step that stays only because its address looks private is held to the real
@@ -342,7 +344,7 @@ class StudioController(
                 CleanupRouting.gate(c,r.privateTake,r.cloudAllowed)?.let {g->r.copy(automaticCleanup=g)} ?: r.copy(automaticCleanup=null,cleanupWarning=CleanupRouting.privacyNotice())
             } ?: r}
             // A shared voice note is another person's words: automatic polishing is off whatever the settings say (PolishChoice.Off).
-            .let {r->if(TranscriptSource.isOwnVoice(source))r else r.copy(automaticCleanup=null,cleanupWarning=null)}
+            .let {r->if(polishRuns(source,override))r else r.copy(automaticCleanup=null,cleanupWarning=null)}
     /** Writes [code] into the manifest of recording [recordingId] on a background thread. Never fails the take. */
     private fun writeLanguage(store:VoiceRecordingStore,ticket:Long,recordingId:String,code:String) {
         startLanguageWrite=sessionScope.launch(Dispatchers.IO) {runCatching {if(ticket==generation)store.setLanguage(recordingId,code)}}
@@ -1062,7 +1064,7 @@ class StudioController(
     private val recoverPending=AtomicBoolean(false)
     private fun startRecover(record:VoiceRecording,override:RouteOverride?,noteId:String?,selected:StudioRoute,noteSource:String) {
         // Polishing "as now" is automatic polishing, which is off for another person's words. A connection the user picked on purpose still runs.
-        val shown=if(TranscriptSource.isOwnVoice(noteSource) || (override!=null && override.polish!=PolishChoice.AsNow))selected else selected.copy(automaticCleanup=null,cleanupWarning=null)
+        val shown=if(polishRuns(noteSource,override))selected else selected.copy(automaticCleanup=null,cleanupWarning=null)
         timing=null;frozenLanguage=null;id=noteId ?: record.id;created=record.createdAt;route=shown;this.override=override;rerunSession=override!=null;policy=history.policy();active=AtomicBoolean(true)
         takePhrase=commandPhrase(noteSource)
         mutable.value=StudioState(sessionId=id,source=noteSource,durationMs=record.durationMs,locked=true,commandPhrase=takePhrase).carry(mutable.value)
