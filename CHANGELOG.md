@@ -11,7 +11,7 @@ the app, it does not belong here.
 
 * Changed: Settings is now organised around the everyday pages (Speech, Polishing, Typing and More), with expert routing, models, writing, personal voice, usage and Phone and my server only moved behind Settings, Advanced.
 * Changed: the quick settings tile now says "Open to continue" when a tap can only open the app, instead of "Tap to open".
-* Improved: wording is plainer and consistent across the app: My GPU server, Shared audio, Private session and Needs your OK.
+* Improved: wording is plainer and consistent across the app (My GPU server, Shared audio, Private session, Needs your OK), and in each of the eight other languages polishing now has one word, consent texts say what the English says, and Turkish no longer uses the same word for Polish and Edit.
 * Improved: a connection without a recorded agreement now waits for your OK in speech, polishing, speaker labels and Suggest title, and nothing is sent to it before then.
 * Improved: first run now uses the guided cloud and server paths, simplifies polishing to one switch, asks for any short sentence in practice, and moves the two languages row off the initial chooser.
 * Improved: more of the app appears in your language: the Licences screen, the Google backup notification, generated speech and the dictation breakdown.
@@ -35,9 +35,10 @@ the app, it does not belong here.
 * Improved: you can get the transcript of a recorded meeting without speaker labels from the Meeting screen, which now shows a loading bar instead of a blank page.
 * Improved: the voice keyboard keeps a failed dictation message on screen until you do something next, says when your audio is kept in Notes, shows its language as plain text and has a full size discard button.
 * Improved: the floating mic vibrates like the voice keyboard when it starts listening, types your words or hits an error, shows a microphone icon and is less see through by default. It also keeps the place you dragged it to and stays on screen until its own dictation is done, even if the keyboard closes.
-* Improved: starting a new dictation from the floating mic or the voice keyboard no longer replaces a result you had not saved yet, and a finished result that cannot be saved can be closed from the Recorder.
+* Improved: words that were not saved, copied or inserted stay until you use or close them, so starting a new dictation from the floating mic or the voice keyboard no longer replaces them. A result that cannot be saved can be closed from the Recorder, and closing a failed recording that you can still retry asks first.
 * Improved: screen readers announce page titles as headings, tappable list rows as buttons, and whether an expandable row is open or closed.
 * Fixed: the Polish my dictation switch can always be turned off, even when a connection in your polishing flow was removed or needs your OK.
+* Fixed: at very large text the labels in the bottom bar are no longer cut off on a narrow screen, and the default polishing style name no longer breaks inside a word beside its Default label.
 * Fixed: the Polishing style page (Try it) could close with an error when a model was removed or finished downloading while the page was checking it.
 * Fixed: a backup no longer saves a weekly word goal, languages or appearance you never set, so restoring it no longer overwrites your choices on another phone.
 * Improved: the Licences screen carries the third party notices of the bundled on phone libraries (LiteRT LM and ONNX Runtime).
