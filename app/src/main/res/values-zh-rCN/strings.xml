@@ -2736,11 +2736,11 @@
     <string name="setup_dl_paused">语音模型下载已暂停。</string>
     <string name="setup_dl_missing">语音模型尚未下载。</string>
     <string name="setup_dl_wait">语音模型就绪后，即可试用听写。</string>
-    <string name="setup_finish_later">稍后完成</string>
     <string name="model_still_downloading">语音模型仍在下载。下载完成后请重试。</string>
     <string name="home_head_downloading">语音模型仍在下载。</string>
     <string name="home_head_download_stopped">语音模型下载已停止。</string>
     <string name="home_step_see_download">查看下载</string>
     <string name="setup_other_body">两项都是可选的。你可以稍后在“设置”的“输入”中设置。</string>
     <string name="setup_kbd_line">想听写时，用键盘按钮切换到它。</string>
+    <string name="home_recent_empty_wait">可以听写后，笔记会显示在这里。</string>
 </resources>

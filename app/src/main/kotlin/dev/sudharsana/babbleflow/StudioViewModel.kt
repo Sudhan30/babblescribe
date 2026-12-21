@@ -286,7 +286,12 @@ class StudioController(
         if(!permission()) {mutable.update {setupFailure(it,context.getString(R.string.l10n_fin_a_mic_permission),StudioFault.MIC_PERMISSION,source,copyOnReady)};return}
         // With the language pair active the take starts on the language chosen for it (else the last used) and its route is captured for that language.
         val startLanguage=LanguagePair.current(context)?.let {pair->mutable.value.nextLanguage?.takeIf {n->n in pair} ?: pair.last}
-        val selected=runCatching {if(startLanguage!=null)languageRoute(startLanguage,null) else routeProvider()}.getOrElse {failure->
+        val selected=runCatching {
+            if(startLanguage!=null)languageRoute(startLanguage,null).also {
+                // With a language pair a missing model gives a refusing step, not a throw: say so before a whole take is spoken.
+                if(it.steps.isNotEmpty() && it.steps.all {s->s.engine is NoLanguageModelEngine} && phoneDownload(context)?.stopped==false)throw ModelUnavailable("")
+            } else routeProvider()
+        }.getOrElse {failure->
             // A model that is still on its way is not a broken setup: say so instead of "missing".
             val downloading=failure is ModelUnavailable && phoneDownload(context)?.stopped==false
             val message=if(downloading)context.getString(R.string.model_still_downloading) else failure.message ?: context.getString(R.string.l10n_fin_a_choose_speech)

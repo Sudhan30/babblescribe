@@ -2736,11 +2736,11 @@
     <string name="setup_dl_paused">Загрузка речевой модели приостановлена.</string>
     <string name="setup_dl_missing">Речевая модель ещё не скачана.</string>
     <string name="setup_dl_wait">Попробовать диктовку можно, когда речевая модель будет готова.</string>
-    <string name="setup_finish_later">Завершить позже</string>
     <string name="model_still_downloading">Речевая модель ещё загружается. Повторите, когда загрузка закончится.</string>
     <string name="home_head_downloading">Речевая модель ещё загружается.</string>
     <string name="home_head_download_stopped">Загрузка речевой модели остановилась.</string>
     <string name="home_step_see_download">Показать загрузку</string>
     <string name="setup_other_body">Оба варианта необязательны. Настроить их можно позже в Настройках, в разделе «Ввод».</string>
     <string name="setup_kbd_line">Когда хотите диктовать, переключитесь на неё кнопкой клавиатуры.</string>
+    <string name="home_recent_empty_wait">Заметки появятся здесь, когда можно будет диктовать.</string>
 </resources>

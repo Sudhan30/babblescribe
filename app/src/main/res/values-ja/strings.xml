@@ -2736,11 +2736,11 @@
     <string name="setup_dl_paused">音声モデルのダウンロードは一時停止中です。</string>
     <string name="setup_dl_missing">音声モデルはまだダウンロードされていません。</string>
     <string name="setup_dl_wait">音声モデルの準備ができると、音声入力を試せます。</string>
-    <string name="setup_finish_later">あとで完了する</string>
     <string name="model_still_downloading">音声モデルはまだダウンロード中です。完了してからもう一度お試しください。</string>
     <string name="home_head_downloading">音声モデルはまだダウンロード中です。</string>
     <string name="home_head_download_stopped">音声モデルのダウンロードが停止しました。</string>
     <string name="home_step_see_download">ダウンロードを表示</string>
     <string name="setup_other_body">どちらも任意です。あとで設定の「入力」から設定できます。</string>
-    <string name="setup_kbd_line">音声入力したいときは、キーボードボタンで切り替えます。</string>
+    <string name="setup_kbd_line">音声入力したいときは、キーボード切り替えボタンで切り替えます。</string>
+    <string name="home_recent_empty_wait">音声入力できるようになると、メモがここに表示されます。</string>
 </resources>

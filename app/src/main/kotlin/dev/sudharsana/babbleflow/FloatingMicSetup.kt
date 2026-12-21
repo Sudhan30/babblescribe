@@ -103,6 +103,7 @@ internal object FloatingMicSetup {
             }
         }
         OtherAppsOption(stringResource(R.string.l10n_su_kbd_title), stringResource(R.string.setup_kbd_line)) {
+            if (keyboard != ImeStatus.OFF) InlineStatus(stringResource(R.string.l10n_su_kbd_on), kind = StatusKind.Success)
             SecondaryButton(
                 stringResource(if (keyboard == ImeStatus.OFF) R.string.l10n_su_turn_on_kbd else R.string.l10n_su_choose_kbd),
                 onKeyboard, Modifier.fillMaxWidth(),

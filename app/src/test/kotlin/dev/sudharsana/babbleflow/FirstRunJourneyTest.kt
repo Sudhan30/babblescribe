@@ -143,10 +143,11 @@ class FirstRunJourneyTest {
                 onStep(2); tap("Continue")
                 onStep(3); compose.onNodeWithTag("setup-polish-continue").performScrollTo().performClick(); taps++
                 onStep(4); tap("Continue")
-                onStep(5); tap("Finish later")
+                onStep(5); tap("Skip practice")
+                onStep(6); tap("Not now")
                 compose.waitUntilIdling { compose.onAllNodesWithTag("home-cta").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithText("The speech model is still downloading.").assertIsDisplayed()
-                assertEquals("taps from the chooser to Home", 5, taps)
+                assertEquals("taps from the chooser to Home", 6, taps)
                 assertTrue(ModelDownloader.isBusy(offered))
             } finally {
                 ModelDownloader.cancel(offered, c)

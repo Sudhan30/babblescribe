@@ -148,7 +148,7 @@
     <string name="settings_typing_position_left">Sinistra</string>
     <string name="settings_typing_position_centre">Centro</string>
     <string name="settings_typing_position_right">Destra</string>
-    <string name="settings_typing_floating_title">Microfono mobile</string>
+    <string name="settings_typing_floating_title">Microfono flottante</string>
     <string name="settings_typing_floating_on">Attivato · compare quando una tastiera è aperta</string>
     <string name="settings_typing_floating_paused">In pausa ovunque</string>
     <string name="settings_typing_size_title">Dimensione e posizione</string>
@@ -2736,11 +2736,11 @@
     <string name="setup_dl_paused">Il download del modello vocale è in pausa.</string>
     <string name="setup_dl_missing">Il modello vocale non è ancora scaricato.</string>
     <string name="setup_dl_wait">Potrai provare la dettatura quando il modello vocale sarà pronto.</string>
-    <string name="setup_finish_later">Termina più tardi</string>
     <string name="model_still_downloading">Il modello vocale è ancora in download. Riprova quando è terminato.</string>
     <string name="home_head_downloading">Il modello vocale è ancora in download.</string>
     <string name="home_head_download_stopped">Il download del modello vocale si è interrotto.</string>
     <string name="home_step_see_download">Vedi il download</string>
     <string name="setup_other_body">Entrambi sono facoltativi. Puoi configurarli più tardi in Impostazioni, sotto Digitazione.</string>
     <string name="setup_kbd_line">Passa a questa tastiera con il pulsante tastiera quando vuoi dettare.</string>
+    <string name="home_recent_empty_wait">Le tue note appariranno qui quando potrai dettare.</string>
 </resources>

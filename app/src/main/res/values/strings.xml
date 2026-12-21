@@ -2742,11 +2742,11 @@
     <string name="setup_dl_paused">The speech model download is paused.</string>
     <string name="setup_dl_missing">The speech model is not downloaded yet.</string>
     <string name="setup_dl_wait">You can try dictation when the speech model is ready.</string>
-    <string name="setup_finish_later">Finish later</string>
     <string name="model_still_downloading">The speech model is still downloading. Try again when it finishes.</string>
     <string name="home_head_downloading">The speech model is still downloading.</string>
     <string name="home_head_download_stopped">The speech model download stopped.</string>
     <string name="home_step_see_download">See the download</string>
     <string name="setup_other_body">Both are optional. You can set them up later in Settings, Typing.</string>
     <string name="setup_kbd_line">Switch to it with the keyboard button when you want to dictate.</string>
+    <string name="home_recent_empty_wait">Your notes appear here once you can dictate.</string>
 </resources>

@@ -29,8 +29,10 @@ internal class PhoneDownload(val model: Model, val stopped: Boolean)
  * over a stopped one, and the chosen model over the others. A cancel is not a download.
  */
 internal fun phoneDownload(c: Context): PhoneDownload? {
-    val chosen = c.appPrefs().getString("model_name", "")
-    val missing = MODEL_CATALOG.sortedByDescending { it.archive == chosen }.filterNot { ModelDownloader.isInstalled(c, it) }
+    val chosen = c.appPrefs().getString("model_name", "").orEmpty()
+    // Another model downloading from Models says nothing about the chosen one, unless any phone model can serve the take.
+    val any = chosen.isBlank() || LanguagePair.current(c) != null || PhoneOnly.isOn(c)
+    val missing = MODEL_CATALOG.filter { any || it.archive == chosen }.sortedByDescending { it.archive == chosen }.filterNot { ModelDownloader.isInstalled(c, it) }
     missing.firstOrNull { ModelDownloader.state(it).let { s -> s is DownloadState.Downloading || s is DownloadState.Extracting } }
         ?.let { return PhoneDownload(it, stopped = false) }
     val pending = ModelDownloader.pending(c)
@@ -57,8 +59,9 @@ internal fun setupDownloadShows(phase: ModelPhase, viaProvider: Boolean): Boolea
 /** The speech model's state in one quiet block: progress with Cancel, or what stopped it with one Retry. */
 @Composable internal fun SetupDownloadStatus(phase: ModelPhase, onRetry: () -> Unit, onCancel: () -> Unit) {
     if (phase is ModelPhase.Ready || phase is ModelPhase.Unsupported) return
-    Column(Modifier.fillMaxWidth().testTag("setup-download"), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
-        if (phase is ModelPhase.Downloading || phase is ModelPhase.Installing) {
+    val running = phase is ModelPhase.Downloading || phase is ModelPhase.Installing
+    Column(Modifier.fillMaxWidth().testTag("setup-download"), verticalArrangement = Arrangement.spacedBy(if (running) Spacing.s4 else Spacing.s12)) {
+        if (running) {
             val progress = (phase as? ModelPhase.Downloading)?.progress
             Text(
                 when {

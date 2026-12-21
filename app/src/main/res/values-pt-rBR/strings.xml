@@ -2736,11 +2736,11 @@
     <string name="setup_dl_paused">O download do modelo de fala está pausado.</string>
     <string name="setup_dl_missing">O modelo de fala ainda não foi baixado.</string>
     <string name="setup_dl_wait">Você poderá testar o ditado quando o modelo de fala estiver pronto.</string>
-    <string name="setup_finish_later">Concluir depois</string>
     <string name="model_still_downloading">O modelo de fala ainda está sendo baixado. Tente novamente quando terminar.</string>
     <string name="home_head_downloading">O modelo de fala ainda está sendo baixado.</string>
     <string name="home_head_download_stopped">O download do modelo de fala parou.</string>
     <string name="home_step_see_download">Ver o download</string>
     <string name="setup_other_body">Os dois são opcionais. Você pode configurá-los depois em Configurações, em Digitação.</string>
-    <string name="setup_kbd_line">Troque para ele pelo botão de teclado quando quiser ditar.</string>
+    <string name="setup_kbd_line">Mude para ele pelo botão de teclado quando quiser ditar.</string>
+    <string name="home_recent_empty_wait">Suas notas aparecerão aqui quando você puder ditar.</string>
 </resources>

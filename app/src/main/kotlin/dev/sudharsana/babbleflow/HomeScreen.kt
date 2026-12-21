@@ -57,6 +57,8 @@ import dev.sudharsana.babbleflow.ui.components.Section
 import dev.sudharsana.babbleflow.ui.components.SectionTone
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import dev.sudharsana.babbleflow.ui.theme.tabular
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -169,7 +171,8 @@ internal fun homeState(
     return HomeUiState(
         step = step,
         // The parenthetical ("(multilingual)") is detail for the model library, not for a status line.
-        speech = (speech.runsName.ifBlank { speech.firstName }.ifBlank {
+        // While the model is on its way there is nothing to name: "No speech model" would contradict the heading.
+        speech = if (download != null && speech.runsName.isBlank() && speech.firstName.isBlank()) "" else (speech.runsName.ifBlank { speech.firstName }.ifBlank {
             c.getString(if (named?.isPhone == true) R.string.home_chip_no_model else R.string.home_chip_no_connection)
         }).substringBefore(" ("),
         // The chip opens Models when the step it names is this phone, else Connections.
@@ -202,9 +205,9 @@ internal fun homeState(
     // Rebuilt every revision so changes made in Settings show on return.
     // The phone's language is a key too: the strings in the state are built in it.
     val language = localizedContext().resources.configuration.locales.toLanguageTags()
-    val downloads by ModelDownloader.states.collectAsState()
-    // The kind of each state, not the percentage: Home says only that a download runs, stopped or finished.
-    val downloadKinds = downloads.mapValues { it.value.javaClass }
+    // The kind of each state, not the percentage: Home says only that a download runs, stopped or finished, so progress never recomposes it.
+    val downloadKinds by remember { ModelDownloader.states.map { states -> states.mapValues { it.value.javaClass } }.distinctUntilChanged() }
+        .collectAsState(remember { ModelDownloader.states.value.mapValues { it.value.javaClass } })
     val ui = remember(revision, score, studio.phase, studio.retry, historyError, entries, microphone, phoneOnly, language, downloadKinds) {
         homeState(c, prefs, score, studio, historyError, entries, microphone)
     }
@@ -215,7 +218,7 @@ internal fun homeState(
     if (showLanguages) PreferencesDialog(c, prefs, "languages", openModels = { navigate(Routes.models(it)) }) { showLanguages = false }
     // The recommended download asks first on mobile data, then opens Models; declining stays on Home.
     val recommendedGate = rememberSpeechDownloadGate(c) { startRecommendedDownload(c); navigate("models") }
-    val retryGate = rememberSpeechDownloadGate(c) { ModelDownloader.download(c.applicationContext, it) }
+    val retryGate = rememberSpeechDownloadGate(c) { ModelDownloader.download(c.applicationContext, it); navigate("models") }
     HomeContent(
         ui,
         onStep = {
@@ -274,12 +277,13 @@ internal fun homeState(
             Crossfade(ui.headline(context), animationSpec = tween(180), label = "recording-headline") { headline ->
                 Text(headline, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
+            val downloadStep = ui.step == HomeStep.MODEL_DOWNLOADING || ui.step == HomeStep.MODEL_STOPPED
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s8),
             ) {
-                listOf(
-                    ui.speech.ifBlank { stringResource(R.string.home_chip_no_model) } to onSpeech,
+                listOfNotNull(
+                    if (downloadStep && ui.speech.isBlank()) null else ui.speech.ifBlank { stringResource(R.string.home_chip_no_model) } to onSpeech,
                     ui.language.ifBlank { stringResource(R.string.home_chip_auto_language) } to onLanguage,
                     stringResource(if (ui.polishing && ui.phoneOnly && !ui.phoneStepRuns) R.string.settings_polishing_state_paused else if (ui.polishing) R.string.l10n_srv_seg_pol_on else R.string.l10n_srv_seg_pol_off) to onPolishing,
                 ).forEach { (label, open) ->
@@ -318,7 +322,10 @@ internal fun homeState(
         }) {
             when {
                 ui.error.isNotBlank() -> EmptyState(ui.error, icon = null)
-                ui.recent.isEmpty() -> EmptyState(stringResource(R.string.home_recent_empty), icon = Icons.Rounded.Mic, tone = SectionTone.CAPTURE)
+                ui.recent.isEmpty() -> EmptyState(stringResource(
+                    // Record cannot work until the model is here, so the line does not offer it.
+                    if (ui.step == HomeStep.MODEL_DOWNLOADING || ui.step == HomeStep.MODEL_STOPPED) R.string.home_recent_empty_wait else R.string.home_recent_empty,
+                ), icon = Icons.Rounded.Mic, tone = SectionTone.CAPTURE)
                 else -> ui.recent.forEachIndexed { index, note ->
                     // No hairline under the last row: the section ends there.
                     ListRow(note.title, titleMaxLines = 2, supporting = note.meta, supportingMaxLines = 2, onClick = { onNote(note) }, divider = index < ui.recent.lastIndex)

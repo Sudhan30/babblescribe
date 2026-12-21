@@ -192,7 +192,7 @@ Nothing here touches the dictation path. The executor (`FlowExecutor`, `SpeechFl
 Decided on 2026-12-21 (the owner delegated the decision). Section 7 kept the stages; the model stage also held the person until the download ended, and Back cancelled it.
 
 * Once a download has started, setup goes on. Continue activates the phone route before the model is installed. Back never cancels; Cancel is its own action.
-* A quiet line on the later stages shows progress, or one Retry. Only the practice stage waits, and it can be left with "Finish later". Home and a take started meanwhile say that the model is still downloading.
+* A quiet line on the later stages shows progress, or one Retry. Only the practice stage waits, and "Skip practice" goes on from it to the floating mic and voice keyboard stage. Home and a take started meanwhile say that the model is still downloading.
 * The last stage offers the voice keyboard next to the floating mic, both optional.
 * Nothing new about the person is stored: the state is read from the downloader and its pending list.
 

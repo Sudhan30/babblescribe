@@ -2739,11 +2739,11 @@
     <string name="setup_dl_paused">Le téléchargement du modèle vocal est en pause.</string>
     <string name="setup_dl_missing">Le modèle vocal n\'est pas encore téléchargé.</string>
     <string name="setup_dl_wait">Vous pourrez essayer la dictée quand le modèle vocal sera prêt.</string>
-    <string name="setup_finish_later">Terminer plus tard</string>
-    <string name="model_still_downloading">Le modèle vocal est encore en cours de téléchargement. Réessayez quand il sera terminé.</string>
+    <string name="model_still_downloading">Le modèle vocal est encore en cours de téléchargement. Réessayez une fois le téléchargement terminé.</string>
     <string name="home_head_downloading">Le modèle vocal continue de se télécharger.</string>
     <string name="home_head_download_stopped">Le modèle vocal a cessé de se télécharger.</string>
     <string name="home_step_see_download">Voir la progression</string>
     <string name="setup_other_body">Les deux sont facultatifs. Vous pourrez les configurer plus tard dans Réglages, sous Saisie.</string>
     <string name="setup_kbd_line">Passez à ce clavier avec le bouton clavier quand vous voulez dicter.</string>
+    <string name="home_recent_empty_wait">Vos notes apparaîtront ici dès que vous pourrez dicter.</string>
 </resources>

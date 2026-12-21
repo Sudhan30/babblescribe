@@ -2736,11 +2736,11 @@
     <string name="setup_dl_paused">La descarga del modelo de voz está en pausa.</string>
     <string name="setup_dl_missing">El modelo de voz aún no está descargado.</string>
     <string name="setup_dl_wait">Podrás probar el dictado cuando el modelo de voz esté listo.</string>
-    <string name="setup_finish_later">Terminar más tarde</string>
     <string name="model_still_downloading">El modelo de voz aún se está descargando. Inténtalo de nuevo cuando termine.</string>
     <string name="home_head_downloading">El modelo de voz aún se está descargando.</string>
     <string name="home_head_download_stopped">La descarga del modelo de voz se detuvo.</string>
     <string name="home_step_see_download">Ver la descarga</string>
     <string name="setup_other_body">Ambos son opcionales. Puedes configurarlos más tarde en Ajustes, en Entrada.</string>
     <string name="setup_kbd_line">Cámbiate a él con el botón de teclado cuando quieras dictar.</string>
+    <string name="home_recent_empty_wait">Tus notas aparecerán aquí cuando puedas dictar.</string>
 </resources>

@@ -20,6 +20,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -379,7 +380,7 @@ internal class ModelSetup(
                 download = phase,
                 onRetryDownload = { downloadGate(model) },
                 onCancelDownload = ::cancelDownload,
-                onFinishLater = ::finish,
+                modelName = model.name,
             )
         }
         SetupStage.FLOATING -> FloatingMicStepContent(
@@ -611,19 +612,24 @@ internal class ModelSetup(
     onBack: () -> Unit,
     /** The floating mic step comes next, so this step says Continue. False when it will not show and setup ends here. */
     floatingFollows: Boolean = true,
-    /** Where the speech model stands. Until it is [ModelPhase.Ready] this step waits, and [onFinishLater] goes to Home. */
+    /** Where the speech model stands. Until it is [ModelPhase.Ready] this step waits, and [onSkip] goes on without the practice. */
     download: ModelPhase = ModelPhase.Ready,
     onRetryDownload: () -> Unit = {},
     onCancelDownload: () -> Unit = {},
-    onFinishLater: () -> Unit = {},
+    /** Named when the model becomes ready while this step is waiting for it. */
+    modelName: String = "",
 ) {
     // A take that is already running or done is shown as it is; only a take that has not begun waits.
     val waiting = phoneOnly != false && download !is ModelPhase.Ready && state.phase == StudioPhase.IDLE && startError.isEmpty()
+    var waited by rememberSaveable { mutableStateOf(false) }
+    if (waiting) SideEffect { waited = true }
     SettingsColumn {
         StepHeader(
             SetupStage.PRACTICE, stringResource(R.string.l10n_su_g_pr_head),
             stringResource(R.string.l10n_su_g_pr_body),
         )
+        // A live region, so a screen reader hears that the wait is over.
+        if (waited && !waiting && download is ModelPhase.Ready && state.phase == StudioPhase.IDLE) InlineStatus(stringResource(R.string.l10n_su_g_installed, modelName), kind = StatusKind.Success)
         when {
             phoneOnly == false -> InlineStatus(stringResource(R.string.l10n_su_g_pr_not_phone), kind = StatusKind.Problem)
             waiting -> {
@@ -661,8 +667,7 @@ internal class ModelSetup(
                 PrimaryButton(stringResource(R.string.l10n_su_g_try_again), onRetry, Modifier.fillMaxWidth())
             }
         }
-        if (waiting) SecondaryButton(stringResource(R.string.setup_finish_later), onFinishLater, Modifier.fillMaxWidth())
-        else if (state.phase != StudioPhase.READY) SecondaryButton(stringResource(R.string.l10n_su_g_skip_practice), onSkip, Modifier.fillMaxWidth())
+        if (state.phase != StudioPhase.READY) SecondaryButton(stringResource(R.string.l10n_su_g_skip_practice), onSkip, Modifier.fillMaxWidth())
         BackAction(onBack)
     }
 }

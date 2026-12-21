@@ -2,6 +2,7 @@ package dev.sudharsana.babbleflow
 
 import android.content.Context
 import android.content.res.Configuration
+import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -28,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
@@ -169,21 +171,29 @@ class SetupDownloadContinuesTest {
         shows("You can try dictation when the speech model is ready.")
         compose.onNodeWithTag("setup-download-cancel").assertExists()
         compose.onNodeWithText("Start recording").assertDoesNotExist()
-        compose.onNodeWithText("Skip practice").assertDoesNotExist()
+        compose.onNodeWithText("Skip practice").assertExists()
+        compose.onNodeWithText("Finish later").assertDoesNotExist()
         release.countDown()
         await("Start recording")
         gone("setup-download")
         compose.onNodeWithText("Skip practice").assertExists()
-        compose.onNodeWithText("Finish later").assertDoesNotExist()
+        // The wait ending is announced: the line is a live region.
+        compose.onNode(hasText("is installed and turned on.", substring = true) and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))).assertExists()
         assertEquals(0, finished)
     }
 
-    @Test fun finishLaterEndsSetupAndLeavesTheDownloadRunning() {
+    @Test fun skippingAWaitingPracticeReachesTheLastStepAndNotNowEndsOnHome() {
+        shadowOf(compose.activity.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         show()
         toPolishing()
         polishingToMic()
-        tap("Skip practice"); tap("Back")
-        tap("Finish later")
+        tap("Continue")
+        shows("You can try dictation when the speech model is ready.")
+        tap("Skip practice")
+        shows("Turn on floating mic")
+        shows("Turn on voice keyboard")
+        assertEquals(0, finished)
+        tap("Not now")
         assertEquals(1, finished)
         assertTrue(ModelDownloader.isBusy(whisper))
     }
@@ -220,7 +230,10 @@ class SetupDownloadContinuesTest {
         compose.onAllNodesWithText("Retry download").assertCountEquals(1)
         tap("Back") // practice
         compose.onAllNodesWithText("Retry download").assertCountEquals(1)
-        compose.onNodeWithText("Finish later").assertExists()
+        compose.onNodeWithText("Skip practice").assertExists()
+        val message = compose.onNodeWithText("The download stopped before it finished.", substring = true).fetchSemanticsNode().boundsInRoot
+        val retry = compose.onNodeWithTag("setup-download-retry").fetchSemanticsNode().boundsInRoot
+        assertTrue("room between the message and Retry: ${retry.top - message.bottom}", retry.top - message.bottom >= 8 * compose.activity.resources.displayMetrics.density)
         answer = 200
         awaitTrue("the failed run ended") { !ModelDownloader.isBusy(whisper) }
         tap("Retry download")
@@ -292,6 +305,67 @@ class SetupDownloadContinuesTest {
         assertFalse(after.message == c.getString(R.string.model_still_downloading))
     }
 
+    @Test fun homeWhileTheModelIsOnItsWayNamesNoMissingModelAndOffersNoRecording() {
+        GuidedSetup.activate(c, prefs, whisper)
+        answer = 404
+        start()
+        var ui by androidx.compose.runtime.mutableStateOf(home())
+        compose.setContent { BabbleFlowTheme(false) { HomeContent(ui) } }
+        fun check() {
+            compose.onNodeWithText(c.getString(R.string.home_chip_no_model)).assertDoesNotExist()
+            compose.onNodeWithText(c.getString(R.string.home_recent_empty)).assertDoesNotExist()
+            compose.onNodeWithText("Your notes appear here once you can dictate.").assertExists()
+        }
+        assertEquals(HomeStep.MODEL_DOWNLOADING, ui.step)
+        check()
+        release.countDown()
+        awaitTrue("the failed run ended") { !ModelDownloader.isBusy(whisper) }
+        compose.runOnIdle { ui = home() }
+        assertEquals(HomeStep.MODEL_STOPPED, ui.step)
+        check()
+    }
+
+    @Test fun retryFromHomeOpensModelsWhereTheReasonShows() {
+        GuidedSetup.activate(c, prefs, whisper)
+        answer = 404
+        start()
+        release.countDown()
+        awaitTrue("the failed run ended") { !ModelDownloader.isBusy(whisper) }
+        val opened = mutableListOf<String>()
+        compose.setContent {
+            BabbleFlowTheme(false) { HomeScreen(c, prefs, 0, WeeklyScorecard(0, 0), StudioState(), "", emptyList(), {}, { opened += it }) }
+        }
+        tap("Retry")
+        if (isMetered(c)) tap(c.getString(R.string.phone_dialog_download_mobile))
+        compose.waitForIdle()
+        assertEquals(listOf("models"), opened)
+        // The real address is not reachable from a test: stop what Retry started.
+        ModelDownloader.cancel(whisper, c)
+    }
+
+    @Test fun withTwoLanguagesATakeDuringTheDownloadIsRefusedBeforeItRecords() {
+        assertTrue(LanguagePair.setPair(c, "es", "en"))
+        GuidedSetup.activate(c, prefs, whisper)
+        start()
+        val vm = studio { StudioRoute.capture(c) }
+        vm.start()
+        val state = vm.state.value
+        assertEquals(StudioPhase.ERROR, state.phase)
+        assertEquals(c.getString(R.string.model_still_downloading), state.message)
+        assertEquals(true, state.failure?.downloading)
+    }
+
+    @Test fun anotherModelDownloadingSaysNothingAboutTheChosenOne() {
+        prefs.edit().putString("model_name", MODEL_CATALOG.first { it != whisper }.archive).commit()
+        start()
+        assertEquals(null, phoneDownload(c))
+    }
+
+    @Test fun theLastStepSaysTheKeyboardIsOn() {
+        compose.setContent { BabbleFlowTheme(false) { FloatingMicStepContent(false, false, false, {}, {}, {}, {}, {}, ImeStatus.ENABLED, {}) } }
+        compose.onNodeWithText(c.getString(R.string.l10n_su_kbd_on)).assertExists()
+    }
+
     @Test fun theLineReadsAsProgressAndTwoNamedButtonsToAScreenReader() {
         var cancelled = 0
         compose.setContent { BabbleFlowTheme(false) { SetupDownloadStatus(ModelPhase.Downloading(0.5f), {}, { cancelled++ }) } }
@@ -305,7 +379,7 @@ class SetupDownloadContinuesTest {
     @Test fun theNewLinesExistInEveryLanguage() {
         val ids = listOf(
             R.string.setup_dl_starting, R.string.setup_dl_installing, R.string.setup_dl_paused, R.string.setup_dl_missing, R.string.setup_dl_wait,
-            R.string.setup_finish_later, R.string.model_still_downloading, R.string.home_head_downloading, R.string.home_head_download_stopped,
+            R.string.home_recent_empty_wait, R.string.model_still_downloading, R.string.home_head_downloading, R.string.home_head_download_stopped,
             R.string.home_step_see_download, R.string.setup_other_body, R.string.setup_kbd_line, R.string.setup_stage_other_apps,
         )
         for (tag in listOf("es", "fr", "it", "ja", "pt-BR", "ru", "tr", "zh-CN")) {
