@@ -477,9 +477,16 @@ class PhoneOnlyGateTest : PolishStylesFixture() {
         awaitStartupStamp(c)
         val before = c.appPrefs().all.toMap()
         val savedFlow = SpeechFlows.load(c)
-        startRecommendedDownload(c)
-        assertEquals("no preference was written", before, c.appPrefs().all.filterKeys { it in before.keys }.toMap())
-        assertEquals(savedFlow, SpeechFlows.load(c)); assertEquals("", c.appPrefs().getString("model_name", ""))
+        try {
+            startRecommendedDownload(c)
+            assertEquals("no preference was written", before, c.appPrefs().all.filterKeys { it in before.keys }.toMap())
+            assertEquals(savedFlow, SpeechFlows.load(c)); assertEquals("", c.appPrefs().getString("model_name", ""))
+        } finally {
+            // The download is real: stop it here, or it stays running for every later test and Home reads as downloading.
+            val started = FirstRun.suggestedModel(prefs = c.appPrefs())
+            ModelDownloader.cancel(started, c)
+            awaitTrue("the started download ended") { !ModelDownloader.isBusy(started) }
+        }
         // An installed model that was never chosen: while on it runs, off it does not touch the saved flow.
         val model = MODEL_CATALOG.first { it.archive == RECOMMENDED_ARCHIVE }
         ModelDownloader.modelDir(c, model).apply {

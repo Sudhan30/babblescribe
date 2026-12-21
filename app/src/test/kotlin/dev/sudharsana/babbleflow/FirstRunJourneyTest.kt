@@ -119,4 +119,41 @@ class FirstRunJourneyTest {
         assertTrue(!FirstRun.needed(c, c.appPrefs()))
         assertEquals(0, kotlinx.coroutines.runBlocking { history.entries() }.size)
     }
+
+    /** The model is still on its way: setup goes on at once, the tap count is the ceiling, and Home says what is happening. */
+    @Test fun aNewInstallFinishesSetupWhileTheModelIsStillDownloading() {
+        val c = compose.activity
+        val offered = FirstRun.suggestedModel(prefs = c.appPrefs())
+        ModelDownloader.modelDir(c, offered).deleteRecursively()
+        val release = java.util.concurrent.CountDownLatch(1)
+        okhttp3.mockwebserver.MockWebServer().use { server ->
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): okhttp3.mockwebserver.MockResponse {
+                    release.await(60, java.util.concurrent.TimeUnit.SECONDS)
+                    return okhttp3.mockwebserver.MockResponse().setResponseCode(404)
+                }
+            }
+            server.start()
+            try {
+                assertTrue(ModelDownloader.startDownload(c, offered, server.url("/m").toString(), offered.sha256, files = emptyList()))
+                compose.setContent { BabbleFlowApp(c, "home", history, studio) }
+                var taps = 0
+                fun tap(text: String) { compose.onNodeWithText(text).performScrollTo().performClick(); taps++ }
+                tap("On my phone")
+                onStep(2); tap("Continue")
+                onStep(3); compose.onNodeWithTag("setup-polish-continue").performScrollTo().performClick(); taps++
+                onStep(4); tap("Continue")
+                onStep(5); tap("Skip practice")
+                onStep(6); tap("Not now")
+                compose.waitUntilIdling { compose.onAllNodesWithTag("home-cta").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("The speech model is still downloading.").assertIsDisplayed()
+                assertEquals("taps from the chooser to Home", 6, taps)
+                assertTrue(ModelDownloader.isBusy(offered))
+            } finally {
+                ModelDownloader.cancel(offered, c)
+                release.countDown()
+                awaitTrue("the download ended") { !ModelDownloader.isBusy(offered) }
+            }
+        }
+    }
 }

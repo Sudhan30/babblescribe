@@ -92,7 +92,7 @@ class FloatingMicStepTest {
 
     @Test fun theStepIsPartOfTheFirstRunAfterPractice() {
         walkToFloatingStep()
-        compose.onNodeWithText("Add the floating mic").assertIsDisplayed()
+        compose.onNodeWithText("Dictate in other apps").assertIsDisplayed()
         compose.onNodeWithText("Step 6 of 6", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Tap it to dictate into the field you are in.", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Find BabbleScribe in the list and switch it on.", substring = true).assertIsDisplayed()
@@ -114,7 +114,7 @@ class FloatingMicStepTest {
         compose.onNodeWithText(compose.activity.getString(AccessibilityDisclosure.TITLE)).assertDoesNotExist()
         assertNull(shadowOf(compose.activity).nextStartedActivity)
         assertFalse(prefs.contains(Prefs.A11Y_DISCLOSURE_VERSION)) // declining records nothing and nothing nags
-        compose.onNodeWithText("Add the floating mic").assertIsDisplayed()
+        compose.onNodeWithText("Dictate in other apps").assertIsDisplayed()
         assertEquals(0, finished)
     }
 

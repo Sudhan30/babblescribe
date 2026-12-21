@@ -61,9 +61,13 @@ class SetupFlowFixesTest {
         compose.onNodeWithTag("setup-practice-next").performScrollTo().assertTextEquals("Done")
     }
 
-    @Test fun `the floating mic step mentions the voice keyboard`() {
-        compose.setContent { BabbleFlowTheme(false) { FloatingMicStepContent(false, false, false, {}, {}, {}, {}, {}) } }
-        compose.onNodeWithTag("setup-floating-keyboard-note").performScrollTo().assertTextEquals(c.getString(R.string.setup_floating_keyboard_note))
+    @Test fun `the last step offers the voice keyboard next to the floating mic`() {
+        var tapped = 0
+        compose.setContent { BabbleFlowTheme(false) { FloatingMicStepContent(false, false, false, {}, {}, {}, {}, {}, ImeStatus.OFF, { tapped++ }) } }
+        compose.onNodeWithText(c.getString(R.string.setup_kbd_line)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(c.getString(R.string.l10n_su_turn_on_kbd)).performScrollTo().performClick()
+        org.junit.Assert.assertEquals(1, tapped)
+        compose.onNodeWithText(c.getString(R.string.l10n_su_f_turn_on)).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun `the model step has one button that toggles the other models, with the language question as text`() {

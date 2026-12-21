@@ -95,7 +95,8 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
     // A cloud or server choice leaves First Run open until a connection or server is saved: coming back unsaved shows the chooser again,
     // and coming back saved continues setup (polishing, microphone, floating mic) instead of landing on Home.
     val firstRunShown=firstRun
-    val viaProvider=leftForRoute && prefs.contains(FirstRun.KEY)
+    // The phone choice alone is not a saved service: setup stores it while the model is still on its way.
+    val viaProvider=leftForRoute && FirstRun.saved(prefs).let {it!=null && it!=FirstRunChoice.PHONE}
     ExistingServiceConsent(activity)
     /** Tabs swap in place (state saved per tab); every other screen is pushed so Back walks up one step. */
     fun navigate(target:String) {

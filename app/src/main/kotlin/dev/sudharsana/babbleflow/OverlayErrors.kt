@@ -90,6 +90,7 @@ object OverlayErrors {
                 f?.fault == StudioFault.START_REFUSED -> R.string.overlay_err_start_refused
                 f?.fault == StudioFault.DISCARDED -> R.string.overlay_err_discarded
                 f?.fault == StudioFault.INTERRUPTED -> R.string.overlay_err_interrupted
+                f?.downloading == true -> R.string.model_still_downloading
                 f?.fault == StudioFault.MODEL_MISSING -> R.string.overlay_err_model_missing
                 f?.fault == StudioFault.LOW_STORAGE -> R.string.overlay_err_low_storage
                 else -> when (f?.kind) {
