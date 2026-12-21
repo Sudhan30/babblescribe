@@ -28,6 +28,23 @@ class CheckLocalesTest(unittest.TestCase):
         code, out = self.run_check('<string name="a">A</string>\n', '<string name="a">A</string>\n')
         self.assertEqual(0, code, out)
 
+    def test_main_checks_the_play_folder_too(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for flavor, translated in (("main", ["a"]), ("play", [])):
+                for folder, names in (("values", ["a"]), ("values-fr", translated)):
+                    path = Path(tmp) / flavor / folder
+                    path.mkdir(parents=True)
+                    strings = "".join(f'<string name="{n}">x</string>' for n in names)
+                    (path / "strings.xml").write_text(f"<resources>{strings}</resources>")
+            old = check.RES, check.PLAY_RES
+            check.RES, check.PLAY_RES = Path(tmp) / "main", Path(tmp) / "play"
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(check.main(), 1)
+                self.assertIn("fr: missing key a", out.getvalue())
+            finally:
+                check.RES, check.PLAY_RES = old
+
     def test_a_missing_key_fails(self):
         code, out = self.run_check('<string name="a">A</string>\n', "")
         self.assertEqual(1, code)

@@ -43,6 +43,7 @@ import dev.sudharsana.babbleflow.ui.components.SettingsColumn
 
         Section(c.getString(R.string.settings_more_about_title), style = GroupStyle.Quiet) {
             ListRow(c.getString(R.string.app_name), supporting = if (version.isBlank()) null else c.getString(R.string.settings_more_version, version))
+            FlavorRateRow(c)
             NavRow(c.getString(R.string.settings_more_privacy_title), c.getString(R.string.settings_more_privacy_summary), { dialog = "privacy" })
             NavRow(c.getString(R.string.settings_more_policy_title), c.getString(R.string.settings_more_policy_summary), { if (!PolicyLinks.openPrivacy(c)) c.notice(c.getString(R.string.settings_more_no_browser)) })
             NavRow(c.getString(R.string.settings_more_diagnostics_title), c.getString(R.string.settings_more_diagnostics_summary), { diagnostics = true })

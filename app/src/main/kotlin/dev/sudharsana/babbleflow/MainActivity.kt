@@ -19,7 +19,8 @@ open class BabbleFlowActivity(private val initialScreen: String = "home") : AppC
     override fun onResume() {
         super.onResume()
         // Play build only (the GitHub build's prompt does nothing). Never while a take is recording or processing, and not right after an error.
-        runCatching {RecordingRuntime.peek()?.state?.value?.let {flavorReviewPrompt().maybeAsk(this,it)}}
+        // On a cold start no session exists yet (the first composition makes it, after this), and then nothing is recording or private.
+        runCatching {flavorReviewPrompt().maybeAsk(this,RecordingRuntime.peek()?.state?.value ?: StudioState())}
     }
     override fun onStop() {AppVisibility.visible(this,false);super.onStop()}
     override fun onNewIntent(intent:android.content.Intent) {super.onNewIntent(intent);setIntent(intent)
