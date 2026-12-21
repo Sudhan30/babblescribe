@@ -2731,7 +2731,8 @@
     <string name="model_refused_notice">%1$s did not accept the model BabbleScribe asked for.</string>
     <string name="model_refused_use">Use %1$s</string>
     <string name="insx_fig_saved">Saved (estimate)</string>
-    <string name="insights_saved_note">Estimate for notes with a recording time: typing them at %1$d words a minute, minus recording and waiting. Checking is not counted.</string>
+    <string name="insights_saved_note">Saved is an estimate, compared with typing at %1$d words a minute.</string>
+    <string name="insights_saved_detail">The estimate counts notes with a recording time: typing them at %1$d words a minute, minus recording and waiting. Checking is not counted.</string>
     <string name="insights_highlights">Highlights</string>
     <string name="insights_streak_supporting">Longest streak: %1$s. Active days in this period: %2$d.</string>
     <string name="insights_busiest_time">Busiest time</string>

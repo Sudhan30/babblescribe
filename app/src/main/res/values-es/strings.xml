@@ -2725,7 +2725,8 @@
     <string name="model_refused_notice">%1$s no aceptó el modelo que pidió BabbleScribe.</string>
     <string name="model_refused_use">Usar %1$s</string>
     <string name="insx_fig_saved">Ahorro (estimado)</string>
-    <string name="insights_saved_note">Estimación para notas con tiempo de grabación: escribirlas a %1$d palabras por minuto, menos grabación y espera. La revisión no se cuenta.</string>
+    <string name="insights_saved_note">El ahorro es una estimación frente a escribir a %1$d palabras por minuto.</string>
+    <string name="insights_saved_detail">La estimación cuenta las notas con tiempo de grabación: escribirlas a %1$d palabras por minuto, menos grabación y espera. La revisión no se cuenta.</string>
     <string name="insights_highlights">Destacados</string>
     <string name="insights_streak_supporting">Racha más larga: %1$s. Días activos en este periodo: %2$d.</string>
     <string name="insights_busiest_time">Hora más activa</string>

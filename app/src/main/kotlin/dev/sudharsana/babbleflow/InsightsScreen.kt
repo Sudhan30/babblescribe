@@ -106,8 +106,6 @@ private fun percent(part: Int, whole: Int): String = "${(part * 100f / whole.coe
 
 internal fun takesLabel(c: Context, takes: Int): String = c.resources.getQuantityString(R.plurals.insx_takes, takes, takes)
 
-private fun daysLabel(c: Context, days: Int): String = c.resources.getQuantityString(R.plurals.insx_days, days, days)
-
 private enum class InsightEdit { GOAL, TYPING }
 
 /**
@@ -730,6 +728,7 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
                 supporting = stringResource(R.string.insx_text_measured, s.textTimedTakes),
             )
         }
+        if (typing > 0) Note(stringResource(R.string.insights_saved_detail, typing))
         if (s.speechTimedTakes == 0) Note(stringResource(R.string.insx_timings_new))
         TextButton(onEditTyping, Modifier.padding(top = Spacing.s8, bottom = Spacing.s8), contentPadding = PaddingValues(0.dp)) {
             Text(stringResource(if (typing > 0) R.string.insx_change_typing else R.string.insx_set_typing), style = MaterialTheme.typography.labelLarge)

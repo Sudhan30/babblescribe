@@ -2725,7 +2725,8 @@
     <string name="model_refused_notice">%1$s 未接受 BabbleScribe 请求的模型。</string>
     <string name="model_refused_use">使用 %1$s</string>
     <string name="insx_fig_saved">节省（估算）</string>
-    <string name="insights_saved_note">仅估算有录音时长的笔记：按每分钟 %1$d 词打字所需时间，减去录音和等待时间。不含检查时间。</string>
+    <string name="insights_saved_note">节省时间为估算值，对比每分钟打字 %1$d 词。</string>
+    <string name="insights_saved_detail">估算只计有录音时长的笔记：按每分钟 %1$d 词打字所需时间，减去录音和等待时间。不含检查时间。</string>
     <string name="insights_highlights">亮点</string>
     <string name="insights_streak_supporting">最长连续记录：%1$s。本时段活跃天数：%2$d。</string>
     <string name="insights_busiest_time">最常使用时段</string>

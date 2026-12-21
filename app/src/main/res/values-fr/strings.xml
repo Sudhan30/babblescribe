@@ -2728,7 +2728,8 @@
     <string name="model_refused_notice">%1$s n’a pas accepté le modèle demandé par BabbleScribe.</string>
     <string name="model_refused_use">Utiliser %1$s</string>
     <string name="insx_fig_saved">Gain (estimé)</string>
-    <string name="insights_saved_note">Estimation pour les notes avec une durée : les saisir à %1$d mots par minute, moins l\'enregistrement et l\'attente. La relecture n\'est pas comptée.</string>
+    <string name="insights_saved_note">Le gain est estimé par rapport à une saisie à %1$d mots par minute.</string>
+    <string name="insights_saved_detail">L\'estimation porte sur les notes avec une durée : les saisir à %1$d mots par minute, moins l\'enregistrement et l\'attente. La relecture n\'est pas comptée.</string>
     <string name="insights_highlights">Points clés</string>
     <string name="insights_streak_supporting">Plus longue série : %1$s. Jours actifs sur cette période : %2$d.</string>
     <string name="insights_busiest_time">Moment le plus actif</string>

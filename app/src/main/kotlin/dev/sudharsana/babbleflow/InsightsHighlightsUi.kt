@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -24,6 +25,7 @@ import java.util.Locale
 @Suppress("NonObservableLocale")
 @Composable internal fun HighlightsSection(s: InsightStats, navigate: (String) -> Unit) {
     val ctx = localizedContext()
+    val largeText = LocalDensity.current.fontScale > 1.3f
     fun days(n: Int) = ctx.resources.getQuantityString(R.plurals.insx_days, n, n)
     fun words(n: Long) = wordsLabel(ctx, n, count(n))
     fun date(day: java.time.LocalDate) = day.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
@@ -50,7 +52,8 @@ import java.util.Locale
                     if (longest.durationMs > 0) append(" · ${recordingTime(longest.durationMs)}")
                     append(" · ${date(longest.date)}")
                 },
-                supportingMaxLines = 3,
+                supportingMaxLines = if (largeText) Int.MAX_VALUE else 3,
+                trailingBelow = largeText,
                 onClick = { OpenNote.request(longest.id); navigate("history") },
                 trailing = { Text(stringResource(R.string.insy_open), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
                 modifier = Modifier.testTag("insight-longest"),

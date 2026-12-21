@@ -2725,7 +2725,8 @@
     <string name="model_refused_notice">Сервис %1$s не принял модель, которую запросил BabbleScribe.</string>
     <string name="model_refused_use">Использовать %1$s</string>
     <string name="insx_fig_saved">Экономия (оценка)</string>
-    <string name="insights_saved_note">Оценка для заметок с длительностью записи: набор при %1$d слов/мин минус запись и ожидание. Проверка не учитывается.</string>
+    <string name="insights_saved_note">Экономия оценена по сравнению с набором при %1$d слов/мин.</string>
+    <string name="insights_saved_detail">В оценку входят заметки с длительностью записи: набор при %1$d слов/мин минус запись и ожидание. Проверка не учитывается.</string>
     <string name="insights_highlights">Главное</string>
     <string name="insights_streak_supporting">Самая длинная серия: %1$s. Активных дней за период: %2$d.</string>
     <string name="insights_busiest_time">Самое активное время</string>

@@ -37,7 +37,7 @@ Tones come from `SectionTone` (neutral, capture, writing, insights). This is wha
 | Advanced and its screens | Neutral quiet groups. Connection forms stay neutral. The writing style editor uses writing badges. |
 | Notes | Neutral rows. The empty state uses a capture medallion. |
 | Recorder | A capture badge on the group for the current recording. Active recording keeps its red state. |
-| Insights | Insights badges on Activity, Weekly goal and Rhythm, and on its empty states. Charts keep the primary teal series for clear selection. |
+| Insights | Insights badges on Activity, Weekly goal and Highlights, and on its empty states. Charts keep the primary teal series for clear selection. |
 | First run | Each of the three speech cards has its own tone: capture, writing and insights. The tone tells the cards apart and never carries meaning. |
 | Keyboard and floating mic | Shared teal, cream and dark tokens. Recording red remains recognisable. |
 | Launcher and splash | Teal identity colour with the existing speech bubble artwork. |

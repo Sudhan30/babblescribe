@@ -2725,7 +2725,8 @@
     <string name="model_refused_notice">%1$s, BabbleScribe’in istediği modeli kabul etmedi.</string>
     <string name="model_refused_use">%1$s kullan</string>
     <string name="insx_fig_saved">Kazanç (tahmini)</string>
-    <string name="insights_saved_note">Kayıt süresi olan notlar için tahmin: dakikada %1$d kelimeyle yazma süresinden kayıt ve bekleme çıkarılır. Kontrol sayılmaz.</string>
+    <string name="insights_saved_note">Kazanç, dakikada %1$d kelime yazmaya göre bir tahmindir.</string>
+    <string name="insights_saved_detail">Tahmin, kayıt süresi olan notları sayar: dakikada %1$d kelimeyle yazma süresinden kayıt ve bekleme çıkarılır. Kontrol sayılmaz.</string>
     <string name="insights_highlights">Öne çıkanlar</string>
     <string name="insights_streak_supporting">En uzun seri: %1$s. Bu dönemde etkin gün: %2$d.</string>
     <string name="insights_busiest_time">En yoğun zaman</string>

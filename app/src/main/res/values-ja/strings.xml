@@ -2725,7 +2725,8 @@
     <string name="model_refused_notice">%1$s は BabbleScribe が求めたモデルを受け付けませんでした。</string>
     <string name="model_refused_use">%1$s を使う</string>
     <string name="insx_fig_saved">節約（推定）</string>
-    <string name="insights_saved_note">録音時間があるノートの推定です。毎分%1$d語で入力した時間から、録音と待ち時間を引いています。見直しの時間は含みません。</string>
+    <string name="insights_saved_note">節約は毎分%1$d語で入力する場合と比べた推定です。</string>
+    <string name="insights_saved_detail">推定には録音時間があるノートを使います。毎分%1$d語で入力した時間から、録音と待ち時間を引きます。見直しの時間は含みません。</string>
     <string name="insights_highlights">ハイライト</string>
     <string name="insights_streak_supporting">最長の連続記録：%1$s。この期間の利用日数：%2$d。</string>
     <string name="insights_busiest_time">よく話す時間</string>

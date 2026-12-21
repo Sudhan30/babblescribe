@@ -9,7 +9,7 @@ Opening Insights should answer "how am I doing?" without a tap. The screen leads
 ## Layout
 
 1. Range, period and filters (unchanged).
-2. Four figures: Words, Notes, Spoken, **Saved (estimate)**. One line under them states the assumption.
+2. Four figures: Words, Notes, Spoken, **Saved (estimate)**. One line under them states the assumed typing speed; the full definition sits in More details.
 3. Activity chart.
 4. Weekly goal (week view, no filter).
 5. **Highlights**: current streak, best day (Year and All only, because Week and Month name it over the chart), busiest time, longest note, next word milestone.
@@ -32,7 +32,7 @@ The Rhythm section is gone: Highlights replaces it.
 | Longest note | The note with the most original words in the period. A tap opens it |
 | Next milestone | The first of 1,000, 5,000, 10,000, 25,000, 50,000, 100,000, 250,000, 500,000, 1,000,000, then each further million, above the words in all saved notes |
 
-Waiting time is subtracted so the estimate errs low. Checking and correcting words is not measured, so the line under the figures says it is not counted.
+Waiting time is subtracted so the estimate errs low. Checking and correcting words is not measured, and the note in More details says it is not counted.
 
 The milestone is hidden when a filter is on or a past period is shown, because it counts everything saved. Deleting notes lowers it.
 
