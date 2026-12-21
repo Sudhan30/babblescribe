@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +60,7 @@ import java.util.Locale
 internal enum class SetupStage(val titleRes: Int) {
     CHOICE(R.string.l10n_su_g_stage_choice), MODEL(R.string.l10n_su_model_title),
     POLISH(R.string.l10n_su_p_head), MIC(R.string.l10n_su_mic_title),
-    PRACTICE(R.string.l10n_su_g_stage_practice), FLOATING(R.string.l10n_su_g_stage_floating);
+    PRACTICE(R.string.l10n_su_g_stage_practice), FLOATING(R.string.setup_stage_other_apps);
 
     val number get() = ordinal + 1
 
@@ -88,6 +89,8 @@ internal sealed interface ModelPhase {
     /** [progress] is null until the first bytes arrive. */
     data class Downloading(val progress: Float?) : ModelPhase
     data object Installing : ModelPhase
+    /** Started and then stopped by the system, or left pending by a process that died. Retry continues it. */
+    data object Paused : ModelPhase
     data class Failed(val kind: DownloadFailure, val message: String) : ModelPhase
     data object Ready : ModelPhase
     /** This device cannot run phone models (x86_64): nothing is offered to download. */
@@ -141,11 +144,14 @@ internal class ModelSetup(
     fun phase(model: Model): ModelPhase {
         if (!NativeEngine.abiSupported()) return ModelPhase.Unsupported
         val state = ModelDownloader.state(model)
-        if (ModelDownloader.isBusy(model) || state is DownloadState.Paused) {
+        if (state is DownloadState.Paused) return ModelPhase.Paused
+        if (ModelDownloader.isBusy(model)) {
             return if (state is DownloadState.Extracting) ModelPhase.Installing
             else ModelPhase.Downloading((state as? DownloadState.Downloading)?.progress?.takeIf { it > 0f })
         }
         if (ModelDownloader.isInstalled(c, model)) return ModelPhase.Ready
+        // A new process knows no state yet: the pending entry says a download was started and not finished.
+        if (state == null && model.archive in ModelDownloader.pending(c)) return ModelPhase.Paused
         val free = freeBytes()
         if (!ModelDownloader.hasSpace(free, model)) return ModelPhase.LowStorage(ModelDownloader.requiredBytes(model), free)
         if (state is DownloadState.Error) {
@@ -168,7 +174,9 @@ internal class ModelSetup(
 
 /**
  * First run, phone path: choice, model, microphone, practice. [onOther] receives the cloud and server choices, which keep
- * their existing screens. [onFinished] ends setup. Nothing is persisted until the model is installed and activated.
+ * their existing screens. [onFinished] ends setup. Nothing is persisted until the model is installed, or the person continues
+ * past a download that has started: both activate the phone route. The download belongs to [ModelDownloader], so nothing here
+ * stops it except an explicit Cancel.
  */
 @Composable internal fun FirstRunFlow(
     activity: ComponentActivity,
@@ -211,11 +219,12 @@ internal class ModelSetup(
     }
 
     var pulse by remember { mutableIntStateOf(0) }
-    val phase = remember(pulse, archive, stage) { setup.phase(model) }
+    val downloads by ModelDownloader.states.collectAsState()
+    val phase = remember(pulse, archive, stage, downloads[model.archive]) { setup.phase(model) }
     // Mobile data asks first. The storage check still runs inside ModelSetup.download after the confirm.
     val downloadGate = rememberSpeechDownloadGate(activity) { setup.download(it); pulse++ }
-    // Poll only while a download runs on the model step. Every other change is a tap, which refreshes by itself.
-    val downloading = current == SetupStage.MODEL && (phase is ModelPhase.Downloading || phase is ModelPhase.Installing)
+    // Poll while a download runs: the job can outlive its last published state. Every other change is a state or a tap.
+    val downloading = phase is ModelPhase.Downloading || phase is ModelPhase.Installing
     LaunchedEffect(downloading) {
         while (downloading && isActive) {
             delay(400)
@@ -237,8 +246,11 @@ internal class ModelSetup(
     }
     val micLauncher = rememberMicLauncher(activity) { refreshMic() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var keyboard by remember { mutableStateOf(ImeSetup.status(activity)) }
+    // The keyboard picker is a dialog that does not pause the activity, so the keyboard settings are watched.
+    DisposableEffect(activity) { val stop = ImeSetup.observe(activity) { keyboard = ImeSetup.status(activity) }; onDispose(stop) }
     DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) { refreshMic(); floatingOn = FloatingMicSetup.enabled(activity) } }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) { refreshMic(); floatingOn = FloatingMicSetup.enabled(activity); keyboard = ImeSetup.status(activity); pulse++ } }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
@@ -262,7 +274,7 @@ internal class ModelSetup(
     fun backOut() {
         when (current) {
             SetupStage.CHOICE -> Unit
-            SetupStage.MODEL -> { if (setup.busy(model)) setup.cancel(model); go(SetupStage.CHOICE) }
+            SetupStage.MODEL -> go(SetupStage.CHOICE)
             SetupStage.POLISH -> if (isProviderPath) { onRestart(); go(SetupStage.CHOICE) } else go(SetupStage.MODEL)
             SetupStage.MIC -> go(SetupStage.POLISH)
             SetupStage.PRACTICE -> { discardPractice(); go(SetupStage.MIC) }
@@ -275,7 +287,14 @@ internal class ModelSetup(
     if (disclosure) AccessibilityDisclosureDialog(activity, afterAgree = { sentToSettings = true }, direct = true) { disclosure = false }
     BackHandler(enabled = current != SetupStage.CHOICE) { backOut() }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalSetupViaProvider provides isProviderPath) {
+    fun cancelDownload() { setup.cancel(model); pulse++ }
+    // The quiet line of the steps after the model step. The practice step shows the same state itself, because it is the one that waits.
+    val downloadLine: (@Composable () -> Unit)? =
+        if (current in setOf(SetupStage.POLISH, SetupStage.MIC, SetupStage.FLOATING) && setupDownloadShows(phase, isProviderPath)) {
+            { SetupDownloadStatus(phase, onRetry = { downloadGate(model) }, onCancel = ::cancelDownload) }
+        } else null
+
+    androidx.compose.runtime.CompositionLocalProvider(LocalSetupViaProvider provides isProviderPath, LocalSetupDownload provides downloadLine) {
     when (current) {
         // Choosing cloud or server after the phone model was activated is consistent: the phone stays the route until a provider is added.
         SetupStage.CHOICE -> {
@@ -317,9 +336,10 @@ internal class ModelSetup(
             model = model, phase = phase, alternatives = remember(activity) { MODEL_CATALOG.filter { ModelMemory.fits(it, ModelMemory.totalBytes(activity)) } }, recommended = FirstRun.suggestedModel(prefs = prefs),
             onPick = { archive = it.archive; pulse++ },
             onDownload = { downloadGate(model) },
-            onCancel = { setup.cancel(model); pulse++ },
+            onCancel = ::cancelDownload,
             onRecheck = { pulse++ },
-            onContinue = { GuidedSetup.activate(activity, prefs, model); go(SetupStage.POLISH) },
+            // The model is pinned before the route is stored, so a later change of the suggestion cannot move the progress to another model.
+            onContinue = { archive = model.archive; GuidedSetup.activate(activity, prefs, model); go(SetupStage.POLISH) },
             onBack = ::backOut,
         )
         SetupStage.POLISH -> SetupPolishStep(activity, onContinue = { go(SetupStage.MIC) }, onBack = ::backOut)
@@ -356,6 +376,10 @@ internal class ModelSetup(
                 onSkip = ::toFloating,
                 onBack = ::backOut,
                 floatingFollows = !FloatingMicSetup.skipped(prefs),
+                download = phase,
+                onRetryDownload = { downloadGate(model) },
+                onCancelDownload = ::cancelDownload,
+                onFinishLater = ::finish,
             )
         }
         SetupStage.FLOATING -> FloatingMicStepContent(
@@ -367,6 +391,8 @@ internal class ModelSetup(
             onAppInfo = { activity.openSystem(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appDetails = true) },
             onFinish = ::finish,
             onBack = ::backOut,
+            keyboard = keyboard,
+            onKeyboard = { if (keyboard == ImeStatus.OFF) ImeSetup.openSettings(activity) else ImeSetup.showPicker(activity) },
         )
     }
     }
@@ -384,6 +410,7 @@ internal class ModelSetup(
             style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface,
         )
         Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LocalSetupDownload.current?.invoke()
     }
 }
 
@@ -421,7 +448,11 @@ internal class ModelSetup(
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var choosing by rememberSaveable { mutableStateOf(false) }
-    val busy = phase is ModelPhase.Downloading || phase is ModelPhase.Installing
+    val busy = phase is ModelPhase.Downloading || phase is ModelPhase.Installing || phase is ModelPhase.Paused
+    @Composable fun continueSetup() {
+        Text(stringResource(R.string.l10n_su_p_keep_going), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        PrimaryButton(stringResource(R.string.l10n_su_g_continue), onContinue, Modifier.fillMaxWidth())
+    }
     SettingsColumn {
         StepHeader(
             SetupStage.MODEL, stringResource(R.string.l10n_su_g_model_head),
@@ -458,12 +489,20 @@ internal class ModelSetup(
                 )
                 if (percent != null) LinearProgressIndicator(progress = { percent }, modifier = Modifier.fillMaxWidth())
                 else LinearProgressIndicator(Modifier.fillMaxWidth())
+                continueSetup()
                 SecondaryButton(stringResource(R.string.l10n_su_g_cancel_download), onCancel, Modifier.fillMaxWidth())
             }
             is ModelPhase.Installing -> {
                 Text(stringResource(R.string.l10n_su_g_installing), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
                 LinearProgressIndicator(Modifier.fillMaxWidth())
+                continueSetup()
                 SecondaryButton(stringResource(R.string.l10n_su_g_cancel), onCancel, Modifier.fillMaxWidth())
+            }
+            is ModelPhase.Paused -> {
+                InlineStatus(stringResource(R.string.setup_dl_paused), kind = StatusKind.Problem)
+                SecondaryButton(stringResource(R.string.l10n_su_g_retry_download), onDownload, Modifier.fillMaxWidth())
+                continueSetup()
+                SecondaryButton(stringResource(R.string.l10n_su_g_cancel_download), onCancel, Modifier.fillMaxWidth())
             }
             is ModelPhase.Failed -> {
                 InlineStatus(failureText(phase), kind = StatusKind.Problem)
@@ -506,14 +545,14 @@ internal class ModelSetup(
                 }
             }
         }
-        BackAction(onBack, stringResource(if (busy) R.string.l10n_su_g_back_cancel else R.string.l10n_su_g_back))
+        BackAction(onBack)
     }
 }
 
 @Composable private fun downloadLabel(model: Model, recommended: Model) =
     if (model.archive == recommended.archive) stringResource(R.string.l10n_su_g_download_recommended) else stringResource(R.string.l10n_su_g_download_named, model.name)
 
-@Composable private fun failureText(failed: ModelPhase.Failed) = when (failed.kind) {
+@Composable internal fun failureText(failed: ModelPhase.Failed) = when (failed.kind) {
     DownloadFailure.NETWORK -> stringResource(R.string.l10n_su_g_fail_network)
     DownloadFailure.CHECKSUM -> stringResource(R.string.l10n_su_g_fail_checksum)
     DownloadFailure.STORAGE -> stringResource(R.string.l10n_su_g_fail_storage)
@@ -572,7 +611,14 @@ internal class ModelSetup(
     onBack: () -> Unit,
     /** The floating mic step comes next, so this step says Continue. False when it will not show and setup ends here. */
     floatingFollows: Boolean = true,
+    /** Where the speech model stands. Until it is [ModelPhase.Ready] this step waits, and [onFinishLater] goes to Home. */
+    download: ModelPhase = ModelPhase.Ready,
+    onRetryDownload: () -> Unit = {},
+    onCancelDownload: () -> Unit = {},
+    onFinishLater: () -> Unit = {},
 ) {
+    // A take that is already running or done is shown as it is; only a take that has not begun waits.
+    val waiting = phoneOnly != false && download !is ModelPhase.Ready && state.phase == StudioPhase.IDLE && startError.isEmpty()
     SettingsColumn {
         StepHeader(
             SetupStage.PRACTICE, stringResource(R.string.l10n_su_g_pr_head),
@@ -580,6 +626,10 @@ internal class ModelSetup(
         )
         when {
             phoneOnly == false -> InlineStatus(stringResource(R.string.l10n_su_g_pr_not_phone), kind = StatusKind.Problem)
+            waiting -> {
+                Text(stringResource(R.string.setup_dl_wait), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SetupDownloadStatus(download, onRetryDownload, onCancelDownload)
+            }
             foreignBusy -> InlineStatus(stringResource(R.string.l10n_su_g_pr_busy), kind = StatusKind.Problem)
             startError.isNotEmpty() -> {
                 InlineStatus(startError, kind = StatusKind.Problem)
@@ -611,7 +661,8 @@ internal class ModelSetup(
                 PrimaryButton(stringResource(R.string.l10n_su_g_try_again), onRetry, Modifier.fillMaxWidth())
             }
         }
-        if (state.phase != StudioPhase.READY) SecondaryButton(stringResource(R.string.l10n_su_g_skip_practice), onSkip, Modifier.fillMaxWidth())
+        if (waiting) SecondaryButton(stringResource(R.string.setup_finish_later), onFinishLater, Modifier.fillMaxWidth())
+        else if (state.phase != StudioPhase.READY) SecondaryButton(stringResource(R.string.l10n_su_g_skip_practice), onSkip, Modifier.fillMaxWidth())
         BackAction(onBack)
     }
 }

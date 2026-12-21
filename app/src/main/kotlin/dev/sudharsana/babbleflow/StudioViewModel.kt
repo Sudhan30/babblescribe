@@ -166,6 +166,8 @@ data class StudioFailure(
     val loadFailure:ModelLoadFailure?=null,
     /** The service refused the step's model, and which step it was. Memory only: no surface stores either, and no trace code carries them. */
     val modelHint:Boolean=false,val stepId:String?=null,
+    /** The take did not begin because the speech model is still downloading. */
+    val downloading:Boolean=false,
 )
 
 /**
@@ -284,7 +286,12 @@ class StudioController(
         if(!permission()) {mutable.update {setupFailure(it,context.getString(R.string.l10n_fin_a_mic_permission),StudioFault.MIC_PERMISSION,source,copyOnReady)};return}
         // With the language pair active the take starts on the language chosen for it (else the last used) and its route is captured for that language.
         val startLanguage=LanguagePair.current(context)?.let {pair->mutable.value.nextLanguage?.takeIf {n->n in pair} ?: pair.last}
-        val selected=runCatching {if(startLanguage!=null)languageRoute(startLanguage,null) else routeProvider()}.getOrElse {failure->mutable.update {setupFailure(it,failure.message ?: context.getString(R.string.l10n_fin_a_choose_speech),if(failure is ModelUnavailable)StudioFault.MODEL_MISSING else StudioFault.NOT_CONFIGURED,source,copyOnReady)};return}
+        val selected=runCatching {if(startLanguage!=null)languageRoute(startLanguage,null) else routeProvider()}.getOrElse {failure->
+            // A model that is still on its way is not a broken setup: say so instead of "missing".
+            val downloading=failure is ModelUnavailable && phoneDownload(context)?.stopped==false
+            val message=if(downloading)context.getString(R.string.model_still_downloading) else failure.message ?: context.getString(R.string.l10n_fin_a_choose_speech)
+            val fault=if(failure is ModelUnavailable)StudioFault.MODEL_MISSING else StudioFault.NOT_CONFIGURED
+            mutable.update {setupFailure(it,message,fault,source,copyOnReady).copy(failure=StudioFailure(fault=fault,downloading=downloading))};return}
             .let {gate(it,armed || ephemeral,source)}
         resetAudio();route=selected;override=null;rerunSession=false;timing=null;frozenLanguage=null;id=UUID.randomUUID().toString();created=System.currentTimeMillis()
         preloadFor(selected)

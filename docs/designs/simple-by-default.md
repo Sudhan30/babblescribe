@@ -986,6 +986,18 @@ The six stages stay. From the second stage on, the header keeps reading "Step N 
 
 **The path is worked out, not remembered.** It is the four step path whenever the first step of E is not the phone (`firstClass`), and the six step path otherwise. So a rotation on the Polishing stage keeps "Step 2 of 4". The stage itself is saved state, as today. One case stays remembered, as today: a run that left through "Another service or server" or "Enter the address by hand" comes back on the four step path once the choice is finished, also when the saved connection or server has not joined the flow yet.
 
+### Setup goes on while the speech model downloads
+
+Amended 2026-12-21: decided on 2026-12-21 (the owner delegated the decision). It replaces, where they differ, the Model, Practice and Floating mic rows of the stage table above.
+
+*   **Continue at once.** Once a download has started, the Model stage offers Continue beside Cancel, with the line "You can keep going. The download continues in the background." Continue runs `GuidedSetup.activate` before the model is on the phone, so the phone route is used the moment it lands, also when setup is over or the app is closed. The download stays with `ModelDownloader` and its host job, under the same mobile data and storage rules.
+*   **Back never cancels.** Back only moves back. Cancelling is its own button, on the Model stage and on the progress line.
+*   **One quiet line** under the header of Polishing, Microphone and the last step shows progress with Cancel, or what stopped the download with one Retry. On the cloud key and GPU server paths it shows only a download that runs or broke.
+*   **Practice is the only step that waits.** Until the model is ready it shows the same state and "Finish later", which ends setup on Home. It becomes usable by itself when the download ends.
+*   **Home** says the model is still downloading (its button opens Models) or that the download stopped (its button retries it). A take started meanwhile says the model is still downloading, in the app, the voice keyboard and the floating mic.
+*   **The last stage** ("Other apps", "Dictate in other apps") offers the floating mic and the voice keyboard, both optional, each with one line that holds on every phone: the keyboard is reached with the keyboard button. Nothing starts the microphone.
+*   **Restore.** The stage and the chosen model are saved state. The download state comes from the downloader. A new process that knows only the pending entry reads it as paused, with Retry. Nothing new is stored.
+
 ### The cloud and server paths return by themselves
 
 *   **Today** the cloud card stores `speech_choice_pending`, opens Connections and leaves first run (`BabbleFlowApp.kt:281-284`). The user adds a connection, confirms a model sheet and a consent sheet, and then has to press Back to find setup again. The server card does the same through My GPU server.

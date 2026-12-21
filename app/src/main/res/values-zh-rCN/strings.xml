@@ -432,7 +432,6 @@
     <string name="phone_dialog_body">%1$s 会在这部手机上润色你的文字。不会发送到任何地方，所以在“仅在此手机上”和私密会话中也能使用。</string>
     <string name="phone_dialog_light">始终只做轻度润色：去掉语气词和口头更正，保留你自己的措辞。</string>
     <string name="phone_dialog_styles">它会使用你选择的风格：轻度润色保留你的原话，完整润色还会修正语法。</string>
-    <string name="setup_floating_keyboard_note">语音键盘也可以在其他应用中听写。你可以稍后在“设置”的“输入”中开启。</string>
     <string name="phone_dialog_size">下载：%1$s。保存在这部手机上，可随时删除。</string>
     <string name="phone_dialog_metered">当前使用移动数据，此次下载为 %1$s。</string>
     <string name="speaker_dialog_title">下载说话人标签</string>
@@ -1909,7 +1908,6 @@
     <string name="l10n_su_g_step_of">第 %1$d 步，共 %2$d 步 · %3$s</string>
     <string name="l10n_su_g_stage_choice">语音识别</string>
     <string name="l10n_su_g_stage_practice">练习</string>
-    <string name="l10n_su_g_stage_floating">悬浮麦克风</string>
     <string name="l10n_su_g_model_head">获取语音模型</string>
     <string name="l10n_su_g_model_body">BabbleScribe 使用存储在本机上的模型将语音转为文字。在你点按按钮之前不会下载任何内容。</string>
     <string name="l10n_su_g_fact_download">下载</string>
@@ -1936,7 +1934,6 @@
     <string name="l10n_su_g_other_model">选择其他模型</string>
     <string name="l10n_su_g_suggested_many">适合多种语言</string>
     <string name="l10n_su_g_back">返回</string>
-    <string name="l10n_su_g_back_cancel">返回并取消下载</string>
     <string name="l10n_su_g_download_recommended">下载推荐的模型</string>
     <string name="l10n_su_g_download_named">下载 %1$s</string>
     <string name="l10n_su_g_fail_network">下载在完成前中断了。请检查网络连接，然后点按“重试下载”，即可从中断处继续。</string>
@@ -1968,7 +1965,6 @@
     <string name="l10n_su_p_body">你说完后，BabbleScribe 可以去掉“嗯”之类的口头语，修正标点和大小写，并保持你的原意。</string>
     <string name="setup_polish_later">您可以稍后在“设置”、“润色”中开启润色功能。</string>
     <string name="l10n_su_p_keep_going">你可以继续操作，下载会在后台进行。</string>
-    <string name="l10n_su_f_head">添加悬浮麦克风</string>
     <string name="l10n_su_f_body">一个小麦克风会悬浮在任何应用之上。点按它即可向当前所在的输入框听写。</string>
     <string name="l10n_su_f_on">悬浮麦克风已开启。</string>
     <string name="l10n_su_f_finish">完成设置</string>
@@ -2733,4 +2729,18 @@
     <string name="problem_microphone_unavailable">麦克风不可用</string>
     <string name="model_refused_notice">%1$s 未接受 BabbleScribe 请求的模型。</string>
     <string name="model_refused_use">使用 %1$s</string>
+    <string name="setup_stage_other_apps">其他应用</string>
+    <string name="setup_dl_progress">语音模型：正在下载 %1$d%%</string>
+    <string name="setup_dl_starting">语音模型：即将开始下载</string>
+    <string name="setup_dl_installing">语音模型：正在安装</string>
+    <string name="setup_dl_paused">语音模型下载已暂停。</string>
+    <string name="setup_dl_missing">语音模型尚未下载。</string>
+    <string name="setup_dl_wait">语音模型就绪后，即可试用听写。</string>
+    <string name="setup_finish_later">稍后完成</string>
+    <string name="model_still_downloading">语音模型仍在下载。下载完成后请重试。</string>
+    <string name="home_head_downloading">语音模型仍在下载。</string>
+    <string name="home_head_download_stopped">语音模型下载已停止。</string>
+    <string name="home_step_see_download">查看下载</string>
+    <string name="setup_other_body">两项都是可选的。你可以稍后在“设置”的“输入”中设置。</string>
+    <string name="setup_kbd_line">想听写时，用键盘按钮切换到它。</string>
 </resources>

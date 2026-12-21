@@ -432,7 +432,6 @@
     <string name="phone_dialog_body">%1$s rifinisce le tue parole su questo telefono. Non viene inviato nulla, quindi funziona anche con «Solo su questo telefono» e in una sessione privata.</string>
     <string name="phone_dialog_light">Usa sempre una rifinitura leggera: spariscono intercalari e correzioni parlate, le tue parole restano.</string>
     <string name="phone_dialog_styles">Usa lo stile che scegli: la rifinitura leggera mantiene le tue parole, quella completa corregge anche la grammatica.</string>
-    <string name="setup_floating_keyboard_note">La tastiera vocale detta anche in altre app. Puoi attivarla più tardi in Impostazioni, sotto Digitazione.</string>
     <string name="phone_dialog_size">Download: %1$s. Resta su questo telefono e puoi rimuoverlo quando vuoi.</string>
     <string name="phone_dialog_metered">Stai usando i dati mobili e questo download è di %1$s.</string>
     <string name="speaker_dialog_title">Scarica le etichette dei parlanti</string>
@@ -1909,7 +1908,6 @@
     <string name="l10n_su_g_step_of">Passaggio %1$d di %2$d · %3$s</string>
     <string name="l10n_su_g_stage_choice">Riconoscimento vocale</string>
     <string name="l10n_su_g_stage_practice">Prova</string>
-    <string name="l10n_su_g_stage_floating">Microfono flottante</string>
     <string name="l10n_su_g_model_head">Scarica un modello vocale</string>
     <string name="l10n_su_g_model_body">BabbleScribe trasforma la voce in testo con un modello salvato su questo telefono. Non viene scaricato nulla finché non tocchi il pulsante.</string>
     <string name="l10n_su_g_fact_download">Download</string>
@@ -1936,7 +1934,6 @@
     <string name="l10n_su_g_other_model">Scegli un altro modello</string>
     <string name="l10n_su_g_suggested_many">Consigliato per molte lingue</string>
     <string name="l10n_su_g_back">Indietro</string>
-    <string name="l10n_su_g_back_cancel">Indietro e annulla il download</string>
     <string name="l10n_su_g_download_recommended">Scarica il modello consigliato</string>
     <string name="l10n_su_g_download_named">Scarica %1$s</string>
     <string name="l10n_su_g_fail_network">Il download si è interrotto prima di finire. Controlla la connessione, poi tocca Riprova il download per continuare da dove si era fermato.</string>
@@ -1968,7 +1965,6 @@
     <string name="l10n_su_p_body">Dopo che hai parlato, BabbleScribe può togliere i riempitivi come \"ehm\", correggere punteggiatura e maiuscole e mantenere il tuo significato.</string>
     <string name="setup_polish_later">Puoi attivare la rifinitura più tardi in Impostazioni, Rifinitura.</string>
     <string name="l10n_su_p_keep_going">Puoi andare avanti. Il download continua in background.</string>
-    <string name="l10n_su_f_head">Aggiungi il microfono flottante</string>
     <string name="l10n_su_f_body">Un piccolo microfono fluttua sopra qualsiasi app. Toccalo per dettare nel campo in cui ti trovi.</string>
     <string name="l10n_su_f_on">Il microfono flottante è attivo.</string>
     <string name="l10n_su_f_finish">Termina la configurazione</string>
@@ -2733,4 +2729,18 @@
     <string name="problem_microphone_unavailable">Microfono non disponibile</string>
     <string name="model_refused_notice">%1$s non ha accettato il modello richiesto da BabbleScribe.</string>
     <string name="model_refused_use">Usa %1$s</string>
+    <string name="setup_stage_other_apps">Altre app</string>
+    <string name="setup_dl_progress">Modello vocale: download %1$d%%</string>
+    <string name="setup_dl_starting">Modello vocale: avvio del download</string>
+    <string name="setup_dl_installing">Modello vocale: installazione</string>
+    <string name="setup_dl_paused">Il download del modello vocale è in pausa.</string>
+    <string name="setup_dl_missing">Il modello vocale non è ancora scaricato.</string>
+    <string name="setup_dl_wait">Potrai provare la dettatura quando il modello vocale sarà pronto.</string>
+    <string name="setup_finish_later">Termina più tardi</string>
+    <string name="model_still_downloading">Il modello vocale è ancora in download. Riprova quando è terminato.</string>
+    <string name="home_head_downloading">Il modello vocale è ancora in download.</string>
+    <string name="home_head_download_stopped">Il download del modello vocale si è interrotto.</string>
+    <string name="home_step_see_download">Vedi il download</string>
+    <string name="setup_other_body">Entrambi sono facoltativi. Puoi configurarli più tardi in Impostazioni, sotto Digitazione.</string>
+    <string name="setup_kbd_line">Passa a questa tastiera con il pulsante tastiera quando vuoi dettare.</string>
 </resources>

@@ -67,7 +67,11 @@ internal enum class HomeStep(@StringRes val labelRes: Int, @StringRes val headli
     CHOOSE_PROVIDER(R.string.l10n_st_choose_speech_connection, R.string.home_head_connection),
     ALLOW_MICROPHONE(R.string.l10n_su_g_mic_head, R.string.home_head_mic),
     /** On this phone only is on and no speech model is installed: one tap starts the recommended download. */
-    PHONE_ONLY_MODEL(R.string.home_step_download_model, R.string.home_head_download);
+    PHONE_ONLY_MODEL(R.string.home_step_download_model, R.string.home_head_download),
+    /** The phone's speech model is on its way. Models shows the progress and holds the Cancel. */
+    MODEL_DOWNLOADING(R.string.home_step_see_download, R.string.home_head_downloading),
+    /** The download failed or paused: one tap retries it. */
+    MODEL_STOPPED(R.string.share_job_retry, R.string.home_head_download_stopped);
 
     fun label(c: Context): String = c.getString(labelRes)
 }
@@ -149,7 +153,9 @@ internal fun homeState(
     val speech = SpeechFlows.choice(c, pair?.last)
     val notReady = if (pair != null) listOf(pair.first, pair.second).map { SpeechFlows.choice(c, it) }.firstOrNull { it.runs == null } else speech.takeIf { it.runs == null }
     val phoneOnly = PhoneOnly.isOn(c)
+    val download = if (notReady != null && (phoneOnly || notReady.first?.isPhone == true)) phoneDownload(c) else null
     val step = when {
+        download != null -> if (download.stopped) HomeStep.MODEL_STOPPED else HomeStep.MODEL_DOWNLOADING
         notReady != null && phoneOnly -> HomeStep.PHONE_ONLY_MODEL
         notReady?.status == SpeechStatus.NEEDS_MODEL -> HomeStep.CHOOSE_MODEL
         notReady != null -> HomeStep.CHOOSE_PROVIDER
@@ -196,7 +202,10 @@ internal fun homeState(
     // Rebuilt every revision so changes made in Settings show on return.
     // The phone's language is a key too: the strings in the state are built in it.
     val language = localizedContext().resources.configuration.locales.toLanguageTags()
-    val ui = remember(revision, score, studio.phase, studio.retry, historyError, entries, microphone, phoneOnly, language) {
+    val downloads by ModelDownloader.states.collectAsState()
+    // The kind of each state, not the percentage: Home says only that a download runs, stopped or finished.
+    val downloadKinds = downloads.mapValues { it.value.javaClass }
+    val ui = remember(revision, score, studio.phase, studio.retry, historyError, entries, microphone, phoneOnly, language, downloadKinds) {
         homeState(c, prefs, score, studio, historyError, entries, microphone)
     }
     // Shared files that are running, waiting or failed, so progress is visible even when notifications are off.
@@ -206,6 +215,7 @@ internal fun homeState(
     if (showLanguages) PreferencesDialog(c, prefs, "languages", openModels = { navigate(Routes.models(it)) }) { showLanguages = false }
     // The recommended download asks first on mobile data, then opens Models; declining stays on Home.
     val recommendedGate = rememberSpeechDownloadGate(c) { startRecommendedDownload(c); navigate("models") }
+    val retryGate = rememberSpeechDownloadGate(c) { ModelDownloader.download(c.applicationContext, it) }
     HomeContent(
         ui,
         onStep = {
@@ -214,6 +224,8 @@ internal fun homeState(
                 HomeStep.CHOOSE_PROVIDER -> navigate(Routes.SPEECH)
                 HomeStep.ALLOW_MICROPHONE -> requestMic()
                 HomeStep.PHONE_ONLY_MODEL -> recommendedGate(FirstRun.suggestedModel(prefs = prefs))
+                HomeStep.MODEL_DOWNLOADING -> navigate("models")
+                HomeStep.MODEL_STOPPED -> phoneDownload(c)?.let { found -> retryGate(found.model) }
             }
         },
         onPhoneOnly = { PhoneOnly.set(c, it) },
