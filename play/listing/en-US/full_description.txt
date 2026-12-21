@@ -1,47 +1,45 @@
-Private voice typing for any app. Speak, and BabbleScribe turns your words into text, using a speech model on your phone or a speech service that you choose.
+Private voice typing for Android. Speak, and BabbleScribe turns your speech into text.
+Dictate offline after a one time model download. Free and open source, with no ads and no account.
 
-How you dictate
-• Record inside BabbleScribe: tap Record a thought, speak, and keep or edit the note.
-• Voice keyboard (optional): a keyboard with a microphone and no typing keys. Switch to it from the keyboard switcher.
-• Floating mic (optional): a small microphone that appears over other apps while a keyboard is open, and inserts your words into the field you were using.
-• Quick Settings tile and home screen widget (optional): start a voice note from either one. The widget never shows what a note says.
-• Two languages: pick two dictation languages and flip between them from the recorder or the voice keyboard. Each language uses its own speech model.
+Dictation in your apps
+• Voice keyboard (optional): a keyboard with a microphone and no letter keys. Switch to it, tap the mic, speak, and your words go into the text field.
+• Floating mic (optional): a small microphone that appears over other apps while a keyboard is open and puts your words into the field you were using.
+• In BabbleScribe: tap Record a thought, speak, then keep or edit the note.
+• Quick Settings tile and home screen widget (optional) to start a voice note.
 
-Where your speech is recognised
-• On this phone: download a speech model, then dictate offline. Your audio never leaves the phone.
-• Your own provider: add your own key for ElevenLabs speech to text, OpenAI, Groq, Google Gemini or OpenRouter, or point the app at a compatible speech API or a server you run.
-• Guided setup: paste your key and it is checked.
-• Your speech flow: order your providers. If one is unavailable or its allowance runs out, the app moves to the next one you added and tells you. It never uses one you did not add.
-• On this phone only: one switch that stops anything leaving the phone, not even your own server.
+Choose where speech is recognised
+• On my phone: download a speech model, then use voice typing offline. Your audio stays on the phone.
+• My cloud key: add your own key for a service such as ElevenLabs speech to text, OpenAI, Groq, Google Gemini or OpenRouter. Your audio goes to that company, under its terms.
+• My GPU server: pair your own GPU server with a setup code. Your audio goes to that server.
+• Under Advanced you find expert options: models, several services in the order you set, and other compatible speech APIs over HTTPS.
 
-Polishing
-• Polishing tidies punctuation, filler words and light grammar. It is off by default.
-• Polish on your phone: download a polishing model and nothing is sent anywhere. The faster model polishes as Light and the larger one handles the Polished style, including spoken corrections such as "Thursday, no, Friday".
-• A polished result that writes in a script you did not use is refused, and a failure always keeps your raw transcript.
+Polishing, off until you turn it on
+• Polishing can improve punctuation, remove filler words and lightly correct grammar.
+• Run it on your phone with a downloaded model (on phones with enough memory), so your words are not sent anywhere, or with a service or server you choose.
+• If polishing fails, your original words are kept.
 
-Meetings
-• Record a meeting, then choose to find who spoke. The phone can work out the speakers, or ElevenLabs speech to text can do it if you add it with your own key.
+Meetings with speakers
+• Record a meeting, then tap Find who spoke. Your phone can find the speakers after a download, or you can use ElevenLabs speech to text with your own key.
 • Nothing is sent while you record, and you see where the recording can go before it is sent.
-• The Meeting view shows each speaker's talk time and the transcript with times.
 
-How privacy works
-• No account, no ads, no analytics, no crash reporting and no tracking libraries.
-• BabbleScribe has no developer server. The author never receives your audio, text or keys.
-• Audio and text leave your phone only for a speech or text service you set up, and only for the task you route to it. That service handles them under its own terms.
-• Notes and original audio stay on the phone, encrypted with a key held in the Android Keystore. API keys are encrypted too.
-• Private session skips history and stats for one take. You can also turn history off, or delete it all. Deleting a note deletes its audio too.
+Privacy
+• No analytics, no tracking libraries and no developer server.
+• Audio and text are sent only to services and servers you set up.
+• On this phone only: one switch that stops audio and text going to any cloud service or server. Backups you turned on still go where you chose.
+• Notes, recordings and keys are stored encrypted on your phone.
+• A Private session keeps one take out of history and stats.
 • Encrypted backups go to a place you pick, with a recovery key only you hold.
 
 More features
-• One Notes list with each recording and its audio together. Search, edit, swipe to pin, share and export, with earlier versions kept when text changes.
-• Your own dictionary of names and words.
-• Insights on the phone: weekly words, recording time, streaks and goals.
-• Multilingual by design: the languages depend on the speech model or provider you pick.
+• Search, edit, pin, share and export your notes.
+• A personal dictionary for names and words, and snippets for text you use often.
+• Insights: weekly words, recording time, streaks and goals.
+• Multilingual: the languages depend on the speech model or service you pick.
 
 Accessibility service
-The floating mic uses Android's Accessibility service to show the mic over other apps and to insert your dictated text into the field you were using. BabbleScribe is not an accessibility tool. The service is optional, you turn it on yourself in Android Settings, it never reads password fields, and screen information stays on the phone. Everything else works without it.
+The floating mic uses Android's Accessibility service to show the mic over other apps and to insert your dictated text. BabbleScribe is not an accessibility tool. The service is optional and you turn it on yourself. It skips fields that apps mark as passwords. What it sees on screen stays on the phone, except that voice commands, if you turn them on, send the text of the current field to the writing connection you chose or to your server. Everything else works without the service.
 
 Requirements
-Android 11 or newer on an ARM64 phone. The app is for people aged 18 and over.
+Android 11 or newer on an ARM64 phone. For people aged 18 and over.
 
 Not affiliated with ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic or Google.

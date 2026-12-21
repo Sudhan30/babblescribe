@@ -359,7 +359,7 @@ Controller messages (errors, cleanup warnings) stay English, as they are for the
 
 **`SettingsScreen.kt`:** new `Section("Voice keyboard")` after "Floating mic". The Floating mic section is unchanged.
 * `NavRow("Voice keyboard", summary.voiceKeyboard)`:
-  * Summary text by status: "Off · turn it on in Android settings", "On · open it from your keyboard's mic key", or "Your current keyboard".
+  * Summary text by status: "Off · turn it on in Android settings", "On · switch with the keyboard button", or "Your current keyboard".
   * Click: open the settings intent when OFF, otherwise show the picker.
 * `SwitchRow("Return to my keyboard after inserting", ..., pref voice_keyboard_auto_return default true)`.
 * `LearnMoreSettings("The voice keyboard has no typing keys. Keyboards such as HeliBoard, FUTO Keyboard and AnySoftKeyboard open it from their mic key. Gboard and Samsung Keyboard use their own voice input, so switch keyboards with the keyboard button instead. Password fields are refused and private fields are never saved.")`.
@@ -373,7 +373,7 @@ Controller messages (errors, cleanup warnings) stay English, as they are for the
 * Add `voiceKeyboard: Boolean = false` (default) to `SetupProgress`. The step count stays 3 or 4, so `"0 of 4 steps done"` assertions hold.
 
 **First run:** after the speech choice, once `HomeUiState.step == null` and both are off and the pref `other_apps_offer_dismissed` is unset, Home shows a quiet card "Dictate in other apps" with:
-* NavRow "Voice keyboard", "Works with your keyboard's mic key", leading to Setup;
+* NavRow "Voice keyboard", "Tap the mic and speak. No letter keys.", leading to Setup;
 * NavRow "Floating mic", "Uses Accessibility", leading to Setup;
 * "Not now", which sets the pref.
 

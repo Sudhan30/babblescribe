@@ -4,6 +4,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.Robolectric
+import org.junit.Assert.assertNull
+import com.google.android.play.core.review.testing.FakeReviewManager
+import com.google.android.play.core.review.ReviewManager
+import com.google.android.play.core.review.ReviewInfo
+import com.google.android.gms.tasks.Tasks
+import com.google.android.gms.tasks.TaskCompletionSource
+import com.google.android.gms.tasks.Task
+import androidx.appcompat.app.AppCompatActivity
+import android.os.Looper
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -70,7 +81,8 @@ class ReviewGateTest {
     }
 
     private val app get() = RuntimeEnvironment.getApplication()
-    @Before fun clear() { app.appPrefs().edit().clear().commit() }
+    @Before fun clear() { app.appPrefs().edit().clear().commit(); PlayReviewPrompt.resetForTest(); PlayReviewPrompt.background = java.util.concurrent.Executor { it.run() }; RecordingRuntime.installForTest(null) }
+    @org.junit.After fun reset() { PlayReviewPrompt.resetForTest(); RecordingRuntime.installForTest(null); VoiceRecordingStore.resetForTest() }
     private fun count() = app.appPrefs().getInt("review_success_count", 0)
 
     @Test fun `the prompt counts finished dictations by the rule and stores an error time`() {
@@ -86,18 +98,143 @@ class ReviewGateTest {
         assertTrue(app.appPrefs().getLong("review_last_error_ms", 0L) > 0L)
     }
 
-    @Test fun `a request is marked at once so it is made once, and never while busy or on the first day`() {
-        val prompt = PlayReviewPrompt
-        repeat(10) { prompt.dictationFinished(app, true, false) }
-        val activity = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup().get()
-        val requested = { app.appPrefs().getBoolean("review_requested", false) }
-        prompt.maybeAskAt(activity, StudioState(phase = StudioPhase.IDLE), installedAt = now - 1000, now = now)
-        assertFalse("first day", requested())
-        prompt.maybeAskAt(activity, StudioState(phase = StudioPhase.RECORDING), installedAt = now - 3 * day, now = now)
-        assertFalse("busy", requested())
-        prompt.maybeAskAt(activity, StudioState(phase = StudioPhase.IDLE, privateSession = true), installedAt = now - 3 * day, now = now)
-        assertFalse("private session", requested())
-        prompt.maybeAskAt(activity, StudioState(phase = StudioPhase.IDLE), installedAt = now - 3 * day, now = now)
-        assertTrue("asked", requested())
+    private val requested get() = app.appPrefs().getBoolean("review_requested", false)
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+    private fun earnAsk() = repeat(10) { PlayReviewPrompt.dictationFinished(app, true, false) }
+    private fun activity() = Robolectric.buildActivity(AppCompatActivity::class.java).setup().get()
+    private fun PlayReviewPrompt.ask(a: AppCompatActivity, at: Long, state: StudioState = StudioState(), phase: () -> StudioPhase? = { StudioPhase.IDLE }) {
+        maybeAskAt(a, state, installedAt = now - 3 * day, now = at, phaseNow = phase)
+        idle()
+    }
+
+    @Test fun `nothing is requested while busy, private or on the first day`() {
+        val manager = FakeManager(app).also { m -> PlayReviewPrompt.managerFor = { m } }
+        earnAsk()
+        val a = activity()
+        PlayReviewPrompt.maybeAskAt(a, StudioState(), installedAt = now - 1000, now = now)
+        PlayReviewPrompt.ask(a, now, StudioState(phase = StudioPhase.RECORDING))
+        PlayReviewPrompt.ask(a, now, StudioState(privateSession = true))
+        assertEquals(0, manager.requests)
+        assertFalse(requested)
+    }
+
+    @Test fun `a successful request is marked, launched and never made again`() {
+        val manager = FakeManager(app).also { m -> PlayReviewPrompt.managerFor = { m } }
+        earnAsk()
+        val a = activity()
+        PlayReviewPrompt.ask(a, now)
+        assertTrue(requested); assertEquals(1, manager.launches)
+        PlayReviewPrompt.ask(a, now + 10 * day)
+        assertEquals(1, manager.requests)
+    }
+
+    @Test fun `a failed request is not marked and is tried again only after the wait`() {
+        val manager = FakeManager(app).also { m -> PlayReviewPrompt.managerFor = { m } }
+        manager.fail = true
+        earnAsk()
+        val a = activity()
+        PlayReviewPrompt.ask(a, now)
+        assertFalse(requested); assertEquals(1, manager.requests); assertEquals(0, manager.launches)
+        PlayReviewPrompt.ask(a, now + PlayReviewPrompt.RETRY_MS - 1)
+        assertEquals("too soon", 1, manager.requests)
+        manager.fail = false
+        PlayReviewPrompt.ask(a, now + PlayReviewPrompt.RETRY_MS)
+        assertEquals(2, manager.requests); assertEquals(1, manager.launches); assertTrue(requested)
+    }
+
+    @Test fun `no second request while one is unanswered`() {
+        val manager = FakeManager(app).also { m -> PlayReviewPrompt.managerFor = { m } }
+        manager.pending = TaskCompletionSource<ReviewInfo>()
+        earnAsk()
+        val a = activity()
+        PlayReviewPrompt.ask(a, now)
+        PlayReviewPrompt.ask(a, now + 2 * PlayReviewPrompt.RETRY_MS)
+        assertEquals(1, manager.requests)
+        assertFalse(requested)
+    }
+
+    @Test fun `an unanswered request expires after a day and its late answer is ignored`() {
+        val manager = FakeManager(app).also { m -> PlayReviewPrompt.managerFor = { m } }
+        val first = TaskCompletionSource<ReviewInfo>()
+        manager.pending = first
+        earnAsk()
+        val a = activity()
+        PlayReviewPrompt.ask(a, now)
+        PlayReviewPrompt.ask(a, now + PlayReviewPrompt.EXPIRE_MS - 1)
+        assertEquals("still waiting", 1, manager.requests)
+        val second = TaskCompletionSource<ReviewInfo>()
+        manager.pending = second
+        PlayReviewPrompt.ask(a, now + PlayReviewPrompt.EXPIRE_MS)
+        assertEquals(2, manager.requests)
+        first.setResult(FakeReviewManager(app).requestReviewFlow().result); idle()
+        assertEquals(0, manager.launches); assertFalse(requested)
+        second.setResult(FakeReviewManager(app).requestReviewFlow().result); idle()
+        assertEquals(1, manager.launches); assertTrue(requested)
+    }
+
+    private fun recordingLeft(status: String) {
+        val key = javax.crypto.KeyGenerator.getInstance("AES").generateKey()
+        val store = VoiceRecordingStore.createForTest(java.io.File(app.cacheDir, "review-voices-${java.util.UUID.randomUUID()}"), AesHistoryCipher { key })
+        store.modify(store.create("cut", 16000).id) { it.copy(status = status) }
+    }
+
+    @Test fun `a cold start asks nothing while a recording was cut short, a later resume does`() {
+        for (status in listOf("recording", "interrupted", "transcribing")) {
+            clear()
+            val manager = FakeManager(app).also { m -> PlayReviewPrompt.managerFor = { m } }
+            recordingLeft(status)
+            earnAsk()
+            val a = activity()
+            PlayReviewPrompt.ask(a, now)
+            assertEquals(status, 0, manager.requests); assertFalse(status, requested)
+            PlayReviewPrompt.ask(a, now + 1)
+            assertEquals(status, 1, manager.requests)
+        }
+    }
+
+    @Test fun `a finished recording does not hold the cold start ask back`() {
+        val manager = FakeManager(app).also { m -> PlayReviewPrompt.managerFor = { m } }
+        recordingLeft("saved")
+        earnAsk()
+        PlayReviewPrompt.ask(activity(), now)
+        assertEquals(1, manager.requests)
+    }
+
+    @Test fun `an answer that arrives when a take has started does not spend the ask`() {
+        val manager = FakeManager(app).also { m -> PlayReviewPrompt.managerFor = { m } }
+        earnAsk()
+        PlayReviewPrompt.ask(activity(), now, phase = { StudioPhase.RECORDING })
+        assertEquals(0, manager.launches)
+        assertFalse(requested)
+    }
+
+    @Test fun `a cold start asks although no session exists yet`() {
+        val manager = FakeManager(app).also { m -> PlayReviewPrompt.managerFor = { m } }
+        earnAsk()
+        runCatching { androidx.work.WorkManager.initialize(app, androidx.work.Configuration.Builder().build()) }
+        // The install has to be a day old.
+        shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).firstInstallTime = 0L
+        assertNull(RecordingRuntime.peek())
+        Robolectric.buildActivity(MainActivity::class.java).create().start().resume()
+        idle()
+        assertEquals(1, manager.requests)
+        assertEquals(1, manager.launches)
+    }
+}
+
+internal class FakeManager(context: android.content.Context) : ReviewManager {
+    private val real = FakeReviewManager(context)
+    var requests = 0
+    var launches = 0
+    var fail = false
+    var pending: TaskCompletionSource<ReviewInfo>? = null
+    override fun requestReviewFlow(): Task<ReviewInfo> {
+        requests++
+        pending?.let { return it.task }
+        return if (fail) Tasks.forException(java.io.IOException("offline")) else real.requestReviewFlow()
+    }
+    override fun launchReviewFlow(activity: android.app.Activity, info: ReviewInfo): Task<Void> {
+        launches++
+        return Tasks.forResult(null)
     }
 }

@@ -112,6 +112,19 @@ class FirstRunProviderContinuesTest {
         onStep(4)
     }
 
+    /** M3: the phone choice is stored while its model downloads, which must not read as a saved service. */
+    @Test fun `leaving for another service without saving returns to the chooser although the phone choice is stored`() {
+        val c = compose.activity
+        compose.setContent { BabbleFlowApp(c, "home", history, studio) }
+        c.appPrefs().edit().putString(FirstRun.KEY, FirstRunChoice.PHONE.key).commit()
+        compose.onNodeWithText("My cloud key").performClick()
+        compose.onNodeWithText("Another service or server").performScrollTo().performClick()
+        compose.waitForIdle()
+        back()
+        compose.waitUntilIdling { compose.onAllNodesWithText("How should BabbleScribe hear you?").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Step 2 of ", substring = true).assertCountEquals(0)
+    }
+
     @Test fun `back from polishing returns to the chooser and the saved choice does not skip it`() {
         val c = compose.activity
         compose.setContent { BabbleFlowApp(c, "home", history, studio) }

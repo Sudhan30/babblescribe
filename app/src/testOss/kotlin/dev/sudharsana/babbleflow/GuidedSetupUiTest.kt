@@ -138,7 +138,7 @@ class GuidedSetupUiTest {
             compose.onNodeWithText("Allow the microphone").assertIsDisplayed()
             compose.onNodeWithText("Allow microphone").assertIsDisplayed() // waits for a tap
             compose.onNodeWithText("Skip practice").performClick()
-            compose.onNodeWithText("Add the floating mic").assertIsDisplayed() // the last step comes before the end
+            compose.onNodeWithText("Dictate in other apps").assertIsDisplayed() // the last step comes before the end
             assertFalse(finished)
             compose.onNodeWithText("Not now").performClick()
             assertTrue(finished)
@@ -417,7 +417,7 @@ class GuidedSetupUiTest {
         compose.onNodeWithText("Choose a different model").performClick()
         compose.onNodeWithText("Whisper Base (multilingual)").performClick()
         compose.onNodeWithText("Back").performScrollTo().performClick()
-        installWhisper() // the cancelled download completed anyway, while the chooser was on screen
+        installWhisper() // the model arrived while the chooser was on screen
         compose.onNodeWithText("On my phone").performClick() // the pick is remembered, so the model step opens on the installed model
         // Compose runs the activation effect before it reports idle, so there is nothing to poll for.
         compose.waitForIdle()
