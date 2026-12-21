@@ -42,8 +42,8 @@ android {
         minSdk = 30
         targetSdk = 37
         testInstrumentationRunner = "dev.sudharsana.babbleflow.TranscriptWindowScrollTestRunner"
-        versionCode = 62
-        versionName = "0.33.3"
+        versionCode = 63
+        versionName = "0.34.0"
         buildConfigField("boolean", "OWNER_BACKUP_VALIDATION", "false")
         buildConfigField("String", "LITERTLM_VERSION", "\"$litertlmVersion\"")
 
