@@ -402,11 +402,16 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                 if(style.id==PolishStyles.CUSTOM && (PolishStyles.CUSTOM !in capability.styles || capability.custom==null))
                     return unsupportedCustom(document,store,elapsed())
             }
-            // A connection step takes as much text as one answer can hold (CloudPolishPlan). The phone and the paired server take one section at a time.
-            fun takesLargeParts(i:Int)=connections[i] && chain[i].profile!=null
-            // A Custom note whose first step is not a connection goes whole when it is short, exactly as before.
+            // A cloud connection takes as much text as one answer can hold (CloudPolishPlan). The phone, the paired server and a connection on the
+            // user's own network (often a small window that drops input without saying so) take one section at a time.
+            fun cloudStep(i:Int)=connections[i] && chain[i].profile?.isPrivateStep()==false
+            // A step that cut off, timed out or refused a large part for size takes sections for the rest of this run.
+            val sectionsOnly=HashSet<Int>()
+            fun takesLargeParts(i:Int)=cloudStep(i) && i !in sectionsOnly
+            // A Custom note whose first step is not a cloud connection goes whole when it is short, exactly as before.
             val whole=if(style.id==PolishStyles.CUSTOM && !takesLargeParts(0))wholeNote(document,wholeLimit(route,capability,style)) else null
-            val large=whole==null && chain.indices.any {takesLargeParts(it)}
+            val large=whole==null && chain.indices.any {cloudStep(it)}
+            val partTokens=if(style.id==PolishStyles.CUSTOM)CloudPolishPlan.CUSTOM_PART_TOKENS else CloudPolishPlan.PART_TOKENS
             val tag=if(large)LARGE_PARTS else ""
             val revision=document.fingerprint(route,language,dictionary,style,whole!=null,tag)
             val sections=(if(whole!=null)sequenceOf(CleanupSection(whole)) else FaithfulCleanup.sections(document.parts())).iterator()
@@ -430,7 +435,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                     var tokens=CloudPolishPlan.estimateTokens(ahead[0].target)
                     while(has(span) && readPart(store,id,revision,start+span)==null) {
                         tokens+=CloudPolishPlan.estimateTokens(ahead[span].target)
-                        if(tokens>CloudPolishPlan.PART_TOKENS)break
+                        if(tokens>partTokens)break
                         span++
                     }
                 }
@@ -448,13 +453,18 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                         var outcome=executor.run(
                             weight=span,
                             allowed={it<stop && it !in tried},
-                            splits={_,e->span>1 && (checkRefused || splitsPart(e))},
+                            splits={i,e->
+                                val split=span>1 && (checkRefused || splitsPart(e))
+                                if(split && tooBigForOneRequest(e))sectionsOnly.add(i)
+                                split
+                            },
                         ) {i->
                             val step=chain[i]
                             checkRefused=false
                             if(step.onPhone)onPhone(section,language)
                             else if(step.phoneModel)localModel(step,style,section,language,dictionary,usages[i])
-                            else request(step,style,section,whole!=null,language,dictionary,cold=executor.okCount(i)==0 || streak>0,usage=usages[i],large=span>1) {checkRefused=true}
+                            else request(step,style,section,whole!=null,language,dictionary,cold=executor.okCount(i)==0 || streak>0,usage=usages[i],
+                                parts=if(span>1)(0 until span).map {ahead[it].target} else emptyList()) {checkRefused=true}
                         }
                         if(outcome is PolishOutcome.Split) {singles=span;before=outcome.before;continue}
                         if(span>1 && outcome is PolishOutcome.Failed && executor.next(outcome.tried)?.let {!takesLargeParts(it)}==true) {
@@ -676,16 +686,6 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
             else {val config=profile.cleanupConfig();TextUsage.spec(context,"polish",TextUsage.identity(context,profile),config.requestModel(),config.provider,report.privateTake,report.runId,report.epoch,TextUsage.openRouterHost(profile))}
         }.getOrNull()
     }
-    /**
-     * The failures of a large part that asking for its sections can cure: a cut off answer, a time out, a refusal for size. A refused answer is marked by
-     * the caller. A connection that was never made is not one, and neither is a key, an allowance, a refused model or a busy or broken service.
-     */
-    private fun splitsPart(e:Throwable):Boolean = when(e) {
-        is TruncatedAnswer,is kotlinx.coroutines.TimeoutCancellationException->true
-        is java.io.InterruptedIOException->e.message.orEmpty().let {!it.startsWith("failed to connect",true) && !it.startsWith("connect timed out",true)}
-        is CleanupHttpException->!e.modelRefused && (e.tooLarge || e.code in TIMEOUT_STATUSES)
-        else->false
-    }
     /** A cached large part and the number of sections it covers, or null. Its count is written last, so a part cut short while writing is never read. */
     private fun readPart(store:VoiceRecordingStore?,id:String,revision:String,start:Int):Pair<String,Int>? = if(store==null)null else runCatching {
         val key=partKey(revision,start)
@@ -699,10 +699,11 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
     }
     private fun partKey(revision:String,start:Int)=VoiceRecordingStore.sha("$revision/at/$start".toByteArray())
     private suspend fun request(route:DictationCleanupRoute,style:PolishStyle,section:CleanupSection,whole:Boolean,language:String,dictionary:List<String>,cold:Boolean,usage:TextUsageSpec?=null,
-        /** True for a part of more than one section: its own time limit, and a check that it did not lose words. */
-        large:Boolean=false,checkFailed:()->Unit={}):Answer {
+        /** The sections of a large part, empty for one section: its own time limit, and checks section by section. */
+        parts:List<String> = emptyList(),checkFailed:()->Unit={}):Answer {
         val data=JSONObject().put("target",section.target).put("before_context",section.before).put("after_context",section.after)
             .put("language",language).put("dictionary",org.json.JSONArray(dictionary.take(100).map {it.take(100)}))
+        val large=parts.isNotEmpty()
         fun build(seconds:Long)=TextCall.client(seconds,ownNetworkOnly=route.ownNetworkOnly && route.profile!=null,waitAll=large)
         val paired=route.paired
         val chars=section.target.let {it.codePointCount(0,it.length)}
@@ -712,7 +713,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         val wire=if(capability!=null && style.id!=PolishStyles.LIGHT && style.id in capability.styles && (style.id!=PolishStyles.CUSTOM || capability.custom!=null))style else null
         if(paired!=null && style.id==PolishStyles.CUSTOM && wire==null)throw CleanupFailure(CUSTOM_UNSUPPORTED,"The paired server cannot follow a custom style")
         val seconds=if(large)CloudPolishPlan.seconds(section.target) else if(capability!=null)(if(wire?.id==PolishStyles.CUSTOM)capability.custom!!.budget else capability.budget).callSeconds(if(style.id==PolishStyles.CUSTOM)chars else section.target.length,cold)
-            else if(style.id==PolishStyles.CUSTOM)(if(whole)minOf(90.0,20+10.0*chars/1000) else 20.0).let {Math.ceil(it).toLong()}
+            else if(style.id==PolishStyles.CUSTOM)Math.ceil(minOf(90.0,20+10.0*chars/1000)).toLong()
             else if(section.target.length<=1600 && TranscriptWords.count(section.target)<=256)10L else 20L
         val client=build(seconds)
         return kotlinx.coroutines.withTimeout(seconds*1000) {
@@ -722,22 +723,25 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
             if(wire!=null) {data.put("style",wire.id);if(wire.id==PolishStyles.CUSTOM)data.put("custom_prompt",requireNotNull(wire.customPrompt))}
             Request.Builder().url("$base/text/cleanup").header("Authorization","Bearer ${route.key}")
                 .post(data.toString().toRequestBody("application/json".toMediaType())).build()
-        } else textModelRequest(PolishPrompts.forStyle(style),data.toString(),route.key,route.profile!!.cleanupConfig(),outputTokens(style,section.target,chars))
+        } else textModelRequest(PolishPrompts.forStyle(style),data.toString(),route.key,route.profile!!.cleanupConfig(),outputTokens(route,style,section.target,chars))
         // Cloud replies are trusted on negation; the paired server, a connection on the user's own network and the phone keep the check.
         val checkNegation=!route.skipsNegationCheck()
         var answer=Answer("",style.id)
-        // The guard runs inside the call, so a refused section is logged as rejected with the tokens it used.
+        // An answer this much longer than the text is never a polish. It is refused before any of it is parsed.
+        val longest=maxOf(MIN_ANSWER_LIMIT,4*section.target.length)
+        // The guard runs inside the call, so a refused section is logged as rejected with the tokens it used. A large part's checks stay off the main thread.
+        kotlinx.coroutines.withContext(if(large)kotlinx.coroutines.Dispatchers.Default else kotlin.coroutines.EmptyCoroutineContext) {
+        val active=coroutineContext
         execute(client,request,usage,if(paired==null)route.profile!!.cleanupConfig().requestModel() else null) {response->
             var echo:String?=null
             val output=if(paired!=null) {
                 val j=JsonGuard.objectValue(response);echo=j.optString("style").ifEmpty {null}
                 if(j.getString("outcome")=="empty")"EMPTY" else j.getString("text")
-            } else PostProcessor.parseResponse(response).let {if(it.truncated)throw TruncatedAnswer();it.text ?: error("Incomplete polishing")}
+            } else PostProcessor.parseResponse(response,longest).let {if(it.truncated)throw TruncatedAnswer();it.text ?: throw UnusableAnswer()}
             // A paired answer counts as the requested style only when the server says so. Otherwise it is Light cleanup, and holds to that check.
             val ran=if(paired==null)style.id else if(wire!=null && echo==wire.id)wire.id else PolishStyles.LIGHT
             // Every Custom answer is checked here, whatever the server did: org.json is more lenient than the server's JSON parser, so the two can disagree.
             val checked=try {
-                if(large && style.id!=PolishStyles.CUSTOM)require(!CloudPolishPlan.lostText(section.target,output)) {"Polishing changed too much"}
                 val text=if(style.id==PolishStyles.CUSTOM) {
                     val verdict=CustomCheck.validate(section.target,output)
                     if(!verdict.accepted)throw CustomRejected(verdict.rejection!!.name.lowercase())
@@ -745,9 +749,14 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                     else verdict.text!!.also {if(it.isNotEmpty() && ScriptGuard.check(section.target,it)!=null)throw CustomRejected("script")}
                 } else FaithfulCleanup.validate(section.target,output,checkNegation)
                 if(checkNegation)TextMeaning.requirePreserved(section.target,text)
+                if(large) {
+                    if(style.id==PolishStyles.CUSTOM)require(!CloudPolishPlan.lostText(section.target,text)) {"Polishing changed too much"}
+                    else AlignedSectionCheck.require(parts,text,checkNegation) {active.ensureActive()}
+                }
                 text
             } catch(e:IllegalArgumentException) {checkFailed();throw e}
             answer=Answer(checked,ran)
+        }
         }
         answer
         }
@@ -756,9 +765,12 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
      * The estimate by script with room for reasoning (CloudPolishPlan), never less than the budget by length alone: Custom may return a reshaped
      * note, so for it that is twice the input plus room, up to 4,096 tokens.
      */
-    private fun outputTokens(style:PolishStyle,text:String,chars:Int):Int = maxOf(CloudPolishPlan.outputTokens(text),
-        if(style.id==PolishStyles.CUSTOM)minOf(CUSTOM_MAX_OUTPUT,maxOf(512,Math.ceil((2.0*chars+200)/2.5).toInt()))
-        else minOf(4096,maxOf(512,Math.ceil(text.length/2.5).toInt())))
+    private fun outputTokens(route:DictationCleanupRoute,style:PolishStyle,text:String,chars:Int):Int {
+        val byLength=if(style.id==PolishStyles.CUSTOM)minOf(CUSTOM_MAX_OUTPUT,maxOf(512,Math.ceil((2.0*chars+200)/2.5).toInt()))
+            else minOf(4096,maxOf(512,Math.ceil(text.length/2.5).toInt()))
+        // A server on the user's own network keeps the budget by length: asking for more than its small window holds is refused by some.
+        return if(route.profile?.isPrivateStep()==false)maxOf(CloudPolishPlan.outputTokens(text),byLength) else byLength
+    }
     /** Only a definitive 200 answer is cached; a network error fails this attempt and is asked again next time. */
     private suspend fun checkCapability(client:OkHttpClient,base:String,key:String):CleanupCapability {
         val identity=VoiceRecordingStore.sha((base+key).toByteArray());val now=System.currentTimeMillis()
@@ -775,7 +787,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         when(val r=TextCall.send(client,request,usage,TextCall.MAX_BODY,TextCall.MAX_BODY,accept)) {
             is TextResult.Ok->r.body
             is TextResult.Http->throw if(r.bodyLost)IllegalStateException("Check failed.") else httpFailure(r.status,r.headers,r.body,model)
-            is TextResult.TooLarge->throw IllegalStateException("Check failed.")
+            is TextResult.TooLarge->throw if(accept!=null)UnusableAnswer("Check failed.") else IllegalStateException("Check failed.")
             is TextResult.Failed->throw r.error
         }
     /** The server answers cleanup problems as {"error":{"message":{"outcome":"...","reason":"..."}}}; older servers use a plain string. */
@@ -787,7 +799,9 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         val refused=model!=null && ModelRefusal.strict(code,body,model)
         val message=if(refused)null else runCatching {JsonGuard.objectValue(body).optJSONObject("error")?.opt("message")}.getOrNull()
         val detail=message as? JSONObject
-        val tooLarge=code==413 || (model!=null && !refused && (code==400 || code==422) && body.take(4096).lowercase().let {b->"unsupported" !in b && "not supported" !in b && SIZE_WORDS.any {it in b}})
+        val tooLarge=code==413 || (model!=null && !refused && (code==400 || code==422) && body.take(4096).lowercase().let {b->"unsupported" !in b && "not supported" !in b && SIZE_WORDS.any {it in b}}) ||
+            // Some services answer 429 when one request is bigger than the minute's allowance: smaller requests can still pass.
+            (model!=null && !refused && code==429 && body.take(4096).lowercase().let {b->REQUEST_SIZE_WORDS.any {it in b}})
         return CleanupHttpException(code,detail?.optString("outcome").orEmpty(),detail?.optString("reason") ?: (message as? String).orEmpty(),
             ProviderFailures.retryAfterMs(headers,System.currentTimeMillis()),ProviderFailures.hasQuotaCode(body.take(4096)),detail?.optString("kind").orEmpty(),refused,tooLarge)
     }
@@ -805,7 +819,9 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         internal const val KIND_SERVICE="service"
         /** The cache revision of large parts (ADR-009, amendment of 2026-12-21): never the one that 1,500 character parts were filed under by index. */
         private const val LARGE_PARTS="/large-parts-v1"
-        private val TIMEOUT_STATUSES=setOf(408,504,524)
+        /** The least an answer may be long before it is refused unread: room for reasoning text in front of a short answer. */
+        private const val MIN_ANSWER_LIMIT=60_000
+        private val REQUEST_SIZE_WORDS=listOf("request too large","request_too_large","reduce your message size","reduce the length")
         /** What a service says when the text or the output budget is too big for the model. */
         private val SIZE_WORDS=listOf("context_length","context length","context window","too long","too large","too many tokens","maximum number of tokens",
             "max_tokens","max_completion_tokens","max_output_tokens","maxoutputtokens")

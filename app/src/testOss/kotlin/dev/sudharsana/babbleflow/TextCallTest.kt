@@ -328,12 +328,15 @@ class TextCallTest {
 
     // AutomaticCleanup
 
-    @Test fun `cleanup writes one row per request and none for the capability probe`() {
+    @Test fun `cleanup writes one row per section and none for the capability probe`() {
         MockWebServer().use { server ->
             server.dispatcher = echo
             val route = route(server)
-            assertEquals("cleaned", clean(route, "word ".repeat(12_000).trim()).outcome)
-            assertEquals(3, server.requestCount); assertEquals(3, sink.rows.size); assertTrue(sink.privates.isEmpty())
+            val text = "word ".repeat(700).trim()
+            val sections = FaithfulCleanup.sections(sequenceOf(text)).count()
+            assertTrue(sections >= 3)
+            assertEquals("cleaned", clean(route, text).outcome)
+            assertEquals(sections, sink.rows.size); assertTrue(sink.privates.isEmpty())
             assertTrue(sink.rows.all { it.feature == "polish" && it.status == "ok" && it.runId == "run-1" && it.connectionId == "cleanup" })
             assertTrue(sink.rows.all { it.model == "fixture-model" && it.route == "OWN_NETWORK" && it.inputTokens == 100L && it.costMicros == null && it.costSource == "none" })
         }
@@ -367,13 +370,15 @@ class TextCallTest {
         }
     }
 
-    @Test fun `a private take's cleanup adds counters per request and writes no row`() {
+    @Test fun `a private take's cleanup adds counters per section and writes no row`() {
         MockWebServer().use { server ->
             server.dispatcher = echo
             val route = route(server, report = CleanupReport("run-p", true), privateTake = true)
-            assertEquals("cleaned", clean(route, "word ".repeat(12_000).trim()).outcome)
+            val text = "word ".repeat(700).trim()
+            val sections = FaithfulCleanup.sections(sequenceOf(text)).count()
+            assertEquals("cleaned", clean(route, text).outcome)
             assertTrue("private polishing must not write a calls row", sink.rows.isEmpty())
-            assertEquals(3, sink.privates.size)
+            assertEquals(sections, sink.privates.size)
             assertTrue(sink.privates.all { it.feature == "polish" && it.connectionId == "cleanup" && !it.failed })
         }
     }

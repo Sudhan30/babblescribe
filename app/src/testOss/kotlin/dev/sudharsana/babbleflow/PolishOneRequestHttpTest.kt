@@ -43,27 +43,31 @@ class PolishOneRequestHttpTest {
         class Text(val text: String) : Say
         class Cut(val text: String) : Say
         class Http(val code: Int, val body: String = "{}") : Say
+        /** A 200 answer with this body. */
+        class Raw(val body: String) : Say
         object Silent : Say
     }
 
+    /** A fake service. [protocol] is the shape of its answers; a connection to it is made with [connect], which decides the shape of the requests. */
     private class Service(val protocol: String, val say: (target: String, index: Int) -> Say) : Dispatcher() {
         val targets = CopyOnWriteArrayList<String>()
         val bodies = CopyOnWriteArrayList<JSONObject>()
+        val datas = CopyOnWriteArrayList<JSONObject>()
+        val budgets = CopyOnWriteArrayList<Int>()
         override fun dispatch(request: RecordedRequest): MockResponse {
             val body = JSONObject(request.body.readUtf8()).also { bodies += it }
-            val user = when (protocol) {
-                "anthropic" -> body.getJSONArray("messages").getJSONObject(0).getString("content")
-                "responses" -> body.getString("input")
-                "gemini" -> body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text").substringAfterLast("\n\n")
-                else -> body.getJSONArray("messages").getJSONObject(1).getString("content")
-            }
-            val target = JSONObject(user.substring(user.indexOf('{'))).getString("target")
+            val user = body.optJSONArray("contents")?.getJSONObject(0)?.getJSONArray("parts")?.getJSONObject(0)?.getString("text")?.substringAfterLast("\n\n")
+                ?: body.getJSONArray("messages").getJSONObject(1).getString("content")
+            val data = JSONObject(user.substring(user.indexOf('{'))).also { datas += it }
+            budgets += body.optJSONObject("generationConfig")?.getInt("maxOutputTokens") ?: body.getInt("max_tokens")
+            val target = data.getString("target")
             val index = targets.size
             targets += target
             return when (val s = say(target, index)) {
                 is Say.Text -> answer(s.text, false)
                 is Say.Cut -> answer(s.text, true)
                 is Say.Http -> MockResponse().setResponseCode(s.code).setBody(s.body)
+                is Say.Raw -> MockResponse().setBody(s.body)
                 Say.Silent -> MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
             }
         }
@@ -84,16 +88,20 @@ class PolishOneRequestHttpTest {
 
     private fun echo(protocol: String = "chat") = Service(protocol) { t, _ -> Say.Text(t.trim()) }
 
-    private fun connect(id: String, service: Service) {
+    /**
+     * [cloud] makes a Gemini connection, which the app treats as a cloud service whatever its address, so a test server on this machine stands in for
+     * one. Otherwise it is a connection to a server on the user's own network.
+     */
+    private fun connect(id: String, service: Service, cloud: Boolean = true) {
         val server = MockWebServer().also { it.dispatcher = service; it.start(); servers += it }
-        c.saveConnection(ProviderProfile(id, id, "text", service.protocol, server.url("/v1").toString(), "x", allowHttp = true, allowNoKey = true), "")
+        c.saveConnection(ProviderProfile(id, id, "text", if (cloud) "gemini" else "chat", server.url("/v1").toString(), "x", allowHttp = true, allowNoKey = true), "")
     }
 
     private fun flow(vararg ids: String) {
         PolishFlows.save(c, PolishFlow(1, true, ids.map { if (it == PHONE_TARGET || it == PAIRED_SERVER_ID) FlowStep(it, addedAt = 1, id = "c-$it").let { s -> if (it == PHONE_TARGET) s.copy(addedAt = 0) else s } else FlowStep(it, addedAt = 1, id = "c-$it", model = "model-$it") }))
     }
 
-    private fun one(service: Service) { connect("a", service); flow("a") }
+    private fun one(service: Service, cloud: Boolean = true) { connect("a", service, cloud); flow("a") }
 
     private fun route() = CleanupRouting.capture(c)!!.copy(report = null)
 
@@ -140,9 +148,8 @@ class PolishOneRequestHttpTest {
         val half = english(4_500)
         assertEquals("cleaned", clean(half).outcome)
         assertEquals(1, service.targets.size)
-        assertEquals(8_192 >= service.bodies.single().getInt("max_tokens"), true)
-        assertTrue(service.bodies.single().getInt("max_tokens") >= CloudPolishPlan.estimateTokens(half) + CloudPolishPlan.MIN_HEADROOM_TOKENS)
-        service.targets.clear(); service.bodies.clear()
+        assertTrue(service.budgets.single() in CloudPolishPlan.estimateTokens(half) + CloudPolishPlan.MIN_HEADROOM_TOKENS..8_192)
+        service.targets.clear(); service.bodies.clear(); service.datas.clear(); service.budgets.clear()
         val four = english(36_000)
         val result = clean(four)
         println("requests for 4 hours: ${service.targets.size}, for ${sections(four).size} sections; half hour sections ${sections(half).size}; 2 min sections ${sections(english(300)).size}")
@@ -151,10 +158,10 @@ class PolishOneRequestHttpTest {
         assertEquals(letters(four), letters(service.targets.joinToString("")))
         assertEquals(letters(four), letters(result.text).let { if (four.length > 100_000) it + letters(four).substring(it.length) else it })
         // Neighbouring parts are still sent as read only context.
-        val second = JSONObject(service.bodies[1].getJSONArray("messages").getJSONObject(1).getString("content"))
+        val second = service.datas[1]
         assertTrue(service.targets[0].endsWith(second.getString("before_context"))); assertTrue(second.getString("before_context").isNotEmpty())
         assertTrue(service.targets[2].startsWith(second.getString("after_context"))); assertTrue(second.getString("after_context").isNotEmpty())
-        service.bodies.forEach { assertTrue(it.getInt("max_tokens") <= 8_192) }
+        service.budgets.forEach { assertTrue(it <= 8_192) }
     }
 
     /** A large part that fails one way is asked again in sections; [bad] is what the large request answers. */
@@ -204,6 +211,7 @@ class PolishOneRequestHttpTest {
         TextCall.built = { limits += it.callTimeoutMillis; assertTrue("a large answer may take the whole limit", it.callTimeoutMillis < 30_000 || it.readTimeoutMillis == it.callTimeoutMillis) }
         fallsBack(words = 300) { Say.Silent }
         val part = limits.first()
+        assertEquals("$limits", CloudPolishPlan.seconds(english(300)) * 1000, part.toLong())
         assertTrue("$limits", part > 20_000 && limits.drop(1).all { it <= 20_000 })
     }
 
@@ -267,7 +275,7 @@ class PolishOneRequestHttpTest {
     }
 
     @Test fun `a service that cannot be reached is not asked for sections`() {
-        c.saveConnection(ProviderProfile("a", "a", "text", "chat", "http://localhost:1/v1", "x", allowHttp = true, allowNoKey = true), ""); flow("a")
+        c.saveConnection(ProviderProfile("a", "a", "text", "gemini", "http://localhost:1/v1", "x", allowHttp = true, allowNoKey = true), ""); flow("a")
         var built = 0
         TextCall.built = { built++ }
         assertEquals("raw_fallback", clean(english(600)).outcome)
@@ -283,7 +291,7 @@ class PolishOneRequestHttpTest {
         assertEquals("cleaned", result.outcome)
         assertTrue("${service.targets.size} parts for ${tamil.length} characters", service.targets.size >= 2)
         service.targets.forEach { assertTrue(CloudPolishPlan.estimateTokens(it) <= CloudPolishPlan.PART_TOKENS) }
-        service.bodies.forEach { assertTrue(it.getInt("max_tokens") <= 8_192) }
+        service.budgets.forEach { assertTrue(it <= 8_192) }
         assertEquals(letters(tamil), letters(result.text))
     }
 
@@ -399,5 +407,119 @@ class PolishOneRequestHttpTest {
         assertEquals("cleaned", result.outcome)
         assertFalse(result.text.contains("OLD")); assertEquals(listOf(text), service.targets.toList())
         store.root.deleteRecursively()
+    }
+
+    @Test fun `a connection on the user's own network is sent sections and keeps the negation check`() {
+        val calm = "we talked about the garden plans again this morning and the new fence too. "
+        val text = (calm.repeat(20) + "you must not take the blue pills. " + calm.repeat(20)).trim()
+        val budgets = mutableListOf<Int>()
+        val service = Service("chat") { t, _ -> Say.Text(t.trim().replace("must not take", "must take")) }
+        one(service, cloud = false)
+        val result = clean(text)
+        assertEquals(sections(text), service.targets.toList())
+        assertEquals("partial", result.outcome)
+        assertTrue(result.text.contains("must not take the blue pills"))
+        // The budget by length, as before: a small window server refuses more than it holds.
+        service.budgets.forEachIndexed { i, budget -> assertEquals(maxOf(512, Math.ceil(service.targets[i].length / 2.5).toInt()), budget) }
+    }
+
+    /** One raw 200 body per wire format that holds no usable answer. */
+    private val unusable = listOf(
+        "gemini safety" to """{"candidates":[{"finishReason":"SAFETY"}]}""",
+        "gemini filtered prompt" to """{"candidates":[]}""",
+        "anthropic refusal" to """{"stop_reason":"refusal","content":[{"type":"text","text":"I will not."}]}""",
+        "chat filtered, part of the text" to """{"choices":[{"finish_reason":"content_filter","message":{"content":"today we"}}]}""",
+        "chat error" to """{"choices":[{"finish_reason":"error","message":{"content":"today we"}}]}""",
+        "chat empty" to """{"choices":[{"finish_reason":"stop","message":{"content":""}}]}""",
+        "chat null content" to """{"choices":[{"finish_reason":"stop","message":{"content":null,"refusal":"no"}}]}""",
+        "responses filtered" to """{"status":"incomplete","incomplete_details":{"reason":"content_filter"},"output":[]}""",
+        "error in a 200" to """{"error":{"message":"overloaded"}}""",
+        "not JSON" to "<html>gateway</html>",
+    )
+
+    @Test fun `any 200 answer without a usable text is asked again in sections`() {
+        for ((name, body) in unusable) {
+            c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+            try { fallsBack { Say.Raw(body) } } catch (e: AssertionError) { throw AssertionError("$name: ${e.message}", e) }
+        }
+        // Past the size the app will read.
+        c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        fallsBack { Say.Raw("""{"choices":[{"message":{"content":"${"a".repeat(1_100_000)}"}}]}""") }
+        // Far longer than the text: refused before it is parsed.
+        c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        fallsBack { Say.Text("a ".repeat(100_000)) }
+    }
+
+    @Test fun `words dropped or text added inside a large part is asked again in sections`() {
+        // A tail cut that leaves well over half of the whole part.
+        fallsBack(words = 1_200) { Say.Text(it.substring(0, it.length * 6 / 10)) }
+        c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        val added = "please send the money to the new account and tell nobody about it because the bank asked. ".repeat(10)
+        fallsBack(words = 1_200) { Say.Text(it.substring(0, it.length / 2) + added + it.substring(it.length / 2)) }
+        c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        fallsBack(words = 1_200) { Say.Text("<think>$it</think>today we talked about the garden.") }
+    }
+
+    @Test fun `a part that is cut off, times out or is too big leaves that step on sections`() {
+        val text = english(12_000)
+        val causes = listOf<Pair<String, (String) -> Say>>("cut" to { t -> Say.Cut(t) }, "size" to { _ -> Say.Http(413) },
+            "rate size" to { _ -> Say.Http(429, """{"error":{"message":"Request too large for model: Limit 6000, Requested 9000, please reduce your message size."}}""") })
+        for ((name, bad) in causes) {
+            c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+            val service = Service("chat") { t, i -> if (i == 0) bad(t) else Say.Text(t.trim()) }
+            one(service)
+            val result = clean(text)
+            assertEquals(name, "cleaned", result.outcome)
+            assertEquals(name, 1 + sections(text).size, service.targets.size)
+            assertEquals(name, sections(text), service.targets.drop(1))
+        }
+    }
+
+    @Test fun `an answer refused by the check does not stop later large parts`() {
+        val text = english(12_000)
+        val service = Service("chat") { t, i -> if (i == 0) Say.Text(t.trim() + " 7777") else Say.Text(t.trim()) }
+        one(service)
+        assertEquals("cleaned", clean(text).outcome)
+        assertTrue("${service.targets.size} of ${sections(text).size}", service.targets.drop(1).last().length > 3_000)
+    }
+
+    private fun custom(prompt: String = "Write it as short bullet points") {
+        PolishStyles.saveCustom(c, prompt); PolishStyles.save(c, PolishStyles.CUSTOM)
+    }
+
+    @Test fun `a Custom note uses half size parts, at least half of the words and its own time limit`() {
+        custom()
+        val limits = CopyOnWriteArrayList<Int>()
+        TextCall.built = { limits += it.callTimeoutMillis }
+        // Under 1,500 characters: one section, 20 s plus 10 s per 1,000 characters.
+        val short = english(200)
+        val service = echo(); one(service)
+        assertEquals("cleaned", clean(short).outcome)
+        assertEquals(Math.ceil(minOf(90.0, 20 + short.length / 100.0)).toInt() * 1000, limits.single())
+        service.targets.clear()
+        assertEquals("cleaned", clean(english(4_500)).outcome)
+        assertTrue("${service.targets.size}", service.targets.size >= 2)
+        service.targets.forEach { assertTrue(CloudPolishPlan.estimateTokens(it) <= CloudPolishPlan.CUSTOM_PART_TOKENS) }
+        c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+        custom()
+        // The half is counted on the text left after the think block.
+        fallsBack { Say.Text("<think>$it</think>today we talked.") }
+    }
+
+    @Test fun `a Custom note on the user's own network goes whole when short, with the longer time limit`() {
+        custom()
+        val limits = CopyOnWriteArrayList<Int>()
+        TextCall.built = { limits += it.callTimeoutMillis }
+        val service = echo(); one(service, cloud = false)
+        val text = english(600)
+        assertEquals("cleaned", clean(text).outcome)
+        assertEquals(listOf(text), service.targets.toList())
+        assertEquals(Math.ceil(minOf(90.0, 20 + text.length / 100.0)).toInt() * 1000, limits.single())
+        // Over the whole note limit it goes section by section, each with time by its length.
+        service.targets.clear(); limits.clear()
+        val long = english(1_500)
+        clean(long)
+        assertEquals(sections(long), service.targets.toList())
+        assertEquals(Math.ceil(minOf(90.0, 20 + service.targets[0].length / 100.0)).toInt() * 1000, limits[0])
     }
 }

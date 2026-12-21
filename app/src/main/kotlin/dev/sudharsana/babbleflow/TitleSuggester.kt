@@ -231,7 +231,8 @@ class TitleSuggester(private val context: Context) : TitleService {
         const val PROMPT_NOTE_CHARS = 4000
         /** An automatic title needs this many words (ADR-006 section 3). */
         const val TITLE_MIN_WORDS = 50
-        const val OUTPUT_TOKENS = 256
+        /** Room for a thinking model's reasoning: with less it can stop before it writes the title, and a cut off answer is refused. */
+        const val OUTPUT_TOKENS = 1_024
         const val CALL_SECONDS = 15L
         const val PAIRED_SECONDS = 65L
         private const val MAX_BODY = 65_536L

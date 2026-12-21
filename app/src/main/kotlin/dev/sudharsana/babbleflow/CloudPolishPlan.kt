@@ -12,8 +12,10 @@ internal object CloudPolishPlan {
     const val MIN_HEADROOM_TOKENS = 1_024
     /** The most text, in estimated tokens, one request carries: the output budget less the headroom. */
     const val PART_TOKENS = MAX_OUTPUT_TOKENS - MIN_HEADROOM_TOKENS
+    /** A Custom answer may be twice its text, so a Custom part is half as big. */
+    const val CUSTOM_PART_TOKENS = PART_TOKENS / 2
     /** The longest a large request is waited for. */
-    const val MAX_SECONDS = 360L
+    const val MAX_SECONDS = 180L
     /** A cached or filed piece of an answer. The store refuses more than 10,000 characters and a server restore reads at most 40,000 bytes. */
     const val STORE_CHARS = 8_000
 
@@ -48,8 +50,8 @@ internal object CloudPolishPlan {
         return (estimate.toLong() + maxOf(MIN_HEADROOM_TOKENS, estimate / 4)).coerceIn(512L, MAX_OUTPUT_TOKENS.toLong()).toInt()
     }
 
-    /** How long a large part may take: 20 s plus the text at a slow 25 tokens per second, at most [MAX_SECONDS]. */
-    fun seconds(text: String): Long = minOf(MAX_SECONDS, 20L + estimateTokens(text) / 25)
+    /** How long a large part may take: 12 s plus the text at 40 tokens per second, at most [MAX_SECONDS]. */
+    fun seconds(text: String): Long = minOf(MAX_SECONDS, 12L + estimateTokens(text) / 40)
 
     /** [text] in pieces of at most [max] characters that join back to it exactly, never splitting a surrogate pair. Always at least one piece. */
     fun pieces(text: String, max: Int = STORE_CHARS): List<String> {
@@ -86,8 +88,8 @@ internal object CloudPolishPlan {
     }
 
     /**
-     * A large part that came back with under half of its letters and digits lost words that no finish reason admitted, for example when a server cut
-     * the input to its own window. Light and Polished only remove fillers and corrections, so this is never a good answer.
+     * A large Custom part that came back with under half of its letters and digits lost words that no finish reason admitted. Custom reshapes the
+     * text, so this is the only check for lost words it can have. Light and Polished parts are checked section by section ([AlignedSectionCheck]).
      */
     fun lostText(raw: String, answer: String): Boolean = 2 * words(answer) < words(raw)
 
@@ -101,5 +103,25 @@ internal object CloudPolishPlan {
     }
 }
 
-/** The service cut its answer short (finish reason length or max tokens). It reads as any bad answer, and a large part is asked again in sections. */
-internal class TruncatedAnswer : IllegalStateException("Incomplete polishing")
+/** A successful reply that holds no usable answer: refused for safety, empty, unreadable or too big. A large part is asked again in sections. */
+internal open class UnusableAnswer(message: String = "Incomplete polishing") : IllegalStateException(message)
+
+/** The service cut its answer short (finish reason length or max tokens). */
+internal class TruncatedAnswer : UnusableAnswer()
+
+private val TIMEOUT_STATUSES = setOf(408, 504, 524)
+
+/**
+ * The failures of a large part that asking for its sections can cure: an unusable or cut off answer, a time out, a refusal for size. A refused
+ * answer is marked by the caller. A connection that was never made is not one, and neither is a key, an allowance, a refused model or a busy or
+ * broken service.
+ */
+internal fun splitsPart(e: Throwable): Boolean = when (e) {
+    is UnusableAnswer, is kotlinx.coroutines.TimeoutCancellationException -> true
+    is java.io.InterruptedIOException -> e.message.orEmpty().let { !it.startsWith("failed to connect", true) && !it.startsWith("connect timed out", true) }
+    is CleanupHttpException -> !e.modelRefused && (e.tooLarge || e.code in TIMEOUT_STATUSES)
+    else -> false
+}
+
+/** Of those, the ones that say the request itself was too much for the step: a cut off answer, a time out, a refusal for size. */
+internal fun tooBigForOneRequest(e: Throwable): Boolean = splitsPart(e) && (e !is UnusableAnswer || e is TruncatedAnswer)

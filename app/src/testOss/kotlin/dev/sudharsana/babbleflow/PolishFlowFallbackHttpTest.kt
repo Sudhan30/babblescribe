@@ -58,7 +58,9 @@ class PolishFlowFallbackHttpTest : PolishStylesFixture() {
         val a = server(bad); val b = server(good)
         connection("a", "Alpha", a); connection("b", "Beta", b)
         flow("a" to "model-a", "b" to "model-b")
-        val result = clean(captured(), "word ".repeat(12_000).trim())
+        val text = "word ".repeat(2000)
+        val result = clean(captured(), text.trim())
+        assertTrue("several sections", FaithfulCleanup.sections(sequenceOf(text.trim())).count() > 1)
         assertEquals("cleaned", result.outcome)
         assertEquals("the first step was asked for the first section only", 1, bad.requests)
         assertTrue(good.bodies.size > 1)
@@ -106,12 +108,15 @@ class PolishFlowFallbackHttpTest : PolishStylesFixture() {
         assertEquals("Polishing isn't set up on your BabbleScribe server · original words kept", result.warning)
     }
 
-    @Test fun `a one step flow sends one request per part and stops after a rate limit like before`() {
+    @Test fun `a one step flow sends one request per section and stops after a rate limit like before`() {
         val dispatcher = failing(429)
         val a = server(dispatcher)
         connection("a", "Alpha", a)
         flow("a" to "model-a")
-        clean(captured(), "word ".repeat(12_000).trim())
+        val text = "word ".repeat(2000).trim()
+        val sections = FaithfulCleanup.sections(sequenceOf(text)).count()
+        assertTrue(sections > 1)
+        clean(captured(), text)
         assertEquals("a cooling step is not asked for the remaining sections", 1, dispatcher.requests)
     }
 
@@ -139,7 +144,7 @@ class PolishFlowFallbackHttpTest : PolishStylesFixture() {
         val a = server(bad); val b = server(good)
         connection("a", "Alpha", a); connection("b", "Beta", b)
         flow("a" to "model-a", "b" to "model-b")
-        val text = "word ".repeat(12_000).trim()
+        val text = "word ".repeat(2000).trim()
         val route = captured().copy(report = CleanupReport("run-1", false))
         assertEquals("cleaned", clean(route, text).outcome)
         val polished = good.bodies.size

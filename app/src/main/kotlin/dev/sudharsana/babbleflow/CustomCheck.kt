@@ -59,7 +59,7 @@ object CustomCheck {
     private fun refusal(text:String,lead:String)=compare(text).take(160).let {head->REFUSAL_OPENERS.any {head.startsWith(it) && !excused(lead,it)}}
     /** An envelope whose answer is an array, object, number, boolean or null would otherwise be accepted as its JSON text. */
     private fun structuredEnvelope(output:String):Boolean {
-        var s=output.trim().replace(Regex("(?s)<think>.*?</think>"),"").trim()
+        var s=ThinkingText.withoutBlocks(output.trim()).trim()
         if(s.startsWith("```")) {
             val end=s.lastIndexOf("```");val lineBreak=s.indexOf('\n')
             if(end>3 && lineBreak in 0 until end)s=s.substring(lineBreak+1,end).trim()

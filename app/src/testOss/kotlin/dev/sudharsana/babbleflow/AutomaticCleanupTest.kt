@@ -133,22 +133,22 @@ class AutomaticCleanupTest {
     @Test fun partialFailureKeepsOnlyThatSectionRawAndRetryRequestsOnlyTheFailedOne()=runBlocking<Unit> {
         MockWebServer().use {server->
             val route=route(server);val store=store();store.create("take",16000)
-            val raw="um hello வணக்கம் meeting at seven ".repeat(1500)
+            val raw="um hello வணக்கம் meeting at seven ".repeat(150)
             store.text("take",0,StudioText(raw))
             val doc=CleanupDocument({sequenceOf(store.text("take",0).original)},store,"take")
-            val sections=largeParts(doc.parts()).also {assertTrue(it.size>2)}
+            val sections=FaithfulCleanup.sections(doc.parts()).toList();assertTrue(sections.size>2)
             fun success(s:String)=MockResponse().setBody(JSONObject().put("choices",org.json.JSONArray().put(JSONObject().put("finish_reason","stop").put("message",JSONObject().put("content",s.trim())))).toString())
-            server.enqueue(success(sections.first().first));server.enqueue(MockResponse().setResponseCode(503))
-            for(s in sections.drop(2))server.enqueue(success(s.first))
+            server.enqueue(success(sections.first().target));server.enqueue(MockResponse().setResponseCode(503))
+            for(s in sections.drop(2))server.enqueue(success(s.target))
             val first=AndroidDictationCleaner(c).clean(doc,route,"ta",emptyList()) {}
-            val n=sections.size;val total=FaithfulCleanup.sections(doc.parts()).count();val lost=sections[1].second
-            assertEquals("partial",first.outcome);assertEquals(total-lost,first.cleanedSections);assertEquals(total,first.totalSections)
-            assertEquals("${total-lost} of $total polished · $lost kept as spoken",first.warning)
-            assertTrue(first.text.replace(Regex("\\s"),"").contains(sections[1].first.replace(Regex("\\s"),"")))
+            val n=sections.size
+            assertEquals("partial",first.outcome);assertEquals(n-1,first.cleanedSections);assertEquals(n,first.totalSections)
+            assertEquals("${n-1} of $n polished · 1 kept as spoken",first.warning)
+            assertTrue(first.text.contains(sections[1].target))
             assertEquals("partial",store.get("take").cleanupOutcome);assertEquals(raw,store.text("take",0).original)
             assertEquals(first.text,doc.preview())
             val exported=ByteArrayOutputStream();store.exportText("take",exported);assertEquals(first.text,exported.toString("UTF-8"))
-            server.enqueue(success(sections[1].first))
+            server.enqueue(success(sections[1].target))
             val retry=AndroidDictationCleaner(c).clean(doc,route,"ta",emptyList()) {}
             assertEquals("cleaned",retry.outcome);assertEquals(n+1,server.requestCount)
             assertEquals(TranscriptWords.count(raw),store.get("take").originalWords)
@@ -156,16 +156,6 @@ class AutomaticCleanupTest {
             assertFalse(file.readText(Charsets.ISO_8859_1).contains("hello"))
             store.root.deleteRecursively()
         }
-    }
-    /** The large parts a connection is sent for [raw]: each part's text and how many sections it covers. */
-    private fun largeParts(raw:Sequence<String>):List<Pair<String,Int>> {
-        val out=mutableListOf<Pair<String,Int>>();var tokens=0
-        for(s in FaithfulCleanup.sections(raw)) {
-            val cost=CloudPolishPlan.estimateTokens(s.target)
-            if(out.isEmpty() || tokens+cost>CloudPolishPlan.PART_TOKENS) {out+=s.target to 1;tokens=cost}
-            else {out[out.lastIndex]=out.last().first+s.target to out.last().second+1;tokens+=cost}
-        }
-        return out
     }
     @Test fun noSuccessfulSectionIsRawFallbackWithASpecificNotice()=runBlocking<Unit> {
         MockWebServer().use {server->

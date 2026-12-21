@@ -40,8 +40,8 @@ class PolishRefusedModelHttpTest : PolishStylesFixture() {
 
     private fun captured() = CleanupRouting.capture(c)!!.copy(report = null)
 
-    /** Several large parts, so "asked again for the next part" can be counted. */
-    private val longText get() = "word ".repeat(12_000).trim()
+    /** Several sections, so "asked again for the next section" can be counted. */
+    private val longText get() = "word ".repeat(2000).trim()
 
     private fun run(text: String = longText) =
         kotlinx.coroutines.runBlocking { AndroidDictationCleaner(c) { }.clean(CleanupDocument({ sequenceOf(text) }), captured(), "en", listOf("BabbleScribe")) {} }
