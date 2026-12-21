@@ -79,16 +79,23 @@ data class InsightStats(
     /** Every day of the period (none for ALL), for the calendar view. */
     val days:List<InsightBucket>,val streakDays:Set<LocalDate>,val heatmap:InsightHeatmap,val cleanup:InsightCleanupStats,
     val wordLists:InsightWordLists,val pace:InsightPace,val length:InsightLength,
+    /** Words and measured waits of the takes in view that have a recording time: the only ones the time saved estimate counts. */
+    val timedWords:Long,val timedWaitMs:Long,
+    /** Words in every saved note of the user's own dictation, whatever the period or filters. */
+    val lifetimeWords:Long,
 ) {
     /** The newest day of the period that has happened already. */
     val shownEnd:LocalDate get()=minOf(end,today)
-    fun summary(c:Context):String=buildString {
+    /** Null when the comparison is off or nothing in view has a recording time. */
+    fun timeSavedMs(typingWpm:Int):Long? = if(typingWpm<=0 || recordedTakes==0)null else InsightHighlights.timeSaved(timedWords,typingWpm,recordingMs,timedWaitMs)
+    fun summary(c:Context,typingWpm:Int=0):String=buildString {
         val r=c.resources
         append(c.getString(if(filter.active)R.string.insy_sum_title_filtered else R.string.insy_sum_title,label)+"\n")
         append(c.getString(R.string.insy_sum_range,start.toString(),shownEnd.toString())+"\n")
         append(c.getString(R.string.insy_sum_counts,r.getQuantityString(R.plurals.insy_original_words,words.coerceIn(0L,Int.MAX_VALUE.toLong()).toInt(),words.toString()),
             r.getQuantityString(R.plurals.insx_takes,takes,takes),r.getQuantityString(R.plurals.insx_active_days_count,activeDays,activeDays))+"\n")
         if(recordedTakes>0)append(c.getString(R.string.insy_sum_recorded,insightDuration(c,recordingMs))+"\n")
+        timeSavedMs(typingWpm)?.let {append(c.getString(R.string.insights_sum_saved,insightDuration(c,it),typingWpm)+"\n")}
         append(c.getString(if(filter.active)R.string.insy_sum_streak_filtered else R.string.insy_sum_streak_all,r.getQuantityString(R.plurals.insx_days,currentStreak,currentStreak))+"\n")
         if(languages.isNotEmpty())append(c.getString(R.string.insy_sum_langs,languages.joinToString {"${TranscriptWords.languageName(c,it.label)} (${it.takes})"})+"\n")
         if(filter.active)append(r.getQuantityString(R.plurals.insy_filters_applied,filter.count,filter.count)+"\n")
@@ -219,7 +226,9 @@ object Insights {
             median(speechTimes),speechTimes.size,median(textTimes),textTimes.size,
             takes.count {it.entry.text!=it.entry.original},best,explicitReports.size,
             explicitReports.count {it.entry.requestedLanguage!=it.entry.reportedLanguage},
-            days,streakDays,InsightHeatmap(grid.map {it.toList()}),cleanup,wordLists,pace,length)
+            days,streakDays,InsightHeatmap(grid.map {it.toList()}),cleanup,wordLists,pace,length,
+            timed.sumOf {it.words},timed.sumOf {(it.entry.recognitionMs ?: 0L).coerceAtLeast(0)+(it.entry.textProcessingMs ?: 0L).coerceAtLeast(0)},
+            valid.sumOf {it.words.toLong()})
     }
     private fun median(values:List<Long>):Double? {
         if(values.isEmpty())return null

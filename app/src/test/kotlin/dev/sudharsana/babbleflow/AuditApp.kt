@@ -275,7 +275,7 @@ internal class AuditApp(
                 awaitInsightsLoaded()
                 compose.awaitTag("insight-more-details"); compose.onNodeWithTag("insight-more-details").performScrollTo().performClick(); compose.waitForIdle()
                 // The Rhythm section is the first detail section that is always there (also with no notes), so a row that did not open fails the walk here.
-                compose.awaitTag("insight-days")
+                compose.awaitTag("insight-speech-wait")
             }
             listOf(
                 INSIGHTS_DETAILS to { openDetails() },

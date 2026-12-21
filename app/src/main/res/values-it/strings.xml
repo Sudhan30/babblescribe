@@ -396,7 +396,6 @@
     <string name="corr_problem_large">Il dizionario è pieno.</string>
     <string name="insights_typing_default_hint">Media predefinita: %1$d parole al minuto. Modificala in base al tuo ritmo di digitazione. Questa preferenza rimane su questo telefono.</string>
     <string name="insights_typing_use_average">Usa la media (%1$d parole/minuto)</string>
-    <string name="insights_typing_estimate_hint">A %1$d parole/minuto. Questa stima esclude modifica, revisione ed elaborazione; non è un risparmio di tempo misurato.</string>
     <string name="command_consent_needed">Leggi e accetta la spiegazione aggiornata del microfono mobile prima di usare comandi vocali sul testo esistente.</string>
     <string name="a11y_command_recheck">Per un comando vocale, BabbleScribe ricontrolla lo stesso campo prima di sostituirlo. Conserva solo un hash temporaneo per il controllo. Se modifichi il testo durante il comando, le modifiche restano e il risultato viene copiato negli appunti sensibili.</string>
     <string name="rewrite_negation_changed">Il risultato ha cambiato una negazione; il testo originale viene conservato</string>
@@ -1187,7 +1186,6 @@
     <string name="insx_fig_notes">Note</string>
     <string name="insx_fig_spoken">Parlato</string>
     <string name="insx_fig_not_recorded">Non registrato</string>
-    <string name="insx_fig_typing">Tempo di scrittura</string>
     <string name="insx_fig_set_pace">Imposta il ritmo</string>
     <string name="insx_filtered_note">Vista filtrata: %1$s. Questi numeri non rappresentano tutta la tua cronologia.</string>
     <string name="insx_compare_line">%1$s rispetto a %2$s.</string>
@@ -1219,15 +1217,8 @@
     <string name="insx_goal_reached">Hai raggiunto il tuo obiettivo settimanale.</string>
     <string name="insx_goal_remaining">%1$s al tuo obiettivo. Ogni pensiero salvato conta.</string>
     <string name="insx_goal_percent">%1$d percento dell\'obiettivo settimanale</string>
-    <string name="insx_rhythm">Ritmo</string>
     <string name="insx_current_streak">Serie attuale</string>
-    <string name="insx_longest_streak">Serie più lunga</string>
-    <string name="insx_streak_all">Su tutta la cronologia, non solo %1$s</string>
-    <string name="insx_streak_all_filtered">Su tutta la cronologia con questi filtri, non solo %1$s</string>
-    <string name="insx_active_days">Giorni attivi</string>
     <string name="insx_best_day">Giorno migliore di questo periodo</string>
-    <string name="insx_streak_note">Le serie usano tutta la cronologia salvata e il calendario locale, qualunque periodo tu stia guardando. Una serie attuale può concludersi ieri mentre oggi è ancora in corso.</string>
-    <string name="insx_streak_note_filtered">Le serie usano tutta la cronologia salvata che corrisponde ai tuoi filtri e il calendario locale, qualunque periodo tu stia guardando. Una serie attuale può concludersi ieri mentre oggi è ancora in corso.</string>
     <string name="insx_languages">Lingue</string>
     <string name="insx_percent_of_takes">%1$s delle dettature</string>
     <string name="insx_lang_note">Le indicazioni della lingua derivano dai rapporti del riconoscitore e dalle scritture. Le dettature in più lingue possono comparire più di una volta.</string>
@@ -2733,4 +2724,14 @@
     <string name="problem_microphone_unavailable">Microfono non disponibile</string>
     <string name="model_refused_notice">%1$s non ha accettato il modello richiesto da BabbleScribe.</string>
     <string name="model_refused_use">Usa %1$s</string>
+    <string name="insx_fig_saved">Risparmio (stima)</string>
+    <string name="insights_saved_note">Stima per le note con una durata: digitarle a %1$d parole al minuto, meno registrazione e attesa. La revisione non è contata.</string>
+    <string name="insights_highlights">In evidenza</string>
+    <string name="insights_streak_supporting">Serie più lunga: %1$s. Giorni attivi in questo periodo: %2$d.</string>
+    <string name="insights_busiest_time">Momento più attivo</string>
+    <string name="insights_words_saved">%1$s nelle note salvate</string>
+    <string name="insights_next_milestone">Prossimo traguardo: %1$s. Ne mancano %2$s.</string>
+    <string name="insights_words_more">Mostra altre parole e frasi</string>
+    <string name="insights_words_fewer">Mostra meno</string>
+    <string name="insights_sum_saved">Tempo risparmiato stimato: %1$s (digitando a %2$d parole al minuto)</string>
 </resources>

@@ -396,7 +396,6 @@
     <string name="corr_problem_large">你的词典已满。</string>
     <string name="insights_typing_default_hint">默认平均速度：每分钟 %1$d 词。可根据您的打字速度修改。此偏好设置仅保存在本手机上。</string>
     <string name="insights_typing_use_average">使用平均速度（%1$d 词/分钟）</string>
-    <string name="insights_typing_estimate_hint">按每分钟 %1$d 词估算。此估算不包括编辑、审阅和处理时间，并非实测节省的时间。</string>
     <string name="command_consent_needed">对现有文本使用语音命令前，请查看并同意更新后的悬浮麦克风说明。</string>
     <string name="a11y_command_recheck">执行语音命令时，BabbleScribe 会在替换前再次检查同一输入框，仅为此检查保留临时哈希。如果您在命令运行时编辑了文本，编辑内容会保留，结果会复制到敏感剪贴板。</string>
     <string name="rewrite_negation_changed">结果改变了否定含义，已保留原文</string>
@@ -1187,7 +1186,6 @@
     <string name="insx_fig_notes">笔记</string>
     <string name="insx_fig_spoken">说话时长</string>
     <string name="insx_fig_not_recorded">未记录</string>
-    <string name="insx_fig_typing">打字用时</string>
     <string name="insx_fig_set_pace">设置速度</string>
     <string name="insx_filtered_note">筛选视图:%1$s。这些数字不代表你的全部历史记录。</string>
     <string name="insx_compare_line">与%2$s相比 %1$s。</string>
@@ -1219,15 +1217,8 @@
     <string name="insx_goal_reached">你已达成每周目标。</string>
     <string name="insx_goal_remaining">距离目标还差 %1$s。每一个已保存的想法都算数。</string>
     <string name="insx_goal_percent">每周目标完成度 %1$d 百分比</string>
-    <string name="insx_rhythm">节奏</string>
     <string name="insx_current_streak">当前连续天数</string>
-    <string name="insx_longest_streak">最长连续天数</string>
-    <string name="insx_streak_all">统计全部历史记录,而不仅是 %1$s</string>
-    <string name="insx_streak_all_filtered">统计应用这些筛选条件的全部历史记录,而不仅是 %1$s</string>
-    <string name="insx_active_days">活跃天数</string>
     <string name="insx_best_day">这段时间里最好的一天</string>
-    <string name="insx_streak_note">连续天数使用你全部已保存的历史记录和本地日历计算,与当前查看的时间段无关。今天尚未结束时,当前连续记录可能在昨天就已中断。</string>
-    <string name="insx_streak_note_filtered">连续天数使用符合你筛选条件的全部已保存历史记录和本地日历计算,与当前查看的时间段无关。今天尚未结束时,当前连续记录可能在昨天就已中断。</string>
     <string name="insx_languages">语言</string>
     <string name="insx_percent_of_takes">占听写的 %1$s</string>
     <string name="insx_lang_note">语言提示来自识别器的报告和书写文字。混合语言的听写可能会出现多次。</string>
@@ -2733,4 +2724,14 @@
     <string name="problem_microphone_unavailable">麦克风不可用</string>
     <string name="model_refused_notice">%1$s 未接受 BabbleScribe 请求的模型。</string>
     <string name="model_refused_use">使用 %1$s</string>
+    <string name="insx_fig_saved">节省（估算）</string>
+    <string name="insights_saved_note">仅估算有录音时长的笔记：按每分钟 %1$d 词打字所需时间，减去录音和等待时间。不含检查时间。</string>
+    <string name="insights_highlights">亮点</string>
+    <string name="insights_streak_supporting">最长连续记录：%1$s。本时段活跃天数：%2$d。</string>
+    <string name="insights_busiest_time">最常使用时段</string>
+    <string name="insights_words_saved">已保存的笔记共 %1$s</string>
+    <string name="insights_next_milestone">下一个里程碑：%1$s。还差 %2$s 词。</string>
+    <string name="insights_words_more">显示更多词语和短语</string>
+    <string name="insights_words_fewer">收起</string>
+    <string name="insights_sum_saved">预计节省时间：%1$s（按每分钟打字 %2$d 词计算）</string>
 </resources>

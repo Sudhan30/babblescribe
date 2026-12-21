@@ -78,11 +78,11 @@ class InsightsUiTest {
         }
     }
 
-    /** Waits until the Typing time figure at the top of the page shows this text (the page's one place for the typing comparison). */
-    private fun waitTyping(text: String) {
+    /** Waits until the time saved figure at the top of the page shows this text (the page's one place for the typing comparison). */
+    private fun waitSaved(text: String) {
         compose.waitUntilIdling {
             idleMainLooper()
-            compose.onAllNodesWithTag("insight-typing", useUnmergedTree = true).fetchSemanticsNodes().any { node ->
+            compose.onAllNodesWithTag("insight-saved", useUnmergedTree = true).fetchSemanticsNodes().any { node ->
                 node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.any { it.text == text }
             }
         }
@@ -149,19 +149,17 @@ class InsightsUiTest {
      * waits for the exact figure, and the screen keeps the previous figures on screen while it recalculates.
      */
     @Test fun typingComparisonKeepsCustomPaceEditableAndDeletingHistoryUpdatesInsights() {
-        compose.activity.appPrefs().edit().putInt("insights_typing_wpm", 45).commit()
+        compose.activity.appPrefs().edit().putInt("insights_typing_wpm", 1).commit()
         compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
         waitWords("6")
-        compose.onNodeWithTag("insight-typing",useUnmergedTree=true).assertTextEquals("8s")
+        compose.onNodeWithTag("insight-saved",useUnmergedTree=true).assertTextEquals("4m 26s")
         openMoreDetails()
         compose.onNodeWithText("Change typing pace").performScrollTo().performClick()
-        compose.onNodeWithText("Words per minute").assertTextContains("45").performTextReplacement("30")
+        compose.onNodeWithText("Words per minute").assertTextContains("1").performTextReplacement("2")
         compose.onNodeWithText("Save").performClick()
 
-        waitTyping("12s")
-        compose.onNodeWithText("Typing equivalent · 12s").assertDoesNotExist()
-
-        compose.runOnIdle { runBlocking { history.delete("a") } }
+        waitSaved("1m 26s")
+                compose.runOnIdle { runBlocking { history.delete("a") } }
         waitWords("2")
         compose.onNodeWithTag("insight-words").performScrollTo().assertTextEquals("2")
     }
@@ -171,13 +169,12 @@ class InsightsUiTest {
         compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
         waitWords("6")
         compose.onNodeWithTag("insight-summary").assertExists()
-        // Words, notes, spoken time and typing time are all on the page's first screen.
-        listOf("insight-words", "insight-takes", "insight-time", "insight-typing").forEach { tag ->
+        // Words, notes, spoken time and time saved are all on the page's first screen.
+        listOf("insight-words", "insight-takes", "insight-time", "insight-saved").forEach { tag ->
             compose.onNodeWithTag(tag, useUnmergedTree = true).assertExists()
         }
         compose.onNodeWithTag("insight-words").assertTextEquals("6")
         // Rows that restated a figure from the summary or from another section are gone.
-        compose.onNodeWithText("Typing equivalent · 8s").assertDoesNotExist()
         compose.onNodeWithText("Recording pace").assertDoesNotExist()
         compose.onNodeWithText("Words removed by polishing").assertDoesNotExist()
     }
@@ -185,9 +182,9 @@ class InsightsUiTest {
     @Test fun typingComparisonUsesAverageWithoutSetup() {
         compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
         waitWords("6")
-        compose.onNodeWithTag("insight-typing",useUnmergedTree=true).assertTextEquals("10s")
-        waitTyping("10s")
-        compose.onNodeWithText("Typing equivalent · 10s").assertDoesNotExist()
+        // Six words take 10 s to type at the average and longer than that to record, so nothing is saved and nothing goes negative.
+        compose.onNodeWithTag("insight-saved",useUnmergedTree=true).assertTextEquals("0s")
+        compose.onNodeWithTag("insight-saved-note").assertTextContains("36 words a minute",substring=true)
         assertFalse(compose.activity.appPrefs().contains("insights_typing_wpm"))
         openMoreDetails()
         compose.onNodeWithText("Change typing pace").performScrollTo().assertIsDisplayed()
@@ -196,33 +193,32 @@ class InsightsUiTest {
 
     @Test fun customTypingPaceCanResetToAverageOrBeTurnedOff() {
         val prefs=compose.activity.appPrefs()
-        prefs.edit().putInt("insights_typing_wpm",60).commit()
+        prefs.edit().putInt("insights_typing_wpm",2).commit()
         compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
         waitWords("6")
-        compose.onNodeWithTag("insight-typing",useUnmergedTree=true).assertTextEquals("6s")
+        compose.onNodeWithTag("insight-saved",useUnmergedTree=true).assertTextEquals("1m 26s")
         openMoreDetails()
         compose.onNodeWithText("Change typing pace").performScrollTo().performClick()
         compose.onNodeWithText("Use average (36 words/minute)").performClick()
-        waitTyping("10s")
+        waitSaved("0s")
         assertFalse(prefs.contains("insights_typing_wpm"))
         compose.onNodeWithText("Change typing pace").performScrollTo().performClick()
         compose.onNodeWithText("Turn off typing comparison").performClick()
         waitForText("Set pace")
         assertEquals(0,prefs.getInt("insights_typing_wpm",-1))
-        compose.onNodeWithTag("insight-typing", useUnmergedTree = true).assertTextEquals("Set pace")
+        compose.onNodeWithTag("insight-saved", useUnmergedTree = true).assertTextEquals("Set pace")
     }
 
     @Test fun aSavedDisabledComparisonStaysOffUntilAverageIsChosen() {
         compose.activity.appPrefs().edit().putInt("insights_typing_wpm",0).commit()
         compose.setContent { BabbleFlowApp(compose.activity,"insights",history) }
         waitWords("6")
-        compose.onNodeWithTag("insight-typing",useUnmergedTree=true).assertTextEquals("Set pace")
+        compose.onNodeWithTag("insight-saved",useUnmergedTree=true).assertTextEquals("Set pace")
         openMoreDetails()
         compose.onNodeWithText("Set your typing pace for a comparison").performScrollTo().performClick()
         compose.onNodeWithText("Words per minute").assertTextContains("36")
         compose.onNodeWithText("Use average (36 words/minute)").performClick()
-        waitTyping("10s")
-        compose.onNodeWithText("Typing equivalent · 10s").assertDoesNotExist()
+        waitSaved("0s")
     }
 
     @Test fun stepperMovesToThePreviousMonthAndFiltersCanBeClearedAgain() {
@@ -279,13 +275,13 @@ class InsightsUiTest {
         waitTag("insight-word-banana")
 
         // Every chart has a sentence that states the finding, and a list alternative.
+        openMoreDetails()
         compose.onNodeWithTag("insight-heatmap-summary").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("insight-heatmap-list").performScrollTo().performClick()
         compose.onNodeWithTag("insight-heat-0-0").assertDoesNotExist()
         compose.onNodeWithTag("insight-heatmap-list").performClick()
         compose.onNodeWithTag("insight-heat-0-0").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("insight-activity-summary").performScrollTo().assertIsDisplayed()
-        openMoreDetails()
         compose.onNodeWithTag("insight-cleanup-summary").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithTag("insight-range-MONTH").performScrollTo().performClick()
@@ -388,13 +384,16 @@ class InsightsUiTest {
         compose.setContent { BabbleFlowApp(c, "insights", history) }
         waitWords("6")
         waitTag("insight-more-details")
-        // In view without a tap: the figures, Activity, Your words and the weekly goal.
+        // In view without a tap: the figures, Activity, the weekly goal, Highlights and Your words. The heat map is not.
+        compose.onNodeWithTag("insight-streak").assertExists()
+        compose.onNodeWithTag("insight-longest").assertExists()
+        compose.onAllNodesWithTag("insight-heatmap-summary").assertCountEquals(0)
         compose.onNodeWithTag("insight-summary").assertExists()
         compose.onNodeWithTag("insight-activity-summary").assertExists()
         assertTrue(hasLabel(c.getString(R.string.insx_weekly_goal)))
         assertTrue(hasLabel(c.getString(R.string.insx_edit_goal)))
         // The setups and processing sections, and the rest of the long tail, are absent while the row is closed.
-        listOf(R.string.insx_setups, R.string.insx_pace_processing, R.string.insx_rhythm, R.string.insx_where_dictate).forEach {
+        listOf(R.string.insx_setups, R.string.insx_pace_processing, R.string.insx_where_dictate).forEach {
             assertFalse("${c.getString(it)} must be hidden while closed", hasLabel(c.getString(it)))
         }
         compose.onAllNodesWithTag("insight-cleanup-summary").assertCountEquals(0)
@@ -405,7 +404,7 @@ class InsightsUiTest {
 
         openMoreDetails()
         compose.waitUntilIdling { idleMainLooper(); stateOfMoreDetails() == c.getString(R.string.state_expanded) }
-        listOf(R.string.insx_setups, R.string.insx_pace_processing, R.string.insx_rhythm, R.string.insx_where_dictate).forEach {
+        listOf(R.string.insx_setups, R.string.insx_pace_processing, R.string.insx_where_dictate).forEach {
             assertTrue("${c.getString(it)} must show once opened", hasLabel(c.getString(it)))
         }
         compose.onNodeWithTag("insight-cleanup-summary").assertExists()
@@ -433,6 +432,44 @@ class InsightsUiTest {
         waitTag("insight-more-details")
         assertEquals("Open before a rotation, open after it", c.getString(R.string.state_expanded), stateOfMoreDetails())
         assertTrue(hasLabel(c.getString(R.string.insx_pace_processing)))
+    }
+
+    @Test fun highlightsNameTheStreakTheUsualTimeAndTheNextMilestone() {
+        compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
+        waitWords("6")
+        waitTag("insight-streak")
+        compose.onNodeWithTag("insight-streak").assertTextEquals("1 day")
+        compose.onNodeWithTag("insight-busiest-time").assertExists()
+        // All ten words saved, not only the six of this week.
+        compose.onNodeWithTag("insight-milestone").performScrollTo().assertTextContains("10 words in your saved notes")
+            .assertTextContains("Next milestone: 1,000 words. 990 to go.")
+        // Week names its busiest day over the chart, so the row is left out; All time has no such line for days.
+        compose.onNodeWithTag("insight-best-day").assertDoesNotExist()
+        compose.onNodeWithTag("insight-range-ALL").performScrollTo().performClick()
+        waitTag("insight-best-day")
+    }
+
+    @Test fun aFilteredViewShowsNoMilestone() {
+        compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
+        waitWords("6")
+        waitTag("insight-milestone")
+        compose.onNodeWithTag("insight-filters-toggle").performClick()
+        compose.onNodeWithTag("insight-filter-Source-Floating mic").performScrollTo().performClick()
+        waitWords("2")
+        waitTag("insight-milestone", present = false)
+    }
+
+    @Test fun onlyFiveWordsAreInViewUntilAskedForMore() {
+        val words = "apple apple banana banana cherry cherry damson damson elder elder fig fig grape grape"
+        runBlocking { history.save(TranscriptEntry(id = "w", createdAt = System.currentTimeMillis() - 1, text = "x", original = words, languages = setOf("en")), history.policy()) }
+        compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
+        waitTag("insight-word-apple")
+        compose.onNodeWithTag("insight-word-elder").assertExists()
+        compose.onNodeWithTag("insight-word-grape").assertDoesNotExist()
+        compose.onNodeWithTag("insight-words-more").performScrollTo().performClick()
+        waitTag("insight-word-grape")
+        compose.onNodeWithTag("insight-words-more").performScrollTo().performClick()
+        waitTag("insight-word-grape", present = false)
     }
 
     @Test fun homeScorecardOpensDedicatedInsightsScreen() {

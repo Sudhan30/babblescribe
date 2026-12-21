@@ -3,18 +3,24 @@
 BabbleScribe 0.6.0 adds a dedicated **Insights** screen. Open it from the
 **This week** card on Home. The large record button remains in the bottom bar.
 
-Choose **This week**, **30 days** or **All time**. The screen shows original words,
-saved takes, known recording time and active days. Weekly comparisons use the
-same point in the previous Monday–Sunday week. The 30-day comparison uses an
-equivalent earlier calendar window. Dates follow the phone's timezone. Future
-timestamps are excluded. Lifetime totals include older notes even though the
-lifetime chart displays only the last twelve months.
+Choose **Week**, **Month**, **Year** or **All**, and step back through earlier
+periods. The screen leads with original words, saved notes, recording time and an
+estimate of the time saved. A running period is compared with the same point of
+the previous one. Weeks start on Monday. Dates follow the phone's timezone.
+Future timestamps are excluded. The layout and every definition are in
+[designs/insights.md](designs/insights.md).
 
 Tap activity bars or use the Previous/Next buttons to inspect a day or month.
 Future days in the current week are labeled Upcoming. Insights opens from the
-This week card on Home, and it is the one place to set the weekly goal. Current and longest streaks use all available history; a current
-streak may end yesterday while today is still in progress. Best day uses the
-selected range.
+This week card on Home, and it is the one place to set the weekly goal.
+
+**Highlights** shows the current and longest streak, the busiest time, the longest
+note and the next word milestone, plus the best day in the Year and All views.
+Streaks use all available history; a current streak may end yesterday while today
+is still in progress. The other rows use the selected period, except the
+milestone, which counts all saved notes.
+
+**Your words** shows the top five, with a button for more words and phrases.
 
 ## Language, setup and source views
 
@@ -53,10 +59,11 @@ latency. Failed or discarded speech requests are not saved, so these measurement
 do not establish an overall success/failure rate. A retry's timing describes its
 successful attempt, not the time spent on earlier failures or deciding to retry.
 
-You can enter your own typing pace to see a **typing equivalent** for the selected
-word total. No typing baseline is assumed. This is an estimated typing duration,
-not measured time saved; it omits review, editing and processing. The optional
-baseline stays on this phone and is excluded from the backup preference allowlist.
+**Saved (estimate)** is the time typing the timed words would take, less the time
+spent recording and waiting for them, and never below zero. The typing speed is
+your own value, or 36 words a minute until you set one. It is not measured time
+saved: checking and correcting words is not counted. You can turn it off. The
+value stays on this phone and is excluded from the backup preference allowlist.
 
 ## Privacy and count consistency
 
@@ -66,7 +73,8 @@ Deleting a note removes its contribution. Final-text edits and automatic polishi
 do not increase original word totals. The text-changed count includes both and
 must not be presented as human corrections or recognition error.
 
-Copy/share summary includes period, aggregate counts, recorded time, current
+Copy/share summary includes period, aggregate counts, recorded time, the time
+saved estimate with its typing speed, current
 streak and language-hint counts. It excludes transcripts, provider/model display
 names, account details, keys and endpoints. Sharing opens Android's chooser.
 

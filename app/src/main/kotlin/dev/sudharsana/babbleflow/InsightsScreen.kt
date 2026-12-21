@@ -266,6 +266,7 @@ private enum class InsightEdit { GOAL, TYPING }
     Column(verticalArrangement = sectionGap) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
             FigureRow(s, typing, onEditTyping, Modifier.testTag("insight-summary"))
+            if (s.timeSavedMs(typing) != null) MutedText(stringResource(R.string.insights_saved_note, typing), Modifier.testTag("insight-saved-note"))
             if (s.filter.active) FilteredNote(s.filter)
             // Nothing to compare when both periods hold no words: a "0 words compared with" line would only be noise.
             s.previousWords?.takeIf { it > 0 || s.words > 0 }?.let { previous -> ComparisonLine(s, s.words - previous) }
@@ -293,11 +294,11 @@ private enum class InsightEdit { GOAL, TYPING }
             }
         }
 
-        // In view: the figures above, then Activity with its heat map, Your words and the weekly goal.
+        // In view: the figures above, then Activity, the weekly goal, Highlights and the top words.
         ActivitySection(s)
-        if (s.takes > 0) HeatmapSection(s.heatmap)
-        if (s.takes > 0) WordsSection(s.wordLists, hidden.size, onHide, onManageHidden)
         if (s.grain == InsightGrain.WEEK && !s.filter.active) GoalSection(s, goal, onEditGoal)
+        if (s.takes > 0) HighlightsSection(s, navigate)
+        if (s.takes > 0) WordsSection(s.wordLists, hidden.size, onHide, onManageHidden)
 
         // The long tail sits behind one row that starts closed and keeps its state across a rotation.
         var detailsOpen by rememberSaveable { mutableStateOf(false) }
@@ -307,10 +308,10 @@ private enum class InsightEdit { GOAL, TYPING }
                 Modifier.testTag("insight-more-details"), divider = !detailsOpen,
             )
             if (detailsOpen) {
+                if (s.takes > 0) HeatmapSection(s.heatmap)
                 if (s.takes > 0) VocabularySection(s.wordLists)
-                if (s.takes > 0) PaceLengthSection(s, navigate)
+                if (s.takes > 0) PaceLengthSection(s)
                 if (s.takes > 0) CleanupSection(s)
-                RhythmSection(s)
                 if (s.languages.isNotEmpty()) LanguagesSection(s)
                 if (s.setups.isNotEmpty()) SetupsSection(s)
                 if (s.takes > 0) SourcesSection(s)
@@ -322,7 +323,7 @@ private enum class InsightEdit { GOAL, TYPING }
             }
         }
         // Sharing stays in view: it is an action, not detail, and it reads the figures above.
-        if (s.takes > 0) ShareSection(c, s)
+        if (s.takes > 0) ShareSection(c, s, typing)
 
         MutedText(stringResource(R.string.insx_footer))
     }
@@ -455,17 +456,18 @@ private val InsightFilterSaver = listSaver<InsightFilter, Any>(
 
 // Headline figures ----------------------------------------------------------------------------------------------
 
-/** The four figure summary that leads the page: words, notes, spoken time and typing time, all in tabular digits. Later sections do not repeat them. */
+/** The four figure summary that leads the page: words, notes, spoken time and the estimated time saved, all in tabular digits. Later sections do not repeat them. */
 @Composable private fun FigureRow(s: InsightStats, typing: Int, onEditTyping: () -> Unit, modifier: Modifier = Modifier) {
     val ctx = localizedContext()
     val spoken = if (s.recordedTakes > 0) insightDuration(ctx, s.recordingMs) else null
     // With no recorded take the cell still shows a short figure, so the four cells keep one baseline; the long wording is only for TalkBack.
     val spokenShown = spoken ?: insightDuration(ctx, 0)
-    val typed = if (typing > 0) insightDuration(ctx, (s.words * 60000.0 / typing).roundToLong()) else null
+    // With nothing timed the cell reads zero like Spoken does, and says Not recorded to a screen reader.
+    val saved = if (typing > 0) insightDuration(ctx, s.timeSavedMs(typing) ?: 0) else null
     val wordsText = stringResource(R.string.insx_fig_words)
     val notesText = stringResource(R.string.insx_fig_notes)
     val spokenText = stringResource(R.string.insx_fig_spoken)
-    val typingText = stringResource(R.string.insx_fig_typing)
+    val savedText = stringResource(R.string.insx_fig_saved)
     val notRecorded = stringResource(R.string.insx_fig_not_recorded)
     val setPace = stringResource(R.string.insx_fig_set_pace)
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -476,12 +478,12 @@ private val InsightFilterSaver = listSaver<InsightFilter, Any>(
                 Figure(notesText, count(s.takes.toLong()), "insight-takes", Modifier.weight(1f))
                 if (!compact) {
                     Figure(spokenText, spokenShown, "insight-time", Modifier.weight(1f), spoken = spoken != null, spokenDescription = notRecorded)
-                    Figure(typingText, typed ?: setPace, "insight-typing", Modifier.weight(1f), available = typed != null, onClick = onEditTyping)
+                    Figure(savedText, saved ?: setPace, "insight-saved", Modifier.weight(1f), available = saved != null, onClick = onEditTyping, spoken = saved == null || s.recordedTakes > 0, spokenDescription = notRecorded)
                 }
             }
             if (compact) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 Figure(spokenText, spokenShown, "insight-time", Modifier.weight(1f), spoken = spoken != null, spokenDescription = notRecorded)
-                Figure(typingText, typed ?: setPace, "insight-typing", Modifier.weight(1f), available = typed != null, onClick = onEditTyping)
+                Figure(savedText, saved ?: setPace, "insight-saved", Modifier.weight(1f), available = saved != null, onClick = onEditTyping, spoken = saved == null || s.recordedTakes > 0, spokenDescription = notRecorded)
             }
         }
     }
@@ -661,27 +663,13 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
 }
 
 /** A 2dp hairline track with an accent fill, as on Home. */
-@Composable private fun ProgressLine(fraction: Float) {
+@Composable internal fun ProgressLine(fraction: Float) {
     val percentText = stringResource(R.string.insx_goal_percent, (fraction * 100).toInt())
     Box(
         Modifier.fillMaxWidth().height(2.dp).background(BabbleScribe.colors.hairline).clipToBounds()
             .semantics { stateDescription = percentText },
     ) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(MaterialTheme.colorScheme.primary))
-    }
-}
-
-@Composable private fun RhythmSection(s: InsightStats) {
-    val ctx = localizedContext()
-    Section(stringResource(R.string.insx_rhythm), tone = SectionTone.INSIGHTS, style = GroupStyle.Primary) {
-        val streakNote = stringResource(if (s.filter.active) R.string.insx_streak_all_filtered else R.string.insx_streak_all, s.label)
-        ValueRow(stringResource(R.string.insx_current_streak), daysLabel(ctx, s.currentStreak), supporting = streakNote)
-        ValueRow(stringResource(R.string.insx_longest_streak), daysLabel(ctx, s.longestStreak), supporting = streakNote)
-        ValueRow(stringResource(R.string.insx_active_days), count(s.activeDays.toLong()), tag = "insight-days")
-        s.bestDay?.let { day ->
-            ValueRow(stringResource(R.string.insx_best_day), wordsLabel(ctx, day.words, count(day.words)), supporting = day.date.format(DateTimeFormatter.ofPattern("d MMM yyyy")))
-        }
-        Note(stringResource(if (s.filter.active) R.string.insx_streak_note_filtered else R.string.insx_streak_note))
     }
 }
 
@@ -734,6 +722,7 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
         ValueRow(
             stringResource(R.string.insx_typical_speech_wait), insightWait(ctx, s.speechWaitMs),
             supporting = stringResource(R.string.insx_speech_measured, s.speechTimedTakes),
+            tag = "insight-speech-wait",
         )
         if (s.textTimedTakes > 0) {
             ValueRow(
@@ -741,8 +730,6 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
                 supporting = stringResource(R.string.insx_text_measured, s.textTimedTakes),
             )
         }
-        // The typing figure itself leads the page (Typing time); only its caveat stays here, next to the control that changes it.
-        if (typing > 0) Note(stringResource(R.string.insights_typing_estimate_hint, typing))
         if (s.speechTimedTakes == 0) Note(stringResource(R.string.insx_timings_new))
         TextButton(onEditTyping, Modifier.padding(top = Spacing.s8, bottom = Spacing.s8), contentPadding = PaddingValues(0.dp)) {
             Text(stringResource(if (typing > 0) R.string.insx_change_typing else R.string.insx_set_typing), style = MaterialTheme.typography.labelLarge)
@@ -750,7 +737,7 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
     }
 }
 
-@Composable private fun ShareSection(c: Context, s: InsightStats) {
+@Composable private fun ShareSection(c: Context, s: InsightStats, typing: Int) {
     Section(stringResource(R.string.insx_share), style = GroupStyle.Primary) {
         ValueRow(
             stringResource(R.string.insx_edited_after), stringResource(R.string.insx_x_of_y, s.changedTakes, s.takes),
@@ -759,12 +746,12 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
         // Side by side the two labels need a word each per line; at large text they stack so each keeps its whole width.
         if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) {
             Column(Modifier.fillMaxWidth().padding(top = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-                SecondaryButton(stringResource(R.string.insx_copy_summary), { TranscriptActions.copy(c, s.summary(c)) }, Modifier.fillMaxWidth())
-                SecondaryButton(stringResource(R.string.insx_share_summary), { TranscriptActions.share(c, s.summary(c), c.getString(R.string.insx_share_subject)) }, Modifier.fillMaxWidth())
+                SecondaryButton(stringResource(R.string.insx_copy_summary), { TranscriptActions.copy(c, s.summary(c, typing)) }, Modifier.fillMaxWidth())
+                SecondaryButton(stringResource(R.string.insx_share_summary), { TranscriptActions.share(c, s.summary(c, typing), c.getString(R.string.insx_share_subject)) }, Modifier.fillMaxWidth())
             }
         } else Row(Modifier.fillMaxWidth().padding(top = Spacing.s16), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-            SecondaryButton(stringResource(R.string.insx_copy_summary), { TranscriptActions.copy(c, s.summary(c)) }, Modifier.weight(1f))
-            SecondaryButton(stringResource(R.string.insx_share_summary), { TranscriptActions.share(c, s.summary(c), c.getString(R.string.insx_share_subject)) }, Modifier.weight(1f))
+            SecondaryButton(stringResource(R.string.insx_copy_summary), { TranscriptActions.copy(c, s.summary(c, typing)) }, Modifier.weight(1f))
+            SecondaryButton(stringResource(R.string.insx_share_summary), { TranscriptActions.share(c, s.summary(c, typing), c.getString(R.string.insx_share_subject)) }, Modifier.weight(1f))
         }
         Note(stringResource(R.string.insx_summary_note))
     }

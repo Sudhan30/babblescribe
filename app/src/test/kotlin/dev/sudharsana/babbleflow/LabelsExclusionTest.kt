@@ -56,7 +56,7 @@ class LabelsExclusionTest {
         assertEquals(emptyList<String>(),violations(outside))
     }
     @Test fun `mutation check the Insights share block mentioning themes fails the scan`() {
-        assertEquals(listOf("InsightsScreen.kt"),violations(mutate("InsightsScreen.kt","private fun ShareSection(c: Context, s: InsightStats) {","\n    val t=ThemeResult::class")))
+        assertEquals(listOf("InsightsScreen.kt"),violations(mutate("InsightsScreen.kt","private fun ShareSection(c: Context, s: InsightStats, typing: Int) {","\n    val t=ThemeResult::class")))
         // The card elsewhere in the same file is allowed.
         assertEquals(emptyList<String>(),violations(real()))
     }
