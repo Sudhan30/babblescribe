@@ -2742,5 +2742,5 @@
     <string name="home_step_see_download">İndirmeyi gör</string>
     <string name="setup_other_body">İkisi de isteğe bağlıdır. Daha sonra Ayarlar\'da Yazı girişi bölümünden kurabilirsiniz.</string>
     <string name="setup_kbd_line">Dikte etmek istediğinizde klavye düğmesiyle ona geçin.</string>
-    <string name="home_recent_empty_wait">Sesle yazmaya başlayabildiğinizde notlarınız burada görünür.</string>
+    <string name="home_recent_empty_wait">Dikte kullanılabilir olduğunda notlarınız burada görünür.</string>
 </resources>

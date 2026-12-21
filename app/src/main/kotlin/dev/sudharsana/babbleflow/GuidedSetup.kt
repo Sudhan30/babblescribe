@@ -342,6 +342,7 @@ internal class ModelSetup(
             // The model is pinned before the route is stored, so a later change of the suggestion cannot move the progress to another model.
             onContinue = { archive = model.archive; GuidedSetup.activate(activity, prefs, model); go(SetupStage.POLISH) },
             onBack = ::backOut,
+            alreadyChosen = prefs.getString("model_name", null) == model.archive && FirstRun.saved(prefs) == FirstRunChoice.PHONE,
         )
         SetupStage.POLISH -> SetupPolishStep(activity, onContinue = { go(SetupStage.MIC) }, onBack = ::backOut)
         SetupStage.MIC -> MicStepContent(
@@ -446,6 +447,8 @@ internal class ModelSetup(
     onRecheck: () -> Unit,
     onContinue: () -> Unit,
     onBack: () -> Unit,
+    /** The person already continued with this model, so a download that broke or was cancelled must not trap them here. */
+    alreadyChosen: Boolean = false,
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -453,6 +456,9 @@ internal class ModelSetup(
     @Composable fun continueSetup() {
         Text(stringResource(R.string.l10n_su_p_keep_going), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PrimaryButton(stringResource(R.string.l10n_su_g_continue), onContinue, Modifier.fillMaxWidth())
+    }
+    @Composable fun goOnAgain() {
+        if (alreadyChosen) SecondaryButton(stringResource(R.string.l10n_su_g_continue), onContinue, Modifier.fillMaxWidth())
     }
     SettingsColumn {
         StepHeader(
@@ -470,10 +476,14 @@ internal class ModelSetup(
             }
         }
         when (phase) {
-            is ModelPhase.Offer -> PrimaryButton(downloadLabel(model, recommended), onDownload, Modifier.fillMaxWidth())
+            is ModelPhase.Offer -> {
+                PrimaryButton(downloadLabel(model, recommended), onDownload, Modifier.fillMaxWidth())
+                goOnAgain()
+            }
             is ModelPhase.Cancelled -> {
                 InlineStatus(stringResource(R.string.l10n_su_g_cancelled))
                 PrimaryButton(downloadLabel(model, recommended), onDownload, Modifier.fillMaxWidth())
+                goOnAgain()
             }
             is ModelPhase.LowStorage -> {
                 InlineStatus(
@@ -481,6 +491,7 @@ internal class ModelSetup(
                     kind = StatusKind.Problem,
                 )
                 SecondaryButton(stringResource(R.string.l10n_su_g_check_again), onRecheck, Modifier.fillMaxWidth())
+                goOnAgain()
             }
             is ModelPhase.Downloading -> {
                 val percent = phase.progress
@@ -502,12 +513,13 @@ internal class ModelSetup(
             is ModelPhase.Paused -> {
                 InlineStatus(stringResource(R.string.setup_dl_paused), kind = StatusKind.Problem)
                 SecondaryButton(stringResource(R.string.l10n_su_g_retry_download), onDownload, Modifier.fillMaxWidth())
-                continueSetup()
+                PrimaryButton(stringResource(R.string.l10n_su_g_continue), onContinue, Modifier.fillMaxWidth())
                 SecondaryButton(stringResource(R.string.l10n_su_g_cancel_download), onCancel, Modifier.fillMaxWidth())
             }
             is ModelPhase.Failed -> {
                 InlineStatus(failureText(phase), kind = StatusKind.Problem)
                 PrimaryButton(stringResource(R.string.l10n_su_g_retry_download), onDownload, Modifier.fillMaxWidth())
+                goOnAgain()
             }
             is ModelPhase.Ready -> {
                 InlineStatus(stringResource(R.string.l10n_su_g_installed, model.name), kind = StatusKind.Success)

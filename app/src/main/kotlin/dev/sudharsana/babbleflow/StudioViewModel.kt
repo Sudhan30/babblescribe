@@ -289,7 +289,7 @@ class StudioController(
         val selected=runCatching {
             if(startLanguage!=null)languageRoute(startLanguage,null).also {
                 // With a language pair a missing model gives a refusing step, not a throw: say so before a whole take is spoken.
-                if(it.steps.isNotEmpty() && it.steps.all {s->s.engine is NoLanguageModelEngine} && phoneDownload(context)?.stopped==false)throw ModelUnavailable("")
+                if(it.steps.isNotEmpty() && it.steps.all {s->s.engine is NoLanguageModelEngine} && phoneDownload(context)?.stopped==false)throw ModelUnavailable(Problems.MODEL_MISSING)
             } else routeProvider()
         }.getOrElse {failure->
             // A model that is still on its way is not a broken setup: say so instead of "missing".

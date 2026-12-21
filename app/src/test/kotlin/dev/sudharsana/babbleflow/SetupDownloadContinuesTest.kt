@@ -108,7 +108,8 @@ class SetupDownloadContinuesTest {
         return StudioViewModel(c, repo, { StudioViewModelTest.FakeMic() }, StudioSpeechProcessor { _, _ -> StudioText("x") }, route, { true })
     }
 
-    private fun setup() = ModelSetup(c, { Long.MAX_VALUE }) { start() }
+    private var free = Long.MAX_VALUE
+    private fun setup() = ModelSetup(c, { free }) { start() }
 
     private fun show(tester: StateRestorationTester? = null) {
         val vm = studio()
@@ -366,6 +367,56 @@ class SetupDownloadContinuesTest {
         compose.onNodeWithText(c.getString(R.string.l10n_su_kbd_on)).assertExists()
     }
 
+    private fun backToTheModelStepAndOnAgain(shown: String) {
+        tap("Back")
+        await(shown)
+        compose.onNodeWithText("Continue").performScrollTo().performClick()
+        compose.onNodeWithTag("setup-polish-continue").assertExists()
+    }
+
+    @Test fun aFailureAfterContinuingDoesNotTrapThePersonOnTheModelStep() {
+        answer = 404
+        show()
+        toPolishing()
+        release.countDown()
+        await("The download stopped before it finished.")
+        backToTheModelStepAndOnAgain("Get a speech model")
+    }
+
+    @Test fun aCancelAfterContinuingDoesNotTrapThePersonOnTheModelStep() {
+        show()
+        toPolishing()
+        compose.onNodeWithTag("setup-download-cancel").performScrollTo().performClick()
+        release.countDown()
+        await("Download cancelled.")
+        backToTheModelStepAndOnAgain("Download cancelled.")
+    }
+
+    @Test fun fullStorageAfterContinuingDoesNotTrapThePersonOnTheModelStep() {
+        show()
+        toPolishing()
+        compose.onNodeWithTag("setup-download-cancel").performScrollTo().performClick()
+        release.countDown()
+        await("Download cancelled.")
+        free = 0
+        backToTheModelStepAndOnAgain("Check again")
+    }
+
+    @Test fun aFailureBeforeTheFirstContinueOffersNoContinue() {
+        answer = 404
+        show()
+        startFromTheModelStep()
+        release.countDown()
+        await("The download stopped before it finished.")
+        compose.onNodeWithText("Continue").assertDoesNotExist()
+    }
+
+    @Test fun thePausedModelStepDoesNotSayTheDownloadContinues() {
+        compose.setContent { BabbleFlowTheme(false) { ModelStepContent(whisper, ModelPhase.Paused, MODEL_CATALOG, whisper, {}, {}, {}, {}, {}, {}) } }
+        compose.onNodeWithText("Continue").assertExists()
+        compose.onNodeWithText("You can keep going.", substring = true).assertDoesNotExist()
+    }
+
     @Test fun theLineReadsAsProgressAndTwoNamedButtonsToAScreenReader() {
         var cancelled = 0
         compose.setContent { BabbleFlowTheme(false) { SetupDownloadStatus(ModelPhase.Downloading(0.5f), {}, { cancelled++ }) } }
@@ -412,7 +463,7 @@ class SetupDownloadContinuesTest {
         for (step in listOf(HomeStep.MODEL_DOWNLOADING, HomeStep.MODEL_STOPPED)) {
             compose.runOnIdle { shown = { HomeContent(HomeUiState(step = step)) } }
             compose.waitForIdle()
-            val ours = setOf(c.getString(step.headlineRes), c.getString(step.labelRes))
+            val ours = setOf(c.getString(step.headlineRes), c.getString(step.labelRes), c.getString(R.string.home_recent_empty_wait))
             assertEquals("$step", emptyList<LayoutFinding>(), LayoutFindings.collect(compose).filter { it.text in ours })
         }
     }
