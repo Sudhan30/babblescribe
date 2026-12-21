@@ -394,7 +394,7 @@
     <string name="corr_problem_already">Já está no seu dicionário.</string>
     <string name="corr_problem_other">Essa grafia já pertence a “%1$s” no seu dicionário.</string>
     <string name="corr_problem_large">Seu dicionário está cheio.</string>
-    <string name="dictionary_problem_negation">Não salvo. “%1$s” e sua grafia de como soa diferem em uma negação, o que mudaria o sentido.</string>
+    <string name="dictionary_problem_negation">Não salvo. “%1$s” e sua grafia de como soa diferem por uma negação, o que mudaria o sentido.</string>
     <string name="insights_typing_default_hint">Média padrão: %1$d palavras por minuto. Altere para corresponder ao seu ritmo de digitação. Esta preferência fica apenas neste telefone.</string>
     <string name="insights_typing_use_average">Usar a média (%1$d palavras/minuto)</string>
     <string name="insights_typing_estimate_hint">A %1$d palavras/minuto. Esta estimativa exclui edição, revisão e processamento; não é uma economia de tempo medida.</string>

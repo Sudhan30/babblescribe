@@ -97,7 +97,7 @@ object CorrectionFinder {
     /** Short negations that would sit inside many other words, so they count only as a whole word. Arabic لا لن لم ليس. */
     private val NEGATION_WORDS = setOf("न", "ना", "मत", "لا", "لن", "لم", "ليس", "illai", "illa", "nahi")
 
-    internal fun negativeScript(text: String): Boolean {
+    private fun negativeScript(text: String): Boolean {
         if (NEGATION_FRAGMENTS.any { text.contains(it) }) return true
         return words(text).any { it.raw in NEGATION_WORDS }
     }

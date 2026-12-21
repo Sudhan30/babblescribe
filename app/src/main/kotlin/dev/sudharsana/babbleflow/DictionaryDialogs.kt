@@ -24,7 +24,9 @@ import dev.sudharsana.babbleflow.ui.components.StatusKind
         onDismiss = onDismiss,
         confirmLabel = stringResource(R.string.save),
         onConfirm = {
-            problem = DictionaryRules.unusable(Dictionary.parseEntries(text))
+            // Only new or changed lines: an old or restored line that does nothing must not stop every other save.
+            val kept = Dictionary.parseEntries(initial.joinToString("\n")).toSet()
+            problem = DictionaryRules.unusable(Dictionary.parseEntries(text).filterNot { it in kept })
             if (problem == null) onSave(Dictionary.parse(text))
         },
     ) {

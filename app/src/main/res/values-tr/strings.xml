@@ -394,7 +394,7 @@
     <string name="corr_problem_already">Zaten sözlüğünüzde.</string>
     <string name="corr_problem_other">Bu yazım sözlüğünüzde zaten “%1$s” terimine ait.</string>
     <string name="corr_problem_large">Sözlüğünüz dolu.</string>
-    <string name="dictionary_problem_negation">Kaydedilmedi. “%1$s” ile duyulduğu gibi yazımı bir olumsuzlukta ayrılıyor, bu da anlamı değiştirirdi.</string>
+    <string name="dictionary_problem_negation">Kaydedilmedi. “%1$s” ile duyulduğu gibi yazımı arasında olumsuzluk farkı var; bu, anlamı değiştirir.</string>
     <string name="insights_typing_default_hint">Varsayılan ortalama: dakikada %1$d kelime. Yazma hızınıza göre değiştirebilirsiniz. Bu tercih yalnızca bu telefonda saklanır.</string>
     <string name="insights_typing_use_average">Ortalamayı kullan (%1$d kelime/dakika)</string>
     <string name="insights_typing_estimate_hint">Dakikada %1$d kelime üzerinden hesaplanır. Bu tahmin düzenleme, inceleme ve işlemeyi içermez; ölçülmüş bir zaman tasarrufu değildir.</string>

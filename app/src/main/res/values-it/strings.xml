@@ -852,7 +852,7 @@
     <string name="download_cancelled">Download annullato</string>
     <string name="download_failed">Download non riuscito</string>
     <string name="dictionary_editor_title">Parole importanti</string>
-    <string name="dictionary_editor_helper">Una parola per riga. Aggiungi | e le forme capite male da sostituire: Kavya | Kavia, Kaavya. Salvate su questo telefono. I modelli possono riceverle come suggerimenti.</string>
+    <string name="dictionary_editor_helper">Una parola per riga. Aggiungi | e le forme capite male da sostituire: Kavya | Kavia, Kaavya. Salvate su questo telefono. I modelli possono ricevere le parole come suggerimenti.</string>
     <string name="dictionary_editor_field">Le tue parole e nomi</string>
     <string name="dictionary_add_title">Aggiungi al dizionario</string>
     <string name="dictionary_add_confirm">Aggiungi</string>

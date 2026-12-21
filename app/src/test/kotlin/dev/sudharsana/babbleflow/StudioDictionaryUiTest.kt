@@ -53,9 +53,18 @@ class StudioDictionaryUiTest {
         compose.onNodeWithText("ask Kavia now").assertExists()
     }
 
-    @Test fun `the editor refuses a spelling that drops a negation and saves once it is gone`() {
+    @Test fun `an old line that does nothing does not block other saves`() {
         var saved: List<String>? = null
         compose.setContent { dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme(false) { DictionaryEditorDialog(listOf("now | not"), { saved = it }, {}) } }
+        compose.onNodeWithText("now | not").performTextReplacement("now | not\nKavya | Kavia")
+        compose.onNodeWithText(compose.activity.getString(R.string.save)).performClick()
+        assertEquals(listOf("now | not", "Kavya | Kavia"), saved)
+    }
+
+    @Test fun `the editor refuses a spelling that drops a negation and saves once it is gone`() {
+        var saved: List<String>? = null
+        compose.setContent { dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme(false) { DictionaryEditorDialog(listOf("now"), { saved = it }, {}) } }
+        compose.onNodeWithText("now").performTextReplacement("now | not")
         compose.onNodeWithText(compose.activity.getString(R.string.save)).performClick()
         compose.onNodeWithTag("dictionary-problem").assertExists()
         assertNull(saved)

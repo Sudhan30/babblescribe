@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertSame
@@ -130,6 +131,39 @@ class DictionaryCorrectorTest {
         // The other way round: the term is the negation.
         assertEquals("send it", DictionaryCorrector(listOf("not | nott", "can't | cant", "no | know")).correct("send it"))
         assertEquals("I know", DictionaryCorrector(listOf("no | know")).correct("I know"))
+    }
+
+    @Test fun `a negation in any app language or script is refused`() {
+        val pairs = listOf(
+            "now" to "not", "siempre" to "nunca", "toujours" to "jamais", "je peux" to "je ne peux pas", "con" to "non", "então" to "não",
+            "на" to "не", "да" to "нет", "evet" to "değil", "var" to "yok", "行く" to "行かない", "ます" to "ません", "要" to "不要", "有" to "没有",
+            "now" to "\uFF4E\uFF4F\uFF54",
+            "வருவேன்" to "வரமாட்டேன்", "வந்தது" to "வரவில்லை", "வந்து" to "வராமல்", "வரும்" to "வராது", "உண்டு" to "இல்லை", "வேண்டும்" to "வேண்டாம்",
+            "आना" to "नहीं", "হ্যাঁ" to "না", "ఉంది" to "లేదు", "ಇದೆ" to "ಇಲ್ಲ", "ഉണ്ട്" to "ഇല്ല", "نعم" to "لا", "ใช่" to "ไม่",
+        )
+        for ((term, spelling) in pairs) {
+            assertTrue("$term | $spelling", DictionaryRules.changesNegation(term, spelling))
+            assertTrue("$spelling | $term", DictionaryRules.changesNegation(spelling, term))
+        }
+    }
+
+    @Test fun `names that hold a negative piece or are a left out word are accepted and replaced`() {
+        val pairs = listOf(
+            "Mattarella" to "Matarella", "Mattar" to "Matar", "ராதா" to "ராடா", "தில்லை" to "திலை", "சுவாமிநாதன்" to "சுவாமிநாடன்",
+            "নাসির" to "লাসির", "యదు" to "యడు",
+            "Nada" to "Nadda", "Mai" to "Mae", "Sem" to "Semm", "Nasir" to "Naseer", "章伟" to "张伟", "Kavya" to "Kavia",
+        )
+        for ((term, spelling) in pairs) {
+            assertFalse("$term | $spelling", DictionaryRules.changesNegation(term, spelling))
+            assertEquals(term, DictionaryCorrector(listOf("$term | $spelling")).correct(spelling))
+        }
+    }
+
+    @Test fun `a number can be a word and still needs a lettered spelling`() {
+        val corrector = DictionaryCorrector(listOf("911 | nine one one", "24/7 | twenty four seven"))
+        assertEquals("call 911, open 24/7", corrector.correct("call nine one one, open twenty four seven"))
+        assertNull(DictionaryRules.unusable(Dictionary.parseEntries("911 | nine one one")))
+        assertEquals(DictionaryRules.Problem.ONLY_DIGITS_OR_PUNCTUATION, DictionaryRules.unusable(Dictionary.parseEntries("Emergency | 911"))!!.problem)
     }
 
     @Test fun `curly and straight apostrophes match each other`() {

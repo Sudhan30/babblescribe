@@ -855,7 +855,7 @@
     <string name="download_cancelled">Téléchargement annulé</string>
     <string name="download_failed">Échec du téléchargement</string>
     <string name="dictionary_editor_title">Mots importants</string>
-    <string name="dictionary_editor_helper">Un mot par ligne. Ajoutez | et les erreurs d\'écoute à remplacer : Kavya | Kavia, Kaavya. Enregistré sur ce téléphone. Les modèles peuvent les recevoir comme indices.</string>
+    <string name="dictionary_editor_helper">Un mot par ligne. Ajoutez | et les erreurs d\'écoute à remplacer : Kavya | Kavia, Kaavya. Enregistré sur ce téléphone. Les modèles peuvent recevoir vos mots comme indices.</string>
     <string name="dictionary_editor_field">Vos mots et noms</string>
     <string name="dictionary_add_title">Ajouter au dictionnaire</string>
     <string name="dictionary_add_confirm">Ajouter</string>

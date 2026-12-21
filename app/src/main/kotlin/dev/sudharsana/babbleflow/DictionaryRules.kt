@@ -69,20 +69,38 @@ object DictionaryRules {
         return null
     }
 
-    /** Whether a term and a sounds-like spelling differ by a negation. Replacing one with the other would turn a sentence round, so it is never saved or done. */
-    fun changesNegation(term: String, spelling: String): Boolean =
-        NegationRules.mentionsNegation(term) != NegationRules.mentionsNegation(spelling) ||
-            CorrectionFinder.negativeScript(term.lowercase(Locale.ROOT)) != CorrectionFinder.negativeScript(spelling.lowercase(Locale.ROOT))
+    /**
+     * The dictionary's own negation lists, stricter about what counts than the ones that hold back an offered correction, since a hit here refuses a save and
+     * names must pass. Indian, Arabic, Thai and Sinhala negations count as whole words or real endings, never as a piece inside a name.
+     */
+    private val NEGATIVE_WHOLE = ("no nunca jamás tampoco ne pas jamais non não не нет нельзя никогда без değil yok hayır asla hiç " +
+        "இல்லை அல்ல வேண்டாம் வேணாம் கூடாது கிடையாது முடியாது இயலாது नहीं नाही না নেই లేదు కాదు ಇಲ್ಲ ഇല്ല അല്ല نہیں නැ එපා " +
+        "न ना मत لا لن لم ليس illai illa nahi vendam kidaiyathu mudiyathu iyalathu nahin").split(" ").toSet()
+    private val NEGATIVE_ENDINGS = listOf("மாட்டேன்", "மாட்டோம்", "மாட்டான்", "மாட்டாள்", "மாட்டார்", "மாட்டாய்", "மாட்டீர்கள்", "மாட்டார்கள்",
+        "வில்லை", "ாமல்", "ாது", "ாத", "ியல", "matten", "maatten", "mattom", "mattar")
+    /** Japanese, Chinese and Thai write without spaces, so these count wherever they stand. */
+    private val NEGATIVE_PIECES = listOf("ない", "ません", "なかった", "なく", "ずに", "不", "没", "沒", "ไม่")
 
-    /** Why [DictionaryCorrector] would not use a term or spelling. The word limit is left out: a long phrase costs nothing there. */
-    fun skipReason(text: String): Problem? = checkText(text)?.takeIf { it != Problem.TOO_MANY_WORDS }
+    private fun negative(text: String): Boolean {
+        val folded = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
+        return NegationRules.mentionsNegation(folded) || NEGATIVE_PIECES.any { it in folded } ||
+            SnippetRules.words(folded).any { word -> word in NEGATIVE_WHOLE || NEGATIVE_ENDINGS.any { word.length > it.length && word.endsWith(it) } }
+    }
+
+    /** Whether a term and a sounds-like spelling differ by a negation. Replacing one with the other would turn a sentence round, so it is never saved or done. */
+    fun changesNegation(term: String, spelling: String): Boolean = negative(term) != negative(spelling)
+
+    /** Why [DictionaryCorrector] would not use a spelling, or a [term]. The word limit is left out: a long phrase costs nothing there. A term may be a number. */
+    fun skipReason(text: String, term: Boolean = false): Problem? = checkText(text)?.takeIf {
+        it != Problem.TOO_MANY_WORDS && !(term && it == Problem.ONLY_DIGITS_OR_PUNCTUATION)
+    }
 
     /** The first edited line whose sounds-like spellings would do nothing, so the editor refuses it. [Check.other] is its term. Null when all work. */
     fun unusable(entries: List<Dictionary.Entry>): Check? {
         for (entry in entries.filter { it.aliases.isNotEmpty() }) {
             val term = stored(entry.canonical)
             val aliases = entry.aliases.map(::stored)
-            val problem = (listOf(term) + aliases).firstNotNullOfOrNull(::skipReason)
+            val problem = skipReason(term, term = true) ?: aliases.firstNotNullOfOrNull { skipReason(it) }
                 ?: Problem.TOO_MANY_ALIASES.takeIf { aliases.size > ALIASES_MAX }
                 ?: Problem.NEGATION.takeIf { aliases.any { changesNegation(term, it) } }
             if (problem != null) return Check(problem, term)

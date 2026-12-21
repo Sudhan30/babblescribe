@@ -38,7 +38,7 @@ class DictionaryCorrector(
         val calls = snippets?.takeUnless { it.isEmpty }?.let { s -> s.entries.map { s.cueWords + it.words } }.orEmpty()
         for (entry in Dictionary.parseEntries(vocabulary.joinToString("\n"))) {
             val term = nfc(entry.canonical)
-            if (DictionaryRules.skipReason(term) != null) continue
+            if (DictionaryRules.skipReason(term, term = true) != null) continue
             add(terms, pattern(term, null))
             val words = SnippetRules.words(term)
             // A term holding a cue and trigger would let an everyday word insert the snippet's text.

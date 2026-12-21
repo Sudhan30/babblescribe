@@ -394,7 +394,7 @@
     <string name="corr_problem_already">すでに辞書にあります。</string>
     <string name="corr_problem_other">この表記はすでに辞書の「%1$s」に属しています。</string>
     <string name="corr_problem_large">辞書がいっぱいです。</string>
-    <string name="dictionary_problem_negation">保存していません。「%1$s」と聞こえ方の表記は否定の有無が異なり、意味が変わります。</string>
+    <string name="dictionary_problem_negation">保存されませんでした。「%1$s」と聞こえ方の表記は否定の有無が異なり、意味が変わります。</string>
     <string name="insights_typing_default_hint">既定の平均速度：1分あたり%1$d語。自分の入力速度に合わせて変更できます。この設定はこの端末にのみ保存されます。</string>
     <string name="insights_typing_use_average">平均速度を使う（%1$d語/分）</string>
     <string name="insights_typing_estimate_hint">入力速度は%1$d語/分として計算しています。編集、確認、処理の時間は含まず、実測した時間短縮ではありません。</string>

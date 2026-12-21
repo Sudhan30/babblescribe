@@ -21,8 +21,10 @@ It runs once, after speech is turned into text and before polishing, for the Rec
 * Case is ignored. The result is your word exactly as you wrote it. A word already in the right spelling is left as it is, even in another case.
 * Whole words and whole phrases only. A phrase is not matched across punctuation or lines. Web and email addresses are left alone. Possessives and endings after an apostrophe stay (`Kavia's` becomes `Kavya's`); `don't` is not split.
 * The longest spelling wins, and a replacement is never replaced again.
-* A spelling that differs from your word by a negation (`no`, `not`, `can't` and the negative forms of other scripts) is never replaced. The dictionary refuses to save it; one that arrives in a backup stays saved and does nothing.
-* A spelling over 100 characters or with no letter, an eleventh spelling of one word, and a word that would call a snippet are not used.
+* A spelling that differs from your word by a negation is never replaced. The dictionary refuses to save it; one that arrives in a backup stays saved and does nothing. The editor checks only the lines you add or change.
+* What counts as a negation: English forms (`no`, `not`, `can't`); the main negative words of Spanish, French, Italian, Portuguese, Russian and Turkish; common Japanese and Chinese negative pieces; and whole words or endings in some Indian scripts, Arabic, Thai and Sinhala.
+* This check has limits. Turkish verb endings (geliyorum, gelmiyorum) are not caught. Words that are also common names or plain prepositions are left out, among them sin, sans, sem, senza, nada, mai, ni, nulla, niente, nadie, rien, ничего, никто, ninguém, nessuno, aucun, ninguno and nenhum. A spelling that holds a separate "no" or "not" (`Nokia | no kia`) is refused.
+* A spelling over 100 characters or with no letter (a word of yours may be a number, such as `911`), an eleventh spelling of one word, and a word that would call a snippet are not used.
 * Straight and curly apostrophes match each other.
 * Text added from another app is saved as one word or phrase, never as spellings to replace.
 * A snippet cue or trigger you said is left alone, and a take is left unchanged when replacing would create or break a voice command.
