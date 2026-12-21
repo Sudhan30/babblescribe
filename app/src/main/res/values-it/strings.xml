@@ -394,6 +394,7 @@
     <string name="corr_problem_already">Già nel dizionario.</string>
     <string name="corr_problem_other">Questa grafia appartiene già a “%1$s” nel dizionario.</string>
     <string name="corr_problem_large">Il dizionario è pieno.</string>
+    <string name="dictionary_problem_negation">Non salvato. “%1$s” e la sua grafia di come suona differiscono per una negazione, che cambierebbe il significato.</string>
     <string name="insights_typing_default_hint">Media predefinita: %1$d parole al minuto. Modificala in base al tuo ritmo di digitazione. Questa preferenza rimane su questo telefono.</string>
     <string name="insights_typing_use_average">Usa la media (%1$d parole/minuto)</string>
     <string name="insights_typing_estimate_hint">A %1$d parole/minuto. Questa stima esclude modifica, revisione ed elaborazione; non è un risparmio di tempo misurato.</string>
@@ -851,7 +852,7 @@
     <string name="download_cancelled">Download annullato</string>
     <string name="download_failed">Download non riuscito</string>
     <string name="dictionary_editor_title">Parole importanti</string>
-    <string name="dictionary_editor_helper">Nomi e termini, uno per riga. Per correggere ciò che viene capito male, aggiungi | e le grafie di come suona: Kavya | Kavia, Kaavya. Questo telefono le sostituisce dopo ogni passaggio vocale. Alcuni modelli vocali e di rifinitura ricevono le tue parole come suggerimenti, mai quelle grafie.</string>
+    <string name="dictionary_editor_helper">Una parola per riga. Aggiungi | e le forme capite male da sostituire: Kavya | Kavia, Kaavya. Salvate su questo telefono. I modelli possono riceverle come suggerimenti.</string>
     <string name="dictionary_editor_field">Le tue parole e nomi</string>
     <string name="dictionary_add_title">Aggiungi al dizionario</string>
     <string name="dictionary_add_confirm">Aggiungi</string>

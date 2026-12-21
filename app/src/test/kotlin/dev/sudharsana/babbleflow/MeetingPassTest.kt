@@ -23,7 +23,7 @@ private class ScriptedSpeech(
     override val runId = "run-1"
     override var onBilledSend: () -> Unit = {}
     var vocabulary = emptyList<String>()
-    override fun correct(text: String) = DictionaryCorrector(vocabulary).correct(text)
+    override fun correct(text: String, checkpoint: () -> Unit) = DictionaryCorrector(vocabulary).correct(text, checkpoint)
     class Call(val chunk: Int, val wantTimes: Boolean, val subset: Subset, val bytes: Int)
     val calls = mutableListOf<Call>()
     var restarts = 0

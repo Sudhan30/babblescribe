@@ -394,6 +394,7 @@
     <string name="corr_problem_already">Уже есть в словаре.</string>
     <string name="corr_problem_other">Это написание уже принадлежит «%1$s» в вашем словаре.</string>
     <string name="corr_problem_large">Ваш словарь заполнен.</string>
+    <string name="dictionary_problem_negation">Не сохранено. «%1$s» и вариант звучания различаются отрицанием, что изменило бы смысл.</string>
     <string name="insights_typing_default_hint">Средняя скорость по умолчанию: %1$d слов в минуту. Измените её в соответствии со своей скоростью набора. Эта настройка хранится только на этом телефоне.</string>
     <string name="insights_typing_use_average">Использовать среднюю (%1$d слов/минуту)</string>
     <string name="insights_typing_estimate_hint">При скорости %1$d слов/минуту. Оценка не включает редактирование, проверку и обработку; это не измеренная экономия времени.</string>
@@ -851,7 +852,7 @@
     <string name="download_cancelled">Загрузка отменена</string>
     <string name="download_failed">Загрузка не удалась</string>
     <string name="dictionary_editor_title">Важные слова</string>
-    <string name="dictionary_editor_helper">Имена и термины, по одному в строке. Чтобы исправлять ослышки, добавьте | и варианты звучания: Kavya | Kavia, Kaavya. Этот телефон заменяет их после каждого шага распознавания речи. Некоторые модели речи и улучшения текста получают ваши слова как подсказки, но не варианты звучания.</string>
+    <string name="dictionary_editor_helper">Одно слово в строке. Добавьте | и ослышки для замены: Kavya | Kavia, Kaavya. Сохраняется на этом телефоне. Модели могут получать слова как подсказки.</string>
     <string name="dictionary_editor_field">Ваши слова и имена</string>
     <string name="dictionary_add_title">Добавить в словарь</string>
     <string name="dictionary_add_confirm">Добавить</string>

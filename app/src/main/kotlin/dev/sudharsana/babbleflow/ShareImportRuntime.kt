@@ -232,8 +232,9 @@ internal class ShareImportRunner(private val d: ShareDeps) {
             }
             val deduplicated = if (spoken.isBlank()) "" else removeSpeechOverlap(previous, spoken)
             previous = spoken
-            val corrected = route.correct(deduplicated)
-            d.recordings.text(id, index, StudioText(deduplicated, corrected, language))
+            val job = currentCoroutineContext()
+            val corrected = route.correct(deduplicated) { job.ensureActive() }
+            d.recordings.text(id, index, StudioText(deduplicated, language = language).corrected(corrected))
             parts += deduplicated; shown += corrected
             set(id) { it.copy(piecesDone = index + 1, provider = provider, phoneProduced = phoneProduced, state = ShareState.RUNNING) }
             if (!noteLocked && joined(parts).isNotBlank()) {

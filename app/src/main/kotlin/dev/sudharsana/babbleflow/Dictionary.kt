@@ -42,17 +42,6 @@ object Dictionary {
         .map { it.canonical }
         .distinctBy(String::lowercase)
 
-    /** Adds the selected text as a single canonical phrase, preserving punctuation. */
-    fun withSelectedText(words: List<String>, selectedText: String?): List<String> {
-        val selected = selectedText.orEmpty().trim()
-        return if (selected.isBlank()) parse(words.joinToString("\n"))
-        else parse((words + selected).joinToString("\n"))
-    }
-
-    /** True when adding [selectedText] would change nothing: the word, and every sounds-like spelling it names, is already there. */
-    fun alreadyHas(words: List<String>, selectedText: String?): Boolean =
-        selectedText.orEmpty().isNotBlank() && withSelectedText(words, selectedText) == parse(words.joinToString("\n"))
-
     fun save(preferences: SharedPreferences, words: List<String>) {
         preferences.edit().putString(PREF_KEY, parse(words.joinToString("\n")).joinToString("\n")).apply()
     }

@@ -76,7 +76,7 @@ class ShareImportRuntimeTest {
         var releases = 0; var closed = 0
         override val runId = "run"
         var vocabulary = emptyList<String>()
-        override fun correct(text: String) = DictionaryCorrector(vocabulary).correct(text)
+        override fun correct(text: String, checkpoint: () -> Unit) = DictionaryCorrector(vocabulary).correct(text, checkpoint)
         override suspend fun piece(pcm: ByteArray, index: Int): PieceResult { calls += index; val n = perIndex.merge(index, 1, Int::plus)!! - 1; return script(index, n) }
         override fun releasePhone() { releases++ }
         override fun trace() = traceRows

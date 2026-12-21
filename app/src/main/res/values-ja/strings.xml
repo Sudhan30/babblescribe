@@ -394,6 +394,7 @@
     <string name="corr_problem_already">すでに辞書にあります。</string>
     <string name="corr_problem_other">この表記はすでに辞書の「%1$s」に属しています。</string>
     <string name="corr_problem_large">辞書がいっぱいです。</string>
+    <string name="dictionary_problem_negation">保存していません。「%1$s」と聞こえ方の表記は否定の有無が異なり、意味が変わります。</string>
     <string name="insights_typing_default_hint">既定の平均速度：1分あたり%1$d語。自分の入力速度に合わせて変更できます。この設定はこの端末にのみ保存されます。</string>
     <string name="insights_typing_use_average">平均速度を使う（%1$d語/分）</string>
     <string name="insights_typing_estimate_hint">入力速度は%1$d語/分として計算しています。編集、確認、処理の時間は含まず、実測した時間短縮ではありません。</string>
@@ -851,11 +852,11 @@
     <string name="download_cancelled">ダウンロードをキャンセルしました</string>
     <string name="download_failed">ダウンロードに失敗しました</string>
     <string name="dictionary_editor_title">大切な言葉</string>
-    <string name="dictionary_editor_helper">名前や用語を1行に1つずつ入力します。聞き間違いを直すには、| のあとに聞こえ方の表記を書きます。例: Kavya | Kavia, Kaavya。どの音声ステップのあとも、この端末が置き換えます。一部の音声モデルと仕上げモデルには言葉がヒントとして送られますが、聞こえ方の表記は送られません。</string>
+    <string name="dictionary_editor_helper">1行に1語。| のあとに聞き間違いを書くと置き換えます。例: Kavya | Kavia, Kaavya。この端末に保存され、言葉はヒントとしてモデルに送られることがあります。</string>
     <string name="dictionary_editor_field">言葉と名前</string>
     <string name="dictionary_add_title">辞書に追加</string>
     <string name="dictionary_add_confirm">追加</string>
-    <string name="dictionary_add_helper">この端末に保存されます。一部の音声モデルと仕上げモデルにはヒントとして送られます。聞き間違いを置き換えるには、設定で聞こえ方の表記を追加します。</string>
+    <string name="dictionary_add_helper">この端末に保存されます。一部の音声モデルと整形モデルにはヒントとして送られます。聞き間違いを置き換えるには、設定で聞こえ方の表記を追加します。</string>
     <string name="dictionary_add_field">言葉または名前</string>
     <string name="secret_show">表示</string>
     <string name="secret_hide">非表示</string>

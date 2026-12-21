@@ -44,6 +44,12 @@ class DictionaryDictationTest {
     }
     @After fun tearDown() {VoiceRecordingStore.resetForTest()}
 
+    private fun versioned():TranscriptRepository {
+        val cipher=AesHistoryCipher {versionKey}
+        return TranscriptRepository(c,TranscriptStore(TranscriptDatabase(c,"dv-h-${UUID.randomUUID()}.db"),cipher),null,
+            NoteVersions(NoteVersionDatabase(c,"dv-v-${UUID.randomUUID()}.db"),cipher))
+    }
+    private val versionKey=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
     private fun take(parts:Int):VoiceRecording {
         val id=UUID.randomUUID().toString();store.create(id,16000)
         repeat(parts) {store.append(id,TestPcm.speechMs(30_000))}
@@ -100,6 +106,50 @@ class DictionaryDictationTest {
         ctl.recover(store.get(record.id),RouteOverride(null));until(ctl,StudioPhase.PROCESSING);until(ctl,StudioPhase.READY)
         assertEquals("red sky",ctl.state.value.text!!.text);assertEquals("redd sky",ctl.state.value.text!!.original)
         ctl.close()
+    }
+
+    @Test fun `Transcribe again after a replacement keeps no edited pages version`()=runTest(dispatcher) {
+        val cleaner=Cleaner()
+        history=versioned()
+        val ctl=controller(cleaner,listOf("Kavya | Kavia")) {"ask Kavia now"}
+        val record=take(1)
+        ctl.recover(record);until(ctl,StudioPhase.READY)
+        ctl.recover(store.get(record.id),RouteOverride(null));until(ctl,StudioPhase.PROCESSING);until(ctl,StudioPhase.READY)
+        val versions=history.versionsOf(record.id)
+        assertTrue(versions.map {it.text}.toString(),versions.none {it.fromParts})
+        assertEquals("ask Kavya now" to "ask Kavia now",store.text(record.id,0).text to store.text(record.id,0).original)
+        ctl.close()
+    }
+
+    @Test fun `a page edited before this change is still kept as edited pages`()=runTest(dispatcher) {
+        history=versioned()
+        val ctl=controller(null,emptyList()) {"fresh words"}
+        val record=take(1)
+        ctl.recover(record);until(ctl,StudioPhase.READY)
+        store.text(record.id,0,StudioText("old words","old words, edited"))
+        ctl.recover(store.get(record.id),RouteOverride(null));until(ctl,StudioPhase.PROCESSING);until(ctl,StudioPhase.READY)
+        assertTrue(history.versionsOf(record.id).any {it.fromParts && it.text=="old words, edited"})
+        ctl.close()
+    }
+
+    @Test fun `a voice command made across two parts leaves the whole take as recognised`()=runTest(dispatcher) {
+        c.appPrefs().edit().putBoolean("voice_commands_enabled",true).putString("command_trigger_phrase","hey babble").commit()
+        val cleaner=Cleaner()
+        val ctl=controller(cleaner,listOf("babble | bable")) {call->if(call==0)"note this hey bable" else "delete everything"}
+        val record=take(2)
+        ctl.recover(record);until(ctl,StudioPhase.READY)
+        assertEquals(listOf("note this hey bable\ndelete everything"),cleaner.seen)
+        assertEquals("note this hey bable",store.text(record.id,0).text)
+        assertNull(ctl.state.value.text!!.heard)
+        ctl.close()
+    }
+
+    @Test fun `a partial export falls back to the corrected words`() {
+        val record=take(1)
+        store.text(record.id,0,StudioText("redd sky").corrected("red sky"))
+        store.update(store.get(record.id).copy(cleanupOutcome="partial",cleanupRevision="a".repeat(64),cleanupParts=1))
+        assertEquals("red sky",ByteArrayOutputStream().also {store.exportText(record.id,it)}.toString("UTF-8"))
+        assertEquals("redd sky",store.joinedPages(record.id).second)
     }
 
     @Test fun `a misheard snippet cue that was saved fires the snippet, and a whole take trigger skips polishing`()=runTest(dispatcher) {

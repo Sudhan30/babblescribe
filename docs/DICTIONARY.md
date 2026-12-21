@@ -21,6 +21,10 @@ It runs once, after speech is turned into text and before polishing, for the Rec
 * Case is ignored. The result is your word exactly as you wrote it. A word already in the right spelling is left as it is, even in another case.
 * Whole words and whole phrases only. A phrase is not matched across punctuation or lines. Web and email addresses are left alone. Possessives and endings after an apostrophe stay (`Kavia's` becomes `Kavya's`); `don't` is not split.
 * The longest spelling wins, and a replacement is never replaced again.
+* A spelling that differs from your word by a negation (`no`, `not`, `can't` and the negative forms of other scripts) is never replaced. The dictionary refuses to save it; one that arrives in a backup stays saved and does nothing.
+* A spelling over 100 characters or with no letter, an eleventh spelling of one word, and a word that would call a snippet are not used.
+* Straight and curly apostrophes match each other.
+* Text added from another app is saved as one word or phrase, never as spellings to replace.
 * A snippet cue or trigger you said is left alone, and a take is left unchanged when replacing would create or break a voice command.
 * Chinese, Japanese, Thai, Lao, Khmer and Burmese are written without spaces, so a word is also taken to end where the script changes (a katakana name before a hiragana particle), for spellings of two characters or more. Inside a run of one script nothing is replaced, which means a Chinese name is replaced only next to punctuation, spaces or other scripts.
 * In languages that add endings straight onto a word (Tamil, Korean, Russian), only the exact saved form matches. Save each form you need.

@@ -26,7 +26,7 @@ internal class RoutedMeetingSpeech(
         executor.skipReason(step, route, SpeechRequest(ByteArray(0), route.languages, emptyList()), 30) == null
     }
     private val dictionary by lazy { DictionaryCorrector(route.vocabulary) }
-    override fun correct(text: String): String = dictionary.correct(text)
+    override fun correct(text: String, checkpoint: () -> Unit): String = dictionary.correct(text, checkpoint)
     private var recordedSkips = false
     private var allowed: Set<String>? = null
     override fun restrictTo(names: Set<String>) { allowed = names }

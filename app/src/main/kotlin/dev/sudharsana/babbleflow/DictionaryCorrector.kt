@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 import java.text.Normalizer
+import java.util.Collections
 
 /**
  * Replaces each saved "sounds like" spelling in recognised text with its saved term. It runs on the phone, once, on the raw words of a speech step,
@@ -16,6 +17,9 @@ import java.text.Normalizer
  *    alone, so a term that contains its own spelling is not doubled.
  *  * **Snippets and voice commands:** a snippet cue, a snippet trigger or the voice command phrase already said is left alone, and a text is returned
  *    unchanged when replacing would still create or break a voice command.
+ *  * **Never done:** a spelling that differs from its term by a negation ([DictionaryRules.changesNegation]), one that is too long or holds no
+ *    letter, and a term that would call a snippet. These stay saved and do nothing.
+ *  * **Bounds:** at most [PATTERNS_PER_KEY] spellings are kept per first two characters, and a result past the note limit returns the text as it was.
  */
 class DictionaryCorrector(
     vocabulary: List<String>,
@@ -31,32 +35,56 @@ class DictionaryCorrector(
             listOfNotNull(commandPhrase?.let(SnippetRules::words))
 
     init {
+        val calls = snippets?.takeUnless { it.isEmpty }?.let { s -> s.entries.map { s.cueWords + it.words } }.orEmpty()
         for (entry in Dictionary.parseEntries(vocabulary.joinToString("\n"))) {
             val term = nfc(entry.canonical)
+            if (DictionaryRules.skipReason(term) != null) continue
             add(terms, pattern(term, null))
-            entry.aliases.forEach { add(spellings, pattern(nfc(it), term)) }
+            val words = SnippetRules.words(term)
+            // A term holding a cue and trigger would let an everyday word insert the snippet's text.
+            if (calls.any { Collections.indexOfSubList(words, it) >= 0 }) continue
+            entry.aliases.map(::nfc)
+                .filter { DictionaryRules.skipReason(it) == null && !DictionaryRules.changesNegation(term, it) }
+                .take(DictionaryRules.ALIASES_MAX)
+                .forEach { add(spellings, pattern(it, term)) }
         }
         // Longest first. The sort is stable, so the entry saved first wins when two share a spelling.
         spellings.values.forEach { list -> list.sortByDescending { it.cps.size } }
         terms.values.forEach { list -> list.sortByDescending { it.cps.size } }
     }
 
-    fun correct(text: String): String {
+    /** [checkpoint] is called every few characters and may throw to stop a long run. */
+    fun correct(text: String, checkpoint: () -> Unit = {}): String {
         if (spellings.isEmpty() || text.isEmpty()) return text
         val source = codePoints(nfc(text))
-        val kept = keptSpans(source)
+        val kept = keptSpans(source, checkpoint)
         val shielded = shielded(source)
         val out = StringBuilder()
         var i = 0
         var replaced = false
+        var steps = 0
+        val limit = maxOf(SnippetRules.RESULT_MAX_CHARS, text.length)
         while (i < source.size) {
+            if (steps++ % CHECK_EVERY == 0) checkpoint()
+            if (out.length > limit) return text
             val hit = match(source, i, spellings) { pattern, end -> !(i until end).any { shielded[it] } && kept.allows(i, end) }
             if (hit == null) { out.appendCodePoint(source[i]); i++ }
             else { out.append(hit.first.replacement); i = hit.second; replaced = true }
         }
-        if (!replaced) return text
+        if (!replaced || out.length > limit) return text
         val result = out.toString()
-        return if (SnippetRules.readsAsCommand(text, commandPhrase) != SnippetRules.readsAsCommand(result, commandPhrase)) text else result
+        return if (changesCommand(text, result)) text else result
+    }
+
+    /** Whether [result] reads as a command differently from [text]. Callers that join parts ask again about the joined words. */
+    fun changesCommand(text: String, result: String): Boolean =
+        SnippetRules.readsAsCommand(text, commandPhrase) != SnippetRules.readsAsCommand(result, commandPhrase) || commandRuns(text) != commandRuns(result)
+
+    /** How often the voice command phrase stands in [text] as whole words. A second one is a command change the yes or no detector cannot see. */
+    private fun commandRuns(text: String): Int {
+        val phrase = commandPhrase?.let(SnippetRules::words).orEmpty()
+        if (phrase.isEmpty()) return 0
+        return SnippetRules.words(text).windowed(phrase.size).count { it == phrase }
     }
 
     /** For each position, the longest saved term covering it. */
@@ -66,10 +94,11 @@ class DictionaryCorrector(
             (from until to).all { start[it] < 0 || (from <= start[it] && end[it] <= to && to - from > end[it] - start[it]) }
     }
 
-    private fun keptSpans(source: IntArray): Spans {
+    private fun keptSpans(source: IntArray, checkpoint: () -> Unit): Spans {
         val start = IntArray(source.size) { -1 }
         val end = IntArray(source.size) { -1 }
         for (i in source.indices) {
+            if (i % CHECK_EVERY == 0) checkpoint()
             val (_, to) = match(source, i, terms) { _, _ -> true } ?: continue
             for (k in i until to) if (start[k] < 0 || to - i > end[k] - start[k]) { start[k] = i; end[k] = to }
         }
@@ -81,13 +110,16 @@ class DictionaryCorrector(
         if (protectedRuns.isEmpty()) return out
         val text = String(source, 0, source.size)
         val tokens = SnippetRules.tokens(text)
+        // Char offset to code point index, built once.
+        val at = IntArray(text.length + 1)
+        var chars = 0
+        for (k in source.indices) { at[chars] = k; chars += Character.charCount(source[k]) }
+        at[text.length] = source.size
         for (run in protectedRuns) {
             if (run.isEmpty()) continue
             for (first in 0..tokens.size - run.size) {
                 if (run.indices.any { tokens[first + it].folded != run[it] }) continue
-                val from = text.codePointCount(0, tokens[first].start)
-                val to = text.codePointCount(0, tokens[first + run.size - 1].end)
-                for (k in from until to) out[k] = true
+                for (k in at[tokens[first].start] until at[tokens[first + run.size - 1].end]) out[k] = true
             }
         }
         return out
@@ -106,6 +138,8 @@ class DictionaryCorrector(
     }
 
     private companion object {
+        const val PATTERNS_PER_KEY = 1_000
+        const val CHECK_EVERY = 64
         const val SPACE = ' '.code
         const val JOINERS = "-_.@/\\‐‑"
         const val APOSTROPHES = "'’ʼ"
@@ -133,13 +167,15 @@ class DictionaryCorrector(
 
         fun add(index: HashMap<Long, MutableList<Pattern>>, pattern: Pattern) {
             if (pattern.cps.isEmpty()) return
-            index.getOrPut(key(pattern.cps[0], pattern.cps.getOrElse(1) { -1 })) { mutableListOf() }.add(pattern)
+            val list = index.getOrPut(key(pattern.cps[0], pattern.cps.getOrElse(1) { -1 })) { mutableListOf() }
+            if (list.size < PATTERNS_PER_KEY) list.add(pattern)
         }
 
         /** A coarse form for lookup only; [same] decides. */
         fun fold(cp: Int): Int = when {
             cp < 0 -> cp
             isGap(cp) -> SPACE
+            isOneOf(cp, APOSTROPHES) -> '\''.code
             else -> Character.toLowerCase(cp).let { if (it == 'ı'.code) 'i'.code else if (it == 'ς'.code) 'σ'.code else it }
         }
 
@@ -147,6 +183,7 @@ class DictionaryCorrector(
 
         fun same(a: Int, b: Int): Boolean {
             if (a == b) return true
+            if (isOneOf(a, APOSTROPHES) && isOneOf(b, APOSTROPHES)) return true
             val x = Character.toLowerCase(a)
             val y = Character.toLowerCase(b)
             if (x == y) return true

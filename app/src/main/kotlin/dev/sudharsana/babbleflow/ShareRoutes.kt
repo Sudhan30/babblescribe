@@ -53,7 +53,7 @@ internal interface ShareRoute : AutoCloseable {
     /** Where this route sends audio: the flow and every connection's profile and key hash it was built from, never a key. See [ShareImportRunner]. */
     val fingerprint: String get() = ""
     /** Recognised words with the dictionary's sounds-like spellings replaced. */
-    fun correct(text: String): String = text
+    fun correct(text: String, checkpoint: () -> Unit = {}): String = text
 }
 
 /** The phone as a step of a route: the step itself, and how to open a loaded-once model for it. */
@@ -80,7 +80,7 @@ internal class NoCloudRoute(
     private val run = FlowRun()
     override val runId: String get() = run.id
     private val dictionary by lazy { DictionaryCorrector(vocabulary) }
-    override fun correct(text: String): String = dictionary.correct(text)
+    override fun correct(text: String, checkpoint: () -> Unit): String = dictionary.correct(text, checkpoint)
     private val route = StudioRoute(false, "", "", languages = languages, vocabulary = vocabulary, run = run, cloudAllowed = false, onEmpty = OnEmpty.STOP)
     private var session: PhoneEngine.Session? = null
     private var serverDownUntil = 0L
@@ -159,7 +159,7 @@ internal class StickyFlowRoute(
     private val run = route.run ?: FlowRun()
     override val runId: String get() = run.id
     private val dictionary by lazy { DictionaryCorrector(route.vocabulary) }
-    override fun correct(text: String): String = dictionary.correct(text)
+    override fun correct(text: String, checkpoint: () -> Unit): String = dictionary.correct(text, checkpoint)
     private var session: PhoneEngine.Session? = null
     private var switched: Pair<String, String>? = null
     private val usesServer = route.steps.any { it.step.target == PAIRED_SERVER_ID }

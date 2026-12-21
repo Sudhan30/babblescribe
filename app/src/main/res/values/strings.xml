@@ -393,6 +393,7 @@
     <string name="corr_problem_already">Already in your dictionary.</string>
     <string name="corr_problem_other">That spelling already belongs to “%1$s” in your dictionary.</string>
     <string name="corr_problem_large">Your dictionary is full.</string>
+    <string name="dictionary_problem_negation">Not saved. “%1$s” and its sounds-like spelling differ by a “no” or “not”, which would change the meaning.</string>
     <string name="insights_typing_default_hint">Default average: %1$d words per minute. Change it to match your typing pace. This preference stays on this phone.</string>
     <string name="insights_typing_use_average">Use average (%1$d words/minute)</string>
     <string name="insights_typing_estimate_hint">At %1$d words/minute. This estimate excludes editing, review and processing; it is not measured time saved.</string>
@@ -856,7 +857,7 @@
     <string name="download_cancelled">Download cancelled</string>
     <string name="download_failed">Download failed</string>
     <string name="dictionary_editor_title">Words that matter</string>
-    <string name="dictionary_editor_helper">Names and terms, one per line. To fix mishearings, add | and the sounds-like spellings: Kavya | Kavia, Kaavya. This phone replaces them after every speech step. Some speech and polishing models get your words as hints, never the sounds-like spellings.</string>
+    <string name="dictionary_editor_helper">One word per line. Add | and its mishearings to have them replaced: Kavya | Kavia, Kaavya. Saved on this phone. Models may get words as hints.</string>
     <string name="dictionary_editor_field">Your words &amp; names</string>
     <string name="dictionary_add_title">Add to dictionary</string>
     <string name="dictionary_add_confirm">Add</string>

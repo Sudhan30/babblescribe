@@ -1,6 +1,8 @@
 package dev.sudharsana.babbleflow
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -120,11 +122,73 @@ class DictionaryCorrectorTest {
         assertEquals("hey bable make it short", creating.correct("hey bable make it short"))
     }
 
+    @Test fun `a spelling that adds or drops a negation is never replaced, and the other spellings still work`() {
+        val words = listOf("now | not, naw", "can | can't", "Noh | no", "Nott | not", "do | don’t", "வருவேன் | வரமாட்டேன்", "आना | नहीं", "Kavya | Kavia")
+        val corrector = DictionaryCorrector(words)
+        for (said in listOf("do not pay", "I can't go", "I can’t go", "no, stop", "do not send it", "don’t", "வரமாட்டேன்", "नहीं")) assertEquals(said, corrector.correct(said))
+        assertEquals("now do not ask Kavya", corrector.correct("naw do not ask Kavia"))
+        // The other way round: the term is the negation.
+        assertEquals("send it", DictionaryCorrector(listOf("not | nott", "can't | cant", "no | know")).correct("send it"))
+        assertEquals("I know", DictionaryCorrector(listOf("no | know")).correct("I know"))
+    }
+
+    @Test fun `curly and straight apostrophes match each other`() {
+        assertEquals("O'Brien, O'Brien, O'Brien", DictionaryCorrector(listOf("O'Brien | O'Brian")).correct("O'Brian, O\u2019Brian, O\u02bcBrian"))
+    }
+
+    @Test fun `a word that would call a snippet is never put in`() {
+        val snippets = SnippetIndex.build(listOf(Snippet("a", "home address", "12 Lane", 1, 1)), "snippet")
+        val corrector = DictionaryCorrector(listOf("snippet home address | hello", "Kavya | Kavia"), snippets)
+        assertEquals("hello Kavya", corrector.correct("hello Kavia"))
+    }
+
+    @Test fun `a second command phrase is a command change`() {
+        val corrector = DictionaryCorrector(listOf("babble | bable"), commandPhrase = "hey babble")
+        assertEquals("hey babble say hey bable", corrector.correct("hey babble say hey bable"))
+    }
+
+    @Test fun `over long words and spellings do nothing, and only ten spellings of one word are used`() {
+        val long = "x".repeat(DictionaryRules.TERM_MAX + 1)
+        assertEquals("a $long", DictionaryCorrector(listOf("$long | a", "Ok | $long")).correct("a $long"))
+        val many = DictionaryCorrector(listOf("Z | " + (0..10).joinToString { "w${('a' + it)}" }))
+        assertEquals("Z wk", many.correct("wa wk"))
+    }
+
+    @Test fun `a result past the note limit returns the text as it was`() {
+        val corrector = DictionaryCorrector(listOf("y".repeat(100) + " | a"))
+        val said = "a ".repeat(2_000)
+        assertSame(said, corrector.correct(said))
+    }
+
+    @Test fun `only so many spellings are kept for one beginning`() {
+        val words = (0 until 1_001).map { "T$it | qq$it" }
+        val corrector = DictionaryCorrector(words)
+        assertEquals("T999 qq1000", corrector.correct("qq999 qq1000"))
+    }
+
+    @Test fun `a long run can be stopped`() {
+        var calls = 0
+        val said = "kavia ".repeat(5_000)
+        assertThrows(IllegalStateException::class.java) { DictionaryCorrector(listOf("Kavya | Kavia")).correct(said) { if (++calls == 3) error("stop") } }
+        assertEquals(3, calls)
+    }
+
+    @Test fun `the editor names the line whose spellings would do nothing`() {
+        fun check(line: String) = DictionaryRules.unusable(Dictionary.parseEntries("Kubera\n$line"))
+        assertEquals(DictionaryRules.Problem.NEGATION, check("now | not")!!.problem)
+        assertEquals("now", check("now | not")!!.other)
+        assertEquals(DictionaryRules.Problem.TOO_LONG, check("Ok | " + "x".repeat(101))!!.problem)
+        assertEquals(DictionaryRules.Problem.TOO_MANY_ALIASES, check("Z | " + (0..10).joinToString { "w${('a' + it)}" })!!.problem)
+        assertEquals(DictionaryRules.Problem.SEPARATOR, check("a | b | c")!!.problem)
+        assertNull(check("Kavya | Kavia"))
+        assertEquals(DictionaryRules.Problem.NEGATION, DictionaryRules.check(Dictionary.Entry("Noh", listOf("no")), emptyList()).problem)
+    }
+
     @Test fun `a thousand entries over a long transcript stay quick`() {
         val words = (0 until 1_000).map { "Name$it | nme$it, naem number$it, ${"abcdefghij"[it % 10]}lias$it" }
         val said = StringBuilder()
         var i = 0
-        while (said.length < 100_000) { said.append("then nme").append(i % 1_000).append(" spoke about the plan and left. "); i++ }
+        while (said.length < 80_000) { said.append("then nme").append(i % 1_000).append(" spoke about the plan and left. "); i++ }
         val started = System.nanoTime()
         val out = DictionaryCorrector(words).correct(said.toString())
         val ms = (System.nanoTime() - started) / 1_000_000

@@ -522,7 +522,7 @@ class StudioController(
                     rerunVersionIds=if(rerunSession && before!=null)history.versionsOf(id).map {it.id}.toSet() else emptySet()
                     if(pcm.recording!=null && pcm.store!=null)pcm.store.modify(pcm.recording.id) {it.copy(status="transcribing",cleanupOutcome="none")}
                     val original=StringBuilder();val final=StringBuilder();var language:String?=null
-                    var recognition=0L;var cleanup=0L;var previous="";var warning:String?=pcm.recording?.message?.takeIf {it.isNotBlank()}
+                    var recognition=0L;var cleanup=0L;var previous="";var replaced=false;var warning:String?=pcm.recording?.message?.takeIf {it.isNotBlank()}
                     val record=pcm.recording;val store=pcm.store
                     var sentToEngine=false;var firstEngine:EngineFacts?=null
                     val dictionary=corrector(selected.vocabulary)
@@ -547,8 +547,10 @@ class StudioController(
                         val deduplicated=if(cached!=null)output.original else removeSpeechOverlap(previous,output.original);previous=output.original
                         val result=output.copy(original=deduplicated,text=if(cached!=null)output.text else deduplicated)
                         // The one place a take's words are corrected: on the raw words of a newly recognised part. A saved part already holds them in text.
-                        val cleaned=if(cached!=null)result else result.copy(text=dictionary.correct(result.original))
+                        val job=kotlinx.coroutines.currentCoroutineContext()
+                        val cleaned=if(cached!=null)result else result.corrected(dictionary.correct(result.original) {job.ensureActive()})
                         if(record!=null && store!=null && cached==null)store.text(record.id,index,cleaned)
+                        if(cleaned.heard!=null)replaced=true
                         if(original.length<100_000) {if(original.isNotEmpty())original.append('\n');original.append(result.original.take(100_000-original.length))}
                         if(final.length<100_000) {if(final.isNotEmpty())final.append('\n');final.append(cleaned.text.take(100_000-final.length))}
                         language=language ?: result.language;recognition+=result.recognitionMs ?: 0;cleanup+=cleaned.textProcessingMs ?: 0
@@ -562,6 +564,15 @@ class StudioController(
                             else "No speech was recognized."+(if(kept)" "+context.getString(R.string.studio_no_speech_kept) else ""))
                     }
                     if(original.length>=100_000)warning=context.getString(R.string.l10n_fin_a_preview_limited)
+                    // A command phrase can straddle two parts, which no one part shows: then the take keeps the words as recognised.
+                    val heard=original.toString()
+                    if(replaced && dictionary.changesCommand(heard,final.toString())) {
+                        final.clear().append(heard)
+                        if(record!=null && store!=null)for(index in 0 until store.get(record.id).transcriptChunks) {
+                            val part=store.text(record.id,index)
+                            if(part.heard!=null)store.text(record.id,index,part.copy(text=part.original,heard=null))
+                        }
+                    }
                     document=if(record!=null && store!=null)CleanupDocument({
                         val current=store.get(record.id)
                         (0 until current.transcriptChunks).asSequence().map {store.text(record.id,it).text}

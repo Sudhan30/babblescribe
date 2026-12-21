@@ -87,6 +87,7 @@ internal object CorrectionOffers {
         DictionaryRules.Problem.ALREADY_THERE -> R.string.corr_problem_already
         DictionaryRules.Problem.ALIAS_IS_ANOTHER_TERM, DictionaryRules.Problem.ALIAS_ALREADY_USED -> R.string.corr_problem_other
         DictionaryRules.Problem.TOO_LARGE -> R.string.corr_problem_large
+        DictionaryRules.Problem.NEGATION -> R.string.dictionary_problem_negation
         else -> R.string.corr_problem_invalid
     }
 }

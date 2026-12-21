@@ -397,6 +397,7 @@
     <string name="corr_problem_already">Déjà dans votre dictionnaire.</string>
     <string name="corr_problem_other">Cette graphie appartient déjà à « %1$s » dans votre dictionnaire.</string>
     <string name="corr_problem_large">Votre dictionnaire est plein.</string>
+    <string name="dictionary_problem_negation">Non enregistré. « %1$s » et sa graphie entendue diffèrent par une négation, ce qui changerait le sens.</string>
     <string name="insights_typing_default_hint">Moyenne par défaut : %1$d mots par minute. Modifiez cette valeur selon votre vitesse de frappe. Ce réglage reste sur ce téléphone.</string>
     <string name="insights_typing_use_average">Utiliser la moyenne (%1$d mots/minute)</string>
     <string name="insights_typing_estimate_hint">À %1$d mots/minute. Cette estimation exclut les modifications, la relecture et le traitement ; elle ne mesure pas le temps gagné.</string>
@@ -854,7 +855,7 @@
     <string name="download_cancelled">Téléchargement annulé</string>
     <string name="download_failed">Échec du téléchargement</string>
     <string name="dictionary_editor_title">Mots importants</string>
-    <string name="dictionary_editor_helper">Noms et termes, un par ligne. Pour corriger les erreurs d\'écoute, ajoutez | et les graphies entendues : Kavya | Kavia, Kaavya. Ce téléphone les remplace après chaque étape vocale. Certains modèles vocaux et de retouche reçoivent vos mots comme indices, jamais ces graphies.</string>
+    <string name="dictionary_editor_helper">Un mot par ligne. Ajoutez | et les erreurs d\'écoute à remplacer : Kavya | Kavia, Kaavya. Enregistré sur ce téléphone. Les modèles peuvent les recevoir comme indices.</string>
     <string name="dictionary_editor_field">Vos mots et noms</string>
     <string name="dictionary_add_title">Ajouter au dictionnaire</string>
     <string name="dictionary_add_confirm">Ajouter</string>
