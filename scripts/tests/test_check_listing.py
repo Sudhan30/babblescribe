@@ -11,12 +11,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT = ROOT / "scripts" / "check-listing.sh"
-REAL = ROOT / "play" / "listing" / "en-US"
+TREE = ROOT / "play" / "listing"
+REAL = TREE / "en-US"
+LOCALES = ["en-US", "es-ES", "fr-FR", "it-IT", "ja-JP", "pt-BR", "ru-RU", "tr-TR", "zh-CN"]
 DISCLAIMER = "Not affiliated with ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic or Google."
 
 
-def run(directory):
-    done = subprocess.run(["bash", str(SCRIPT), str(directory)], capture_output=True, text=True)
+def run(*args):
+    done = subprocess.run(["bash", str(SCRIPT), *map(str, args)], capture_output=True, text=True)
     return done.returncode, done.stderr + done.stdout
 
 
@@ -77,7 +79,7 @@ class CheckListingTest(unittest.TestCase):
         self.expect_fail("multilingual")
 
     def test_multilingual_in_the_short_description_fails(self):
-        self.edit("short_description.txt", lambda t: t.replace("AI polishing", "multilingual polishing", 1))
+        self.edit("short_description.txt", lambda t: t.replace("No ads", "Multilingual", 1))
         self.expect_fail("multilingual")
 
     def test_multilingual_after_the_first_paragraph_is_fine(self):
@@ -122,7 +124,7 @@ class CheckListingTest(unittest.TestCase):
         self.expect_fail("title must name")
 
     def test_the_provider_is_named_only_as_speech_to_text(self):
-        self.edit("full_description.txt", lambda t: t.replace("Your own provider:", "Your own provider, ElevenLabs:", 1))
+        self.edit("full_description.txt", lambda t: t.replace("My cloud key:", "My cloud key, ElevenLabs:", 1))
         self.expect_fail("ElevenLabs may only appear")
         self.reset()
         self.edit("full_description.txt", lambda t: t.replace("ElevenLabs speech to text", "a speech service"))
@@ -146,6 +148,18 @@ class CheckListingTest(unittest.TestCase):
                 self.expect_fail("claim Play does not allow")
                 self.reset()
 
+    def test_free_is_allowed_only_as_free_and_open_source_in_the_full_description(self):
+        self.assertIn("Free and open source", (self.dir / "full_description.txt").read_text(encoding="utf-8"))
+        self.edit("short_description.txt", lambda t: "Private voice typing. Free and open source.\n")
+        self.expect_fail("claim Play does not allow")
+
+    def test_tidy_and_clean_up_are_not_used_for_polishing(self):
+        for bad in ("Polishing tidies words", "tidy your words", "Clean up text", "cleans up text", "cleanup"):
+            with self.subTest(bad=bad):
+                self.edit("full_description.txt", lambda t, bad=bad: t.replace("More features", f"More features. {bad}", 1))
+                self.expect_fail("do not call polishing that")
+                self.reset()
+
     def test_emoji_and_all_caps_fail(self):
         self.edit("full_description.txt", lambda t: t.replace("More features", "More features \U0001F3A4", 1))
         self.expect_fail("no emoji")
@@ -156,6 +170,132 @@ class CheckListingTest(unittest.TestCase):
     def test_a_missing_file_fails(self):
         (self.dir / "short_description.txt").unlink()
         self.expect_fail("is missing")
+
+
+class CheckEveryLanguageTest(unittest.TestCase):
+    """Each case changes one language folder in a copy of the whole listing tree."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tree = Path(self._tmp.name) / "listing"
+        shutil.copytree(TREE, self.tree)
+
+    def expect_fail(self, locale, name, fn, needle):
+        path = self.tree / locale / name
+        before = path.read_text(encoding="utf-8")
+        path.write_text(fn(before), encoding="utf-8")
+        code, output = run(self.tree)
+        path.write_text(before, encoding="utf-8")
+        self.assertEqual(1, code, output)
+        self.assertIn(f"check-listing: {locale}: {needle}", output)
+
+    def add(self, locale, words, needle):
+        # A new line above the disclaimer, so only the added words can fail.
+        def fn(text):
+            body, last = text.rstrip("\n").rsplit("\n", 1)
+            return f"{body}\n{words}\n\n{last}\n"
+
+        self.expect_fail(locale, "full_description.txt", fn, needle)
+
+    def test_the_real_tree_passes_and_reports_every_language(self):
+        for args in ((), (self.tree,)):
+            code, output = run(*args)
+            self.assertEqual(0, code, output)
+            for locale in LOCALES:
+                self.assertIn(f"ok ({locale}: title", output)
+
+    def test_an_over_long_file_fails_in_every_language(self):
+        for locale in LOCALES:
+            with self.subTest(locale=locale):
+                self.expect_fail(locale, "title.txt", lambda t: t.strip() + "x" * 30 + "\n", "title is")
+                self.expect_fail(locale, "short_description.txt", lambda t: t.strip() + "x" * 80 + "\n", "short description is")
+                self.expect_fail(locale, "full_description.txt", lambda t: "x" * 4000 + "\n" + t, "full description is")
+
+    def test_a_changed_disclaimer_fails_in_every_language(self):
+        for locale in LOCALES:
+            with self.subTest(locale=locale):
+                self.expect_fail(locale, "full_description.txt", lambda t: t.replace("Groq", "Grok"), "the last line")
+
+    def test_banned_wording_fails_in_each_language(self):
+        cases = {
+            "es-ES": ("traducción", "el mejor dictado", "limpiar el texto"),
+            "fr-FR": ("traduction", "la meilleure dictée", "nettoyage du texte"),
+            "it-IT": ("traduzione", "il migliore", "pulizia del testo"),
+            "ja-JP": ("翻訳", "最高の音声入力", "クリーンアップ"),
+            "pt-BR": ("tradução", "o melhor ditado", "limpeza do texto"),
+            "ru-RU": ("перевод", "самый лучший ввод", "очистка текста"),
+            "tr-TR": ("çeviri", "en iyi klavye", "metni temizler"),
+            "zh-CN": ("翻译", "最好的输入法", "清理文字"),
+        }
+        self.assertEqual(set(LOCALES) - {"en-US"}, set(cases))
+        for locale, (turning, claim, erase) in cases.items():
+            with self.subTest(locale=locale):
+                self.add(locale, turning, "forbidden term")
+                self.add(locale, claim, "claim Play does not allow")
+                self.add(locale, erase, "do not call polishing that")
+                self.add(locale, "Murmur", "forbidden term")
+                self.add(locale, "a\u2014b", "no dashes")
+
+    def test_a_language_name_up_front_fails_in_each_language(self):
+        names = {"es-ES": "Inglés", "fr-FR": "Anglais", "it-IT": "Inglese", "ja-JP": "英語", "pt-BR": "Inglês",
+                 "ru-RU": "Английский", "tr-TR": "İngilizce", "zh-CN": "英语"}
+        self.assertEqual(set(LOCALES) - {"en-US"}, set(names))
+        for locale, name in names.items():
+            with self.subTest(locale=locale):
+                self.expect_fail(locale, "short_description.txt", lambda t, name=name: name + "\n", "no language is named")
+
+    def test_a_turkish_dotted_capital_does_not_hide_a_claim(self):
+        self.add("tr-TR", "En İyi klavye", "claim Play does not allow")
+
+    def test_turkish_capitals_do_not_hide_banned_wording(self):
+        for words, needle in (("EN İYİ", "claim Play does not allow"), ("ÇEVİRİ", "forbidden term"), ("Dİl öğrenme", "forbidden term")):
+            with self.subTest(words=words):
+                self.add("tr-TR", words, needle)
+
+    def test_marks_of_a_claim_fail_in_every_other_language(self):
+        for locale in LOCALES[1:]:
+            for claim in ("#1", "100%", "100 %", "Best"):
+                with self.subTest(locale=locale, claim=claim):
+                    self.add(locale, claim, "claim Play does not allow")
+
+    def test_an_english_claim_word_is_an_everyday_word_elsewhere(self):
+        path = self.tree / "es-ES" / "short_description.txt"
+        path.write_text("El audio no sale\n", encoding="utf-8")
+        code, output = run(self.tree)
+        self.assertEqual(0, code, output)
+
+    def test_a_title_or_short_description_of_two_lines_fails(self):
+        for locale in LOCALES:
+            with self.subTest(locale=locale):
+                self.expect_fail(locale, "title.txt", lambda t: "BabbleScribe\nx\n", "title and short description must be one line")
+                self.expect_fail(locale, "short_description.txt", lambda t: "Private voice typing\nx\n", "title and short description must be one line")
+
+    def test_an_empty_file_fails(self):
+        for locale in LOCALES:
+            for name in ("title.txt", "short_description.txt", "full_description.txt"):
+                with self.subTest(locale=locale, name=name):
+                    self.expect_fail(locale, name, lambda t: "", "a listing file is empty")
+
+    def test_a_price_word_fails_in_a_short_description(self):
+        words = {"es-ES": "Gratis", "fr-FR": "Gratuit", "it-IT": "Gratis", "ja-JP": "無料", "pt-BR": "Grátis",
+                 "ru-RU": "Бесплатно", "tr-TR": "Ücretsiz", "zh-CN": "免费"}
+        self.assertEqual(set(LOCALES) - {"en-US"}, set(words))
+        for locale, word in words.items():
+            with self.subTest(locale=locale):
+                self.expect_fail(locale, "short_description.txt", lambda t, word=word: word + "\n", "claim Play does not allow")
+
+    def test_a_missing_language_fails(self):
+        shutil.rmtree(self.tree / "tr-TR")
+        code, output = run(self.tree)
+        self.assertEqual(1, code, output)
+        self.assertIn("tr-TR is missing", output)
+
+    def test_an_unexpected_folder_fails(self):
+        shutil.copytree(self.tree / "es-ES", self.tree / "es-419")
+        code, output = run(self.tree)
+        self.assertEqual(1, code, output)
+        self.assertIn("unexpected entry", output)
 
 
 if __name__ == "__main__":

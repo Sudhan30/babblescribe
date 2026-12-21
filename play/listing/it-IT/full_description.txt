@@ -1,0 +1,45 @@
+Scrivi con la voce in modo privato su Android. Parla e BabbleScribe trasforma la voce in testo.
+Detta offline dopo aver scaricato un modello una sola volta. Gratis e open source, senza pubblicità né account.
+
+La dettatura nelle tue app
+• Tastiera vocale (facoltativa): una tastiera con un microfono e senza tasti con le lettere. Passa a questa tastiera, tocca il microfono, parla e le parole entrano nel campo di testo.
+• Microfono mobile (facoltativo): un piccolo microfono che compare sopra le altre app mentre è aperta una tastiera e inserisce le parole nel campo che stavi usando.
+• In BabbleScribe: tocca "Registra un pensiero", parla, poi tieni o modifica la nota.
+• Riquadro nelle impostazioni rapide e widget per la schermata Home (facoltativi) per avviare una nota vocale.
+
+Scegli dove viene riconosciuta la voce
+• Sul mio telefono: scarica un modello vocale e poi detta offline. L'audio resta sul telefono.
+• La mia chiave cloud: aggiungi la tua chiave di un servizio come ElevenLabs, OpenAI, Groq, Google Gemini o OpenRouter. L'audio va a quell'azienda, secondo le sue condizioni.
+• Il mio server GPU: associa il tuo server GPU con un codice di configurazione. L'audio va a quel server.
+• In Avanzate trovi le opzioni per esperti: modelli, più servizi nell'ordine che vuoi e altre API vocali compatibili tramite HTTPS.
+
+Rifinitura, disattivata finché non la attivi
+• La rifinitura può migliorare la punteggiatura, togliere gli intercalari e correggere leggermente la grammatica.
+• Può avvenire sul telefono con un modello scaricato (sui telefoni con memoria sufficiente), senza inviare le tue parole, oppure con il servizio o il server che scegli.
+• Se la rifinitura non riesce, restano le parole originali.
+
+Riunioni con più voci
+• Registra una riunione, poi tocca "Trova chi ha parlato". Il telefono può distinguere le voci dopo un download, oppure puoi usare ElevenLabs con la tua chiave.
+• Durante la registrazione non viene inviato nulla, e prima dell'invio vedi dove può andare la registrazione.
+
+Privacy
+• Nessuna analisi d'uso, nessuna libreria di tracciamento e nessun server dello sviluppatore.
+• Audio e testo vengono inviati solo ai servizi e ai server che configuri tu.
+• Solo su questo telefono: un interruttore che impedisce ad audio e testo di andare a servizi cloud o server. I backup che hai attivato continuano ad andare dove hai scelto.
+• Note, registrazioni e chiavi sono salvate cifrate sul telefono.
+• Con una sessione privata la registrazione non entra nella cronologia né nelle statistiche.
+• Backup cifrati nel posto che scegli, con una chiave di recupero che hai solo tu.
+
+Altre funzioni
+• Cerca, modifica, fissa, condividi ed esporta le note.
+• Un dizionario personale per nomi e parole, e frammenti per i testi che usi spesso.
+• Approfondimenti: parole della settimana, tempo di registrazione, serie e obiettivi.
+• Le lingue disponibili dipendono dal modello vocale o dal servizio che scegli.
+
+Servizio di accessibilità
+Il microfono mobile usa il servizio di accessibilità di Android per comparire sopra le altre app e inserire il testo dettato. BabbleScribe non è uno strumento di accessibilità. Il servizio è facoltativo e lo attivi tu. Salta i campi che le app segnano come password. Ciò che vede sullo schermo resta sul telefono, con un'eccezione: i comandi vocali, se li attivi, inviano il testo del campo attuale alla connessione di scrittura scelta o al tuo server. Tutto il resto funziona senza il servizio.
+
+Requisiti
+Android 11 o successivo su un telefono ARM64. Per persone dai 18 anni in su.
+
+Non affiliata a ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic o Google.

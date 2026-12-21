@@ -1,0 +1,45 @@
+La saisie vocale privée pour Android. Parlez, BabbleScribe transforme votre voix en texte.
+Dictez hors ligne après un seul téléchargement de modèle. Gratuit et open source, sans publicité ni compte.
+
+La dictée dans vos applications
+• Clavier vocal (facultatif) : un clavier avec un micro et sans touches de lettres. Passez sur ce clavier, touchez le micro, parlez, et vos mots arrivent dans le champ de texte.
+• Micro flottant (facultatif) : un petit micro qui apparaît par-dessus les autres applications quand un clavier est ouvert et place vos mots dans le champ que vous utilisiez.
+• Dans BabbleScribe : touchez « Enregistrer une idée », parlez, puis gardez ou modifiez la note.
+• Tuile des réglages rapides et widget d'écran d'accueil (facultatifs) pour démarrer une note vocale.
+
+Choisissez où la voix est reconnue
+• Sur mon téléphone : téléchargez un modèle vocal, puis dictez hors ligne. Votre audio reste sur le téléphone.
+• Ma clé cloud : ajoutez votre propre clé pour un service comme ElevenLabs, OpenAI, Groq, Google Gemini ou OpenRouter. Votre audio va à cette entreprise, selon ses conditions.
+• Mon serveur GPU : associez votre serveur GPU avec un code de configuration. Votre audio va à ce serveur.
+• Sous Avancé se trouvent les options pour experts : modèles, plusieurs services dans l'ordre de votre choix et d'autres API vocales compatibles en HTTPS.
+
+La retouche, désactivée tant que vous ne l'activez pas
+• La retouche peut améliorer la ponctuation, retirer les mots de remplissage et corriger légèrement la grammaire.
+• Elle peut se faire sur le téléphone avec un modèle téléchargé (sur les téléphones avec assez de mémoire), sans envoyer vos mots, ou avec le service ou le serveur de votre choix.
+• Si la retouche échoue, vos mots d'origine sont conservés.
+
+Réunions et intervenants
+• Enregistrez une réunion, puis touchez « Trouver qui a parlé ». Le téléphone peut distinguer les voix après un téléchargement, ou vous pouvez utiliser ElevenLabs avec votre clé.
+• Rien n'est envoyé pendant l'enregistrement, et vous voyez où il peut aller avant tout envoi.
+
+Confidentialité
+• Aucune mesure d'audience, aucune bibliothèque de pistage et aucun serveur du développeur.
+• L'audio et le texte ne sont envoyés qu'aux services et serveurs que vous configurez.
+• Uniquement sur ce téléphone : un interrupteur qui empêche l'audio et le texte d'aller vers un service cloud ou un serveur. Les sauvegardes que vous avez activées vont toujours là où vous l'avez choisi.
+• Les notes, les enregistrements et les clés sont chiffrés sur votre téléphone.
+• Avec une session privée, la prise n'entre ni dans l'historique ni dans les statistiques.
+• Sauvegardes chiffrées vers l'emplacement de votre choix, avec une clé de récupération que vous seul détenez.
+
+Autres fonctions
+• Recherchez, modifiez, épinglez, partagez et exportez vos notes.
+• Un dictionnaire personnel pour les noms et les mots, et des extraits pour les textes fréquents.
+• Aperçus : mots de la semaine, durée d'enregistrement, séries et objectifs.
+• Les langues proposées dépendent du modèle vocal ou du service choisi.
+
+Service d'accessibilité
+Le micro flottant utilise le service d'accessibilité d'Android pour s'afficher par-dessus les autres applications et insérer le texte dicté. BabbleScribe n'est pas un outil d'accessibilité. Le service est facultatif et c'est vous qui l'activez. Il ignore les champs que les applications déclarent comme mots de passe. Ce qu'il voit à l'écran reste sur le téléphone, sauf que les commandes vocales, si vous les activez, envoient le texte du champ actuel à la connexion de rédaction choisie ou à votre serveur. Tout le reste fonctionne sans ce service.
+
+Configuration requise
+Android 11 ou version ultérieure sur un téléphone ARM64. Réservé aux personnes de 18 ans et plus.
+
+Sans affiliation avec ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic ni Google.
