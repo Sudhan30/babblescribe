@@ -373,7 +373,7 @@ Controller messages (errors, cleanup warnings) stay English, as they are for the
 * Add `voiceKeyboard: Boolean = false` (default) to `SetupProgress`. The step count stays 3 or 4, so `"0 of 4 steps done"` assertions hold.
 
 **First run:** after the speech choice, once `HomeUiState.step == null` and both are off and the pref `other_apps_offer_dismissed` is unset, Home shows a quiet card "Dictate in other apps" with:
-* NavRow "Voice keyboard", "A voice keyboard: tap the mic and speak. No letter keys.", leading to Setup;
+* NavRow "Voice keyboard", "Tap the mic and speak. No letter keys.", leading to Setup;
 * NavRow "Floating mic", "Uses Accessibility", leading to Setup;
 * "Not now", which sets the pref.
 

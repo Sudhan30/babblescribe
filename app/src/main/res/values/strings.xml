@@ -1583,7 +1583,7 @@
     <string name="home_see_all">See all</string>
     <string name="home_recent_empty">Your notes appear here. Tap Record a thought, or hold the mic.</string>
     <string name="home_other_apps_title">Dictate in other apps</string>
-    <string name="home_other_keyboard_note">A voice keyboard: tap the mic and speak. No letter keys.</string>
+    <string name="home_other_keyboard_note">Tap the mic and speak. No letter keys.</string>
     <string name="home_other_floating_note">Uses Accessibility</string>
     <string name="notes_search_hint">Search your notes</string>
     <string name="notes_filter_all">All</string>
@@ -1899,7 +1899,7 @@
     <string name="l10n_su_open_a11y">Open Accessibility settings</string>
     <string name="l10n_su_kbd_title">Voice keyboard</string>
     <string name="l10n_su_kbd_on">On. Switch to it with the keyboard button.</string>
-    <string name="l10n_su_kbd_off">Off. A voice keyboard: tap the mic and speak. No letter keys, no Accessibility needed.</string>
+    <string name="l10n_su_kbd_off">Off. Tap the mic and speak. No letter keys, no Accessibility needed.</string>
     <string name="l10n_su_choose_kbd">Choose keyboard</string>
     <string name="l10n_su_turn_on_kbd">Turn on voice keyboard</string>
     <string name="l10n_su_trouble">Having trouble?</string>

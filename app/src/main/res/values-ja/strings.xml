@@ -1578,7 +1578,7 @@
     <string name="home_see_all">すべて表示</string>
     <string name="home_recent_empty">メモはここに表示されます。「考えを録音」をタップするか、マイクを長押ししてください。</string>
     <string name="home_other_apps_title">他のアプリで音声入力</string>
-    <string name="home_other_keyboard_note">音声キーボードです。マイクをタップして話します。文字キーはありません。</string>
+    <string name="home_other_keyboard_note">マイクをタップして話します。文字キーはありません。</string>
     <string name="home_other_floating_note">ユーザー補助を使用</string>
     <string name="notes_search_hint">メモを検索</string>
     <string name="notes_filter_all">すべて</string>
@@ -1893,7 +1893,7 @@
     <string name="l10n_su_open_a11y">ユーザー補助の設定を開く</string>
     <string name="l10n_su_kbd_title">音声キーボード</string>
     <string name="l10n_su_kbd_on">オンです。キーボード切り替えボタンで切り替えてください。</string>
-    <string name="l10n_su_kbd_off">オフです。音声キーボードです。マイクをタップして話します。文字キーはなく、ユーザー補助は不要です。</string>
+    <string name="l10n_su_kbd_off">オフです。マイクをタップして話します。文字キーはなく、ユーザー補助は不要です。</string>
     <string name="l10n_su_choose_kbd">キーボードを選ぶ</string>
     <string name="l10n_su_turn_on_kbd">音声キーボードをオンにする</string>
     <string name="l10n_su_trouble">うまくいきませんか?</string>

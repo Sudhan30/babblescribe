@@ -1581,7 +1581,7 @@
     <string name="home_see_all">Tout voir</string>
     <string name="home_recent_empty">Vos notes apparaissent ici. Touchez Enregistrer une idée ou maintenez le micro.</string>
     <string name="home_other_apps_title">Dicter dans d\'autres applications</string>
-    <string name="home_other_keyboard_note">Un clavier vocal : touchez le micro et parlez. Sans touches de lettres.</string>
+    <string name="home_other_keyboard_note">Touchez le micro et parlez. Sans touches de lettres.</string>
     <string name="home_other_floating_note">Utilise l\'accessibilité</string>
     <string name="notes_search_hint">Rechercher dans vos notes</string>
     <string name="notes_filter_all">Toutes</string>
@@ -1896,7 +1896,7 @@
     <string name="l10n_su_open_a11y">Ouvrir les réglages d\'Accessibilité</string>
     <string name="l10n_su_kbd_title">Clavier vocal</string>
     <string name="l10n_su_kbd_on">Activé. Passez-y avec le bouton clavier.</string>
-    <string name="l10n_su_kbd_off">Désactivé. Un clavier vocal : touchez le micro et parlez. Sans touches de lettres, sans Accessibilité.</string>
+    <string name="l10n_su_kbd_off">Désactivé. Touchez le micro et parlez. Sans touches de lettres, sans Accessibilité.</string>
     <string name="l10n_su_choose_kbd">Choisir le clavier</string>
     <string name="l10n_su_turn_on_kbd">Activer le clavier vocal</string>
     <string name="l10n_su_trouble">Un problème ?</string>

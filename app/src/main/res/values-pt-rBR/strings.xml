@@ -1578,7 +1578,7 @@
     <string name="home_see_all">Ver tudo</string>
     <string name="home_recent_empty">Suas notas aparecem aqui. Toque em Gravar um pensamento ou mantenha o microfone pressionado.</string>
     <string name="home_other_apps_title">Ditar em outros apps</string>
-    <string name="home_other_keyboard_note">Um teclado de voz: toque no microfone e fale. Sem teclas de letras.</string>
+    <string name="home_other_keyboard_note">Toque no microfone e fale. Sem teclas de letras.</string>
     <string name="home_other_floating_note">Usa a Acessibilidade</string>
     <string name="notes_search_hint">Pesquisar nas suas notas</string>
     <string name="notes_filter_all">Todas</string>
@@ -1893,7 +1893,7 @@
     <string name="l10n_su_open_a11y">Abrir as configurações de Acessibilidade</string>
     <string name="l10n_su_kbd_title">Teclado de voz</string>
     <string name="l10n_su_kbd_on">Ativado. Mude para ele pelo botão de teclado.</string>
-    <string name="l10n_su_kbd_off">Desativado. Um teclado de voz: toque no microfone e fale. Sem teclas de letras, sem precisar de Acessibilidade.</string>
+    <string name="l10n_su_kbd_off">Desativado. Toque no microfone e fale. Sem teclas de letras, sem precisar de Acessibilidade.</string>
     <string name="l10n_su_choose_kbd">Escolher teclado</string>
     <string name="l10n_su_turn_on_kbd">Ativar o teclado de voz</string>
     <string name="l10n_su_trouble">Está com problemas?</string>
