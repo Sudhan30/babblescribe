@@ -3,8 +3,12 @@ package dev.sudharsana.babbleflow
 import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import com.google.android.play.core.review.ReviewManager
 import com.google.android.play.core.review.ReviewManagerFactory
+import java.lang.ref.WeakReference
+import java.util.concurrent.Executor
 
 internal fun flavorReviewPrompt(): ReviewPrompt = PlayReviewPrompt
 
@@ -20,17 +24,30 @@ internal object PlayReviewPrompt : ReviewPrompt {
     const val LAST_ERROR = "review_last_error_ms"
     const val RETRY_MS = 60L * 60 * 1000
 
-    /** Where the review manager comes from; a test puts a fake here. */
-    internal var managerFor: (Activity) -> ReviewManager = { ReviewManagerFactory.create(it) }
+    /** A request Google has not answered for this long no longer blocks a new one. */
+    const val EXPIRE_MS = 24L * 60 * 60 * 1000
+
+    private val defaultManager: (Context) -> ReviewManager = { ReviewManagerFactory.create(it) }
+    private val defaultBackground = Executor { Thread(it, "babblescribe-review-check").start() }
+
+    /** Where the review manager comes from; a test puts a fake here. It is given the application context, so it holds no screen. */
+    internal var managerFor = defaultManager
+    /** Where the recording list is read on a cold start; a test runs it in place. */
+    internal var background = defaultBackground
 
     // In memory on purpose: nothing more is stored on the phone, and a new process is at most one more try.
-    private var inFlight = false
+    private var coldStart = true
+    private var pendingSinceMs: Long? = null
+    private var attempt = 0
     private var lastTryMs: Long? = null
 
     internal fun resetForTest() {
-        inFlight = false
+        coldStart = true
+        pendingSinceMs = null
+        attempt++
         lastTryMs = null
-        managerFor = { ReviewManagerFactory.create(it) }
+        managerFor = defaultManager
+        background = defaultBackground
     }
 
     private fun prefs(c: Context): SharedPreferences = c.appPrefs()
@@ -52,23 +69,50 @@ internal object PlayReviewPrompt : ReviewPrompt {
 
     /** [maybeAsk] with the install time and the clock given, so a test can age the install. */
     internal fun maybeAskAt(activity: Activity, state: StudioState, installedAt: Long, now: Long, phaseNow: () -> StudioPhase? = ::currentPhase) {
+        // The first call of a process is the cold start, used up whether or not anything is asked.
+        val cold = coldStart
+        coldStart = false
         val p = prefs(activity)
         if (!ReviewGate.shouldAsk(p.getInt(COUNT, 0), p.getBoolean(REQUESTED, false), installedAt, p.getLong(LAST_ERROR, 0L), now, state.phase,
                 state.privateSession || state.takePrivate, state.ephemeral, PhoneOnly.isOn(activity))) return
-        if (inFlight || lastTryMs?.let { now - it in 0 until RETRY_MS } == true) return
-        inFlight = true
+        if (pendingSinceMs?.let { now - it in 0 until EXPIRE_MS } == true || lastTryMs?.let { now - it in 0 until RETRY_MS } == true) return
+        val mine = ++attempt
+        pendingSinceMs = now
+        // Neither the check nor Google's task may keep the screen alive.
+        val screen = WeakReference(activity)
+        val app = activity.applicationContext
+        if (!cold) return request(mine, screen, app, now, phaseNow)
+        // After a crash the app offers to continue what was cut short; no rating prompt goes over that. The list is read off the main thread.
+        background.execute {
+            val cutShort = recordingCutShort(app)
+            Handler(Looper.getMainLooper()).post {
+                if (mine != attempt) return@post
+                if (cutShort) pendingSinceMs = null else request(mine, screen, app, now, phaseNow)
+            }
+        }
+    }
+
+    private fun recordingCutShort(app: Context): Boolean =
+        runCatching { VoiceRecordingStore.get(app).readableEntries().any { it.status in CUT_SHORT } }.getOrDefault(false)
+
+    private val CUT_SHORT = setOf("recording", "interrupted", "transcribing")
+
+    private fun request(mine: Int, screen: WeakReference<Activity>, app: Context, now: Long, phaseNow: () -> StudioPhase?) {
         lastTryMs = now
         runCatching {
-            val manager = managerFor(activity)
-            manager.requestReviewFlow().addOnCompleteListener { request ->
-                inFlight = false
-                if (request.isSuccessful) launchIfStillDue(activity, phaseNow) {
+            val manager = managerFor(app)
+            manager.requestReviewFlow().addOnCompleteListener { answer ->
+                // An answer to a request that expired is ignored.
+                if (mine != attempt) return@addOnCompleteListener
+                pendingSinceMs = null
+                val activity = screen.get() ?: return@addOnCompleteListener
+                if (answer.isSuccessful) launchIfStillDue(activity, phaseNow) {
                     // Marked just before launching: one ask per install, whatever Google then decides to show.
-                    p.edit().putBoolean(REQUESTED, true).commit()
-                    manager.launchReviewFlow(activity, request.result)
+                    prefs(activity).edit().putBoolean(REQUESTED, true).commit()
+                    manager.launchReviewFlow(activity, answer.result)
                 }
             }
-        }.onFailure { inFlight = false }
+        }.onFailure { pendingSinceMs = null }
     }
 
     /** The request answers a moment later. Launch only if the app is still in front and the recorder is still idle or showing a result. */

@@ -4,6 +4,15 @@ import android.content.Intent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Rule
+import org.junit.Assert.assertFalse
+import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -15,6 +24,27 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class RateRowTest {
+    @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    @org.junit.After fun reset() { PlayReviewPrompt.resetForTest() }
+
+    @Test fun `the About row is on the More screen and opens the store page, never the review popup`() {
+        val c = compose.activity
+        val manager = FakeManager(c).also { m -> PlayReviewPrompt.managerFor = { m } }
+        compose.setContent { BabbleFlowTheme(false) { MoreSettingsScreen(c, c.appPrefs(), 0, TranscriptRepository.get(c), emptyList(), {}) } }
+        compose.onNodeWithText("Rate on Google Play").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("settings-rate").performClick()
+        compose.waitForIdle()
+        assertEquals("market://details?id=${c.packageName}", shadowOf(c).nextStartedActivity.dataString)
+        assertEquals(0, manager.requests); assertEquals(0, manager.launches)
+    }
+
+    @Test fun `with no Play app and no browser it says so by returning false`() {
+        val a = activity()
+        shadowOf(RuntimeEnvironment.getApplication()).checkActivities(true)
+        assertFalse(openStorePage(a))
+    }
+
     private fun activity() = Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup().get()
 
     @Test fun `opens the store page in the Play app`() {

@@ -81,8 +81,8 @@ class ReviewGateTest {
     }
 
     private val app get() = RuntimeEnvironment.getApplication()
-    @Before fun clear() { app.appPrefs().edit().clear().commit(); PlayReviewPrompt.resetForTest(); RecordingRuntime.installForTest(null) }
-    @org.junit.After fun reset() { PlayReviewPrompt.resetForTest(); RecordingRuntime.installForTest(null) }
+    @Before fun clear() { app.appPrefs().edit().clear().commit(); PlayReviewPrompt.resetForTest(); PlayReviewPrompt.background = java.util.concurrent.Executor { it.run() }; RecordingRuntime.installForTest(null) }
+    @org.junit.After fun reset() { PlayReviewPrompt.resetForTest(); RecordingRuntime.installForTest(null); VoiceRecordingStore.resetForTest() }
     private fun count() = app.appPrefs().getInt("review_success_count", 0)
 
     @Test fun `the prompt counts finished dictations by the rule and stores an error time`() {
@@ -153,6 +153,53 @@ class ReviewGateTest {
         assertFalse(requested)
     }
 
+    @Test fun `an unanswered request expires after a day and its late answer is ignored`() {
+        val manager = FakeManager(app).also { m -> PlayReviewPrompt.managerFor = { m } }
+        val first = TaskCompletionSource<ReviewInfo>()
+        manager.pending = first
+        earnAsk()
+        val a = activity()
+        PlayReviewPrompt.ask(a, now)
+        PlayReviewPrompt.ask(a, now + PlayReviewPrompt.EXPIRE_MS - 1)
+        assertEquals("still waiting", 1, manager.requests)
+        val second = TaskCompletionSource<ReviewInfo>()
+        manager.pending = second
+        PlayReviewPrompt.ask(a, now + PlayReviewPrompt.EXPIRE_MS)
+        assertEquals(2, manager.requests)
+        first.setResult(FakeReviewManager(app).requestReviewFlow().result); idle()
+        assertEquals(0, manager.launches); assertFalse(requested)
+        second.setResult(FakeReviewManager(app).requestReviewFlow().result); idle()
+        assertEquals(1, manager.launches); assertTrue(requested)
+    }
+
+    private fun recordingLeft(status: String) {
+        val key = javax.crypto.KeyGenerator.getInstance("AES").generateKey()
+        val store = VoiceRecordingStore.createForTest(java.io.File(app.cacheDir, "review-voices-${java.util.UUID.randomUUID()}"), AesHistoryCipher { key })
+        store.modify(store.create("cut", 16000).id) { it.copy(status = status) }
+    }
+
+    @Test fun `a cold start asks nothing while a recording was cut short, a later resume does`() {
+        for (status in listOf("recording", "interrupted", "transcribing")) {
+            clear()
+            val manager = FakeManager(app).also { m -> PlayReviewPrompt.managerFor = { m } }
+            recordingLeft(status)
+            earnAsk()
+            val a = activity()
+            PlayReviewPrompt.ask(a, now)
+            assertEquals(status, 0, manager.requests); assertFalse(status, requested)
+            PlayReviewPrompt.ask(a, now + 1)
+            assertEquals(status, 1, manager.requests)
+        }
+    }
+
+    @Test fun `a finished recording does not hold the cold start ask back`() {
+        val manager = FakeManager(app).also { m -> PlayReviewPrompt.managerFor = { m } }
+        recordingLeft("saved")
+        earnAsk()
+        PlayReviewPrompt.ask(activity(), now)
+        assertEquals(1, manager.requests)
+    }
+
     @Test fun `an answer that arrives when a take has started does not spend the ask`() {
         val manager = FakeManager(app).also { m -> PlayReviewPrompt.managerFor = { m } }
         earnAsk()
@@ -175,7 +222,7 @@ class ReviewGateTest {
     }
 }
 
-private class FakeManager(context: android.content.Context) : ReviewManager {
+internal class FakeManager(context: android.content.Context) : ReviewManager {
     private val real = FakeReviewManager(context)
     var requests = 0
     var launches = 0
