@@ -7,7 +7,7 @@ Entries are user-facing only: fixes, bugs, improvements and features. No interna
 (CI changes, release cleanup, repo housekeeping). If it would mean nothing to someone who just installed
 the app, it does not belong here.
 
-## Unreleased
+## 0.34.0: Simple by default
 
 * Changed: Settings is now organised around the everyday pages (Speech, Polishing, Typing and More), with expert routing, models, writing, personal voice, usage and Phone and my server only moved behind Settings, Advanced.
 * Changed: the quick settings tile now says "Open to continue" when a tap can only open the app, instead of "Tap to open".
