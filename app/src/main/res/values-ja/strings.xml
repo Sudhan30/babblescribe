@@ -851,11 +851,11 @@
     <string name="download_cancelled">ダウンロードをキャンセルしました</string>
     <string name="download_failed">ダウンロードに失敗しました</string>
     <string name="dictionary_editor_title">大切な言葉</string>
-    <string name="dictionary_editor_helper">名前、用語、発音を1行に1つずつ入力します。別の表記は、言葉のあとに | と、カンマ区切りの候補を書きます。例: Kavya | Kavia, Kaavya。この端末に保存され、ヒントは選んだ接続にのみ送られます。</string>
+    <string name="dictionary_editor_helper">名前や用語を1行に1つずつ入力します。聞き間違いを直すには、| のあとに聞こえ方の表記を書きます。例: Kavya | Kavia, Kaavya。どの音声ステップのあとも、この端末が置き換えます。一部の音声モデルと仕上げモデルには言葉がヒントとして送られますが、聞こえ方の表記は送られません。</string>
     <string name="dictionary_editor_field">言葉と名前</string>
     <string name="dictionary_add_title">辞書に追加</string>
     <string name="dictionary_add_confirm">追加</string>
-    <string name="dictionary_add_helper">BabbleScribeはこの表記を聞き取り、ノートを書くときに使います。</string>
+    <string name="dictionary_add_helper">この端末に保存されます。一部の音声モデルと仕上げモデルにはヒントとして送られます。聞き間違いを置き換えるには、設定で聞こえ方の表記を追加します。</string>
     <string name="dictionary_add_field">言葉または名前</string>
     <string name="secret_show">表示</string>
     <string name="secret_hide">非表示</string>

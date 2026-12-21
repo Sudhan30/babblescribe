@@ -39,11 +39,11 @@ class DictionaryTest {
         )
     }
 
-    @Test fun sherpaHotwordFileIncludesCanonicalTermsAndAliasesAsSeparatePhrases() {
+    @Test fun sherpaHotwordFileHoldsTheTermsAndNeverTheSoundsLikeSpellings() {
         val file = File.createTempFile("hotwords", ".txt")
         try {
             Dictionary.writeHotwords(file, listOf("BabbleScribe | babble flow, bubble flow"))
-            assertEquals("BabbleScribe\nbabble flow\nbubble flow", file.readText())
+            assertEquals("BabbleScribe", file.readText())
         } finally {
             file.delete()
         }

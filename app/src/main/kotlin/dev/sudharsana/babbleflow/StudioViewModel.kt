@@ -525,6 +525,7 @@ class StudioController(
                     var recognition=0L;var cleanup=0L;var previous="";var warning:String?=pcm.recording?.message?.takeIf {it.isNotBlank()}
                     val record=pcm.recording;val store=pcm.store
                     var sentToEngine=false;var firstEngine:EngineFacts?=null
+                    val dictionary=corrector(selected.vocabulary)
                     for((index,chunk) in pcm.chunks().withIndex()) {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         mutable.update {it.copy(chunk=index+1)}
@@ -545,7 +546,8 @@ class StudioController(
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         val deduplicated=if(cached!=null)output.original else removeSpeechOverlap(previous,output.original);previous=output.original
                         val result=output.copy(original=deduplicated,text=if(cached!=null)output.text else deduplicated)
-                        val cleaned=if(cached!=null)result else result.copy(text=result.original)
+                        // The one place a take's words are corrected: on the raw words of a newly recognised part. A saved part already holds them in text.
+                        val cleaned=if(cached!=null)result else result.copy(text=dictionary.correct(result.original))
                         if(record!=null && store!=null && cached==null)store.text(record.id,index,cleaned)
                         if(original.length<100_000) {if(original.isNotEmpty())original.append('\n');original.append(result.original.take(100_000-original.length))}
                         if(final.length<100_000) {if(final.isNotEmpty())final.append('\n');final.append(cleaned.text.take(100_000-final.length))}
@@ -562,14 +564,15 @@ class StudioController(
                     if(original.length>=100_000)warning=context.getString(R.string.l10n_fin_a_preview_limited)
                     document=if(record!=null && store!=null)CleanupDocument({
                         val current=store.get(record.id)
-                        (0 until current.transcriptChunks).asSequence().map {store.text(record.id,it).original}
-                    },store,record.id) else CleanupDocument({sequenceOf(original.toString())})
-                    val finished=StudioText(original.toString(),final.toString(),language,warning,recognition,cleanup.takeIf {it>0})
+                        (0 until current.transcriptChunks).asSequence().map {store.text(record.id,it).text}
+                    },store,record.id) else CleanupDocument({sequenceOf(final.toString())})
+                    val finished=StudioText(original.toString(),final.toString(),language,warning,recognition,cleanup.takeIf {it>0},
+                        heard=final.toString().takeIf {it!=original.toString()})
                     // A whole take trigger makes no polishing call at all; otherwise polish, and expand snippets only after it.
                     // Speech is done: the model closes before polishing starts, so the speech and polishing models are never loaded together.
                     // A load that is still running (no part reached the speech engine) is waited for, so its model is gone before polishing loads its own.
                     mine?.let {it.closeNow();it.awaitReleased()}
-                    val wholeTake=skipsPolishing(finished.original)
+                    val wholeTake=skipsPolishing(finished.heard ?: finished.original)
                     if((wholeTake || selected.automaticCleanup==null) && ticket==generation)cancelWarmUp()
                     // The speech done mark: the end of the piece loop, just before polishing. With no polishing it is also the READY mark.
                     polishRan=!wholeTake && selected.automaticCleanup!=null
@@ -731,6 +734,8 @@ class StudioController(
         val prefs=context.appPrefs()
         return if(prefs.getBoolean("voice_commands_enabled",false))prefs.getString("command_trigger_phrase",context.getString(R.string.default_trigger_phrase)) else null
     }
+    private fun corrector(vocabulary:List<String>):DictionaryCorrector =
+        if(vocabulary.isEmpty())DictionaryCorrector(vocabulary) else DictionaryCorrector(vocabulary,snippetIndex(),takePhrase)
     /** Snippets are on, and this take is not an incognito field take ("Snippets are off in private fields"). A Private session take does expand: it is local and keeps nothing. */
     private fun snippetIndex():SnippetIndex? {
         if(mutable.value.ephemeral || !TranscriptSource.isOwnVoice(mutable.value.source) || !context.appPrefs().getBoolean(SnippetPrefs.ENABLED,SnippetPrefs.DEFAULT_ENABLED))return null
@@ -740,7 +745,7 @@ class StudioController(
     private fun skipsPolishing(raw:String):Boolean = snippetIndex()?.let {SnippetMatcher.isWholeTake(raw,it)} == true
     /**
      * Expands snippets in the finished text, after polishing and its checks, so the checks compare the raw recognition with the polished text and never
-     * see an expansion. Only what was said is expanded: the occurrence must also be in [StudioText.original]. The text before expansion is kept in [StudioText.spoken].
+     * see an expansion. Only what was said is expanded: the occurrence must also be in [StudioText.heard], else [StudioText.original]. The text before expansion is kept in [StudioText.spoken].
      */
     private fun expandSnippets(text:StudioText):StudioText {
         val clean=text.copy(spoken=null,snippetsUsed=0)
@@ -748,8 +753,9 @@ class StudioController(
         val index=snippetIndex() ?: return clean
         // The floating mic's detector matches the phrase without word boundaries, so test with it too, before and after: an expansion can never become a command.
         val phrase=takePhrase
-        if(SnippetRules.readsAsCommand(clean.text,phrase) || SnippetRules.readsAsCommand(clean.original,phrase))return clean
-        val result=SnippetMatcher.expand(clean.text,index,raw=clean.original)
+        val said=clean.heard ?: clean.original
+        if(SnippetRules.readsAsCommand(clean.text,phrase) || SnippetRules.readsAsCommand(said,phrase))return clean
+        val result=SnippetMatcher.expand(clean.text,index,raw=said)
         if(result.changed && SnippetRules.readsAsCommand(result.text,phrase))return clean
         return if(result.changed)clean.copy(text=result.text,spoken=clean.text,snippetsUsed=result.used) else clean
     }
@@ -767,7 +773,7 @@ class StudioController(
         mutable.update {if(ticket==generation && it.phase==StudioPhase.PROCESSING && it.sessionId==session)it.copy(stage=StudioStage.CLEANING,message=opening,section=0,sections=if(styleId==PolishStyles.CUSTOM)0 else total) else it}
         // The same random run id as the take's speech rows, so a dictation's calls group together. A private take adds to the totals only.
         val reported=selectedRoute.copy(report=CleanupReport(selected.run?.id ?: UUID.randomUUID().toString(),selected.privateTake,selected.run?.epoch))
-        val output=cleaner.clean(source,reported,selected.requestedLanguage() ?: text.language ?: "auto",selected.vocabulary) {part->
+        val output=cleaner.clean(source,reported,selected.requestedLanguage() ?: text.language ?: "auto",Dictionary.recognitionTerms(selected.vocabulary)) {part->
             // Part 0 is a whole note in one request: there are no part numbers to show.
             mutable.update {if(ticket==generation && it.phase==StudioPhase.PROCESSING && it.sessionId==session)it.copy(message=if(part==0)opening else context.getString(R.string.l10n_fin_a_polishing_part,part),section=part,sections=if(part==0)0 else total) else it}
         }

@@ -57,12 +57,10 @@ object TranscriberClient {
         var prompt = DICTIONARY_PROMPT_PREFIX
         for (entry in Dictionary.parseEntries(vocabulary.joinToString("\n"))) {
             val canonical = entry.canonical.trim().split(Regex("\\s+")).joinToString(" ")
-            val aliases = entry.aliases.map { it.trim().split(Regex("\\s+")).joinToString(" ") }
-            val hint = if (aliases.isEmpty()) canonical else "$canonical (pronounced as ${aliases.joinToString(", ")})"
-            if (hint.isEmpty()) continue
-            val candidate = DICTIONARY_PROMPT_PREFIX + (selected + hint).joinToString("; ")
+            if (canonical.isEmpty()) continue
+            val candidate = DICTIONARY_PROMPT_PREFIX + (selected + canonical).joinToString("; ")
             if (candidate.toByteArray(Charsets.UTF_8).size <= MAX_DICTIONARY_PROMPT_BYTES) {
-                selected += hint
+                selected += canonical
                 prompt = candidate
             }
         }

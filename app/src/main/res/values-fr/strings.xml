@@ -854,11 +854,11 @@
     <string name="download_cancelled">Téléchargement annulé</string>
     <string name="download_failed">Échec du téléchargement</string>
     <string name="dictionary_editor_title">Mots importants</string>
-    <string name="dictionary_editor_helper">Noms, termes et prononciations, un par ligne. Pour d\'autres graphies, écrivez le mot, puis | et les variantes séparées par des virgules, comme : Kavya | Kavia, Kaavya. Enregistré sur ce téléphone ; les indices ne sont envoyés qu\'à la connexion choisie.</string>
+    <string name="dictionary_editor_helper">Noms et termes, un par ligne. Pour corriger les erreurs d\'écoute, ajoutez | et les graphies entendues : Kavya | Kavia, Kaavya. Ce téléphone les remplace après chaque étape vocale. Certains modèles vocaux et de retouche reçoivent vos mots comme indices, jamais ces graphies.</string>
     <string name="dictionary_editor_field">Vos mots et noms</string>
     <string name="dictionary_add_title">Ajouter au dictionnaire</string>
     <string name="dictionary_add_confirm">Ajouter</string>
-    <string name="dictionary_add_helper">BabbleScribe cherchera cette graphie et l\'utilisera pour écrire vos notes.</string>
+    <string name="dictionary_add_helper">Enregistré sur ce téléphone. Certains modèles vocaux et de retouche le reçoivent comme indice. Pour remplacer les erreurs d\'écoute, ajoutez les graphies entendues dans les Paramètres.</string>
     <string name="dictionary_add_field">Mot ou nom</string>
     <string name="secret_show">Afficher</string>
     <string name="secret_hide">Masquer</string>

@@ -118,6 +118,8 @@ data class StudioText(val original:String,val text:String=original,val language:
     val editStyleHint:Boolean=false,
     /** The text as it read before snippets were expanded (ADR-010 BW-006). Null when no snippet was used. Held in the session only: Studio's "Show as spoken" and the automatic title use it. */
     val spoken:String?=null,
+    /** The recognised words after the dictionary's sounds-like spellings were replaced and before polishing. Null when nothing was replaced. Session only. */
+    val heard:String?=null,
     /** How many snippets were expanded into [text]. */
     val snippetsUsed:Int=0,
     /** The polishing step that polished the most sections, and how each step went (ADR-004). Held in the session; the entry drops them for a private take. */

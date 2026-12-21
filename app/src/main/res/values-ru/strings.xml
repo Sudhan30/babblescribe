@@ -851,11 +851,11 @@
     <string name="download_cancelled">Загрузка отменена</string>
     <string name="download_failed">Загрузка не удалась</string>
     <string name="dictionary_editor_title">Важные слова</string>
-    <string name="dictionary_editor_helper">Имена, термины и произношения, по одному в строке. Для других написаний укажите слово, затем | и варианты через запятую, например: Kavya | Kavia, Kaavya. Сохраняется на этом телефоне; подсказки отправляются только выбранному подключению.</string>
+    <string name="dictionary_editor_helper">Имена и термины, по одному в строке. Чтобы исправлять ослышки, добавьте | и варианты звучания: Kavya | Kavia, Kaavya. Этот телефон заменяет их после каждого шага распознавания речи. Некоторые модели речи и улучшения текста получают ваши слова как подсказки, но не варианты звучания.</string>
     <string name="dictionary_editor_field">Ваши слова и имена</string>
     <string name="dictionary_add_title">Добавить в словарь</string>
     <string name="dictionary_add_confirm">Добавить</string>
-    <string name="dictionary_add_helper">BabbleScribe будет искать это написание и использовать его в ваших заметках.</string>
+    <string name="dictionary_add_helper">Сохраняется на этом телефоне. Некоторые модели речи и улучшения текста получают это как подсказку. Чтобы заменять ослышки, добавьте варианты звучания в настройках.</string>
     <string name="dictionary_add_field">Слово или имя</string>
     <string name="secret_show">Показать</string>
     <string name="secret_hide">Скрыть</string>

@@ -75,6 +75,8 @@ class ShareImportRuntimeTest {
         val calls = mutableListOf<Int>(); val perIndex = mutableMapOf<Int, Int>()
         var releases = 0; var closed = 0
         override val runId = "run"
+        var vocabulary = emptyList<String>()
+        override fun correct(text: String) = DictionaryCorrector(vocabulary).correct(text)
         override suspend fun piece(pcm: ByteArray, index: Int): PieceResult { calls += index; val n = perIndex.merge(index, 1, Int::plus)!! - 1; return script(index, n) }
         override fun releasePhone() { releases++ }
         override fun trace() = traceRows
@@ -130,6 +132,20 @@ class ShareImportRuntimeTest {
         assertEquals("word0\nword1\nword2", notes.saved.last().text)
         assertEquals("after the decode and again at the end", listOf(job.id, job.id), dropped)
         assertEquals(1, route.closed)
+    }
+
+    @Test fun `a shared file shows the saved spelling, keeps what was recognised, and corrects a resumed piece once`() {
+        val job = add()
+        FakeDecoder(store, 90).decode(job) { false }
+        // An earlier run saved piece 0, already corrected once. A second pass over it would turn "red sky" into "Blue Sky".
+        store.text(job.id, 0, StudioText("redd sky", "red sky"))
+        jobs.update(job.id) { it.copy(state = ShareState.PAUSED_ASK, piecesDone = 1, piecesTotal = 3) }
+        notes.current[job.id] = "red sky"
+        val route = FakeRoute { i, _ -> text("redd $i") }.apply { vocabulary = listOf("red | redd", "Blue Sky | red sky") }
+        assertTrue(run(job.id, deps(route = route)) is ShareRunResult.Done)
+        assertEquals("red sky\nred 1\nred 2", notes.saved.last().text)
+        assertEquals("redd sky\nredd 1\nredd 2", notes.saved.last().original)
+        assertEquals("red 2", store.text(job.id, 2).text); assertEquals("redd 2", store.text(job.id, 2).original)
     }
 
     @Test fun `the first text is saved after piece 1, before piece 2 is sent`() {

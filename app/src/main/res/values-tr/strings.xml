@@ -851,11 +851,11 @@
     <string name="download_cancelled">İndirme iptal edildi</string>
     <string name="download_failed">İndirme başarısız</string>
     <string name="dictionary_editor_title">Önemli sözcükler</string>
-    <string name="dictionary_editor_helper">Adlar, terimler ve söyleyişler, her satırda bir tane. Başka yazılışlar için sözcüğü yazın, ardından | ve virgülle ayrılmış seçenekleri ekleyin, örneğin: Kavya | Kavia, Kaavya. Bu telefonda saklanır; ipuçları yalnızca seçtiğiniz bağlantıya gönderilir.</string>
+    <string name="dictionary_editor_helper">Adlar ve terimler, her satırda bir tane. Yanlış duyulanları düzeltmek için | ekleyip duyulduğu gibi yazımları yazın: Kavya | Kavia, Kaavya. Bu telefon her konuşma adımından sonra bunları değiştirir. Bazı konuşma ve iyileştirme modelleri sözcüklerinizi ipucu olarak alır, bu yazımları asla almaz.</string>
     <string name="dictionary_editor_field">Sözcükleriniz ve adlarınız</string>
     <string name="dictionary_add_title">Sözlüğe ekle</string>
     <string name="dictionary_add_confirm">Ekle</string>
-    <string name="dictionary_add_helper">BabbleScribe bu yazılışı dinler ve notlarınızı yazarken kullanır.</string>
+    <string name="dictionary_add_helper">Bu telefonda saklanır. Bazı konuşma ve iyileştirme modelleri bunu ipucu olarak alır. Yanlış duyulanların değiştirilmesi için Ayarlar\'da duyulduğu gibi yazımları ekleyin.</string>
     <string name="dictionary_add_field">Sözcük veya ad</string>
     <string name="secret_show">Göster</string>
     <string name="secret_hide">Gizle</string>

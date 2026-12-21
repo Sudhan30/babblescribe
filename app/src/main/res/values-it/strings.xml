@@ -851,11 +851,11 @@
     <string name="download_cancelled">Download annullato</string>
     <string name="download_failed">Download non riuscito</string>
     <string name="dictionary_editor_title">Parole importanti</string>
-    <string name="dictionary_editor_helper">Nomi, termini e pronunce, uno per riga. Per altre grafie, scrivi la parola, poi | e le alternative separate da virgole, ad esempio: Kavya | Kavia, Kaavya. Salvato su questo telefono; i suggerimenti vengono inviati solo alla connessione scelta.</string>
+    <string name="dictionary_editor_helper">Nomi e termini, uno per riga. Per correggere ciò che viene capito male, aggiungi | e le grafie di come suona: Kavya | Kavia, Kaavya. Questo telefono le sostituisce dopo ogni passaggio vocale. Alcuni modelli vocali e di rifinitura ricevono le tue parole come suggerimenti, mai quelle grafie.</string>
     <string name="dictionary_editor_field">Le tue parole e nomi</string>
     <string name="dictionary_add_title">Aggiungi al dizionario</string>
     <string name="dictionary_add_confirm">Aggiungi</string>
-    <string name="dictionary_add_helper">BabbleScribe cercherà questa grafia e la userà quando scrive le tue note.</string>
+    <string name="dictionary_add_helper">Salvato su questo telefono. Alcuni modelli vocali e di rifinitura lo ricevono come suggerimento. Per sostituire ciò che viene capito male, aggiungi nelle Impostazioni le grafie di come suona.</string>
     <string name="dictionary_add_field">Parola o nome</string>
     <string name="secret_show">Mostra</string>
     <string name="secret_hide">Nascondi</string>

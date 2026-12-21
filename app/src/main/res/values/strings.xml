@@ -856,11 +856,11 @@
     <string name="download_cancelled">Download cancelled</string>
     <string name="download_failed">Download failed</string>
     <string name="dictionary_editor_title">Words that matter</string>
-    <string name="dictionary_editor_helper">Names, terms and pronunciations, one per line. For other spellings, write the word, then | and the alternatives separated by commas, like: Kavya | Kavia, Kaavya. Saved on this phone; hints are sent only to your chosen connection.</string>
+    <string name="dictionary_editor_helper">Names and terms, one per line. To fix mishearings, add | and the sounds-like spellings: Kavya | Kavia, Kaavya. This phone replaces them after every speech step. Some speech and polishing models get your words as hints, never the sounds-like spellings.</string>
     <string name="dictionary_editor_field">Your words &amp; names</string>
     <string name="dictionary_add_title">Add to dictionary</string>
     <string name="dictionary_add_confirm">Add</string>
-    <string name="dictionary_add_helper">BabbleScribe will listen for this spelling and use it when it writes your notes.</string>
+    <string name="dictionary_add_helper">Saved on this phone. Some speech and polishing models get it as a hint. To have mishearings replaced, add sounds-like spellings in Settings.</string>
     <string name="dictionary_add_field">Word or name</string>
     <string name="secret_show">Show</string>
     <string name="secret_hide">Hide</string>

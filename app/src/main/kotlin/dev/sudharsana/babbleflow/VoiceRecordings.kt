@@ -180,7 +180,7 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
         }
         if(!original && entry.cleanupOutcome=="partial") {
             // Cleaned sections where they succeeded, the spoken words for the rest.
-            val raw=(0 until entry.transcriptChunks).asSequence().map {text(id,it).original}
+            val raw=(0 until entry.transcriptChunks).asSequence().map {text(id,it).text}
             for((i,section) in FaithfulCleanup.sections(raw).withIndex()) {if(i>0)out.write('\n'.code);out.write(runCatching {clean(id,entry.cleanupRevision,i)}.getOrDefault(section.target).toByteArray())}
             return
         }
