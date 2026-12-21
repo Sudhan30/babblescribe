@@ -1578,7 +1578,7 @@
     <string name="home_see_all">Tümünü gör</string>
     <string name="home_recent_empty">Notlarınız burada görünür. Düşünce kaydet\'e dokunun veya mikrofona basılı tutun.</string>
     <string name="home_other_apps_title">Başka uygulamalarda dikte et</string>
-    <string name="home_other_keyboard_note">Klavye düğmesiyle geçin</string>
+    <string name="home_other_keyboard_note">Sesli klavye: mikrofona dokunun ve konuşun. Harf tuşu yok.</string>
     <string name="home_other_floating_note">Erişilebilirliği kullanır</string>
     <string name="notes_search_hint">Notlarınızda arayın</string>
     <string name="notes_filter_all">Tümü</string>
@@ -1893,7 +1893,7 @@
     <string name="l10n_su_open_a11y">Erişilebilirlik ayarlarını aç</string>
     <string name="l10n_su_kbd_title">Sesli klavye</string>
     <string name="l10n_su_kbd_on">Açık. Klavye düğmesiyle bu klavyeye geçin.</string>
-    <string name="l10n_su_kbd_off">Kapalı. Yalnızca mikrofonlu bir klavye, Erişilebilirlik gerekmez.</string>
+    <string name="l10n_su_kbd_off">Kapalı. Sesli klavye: mikrofona dokunun ve konuşun. Harf tuşu yok, Erişilebilirlik gerekmez.</string>
     <string name="l10n_su_choose_kbd">Klavye seç</string>
     <string name="l10n_su_turn_on_kbd">Sesli klavyeyi aç</string>
     <string name="l10n_su_trouble">Sorun mu yaşıyorsunuz?</string>

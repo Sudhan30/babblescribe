@@ -105,6 +105,12 @@ class VoiceKeyboardSetupTest {
         assertEquals(2, SetupProgress(true, false, true, true, true, "x", voiceKeyboard = true).done)
     }
 
+    // The card and the Setup line show while the keyboard is still off, so they describe it: it has space, delete, enter and switch keys, but no letters.
+    @Test fun `the off state describes a keyboard with no letter keys`() {
+        assertEquals("A voice keyboard: tap the mic and speak. No letter keys.", compose.activity.getString(R.string.home_other_keyboard_note))
+        assertEquals("Off. A voice keyboard: tap the mic and speak. No letter keys, no Accessibility needed.", compose.activity.getString(R.string.l10n_su_kbd_off))
+    }
+
     // Screens -----------------------------------------------------------------------------------------------
 
     @Test fun `the Typing step has a voice keyboard section that opens Android keyboard settings and an auto return switch`() {
@@ -147,7 +153,7 @@ class VoiceKeyboardSetupTest {
         installModel()
         compose.setContent { BabbleFlowApp(compose.activity, "home", history) }
         compose.onNodeWithText("DICTATE IN OTHER APPS").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Switch with the keyboard button").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("A voice keyboard: tap the mic and speak. No letter keys.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Uses Accessibility").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Not now").performScrollTo().performClick()
         compose.waitForIdle()

@@ -138,7 +138,7 @@
     <string name="settings_writing_check">Проверьте настройки</string>
     <string name="settings_typing_keyboard_title">Голосовая клавиатура</string>
     <string name="settings_typing_keyboard_off">Выключена · включите в настройках Android</string>
-    <string name="settings_typing_keyboard_enabled">Включена · переключайте кнопкой клавиатуры</string>
+    <string name="settings_typing_keyboard_enabled">Включена · переключитесь на неё кнопкой клавиатуры</string>
     <string name="settings_typing_keyboard_current">Ваша текущая клавиатура</string>
     <string name="settings_typing_return_title">Возвращаться к моей клавиатуре после вставки</string>
     <string name="settings_typing_return_summary">Возвращает вашу клавиатуру, как только слова вставлены.</string>
@@ -1578,7 +1578,7 @@
     <string name="home_see_all">Показать все</string>
     <string name="home_recent_empty">Здесь появятся ваши заметки. Нажмите «Записать мысль» или удерживайте микрофон.</string>
     <string name="home_other_apps_title">Диктовать в других приложениях</string>
-    <string name="home_other_keyboard_note">Переключайте кнопкой клавиатуры</string>
+    <string name="home_other_keyboard_note">Голосовая клавиатура: нажмите на микрофон и говорите. Без буквенных клавиш.</string>
     <string name="home_other_floating_note">Использует специальные возможности</string>
     <string name="notes_search_hint">Поиск по заметкам</string>
     <string name="notes_filter_all">Все</string>
@@ -1893,7 +1893,7 @@
     <string name="l10n_su_open_a11y">Открыть настройки специальных возможностей</string>
     <string name="l10n_su_kbd_title">Голосовая клавиатура</string>
     <string name="l10n_su_kbd_on">Включена. Переключитесь на неё кнопкой клавиатуры.</string>
-    <string name="l10n_su_kbd_off">Выключена. Клавиатура только с микрофоном, специальные возможности не нужны.</string>
+    <string name="l10n_su_kbd_off">Выключена. Голосовая клавиатура: нажмите на микрофон и говорите. Без буквенных клавиш, специальные возможности не нужны.</string>
     <string name="l10n_su_choose_kbd">Выбрать клавиатуру</string>
     <string name="l10n_su_turn_on_kbd">Включить голосовую клавиатуру</string>
     <string name="l10n_su_trouble">Возникли трудности?</string>

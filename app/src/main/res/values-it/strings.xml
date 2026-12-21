@@ -138,7 +138,7 @@
     <string name="settings_writing_check">Controlla le impostazioni</string>
     <string name="settings_typing_keyboard_title">Tastiera vocale</string>
     <string name="settings_typing_keyboard_off">Disattivata · attivala nelle impostazioni di Android</string>
-    <string name="settings_typing_keyboard_enabled">Attivata · cambia col pulsante tastiera</string>
+    <string name="settings_typing_keyboard_enabled">Attivata · cambia con il pulsante della tastiera</string>
     <string name="settings_typing_keyboard_current">La tua tastiera attuale</string>
     <string name="settings_typing_return_title">Torna alla mia tastiera dopo l’inserimento</string>
     <string name="settings_typing_return_summary">Torna alla tua tastiera appena le tue parole sono inserite.</string>
@@ -1578,7 +1578,7 @@
     <string name="home_see_all">Vedi tutto</string>
     <string name="home_recent_empty">Le tue note compaiono qui. Tocca Registra un pensiero oppure tieni premuto il microfono.</string>
     <string name="home_other_apps_title">Dettare in altre app</string>
-    <string name="home_other_keyboard_note">Cambia col pulsante tastiera</string>
+    <string name="home_other_keyboard_note">Una tastiera vocale: tocca il microfono e parla. Senza tasti con le lettere.</string>
     <string name="home_other_floating_note">Usa l\'accessibilità</string>
     <string name="notes_search_hint">Cerca nelle tue note</string>
     <string name="notes_filter_all">Tutte</string>
@@ -1892,8 +1892,8 @@
     <string name="l10n_su_fmic_off">Disattivato. Permette al microfono flottante di comparire e inserire testo in altre app.</string>
     <string name="l10n_su_open_a11y">Apri le impostazioni di Accessibilità</string>
     <string name="l10n_su_kbd_title">Tastiera vocale</string>
-    <string name="l10n_su_kbd_on">Attivata. Passa a essa col pulsante tastiera.</string>
-    <string name="l10n_su_kbd_off">Disattivata. Una tastiera con il solo microfono, senza bisogno di Accessibilità.</string>
+    <string name="l10n_su_kbd_on">Attivata. Selezionala con il pulsante della tastiera.</string>
+    <string name="l10n_su_kbd_off">Disattivata. Una tastiera vocale: tocca il microfono e parla. Senza tasti con le lettere, senza bisogno di Accessibilità.</string>
     <string name="l10n_su_choose_kbd">Scegli la tastiera</string>
     <string name="l10n_su_turn_on_kbd">Attiva la tastiera vocale</string>
     <string name="l10n_su_trouble">Hai problemi?</string>

@@ -1578,7 +1578,7 @@
     <string name="home_see_all">查看全部</string>
     <string name="home_recent_empty">您的笔记会显示在这里。点按“录一段想法”，或按住麦克风。</string>
     <string name="home_other_apps_title">在其他应用中听写</string>
-    <string name="home_other_keyboard_note">用键盘按钮切换</string>
+    <string name="home_other_keyboard_note">语音键盘：点麦克风说话。没有字母键。</string>
     <string name="home_other_floating_note">使用无障碍服务</string>
     <string name="notes_search_hint">搜索笔记</string>
     <string name="notes_filter_all">全部</string>
@@ -1893,7 +1893,7 @@
     <string name="l10n_su_open_a11y">打开无障碍设置</string>
     <string name="l10n_su_kbd_title">语音键盘</string>
     <string name="l10n_su_kbd_on">已开启。请用键盘按钮切换到该键盘。</string>
-    <string name="l10n_su_kbd_off">已关闭。这是只有麦克风的键盘，无需无障碍权限。</string>
+    <string name="l10n_su_kbd_off">已关闭。语音键盘：点麦克风说话。没有字母键，无需无障碍权限。</string>
     <string name="l10n_su_choose_kbd">选择键盘</string>
     <string name="l10n_su_turn_on_kbd">开启语音键盘</string>
     <string name="l10n_su_trouble">遇到问题？</string>
