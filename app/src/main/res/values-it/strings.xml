@@ -102,7 +102,7 @@
     <string name="polishing_switch_summary">Disattiva per mantenere le tue parole come le hai dette</string>
     <string name="settings_writing_not_set">Non configurato</string>
     <string name="settings_writing_paired_summary">Il mio server GPU</string>
-    <string name="settings_typing_summary">Tastiera vocale: %1$s, microfono mobile: %2$s</string>
+    <string name="settings_typing_summary">Tastiera vocale: %1$s, microfono flottante: %2$s</string>
     <string name="settings_state_on">attiva</string>
     <string name="settings_state_off">disattivata</string>
     <string name="settings_typing_words_title">Frammenti, parole e comandi</string>
@@ -148,14 +148,14 @@
     <string name="settings_typing_position_left">Sinistra</string>
     <string name="settings_typing_position_centre">Centro</string>
     <string name="settings_typing_position_right">Destra</string>
-    <string name="settings_typing_floating_title">Microfono mobile</string>
+    <string name="settings_typing_floating_title">Microfono flottante</string>
     <string name="settings_typing_floating_on">Attivato · compare quando una tastiera è aperta</string>
     <string name="settings_typing_floating_paused">In pausa ovunque</string>
     <string name="settings_typing_size_title">Dimensione e posizione</string>
     <string name="settings_typing_bubble_summary">Dimensione %1$d%% · %2$d%% trasparente · %3$s</string>
     <string name="settings_typing_side_left">lato sinistro</string>
     <string name="settings_typing_side_right">lato destro</string>
-    <string name="settings_typing_floating_learn">Il microfono mobile compare quando una tastiera è aperta in un’altra app. Si nasconde quando la tastiera si chiude, nella schermata di blocco e dentro BabbleScribe. Finché una dettatura avviata dal microfono è ancora in registrazione o in elaborazione, resta sullo schermo anche se la tastiera si chiude. Se una tale dettatura fallisce, resta anche fino a un minuto, o finché le opzioni dell’errore restano aperte, così puoi agire sull’errore. I controlli di registrazione restano nella notifica.</string>
+    <string name="settings_typing_floating_learn">Il microfono flottante compare quando una tastiera è aperta in un’altra app. Si nasconde quando la tastiera si chiude, nella schermata di blocco e dentro BabbleScribe. Finché una dettatura avviata dal microfono è ancora in registrazione o in elaborazione, resta sullo schermo anche se la tastiera si chiude. Se una tale dettatura fallisce, resta anche fino a un minuto, o finché le opzioni dell’errore restano aperte, così puoi agire sull’errore. I controlli di registrazione restano nella notifica.</string>
     <string name="settings_typing_dictionary_title">Dizionario personale</string>
     <string name="settings_typing_dictionary_summary">Parole e nomi: %1$d · salvati su questo telefono</string>
     <string name="settings_typing_commands_title">Comandi vocali</string>
@@ -199,7 +199,7 @@
     <string name="settings_more_history_exported">Note esportate. Il file JSON contiene testo leggibile; conservalo in un posto privato.</string>
     <string name="settings_more_history_export_failed">Impossibile esportare le note. La cronologia è invariata.</string>
     <string name="settings_more_history_save_title">Salva le note nella cronologia</string>
-    <string name="settings_more_history_save_summary">Cifrate su questo telefono · dettato nell’app e con il microfono mobile</string>
+    <string name="settings_more_history_save_summary">Cifrate su questo telefono · dettato nell’app e con il microfono flottante</string>
     <string name="settings_more_history_export_title">Esporta note</string>
     <string name="settings_more_history_export_summary">Testo salvato e originali in JSON</string>
     <string name="settings_more_history_learn">Le note sono salvate con il loro audio su questo telefono, cifrate. Eliminare una nota, o tutta la cronologia, elimina anche l’audio. Disattivare la cronologia sospende i salvataggi futuri; le note esistenti restano finché non le elimini. Disinstallare BabbleScribe rimuove la sua cronologia privata.</string>
@@ -374,7 +374,7 @@
     <string name="snippets_try_note">Funziona sul tuo telefono. Non viene inviato né salvato nulla.</string>
     <string name="snippets_try_off">I frammenti sono disattivati. Attivali qui sopra per provarli.</string>
     <string name="snippets_try_empty">Aggiungi prima un frammento, poi provalo qui.</string>
-    <string name="snippets_privacy_note">Gli snippet restano cifrati su questo telefono e sono inclusi solo nei backup cifrati. Il microfono mobile può comunque espanderli nei campi in incognito.</string>
+    <string name="snippets_privacy_note">Gli snippet restano cifrati su questo telefono e sono inclusi solo nei backup cifrati. Il microfono flottante può comunque espanderli nei campi in incognito.</string>
 
     <string name="corr_title">Aggiungere al dizionario?</string>
     <string name="corr_changed">Hai cambiato “%1$s” in questo</string>
@@ -397,7 +397,7 @@
     <string name="insights_typing_default_hint">Media predefinita: %1$d parole al minuto. Modificala in base al tuo ritmo di digitazione. Questa preferenza rimane su questo telefono.</string>
     <string name="insights_typing_use_average">Usa la media (%1$d parole/minuto)</string>
     <string name="insights_typing_estimate_hint">A %1$d parole/minuto. Questa stima esclude modifica, revisione ed elaborazione; non è un risparmio di tempo misurato.</string>
-    <string name="command_consent_needed">Leggi e accetta la spiegazione aggiornata del microfono mobile prima di usare comandi vocali sul testo esistente.</string>
+    <string name="command_consent_needed">Leggi e accetta la spiegazione aggiornata del microfono flottante prima di usare comandi vocali sul testo esistente.</string>
     <string name="a11y_command_recheck">Per un comando vocale, BabbleScribe ricontrolla lo stesso campo prima di sostituirlo. Conserva solo un hash temporaneo per il controllo. Se modifichi il testo durante il comando, le modifiche restano e il risultato viene copiato negli appunti sensibili.</string>
     <string name="rewrite_negation_changed">Il risultato ha cambiato una negazione; il testo originale viene conservato</string>
     <string name="command_source_help">Se detti del testo prima della frase di attivazione, il comando modifica quel testo. Altrimenti modifica il campo attuale. Il contenuto nell’istruzione viene usato solo quando tale origine è vuota.</string>
@@ -432,7 +432,6 @@
     <string name="phone_dialog_body">%1$s rifinisce le tue parole su questo telefono. Non viene inviato nulla, quindi funziona anche con «Solo su questo telefono» e in una sessione privata.</string>
     <string name="phone_dialog_light">Usa sempre una rifinitura leggera: spariscono intercalari e correzioni parlate, le tue parole restano.</string>
     <string name="phone_dialog_styles">Usa lo stile che scegli: la rifinitura leggera mantiene le tue parole, quella completa corregge anche la grammatica.</string>
-    <string name="setup_floating_keyboard_note">La tastiera vocale detta anche in altre app. Puoi attivarla più tardi in Impostazioni, sotto Digitazione.</string>
     <string name="phone_dialog_size">Download: %1$s. Resta su questo telefono e puoi rimuoverlo quando vuoi.</string>
     <string name="phone_dialog_metered">Stai usando i dati mobili e questo download è di %1$s.</string>
     <string name="speaker_dialog_title">Scarica le etichette dei parlanti</string>
@@ -1160,7 +1159,7 @@
     <string name="insx_words_per_week">Parole a settimana</string>
     <string name="insx_words_per_minute">Parole al minuto</string>
     <string name="insx_typing_off">Disattiva il confronto con la scrittura</string>
-    <string name="insx_empty_none_body">Registra un pensiero o usa il microfono mobile. Le dettature salvate costruiscono le tue statistiche; le sessioni private ne restano fuori.</string>
+    <string name="insx_empty_none_body">Registra un pensiero o usa il microfono flottante. Le dettature salvate costruiscono le tue statistiche; le sessioni private ne restano fuori.</string>
     <string name="insx_empty_none_title">Il tuo prossimo pensiero lo avvia</string>
     <string name="insx_empty_none_action">Registra un pensiero</string>
     <string name="insx_empty_filter_body">Nessuna nota salvata in %1$s corrisponde a questi filtri. Rimuovili per vedere di nuovo tutto.</string>
@@ -1242,7 +1241,7 @@
     <string name="insx_typical_speech_wait">Attesa vocale tipica</string>
     <string name="insx_speech_measured">%1$d dettature misurate. Include l\'elaborazione vocale, il caricamento del modello quando serve e il tempo della richiesta remota.</string>
     <string name="insx_typical_text_wait">Attesa tipica della fase di testo</string>
-    <string name="insx_text_measured">%1$d fasi di testo misurate nell\'app, compresi i tentativi di rifinitura falliti. I tempi della rifinitura con il microfono mobile non vengono registrati.</string>
+    <string name="insx_text_measured">%1$d fasi di testo misurate nell\'app, compresi i tentativi di rifinitura falliti. I tempi della rifinitura con il microfono flottante non vengono registrati.</string>
     <string name="insx_timings_new">I tempi di elaborazione iniziano con le nuove dettature fatte in questa versione.</string>
     <string name="insx_change_typing">Cambia il ritmo di scrittura</string>
     <string name="insx_set_typing">Imposta il tuo ritmo di scrittura per un confronto</string>
@@ -1588,7 +1587,7 @@
     <string name="notes_filter_empty">Nessuna nota corrisponde a questo filtro.</string>
     <string name="notes_filter_show_all">Mostra tutte le note</string>
     <string name="history_error_safe">%1$s I tuoi file salvati sono al sicuro. Controlla la memoria del telefono e riapri BabbleScribe.</string>
-    <string name="history_empty_body">Registra un pensiero o usa il microfono mobile. Le tue note compaiono qui.</string>
+    <string name="history_empty_body">Registra un pensiero o usa il microfono flottante. Le tue note compaiono qui.</string>
     <string name="versions_done">Fine</string>
     <string name="versions_in_use">in uso</string>
     <string name="versions_no_recognition">Non è stato conservato alcun testo di riconoscimento.</string>
@@ -1909,7 +1908,6 @@
     <string name="l10n_su_g_step_of">Passaggio %1$d di %2$d · %3$s</string>
     <string name="l10n_su_g_stage_choice">Riconoscimento vocale</string>
     <string name="l10n_su_g_stage_practice">Prova</string>
-    <string name="l10n_su_g_stage_floating">Microfono flottante</string>
     <string name="l10n_su_g_model_head">Scarica un modello vocale</string>
     <string name="l10n_su_g_model_body">BabbleScribe trasforma la voce in testo con un modello salvato su questo telefono. Non viene scaricato nulla finché non tocchi il pulsante.</string>
     <string name="l10n_su_g_fact_download">Download</string>
@@ -1936,7 +1934,6 @@
     <string name="l10n_su_g_other_model">Scegli un altro modello</string>
     <string name="l10n_su_g_suggested_many">Consigliato per molte lingue</string>
     <string name="l10n_su_g_back">Indietro</string>
-    <string name="l10n_su_g_back_cancel">Indietro e annulla il download</string>
     <string name="l10n_su_g_download_recommended">Scarica il modello consigliato</string>
     <string name="l10n_su_g_download_named">Scarica %1$s</string>
     <string name="l10n_su_g_fail_network">Il download si è interrotto prima di finire. Controlla la connessione, poi tocca Riprova il download per continuare da dove si era fermato.</string>
@@ -1968,7 +1965,6 @@
     <string name="l10n_su_p_body">Dopo che hai parlato, BabbleScribe può togliere i riempitivi come \"ehm\", correggere punteggiatura e maiuscole e mantenere il tuo significato.</string>
     <string name="setup_polish_later">Puoi attivare la rifinitura più tardi in Impostazioni, Rifinitura.</string>
     <string name="l10n_su_p_keep_going">Puoi andare avanti. Il download continua in background.</string>
-    <string name="l10n_su_f_head">Aggiungi il microfono flottante</string>
     <string name="l10n_su_f_body">Un piccolo microfono fluttua sopra qualsiasi app. Toccalo per dettare nel campo in cui ti trovi.</string>
     <string name="l10n_su_f_on">Il microfono flottante è attivo.</string>
     <string name="l10n_su_f_finish">Termina la configurazione</string>
@@ -2186,7 +2182,7 @@
     <string name="l10n_set_bubble_height">Altezza sullo schermo · %1$d%%</string>
     <string name="l10n_set_bubble_left">Lato sinistro</string>
     <string name="l10n_set_bubble_left_off">Disattiva per il lato destro</string>
-    <string name="l10n_set_bubble_drag">Puoi anche trascinare il microfono mobile dove preferisci.</string>
+    <string name="l10n_set_bubble_drag">Puoi anche trascinare il microfono flottante dove preferisci.</string>
     <string name="l10n_set_instr_guidance">Indicazioni facoltative per le bozze, come «mantieni un tono informale» o «mantieni la mia ortografia».</string>
     <string name="l10n_set_instr_learn">Compilano le istruzioni di scrittura quando dai forma a una bozza. Puoi comunque modificarle lì.</string>
     <string name="l10n_set_instr_label">Istruzioni di scrittura</string>
@@ -2733,4 +2729,18 @@
     <string name="problem_microphone_unavailable">Microfono non disponibile</string>
     <string name="model_refused_notice">%1$s non ha accettato il modello richiesto da BabbleScribe.</string>
     <string name="model_refused_use">Usa %1$s</string>
+    <string name="setup_stage_other_apps">Altre app</string>
+    <string name="setup_dl_progress">Modello vocale: download %1$d%%</string>
+    <string name="setup_dl_starting">Modello vocale: avvio del download</string>
+    <string name="setup_dl_installing">Modello vocale: installazione</string>
+    <string name="setup_dl_paused">Il download del modello vocale è in pausa.</string>
+    <string name="setup_dl_missing">Il modello vocale non è ancora scaricato.</string>
+    <string name="setup_dl_wait">Potrai provare la dettatura quando il modello vocale sarà pronto.</string>
+    <string name="model_still_downloading">Il modello vocale è ancora in download. Riprova quando è terminato.</string>
+    <string name="home_head_downloading">Il modello vocale è ancora in download.</string>
+    <string name="home_head_download_stopped">Il download del modello vocale si è interrotto.</string>
+    <string name="home_step_see_download">Vedi il download</string>
+    <string name="setup_other_body">Entrambi sono facoltativi. Puoi configurarli più tardi in Impostazioni, sotto Digitazione.</string>
+    <string name="setup_kbd_line">Passa a questa tastiera con il pulsante tastiera quando vuoi dettare.</string>
+    <string name="home_recent_empty_wait">Le tue note appariranno qui quando potrai dettare.</string>
 </resources>

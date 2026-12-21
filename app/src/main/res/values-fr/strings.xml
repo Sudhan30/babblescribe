@@ -435,7 +435,6 @@
     <string name="phone_dialog_body">%1$s retouche vos mots sur ce téléphone. Rien n\'est envoyé, donc cela fonctionne aussi avec « Uniquement sur ce téléphone » et pendant une session privée.</string>
     <string name="phone_dialog_light">Il utilise toujours une retouche légère : les hésitations et les corrections parlées disparaissent, vos mots restent.</string>
     <string name="phone_dialog_styles">Il suit le style que vous choisissez : la retouche légère garde vos mots, la retouche complète corrige aussi la grammaire.</string>
-    <string name="setup_floating_keyboard_note">Le clavier vocal dicte aussi dans d\'autres applications. Vous pourrez l\'activer plus tard dans Réglages, sous Saisie.</string>
     <string name="phone_dialog_size">Téléchargement : %1$s. Il reste sur ce téléphone et vous pouvez le supprimer à tout moment.</string>
     <string name="phone_dialog_metered">Vous utilisez les données mobiles et ce téléchargement fait %1$s.</string>
     <string name="speaker_dialog_title">Télécharger les étiquettes de voix</string>
@@ -1912,7 +1911,6 @@
     <string name="l10n_su_g_step_of">Étape %1$d sur %2$d · %3$s</string>
     <string name="l10n_su_g_stage_choice">Reconnaissance vocale</string>
     <string name="l10n_su_g_stage_practice">Entraînement</string>
-    <string name="l10n_su_g_stage_floating">Micro flottant</string>
     <string name="l10n_su_g_model_head">Obtenez un modèle vocal</string>
     <string name="l10n_su_g_model_body">BabbleScribe transforme la parole en texte grâce à un modèle stocké sur ce téléphone. Rien n\'est téléchargé tant que vous n\'avez pas touché le bouton.</string>
     <string name="l10n_su_g_fact_download">Téléchargement</string>
@@ -1939,7 +1937,6 @@
     <string name="l10n_su_g_other_model">Choisir un autre modèle</string>
     <string name="l10n_su_g_suggested_many">Suggéré pour de nombreuses langues</string>
     <string name="l10n_su_g_back">Retour</string>
-    <string name="l10n_su_g_back_cancel">Retour et annuler le téléchargement</string>
     <string name="l10n_su_g_download_recommended">Télécharger le modèle recommandé</string>
     <string name="l10n_su_g_download_named">Télécharger %1$s</string>
     <string name="l10n_su_g_fail_network">Le téléchargement s\'est arrêté avant la fin. Vérifiez votre connexion, puis touchez Réessayer le téléchargement pour reprendre là où il s\'est arrêté.</string>
@@ -1971,7 +1968,6 @@
     <string name="l10n_su_p_body">Après que vous avez parlé, BabbleScribe peut retirer les tics de langage comme « euh », corriger la ponctuation et les majuscules, et garder votre sens.</string>
     <string name="setup_polish_later">Vous pouvez activer la retouche plus tard dans Réglages, Retouche.</string>
     <string name="l10n_su_p_keep_going">Vous pouvez continuer. Le téléchargement se poursuit en arrière-plan.</string>
-    <string name="l10n_su_f_head">Ajoutez le micro flottant</string>
     <string name="l10n_su_f_body">Un petit micro flotte au-dessus de n\'importe quelle appli. Touchez-le pour dicter dans le champ où vous êtes.</string>
     <string name="l10n_su_f_on">Le micro flottant est activé.</string>
     <string name="l10n_su_f_finish">Terminer la configuration</string>
@@ -2736,4 +2732,18 @@
     <string name="problem_microphone_unavailable">Microphone indisponible</string>
     <string name="model_refused_notice">%1$s n’a pas accepté le modèle demandé par BabbleScribe.</string>
     <string name="model_refused_use">Utiliser %1$s</string>
+    <string name="setup_stage_other_apps">Autres applis</string>
+    <string name="setup_dl_progress">Modèle vocal : téléchargement %1$d%%</string>
+    <string name="setup_dl_starting">Modèle vocal : démarrage du téléchargement</string>
+    <string name="setup_dl_installing">Modèle vocal : installation</string>
+    <string name="setup_dl_paused">Le téléchargement du modèle vocal est en pause.</string>
+    <string name="setup_dl_missing">Le modèle vocal n\'est pas encore téléchargé.</string>
+    <string name="setup_dl_wait">Vous pourrez essayer la dictée quand le modèle vocal sera prêt.</string>
+    <string name="model_still_downloading">Le modèle vocal est encore en cours de téléchargement. Réessayez une fois le téléchargement terminé.</string>
+    <string name="home_head_downloading">Le modèle vocal continue de se télécharger.</string>
+    <string name="home_head_download_stopped">Le modèle vocal a cessé de se télécharger.</string>
+    <string name="home_step_see_download">Voir la progression</string>
+    <string name="setup_other_body">Les deux sont facultatifs. Vous pourrez les configurer plus tard dans Réglages, sous Saisie.</string>
+    <string name="setup_kbd_line">Passez à ce clavier avec le bouton clavier quand vous voulez dicter.</string>
+    <string name="home_recent_empty_wait">Vos notes apparaîtront ici dès que vous pourrez dicter.</string>
 </resources>

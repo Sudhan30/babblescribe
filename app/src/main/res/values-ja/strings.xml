@@ -432,7 +432,6 @@
     <string name="phone_dialog_body">%1$s がこのスマートフォン上で言葉を整えます。何も送信されないため、「このスマートフォンのみ」やプライベートセッションでも使えます。</string>
     <string name="phone_dialog_light">常に軽い整えのみを行います。言いよどみや言い直しは取り除かれ、あなたの言葉づかいは残ります。</string>
     <string name="phone_dialog_styles">選んだスタイルで動作します。軽い整えは言い回しを残し、通常の整えは文法も直します。</string>
-    <string name="setup_floating_keyboard_note">音声キーボードでも他のアプリで音声入力できます。あとで設定の「入力」からオンにできます。</string>
     <string name="phone_dialog_size">ダウンロード: %1$s。このスマートフォンに保存され、いつでも削除できます。</string>
     <string name="phone_dialog_metered">モバイルデータ通信中で、このダウンロードは %1$s です。</string>
     <string name="speaker_dialog_title">話者ラベルをダウンロード</string>
@@ -1909,7 +1908,6 @@
     <string name="l10n_su_g_step_of">ステップ %1$d/%2$d · %3$s</string>
     <string name="l10n_su_g_stage_choice">音声認識</string>
     <string name="l10n_su_g_stage_practice">練習</string>
-    <string name="l10n_su_g_stage_floating">フローティングマイク</string>
     <string name="l10n_su_g_model_head">音声モデルを入手する</string>
     <string name="l10n_su_g_model_body">BabbleScribe は、この端末に保存されたモデルで音声をテキストに変換します。ボタンをタップするまで何もダウンロードされません。</string>
     <string name="l10n_su_g_fact_download">ダウンロード</string>
@@ -1936,7 +1934,6 @@
     <string name="l10n_su_g_other_model">別のモデルを選ぶ</string>
     <string name="l10n_su_g_suggested_many">多くの言語におすすめ</string>
     <string name="l10n_su_g_back">戻る</string>
-    <string name="l10n_su_g_back_cancel">戻ってダウンロードをキャンセル</string>
     <string name="l10n_su_g_download_recommended">おすすめのモデルをダウンロード</string>
     <string name="l10n_su_g_download_named">%1$s をダウンロード</string>
     <string name="l10n_su_g_fail_network">ダウンロードが完了する前に止まりました。接続を確認して「ダウンロードを再試行」をタップすると、続きから再開します。</string>
@@ -1968,7 +1965,6 @@
     <string name="l10n_su_p_body">話した後、BabbleScribe は「えー」などの言いよどみを取り除き、句読点や大文字を直し、意味はそのまま保てます。</string>
     <string name="setup_polish_later">文章の整形は後から「設定」の「整形」でオンにできます。</string>
     <string name="l10n_su_p_keep_going">先に進めます。ダウンロードはバックグラウンドで続きます。</string>
-    <string name="l10n_su_f_head">フローティングマイクを追加する</string>
     <string name="l10n_su_f_body">小さなマイクがどのアプリの上にも浮かびます。タップすると、いま開いている入力欄に音声入力できます。</string>
     <string name="l10n_su_f_on">フローティングマイクがオンです。</string>
     <string name="l10n_su_f_finish">設定を完了</string>
@@ -2733,4 +2729,18 @@
     <string name="problem_microphone_unavailable">マイクを利用できません</string>
     <string name="model_refused_notice">%1$s は BabbleScribe が求めたモデルを受け付けませんでした。</string>
     <string name="model_refused_use">%1$s を使う</string>
+    <string name="setup_stage_other_apps">他のアプリ</string>
+    <string name="setup_dl_progress">音声モデル: ダウンロード中 %1$d%%</string>
+    <string name="setup_dl_starting">音声モデル: ダウンロードを開始しています</string>
+    <string name="setup_dl_installing">音声モデル: インストール中</string>
+    <string name="setup_dl_paused">音声モデルのダウンロードは一時停止中です。</string>
+    <string name="setup_dl_missing">音声モデルはまだダウンロードされていません。</string>
+    <string name="setup_dl_wait">音声モデルの準備ができると、音声入力を試せます。</string>
+    <string name="model_still_downloading">音声モデルはまだダウンロード中です。完了してからもう一度お試しください。</string>
+    <string name="home_head_downloading">音声モデルはまだダウンロード中です。</string>
+    <string name="home_head_download_stopped">音声モデルのダウンロードが停止しました。</string>
+    <string name="home_step_see_download">ダウンロードを表示</string>
+    <string name="setup_other_body">どちらも任意です。あとで設定の「入力」から設定できます。</string>
+    <string name="setup_kbd_line">音声入力したいときは、キーボード切り替えボタンで切り替えます。</string>
+    <string name="home_recent_empty_wait">音声入力できるようになると、メモがここに表示されます。</string>
 </resources>

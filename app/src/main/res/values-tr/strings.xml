@@ -432,7 +432,6 @@
     <string name="phone_dialog_body">%1$s sözlerinizi bu telefonda iyileştirir. Hiçbir yere hiçbir şey gönderilmez; bu yüzden «Yalnızca bu telefonda» açıkken ve Özel oturumda da çalışır.</string>
     <string name="phone_dialog_light">Her zaman hafif iyileştirme yapar: dolgu sesleri ve konuşma içi düzeltmeler gider, kendi ifadeleriniz kalır.</string>
     <string name="phone_dialog_styles">Seçtiğiniz stili kullanır: hafif iyileştirme sözlerinizi korur, tam iyileştirme dilbilgisini de düzeltir.</string>
-    <string name="setup_floating_keyboard_note">Sesli klavye diğer uygulamalarda da yazdırır. Daha sonra Ayarlar\'da Yazı girişi bölümünden açabilirsiniz.</string>
     <string name="phone_dialog_size">İndirme: %1$s. Bu telefonda saklanır ve istediğiniz zaman kaldırabilirsiniz.</string>
     <string name="phone_dialog_metered">Mobil veri kullanıyorsunuz ve bu indirme %1$s.</string>
     <string name="speaker_dialog_title">Konuşmacı etiketlerini indir</string>
@@ -1909,7 +1908,6 @@
     <string name="l10n_su_g_step_of">Adım %1$d / %2$d · %3$s</string>
     <string name="l10n_su_g_stage_choice">Konuşma tanıma</string>
     <string name="l10n_su_g_stage_practice">Alıştırma</string>
-    <string name="l10n_su_g_stage_floating">Yüzen mikrofon</string>
     <string name="l10n_su_g_model_head">Bir konuşma modeli edinin</string>
     <string name="l10n_su_g_model_body">BabbleScribe, konuşmayı bu telefonda saklanan bir modelle metne dönüştürür. Düğmeye dokunana kadar hiçbir şey indirilmez.</string>
     <string name="l10n_su_g_fact_download">İndirme</string>
@@ -1936,7 +1934,6 @@
     <string name="l10n_su_g_other_model">Başka bir model seç</string>
     <string name="l10n_su_g_suggested_many">Birçok dil için önerilir</string>
     <string name="l10n_su_g_back">Geri</string>
-    <string name="l10n_su_g_back_cancel">Geri dön ve indirmeyi iptal et</string>
     <string name="l10n_su_g_download_recommended">Önerilen modeli indir</string>
     <string name="l10n_su_g_download_named">%1$s indir</string>
     <string name="l10n_su_g_fail_network">İndirme bitmeden durdu. Bağlantınızı kontrol edip İndirmeyi yeniden dene\'ye dokunun, kaldığı yerden sürsün.</string>
@@ -1968,7 +1965,6 @@
     <string name="l10n_su_p_body">Siz konuştuktan sonra BabbleScribe \"ııı\" gibi dolgu sözcüklerini kaldırabilir, noktalama ve büyük harfleri düzeltebilir ve anlamınızı koruyabilir.</string>
     <string name="setup_polish_later">İyileştirmeyi daha sonra Ayarlar, İyileştirme bölümünden açabilirsiniz.</string>
     <string name="l10n_su_p_keep_going">Devam edebilirsiniz. İndirme arka planda sürer.</string>
-    <string name="l10n_su_f_head">Yüzen mikrofonu ekleyin</string>
     <string name="l10n_su_f_body">Küçük bir mikrofon her uygulamanın üzerinde yüzer. Bulunduğunuz alana dikte etmek için ona dokunun.</string>
     <string name="l10n_su_f_on">Yüzen mikrofon açık.</string>
     <string name="l10n_su_f_finish">Kurulumu bitir</string>
@@ -2733,4 +2729,18 @@
     <string name="problem_microphone_unavailable">Mikrofon kullanılamıyor</string>
     <string name="model_refused_notice">%1$s, BabbleScribe’in istediği modeli kabul etmedi.</string>
     <string name="model_refused_use">%1$s kullan</string>
+    <string name="setup_stage_other_apps">Diğer uygulamalar</string>
+    <string name="setup_dl_progress">Konuşma modeli: indiriliyor %%%1$d</string>
+    <string name="setup_dl_starting">Konuşma modeli: indirme başlıyor</string>
+    <string name="setup_dl_installing">Konuşma modeli: kuruluyor</string>
+    <string name="setup_dl_paused">Konuşma modeli indirmesi duraklatıldı.</string>
+    <string name="setup_dl_missing">Konuşma modeli henüz indirilmedi.</string>
+    <string name="setup_dl_wait">Konuşma modeli hazır olunca dikteyi deneyebilirsiniz.</string>
+    <string name="model_still_downloading">Konuşma modeli hâlâ indiriliyor. Bitince yeniden deneyin.</string>
+    <string name="home_head_downloading">Konuşma modeli hâlâ indiriliyor.</string>
+    <string name="home_head_download_stopped">Konuşma modeli indirmesi durdu.</string>
+    <string name="home_step_see_download">İndirmeyi gör</string>
+    <string name="setup_other_body">İkisi de isteğe bağlıdır. Daha sonra Ayarlar\'da Yazı girişi bölümünden kurabilirsiniz.</string>
+    <string name="setup_kbd_line">Dikte etmek istediğinizde klavye düğmesiyle ona geçin.</string>
+    <string name="home_recent_empty_wait">Dikte kullanılabilir olduğunda notlarınız burada görünür.</string>
 </resources>
