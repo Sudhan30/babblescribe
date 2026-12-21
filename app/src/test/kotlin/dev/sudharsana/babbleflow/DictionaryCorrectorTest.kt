@@ -136,7 +136,7 @@ class DictionaryCorrectorTest {
     @Test fun `a negation in any app language or script is refused`() {
         val pairs = listOf(
             "now" to "not", "siempre" to "nunca", "toujours" to "jamais", "je peux" to "je ne peux pas", "con" to "non", "então" to "não",
-            "на" to "не", "да" to "нет", "evet" to "değil", "var" to "yok", "行く" to "行かない", "ます" to "ません", "要" to "不要", "有" to "没有",
+            "на" to "не", "да" to "нет", "evet" to "değil", "var" to "yok", "evet" to "DEĞİL", "evet" to "HAYIR", "行く" to "行かない", "ます" to "ません", "要" to "不要", "有" to "没有",
             "now" to "\uFF4E\uFF4F\uFF54",
             "வருவேன்" to "வரமாட்டேன்", "வந்தது" to "வரவில்லை", "வந்து" to "வராமல்", "வரும்" to "வராது", "உண்டு" to "இல்லை", "வேண்டும்" to "வேண்டாம்",
             "आना" to "नहीं", "হ্যাঁ" to "না", "ఉంది" to "లేదు", "ಇದೆ" to "ಇಲ್ಲ", "ഉണ്ട്" to "ഇല്ല", "نعم" to "لا", "ใช่" to "ไม่",

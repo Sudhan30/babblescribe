@@ -69,20 +69,23 @@ object DictionaryRules {
         return null
     }
 
+    /** Turkish capitals lowercase to a dotted i or a plain one, so both sides drop the difference. */
+    private fun plainI(text: String) = text.replace("i\u0307", "i").replace('ı', 'i')
+
     /**
      * The dictionary's own negation lists, stricter about what counts than the ones that hold back an offered correction, since a hit here refuses a save and
      * names must pass. Indian, Arabic, Thai and Sinhala negations count as whole words or real endings, never as a piece inside a name.
      */
     private val NEGATIVE_WHOLE = ("no nunca jamás tampoco ne pas jamais non não не нет нельзя никогда без değil yok hayır asla hiç " +
         "இல்லை அல்ல வேண்டாம் வேணாம் கூடாது கிடையாது முடியாது இயலாது नहीं नाही না নেই లేదు కాదు ಇಲ್ಲ ഇല്ല അല്ല نہیں නැ එපා " +
-        "न ना मत لا لن لم ليس illai illa nahi vendam kidaiyathu mudiyathu iyalathu nahin").split(" ").toSet()
+        "न ना मत لا لن لم ليس illai illa nahi vendam kidaiyathu mudiyathu iyalathu nahin").split(" ").map(::plainI).toSet()
     private val NEGATIVE_ENDINGS = listOf("மாட்டேன்", "மாட்டோம்", "மாட்டான்", "மாட்டாள்", "மாட்டார்", "மாட்டாய்", "மாட்டீர்கள்", "மாட்டார்கள்",
         "வில்லை", "ாமல்", "ாது", "ாத", "ியல", "matten", "maatten", "mattom", "mattar")
     /** Japanese, Chinese and Thai write without spaces, so these count wherever they stand. */
     private val NEGATIVE_PIECES = listOf("ない", "ません", "なかった", "なく", "ずに", "不", "没", "沒", "ไม่")
 
     private fun negative(text: String): Boolean {
-        val folded = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
+        val folded = plainI(Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase(Locale.ROOT))
         return NegationRules.mentionsNegation(folded) || NEGATIVE_PIECES.any { it in folded } ||
             SnippetRules.words(folded).any { word -> word in NEGATIVE_WHOLE || NEGATIVE_ENDINGS.any { word.length > it.length && word.endsWith(it) } }
     }
