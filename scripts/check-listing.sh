@@ -79,8 +79,8 @@ rules_for() {
       names='английск|русск|тамильск|хинди|многоязыч' ;;
     tr-TR)
       DISCLAIMER='ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic veya Google ile bağlantılı değildir.'
-      banned='çevir|tercüme|dil öğren'
-      boast='\ben [iİ]yi\b|b[iİ]r numara|hemen [iİ]nd[iİ]r'
+      banned='çev[iİ]r|tercüme|d[iİ]l öğren'
+      boast='(?<!\p{L})en [iİ]y[iİ](?!\p{L})|b[iİ]r numara|hemen [iİ]nd[iİ]r'
       gratis='ücretsiz|bedava'
       erase='temizl'
       names='[iİ]ngilizce|türkçe|tamilce|h[iİ]ntçe|çok d[iİ]ll[iİ]' ;;

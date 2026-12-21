@@ -248,6 +248,11 @@ class CheckEveryLanguageTest(unittest.TestCase):
     def test_a_turkish_dotted_capital_does_not_hide_a_claim(self):
         self.add("tr-TR", "En İyi klavye", "claim Play does not allow")
 
+    def test_turkish_capitals_do_not_hide_banned_wording(self):
+        for words, needle in (("EN İYİ", "claim Play does not allow"), ("ÇEVİRİ", "forbidden term"), ("Dİl öğrenme", "forbidden term")):
+            with self.subTest(words=words):
+                self.add("tr-TR", words, needle)
+
     def test_marks_of_a_claim_fail_in_every_other_language(self):
         for locale in LOCALES[1:]:
             for claim in ("#1", "100%", "100 %", "Best"):
