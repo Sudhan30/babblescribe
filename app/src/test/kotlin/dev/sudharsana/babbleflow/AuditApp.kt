@@ -274,7 +274,7 @@ internal class AuditApp(
                 // has moved off screen and is lost, so wait for the figures of the whole history, as the walk does, before scrolling to the row.
                 awaitInsightsLoaded()
                 compose.awaitTag("insight-more-details"); compose.onNodeWithTag("insight-more-details").performScrollTo().performClick(); compose.waitForIdle()
-                // The Rhythm section is the first detail section that is always there (also with no notes), so a row that did not open fails the walk here.
+                // The processing section is the one detail section that is always there (also with no notes), so a row that did not open fails the walk here.
                 compose.awaitTag("insight-speech-wait")
             }
             listOf(
@@ -314,10 +314,12 @@ internal class AuditApp(
         assertTrue("$surface is laid out at font scale $scales, not $scale", scales.all { it == scale })
     }
 
-    /** Waits until Insights shows the figures of the whole seeded history (12 notes, or 0 with no history), not the page it draws before the notes load. */
+    /** Waits until Insights shows the figures of the whole seeded history (12 notes, or the empty state with no history), not the page it draws before the notes load. */
     private fun awaitInsightsLoaded() = compose.waitUntilIdling {
-        compose.onAllNodesWithTag("insight-takes", useUnmergedTree = true).fetchSemanticsNodes().any { node ->
-            node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.any { it.text == if (populated) "12" else "0" }
+        // With no notes the page shows its empty state and no figures.
+        if (!populated) compose.onAllNodesWithTag("insights-empty-record", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        else compose.onAllNodesWithTag("insight-takes", useUnmergedTree = true).fetchSemanticsNodes().any { node ->
+            node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.any { it.text == "12" }
         }
     }
 

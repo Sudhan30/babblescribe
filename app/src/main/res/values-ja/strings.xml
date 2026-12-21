@@ -1186,7 +1186,6 @@
     <string name="insx_fig_notes">ノート</string>
     <string name="insx_fig_spoken">話した時間</string>
     <string name="insx_fig_not_recorded">記録なし</string>
-    <string name="insx_fig_set_pace">速度を設定</string>
     <string name="insx_filtered_note">フィルター表示中: %1$s。これらの数字は履歴全体ではありません。</string>
     <string name="insx_compare_line">%2$s と比べて %1$s。</string>
     <string name="insx_compare_same_point">前の%1$sの同じ時点</string>
@@ -2724,15 +2723,23 @@
     <string name="problem_microphone_unavailable">マイクを利用できません</string>
     <string name="model_refused_notice">%1$s は BabbleScribe が求めたモデルを受け付けませんでした。</string>
     <string name="model_refused_use">%1$s を使う</string>
-    <string name="insx_fig_saved">節約（推定）</string>
-    <string name="insights_saved_note">節約は毎分%1$d語で入力する場合と比べた推定です。</string>
+    <string name="insights_saved_note">毎分%1$d語で入力する場合と比べた推定です。</string>
     <string name="insights_saved_detail">推定には録音時間があるノートを使います。毎分%1$d語で入力した時間から、録音と待ち時間を引きます。見直しの時間は含みません。</string>
     <string name="insights_highlights">ハイライト</string>
-    <string name="insights_streak_supporting">最長の連続記録：%1$s。この期間の利用日数：%2$d。</string>
     <string name="insights_busiest_time">よく話す時間</string>
-    <string name="insights_words_saved">保存したノートに%1$s</string>
-    <string name="insights_next_milestone">次の節目：%1$s。あと%2$s語です。</string>
+    <string name="insights_words_saved">保存した音声入力に%1$s</string>
+    <string name="insights_next_milestone">次の節目：%1$s。残り%2$s語。</string>
     <string name="insights_words_more">単語とフレーズをもっと表示</string>
     <string name="insights_words_fewer">表示を減らす</string>
     <string name="insights_sum_saved">節約時間の推定：%1$s（毎分%2$d語の入力と比較）</string>
+    <string name="insights_head_saved_week">今週は約%1$s節約しました</string>
+    <string name="insights_head_saved_month">今月は約%1$s節約しました</string>
+    <string name="insights_head_saved_year">今年は約%1$s節約しました</string>
+    <string name="insights_head_saved_all">これまでに約%1$s節約しました</string>
+    <string name="insights_head_saved_past">約%1$s節約しました</string>
+    <string name="insights_longest_streak_all">全履歴の最長連続記録</string>
+    <string name="insights_longest_streak_filtered">この絞り込みでの最長連続記録</string>
+    <string name="insights_active_days_line">この期間の利用日数：%1$d</string>
+    <string name="insights_empty_current">現在の期間に移動</string>
+    <string name="insy_dur_m">%1$d分</string>
 </resources>

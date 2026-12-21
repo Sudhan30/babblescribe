@@ -1186,7 +1186,6 @@
     <string name="insx_fig_notes">Notas</string>
     <string name="insx_fig_spoken">Falado</string>
     <string name="insx_fig_not_recorded">Não registrado</string>
-    <string name="insx_fig_set_pace">Definir ritmo</string>
     <string name="insx_filtered_note">Visualização filtrada: %1$s. Esses números não representam todo o seu histórico.</string>
     <string name="insx_compare_line">%1$s em comparação com %2$s.</string>
     <string name="insx_compare_same_point">o mesmo ponto do período anterior (%1$s)</string>
@@ -2724,15 +2723,23 @@
     <string name="problem_microphone_unavailable">Microfone indisponível</string>
     <string name="model_refused_notice">%1$s não aceitou o modelo que o BabbleScribe pediu.</string>
     <string name="model_refused_use">Usar %1$s</string>
-    <string name="insx_fig_saved">Ganho (estimado)</string>
-    <string name="insights_saved_note">O ganho é uma estimativa em relação a digitar a %1$d palavras por minuto.</string>
+    <string name="insights_saved_note">Estimativa em relação a digitar a %1$d palavras por minuto.</string>
     <string name="insights_saved_detail">A estimativa conta as notas com tempo de gravação: digitá-las a %1$d palavras por minuto, menos gravação e espera. A revisão não conta.</string>
     <string name="insights_highlights">Destaques</string>
-    <string name="insights_streak_supporting">Maior sequência: %1$s. Dias ativos neste período: %2$d.</string>
     <string name="insights_busiest_time">Horário mais ativo</string>
-    <string name="insights_words_saved">%1$s nas suas notas salvas</string>
-    <string name="insights_next_milestone">Próximo marco: %1$s. Faltam %2$s.</string>
+    <string name="insights_words_saved">%1$s nos seus ditados salvos</string>
+    <string name="insights_next_milestone">Próximo marco: %1$s. Restante: %2$s.</string>
     <string name="insights_words_more">Mostrar mais palavras e frases</string>
     <string name="insights_words_fewer">Mostrar menos</string>
     <string name="insights_sum_saved">Tempo economizado estimado: %1$s (digitando a %2$d palavras por minuto)</string>
+    <string name="insights_head_saved_week">Você economizou cerca de %1$s nesta semana</string>
+    <string name="insights_head_saved_month">Você economizou cerca de %1$s neste mês</string>
+    <string name="insights_head_saved_year">Você economizou cerca de %1$s neste ano</string>
+    <string name="insights_head_saved_all">No total, você já economizou cerca de %1$s</string>
+    <string name="insights_head_saved_past">Você economizou cerca de %1$s</string>
+    <string name="insights_longest_streak_all">Maior sequência de todo o histórico</string>
+    <string name="insights_longest_streak_filtered">Maior sequência com estes filtros</string>
+    <string name="insights_active_days_line">Dias ativos neste período: %1$d</string>
+    <string name="insights_empty_current">Ir para o período atual</string>
+    <string name="insy_dur_m">%1$d min</string>
 </resources>

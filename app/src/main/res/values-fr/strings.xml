@@ -1189,7 +1189,6 @@
     <string name="insx_fig_notes">Notes</string>
     <string name="insx_fig_spoken">Parlé</string>
     <string name="insx_fig_not_recorded">Non enregistré</string>
-    <string name="insx_fig_set_pace">Définir le rythme</string>
     <string name="insx_filtered_note">Vue filtrée : %1$s. Ces chiffres ne reflètent pas tout votre historique.</string>
     <string name="insx_compare_line">%1$s par rapport à %2$s.</string>
     <string name="insx_compare_same_point">le même moment de la période précédente (%1$s)</string>
@@ -2727,15 +2726,23 @@
     <string name="problem_microphone_unavailable">Microphone indisponible</string>
     <string name="model_refused_notice">%1$s n’a pas accepté le modèle demandé par BabbleScribe.</string>
     <string name="model_refused_use">Utiliser %1$s</string>
-    <string name="insx_fig_saved">Gain (estimé)</string>
-    <string name="insights_saved_note">Le gain est estimé par rapport à une saisie à %1$d mots par minute.</string>
+    <string name="insights_saved_note">Estimation par rapport à une saisie à %1$d mots par minute.</string>
     <string name="insights_saved_detail">L\'estimation porte sur les notes avec une durée : les saisir à %1$d mots par minute, moins l\'enregistrement et l\'attente. La relecture n\'est pas comptée.</string>
     <string name="insights_highlights">Points clés</string>
-    <string name="insights_streak_supporting">Plus longue série : %1$s. Jours actifs sur cette période : %2$d.</string>
     <string name="insights_busiest_time">Moment le plus actif</string>
-    <string name="insights_words_saved">%1$s dans vos notes enregistrées</string>
-    <string name="insights_next_milestone">Prochain palier : %1$s. Encore %2$s.</string>
+    <string name="insights_words_saved">%1$s dans vos dictées enregistrées</string>
+    <string name="insights_next_milestone">Prochain palier : %1$s. Restant : %2$s.</string>
     <string name="insights_words_more">Afficher plus de mots et d\'expressions</string>
     <string name="insights_words_fewer">Afficher moins</string>
     <string name="insights_sum_saved">Temps gagné estimé : %1$s (saisie à %2$d mots par minute)</string>
+    <string name="insights_head_saved_week">Vous avez gagné environ %1$s cette semaine</string>
+    <string name="insights_head_saved_month">Vous avez gagné environ %1$s ce mois-ci</string>
+    <string name="insights_head_saved_year">Vous avez gagné environ %1$s cette année</string>
+    <string name="insights_head_saved_all">Au total, vous avez gagné environ %1$s</string>
+    <string name="insights_head_saved_past">Vous avez gagné environ %1$s</string>
+    <string name="insights_longest_streak_all">Plus longue série de tout l’historique</string>
+    <string name="insights_longest_streak_filtered">Plus longue série avec ces filtres</string>
+    <string name="insights_active_days_line">Jours actifs sur cette période : %1$d</string>
+    <string name="insights_empty_current">Revenir à la période en cours</string>
+    <string name="insy_dur_m">%1$d min</string>
 </resources>

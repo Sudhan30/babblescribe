@@ -1186,7 +1186,6 @@
     <string name="insx_fig_notes">笔记</string>
     <string name="insx_fig_spoken">说话时长</string>
     <string name="insx_fig_not_recorded">未记录</string>
-    <string name="insx_fig_set_pace">设置速度</string>
     <string name="insx_filtered_note">筛选视图:%1$s。这些数字不代表你的全部历史记录。</string>
     <string name="insx_compare_line">与%2$s相比 %1$s。</string>
     <string name="insx_compare_same_point">上一个%1$s的同一时间点</string>
@@ -2724,15 +2723,23 @@
     <string name="problem_microphone_unavailable">麦克风不可用</string>
     <string name="model_refused_notice">%1$s 未接受 BabbleScribe 请求的模型。</string>
     <string name="model_refused_use">使用 %1$s</string>
-    <string name="insx_fig_saved">节省（估算）</string>
-    <string name="insights_saved_note">节省时间为估算值，对比每分钟打字 %1$d 词。</string>
+    <string name="insights_saved_note">估算值，对比每分钟打字 %1$d 词。</string>
     <string name="insights_saved_detail">估算只计有录音时长的笔记：按每分钟 %1$d 词打字所需时间，减去录音和等待时间。不含检查时间。</string>
     <string name="insights_highlights">亮点</string>
-    <string name="insights_streak_supporting">最长连续记录：%1$s。本时段活跃天数：%2$d。</string>
     <string name="insights_busiest_time">最常使用时段</string>
-    <string name="insights_words_saved">已保存的笔记共 %1$s</string>
-    <string name="insights_next_milestone">下一个里程碑：%1$s。还差 %2$s 词。</string>
+    <string name="insights_words_saved">已保存的听写共 %1$s</string>
+    <string name="insights_next_milestone">下一个里程碑：%1$s。剩余 %2$s 词。</string>
     <string name="insights_words_more">显示更多词语和短语</string>
     <string name="insights_words_fewer">收起</string>
     <string name="insights_sum_saved">预计节省时间：%1$s（按每分钟打字 %2$d 词计算）</string>
+    <string name="insights_head_saved_week">本周您大约节省了 %1$s</string>
+    <string name="insights_head_saved_month">本月您大约节省了 %1$s</string>
+    <string name="insights_head_saved_year">今年您大约节省了 %1$s</string>
+    <string name="insights_head_saved_all">您累计大约节省了 %1$s</string>
+    <string name="insights_head_saved_past">您大约节省了 %1$s</string>
+    <string name="insights_longest_streak_all">全部历史中的最长连续记录</string>
+    <string name="insights_longest_streak_filtered">当前筛选下的最长连续记录</string>
+    <string name="insights_active_days_line">本期活跃天数：%1$d</string>
+    <string name="insights_empty_current">回到当前时段</string>
+    <string name="insy_dur_m">%1$d 分钟</string>
 </resources>

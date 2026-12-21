@@ -4,8 +4,9 @@ BabbleScribe 0.6.0 adds a dedicated **Insights** screen. Open it from the
 **This week** card on Home. The large record button remains in the bottom bar.
 
 Choose **Week**, **Month**, **Year** or **All**, and step back through earlier
-periods. The screen leads with original words, saved notes, recording time and an
-estimate of the time saved. A running period is compared with the same point of
+periods. The screen leads with one sentence, the time saved estimate or the words
+dictated when there is no honest time to give, followed by original words, saved
+notes and recording time. A running period is compared with the same point of
 the previous one. Weeks start on Monday. Dates follow the phone's timezone.
 Future timestamps are excluded. The layout and every definition are in
 [designs/insights.md](designs/insights.md).
@@ -14,11 +15,13 @@ Tap activity bars or use the Previous/Next buttons to inspect a day or month.
 Future days in the current week are labeled Upcoming. Insights opens from the
 This week card on Home, and it is the one place to set the weekly goal.
 
-**Highlights** shows the current and longest streak, the busiest time, the longest
+The current streak sits under that sentence. **Highlights** shows the longest streak,
+the busiest time (from 3 notes), the longest
 note and the next word milestone, plus the best day in the Year and All views.
 Streaks use all available history; a current streak may end yesterday while today
 is still in progress. The other rows use the selected period, except the
-milestone, which counts all saved notes.
+longest streak (all history) and the
+milestone (all saved dictations).
 
 **Your words** shows the top five, with a button for more words and phrases.
 
@@ -59,7 +62,8 @@ latency. Failed or discarded speech requests are not saved, so these measurement
 do not establish an overall success/failure rate. A retry's timing describes its
 successful attempt, not the time spent on earlier failures or deciding to retry.
 
-**Saved (estimate)** is the time typing the timed words would take, less the time
+The **time saved estimate** is the time typing the timed words would take (the
+polished text where polishing shortened a note), less the time
 spent recording and waiting for them, and never below zero. The typing speed is
 your own value, or 36 words a minute until you set one. It is not measured time
 saved: checking and correcting words is not counted. You can turn it off. The

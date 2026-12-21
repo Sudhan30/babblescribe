@@ -1191,7 +1191,6 @@
     <string name="insx_fig_notes">Notes</string>
     <string name="insx_fig_spoken">Spoken</string>
     <string name="insx_fig_not_recorded">Not recorded</string>
-    <string name="insx_fig_set_pace">Set pace</string>
     <string name="insx_filtered_note">Filtered view: %1$s. These numbers are not your whole history.</string>
     <string name="insx_compare_line">%1$s compared with %2$s.</string>
     <string name="insx_compare_same_point">the same point last %1$s</string>
@@ -2730,15 +2729,23 @@
     <string name="problem_microphone_unavailable">Microphone unavailable</string>
     <string name="model_refused_notice">%1$s did not accept the model BabbleScribe asked for.</string>
     <string name="model_refused_use">Use %1$s</string>
-    <string name="insx_fig_saved">Saved (estimate)</string>
-    <string name="insights_saved_note">Saved is an estimate, compared with typing at %1$d words a minute.</string>
+    <string name="insights_saved_note">Estimate, compared with typing at %1$d words a minute.</string>
     <string name="insights_saved_detail">The estimate counts notes with a recording time: typing them at %1$d words a minute, minus recording and waiting. Checking is not counted.</string>
     <string name="insights_highlights">Highlights</string>
-    <string name="insights_streak_supporting">Longest streak: %1$s. Active days in this period: %2$d.</string>
     <string name="insights_busiest_time">Busiest time</string>
-    <string name="insights_words_saved">%1$s in your saved notes</string>
-    <string name="insights_next_milestone">Next milestone: %1$s. %2$s to go.</string>
+    <string name="insights_words_saved">%1$s in your saved dictations</string>
+    <string name="insights_next_milestone">Next milestone: %1$s. Remaining: %2$s.</string>
     <string name="insights_words_more">Show more words and phrases</string>
     <string name="insights_words_fewer">Show fewer</string>
     <string name="insights_sum_saved">Estimated time saved: %1$s (typing at %2$d words a minute)</string>
+    <string name="insights_head_saved_week">You saved about %1$s this week</string>
+    <string name="insights_head_saved_month">You saved about %1$s this month</string>
+    <string name="insights_head_saved_year">You saved about %1$s this year</string>
+    <string name="insights_head_saved_all">You have saved about %1$s so far</string>
+    <string name="insights_head_saved_past">You saved about %1$s</string>
+    <string name="insights_longest_streak_all">Longest streak in all history</string>
+    <string name="insights_longest_streak_filtered">Longest streak with these filters</string>
+    <string name="insights_active_days_line">Active days in this period: %1$d</string>
+    <string name="insights_empty_current">Go to the current period</string>
+    <string name="insy_dur_m">%1$dm</string>
 </resources>

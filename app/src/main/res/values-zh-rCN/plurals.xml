@@ -156,4 +156,24 @@
         <item quantity="one">已读取 %2$d 条笔记中的 %1$d 条 · %3$s · %4$s</item>
         <item quantity="other">已读取 %2$d 条笔记中的 %1$d 条 · %3$s · %4$s</item>
     </plurals>
+    <plurals name="insights_head_words_week">
+        <item quantity="one">本周您听写了 %1$s 个词</item>
+        <item quantity="other">本周您听写了 %1$s 个词</item>
+    </plurals>
+    <plurals name="insights_head_words_month">
+        <item quantity="one">本月您听写了 %1$s 个词</item>
+        <item quantity="other">本月您听写了 %1$s 个词</item>
+    </plurals>
+    <plurals name="insights_head_words_year">
+        <item quantity="one">今年您听写了 %1$s 个词</item>
+        <item quantity="other">今年您听写了 %1$s 个词</item>
+    </plurals>
+    <plurals name="insights_head_words_all">
+        <item quantity="one">您累计听写了 %1$s 个词</item>
+        <item quantity="other">您累计听写了 %1$s 个词</item>
+    </plurals>
+    <plurals name="insights_head_words_past">
+        <item quantity="one">您听写了 %1$s 个词</item>
+        <item quantity="other">您听写了 %1$s 个词</item>
+    </plurals>
 </resources>

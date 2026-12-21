@@ -81,7 +81,7 @@ data class InsightStats(
     val wordLists:InsightWordLists,val pace:InsightPace,val length:InsightLength,
     /** Words and measured waits of the takes in view that have a recording time: the only ones the time saved estimate counts. */
     val timedWords:Long,val timedWaitMs:Long,
-    /** Words in every saved note of the user's own dictation, whatever the period or filters. */
+    /** Words in every saved dictation of the user's own, whatever the period or filters. */
     val lifetimeWords:Long,
 ) {
     /** The newest day of the period that has happened already. */
@@ -95,7 +95,7 @@ data class InsightStats(
         append(c.getString(R.string.insy_sum_counts,r.getQuantityString(R.plurals.insy_original_words,words.coerceIn(0L,Int.MAX_VALUE.toLong()).toInt(),words.toString()),
             r.getQuantityString(R.plurals.insx_takes,takes,takes),r.getQuantityString(R.plurals.insx_active_days_count,activeDays,activeDays))+"\n")
         if(recordedTakes>0)append(c.getString(R.string.insy_sum_recorded,insightDuration(c,recordingMs))+"\n")
-        timeSavedMs(typingWpm)?.let {append(c.getString(R.string.insights_sum_saved,insightDuration(c,it),typingWpm)+"\n")}
+        timeSavedMs(typingWpm)?.takeIf {it>=1000}?.let {append(c.getString(R.string.insights_sum_saved,insightDuration(c,it),typingWpm)+"\n")}
         append(c.getString(if(filter.active)R.string.insy_sum_streak_filtered else R.string.insy_sum_streak_all,r.getQuantityString(R.plurals.insx_days,currentStreak,currentStreak))+"\n")
         if(languages.isNotEmpty())append(c.getString(R.string.insy_sum_langs,languages.joinToString {"${TranscriptWords.languageName(c,it.label)} (${it.takes})"})+"\n")
         if(filter.active)append(r.getQuantityString(R.plurals.insy_filters_applied,filter.count,filter.count)+"\n")
@@ -227,7 +227,8 @@ object Insights {
             takes.count {it.entry.text!=it.entry.original},best,explicitReports.size,
             explicitReports.count {it.entry.requestedLanguage!=it.entry.reportedLanguage},
             days,streakDays,InsightHeatmap(grid.map {it.toList()}),cleanup,wordLists,pace,length,
-            timed.sumOf {it.words},timed.sumOf {(it.entry.recognitionMs ?: 0L).coerceAtLeast(0)+(it.entry.textProcessingMs ?: 0L).coerceAtLeast(0)},
+            // Polishing drops fillers and false starts that nobody would have typed, so a polished take counts whichever is shorter.
+            timed.sumOf {if(insightCleanup(it.entry)==InsightCleanup.CLEANED)minOf(it.words,TranscriptWords.count(it.entry.text).toLong()) else it.words},timed.sumOf {(it.entry.recognitionMs ?: 0L).coerceAtLeast(0)+(it.entry.textProcessingMs ?: 0L).coerceAtLeast(0)},
             valid.sumOf {it.words.toLong()})
     }
     private fun median(values:List<Long>):Double? {
@@ -241,6 +242,8 @@ internal fun insightDuration(c:Context,ms:Long):String {
     val seconds=ms.coerceAtLeast(0)/1000
     return when {
         seconds>=3600->c.getString(R.string.insy_dur_hm,seconds/3600,(seconds%3600)/60)
+        // From ten minutes up the seconds say nothing and push the figure onto a second line.
+        seconds>=600->c.getString(R.string.insy_dur_m,seconds/60)
         seconds>=60->c.getString(R.string.insy_dur_ms,seconds/60,seconds%60)
         else->c.getString(R.string.insy_dur_s,seconds)
     }

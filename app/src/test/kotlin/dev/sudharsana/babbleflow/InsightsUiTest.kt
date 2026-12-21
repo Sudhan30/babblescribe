@@ -78,13 +78,11 @@ class InsightsUiTest {
         }
     }
 
-    /** Waits until the time saved figure at the top of the page shows this text (the page's one place for the typing comparison). */
-    private fun waitSaved(text: String) {
+    /** Waits until the headline shows exactly this sentence (the page's one place for the typing comparison). */
+    private fun waitHeadline(text: String) {
         compose.waitUntilIdling {
             idleMainLooper()
-            compose.onAllNodesWithTag("insight-saved", useUnmergedTree = true).fetchSemanticsNodes().any { node ->
-                node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.any { it.text == text }
-            }
+            hasTagText("insight-headline", text)
         }
     }
 
@@ -152,25 +150,25 @@ class InsightsUiTest {
         compose.activity.appPrefs().edit().putInt("insights_typing_wpm", 1).commit()
         compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
         waitWords("6")
-        compose.onNodeWithTag("insight-saved",useUnmergedTree=true).assertTextEquals("4m 26s")
+        waitHeadline("You saved about 4m 26s this week")
         openMoreDetails()
         compose.onNodeWithText("Change typing pace").performScrollTo().performClick()
         compose.onNodeWithText("Words per minute").assertTextContains("1").performTextReplacement("2")
         compose.onNodeWithText("Save").performClick()
 
-        waitSaved("1m 26s")
-                compose.runOnIdle { runBlocking { history.delete("a") } }
+        waitHeadline("You saved about 1m 26s this week")
+        compose.runOnIdle { runBlocking { history.delete("a") } }
         waitWords("2")
         compose.onNodeWithTag("insight-words").performScrollTo().assertTextEquals("2")
     }
 
-    @Test fun theFourFigureSummaryLeadsAndNoLaterSectionRepeatsAFigure() {
+    @Test fun theHeadlineAndThreeFiguresLeadAndNoLaterSectionRepeatsAFigure() {
         compose.activity.appPrefs().edit().putInt("insights_typing_wpm", 45).commit()
         compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
         waitWords("6")
         compose.onNodeWithTag("insight-summary").assertExists()
-        // Words, notes, spoken time and time saved are all on the page's first screen.
-        listOf("insight-words", "insight-takes", "insight-time", "insight-saved").forEach { tag ->
+        // The headline, words, notes and spoken time are all on the page's first screen.
+        listOf("insight-headline", "insight-words", "insight-takes", "insight-time").forEach { tag ->
             compose.onNodeWithTag(tag, useUnmergedTree = true).assertExists()
         }
         compose.onNodeWithTag("insight-words").assertTextEquals("6")
@@ -183,8 +181,7 @@ class InsightsUiTest {
         compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
         waitWords("6")
         // Six words take 10 s to type at the average and longer than that to record, so nothing is saved and nothing goes negative.
-        compose.onNodeWithTag("insight-saved",useUnmergedTree=true).assertTextEquals("0s")
-        compose.onNodeWithTag("insight-saved-note").assertTextContains("36 words a minute",substring=true)
+        waitHeadline("You dictated 6 words this week")
         assertFalse(compose.activity.appPrefs().contains("insights_typing_wpm"))
         openMoreDetails()
         compose.onNodeWithText("Change typing pace").performScrollTo().assertIsDisplayed()
@@ -196,29 +193,28 @@ class InsightsUiTest {
         prefs.edit().putInt("insights_typing_wpm",2).commit()
         compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
         waitWords("6")
-        compose.onNodeWithTag("insight-saved",useUnmergedTree=true).assertTextEquals("1m 26s")
+        waitHeadline("You saved about 1m 26s this week")
         openMoreDetails()
         compose.onNodeWithText("Change typing pace").performScrollTo().performClick()
         compose.onNodeWithText("Use average (36 words/minute)").performClick()
-        waitSaved("0s")
+        waitHeadline("You dictated 6 words this week")
         assertFalse(prefs.contains("insights_typing_wpm"))
         compose.onNodeWithText("Change typing pace").performScrollTo().performClick()
         compose.onNodeWithText("Turn off typing comparison").performClick()
-        waitForText("Set pace")
-        assertEquals(0,prefs.getInt("insights_typing_wpm",-1))
-        compose.onNodeWithTag("insight-saved", useUnmergedTree = true).assertTextEquals("Set pace")
+        compose.waitUntilIdling { idleMainLooper(); prefs.getInt("insights_typing_wpm",-1) == 0 }
+        waitHeadline("You dictated 6 words this week")
     }
 
     @Test fun aSavedDisabledComparisonStaysOffUntilAverageIsChosen() {
         compose.activity.appPrefs().edit().putInt("insights_typing_wpm",0).commit()
         compose.setContent { BabbleFlowApp(compose.activity,"insights",history) }
         waitWords("6")
-        compose.onNodeWithTag("insight-saved",useUnmergedTree=true).assertTextEquals("Set pace")
+        waitHeadline("You dictated 6 words this week")
         openMoreDetails()
         compose.onNodeWithText("Set your typing pace for a comparison").performScrollTo().performClick()
         compose.onNodeWithText("Words per minute").assertTextContains("36")
         compose.onNodeWithText("Use average (36 words/minute)").performClick()
-        waitSaved("0s")
+        compose.waitUntilIdling { idleMainLooper(); !compose.activity.appPrefs().contains("insights_typing_wpm") }
     }
 
     @Test fun stepperMovesToThePreviousMonthAndFiltersCanBeClearedAgain() {
@@ -438,11 +434,11 @@ class InsightsUiTest {
         compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
         waitWords("6")
         waitTag("insight-streak")
-        compose.onNodeWithTag("insight-streak").assertTextEquals("1 day")
-        compose.onNodeWithTag("insight-busiest-time").assertExists()
+        compose.onNodeWithTag("insight-streak").assertTextEquals("Current streak across all history: 1 day")
+        compose.onNodeWithTag("insight-busiest-time").assertDoesNotExist()
         // All ten words saved, not only the six of this week.
-        compose.onNodeWithTag("insight-milestone").performScrollTo().assertTextContains("10 words in your saved notes")
-            .assertTextContains("Next milestone: 1,000 words. 990 to go.")
+        compose.onNodeWithTag("insight-milestone").performScrollTo().assertTextContains("10 words in your saved dictations")
+            .assertTextContains("Next milestone: 1,000 words. Remaining: 990.")
         // Week names its busiest day over the chart, so the row is left out; All time has no such line for days.
         compose.onNodeWithTag("insight-best-day").assertDoesNotExist()
         compose.onNodeWithTag("insight-range-ALL").performScrollTo().performClick()

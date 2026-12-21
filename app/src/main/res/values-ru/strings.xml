@@ -1186,7 +1186,6 @@
     <string name="insx_fig_notes">Заметки</string>
     <string name="insx_fig_spoken">Время речи</string>
     <string name="insx_fig_not_recorded">Не записано</string>
-    <string name="insx_fig_set_pace">Задать скорость</string>
     <string name="insx_filtered_note">Фильтр: %1$s. Эти цифры не отражают всю вашу историю.</string>
     <string name="insx_compare_line">%1$s по сравнению с периодом: %2$s.</string>
     <string name="insx_compare_same_point">тот же момент прошлого периода (%1$s)</string>
@@ -2724,15 +2723,23 @@
     <string name="problem_microphone_unavailable">Микрофон недоступен</string>
     <string name="model_refused_notice">Сервис %1$s не принял модель, которую запросил BabbleScribe.</string>
     <string name="model_refused_use">Использовать %1$s</string>
-    <string name="insx_fig_saved">Экономия (оценка)</string>
-    <string name="insights_saved_note">Экономия оценена по сравнению с набором при %1$d слов/мин.</string>
+    <string name="insights_saved_note">Оценка по сравнению с набором при %1$d слов/мин.</string>
     <string name="insights_saved_detail">В оценку входят заметки с длительностью записи: набор при %1$d слов/мин минус запись и ожидание. Проверка не учитывается.</string>
     <string name="insights_highlights">Главное</string>
-    <string name="insights_streak_supporting">Самая длинная серия: %1$s. Активных дней за период: %2$d.</string>
     <string name="insights_busiest_time">Самое активное время</string>
-    <string name="insights_words_saved">%1$s в сохранённых заметках</string>
-    <string name="insights_next_milestone">Следующий рубеж: %1$s. Осталось %2$s.</string>
+    <string name="insights_words_saved">%1$s в сохранённых диктовках</string>
+    <string name="insights_next_milestone">Следующий рубеж: %1$s. Остаток: %2$s.</string>
     <string name="insights_words_more">Показать больше слов и фраз</string>
     <string name="insights_words_fewer">Показать меньше</string>
     <string name="insights_sum_saved">Примерно сэкономлено: %1$s (набор при %2$d слов/мин)</string>
+    <string name="insights_head_saved_week">Вы сэкономили около %1$s на этой неделе</string>
+    <string name="insights_head_saved_month">Вы сэкономили около %1$s в этом месяце</string>
+    <string name="insights_head_saved_year">Вы сэкономили около %1$s в этом году</string>
+    <string name="insights_head_saved_all">Всего вы сэкономили около %1$s</string>
+    <string name="insights_head_saved_past">Вы сэкономили около %1$s</string>
+    <string name="insights_longest_streak_all">Самая длинная серия за всю историю</string>
+    <string name="insights_longest_streak_filtered">Самая длинная серия с этими фильтрами</string>
+    <string name="insights_active_days_line">Активных дней за этот период: %1$d</string>
+    <string name="insights_empty_current">Перейти к текущему периоду</string>
+    <string name="insy_dur_m">%1$d мин</string>
 </resources>

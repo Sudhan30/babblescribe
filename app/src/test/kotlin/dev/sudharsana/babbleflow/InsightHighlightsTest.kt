@@ -85,4 +85,29 @@ class InsightHighlightsTest {
         assertFalse(s.summary(c, 0).contains("time saved"))
         assertFalse(s.summary(c).contains("time saved"))
     }
+
+    @Test fun aPolishedTakeCountsTheShorterOfWhatWasSaidAndWhatWasKept() {
+        val now = at("2026-12-16T12:00:00")
+        fun timed(id: String, said: Int, kept: Int, outcome: String) =
+            entry(id, at("2026-12-15T09:00:00"), said, duration = 10_000).copy(text = words(kept), cleanupOutcome = outcome)
+        val s = Insights.calculate(listOf(
+            timed("shorter", 72, 36, "cleaned"), timed("longer", 10, 20, "partial"), timed("edited", 50, 5, ""),
+        ), InsightGrain.WEEK, now, utc)
+        assertEquals(36L + 10L + 50L, s.timedWords)
+        assertEquals("The words figure stays as spoken", 132L, s.words)
+    }
+
+    @Test fun durationsDropSecondsFromTenMinutesUp() {
+        val c = ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertEquals("9m 59s", insightDuration(c, 599_999))
+        assertEquals("10m", insightDuration(c, 600_000))
+        assertEquals("16m", insightDuration(c, 996_000))
+        assertEquals("1h 10m", insightDuration(c, 4_236_000))
+    }
+
+    @Test fun theSharedSummaryLeavesOutASavingOfNothing() {
+        val c = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val s = Insights.calculate(listOf(entry("a", at("2026-12-15T09:00:00"), 6, duration = 60_000)), InsightGrain.WEEK, at("2026-12-16T12:00:00"), utc, c = c)
+        assertFalse(s.summary(c, 36).contains("Estimated time saved"))
+    }
 }

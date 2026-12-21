@@ -21,7 +21,9 @@ import dev.sudharsana.babbleflow.ui.theme.tabular
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** The few things worth knowing at a glance: the streak, the records of the period, the usual time and the next word milestone. */
+private const val BUSIEST_MIN_NOTES = 3
+
+/** The few things worth knowing at a glance: the longest streak, the records of the period, the usual time and the next word milestone. */
 @Suppress("NonObservableLocale")
 @Composable internal fun HighlightsSection(s: InsightStats, navigate: (String) -> Unit) {
     val ctx = localizedContext()
@@ -30,15 +32,17 @@ import java.util.Locale
     fun words(n: Long) = wordsLabel(ctx, n, count(n))
     fun date(day: java.time.LocalDate) = day.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
     Section(stringResource(R.string.insights_highlights), tone = SectionTone.INSIGHTS, style = GroupStyle.Primary) {
+        // The headline has the current streak. Both of these read the whole history, whatever period is on screen.
         ValueRow(
-            stringResource(R.string.insx_current_streak), days(s.currentStreak),
-            supporting = ctx.getString(R.string.insights_streak_supporting, days(s.longestStreak), s.activeDays), tag = "insight-streak",
+            stringResource(if (s.filter.active) R.string.insights_longest_streak_filtered else R.string.insights_longest_streak_all), days(s.longestStreak),
+            supporting = ctx.getString(R.string.insights_active_days_line, s.activeDays), tag = "insight-highlights-streak",
         )
         // Week and Month already name the busiest day over the chart.
         if (s.grain == InsightGrain.YEAR || s.grain == InsightGrain.ALL) {
             s.bestDay?.let { ValueRow(stringResource(R.string.insx_best_day), words(it.words), supporting = date(it.date), tag = "insight-best-day") }
         }
-        s.heatmap.busiest?.let { (day, block) ->
+        // One or two notes do not make a habit, so no usual time is named for them.
+        s.heatmap.busiest?.takeIf { s.takes >= BUSIEST_MIN_NOTES }?.let { (day, block) ->
             ValueRow(
                 stringResource(R.string.insights_busiest_time),
                 ctx.getString(R.string.insy_day_block, InsightHeatmap.dayName(day), InsightHeatmap.blockRange(ctx, block)), tag = "insight-busiest-time",
@@ -75,7 +79,7 @@ import java.util.Locale
             ctx.getString(R.string.insights_words_saved, wordsLabel(ctx, total, count(total))),
             style = MaterialTheme.typography.bodyLarge.tabular(), color = MaterialTheme.colorScheme.onSurface,
         )
-        ProgressLine((total.toFloat() / next).coerceIn(0f, 1f))
+        ProgressLine((total.toFloat() / next).coerceIn(0f, 1f), weeklyGoal = false)
         MutedText(ctx.getString(R.string.insights_next_milestone, wordsLabel(ctx, next, count(next)), count(next - total)))
     }
 }
