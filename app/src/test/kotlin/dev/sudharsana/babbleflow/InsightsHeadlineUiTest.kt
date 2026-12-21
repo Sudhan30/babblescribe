@@ -32,7 +32,7 @@ class InsightsHeadlineUiTest {
     private val compose get() = retrying.compose
     private val zone: ZoneId = ZoneOffset.UTC
     /** A Wednesday, so the week has days behind it and a week before it. */
-    private val now: Instant = LocalDateTime.parse("2026-12-16T12:00:00").toInstant(ZoneOffset.UTC)
+    private var now: Instant = LocalDateTime.parse("2026-12-16T12:00:00").toInstant(ZoneOffset.UTC)
 
     @Before fun setup() {
         compose.activity.appPrefs().edit().clear().commit()
@@ -84,7 +84,7 @@ class InsightsHeadlineUiTest {
     @Test fun theSpeedAndTheStreakSitUnderTheHeadlineAndTheStreakIsNotSaidTwice() {
         show(listOf(thisWeek))
         waitShows("insight-headline", "Estimate, compared with typing at 36 words a minute.")
-        compose.onNodeWithTag("insight-streak").assertTextEquals("Current streak across all history: 1 day")
+        compose.onNodeWithTag("insight-streak").assertTextEquals("Current streak: 1 day")
         compose.onAllNodesWithText("Current streak", substring = true).assertCountEquals(1)
         compose.onNodeWithTag("insight-headline").assertHasClickAction()
     }
@@ -140,7 +140,9 @@ class InsightsHeadlineUiTest {
         compose.onNodeWithTag("insight-filters-toggle").performScrollTo().performClick()
         compose.onNodeWithTag("insight-filter-Source-Floating mic").performScrollTo().performClick()
         compose.waitUntilIdling { compose.onAllNodesWithText("Longest streak with these filters").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("insight-streak").assertTextEquals("Current streak across filtered history: 1 day")
+        compose.onNodeWithTag("insight-streak").assertTextEquals("Current streak with these filters: 1 day")
+        fun top(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+        assertTrue("The filter note comes before the total it limits", top("insight-filtered-note") < top("insight-headline"))
     }
 
     @Test fun aUsualTimeNeedsThreeNotes() {
@@ -173,6 +175,36 @@ class InsightsHeadlineUiTest {
         val line = compose.onNodeWithTag("insight-share-note", useUnmergedTree = true).fetchSemanticsNode()
         val gap = (card.positionInRoot.y + card.size.height) - (line.positionInRoot.y + line.size.height)
         assertTrue("Only $gap px under the last line", gap >= 12 * compose.density.density)
+    }
+
+    @Test fun aStreakThatIsStillAliveShowsInAnEmptyNewWeek() {
+        now = LocalDateTime.parse("2026-12-14T09:00:00").toInstant(ZoneOffset.UTC)
+        show(listOf(note("sunday", "2026-12-13T09:00:00", 5)))
+        waitTag("insights-empty-record")
+        compose.onNodeWithTag("insight-streak").assertTextEquals("Current streak: 1 day")
+        back()
+        waitTag("insight-headline")
+    }
+
+    @Test fun noteWithoutWordsGivesNoZeroHeadline() {
+        val dots = TranscriptEntry(id = "dots", createdAt = LocalDateTime.parse("2026-12-15T09:00:00").toInstant(ZoneOffset.UTC).toEpochMilli(), text = "...", original = "...", durationMs = 60_000)
+        show(listOf(dots))
+        waitTag("insight-summary")
+        absent("insight-headline")
+        compose.onNodeWithTag("insight-streak").assertExists()
+    }
+
+    @Test fun withTheComparisonOffTheHeadlineGivesTheWordsEvenWhenTimeWouldBeSaved() {
+        compose.activity.appPrefs().edit().putInt("insights_typing_wpm", 0).commit()
+        show(listOf(thisWeek))
+        waitShows("insight-headline", "You dictated 1,200 words this week")
+        absent("insight-saved-note")
+    }
+
+    @Test fun theHeadlineIsAHeadingOnTheNodeAScreenReaderFocuses() {
+        show(listOf(thisWeek))
+        waitTag("insight-headline")
+        compose.onNodeWithTag("insight-headline").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
     /** 12 h 59 min is as long as a spoken figure gets in practice, and 9 min 59 s is the longest one that still carries seconds. */

@@ -2745,4 +2745,6 @@
     <string name="insights_active_days_line">Jours actifs sur cette période : %1$d</string>
     <string name="insights_empty_current">Revenir à la période en cours</string>
     <string name="insy_dur_m">%1$d min</string>
+    <string name="insights_streak_current">Série en cours : %1$s</string>
+    <string name="insights_streak_current_filtered">Série en cours avec ces filtres : %1$s</string>
 </resources>

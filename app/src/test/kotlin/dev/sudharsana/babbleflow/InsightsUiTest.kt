@@ -434,7 +434,7 @@ class InsightsUiTest {
         compose.setContent { BabbleFlowApp(compose.activity, "insights", history) }
         waitWords("6")
         waitTag("insight-streak")
-        compose.onNodeWithTag("insight-streak").assertTextEquals("Current streak across all history: 1 day")
+        compose.onNodeWithTag("insight-streak").assertTextEquals("Current streak: 1 day")
         compose.onNodeWithTag("insight-busiest-time").assertDoesNotExist()
         // All ten words saved, not only the six of this week.
         compose.onNodeWithTag("insight-milestone").performScrollTo().assertTextContains("10 words in your saved dictations")

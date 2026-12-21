@@ -42,26 +42,37 @@ private fun headlinePeriod(grain: InsightGrain, offset: Int): HeadlinePeriod = w
     val ctx = localizedContext()
     val period = headlinePeriod(s.grain, s.offset)
     val saved = s.timeSavedMs(typing)?.takeIf { it >= 1000 }
-    val title = if (saved != null) ctx.getString(period.saved, insightDuration(ctx, saved))
-    else ctx.resources.getQuantityString(period.words, s.words.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), count(s.words))
+    // A note with no letters or digits still counts as a note, and "0 words" would be a zero headline.
+    val title = when {
+        saved != null -> ctx.getString(period.saved, insightDuration(ctx, saved))
+        s.words > 0 -> ctx.resources.getQuantityString(period.words, s.words.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), count(s.words))
+        else -> null
+    }
     val style = if (LocalDensity.current.fontScale > 1.3f) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge
     val changePace = stringResource(R.string.insx_change_typing)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-        Column(
+        if (title != null) Column(
             Modifier.fillMaxWidth()
                 .then(if (saved != null) Modifier.clickable(onClickLabel = changePace, role = Role.Button, onClick = onEditTyping) else Modifier)
-                .testTag("insight-headline").semantics(mergeDescendants = true) {},
+                // The heading is on the merged node, which is what a screen reader focuses.
+                .testTag("insight-headline").semantics(mergeDescendants = true) { heading() },
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
         ) {
-            Text(title, Modifier.semantics { heading() }, style = style, color = MaterialTheme.colorScheme.onSurface)
+            Text(title, style = style, color = MaterialTheme.colorScheme.onSurface)
             if (saved != null) MutedText(stringResource(R.string.insights_saved_note, typing), Modifier.testTag("insight-saved-note"))
         }
-        if (s.currentStreak > 0) Text(
-            ctx.getString(
-                if (s.filter.active) R.string.insy_sum_streak_filtered else R.string.insy_sum_streak_all,
-                ctx.resources.getQuantityString(R.plurals.insx_days, s.currentStreak, s.currentStreak),
-            ),
-            Modifier.testTag("insight-streak"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
-        )
+        if (s.currentStreak > 0) CurrentStreakLine(s)
     }
+}
+
+/** The streak as it stands now, whatever period is on screen. */
+@Composable internal fun CurrentStreakLine(s: InsightStats) {
+    val ctx = localizedContext()
+    Text(
+        ctx.getString(
+            if (s.filter.active) R.string.insights_streak_current_filtered else R.string.insights_streak_current,
+            ctx.resources.getQuantityString(R.plurals.insx_days, s.currentStreak, s.currentStreak),
+        ),
+        Modifier.testTag("insight-streak"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
+    )
 }

@@ -2748,4 +2748,6 @@
     <string name="insights_active_days_line">Active days in this period: %1$d</string>
     <string name="insights_empty_current">Go to the current period</string>
     <string name="insy_dur_m">%1$dm</string>
+    <string name="insights_streak_current">Current streak: %1$s</string>
+    <string name="insights_streak_current_filtered">Current streak with these filters: %1$s</string>
 </resources>

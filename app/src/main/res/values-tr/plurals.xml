@@ -173,7 +173,7 @@
         <item quantity="other">Toplamda %1$s sözcük dikte ettiniz</item>
     </plurals>
     <plurals name="insights_head_words_past">
-        <item quantity="one">Bu dönemde %1$s sözcük dikte ettiniz</item>
-        <item quantity="other">Bu dönemde %1$s sözcük dikte ettiniz</item>
+        <item quantity="one">%1$s sözcük dikte ettiniz</item>
+        <item quantity="other">%1$s sözcük dikte ettiniz</item>
     </plurals>
 </resources>

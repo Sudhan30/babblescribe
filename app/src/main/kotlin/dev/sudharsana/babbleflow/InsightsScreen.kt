@@ -266,6 +266,8 @@ private enum class InsightEdit { GOAL, TYPING }
             // An empty period says so in words, with one thing to do: a row of zeros would tell nothing.
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
                 if (s.filter.active) FilteredNote(s.filter)
+                // A streak that ran to yesterday is still alive on the first morning of a new period.
+                if (s.offset == 0 && s.currentStreak > 0) CurrentStreakLine(s)
                 when {
                     s.historyTakes == 0 -> InsightsEmpty(
                         stringResource(R.string.insx_empty_none_title), stringResource(R.string.insx_empty_none_body), Icons.Rounded.BarChart,
@@ -282,9 +284,10 @@ private enum class InsightEdit { GOAL, TYPING }
                 }
             }
         } else Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
+            // Above the headline, so its total is never heard or read before what limits it.
+            if (s.filter.active) FilteredNote(s.filter)
             InsightsHeadline(s, typing, onEditTyping)
             FigureRow(s, Modifier.testTag("insight-summary"))
-            if (s.filter.active) FilteredNote(s.filter)
             // Nothing to compare when both periods hold no words: a "0 words compared with" line would only be noise.
             s.previousWords?.takeIf { it > 0 || s.words > 0 }?.let { previous -> ComparisonLine(s, s.words - previous) }
         }
@@ -451,7 +454,7 @@ private val InsightFilterSaver = listSaver<InsightFilter, Any>(
 
 // Headline figures ----------------------------------------------------------------------------------------------
 
-/** The four figure summary that leads the page: words, notes, spoken time and the estimated time saved, all in tabular digits. Later sections do not repeat them. */
+/** The three figures under the headline: words, notes and spoken time, all in tabular digits. Later sections do not repeat them. */
 @Composable private fun FigureRow(s: InsightStats, modifier: Modifier = Modifier) {
     val ctx = localizedContext()
     // Notes without a recording length have no spoken time to show, and a zero would read as one.

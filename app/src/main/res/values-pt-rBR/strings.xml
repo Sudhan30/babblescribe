@@ -2742,4 +2742,6 @@
     <string name="insights_active_days_line">Dias ativos neste período: %1$d</string>
     <string name="insights_empty_current">Ir para o período atual</string>
     <string name="insy_dur_m">%1$d min</string>
+    <string name="insights_streak_current">Sequência atual: %1$s</string>
+    <string name="insights_streak_current_filtered">Sequência atual com estes filtros: %1$s</string>
 </resources>

@@ -2732,14 +2732,16 @@
     <string name="insights_words_more">显示更多词语和短语</string>
     <string name="insights_words_fewer">收起</string>
     <string name="insights_sum_saved">预计节省时间：%1$s（按每分钟打字 %2$d 词计算）</string>
-    <string name="insights_head_saved_week">本周您大约节省了 %1$s</string>
-    <string name="insights_head_saved_month">本月您大约节省了 %1$s</string>
-    <string name="insights_head_saved_year">今年您大约节省了 %1$s</string>
-    <string name="insights_head_saved_all">您累计大约节省了 %1$s</string>
-    <string name="insights_head_saved_past">您大约节省了 %1$s</string>
+    <string name="insights_head_saved_week">本周你大约节省了 %1$s</string>
+    <string name="insights_head_saved_month">本月你大约节省了 %1$s</string>
+    <string name="insights_head_saved_year">今年你大约节省了 %1$s</string>
+    <string name="insights_head_saved_all">你累计大约节省了 %1$s</string>
+    <string name="insights_head_saved_past">你大约节省了 %1$s</string>
     <string name="insights_longest_streak_all">全部历史中的最长连续记录</string>
     <string name="insights_longest_streak_filtered">当前筛选下的最长连续记录</string>
     <string name="insights_active_days_line">本期活跃天数：%1$d</string>
     <string name="insights_empty_current">回到当前时段</string>
     <string name="insy_dur_m">%1$d 分钟</string>
+    <string name="insights_streak_current">当前连续记录：%1$s</string>
+    <string name="insights_streak_current_filtered">当前筛选下的连续记录：%1$s</string>
 </resources>

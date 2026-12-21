@@ -2742,4 +2742,6 @@
     <string name="insights_active_days_line">Активных дней за этот период: %1$d</string>
     <string name="insights_empty_current">Перейти к текущему периоду</string>
     <string name="insy_dur_m">%1$d мин</string>
+    <string name="insights_streak_current">Текущая серия: %1$s</string>
+    <string name="insights_streak_current_filtered">Текущая серия с этими фильтрами: %1$s</string>
 </resources>

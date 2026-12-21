@@ -2724,7 +2724,7 @@
     <string name="model_refused_notice">%1$s, BabbleScribe’in istediği modeli kabul etmedi.</string>
     <string name="model_refused_use">%1$s kullan</string>
     <string name="insights_saved_note">Dakikada %1$d sözcük yazmaya göre tahmindir.</string>
-    <string name="insights_saved_detail">Tahmin, kayıt süresi olan notları sayar: dakikada %1$d sözcükyle yazma süresinden kayıt ve bekleme çıkarılır. Kontrol sayılmaz.</string>
+    <string name="insights_saved_detail">Tahmin, kayıt süresi olan notları sayar: dakikada %1$d sözcükle yazma süresinden kayıt ve bekleme çıkarılır. Kontrol sayılmaz.</string>
     <string name="insights_highlights">Öne çıkanlar</string>
     <string name="insights_busiest_time">En yoğun zaman</string>
     <string name="insights_words_saved">Kayıtlı dikteleriniz: %1$s</string>
@@ -2742,4 +2742,6 @@
     <string name="insights_active_days_line">Bu dönemde etkin gün: %1$d</string>
     <string name="insights_empty_current">Güncel döneme git</string>
     <string name="insy_dur_m">%1$d dk</string>
+    <string name="insights_streak_current">Güncel seri: %1$s</string>
+    <string name="insights_streak_current_filtered">Bu filtrelerle güncel seri: %1$s</string>
 </resources>

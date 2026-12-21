@@ -2727,7 +2727,7 @@
     <string name="insights_saved_detail">推定には録音時間があるノートを使います。毎分%1$d語で入力した時間から、録音と待ち時間を引きます。見直しの時間は含みません。</string>
     <string name="insights_highlights">ハイライト</string>
     <string name="insights_busiest_time">よく話す時間</string>
-    <string name="insights_words_saved">保存した音声入力に%1$s</string>
+    <string name="insights_words_saved">保存した音声入力は合計%1$s</string>
     <string name="insights_next_milestone">次の節目：%1$s。残り%2$s語。</string>
     <string name="insights_words_more">単語とフレーズをもっと表示</string>
     <string name="insights_words_fewer">表示を減らす</string>
@@ -2742,4 +2742,6 @@
     <string name="insights_active_days_line">この期間の利用日数：%1$d</string>
     <string name="insights_empty_current">現在の期間に移動</string>
     <string name="insy_dur_m">%1$d分</string>
+    <string name="insights_streak_current">現在の連続記録：%1$s</string>
+    <string name="insights_streak_current_filtered">この絞り込みでの現在の連続記録：%1$s</string>
 </resources>

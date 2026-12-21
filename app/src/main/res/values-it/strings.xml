@@ -2723,7 +2723,7 @@
     <string name="problem_microphone_unavailable">Microfono non disponibile</string>
     <string name="model_refused_notice">%1$s non ha accettato il modello richiesto da BabbleScribe.</string>
     <string name="model_refused_use">Usa %1$s</string>
-    <string name="insights_saved_note">Stima rispetto a digitare a %1$d parole al minuto.</string>
+    <string name="insights_saved_note">Stima rispetto alla digitazione a %1$d parole al minuto.</string>
     <string name="insights_saved_detail">La stima riguarda le note con una durata: digitarle a %1$d parole al minuto, meno registrazione e attesa. La revisione non è contata.</string>
     <string name="insights_highlights">In evidenza</string>
     <string name="insights_busiest_time">Momento più attivo</string>
@@ -2742,4 +2742,6 @@
     <string name="insights_active_days_line">Giorni attivi in questo periodo: %1$d</string>
     <string name="insights_empty_current">Vai al periodo corrente</string>
     <string name="insy_dur_m">%1$d min</string>
+    <string name="insights_streak_current">Serie attuale: %1$s</string>
+    <string name="insights_streak_current_filtered">Serie attuale con questi filtri: %1$s</string>
 </resources>

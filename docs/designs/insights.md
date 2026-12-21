@@ -9,7 +9,7 @@ Opening Insights should answer "how am I doing?" without a tap. The screen leads
 ## Layout
 
 1. Range, period and filters (unchanged).
-2. **Headline**, in the page's largest text: the time saved in one sentence, the current streak, and one small line with the assumed typing speed. A tap changes the speed.
+2. **Headline**, in the page's largest text: the time saved in one sentence, the current streak, and one small line with the assumed typing speed. A tap changes the speed when a time is shown.
 3. Three figures: Words, Notes, Spoken.
 4. **Highlights**: longest streak, best day (Year and All only, because Week and Month name it over the chart), busiest time, longest note, next word milestone.
 5. Activity chart.
@@ -26,7 +26,9 @@ Decided 2026-12-21: the owner delegated the decision. The page opens with one pl
 
 * **Sentences:** whole strings for this week, this month, this year, all time and a past period (which drops "this"). No language builds them from parts.
 * **No honest time:** when the comparison is off, nothing has a recording time or the saving is under a second, the headline gives the words dictated. It never shows zero seconds, and the speed line is left out.
-* **Empty period:** a short line and one action (record, clear the filters, or return to the current period). No figures and no headline.
+* **Empty period:** a title, a sentence and one action (record, clear the filters, or return to the current period). No figures and no headline. A current streak that is still alive stays in view.
+* **Filtered view:** the note saying so comes above the headline.
+* **No words:** a view whose notes hold no words has no headline.
 * **Durations:** seconds are dropped from ten minutes up.
 
 ## Definitions
@@ -43,7 +45,7 @@ Decided 2026-12-21: the owner delegated the decision. The page opens with one pl
 | Longest note | The note with the most original words in the period. A tap opens it |
 | Next milestone | The first of 1,000, 5,000, 10,000, 25,000, 50,000, 100,000, 250,000, 500,000, 1,000,000, then each further million, above the words in all saved dictations. Meetings and shared audio are not counted |
 
-Waiting time is subtracted and removed fillers are not counted, so the estimate errs low. Checking and correcting words is not measured, and the note in More details says it is not counted.
+Waiting time is subtracted, and words that polishing removed are not counted. Checking and correcting are not measured, so the real saving can be lower. The note in More details says checking is not counted.
 
 The milestone is hidden when a filter is on or a past period is shown, because it counts every saved dictation. Deleting notes lowers it.
 
