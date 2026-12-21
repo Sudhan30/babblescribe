@@ -138,7 +138,7 @@
     <string name="settings_writing_check">请检查设置</string>
     <string name="settings_typing_keyboard_title">语音键盘</string>
     <string name="settings_typing_keyboard_off">已关闭 · 请在 Android 设置中开启</string>
-    <string name="settings_typing_keyboard_enabled">已开启 · 通过键盘上的麦克风键打开</string>
+    <string name="settings_typing_keyboard_enabled">已开启 · 用键盘按钮切换</string>
     <string name="settings_typing_keyboard_current">你当前的键盘</string>
     <string name="settings_typing_return_title">插入后返回我的键盘</string>
     <string name="settings_typing_return_summary">文字插入后会切换回你自己的键盘。</string>
@@ -1578,7 +1578,7 @@
     <string name="home_see_all">查看全部</string>
     <string name="home_recent_empty">您的笔记会显示在这里。点按“录一段想法”，或按住麦克风。</string>
     <string name="home_other_apps_title">在其他应用中听写</string>
-    <string name="home_other_keyboard_note">配合键盘上的麦克风键使用</string>
+    <string name="home_other_keyboard_note">用键盘按钮切换</string>
     <string name="home_other_floating_note">使用无障碍服务</string>
     <string name="notes_search_hint">搜索笔记</string>
     <string name="notes_filter_all">全部</string>
@@ -1892,7 +1892,7 @@
     <string name="l10n_su_fmic_off">已关闭。开启后，悬浮麦克风可以显示在其他应用中并插入文字。</string>
     <string name="l10n_su_open_a11y">打开无障碍设置</string>
     <string name="l10n_su_kbd_title">语音键盘</string>
-    <string name="l10n_su_kbd_on">已开启。可从键盘的麦克风键打开，或切换到该键盘。</string>
+    <string name="l10n_su_kbd_on">已开启。请用键盘按钮切换到该键盘。</string>
     <string name="l10n_su_kbd_off">已关闭。这是只有麦克风的键盘，无需无障碍权限。</string>
     <string name="l10n_su_choose_kbd">选择键盘</string>
     <string name="l10n_su_turn_on_kbd">开启语音键盘</string>

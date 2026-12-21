@@ -136,7 +136,7 @@
     <string name="settings_writing_check">Check your settings</string>
     <string name="settings_typing_keyboard_title">Voice keyboard</string>
     <string name="settings_typing_keyboard_off">Off · turn it on in Android settings</string>
-    <string name="settings_typing_keyboard_enabled">On · open it from your keyboard\'s mic key</string>
+    <string name="settings_typing_keyboard_enabled">On · switch with the keyboard button</string>
     <string name="settings_typing_keyboard_current">Your current keyboard</string>
     <string name="settings_typing_return_title">Return to my keyboard after inserting</string>
     <string name="settings_typing_return_summary">Switches back to your own keyboard once your words are in.</string>
@@ -1583,7 +1583,7 @@
     <string name="home_see_all">See all</string>
     <string name="home_recent_empty">Your notes appear here. Tap Record a thought, or hold the mic.</string>
     <string name="home_other_apps_title">Dictate in other apps</string>
-    <string name="home_other_keyboard_note">Works with your keyboard\'s mic key</string>
+    <string name="home_other_keyboard_note">Switch with the keyboard button</string>
     <string name="home_other_floating_note">Uses Accessibility</string>
     <string name="notes_search_hint">Search your notes</string>
     <string name="notes_filter_all">All</string>
@@ -1898,7 +1898,7 @@
     <string name="l10n_su_fmic_off">Off. Lets the floating mic appear and insert text in other apps.</string>
     <string name="l10n_su_open_a11y">Open Accessibility settings</string>
     <string name="l10n_su_kbd_title">Voice keyboard</string>
-    <string name="l10n_su_kbd_on">On. Open it from your keyboard\'s mic key or switch to it.</string>
+    <string name="l10n_su_kbd_on">On. Switch to it with the keyboard button.</string>
     <string name="l10n_su_kbd_off">Off. A keyboard with just a microphone, no Accessibility needed.</string>
     <string name="l10n_su_choose_kbd">Choose keyboard</string>
     <string name="l10n_su_turn_on_kbd">Turn on voice keyboard</string>

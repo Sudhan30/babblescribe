@@ -86,8 +86,10 @@ class VoiceKeyboardSetupTest {
     @Test fun `a fresh install reports the keyboard off and the settings summary says how to turn it on`() {
         assertEquals(ImeStatus.OFF, ImeSetup.status(compose.activity))
         assertEquals("Off · turn it on in Android settings", voiceKeyboardSummary(compose.activity, ImeStatus.OFF))
-        assertEquals("On · open it from your keyboard's mic key", voiceKeyboardSummary(compose.activity, ImeStatus.ENABLED))
+        assertEquals("On · switch with the keyboard button", voiceKeyboardSummary(compose.activity, ImeStatus.ENABLED))
         assertEquals("Your current keyboard", voiceKeyboardSummary(compose.activity, ImeStatus.CURRENT))
+        // Gboard and Samsung Keyboard do not open this keyboard from their mic key (ADR 0001), so no status line promises it.
+        assertEquals("On. Switch to it with the keyboard button.", compose.activity.getString(R.string.l10n_su_kbd_on))
         assertEquals("Off · turn it on in Android settings", settingsSummary(compose.activity, compose.activity.appPrefs()).voiceKeyboard)
     }
 
@@ -145,7 +147,7 @@ class VoiceKeyboardSetupTest {
         installModel()
         compose.setContent { BabbleFlowApp(compose.activity, "home", history) }
         compose.onNodeWithText("DICTATE IN OTHER APPS").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Works with your keyboard's mic key").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Switch with the keyboard button").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Uses Accessibility").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Not now").performScrollTo().performClick()
         compose.waitForIdle()
