@@ -196,6 +196,7 @@ Backups to a storage provider are end to end encrypted with a recovery key only 
 * Full description: first paragraph about private voice typing in any app; then how privacy works, stated accurately (no developer server, no analytics, on phone models, or audio goes to the provider you choose with your own key); "multilingual" only after the first paragraph; provider names only as compatibility ("ElevenLabs speech to text", "your own OpenAI key"); last line verbatim: "Not affiliated with ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic or Google."
 * Never: language learning, translation, tutor, fluency, lessons, practise speaking; no single language named in the short description or first paragraph (the app is language neutral); no Babbel like orange or rounded wordmark in graphics; no provider logos.
 * `play/listing/en-US/*.txt` lives in the repo; `scripts/check-listing.sh` enforces the rules above and Play's length limits (30, 80, 4000).
+* Amendment, decided on 2026-12-21 (the owner delegated the decision): the short description is "Private voice typing and voice keyboard. Offline speech to text. No ads.", replacing the tagline above. The listing also exists in es-ES, fr-FR, it-IT, ja-JP, pt-BR, ru-RU, tr-TR and zh-CN under `play/listing/`, and the script checks each folder.
 
 ### 9. Demo videos
 
