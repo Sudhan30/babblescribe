@@ -106,7 +106,7 @@ import kotlinx.coroutines.launch
     var versions by remember(noteId) { mutableStateOf<List<NoteVersion>>(emptyList()) }
     LaunchedEffect(noteId, revision) {
         val now = history.entry(noteId)
-        val list = runCatching { history.versionsOf(noteId) }.getOrDefault(emptyList())
+        val list = runCatching { history.versionsOf(noteId) }.getOrElse { if (it is CancellationException) throw it else emptyList() }
         saved = now; versions = list
     }
     val byId = remember(versions) { versions.associateBy { it.id } }
