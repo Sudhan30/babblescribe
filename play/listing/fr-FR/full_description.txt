@@ -2,7 +2,7 @@ La saisie vocale privée pour Android. Parlez, BabbleScribe transforme votre voi
 Dictez hors ligne après un seul téléchargement de modèle. Gratuit et open source, sans publicité ni compte.
 
 La dictée dans vos applications
-• Clavier vocal (facultatif) : un clavier avec un micro et sans touches de lettres. Passez sur ce clavier, parlez, et vos mots arrivent dans le champ de texte.
+• Clavier vocal (facultatif) : un clavier avec un micro et sans touches de lettres. Passez sur ce clavier, touchez le micro, parlez, et vos mots arrivent dans le champ de texte.
 • Micro flottant (facultatif) : un petit micro qui apparaît par-dessus les autres applications quand un clavier est ouvert et place vos mots dans le champ que vous utilisiez.
 • Dans BabbleScribe : touchez « Enregistrer une idée », parlez, puis gardez ou modifiez la note.
 • Tuile des réglages rapides et widget d'écran d'accueil (facultatifs) pour démarrer une note vocale.
@@ -15,7 +15,7 @@ Choisissez où la voix est reconnue
 
 La retouche, désactivée tant que vous ne l'activez pas
 • La retouche peut améliorer la ponctuation, retirer les mots de remplissage et corriger légèrement la grammaire.
-• Elle peut se faire sur le téléphone avec un modèle téléchargé, sans envoyer vos mots, ou avec le service ou le serveur de votre choix.
+• Elle peut se faire sur le téléphone avec un modèle téléchargé (sur les téléphones avec assez de mémoire), sans envoyer vos mots, ou avec le service ou le serveur de votre choix.
 • Si la retouche échoue, vos mots d'origine sont conservés.
 
 Réunions et intervenants

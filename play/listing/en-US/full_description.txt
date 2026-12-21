@@ -2,7 +2,7 @@ Private voice typing for Android. Speak, and BabbleScribe turns your speech into
 Dictate offline after a one time model download. Free and open source, with no ads and no account.
 
 Dictation in your apps
-• Voice keyboard (optional): a keyboard with a microphone and no letter keys. Switch to it, speak, and your words go into the text field.
+• Voice keyboard (optional): a keyboard with a microphone and no letter keys. Switch to it, tap the mic, speak, and your words go into the text field.
 • Floating mic (optional): a small microphone that appears over other apps while a keyboard is open and puts your words into the field you were using.
 • In BabbleScribe: tap Record a thought, speak, then keep or edit the note.
 • Quick Settings tile and home screen widget (optional) to start a voice note.
@@ -15,7 +15,7 @@ Choose where speech is recognised
 
 Polishing, off until you turn it on
 • Polishing can improve punctuation, remove filler words and lightly correct grammar.
-• Run it on your phone with a downloaded model, so your words are not sent anywhere, or with a service or server you choose.
+• Run it on your phone with a downloaded model (on phones with enough memory), so your words are not sent anywhere, or with a service or server you choose.
 • If polishing fails, your original words are kept.
 
 Meetings with speakers

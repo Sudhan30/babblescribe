@@ -2,7 +2,7 @@ Escribe con la voz de forma privada en Android. Habla y BabbleScribe convierte t
 Dicta sin conexión tras descargar un modelo una sola vez. Gratis y de código abierto, sin anuncios ni cuenta.
 
 Dictado en tus aplicaciones
-• Teclado de voz (opcional): un teclado con un micrófono y sin teclas de letras. Cambia a él, habla y tus palabras entran en el campo de texto.
+• Teclado de voz (opcional): un teclado con un micrófono y sin teclas de letras. Cambia a él, toca el micrófono, habla y tus palabras entran en el campo de texto.
 • Micrófono flotante (opcional): un pequeño micrófono que aparece sobre otras aplicaciones mientras hay un teclado abierto y pone tus palabras en el campo que estabas usando.
 • En BabbleScribe: toca «Grabar una idea», habla y guarda o edita la nota.
 • Mosaico de ajustes rápidos y widget de pantalla de inicio (opcionales) para empezar una nota de voz.
@@ -15,10 +15,10 @@ Elige dónde se reconoce tu voz
 
 Pulido, desactivado hasta que lo actives
 • El pulido puede mejorar la puntuación, quitar muletillas y corregir levemente la gramática.
-• Puede hacerse en el teléfono con un modelo descargado, sin enviar tus palabras a ningún sitio, o con el servicio o servidor que elijas.
+• Puede hacerse en el teléfono con un modelo descargado (en teléfonos con memoria suficiente), sin enviar tus palabras a ningún sitio, o con el servicio o servidor que elijas.
 • Si el pulido falla, se conservan tus palabras originales.
 
-Reuniones con hablantes
+Reuniones: quién dijo qué
 • Graba una reunión y toca «Encontrar quién habló». El teléfono puede distinguir a los hablantes tras una descarga, o puedes usar ElevenLabs con tu clave.
 • Mientras grabas no se envía nada, y antes de enviar la grabación ves adónde puede ir.
 
@@ -33,11 +33,11 @@ Privacidad
 Más funciones
 • Busca, edita, fija, comparte y exporta tus notas.
 • Diccionario personal para nombres y palabras, y fragmentos para textos que usas a menudo.
-• Estadísticas: palabras de la semana, tiempo de grabación, rachas y objetivos.
+• Estadísticas: palabras de la semana, tiempo de grabación, rachas y metas.
 • Los idiomas disponibles dependen del modelo de voz o del servicio que elijas.
 
 Servicio de Accesibilidad
-El micrófono flotante usa el servicio de Accesibilidad de Android para mostrarse sobre otras aplicaciones e insertar el texto dictado. BabbleScribe no es una herramienta de accesibilidad. El servicio es opcional y lo activas tú. Se salta los campos que las aplicaciones marcan como contraseña. Lo que ve en pantalla se queda en el teléfono, salvo que los comandos de voz, si los activas, envían el texto del campo actual a la conexión de redacción que elijas o a tu servidor. Todo lo demás funciona sin el servicio.
+El micrófono flotante usa el servicio de Accesibilidad de Android para mostrarse sobre otras aplicaciones e insertar el texto dictado. BabbleScribe no es una herramienta de accesibilidad. El servicio es opcional y lo activas tú. Se salta los campos que las aplicaciones marcan como contraseña. Lo que ve en pantalla se queda en el teléfono, con una excepción: los comandos de voz, si los activas, envían el texto del campo actual a la conexión de redacción que elegiste o a tu servidor. Todo lo demás funciona sin el servicio.
 
 Requisitos
 Android 11 o posterior en un teléfono ARM64. Para mayores de 18 años.

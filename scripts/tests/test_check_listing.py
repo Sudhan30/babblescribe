@@ -237,8 +237,46 @@ class CheckEveryLanguageTest(unittest.TestCase):
                 self.add(locale, "Murmur", "forbidden term")
                 self.add(locale, "a\u2014b", "no dashes")
 
+    def test_a_language_name_up_front_fails_in_each_language(self):
+        names = {"es-ES": "Inglés", "fr-FR": "Anglais", "it-IT": "Inglese", "ja-JP": "英語", "pt-BR": "Inglês",
+                 "ru-RU": "Английский", "tr-TR": "İngilizce", "zh-CN": "英语"}
+        self.assertEqual(set(LOCALES) - {"en-US"}, set(names))
+        for locale, name in names.items():
+            with self.subTest(locale=locale):
+                self.expect_fail(locale, "short_description.txt", lambda t, name=name: name + "\n", "no language is named")
+
+    def test_a_turkish_dotted_capital_does_not_hide_a_claim(self):
+        self.add("tr-TR", "En İyi klavye", "claim Play does not allow")
+
+    def test_marks_of_a_claim_fail_in_every_other_language(self):
+        for locale in LOCALES[1:]:
+            for claim in ("#1", "100%", "100 %", "Best"):
+                with self.subTest(locale=locale, claim=claim):
+                    self.add(locale, claim, "claim Play does not allow")
+
+    def test_an_english_claim_word_is_an_everyday_word_elsewhere(self):
+        path = self.tree / "es-ES" / "short_description.txt"
+        path.write_text("El audio no sale\n", encoding="utf-8")
+        code, output = run(self.tree)
+        self.assertEqual(0, code, output)
+
+    def test_a_title_or_short_description_of_two_lines_fails(self):
+        for locale in LOCALES:
+            with self.subTest(locale=locale):
+                self.expect_fail(locale, "title.txt", lambda t: "BabbleScribe\nx\n", "title and short description must be one line")
+                self.expect_fail(locale, "short_description.txt", lambda t: "Private voice typing\nx\n", "title and short description must be one line")
+
+    def test_an_empty_file_fails(self):
+        for locale in LOCALES:
+            for name in ("title.txt", "short_description.txt", "full_description.txt"):
+                with self.subTest(locale=locale, name=name):
+                    self.expect_fail(locale, name, lambda t: "", "a listing file is empty")
+
     def test_a_price_word_fails_in_a_short_description(self):
-        for locale, word in (("es-ES", "Gratis"), ("ru-RU", "Бесплатно"), ("zh-CN", "免费")):
+        words = {"es-ES": "Gratis", "fr-FR": "Gratuit", "it-IT": "Gratis", "ja-JP": "無料", "pt-BR": "Grátis",
+                 "ru-RU": "Бесплатно", "tr-TR": "Ücretsiz", "zh-CN": "免费"}
+        self.assertEqual(set(LOCALES) - {"en-US"}, set(words))
+        for locale, word in words.items():
             with self.subTest(locale=locale):
                 self.expect_fail(locale, "short_description.txt", lambda t, word=word: word + "\n", "claim Play does not allow")
 

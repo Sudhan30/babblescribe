@@ -80,10 +80,10 @@ rules_for() {
     tr-TR)
       DISCLAIMER='ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic veya Google ile bağlantılı değildir.'
       banned='çevir|tercüme|dil öğren'
-      boast='\ben iyi\b|bir numara|hemen indir'
+      boast='\ben [iİ]yi\b|b[iİ]r numara|hemen [iİ]nd[iİ]r'
       gratis='ücretsiz|bedava'
       erase='temizl'
-      names='ingilizce|türkçe|tamilce|hintçe|çok dilli' ;;
+      names='[iİ]ngilizce|türkçe|tamilce|h[iİ]ntçe|çok d[iİ]ll[iİ]' ;;
     zh-CN)
       DISCLAIMER='本应用与 ElevenLabs、OpenAI、OpenRouter、Groq、Anthropic 和 Google 无任何关联。'
       banned='翻译|语言学习|学习语言|外语学习|学外语'
