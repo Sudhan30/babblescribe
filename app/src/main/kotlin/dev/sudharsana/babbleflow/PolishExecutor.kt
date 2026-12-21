@@ -64,7 +64,12 @@ internal sealed interface PolishOutcome<out T> {
         val error: Throwable?, val step: Int, val failedSteps: Int,
         /** The earliest step that failed for this section and its error: the one a user-facing notice names. -1 and null when none failed. */
         val firstStep: Int = -1, val firstError: Throwable? = null,
+        /** The steps that were asked and failed. */
+        val tried: Set<Int> = emptySet(),
     ) : PolishOutcome<Nothing>
+
+    /** A large part must be asked again in sections, from [step] on. [before] holds the steps that failed for it before that one. */
+    class Split(val step: Int, val before: Failed) : PolishOutcome<Nothing>
 }
 
 /**
@@ -73,7 +78,8 @@ internal sealed interface PolishOutcome<out T> {
  * skipped for the rest of the run, a rate limit cools the step, and offline or server trouble skips it after two in a row (one for a
  * step on the user's own network when it is offline). A step that is cloud while [cloudOff] is set is never asked.
  *
- * Requests never exceed sections times eligible steps, plus one short rate limit wait and one wait for a Themes run.
+ * Requests never exceed sections times eligible steps, plus one short rate limit wait and one wait for a Themes run. A large part adds at most one
+ * request per step that can take one, before its sections are asked (ADR-004 amendment of 2026-12-21).
  * Nothing here reads the network, so a test drives it with fakes.
  */
 internal class PolishExecutor(
@@ -119,26 +125,37 @@ internal class PolishExecutor(
     /** True when no step can be asked any more this run, so the remaining sections fail at once with no request. */
     fun exhausted() = (sticky until steps.size).none { skipReason(it) == null }
 
-    suspend fun <T> run(call: suspend (Int) -> T): PolishOutcome<T> {
+    /** The step the next request would go to, or null when none can be asked. */
+    fun next(without: Set<Int> = emptySet()): Int? = (sticky until steps.size).firstOrNull { it !in without && skipReason(it) == null }
+
+    /**
+     * [weight] is how many sections this request covers. Only steps [allowed] are asked. A failure [splits] accepts ends the walk at once with
+     * [PolishOutcome.Split] and leaves the step's health alone: the same step is then asked for the sections.
+     */
+    suspend fun <T> run(
+        weight: Int = 1, allowed: (Int) -> Boolean = { true }, splits: (Int, Throwable) -> Boolean = { _, _ -> false }, call: suspend (Int) -> T,
+    ): PolishOutcome<T> {
         var best: Throwable? = null
         var bestRank = -1
         var bestStep = -1
         var failedSteps = 0
         var firstStep = -1
         var firstError: Throwable? = null
+        val tried = mutableSetOf<Int>()
         for (index in sticky until steps.size) {
+            if (!allowed(index)) continue
             if (skipReason(index) != null) {
                 state[index].skipped++
                 continue
             }
             val later = (index + 1 until steps.size).any { skipReason(it) == null }
-            var result = attempt(index, call)
+            var result = attempt(index, weight, splits, call)
             if (result is Attempt.Err) {
                 val failure = TextFailure.of(result.error)
                 if (failure.kind == FailureKind.RATE_LIMITED && !later && failure.retryAfterMs != null && failure.retryAfterMs <= SHORT_WAIT_MS) {
                     // The only time one step is asked twice for the same section, and only when it is the last one left.
                     wait(failure.retryAfterMs)
-                    result = attempt(index, call)
+                    result = attempt(index, weight, splits, call)
                 }
             }
             when (result) {
@@ -148,6 +165,8 @@ internal class PolishExecutor(
                     return PolishOutcome.Ok(result.value as T, index)
                 }
                 is Attempt.Err -> {
+                    if (splits(index, result.error)) return PolishOutcome.Split(index, PolishOutcome.Failed(best, bestStep, failedSteps, firstStep, firstError, tried))
+                    tried += index
                     failedSteps++
                     if (firstError == null) { firstStep = index; firstError = result.error }
                     val rank = rank(TextFailure.of(result.error).kind)
@@ -159,7 +178,7 @@ internal class PolishExecutor(
                 }
             }
         }
-        return PolishOutcome.Failed(best, bestStep, failedSteps, firstStep, firstError)
+        return PolishOutcome.Failed(best, bestStep, failedSteps, firstStep, firstError, tried)
     }
 
     private sealed interface Attempt {
@@ -167,15 +186,15 @@ internal class PolishExecutor(
         class Err(val error: Throwable) : Attempt
     }
 
-    private suspend fun <T> attempt(index: Int, call: suspend (Int) -> T): Attempt {
+    private suspend fun <T> attempt(index: Int, weight: Int, splits: (Int, Throwable) -> Boolean, call: suspend (Int) -> T): Attempt {
         var result = one(index, call)
         // A Themes run holds the paired server's one GPU gate. A busy answer then means "wait", not "move on" (ADR-003).
         if (result is Attempt.Err && steps[index].paired && LabelGate.holding() && TextFailure.of(result.error).kind == FailureKind.RATE_LIMITED) {
             if (waitForThemes()) result = one(index, call)
         }
         when (result) {
-            is Attempt.Done<*> -> state[index].apply { ok++; streak = 0 }
-            is Attempt.Err -> record(index, result.error)
+            is Attempt.Done<*> -> state[index].apply { ok += weight; streak = 0 }
+            is Attempt.Err -> if (!splits(index, result.error)) record(index, result.error)
         }
         return result
     }

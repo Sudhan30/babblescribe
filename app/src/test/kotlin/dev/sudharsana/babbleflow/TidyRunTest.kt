@@ -155,10 +155,15 @@ class TidyRunTest : PolishStylesFixture() {
         val note = (1..400).joinToString(" ") { "alpha" }       // two parts
         val originals = FaithfulCleanup.sections(sequenceOf(note)).map { it.target }.toList()
         assertEquals(2, originals.size)
-        val stalls = DictationCleaner { document, _, _, _, _ -> document.onSection!!(0, "Polished first part.", true); kotlinx.coroutines.delay(5_000); DictationCleanupResult("x", "cleaned") }
+        val stalls = DictationCleaner { document, _, _, _, _ -> document.onSection!!(0, "Polished first part.", true, 1); kotlinx.coroutines.delay(5_000); DictationCleanupResult("x", "cleaned") }
         val r = runBlocking { TidyRun.run(c, PolishStyles.LIGHT, note, false, cleaner = stalls, timeoutMs = 200) }
         assertTrue(r.line, r.keepable); assertEquals("1 of 2 parts tidied · the rest kept as it was", r.partial)
         assertTrue(r.line.startsWith("Stopped early")); assertTrue(r.after!!.startsWith("Polished first part.")); assertTrue(r.after!!.endsWith(originals[1]))
+    }
+    @Test fun `a part that covers several sections replaces all of them once`() {
+        val originals = listOf("one \n", "two \n", "three")
+        assertEquals("One, two. \nthree", TidyRun.rejoin(originals, mapOf(0 to "One, two."), mapOf(0 to 2)))
+        assertEquals("one \nTwo, three.", TidyRun.rejoin(originals, mapOf(1 to "Two, three."), mapOf(1 to 2)))
     }
     @Test fun `parts are put back with the note's own whitespace`() {
         val originals = listOf("one two \n", "three four")

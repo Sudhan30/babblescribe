@@ -113,6 +113,8 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
         require(revision.matches(Regex("[a-f0-9]{64}")) && index>=0)
         return String(read(id,"clean-$revision-$index"),Charsets.UTF_8)
     }
+    /** Parts 0 until [parts] of [revision], or null when any is missing. A partial note filed in large parts has them all, kept words included. */
+    fun allClean(id:String,revision:String,parts:Int):List<String>? = if(parts<=0)null else runCatching {(0 until parts).map {clean(id,revision,it)}}.getOrNull()
     @Synchronized fun clean(id:String,revision:String,index:Int,text:String) {
         require(revision.matches(Regex("[a-f0-9]{64}")) && index>=0 && text.length<=10_000)
         write(id,"clean-$revision-$index",text.toByteArray())
@@ -179,6 +181,8 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
             return
         }
         if(!original && entry.cleanupOutcome=="partial") {
+            val filed=allClean(id,entry.cleanupRevision,entry.cleanupParts)
+            if(filed!=null) {filed.forEachIndexed {i,part->if(i>0)out.write('\n'.code);out.write(part.toByteArray())};return}
             // Cleaned sections where they succeeded, the spoken words for the rest.
             val raw=(0 until entry.transcriptChunks).asSequence().map {text(id,it).original}
             for((i,section) in FaithfulCleanup.sections(raw).withIndex()) {if(i>0)out.write('\n'.code);out.write(runCatching {clean(id,entry.cleanupRevision,i)}.getOrDefault(section.target).toByteArray())}

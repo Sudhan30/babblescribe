@@ -170,16 +170,19 @@ object CleanupRouting {
 
 /** Raw parts are read lazily, and completed sections are encrypted separately from ASR output. */
 /**
- * [onSection] hears each section as soon as it is settled: its index, the text it now has (the tidied text, or its original words when it
- * failed) and whether it was tidied. A caller that must keep finished sections when the run is cut short reads them from here.
+ * [onSection] hears each part as soon as it is settled: the index of its first section, the text it now has (the tidied text, or its original words
+ * when it failed), whether it was tidied and how many sections it covers. A caller that must keep finished parts when the run is cut short reads them
+ * from here.
  */
-class CleanupDocument(private val raw:()->Sequence<String>,val store:VoiceRecordingStore?=null,val id:String="",val onSection:((Int,String,Boolean)->Unit)?=null) {
+class CleanupDocument(private val raw:()->Sequence<String>,val store:VoiceRecordingStore?=null,val id:String="",val onSection:((Int,String,Boolean,Int)->Unit)?=null) {
     fun parts()=raw()
     fun preview(original:Boolean=false):String {
         val b=StringBuilder()
         val record=store?.get(id)
+        val filed=if(!original && record?.cleanupOutcome=="partial")store!!.allClean(id,record.cleanupRevision,record.cleanupParts) else null
         val parts=if(!original && record?.cleanupOutcome in setOf("cleaned","empty"))
             (0 until record!!.cleanupParts).asSequence().map {store!!.clean(id,record.cleanupRevision,it)}
+        else if(filed!=null)filed.asSequence()
         else if(!original && record?.cleanupOutcome=="partial")
             FaithfulCleanup.sections(raw()).mapIndexed {index,section->runCatching {store!!.clean(id,record.cleanupRevision,index)}.getOrDefault(section.target)}
         else raw()
@@ -231,7 +234,9 @@ class CleanupHttpException(val code:Int,val outcome:String,val reason:String,val
     /** The server's `kind` of a 422: empty, too_long, assistant, overflow or prompt. Empty on older servers. */
     val kind:String="",
     /** The service refused the model the step asked for, by the strict rule of [ModelRefusal] (ADR-0017 section 4). A yes or no, in memory only: nothing from the body is kept. Never set for the paired server. */
-    val modelRefused:Boolean=false):java.io.IOException("HTTP $code $outcome")
+    val modelRefused:Boolean=false,
+    /** The service refused the request for its size: the text, or the output budget asked for. A yes or no, in memory only. */
+    val tooLarge:Boolean=code==413):java.io.IOException("HTTP $code $outcome")
 /** Server-advertised time budgets; every field falls back to a sane default for older servers. */
 data class CleanupBudget(val startupS:Double=45.0,val baseS:Double=8.0,val perKcharS:Double=6.0,val maxS:Double=30.0) {
     fun generationS(chars:Int)=minOf(maxS,baseS+perKcharS*chars/1000)
@@ -397,30 +402,75 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                 if(style.id==PolishStyles.CUSTOM && (PolishStyles.CUSTOM !in capability.styles || capability.custom==null))
                     return unsupportedCustom(document,store,elapsed())
             }
-            val whole=if(style.id==PolishStyles.CUSTOM)wholeNote(document,wholeLimit(route,capability,style)) else null
-            val revision=document.fingerprint(route,language,dictionary,style,whole!=null)
-            val sections=if(whole!=null)sequenceOf(CleanupSection(whole)) else FaithfulCleanup.sections(document.parts())
-            for((index,section) in sections.withIndex()) {
+            // A connection step takes as much text as one answer can hold (CloudPolishPlan). The phone and the paired server take one section at a time.
+            fun takesLargeParts(i:Int)=connections[i] && chain[i].profile!=null
+            // A Custom note whose first step is not a connection goes whole when it is short, exactly as before.
+            val whole=if(style.id==PolishStyles.CUSTOM && !takesLargeParts(0))wholeNote(document,wholeLimit(route,capability,style)) else null
+            val large=whole==null && chain.indices.any {takesLargeParts(it)}
+            val tag=if(large)LARGE_PARTS else ""
+            val revision=document.fingerprint(route,language,dictionary,style,whole!=null,tag)
+            val sections=(if(whole!=null)sequenceOf(CleanupSection(whole)) else FaithfulCleanup.sections(document.parts())).iterator()
+            // The sections read ahead but not yet settled. A large part is a run of them.
+            val ahead=ArrayDeque<CleanupSection>()
+            fun has(n:Int):Boolean {while(ahead.size<=n && sections.hasNext())ahead.add(sections.next());return ahead.size>n}
+            // The note's parts when they are large: a part's answer may be longer than the store holds in one, and readers join parts with a new line.
+            val view=mutableListOf<String>()
+            // Sections of a large part that are being asked again one at a time, and what already failed for that part.
+            var singles=0;var before:PolishOutcome.Failed?=null
+            var parts=0
+            while(has(0)) {
                 currentCoroutineContext().ensureActive();check(CleanupRouting.current(context,route))
-                // Part 0 is the whole note: one request, so there are no part numbers to show.
-                progress(if(whole!=null)0 else index+1);total++
-                val cached=if(store!=null)runCatching {store.clean(id,revision,index)}.getOrNull() else null
-                var text=cached;var failure:String?=null;var skipped=false
+                val start=total
+                val hit=if(store==null)null else if(large)readPart(store,id,revision,start)?.takeIf {has(it.second-1)}
+                    else runCatching {store.clean(id,revision,start) to 1}.getOrNull()
+                var span=hit?.second ?: 1
+                val tried=before?.tried.orEmpty()
+                val first=executor.next(tried)
+                if(hit==null && large && singles==0 && first!=null && takesLargeParts(first)) {
+                    var tokens=CloudPolishPlan.estimateTokens(ahead[0].target)
+                    while(has(span) && readPart(store,id,revision,start+span)==null) {
+                        tokens+=CloudPolishPlan.estimateTokens(ahead[span].target)
+                        if(tokens>CloudPolishPlan.PART_TOKENS)break
+                        span++
+                    }
+                }
+                val section=if(span==1)ahead[0] else CleanupSection(buildString {for(i in 0 until span)append(ahead[i].target)},ahead[0].before,ahead[span-1].after)
+                // Part 0 is the whole note in one request: there are no part numbers to show.
+                progress(if(whole!=null || (start==0 && span>1 && !has(span)))0 else start+1)
+                var text=hit?.first;var failure:String?=null;var skipped=false
                 if(text==null) {
                     // When no step can be asked any more this run, the remaining sections fail at once and keep their original words.
                     if(executor.exhausted()) {skipped=true;failure=kinds.maxByOrNull {it.value}?.key ?: "unavailable"}
                     else {
-                        val outcome=executor.run {i->
+                        // A large part only goes to the connection steps before the next step that takes sections, so the order of steps holds.
+                        val stop=if(span==1)chain.size else (first!! until chain.size).firstOrNull {!takesLargeParts(it) && executor.next((0 until it).toSet())==it} ?: chain.size
+                        var checkRefused=false
+                        var outcome=executor.run(
+                            weight=span,
+                            allowed={it<stop && it !in tried},
+                            splits={_,e->span>1 && (checkRefused || splitsPart(e))},
+                        ) {i->
                             val step=chain[i]
+                            checkRefused=false
                             if(step.onPhone)onPhone(section,language)
                             else if(step.phoneModel)localModel(step,style,section,language,dictionary,usages[i])
-                            else request(step,style,section,whole!=null,language,dictionary,cold=executor.okCount(i)==0 || streak>0,usage=usages[i])
+                            else request(step,style,section,whole!=null,language,dictionary,cold=executor.okCount(i)==0 || streak>0,usage=usages[i],large=span>1) {checkRefused=true}
+                        }
+                        if(outcome is PolishOutcome.Split) {singles=span;before=outcome.before;continue}
+                        if(span>1 && outcome is PolishOutcome.Failed && executor.next(outcome.tried)?.let {!takesLargeParts(it)}==true) {
+                            singles=span;before=outcome;continue
+                        }
+                        val carried=before
+                        if(carried!=null && outcome is PolishOutcome.Failed) {
+                            outcome=PolishOutcome.Failed(outcome.error ?: carried.error,if(outcome.error!=null)outcome.step else carried.step,carried.failedSteps+outcome.failedSteps,
+                                if(carried.firstError!=null)carried.firstStep else outcome.firstStep,carried.firstError ?: outcome.firstError,carried.tried+outcome.tried)
                         }
                         when(outcome) {
+                            is PolishOutcome.Split->error("A split never reaches here")
                             is PolishOutcome.Ok->{
                                 text=outcome.value.text
                                 // A paired answer the server did not confirm is Light text. It is never filed under the requested style's revision.
-                                if(outcome.value.style!=style.id)unconfirmed[index]=outcome.value.text
+                                if(outcome.value.style!=style.id)unconfirmed[start]=outcome.value.text
                             }
                             is PolishOutcome.Failed->{
                                 val e=outcome.error
@@ -444,28 +494,40 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                     }
                 }
                 check(CleanupRouting.current(context,route));currentCoroutineContext().ensureActive()
+                total+=span;parts++
                 if(failure!=null) {
-                    failed++;kinds[failure]=(kinds[failure] ?: 0)+1
+                    failed+=span;kinds[failure]=(kinds[failure] ?: 0)+span
                     // The executor decides which steps stop being asked (a refused prompt, an overflow, a step that is not set up); the streak only marks a cold start.
                     streak=if(skipped)streak else if(failure=="rejected" || failure==KIND_SETUP)0 else streak+1
                     text=section.target
                 } else {
-                    ok++;streak=0;okTexts[index]=text!!
-                    if(store!=null && cached==null && index !in unconfirmed)store.clean(id,revision,index,text)
+                    ok+=span;streak=0;okTexts[start]=text!!
+                    if(store!=null && hit==null && start !in unconfirmed) {
+                        if(large)writePart(store,id,revision,start,span,text!!) else store.clean(id,revision,start,text!!)
+                    }
                     if(text!!.isNotBlank())any=true
                 }
-                document.onSection?.invoke(index,text,failure==null)
-                if(text.isNotBlank()) {if(preview.isNotEmpty())preview.append('\n');preview.append(text.take((100_000-preview.length).coerceAtLeast(0)))}
+                document.onSection?.invoke(start,text!!,failure==null,span)
+                for(piece in if(large)CloudPolishPlan.lines(text!!) else listOf(text!!)) if(piece.isNotBlank()) {
+                    if(large)view.add(piece)
+                    if(preview.isNotEmpty())preview.append('\n');preview.append(piece.take((100_000-preview.length).coerceAtLeast(0)))
+                }
+                repeat(span) {ahead.removeFirst()}
+                if(singles>0 && --singles==0)before=null
             }
-            check(document.fingerprint(route,language,dictionary,style,whole!=null)==revision) {"Original transcript changed"}
+            check(document.fingerprint(route,language,dictionary,style,whole!=null,tag)==revision) {"Original transcript changed"}
             // Text the server did not confirm is Light, so a run that has any is recorded as light and filed under its own revision. A retry
             // still finds the confirmed sections under the requested revision and asks again only for the others.
             val mixed=unconfirmed.isNotEmpty()
             val recorded=if(mixed)PolishStyles.LIGHT else style.id
-            val filed=if(mixed && store!=null) {
+            // Large parts are filed as a note of their own, named after its words, so a set a saved note points at is never overwritten.
+            val filed=if(large) {
+                if(store==null || ok==0)revision else VoiceRecordingStore.sha((revision+view.joinToString("\u0000")).toByteArray()).also {r->view.forEachIndexed {i,t->store.clean(id,r,i,t)}}
+            } else if(mixed && store!=null) {
                 document.fingerprint(route,language,dictionary,style,whole!=null,"/unconfirmed").also {r->okTexts.forEach {(i,t)->store.clean(id,r,i,t)}}
             } else revision
-            val splitNote=style.id==PolishStyles.CUSTOM && whole==null && total>1
+            val filedParts=if(large)view.size else total
+            val splitNote=style.id==PolishStyles.CUSTOM && whole==null && parts>1
             // The step that polished the most sections names the note. When every section came from the cache, the flow's first step does.
             val producer=executor.producer() ?: 0
             val model=chain[producer].model
@@ -475,7 +537,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
             val trace=if(route.onPhone)emptyList() else executor.rows()
             if(failed==0) {
                 val outcome=if(any)"cleaned" else "empty"
-                store?.let {it.modify(id) {it.copy(cleanupRevision=filed,cleanupParts=total,cleanupOutcome=outcome,cleanupModel=model)}}
+                store?.let {it.modify(id) {it.copy(cleanupRevision=filed,cleanupParts=filedParts,cleanupOutcome=outcome,cleanupModel=model)}}
                 return DictationCleanupResult(preview.toString(),outcome,if(splitNote)LONG_CUSTOM_NOTICE else phoneNote,model=model,elapsedMs=elapsed(),cleanedSections=ok,totalSections=total,style=recorded,
                     provider=provider,producer=executor.producer(),steps=trace)
             }
@@ -486,7 +548,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                 val said=(if(namedFailure!=null)notice(firstKinds,firstReasons,style) else notice(kinds,reasons,style)).let {n->namedFailure?.let {name->PolishNotices.named(name,n)} ?: n}
                 return DictationCleanupResult(document.preview(true),"raw_fallback",said,elapsedMs=elapsed(),totalSections=total,failures=failures,editStyleHint=hint,steps=trace,refusedStepId=refusedStepId)
             }
-            store?.let {it.modify(id) {it.copy(cleanupRevision=filed,cleanupParts=total,cleanupOutcome="partial",cleanupModel=model)}}
+            store?.let {it.modify(id) {it.copy(cleanupRevision=filed,cleanupParts=filedParts,cleanupOutcome="partial",cleanupModel=model)}}
             return DictationCleanupResult(preview.toString(),"partial","$ok of $total polished · $failed kept as spoken"+(if(splitNote)" · your style ran on each part separately" else ""),
                 model,elapsed(),ok,total,failures,recorded,hint,provider,executor.producer(),trace)
         } catch(cancelled:CancellationException) {throw cancelled}
@@ -614,10 +676,34 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
             else {val config=profile.cleanupConfig();TextUsage.spec(context,"polish",TextUsage.identity(context,profile),config.requestModel(),config.provider,report.privateTake,report.runId,report.epoch,TextUsage.openRouterHost(profile))}
         }.getOrNull()
     }
-    private suspend fun request(route:DictationCleanupRoute,style:PolishStyle,section:CleanupSection,whole:Boolean,language:String,dictionary:List<String>,cold:Boolean,usage:TextUsageSpec?=null):Answer {
+    /**
+     * The failures of a large part that asking for its sections can cure: a cut off answer, a time out, a refusal for size. A refused answer is marked by
+     * the caller. A connection that was never made is not one, and neither is a key, an allowance, a refused model or a busy or broken service.
+     */
+    private fun splitsPart(e:Throwable):Boolean = when(e) {
+        is TruncatedAnswer,is kotlinx.coroutines.TimeoutCancellationException->true
+        is java.io.InterruptedIOException->e.message.orEmpty().let {!it.startsWith("failed to connect",true) && !it.startsWith("connect timed out",true)}
+        is CleanupHttpException->!e.modelRefused && (e.tooLarge || e.code in TIMEOUT_STATUSES)
+        else->false
+    }
+    /** A cached large part and the number of sections it covers, or null. Its count is written last, so a part cut short while writing is never read. */
+    private fun readPart(store:VoiceRecordingStore?,id:String,revision:String,start:Int):Pair<String,Int>? = if(store==null)null else runCatching {
+        val key=partKey(revision,start)
+        val (pieces,span)=store.clean(id,key,0).split(' ').map {it.toInt()}
+        (1..pieces).joinToString("") {store.clean(id,key,it)} to span.also {require(it>0)}
+    }.getOrNull()
+    private fun writePart(store:VoiceRecordingStore,id:String,revision:String,start:Int,span:Int,text:String) {
+        val key=partKey(revision,start);val pieces=CloudPolishPlan.pieces(text)
+        pieces.forEachIndexed {i,piece->store.clean(id,key,i+1,piece)}
+        store.clean(id,key,0,"${pieces.size} $span")
+    }
+    private fun partKey(revision:String,start:Int)=VoiceRecordingStore.sha("$revision/at/$start".toByteArray())
+    private suspend fun request(route:DictationCleanupRoute,style:PolishStyle,section:CleanupSection,whole:Boolean,language:String,dictionary:List<String>,cold:Boolean,usage:TextUsageSpec?=null,
+        /** True for a part of more than one section: its own time limit, and a check that it did not lose words. */
+        large:Boolean=false,checkFailed:()->Unit={}):Answer {
         val data=JSONObject().put("target",section.target).put("before_context",section.before).put("after_context",section.after)
             .put("language",language).put("dictionary",org.json.JSONArray(dictionary.take(100).map {it.take(100)}))
-        fun build(seconds:Long)=TextCall.client(seconds,ownNetworkOnly=route.ownNetworkOnly && route.profile!=null)
+        fun build(seconds:Long)=TextCall.client(seconds,ownNetworkOnly=route.ownNetworkOnly && route.profile!=null,waitAll=large)
         val paired=route.paired
         val chars=section.target.let {it.codePointCount(0,it.length)}
         // Capability discovery has its own short clock, so it never eats the section's generation budget.
@@ -625,7 +711,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         // The style goes on the wire only when the server lists it. Light never adds a field, so its request is the one 0.18 sent.
         val wire=if(capability!=null && style.id!=PolishStyles.LIGHT && style.id in capability.styles && (style.id!=PolishStyles.CUSTOM || capability.custom!=null))style else null
         if(paired!=null && style.id==PolishStyles.CUSTOM && wire==null)throw CleanupFailure(CUSTOM_UNSUPPORTED,"The paired server cannot follow a custom style")
-        val seconds=if(capability!=null)(if(wire?.id==PolishStyles.CUSTOM)capability.custom!!.budget else capability.budget).callSeconds(if(style.id==PolishStyles.CUSTOM)chars else section.target.length,cold)
+        val seconds=if(large)CloudPolishPlan.seconds(section.target) else if(capability!=null)(if(wire?.id==PolishStyles.CUSTOM)capability.custom!!.budget else capability.budget).callSeconds(if(style.id==PolishStyles.CUSTOM)chars else section.target.length,cold)
             else if(style.id==PolishStyles.CUSTOM)(if(whole)minOf(90.0,20+10.0*chars/1000) else 20.0).let {Math.ceil(it).toLong()}
             else if(section.target.length<=1600 && TranscriptWords.count(section.target)<=256)10L else 20L
         val client=build(seconds)
@@ -636,7 +722,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
             if(wire!=null) {data.put("style",wire.id);if(wire.id==PolishStyles.CUSTOM)data.put("custom_prompt",requireNotNull(wire.customPrompt))}
             Request.Builder().url("$base/text/cleanup").header("Authorization","Bearer ${route.key}")
                 .post(data.toString().toRequestBody("application/json".toMediaType())).build()
-        } else textModelRequest(PolishPrompts.forStyle(style),data.toString(),route.key,route.profile!!.cleanupConfig(),outputTokens(style,section.target.length,chars))
+        } else textModelRequest(PolishPrompts.forStyle(style),data.toString(),route.key,route.profile!!.cleanupConfig(),outputTokens(style,section.target,chars))
         // Cloud replies are trusted on negation; the paired server, a connection on the user's own network and the phone keep the check.
         val checkNegation=!route.skipsNegationCheck()
         var answer=Answer("",style.id)
@@ -646,26 +732,33 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
             val output=if(paired!=null) {
                 val j=JsonGuard.objectValue(response);echo=j.optString("style").ifEmpty {null}
                 if(j.getString("outcome")=="empty")"EMPTY" else j.getString("text")
-            } else PostProcessor.parseResponse(response).text ?: error("Incomplete polishing")
+            } else PostProcessor.parseResponse(response).let {if(it.truncated)throw TruncatedAnswer();it.text ?: error("Incomplete polishing")}
             // A paired answer counts as the requested style only when the server says so. Otherwise it is Light cleanup, and holds to that check.
             val ran=if(paired==null)style.id else if(wire!=null && echo==wire.id)wire.id else PolishStyles.LIGHT
             // Every Custom answer is checked here, whatever the server did: org.json is more lenient than the server's JSON parser, so the two can disagree.
-            val checked=if(style.id==PolishStyles.CUSTOM) {
-                val verdict=CustomCheck.validate(section.target,output)
-                if(!verdict.accepted)throw CustomRejected(verdict.rejection!!.name.lowercase())
-                if(ran==PolishStyles.LIGHT)FaithfulCleanup.validate(section.target,verdict.text!!.ifEmpty {"EMPTY"},checkNegation)
-                else verdict.text!!.also {if(it.isNotEmpty() && ScriptGuard.check(section.target,it)!=null)throw CustomRejected("script")}
-            } else FaithfulCleanup.validate(section.target,output,checkNegation)
-            if(checkNegation)TextMeaning.requirePreserved(section.target, checked)
+            val checked=try {
+                if(large && style.id!=PolishStyles.CUSTOM)require(!CloudPolishPlan.lostText(section.target,output)) {"Polishing changed too much"}
+                val text=if(style.id==PolishStyles.CUSTOM) {
+                    val verdict=CustomCheck.validate(section.target,output)
+                    if(!verdict.accepted)throw CustomRejected(verdict.rejection!!.name.lowercase())
+                    if(ran==PolishStyles.LIGHT)FaithfulCleanup.validate(section.target,verdict.text!!.ifEmpty {"EMPTY"},checkNegation)
+                    else verdict.text!!.also {if(it.isNotEmpty() && ScriptGuard.check(section.target,it)!=null)throw CustomRejected("script")}
+                } else FaithfulCleanup.validate(section.target,output,checkNegation)
+                if(checkNegation)TextMeaning.requirePreserved(section.target,text)
+                text
+            } catch(e:IllegalArgumentException) {checkFailed();throw e}
             answer=Answer(checked,ran)
         }
         answer
         }
     }
-    /** Light and Polished keep today's budget. Custom may return a reshaped note, so it gets twice the input plus room, up to 8,192 tokens. */
-    private fun outputTokens(style:PolishStyle,length:Int,chars:Int):Int =
+    /**
+     * The estimate by script with room for reasoning (CloudPolishPlan), never less than the budget by length alone: Custom may return a reshaped
+     * note, so for it that is twice the input plus room, up to 4,096 tokens.
+     */
+    private fun outputTokens(style:PolishStyle,text:String,chars:Int):Int = maxOf(CloudPolishPlan.outputTokens(text),
         if(style.id==PolishStyles.CUSTOM)minOf(CUSTOM_MAX_OUTPUT,maxOf(512,Math.ceil((2.0*chars+200)/2.5).toInt()))
-        else minOf(4096,maxOf(512,Math.ceil(length/2.5).toInt()))
+        else minOf(4096,maxOf(512,Math.ceil(text.length/2.5).toInt())))
     /** Only a definitive 200 answer is cached; a network error fails this attempt and is asked again next time. */
     private suspend fun checkCapability(client:OkHttpClient,base:String,key:String):CleanupCapability {
         val identity=VoiceRecordingStore.sha((base+key).toByteArray());val now=System.currentTimeMillis()
@@ -694,8 +787,9 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         val refused=model!=null && ModelRefusal.strict(code,body,model)
         val message=if(refused)null else runCatching {JsonGuard.objectValue(body).optJSONObject("error")?.opt("message")}.getOrNull()
         val detail=message as? JSONObject
+        val tooLarge=code==413 || (model!=null && !refused && (code==400 || code==422) && body.take(4096).lowercase().let {b->"unsupported" !in b && "not supported" !in b && SIZE_WORDS.any {it in b}})
         return CleanupHttpException(code,detail?.optString("outcome").orEmpty(),detail?.optString("reason") ?: (message as? String).orEmpty(),
-            ProviderFailures.retryAfterMs(headers,System.currentTimeMillis()),ProviderFailures.hasQuotaCode(body.take(4096)),detail?.optString("kind").orEmpty(),refused)
+            ProviderFailures.retryAfterMs(headers,System.currentTimeMillis()),ProviderFailures.hasQuotaCode(body.take(4096)),detail?.optString("kind").orEmpty(),refused,tooLarge)
     }
     companion object {
         private val capabilities=mutableMapOf<String,Pair<Long,CleanupCapability>>()
@@ -709,6 +803,12 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         internal const val KIND_MODEL_REFUSED="model_refused"
         internal const val KIND_SETUP="setup"
         internal const val KIND_SERVICE="service"
+        /** The cache revision of large parts (ADR-009, amendment of 2026-12-21): never the one that 1,500 character parts were filed under by index. */
+        private const val LARGE_PARTS="/large-parts-v1"
+        private val TIMEOUT_STATUSES=setOf(408,504,524)
+        /** What a service says when the text or the output budget is too big for the model. */
+        private val SIZE_WORDS=listOf("context_length","context length","context window","too long","too large","too many tokens","maximum number of tokens",
+            "max_tokens","max_completion_tokens","max_output_tokens","maxoutputtokens")
         /** 401, 402 and 403: a key or a balance, never a refused model, whatever the body says. */
         private val KEY_OR_CREDIT_STATUSES=setOf(401,402,403)
         internal fun parseCapability(block:JSONObject?):CleanupCapability {

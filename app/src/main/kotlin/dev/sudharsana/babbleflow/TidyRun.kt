@@ -63,9 +63,17 @@ object TidyRun {
      * Puts tidied parts back together with the note's own whitespace between them: the cleaner trims each part, so a part keeps the
      * leading and trailing whitespace its original words had. A part that was not tidied is its original words.
      */
-    internal fun rejoin(originals:List<String>,tidied:Map<Int,String>):String = originals.indices.joinToString("") {i->
-        val original=originals[i];val text=tidied[i] ?: return@joinToString original
-        original.takeWhile {ch->ch.isWhitespace()}+text.trim()+original.takeLastWhile {ch->ch.isWhitespace()}.takeIf {original.isNotBlank()}.orEmpty()
+    internal fun rejoin(originals:List<String>,tidied:Map<Int,String>,spans:Map<Int,Int> = emptyMap()):String {
+        val out=StringBuilder();var i=0
+        while(i<originals.size) {
+            val text=tidied[i]
+            // A part may cover several sections: its text stands for all of them.
+            val span=if(text==null)1 else (spans[i] ?: 1).coerceIn(1,originals.size-i)
+            val original=originals.subList(i,i+span).joinToString("")
+            out.append(if(text==null)original else original.takeWhile {ch->ch.isWhitespace()}+text.trim()+original.takeLastWhile {ch->ch.isWhitespace()}.takeIf {original.isNotBlank()}.orEmpty())
+            i+=span
+        }
+        return out.toString()
     }
 
     /**
@@ -90,16 +98,19 @@ object TidyRun {
         val route=planned.copy(report=CleanupReport(java.util.UUID.randomUUID().toString(),private,epoch))
         val originals=FaithfulCleanup.sections(sequenceOf(text)).map {it.target}.toList()
         val tidied=java.util.concurrent.ConcurrentHashMap<Int,String>()
-        val document=CleanupDocument({sequenceOf(text)},onSection={index,tidiedText,ok->if(ok)tidied[index]=tidiedText})
-        val limit=timeoutMs ?: timeoutMs(originals.size,if(route.paired!=null && cleaner is AndroidDictationCleaner)cleaner.knownCapability(route) else null)
+        val spans=java.util.concurrent.ConcurrentHashMap<Int,Int>()
+        val document=CleanupDocument({sequenceOf(text)},onSection={index,tidiedText,ok,span->if(ok) {spans[index]=span;tidied[index]=tidiedText}})
+        // A connection takes the note in large parts, each with a longer limit, and may then be asked again section by section.
+        val whole=if(route.steps().any {it.profile!=null})CloudPolishPlan.seconds(text)*1000 else 0L
+        val limit=timeoutMs ?: minOf(MAX_RUN_MS,timeoutMs(originals.size,if(route.paired!=null && cleaner is AndroidDictationCleaner)cleaner.knownCapability(route) else null)+whole)
         var stoppedEarly=false
         val result=try {
             withTimeout(limit) {cleaner.clean(document,route,language,emptyList()) {}}
         } catch(_:TimeoutCancellationException) {
             // The parts that finished are kept; the rest stay as they were.
-            val done=tidied.size;stoppedEarly=true
+            val done=spans.values.sum();stoppedEarly=true
             if(done==0)return TidyResult(text,null,styleId,route.model,destination,TOO_SLOW)
-            DictationCleanupResult(rejoin(originals,tidied),"partial",null,route.model,cleanedSections=done,totalSections=originals.size,style=styleId)
+            DictationCleanupResult(rejoin(originals,tidied,spans),"partial",null,route.model,cleanedSections=done,totalSections=originals.size,style=styleId)
         }
         val style=recordedStyle(styleId,result.style)
         val ranOther=result.style!=null && result.style!=styleId
@@ -107,7 +118,7 @@ object TidyRun {
         return when(result.outcome) {
             "cleaned","partial"-> {
                 // With every part reported, the note is rebuilt from them with its own line breaks; otherwise the cleaner's text is used.
-                val after=if(result.outcome=="cleaned" && tidied.size==originals.size)rejoin(originals,tidied) else if(result.outcome=="partial" && tidied.isNotEmpty())rejoin(originals,tidied) else result.text
+                val after=if(result.outcome=="cleaned" && spans.values.sum()==originals.size)rejoin(originals,tidied,spans) else if(result.outcome=="partial" && tidied.isNotEmpty())rejoin(originals,tidied,spans) else result.text
                 val partial=if(result.outcome=="partial" && result.totalSections>0)"${result.cleanedSections} of ${result.totalSections} parts tidied · the rest kept as it was" else null
                 when {
                     after.isBlank()->TidyResult(text,null,style,route.model,destination,PolishSample.NOTHING_LEFT)

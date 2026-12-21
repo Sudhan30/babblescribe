@@ -57,13 +57,13 @@ class TidyRunHttpTest : PolishStylesFixture() {
             assertFalse(paired.cleanup.single().has("style")); assertEquals(listOf("polish"), sink.rows.map { it.feature })
         }
     }
-    @Test fun `a long note runs per section and a rejected section gives a partial result`() {
+    @Test fun `a rejected long part is asked again in sections and keeps only the bad one`() {
         MockWebServer().use { server ->
-            val echo = Echo { if (it.contains("ZZZ")) "$it 99" else it.trim() + "." }; server.dispatcher = echo; route(server)
+            val echo = Echo { if (it.contains("ZZZ")) "$it 7777" else it.trim() + "." }; server.dispatcher = echo; route(server)
             val note = (1..200).joinToString(" ") { "alpha$it" } + " " + (1..200).joinToString(" ") { "beta$it" } + " ZZZ"
             assertTrue(note.length > FaithfulCleanup.SECTION_CHARS)
             val r = run(PolishStyles.LIGHT, note)
-            assertTrue("sections: ${echo.bodies.size}", echo.bodies.size >= 2)
+            assertTrue("requests: ${echo.bodies.size}", echo.bodies.size >= 3)
             assertTrue(r.line, r.keepable); assertNotNull(r.partial); assertTrue(r.partial!!.endsWith("parts tidied · the rest kept as it was"))
             assertEquals(echo.bodies.size, sink.rows.size)
         }
@@ -81,17 +81,17 @@ class TidyRunHttpTest : PolishStylesFixture() {
         MockWebServer().use { server ->
             // The model trims every part, as models do. The note's own spacing must come back exactly.
             val echo = Echo { it.trim() }; server.dispatcher = echo; route(server)
-            val note = (1..260).joinToString(" ") { "alpha$it" } + "\n\n" + (1..260).joinToString(" ") { "beta$it" } + " end."
+            val note = (1..1600).joinToString(" ") { "alpha$it" } + "\n\n" + (1..1600).joinToString(" ") { "beta$it" } + " end."
             assertTrue(note.length > 2 * FaithfulCleanup.SECTION_CHARS)
             val r = run(PolishStyles.LIGHT, note)
-            assertTrue("parts: ${echo.bodies.size}", echo.bodies.size >= 3)
+            assertEquals(2, echo.bodies.size)
             assertFalse(r.line, r.keepable); assertEquals(TidyRun.UNCHANGED, r.line); assertNull(r.after)
         }
     }
     @Test fun `a long note with one real change keeps its own spacing around it`() {
         MockWebServer().use { server ->
             val echo = Echo { if (it.contains("alpha1 ")) it.trim().replaceFirst("alpha1 ", "Alpha1, ") else it.trim() }; server.dispatcher = echo; route(server)
-            val note = (1..260).joinToString(" ") { "alpha$it" } + "\n\n" + (1..260).joinToString(" ") { "beta$it" } + " end."
+            val note = (1..1600).joinToString(" ") { "alpha$it" } + "\n\n" + (1..1600).joinToString(" ") { "beta$it" } + " end."
             val r = run(PolishStyles.LIGHT, note)
             assertTrue(r.line, r.keepable)
             assertEquals(note.replaceFirst("alpha1 ", "Alpha1, "), r.after)

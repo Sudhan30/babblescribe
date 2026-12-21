@@ -24,7 +24,7 @@ class PolishStylesPairedTest : PolishStylesFixture() {
             assertEquals("cleaned", clean(route).outcome)
             val data = JSONObject().put("target", "hello there").put("before_context", "").put("after_context", "").put("language", "en")
                 .put("dictionary", JSONArray().put("BabbleScribe")).toString()
-            val expected = textModelRequest(FaithfulCleanup.PROMPT, data, route.key, route.profile!!.cleanupConfig(), 512)
+            val expected = textModelRequest(FaithfulCleanup.PROMPT, data, route.key, route.profile!!.cleanupConfig(), CloudPolishPlan.outputTokens("hello there"))
             val buffer = okio.Buffer().also { expected.body!!.writeTo(it) }
             assertEquals(buffer.readUtf8(), echo.bodies.single())
             // The system prompt is today's constant and the envelope has today's five fields in today's order.
@@ -72,7 +72,7 @@ class PolishStylesPairedTest : PolishStylesFixture() {
             val parts = mutableListOf<Int>()
             val result = clean(route, document = doc) { parts += it }
             assertEquals("cleaned", result.outcome); assertEquals(1, echo.bodies.size); assertEquals(1, sink.rows.size)
-            assertEquals(listOf(0), parts); assertEquals(1, store.get("take").cleanupParts); assertEquals(1, result.totalSections)
+            assertEquals(listOf(0), parts); assertEquals(1, store.get("take").cleanupParts); assertEquals(FaithfulCleanup.sections(sequenceOf(raw)).count(), result.totalSections)
             assertNull(result.warning); assertEquals(PolishStyles.CUSTOM, result.style)
             assertEquals(PolishPrompts.custom("Make it bullet points"), echo.system(0))
             assertEquals("", echo.user(0).getString("before_context")); assertEquals(raw, echo.user(0).getString("target"))
@@ -82,20 +82,21 @@ class PolishStylesPairedTest : PolishStylesFixture() {
             store.root.deleteRecursively()
         }
     }
-    @Test fun `six thousand code points stay whole and one more splits with the long note warning`() {
+    @Test fun `a custom note goes whole past 6000 code points and splits only when one answer cannot hold it`() {
         MockWebServer().use { server ->
             val echo = Echo(); server.dispatcher = echo
             style(PolishStyles.CUSTOM, "Make it bullet points"); val route = route(server)
             assertEquals("cleaned", clean(route, words(6000)).outcome); assertEquals(1, echo.bodies.size)
-            val split = words(6001)
+            assertNull(clean(route, words(6001)).warning); assertEquals(2, echo.bodies.size)
+            val split = words(40_000)
             val sections = FaithfulCleanup.sections(sequenceOf(split)).count()
             val parts = mutableListOf<Int>()
             val result = clean(route, split) { parts += it }
-            assertEquals("cleaned", result.outcome); assertEquals(1 + sections, echo.bodies.size); assertTrue(sections > 1)
-            assertEquals("Long note · your style ran on each part separately", result.warning); assertEquals((1..sections).toList(), parts)
-            assertEquals(sections, result.totalSections); assertEquals(1 + sections, sink.rows.size)
+            assertEquals("cleaned", result.outcome); assertEquals(4, echo.bodies.size)
+            assertEquals("Long note · your style ran on each part separately", result.warning); assertEquals(2, parts.size); assertEquals(1, parts[0])
+            assertEquals(sections, result.totalSections); assertEquals(4, sink.rows.size)
             // Each part says it is one part of a longer note: read-only context is filled.
-            assertTrue(echo.user(2).getString("before_context").isNotEmpty() || echo.user(2).getString("after_context").isNotEmpty())
+            assertTrue(echo.user(2).getString("after_context").isNotEmpty()); assertTrue(echo.user(3).getString("before_context").isNotEmpty())
         }
     }
     @Test fun `a paired custom note goes whole up to the smaller of the server limit and 6000 less the prompt`() {
@@ -135,9 +136,9 @@ class PolishStylesPairedTest : PolishStylesFixture() {
             }
             server.dispatcher = echo
             val route = route(server)
-            val raw = words(4000); val sections = FaithfulCleanup.sections(sequenceOf(raw)).count(); assertTrue(sections > 1)
+            val raw = words(40_000)
             val result = clean(route, raw)
-            assertEquals("cleaned", result.outcome); assertEquals(sections, echo.bodies.size)
+            assertEquals("cleaned", result.outcome); assertEquals(2, echo.bodies.size)
             assertTrue("every request kept the captured Light prompt", echo.bodies.all { JSONObject(it).getJSONArray("messages").getJSONObject(0).getString("content") == FaithfulCleanup.PROMPT })
             assertEquals(PolishStyles.LIGHT, result.style)
             // The next take reads the new style.

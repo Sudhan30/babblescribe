@@ -3,9 +3,33 @@
 ## Status
 Amended 2026-12-02 by the owner: cloud models are trusted on spoken corrections, so a polishing reply from a cloud connection skips the negation check in `FaithfulCleanup.validate` (`DictationCleanupRoute.skipsNegationCheck`). The phone, the paired server and a connection on the user's own network keep it. The script check runs on every reply, and Light and Polished replies also keep the number, time and changed too much checks. Shipped in 0.33.3.
 
+Amended 2026-12-21, decided on 2026-12-21 (the owner delegated the decision): polishing through a connection no longer cuts a note into 1,500 character sections. See "Amendment: one request per part that one answer can hold" below. Wherever this document says a connection gets one request per section, or that a Custom note goes whole only up to 6,000 code points on a connection, the amendment replaces it. The phone model and the paired server are unchanged.
+
 Proposed (2026-10-31). Written before any code. Owner decisions are restated in Context and are not reopened here. This ADR changes ADR-004 section 3 (what a polishing request carries and how its answer is checked), adds one field use to ADR-006 section 1 (`style` on polish versions), and takes the Verbatim, Light and Polished modes out of BW-009 (section 11).
 
 Naming: code uses `PolishStyle` and `PolishStyles` (prefs `polish_style`, `polish_custom_prompt`), `FillerPass`, `CustomPrompt`, `CustomCheck` and `PolishPrompts`. Style ids are `fillers`, `light`, `polished` and `custom`. They are frozen from the first release that writes them. The UI says "Polishing style", "Remove fillers only", "Light cleanup", "Polished" and "Custom".
+
+---
+
+## Amendment: one request per part that one answer can hold (2026-12-21)
+
+Decided on 2026-12-21 (the owner delegated the decision).
+
+**Why.** One dictation went out as many small requests. Cloud models handle the whole text in one go, with better context, fewer repeated prompts and lower cost. Polishing returns the whole text, so the limit is the output, not the input window.
+
+**Rules, for a connection step (any style, a connection on the user's own network included):**
+
+* A part is as many whole sections as fit about 7,168 estimated output tokens, so that the budget with room for reasoning stays within 8,192. The estimate counts by script (`CloudPolishPlan.estimateTokens`), never by characters alone. About half an hour of English speech is one part. A longer note takes the fewest parts, each with the usual read only context on both sides.
+* The output budget of a request is the estimate plus at least 1,024 tokens, at most 8,192, and never less than the budget by length used before.
+* A request of more than one section may take 20 seconds plus one second per 25 estimated tokens, at most 6 minutes, and the read limit is raised to match. One section keeps its old limits.
+* A large part is asked again as its 1,500 character sections, **with the same step**, when the service cuts the answer off (chat `length`, Responses `incomplete`, Anthropic `max_tokens`, Gemini `MAX_TOKENS`), times out (the request's own limit, 408, 504 or 524), refuses it for size (413, or a 400 or 422 naming the context window or the output budget), the answer fails a check, or a Light or Polished answer has under half of the letters and digits of the part. That failure does not count against the step. A key, quota, rate limit, refused model, offline or other server failure adds no request: the flow moves on as before.
+* A step that takes sections (the phone, the paired server) that comes after a failed large part is given that part's sections. A step order is never changed.
+
+**Storage.** No format changes. Large parts use a new cache revision (tag `/large-parts-v1`), so parts filed by index under the old one are never reused. A cached large part records how many sections it covers. The note's parts are filed in pieces of at most 8,000 characters under a revision named after their words, and a partial note filed this way holds every part, the kept words included, so its readers join them. A partial note from an older version is still read section by section.
+
+**Counts.** "x of y polished", the trace and the progress line keep counting 1,500 character sections. A note sent in one request shows no part numbers.
+
+**Known limits.** The number and negation checks compare a whole part, so they are less precise for a long part than for one section: a number said in one place can be accepted in another. A service that rejects a large request for its free tier allowance costs one extra request before the sections are sent.
 
 ---
 
