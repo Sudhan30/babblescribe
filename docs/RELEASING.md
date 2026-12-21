@@ -18,6 +18,7 @@ Never paste a password into a shell history, a commit, a PR, or a chat. Keep the
 | versionCode | versionName | Date | Track |
 |---|---|---|---|
 | 48 | 0.30.0 | 2026-11-10 | internal |
+| 61 | 0.33.2 | 2026-12-21 | production (submitted for review) |
 
 ## Signing inputs
 
