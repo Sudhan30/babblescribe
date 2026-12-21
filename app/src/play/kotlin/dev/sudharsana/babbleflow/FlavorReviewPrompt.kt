@@ -3,6 +3,7 @@ package dev.sudharsana.babbleflow
 import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
+import com.google.android.play.core.review.ReviewManager
 import com.google.android.play.core.review.ReviewManagerFactory
 
 internal fun flavorReviewPrompt(): ReviewPrompt = PlayReviewPrompt
@@ -10,11 +11,27 @@ internal fun flavorReviewPrompt(): ReviewPrompt = PlayReviewPrompt
 /**
  * Google Play's In-App Review. Google decides whether anything is shown and handles the review; the app learns nothing back
  * and sends nothing itself. The app keeps only a count, a last error time and a "requested" flag on the phone.
+ * The flag is set only when Google has answered with a flow that is about to be launched, so a failed request does not spend the
+ * one ask: a later resume tries again, at most once per [PlayReviewPrompt.RETRY_MS] and never two at once.
  */
 internal object PlayReviewPrompt : ReviewPrompt {
     const val COUNT = "review_success_count"
     const val REQUESTED = "review_requested"
     const val LAST_ERROR = "review_last_error_ms"
+    const val RETRY_MS = 60L * 60 * 1000
+
+    /** Where the review manager comes from; a test puts a fake here. */
+    internal var managerFor: (Activity) -> ReviewManager = { ReviewManagerFactory.create(it) }
+
+    // In memory on purpose: nothing more is stored on the phone, and a new process is at most one more try.
+    private var inFlight = false
+    private var lastTryMs: Long? = null
+
+    internal fun resetForTest() {
+        inFlight = false
+        lastTryMs = null
+        managerFor = { ReviewManagerFactory.create(it) }
+    }
 
     private fun prefs(c: Context): SharedPreferences = c.appPrefs()
 
@@ -38,14 +55,20 @@ internal object PlayReviewPrompt : ReviewPrompt {
         val p = prefs(activity)
         if (!ReviewGate.shouldAsk(p.getInt(COUNT, 0), p.getBoolean(REQUESTED, false), installedAt, p.getLong(LAST_ERROR, 0L), now, state.phase,
                 state.privateSession || state.takePrivate, state.ephemeral, PhoneOnly.isOn(activity))) return
-        // Marked before asking: one request per install, whatever Google then decides to show.
-        p.edit().putBoolean(REQUESTED, true).commit()
+        if (inFlight || lastTryMs?.let { now - it in 0 until RETRY_MS } == true) return
+        inFlight = true
+        lastTryMs = now
         runCatching {
-            val manager = ReviewManagerFactory.create(activity)
+            val manager = managerFor(activity)
             manager.requestReviewFlow().addOnCompleteListener { request ->
-                if (request.isSuccessful) launchIfStillDue(activity, phaseNow) { manager.launchReviewFlow(activity, request.result) }
+                inFlight = false
+                if (request.isSuccessful) launchIfStillDue(activity, phaseNow) {
+                    // Marked just before launching: one ask per install, whatever Google then decides to show.
+                    p.edit().putBoolean(REQUESTED, true).commit()
+                    manager.launchReviewFlow(activity, request.result)
+                }
             }
-        }
+        }.onFailure { inFlight = false }
     }
 
     /** The request answers a moment later. Launch only if the app is still in front and the recorder is still idle or showing a result. */
@@ -55,5 +78,6 @@ internal object PlayReviewPrompt : ReviewPrompt {
         if (ReviewGate.mayLaunch(resumed, phaseNow())) runCatching { launch() }
     }
 
-    private fun currentPhase(): StudioPhase? = RecordingRuntime.peek()?.state?.value?.phase
+    // No session means nothing is recording or processing.
+    private fun currentPhase(): StudioPhase? = RecordingRuntime.peek()?.state?.value?.phase ?: StudioPhase.IDLE
 }
