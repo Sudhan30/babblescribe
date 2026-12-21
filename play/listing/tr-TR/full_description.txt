@@ -1,0 +1,45 @@
+Android için gizliliğe önem veren sesle yazma. Konuşun, BabbleScribe sesinizi metne döksün.
+Bir modeli bir kez indirdikten sonra internetsiz yazdırın. Ücretsiz ve açık kaynaklı; reklam ve hesap yok.
+
+Uygulamalarınızda dikte
+• Sesli klavye (isteğe bağlı): mikrofonu olan, harf tuşu olmayan bir klavye. Ona geçin, konuşun, sözleriniz metin alanına yazılsın.
+• Yüzen mikrofon (isteğe bağlı): bir klavye açıkken diğer uygulamaların üzerinde beliren ve sözlerinizi kullandığınız alana yazan küçük bir mikrofon.
+• BabbleScribe içinde: "Düşünce kaydet"e dokunun, konuşun, notu saklayın veya düzenleyin.
+• Sesli not başlatmak için hızlı ayarlar kutucuğu ve ana ekran widget'ı (isteğe bağlı).
+
+Konuşmanın nerede tanınacağını seçin
+• Telefonumda: bir konuşma modeli indirin, sonra internetsiz yazdırın. Sesiniz telefonda kalır.
+• Bulut anahtarım: ElevenLabs, OpenAI, Groq, Google Gemini veya OpenRouter gibi bir hizmetin kendi anahtarınızı ekleyin. Sesiniz o şirkete, onun koşullarıyla gider.
+• GPU sunucum: kendi GPU sunucunuzu kurulum koduyla eşleştirin. Sesiniz o sunucuya gider.
+• Uzman seçenekleri Gelişmiş bölümündedir: modeller, belirlediğiniz sırayla birden çok hizmet ve HTTPS üzerinden diğer uyumlu konuşma API'leri.
+
+İyileştirme, siz açana kadar kapalı
+• İyileştirme noktalamayı düzeltebilir, dolgu sözcüklerini çıkarabilir ve dil bilgisini hafifçe toparlayabilir.
+• İndirilen bir modelle telefonda yapılabilir, sözleriniz hiçbir yere gönderilmez; ya da seçtiğiniz hizmet veya sunucu kullanılır.
+• İyileştirme başarısız olursa özgün sözleriniz korunur.
+
+Konuşmacılı toplantılar
+• Toplantıyı kaydedin, sonra "Kimin konuştuğunu bul"a dokunun. Telefon bir indirmeden sonra konuşmacıları ayırabilir ya da kendi anahtarınızla ElevenLabs kullanabilirsiniz.
+• Kayıt sırasında hiçbir şey gönderilmez ve göndermeden önce kaydın nereye gidebileceğini görürsünüz.
+
+Gizlilik
+• Analiz yok, izleme kitaplığı yok, geliştirici sunucusu yok.
+• Ses ve metin yalnızca sizin kurduğunuz hizmetlere ve sunuculara gönderilir.
+• Yalnızca bu telefonda: tek bir anahtarla ses ve metin hiçbir bulut hizmetine veya sunucuya gitmez. Açtığınız yedeklemeler yine seçtiğiniz yere gider.
+• Notlar, kayıtlar ve anahtarlar telefonda şifreli saklanır.
+• Özel oturumda yapılan kayıt geçmişe ve istatistiklere girmez.
+• Şifreli yedekler seçtiğiniz yere kaydedilir; kurtarma anahtarı yalnızca sizdedir.
+
+Diğer özellikler
+• Notlarınızı arayın, düzenleyin, sabitleyin, paylaşın ve dışa aktarın.
+• Adlar ve sözcükler için kişisel sözlük, sık kullandığınız metinler için parçalar.
+• İçgörüler: haftalık sözcük sayısı, kayıt süresi, seriler ve hedefler.
+• Kullanılabilen diller seçtiğiniz konuşma modeline veya hizmete bağlıdır.
+
+Erişilebilirlik hizmeti
+Yüzen mikrofon, diğer uygulamaların üzerinde görünmek ve dikte ettiğiniz metni eklemek için Android'in Erişilebilirlik hizmetini kullanır. BabbleScribe bir erişilebilirlik aracı değildir. Hizmet isteğe bağlıdır ve siz açarsınız. Uygulamaların parola olarak işaretlediği alanları atlar. Ekranda gördüğü bilgiler telefonda kalır; yalnız sesli komutları açarsanız, geçerli alandaki metin seçtiğiniz yazma bağlantısına veya sunucunuza gönderilir. Diğer her şey bu hizmet olmadan çalışır.
+
+Gereksinimler
+ARM64 bir telefonda Android 11 veya üstü. 18 yaş ve üzeri içindir.
+
+ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic veya Google ile bağlantılı değildir.

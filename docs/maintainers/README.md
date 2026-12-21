@@ -37,7 +37,7 @@ The steps are in [docs/RELEASING.md](../RELEASING.md), with a short list in `AGE
 * Designs and decisions: `docs/designs/`, `docs/adr/`.
 * Wording for screens and strings: `docs/GLOSSARY.md`.
 * Release and signing: `docs/RELEASING.md`.
-* Play listing text and its checker: `play/listing/en-US/`, `scripts/check-listing.sh`.
+* Play listing text and its checker: `play/listing/` (one folder for each language), `scripts/check-listing.sh`.
 * Release manifest pin: `scripts/check_play_manifest.py` with `play/manifest-allowlist.json`.
 * Dated reports kept as history: `docs/archive/`.
 * Older design documents and decision records may name files that no longer exist, such as the removed `HANDOFF.md` and phone lab pages. They record the plan as it was when written.
