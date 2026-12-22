@@ -203,6 +203,133 @@ class AlignedSectionCheckTest {
         AlignedSectionCheck.require(sections, sections.joinToString("").replace("twenty", "20"), false)
     }
 
+    private fun refusedAlone(section: String, answer: String) = runCatching { AlignedSectionCheck.requireAlone(section, answer, false) }.isFailure
+
+    @Test fun `a section sent on its own is refused when its second half is gone, and accepted when honestly polished`() {
+        for (language in languages) for (n in 0 until 20) {
+            val random = Random(n.toLong())
+            val section = part(language, random, 2_500).first()
+            assertTrue(language.name, !refusedAlone(section, section.trim()))
+            assertTrue(language.name, !refusedAlone(section, polish(language, listOf(section), random)))
+            if (section.length > 1_000) assertTrue("${language.name} $n", refusedAlone(section, section.substring(0, section.length / 2)))
+        }
+    }
+
+    @Test fun `a section sent on its own is matched from 40 words`() {
+        val words = (0 until 40).map { "w" + ('a' + it / 26) + ('a' + it % 26) }
+        val short = words.take(39).joinToString(" ")
+        val long = words.joinToString(" ")
+        AlignedSectionCheck.requireAlone(short, words.take(5).joinToString(" "), false)
+        assertThrows(IllegalArgumentException::class.java) { AlignedSectionCheck.requireAlone(long, words.take(19).joinToString(" "), false) }
+        AlignedSectionCheck.requireAlone(long, words.take(20).joinToString(" "), false)
+    }
+
+    /** Every polish the shared fixtures call right, with the spoken corrections a cloud model is trusted on, is still accepted. */
+    @Test fun `no accepted fixture polish is refused on its own`() {
+        fun res(name: String) = javaClass.classLoader!!.getResourceAsStream(name)!!.bufferedReader().use { it.readText() }
+        val pairs = mutableListOf<Pair<String, String>>()
+        val canaries = org.json.JSONArray(res("cleanup-canaries.json"))
+        for (i in 0 until canaries.length()) canaries.getJSONObject(i).let { if (it.optString("expect") == "accept") pairs += it.getString("text") to it.getString("cleaned") }
+        for (name in listOf("cleanup-negation-cases.json", "cleanup-script-cases.json")) {
+            val text = res(name).trim()
+            val cases = if (text.startsWith("[")) org.json.JSONArray(text) else org.json.JSONObject(text).getJSONArray("cases")
+            for (i in 0 until cases.length()) cases.getJSONObject(i).let { if (it.optBoolean("accepted")) pairs += it.getString("input") to it.getString("output") }
+        }
+        Regex("^\"(.+)\" -> \"(.+)\"$", RegexOption.MULTILINE).findAll(FaithfulCleanup.PROMPT).forEach { pairs += it.groupValues[1] to it.groupValues[2] }
+        assertTrue("${pairs.size}", pairs.size > 100)
+        for ((raw, out) in pairs) assertTrue("$raw => $out", !refusedAlone(raw, if (out == "EMPTY") "" else out))
+    }
+
+    private class Take(val name: String, val raw: String, val polished: String)
+
+    /** Honest polishes of hard takes of 40 to 149 words: most keep far less than every word, several under half. */
+    private val hardTakes = listOf(
+        Take("restart", "can you tell the plumber that the tap is dripping again and honestly I am fed up and want a refund no hang on that sounds rude let me start again good morning the kitchen tap has started dripping again could you come and look at it this week",
+            "Good morning, the kitchen tap has started dripping again. Could you come and look at it this week?"),
+        Take("long restart", "morning all a quick note about the recital we will rehearse on the second and the hall is booked and the chairs are ordered and the posters are nearly printed oh no stop that is all old I was reading the spring plan let me do the whole thing again morning all the recital has moved to the ninth because the piano needs tuning and the singers want another week",
+            "Morning all, the recital has moved to the ninth because the piano needs tuning and the singers want another week."),
+        Take("stutter", "we we we should should should paint paint the the the fence fence before before before the the rain rain comes comes and and and buy buy two two more more brushes brushes for for for the the the children children",
+            "We should paint the fence before the rain comes and buy two more brushes for the children."),
+        Take("fillers", "um so uh you know I was er thinking that um maybe we uh we could er you know take the um the early train on uh on Sunday because um the the later one is er usually you know really um crowded and uh slow",
+            "I was thinking that maybe we could take the early train on Sunday, because the later one is usually really crowded and slow."),
+        Take("list", "right so the packing list um first thing is is the tent the green tent and then then second the the stove the little stove and uh third thing is two sleeping bags and number four number four is is a torch with with spare batteries and lastly some some rope",
+            "Packing list:\n- The green tent\n- The little stove\n- Two sleeping bags\n- A torch with spare batteries\n- Some rope"),
+        Take("spelled email", "please send the minutes to the club secretary the address is m a r l o w dot r e e d at example dot org and um say that I will I will bring the printed copies to the meeting on the first Monday of of next month",
+            "Please send the minutes to the club secretary, the address is marlow.reed@example.org, and say that I will bring the printed copies to the meeting on the first Monday of next month."),
+        Take("changed mind", "the meeting about the allotment is on Tuesday no sorry Wednesday no wait Thursday at noon no make that one o clock in the library no the library is shut so the church hall and bring bring your own mug no we have mugs just bring the minutes",
+            "The meeting about the allotment is on Thursday at one o clock in the church hall. Just bring the minutes."),
+        Take("japanese kana", "きょうはあさからあめがふっていたのでえきまでばすでいきましたそれからとしょかんでほんをにさつかりてかえりにやさいをかいました",
+            "今日は朝から雨が降っていたので、駅までバスで行きました。それから図書館で本を二冊借りて、帰りに野菜を買いました。"),
+        Take("chinese restart", "帮我写一下就说我们周末去爬山然后顺便露营帐篷我来带不对不对重新说就说周末的爬山取消了因为天气预报说有大雨我们改到下个月再去",
+            "周末的爬山取消了，因为天气预报说有大雨，我们改到下个月再去。"),
+        Take("german restart", "sag dem Vermieter dass die Heizung schon wieder kaputt ist und dass ich langsam wirklich sauer bin und Geld zurück will nein warte das klingt zu hart noch mal von vorn guten Tag seit gestern Abend ist unsere Heizung ausgefallen können Sie heute jemanden vorbeischicken",
+            "Guten Tag, seit gestern Abend ist unsere Heizung ausgefallen. Können Sie heute jemanden vorbeischicken?"),
+    )
+
+    @Test fun `honest polishes of hard takes are accepted and their cut off copies refused`() {
+        for (take in hardTakes) {
+            assertTrue(take.name, AlignedSectionCheck.words(take.raw).size in 40..149)
+            assertTrue(take.name, !refusedAlone(take.raw, FaithfulCleanup.validate(take.raw, take.polished, false)))
+            // A model that stops part way through its polish, or through the take as spoken.
+            // Started over: the message said again is most of the take's end, so a cut reply already reaches into it. A limit of the rule, see the ADR.
+            val reachesTheEnd = take.name == "long restart" || take.name == "german restart"
+            assertEquals("${take.name} polish cut", !reachesTheEnd, refusedAlone(take.raw, take.polished.take(take.polished.length * 2 / 5)))
+            assertTrue("${take.name} take cut", refusedAlone(take.raw, take.raw.take(take.raw.length * 2 / 5)))
+        }
+        // Without the end rule these would be refused.
+        val underHalf = hardTakes.count { take -> AlignedSectionCheck.words(take.polished).size * 2 < AlignedSectionCheck.words(take.raw).size }
+        assertTrue("$underHalf", underHalf >= 4)
+    }
+
+    /** [n] different words of two letters. */
+    private fun distinct(n: Int) = (0 until n).map { "" + ('a' + it / 26) + ('a' + it % 26) }
+
+    @Test fun `under half is excused by a kept end only below 150 words, and never a gap over 400 characters`() {
+        fun startAndEnd(words: List<String>) = (words.take(30) + words.takeLast(5)).joinToString(" ")
+        AlignedSectionCheck.requireAlone(distinct(149).joinToString(" "), startAndEnd(distinct(149)), false)
+        assertTrue(refusedAlone(distinct(150).joinToString(" "), startAndEnd(distinct(150))))
+        // The same shape with a gap of more than 400 characters is refused below 150 words too.
+        val long = distinct(140).map { it + "lantern" }
+        assertTrue(refusedAlone(long.joinToString(" "), startAndEnd(long)))
+    }
+
+    @Test fun `a last word that only matches by chance is not a kept end`() {
+        val take = distinct(80).mapIndexed { i, w -> if (i % 9 == 5) "the" else w }
+        // Cut just after an early "the", which the matching can move to the last one.
+        assertTrue(refusedAlone(take.joinToString(" "), take.take(33).joinToString(" ")))
+        // Its own last sentence said twice does not bring the end back.
+        assertTrue(refusedAlone(take.joinToString(" "), (take.take(33) + take.subList(24, 33)).joinToString(" ")))
+        for (language in listOf(japanese, english)) {
+            val said = language.sentences.take(6).joinToString(language.glue)
+            assertTrue(language.name, AlignedSectionCheck.words(said).size in 40..149)
+            for (percent in 25..45) assertTrue("${language.name} $percent", refusedAlone(said, said.take(said.length * percent / 100)))
+        }
+        // A closing phrase said earlier as well does not stand for the one at the end.
+        val thanks = (take.take(30) + listOf("thank", "you") + take.drop(30) + listOf("thank", "you")).joinToString(" ")
+        assertTrue(refusedAlone(thanks, (take.take(30) + listOf("thank", "you")).joinToString(" ")))
+    }
+
+    @Test fun `a phrase repeated at the end of a take counts once`() {
+        val said = "thanks for the notes I will read them on the train home this evening and then I will send my own changes to the whole group " +
+            "before the weekend so that everyone has time to look " + "see you soon ".repeat(20)
+        val polished = "Thanks for the notes. I will read them on the train home this evening, and then I will send my own changes to the whole group " +
+            "before the weekend so that everyone has time to look. See you soon."
+        assertTrue(AlignedSectionCheck.words(said).size in 40..149)
+        assertTrue(!refusedAlone(said, polished))
+        assertTrue(refusedAlone(said, polished.take(30)))
+    }
+
+    /** What the end rule lets through, and what it still refuses wrongly. Written down so that a change to either is seen. */
+    @Test fun `limits of the end rule`() {
+        val words = distinct(100)
+        val take = words.joinToString(" ")
+        // The middle or the start gone, under 400 characters, the end kept: it looks like a speaker starting over.
+        assertTrue(!refusedAlone(take, (words.take(20) + words.takeLast(3)).joinToString(" ")))
+        assertTrue(!refusedAlone(take, words.takeLast(45).joinToString(" ")))
+        // A long withdrawal at the very end looks like a cut.
+        assertTrue(refusedAlone(take, words.take(40).joinToString(" ")))
+    }
+
     @Test fun `the largest part is checked well within a second and the work can be stopped`() {
         for (language in languages) {
             val sections = part(language, Random(6))
