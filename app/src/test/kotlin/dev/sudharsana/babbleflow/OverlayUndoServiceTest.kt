@@ -304,15 +304,18 @@ class OverlayUndoServiceTest {
             assertEquals(expected, info.text.toString())
         }
     }
-    @Test fun `email, web address and number fields get no space`() {
+    @Test fun `email and number fields get no space, a browser address bar does`() {
         val text = InputType.TYPE_CLASS_TEXT
         val types = listOf(text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, text or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
-            text or InputType.TYPE_TEXT_VARIATION_URI, InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME)
+            InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME)
         for (type in types) {
             val info = realField("late", 4); info.inputType = type; aimAt(info)
             assertTrue(inject(arm = true))
             assertEquals("type $type", "late$words", info.text.toString())
         }
+        val bar = realField("late", 4); bar.inputType = text or InputType.TYPE_TEXT_VARIATION_URI; aimAt(bar)
+        assertTrue(inject(arm = true))
+        assertEquals("late $words", bar.text.toString())
     }
     /** A field that refuses paste, so the words go in by set text. Returns what was set. */
     private fun setByText(text: String, setup: android.view.accessibility.AccessibilityNodeInfo.() -> Unit): Pair<Boolean, String?> {
@@ -332,6 +335,8 @@ class OverlayUndoServiceTest {
     }
     @Test fun `set text is refused when it could lose text`() {
         assertEquals(false to null, setByText("x".repeat(100_000)) { })
+        // Android may trim one character early, so as not to split an emoji.
+        assertEquals(false to null, setByText("x".repeat(99_999)) { })
         assertEquals(false to null, setByText("abc") { setTextSelection(9, 9) })
     }
     @Test fun `set text gets the same space`() {

@@ -49,7 +49,7 @@ class DictationOverlayService : AccessibilityService() {
     companion object {
         var instance: DictationOverlayService? = null
         private const val TAG = "BabbleScribe"
-        private const val MAX_SET_TEXT = 100_000
+        private const val MAX_SET_TEXT = 99_999
         private const val MASTER_KEY = "service_master_enabled"
         private const val MARGIN_DP = 8
         /** Above this system font scale the HUD shows the language code instead of its name. */
@@ -2405,7 +2405,7 @@ class DictationOverlayService : AccessibilityService() {
         (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
     }
 
-    /** [text] with the joining space the field calls for. A password type, a hint, an unknown cursor or an address or number field leaves it as it is. */
+    /** [text] with the joining space the field calls for. A password type, a hint, an unknown cursor or an email or number field leaves it as it is. */
     private fun spacedFor(v: NodeView, text: String): String {
         val start = minOf(v.selStart, v.selEnd)
         val end = maxOf(v.selStart, v.selEnd)
@@ -2413,13 +2413,12 @@ class DictationOverlayService : AccessibilityService() {
         return joinSpace(v.text.substring(0, start), text, v.text.substring(end))
     }
 
-    /** Email and web address fields, and number, phone and date fields. A field that reports no type is treated as ordinary text. */
+    /** Email, number, phone and date fields. Not web address fields: browser address bars report that type, and people dictate searches there. A field that reports no type is treated as ordinary text. */
     private fun takesNoSpaces(type: Int): Boolean {
         val cls = type and InputType.TYPE_MASK_CLASS
         if (cls != InputType.TYPE_CLASS_TEXT) return cls != 0
         val variation = type and InputType.TYPE_MASK_VARIATION
-        return variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
-            variation == InputType.TYPE_TEXT_VARIATION_URI
+        return variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
     }
 
     private fun tryInjectIntoNode(node: AccessibilityNodeInfo, text: String): Boolean {
