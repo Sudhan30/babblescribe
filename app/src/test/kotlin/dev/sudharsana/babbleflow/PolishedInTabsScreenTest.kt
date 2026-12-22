@@ -465,6 +465,26 @@ class PolishedInTabsScreenTest {
         idle { text("tab-original") != "Original" }
         assertEquals("Your edit", text("tab-original"))
     }
+    @Test fun `an edit on a language tab stays in that tab and the original stays the original`() {
+        open()
+        generateEnglish()
+        val edited = "$answer Bring the slides."
+        typeInEditor(edited)
+        tap("note-save"); idle { savedText() == edited }; settled(again = true)
+        idle { selected("tab-lang-en") }
+        assertEquals("Original", text("tab-original"))
+        tap("tab-original"); idle { shown() == source }; idle { selected("tab-original") }
+        assertEquals(source, savedText())
+        tap("tab-lang-en"); idle { shown() == edited }; idle { selected("tab-lang-en") }; settled(again = true)
+        assertEquals("the edit cost no run", 1, calls)
+        // The model's own version is still there, and a second save in this visit updates the edit and adds no row.
+        val twice = "$edited Thanks."
+        typeInEditor(twice)
+        tap("note-save"); idle { savedText() == twice }; settled(again = true)
+        assertEquals(listOf(source, answer, twice), versions().map { it.text })
+        assertEquals(listOf("polished_in_en", "polished_in_en"), versions().drop(1).map { it.style })
+        compose.onNodeWithTag("tab-lang-en").assertIsSelected()
+    }
     @Test fun `the Original label names the version kind once the note was changed`() {
         val baseline = NoteVersion("b", "n", VersionKind.TRANSCRIPTION, source, source, null, baseline = true, createdAt = 1)
         assertEquals("Original", originalTabLabel(app, baseline, listOf(baseline)))

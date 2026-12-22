@@ -663,6 +663,8 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         val list=listOrFail(store2,old.id,epoch)
         val active=old.activeVersionId?.let {id->list.firstOrNull {it.id==id}}
         val now=System.currentTimeMillis()
+        // An edit made on a language tab stays that tab's version (design: the tab row), so the version it was made from stays the original.
+        val language=active?.takeIf {kind==VersionKind.EDIT && it.kind==VersionKind.REWRITE && PolishedIn.codeOf(it.style)!=null}
         val equal=list.firstOrNull {it.text==next.text}
         if(equal!=null) {
             keepOldText(store2,old,list,epoch,setOfNotNull(active?.id,equal.id))
@@ -676,12 +678,19 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
             lastEdit=Triple(old.id,updated.id,visit)
             return Plan(next.copy(activeVersionId=updated.id),active)
         }
+        // A second save on a language tab in the same visit updates the edit it made. The version the model wrote is never overwritten.
+        if(language!=null && coalesce && visit!=null && language.id==list.lastOrNull()?.id && lastEdit==Triple(old.id,language.id,visit)) {
+            val updated=language.copy(text=next.text)
+            try {store2.put(updated,epoch,setOfNotNull(updated.id,updated.parent))} catch(e:Exception) {throw VersionKeepException(e)}
+            return Plan(next.copy(activeVersionId=updated.id),language)
+        }
         val baseline=keepOldText(store2,old,list,epoch,setOfNotNull(active?.id))
         val holder=active?.takeIf {it.text==old.text} ?: list.firstOrNull {it.text==old.text} ?: baseline
         val first=list.firstOrNull {it.kind==VersionKind.TRANSCRIPTION}?.id ?: baseline?.id
         val parent=if(kind==VersionKind.POLISH)first ?: active?.id else active?.id ?: baseline?.id
-        val created=next.asVersion(newVersionId(),kind,maxOf(now,baseline?.createdAt ?: 0L),parent)
-        try {store2.put(created,epoch,setOfNotNull(created.id,holder?.id,active?.id))} catch(e:Exception) {throw VersionKeepException(e)}
+        val plain=next.asVersion(newVersionId(),kind,maxOf(now,baseline?.createdAt ?: 0L),parent)
+        val created=if(language==null)plain else plain.copy(kind=VersionKind.REWRITE,style=language.style,parent=language.parent)
+        try {store2.put(created,epoch,setOfNotNull(created.id,holder?.id,active?.id,language?.parent))} catch(e:Exception) {throw VersionKeepException(e)}
         if(kind==VersionKind.EDIT)lastEdit=Triple(old.id,created.id,visit)
         return Plan(next.copy(activeVersionId=created.id))
     }

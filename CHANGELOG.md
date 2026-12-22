@@ -7,6 +7,14 @@ Entries are user-facing only: fixes, bugs, improvements and features. No interna
 (CI changes, release cleanup, repo housekeeping). If it would mean nothing to someone who just installed
 the app, it does not belong here.
 
+## Unreleased
+
+* Fixed: the "Transcript ready" notification now opens the note it announces, also when a newer take exists.
+* Fixed: the question about keeping the floating mic on is no longer missed when the floating mic starts after the app, or lost when you close it and Android then stops the app.
+* Fixed: an edit you save on a language tab of a note stays on that tab, and Original keeps your words.
+* Fixed: the word count on Home, on a note and in its versions now follows your phone's language, and a note no longer says "Polished" twice.
+* Fixed: "Get a key" for Anthropic now opens its current page.
+
 ## 0.35.0: Smoother dictation and notes
 
 * Changed: if you use the floating mic, you are asked once more to agree to the accessibility explanation, because it now also says that the text around a paste is used to add a space before your words. Until you agree, dictation still works, but without that space, Undo or voice commands on existing text.

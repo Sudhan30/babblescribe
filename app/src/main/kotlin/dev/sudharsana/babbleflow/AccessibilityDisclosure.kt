@@ -11,12 +11,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.sudharsana.babbleflow.ui.components.QuietDialog
 
 /**
@@ -35,6 +37,9 @@ internal object AccessibilityDisclosure {
         R.string.a11y_disc_p1, R.string.a11y_disc_p2, R.string.a11y_disc_p3, R.string.a11y_disc_p4,
         R.string.a11y_disc_p5, R.string.a11y_disc_p6, R.string.a11y_disc_p7,
     )
+
+    /** Names this process. A dismissal of [ExistingServiceConsent] is saved under it, so saved state from a killed process does not count. Tests replace it. */
+    internal var launch: String = java.util.UUID.randomUUID().toString()
 
     fun paragraphs(c: Context): List<String> = PARAGRAPH_IDS.map(c::getString)
 
@@ -74,16 +79,21 @@ internal object AccessibilityDisclosure {
 /**
  * One time prompt for people who updated with the floating mic already on. Agree records consent and opens nothing.
  * "Turn it off" switches the service off through the running service. Back or an outside tap changes nothing until next launch.
+ * Android may connect the service after the first screen is drawn (seen right after an update), so the need is read again on every resume.
  */
 @Composable internal fun ExistingServiceConsent(c: Context) {
-    var show by rememberSaveable { mutableStateOf(AccessibilityDisclosure.needsConsent(c)) }
-    if (!show) return
-    DisclosureCard(c, c.getString(R.string.a11y_keep_title), c.getString(R.string.a11y_keep_agree), c.getString(R.string.a11y_keep_off), { show = false },
-        onConfirm = { AccessibilityDisclosure.record(c); show = false },
+    var needed by remember { mutableStateOf(AccessibilityDisclosure.needsConsent(c)) }
+    LifecycleResumeEffect(Unit) { needed = AccessibilityDisclosure.needsConsent(c); onPauseOrDispose {} }
+    // The launch that answered. It survives a rotation, and saved state restored into a new process does not match, so that launch asks again.
+    var answeredIn by rememberSaveable { mutableStateOf("") }
+    if (!needed || answeredIn == AccessibilityDisclosure.launch) return
+    fun answered() { answeredIn = AccessibilityDisclosure.launch }
+    DisclosureCard(c, c.getString(R.string.a11y_keep_title), c.getString(R.string.a11y_keep_agree), c.getString(R.string.a11y_keep_off), ::answered,
+        onConfirm = { AccessibilityDisclosure.record(c); answered() },
         onDecline = {
             DictationOverlayService.instance?.let(AccessibilityDisclosure.disableService)
             c.notice(c.getString(R.string.a11y_keep_off_notice))
-            show = false
+            answered()
         })
 }
 

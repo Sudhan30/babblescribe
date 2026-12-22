@@ -445,6 +445,25 @@ class RecordingServiceTest {
         assertEquals("studio",resultScreen(StudioState(phase=StudioPhase.READY,source="studio")))
     }
 
+    @Test fun `each Transcript ready notification opens its own note, also when a newer take exists`() {
+        val manager=app.getSystemService(android.app.NotificationManager::class.java)
+        postResultNotification(app,StudioState(phase=StudioPhase.READY,entryId="older",source="studio"))
+        postResultNotification(app,StudioState(phase=StudioPhase.READY,entryId="newer",source="overlay"))
+        for(id in listOf("older","newer")) {
+            val intent=shadowOf(shadowOf(manager).getNotification(id,43).contentIntent).savedIntent
+            assertEquals(id,OpenNoteActivity::class.java.name,intent.component?.className)
+            OpenNote.take()
+            Robolectric.buildActivity(OpenNoteActivity::class.java,intent).create()
+            assertEquals(id,OpenNote.take())
+        }
+        manager.cancelAll()
+    }
+
+    @Test fun `an unsaved take and a failed take still open the Recorder`() {
+        assertEquals("studio",resultScreen(StudioState(phase=StudioPhase.READY,source="studio",entryId=null)))
+        assertEquals("studio",resultScreen(StudioState(phase=StudioPhase.ERROR,source="studio",entryId="n1")))
+    }
+
     @Test fun `a result notification is tagged with its note so deleting the note can take it away`() {
         val manager=app.getSystemService(android.app.NotificationManager::class.java)
         postResultNotification(app,StudioState(phase=StudioPhase.READY,entryId="n1"))

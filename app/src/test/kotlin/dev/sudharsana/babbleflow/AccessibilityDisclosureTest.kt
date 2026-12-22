@@ -156,6 +156,50 @@ class AccessibilityDisclosureTest {
         assertFalse(AccessibilityDisclosure.needsConsent(compose.activity))
     }
 
+    private fun keepTitle() = compose.onNodeWithText("Keep the floating mic on?")
+    private fun back() {
+        val dialog = dialogWindowView()
+        dialog.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
+        dialog.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
+        compose.waitForIdle()
+    }
+    private fun leaveAndReturn() {
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+    }
+
+    @Test fun `a question dismissed with Back is asked again after the process is killed, and not after a rotation`() = withServiceOn {
+        val tester = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        tester.setContent { ExistingServiceConsent(compose.activity) }
+        back(); keepTitle().assertDoesNotExist()
+        tester.emulateSavedInstanceStateRestore()
+        keepTitle().assertDoesNotExist()
+        val launch = AccessibilityDisclosure.launch
+        AccessibilityDisclosure.launch = "another process"
+        try {
+            tester.emulateSavedInstanceStateRestore()
+            keepTitle().assertExists()
+            assertFalse(prefs.contains(Prefs.A11Y_DISCLOSURE_VERSION))
+        } finally { AccessibilityDisclosure.launch = launch }
+    }
+
+    @Test fun `a service that connects after the screen opened is asked about on the next resume`() {
+        compose.setContent { ExistingServiceConsent(compose.activity) }
+        keepTitle().assertDoesNotExist()
+        withServiceOn {
+            leaveAndReturn()
+            keepTitle().assertExists()
+        }
+    }
+
+    @Test fun `a dismissed question stays dismissed when the app resumes`() = withServiceOn {
+        compose.setContent { ExistingServiceConsent(compose.activity) }
+        back()
+        leaveAndReturn()
+        keepTitle().assertDoesNotExist()
+    }
+
     @Test fun `current version consent needs no prompt`() = withServiceOn {
         prefs.edit().putInt(Prefs.A11Y_DISCLOSURE_VERSION, AccessibilityDisclosure.VERSION).commit()
         assertFalse(AccessibilityDisclosure.needsConsent(compose.activity))
