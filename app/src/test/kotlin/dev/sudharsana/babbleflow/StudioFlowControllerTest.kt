@@ -412,6 +412,35 @@ class StudioFlowControllerTest {
             controller.close()
         } finally {worker.shutdownNow()}
     }
+    /** Stop, then Cancel while the capture thread is still writing: the take arrives after the cancel. */
+    @Test fun aKeptTakeThatArrivesAfterCancelIsNotedAsStopped()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=take(1,local);val id=captured.recording!!.id
+        local.modify(id) {it.copy(status="saved")}   // as the capture thread leaves it
+        controller.start();controller.stop()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        controller.cancel()
+        mic.done(captured);runCurrent()
+        assertEquals("the note is written off the main thread",1,held.size)
+        held.runAll()
+        assertEquals("saved",local.get(id).status)
+        assertEquals(RecordingMessages.TRANSCRIPTION_STOPPED_KEPT,local.get(id).message)
+        assertTrue("a sync is scheduled",androidx.work.WorkManager.getInstance(c).getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().isNotEmpty())
+        assertEquals(StudioPhase.IDLE,controller.state.value.phase)
+        controller.close()
+    }
+    @Test fun anInterruptedTakeThatArrivesAfterCancelStaysInterrupted()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=take(1,local);val id=captured.recording!!.id
+        local.modify(id) {it.copy(status="interrupted",message="kept")}
+        controller.start();controller.stop();controller.cancel()
+        mic.done(captured);runCurrent();held.runAll()
+        assertEquals("interrupted",local.get(id).status)
+        assertEquals("kept",local.get(id).message)
+        controller.close()
+    }
     @Test fun aCancelDuringTheCompleteWriteDoesNotPublishReady()=runTest(dispatcher) {
         val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
         val controller=controllerWith(local,mic,held)

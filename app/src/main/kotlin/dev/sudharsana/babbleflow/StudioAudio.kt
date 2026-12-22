@@ -68,11 +68,8 @@ object StudioPcm {
  * and the microphone is released, so a take's writer may still be finishing while the next take records. Each take has its own writer and its
  * own id, and the store is synchronized, so the two do not touch each other's audio or status.
  *
- * Known gap, not closed here: the take is NOT always marked as live work until its status is written. After Stop and then Cancel on the
- * processing screen the controller clears its session id, so the take leaves the live work record while this writer still appends. Each append
- * rewrites the manifest, and the notes index may then mark the take interrupted until the capture thread writes saved. In between the row
- * can show Interrupted and Transcribe can start on a take that is still being written. Main has the same window for its one final flush;
- * here it can last for the queued writes. The follow up is to keep the take marked as live until its status is written.
+ * The take stays live work ([LiveKind.TAKE_WRITE]) until its status is written, so the notes index does not mark it interrupted and nothing
+ * can delete it under this writer, even after the controller has cleared its session (Stop, then Cancel).
  *
  * A failed write keeps its segment, and every segment after it, in [unsaved] in order. The owner of the take stores them again after [finish]
  * (the microphone is already released by then), exactly as the final flush always retried a failed write.
@@ -191,6 +188,7 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
         var rate=48000
         val meet=meeting
         var reopened:VoiceRecordingStore?=null
+        var marked=false
         try {
             for(candidate in meet?.rates() ?: listOf(48000,44100,32000,16000)) {
                 val minimum=AudioRecord.getMinBufferSize(candidate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
@@ -201,11 +199,16 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
             val capture=audio ?: error("Microphone is unavailable")
             recorder=capture
             val store=if(retain)VoiceRecordingStore.get(context) else VoiceRecordingStore(privateTakeRoot(context),AesHistoryCipher {KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()})
-            val metadata=if(meet?.continueRate!=null)(store.reopen(sessionId,rate) ?: error(MeetingCapture.CANNOT_CONTINUE)).also {reopened=store} else store.create(sessionId,rate)
-            if(retain)store.update(metadata.copy(serverUrl=runCatching {ServerConfig.load(context).endpoint().removeSuffix("/audio/transcriptions")}.getOrDefault("")))
+            // This is the main thread, and a finished take may still be writing: these writes go first.
+            val metadata=store.ahead {
+                val made=if(meet?.continueRate!=null)(store.reopen(sessionId,rate) ?: error(MeetingCapture.CANNOT_CONTINUE)).also {reopened=store} else store.create(sessionId,rate)
+                if(retain)store.update(made.copy(serverUrl=runCatching {ServerConfig.load(context).endpoint().removeSuffix("/audio/transcriptions")}.getOrDefault("")))
+                made
+            }
             capture.startRecording();check(capture.recordingState==AudioRecord.RECORDSTATE_RECORDING) {"Microphone did not start"}
             val mine=Take();current=mine
             paused=false;running=true
+            LiveWork.register(sessionId,LiveKind.TAKE_WRITE);marked=true
             Thread({
                 val segment=ByteArrayOutputStream(rate*2*5);var failure:String?=null
                 var writer:SegmentWriter?=null
@@ -215,12 +218,14 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
                  * Gives the recording lease back, once. The lease guards the MICROPHONE and the capture, not the store writes: it is given back as
                  * soon as the reader has stopped and the microphone is released, as it always was, so the next take can start while this take's
                  * writer is still finishing (each take has its own id and the store is synchronized). Once, so a take that started after that is
-                 * never released by this thread. This does not mean the take is finished: its status is written only after the writes, and until
-                 * then a take the controller has already reset (Stop, then Cancel) is not live work, so the library can show it as interrupted
-                 * (see the known gap in [SegmentWriter]).
+                 * never released by this thread. This does not mean the take is finished: its status is written only after the writes, and it
+                 * stays live work until then (see [stored]).
                  */
                 var leased=true
                 fun giveBack() {if(leased) {leased=false;RecordingLease.release(owner)}}
+                var storing=true
+                /** The take's status is written, or the take is gone: it is no longer live work. Once, and before it is reported. */
+                fun stored() {if(storing) {storing=false;LiveWork.unregister(sessionId,LiveKind.TAKE_WRITE)}}
                 fun describe(e:Exception)=if(e is LowStorage)e.message else if(Problems.isOutOfSpace(e))Problems.lowStorageDuring(frames,retain) else e.message ?: "Microphone interrupted; the captured audio has been kept."
                 fun hand() {if(segment.size()>0) {writer?.submit(segment.toByteArray());segment.reset()}}
                 /** The take's last piece, stored on this thread once the microphone is released. */
@@ -275,13 +280,14 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
                     try {for(held in tail?.unsaved.orEmpty())store.append(sessionId,held)} finally {tail?.unsaved?.forEach {it.fill(0)}}
                     flush()
                     val completed=store.modify(sessionId) {it.copy(status=if(failure==null)"saved" else "interrupted",message=if(limitHit)MeetingLimits.LIMIT_MESSAGE else failure.orEmpty())}
-                    if(completed.frames==0L) {store.delete(sessionId);Problems.discardPrivateCache(store.root,retain);onError(failure ?: "No audio was captured")}
-                    else onComplete(CapturedAudio(recording=completed,store=store,temporary=!retain))
-                } catch(e:Exception) {Problems.discardPrivateCache(store.root,retain);onError(if(Problems.isOutOfSpace(e))Problems.lowStorageSave(retain) else context.getString(R.string.studio_save_failed))}
-                } finally {giveBack()}   // backstop only: a no-op once the lease was given back above
+                    if(completed.frames==0L) {store.delete(sessionId);stored();Problems.discardPrivateCache(store.root,retain);onError(failure ?: "No audio was captured")}
+                    else {stored();onComplete(CapturedAudio(recording=completed,store=store,temporary=!retain))}
+                } catch(e:Exception) {stored();Problems.discardPrivateCache(store.root,retain);onError(if(Problems.isOutOfSpace(e))Problems.lowStorageSave(retain) else context.getString(R.string.studio_save_failed))}
+                } finally {stored();giveBack()}   // backstop only: each is a no-op once done above
             },"babblescribe-microphone").start()
         } catch(e:Exception) {
             running=false;audio?.release();recorder=null;RecordingLease.release(owner)
+            if(marked)LiveWork.unregister(sessionId,LiveKind.TAKE_WRITE)
             // A continue that did not start: the reopened recording goes back to interrupted, so it can be continued or finished.
             reopened?.let {lib->runCatching {lib.modify(sessionId) {it.copy(status="interrupted")}}}
             throw e

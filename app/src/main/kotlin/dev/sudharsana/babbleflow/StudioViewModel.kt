@@ -310,7 +310,7 @@ class StudioController(
         if(capture is AndroidStudioAudio)capture.configure(id,policy?.enabled==true)
         runCatching {capture.start(
             {level,millis->if(ticket==generation) {mutable.update {if(it.phase==StudioPhase.RECORDING)it.copy(level=level,durationMs=millis) else it};silenceCheck(ticket,level)}},
-            {pcm->sessionScope.launch {if(ticket!=generation) {pcm.dispose();return@launch}
+            {pcm->sessionScope.launch {if(ticket!=generation) {noteStopped(pcm);pcm.dispose();return@launch}
                 if(ticket==generation) {
                 this@StudioController.source=null
                 if(pcm.recording!=null && pcm.store!=null && !pcm.temporary) {
@@ -334,6 +334,19 @@ class StudioController(
             // The recording's language is stored with it from the start, so a recovery after a crash knows it. Saved recordings only; a failed write is ignored.
             if(startLanguage!=null && policy?.enabled==true)writeLanguage(recordings(),ticket,id,startLanguage)
         }.onFailure {failure->capture.cancel();this@StudioController.source=null;abandonTake();mutable.update {if(failure is ForegroundStartRefused)it.copy(phase=StudioPhase.ERROR,message=ForegroundStartRefused.MESSAGE,level=0f,retry=false,failure=StudioFailure(fault=StudioFault.START_REFUSED)) else if(failure is LowStorage)setupFailure(it,failure.message ?: Problems.LOW_STORAGE_START,StudioFault.LOW_STORAGE,source,copyOnReady) else it.copy(phase=StudioPhase.ERROR,message=failure.message ?: "Microphone unavailable",level=0f,retry=false,failure=StudioFailure(fault=StudioFault.MIC_UNAVAILABLE))}}
+    }
+    /**
+     * A take that arrives after Cancel on the processing screen: [cancel] found no audio yet, so the note and the sync it gives a kept take are
+     * given here. A take that ended interrupted keeps its own status and reason. A private take is only disposed.
+     */
+    private fun noteStopped(pcm:CapturedAudio) {
+        val record=pcm.recording ?: return
+        val store=pcm.store ?: return
+        if(pcm.temporary)return
+        bookkeepingScope.launch {
+            runCatching {store.modifyIf(record.id) {if(it.status=="saved")it.copy(message=RecordingMessages.TRANSCRIPTION_STOPPED_KEPT) else null}}
+            runCatching {VoiceSyncWorker.schedule(context)}
+        }
     }
     /**
      * On this phone only may be switched on while a take is being recorded. The audio has not been sent yet, so the route is captured again

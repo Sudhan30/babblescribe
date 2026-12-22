@@ -46,6 +46,22 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
         require(name.matches(Regex("(?:manifest|audio-[0-9]+|text-[0-9]+|clean-[a-f0-9]{64}-[0-9]+|rewrite-[0-9]+)")))
         return cipher.decrypt(File(dir(id),name).readBytes(),aad(id,name))
     }
+    /** How many takes are starting and waiting for, or holding, the lock. */
+    private val starting=java.util.concurrent.atomic.AtomicInteger()
+    /**
+     * Runs a new take's first writes in one lock hold, ahead of the audio that a finished take still has queued. A start runs on the main thread,
+     * so it waits for one write in progress at most. The lock is not fair: without this an [append] loop could take it again and again.
+     */
+    fun <T> ahead(block:()->T):T {
+        starting.incrementAndGet()
+        try {return synchronized(this) {block()}} finally {starting.decrementAndGet()}
+    }
+    /** Holds an audio write back while a take is starting. Bounded, so audio is stored even if a start never ends; skipped under the lock. */
+    private fun letStartsGoFirst() {
+        if(Thread.holdsLock(this))return
+        val until=System.nanoTime()+START_WAIT_NANOS
+        while(starting.get()>0 && System.nanoTime()<until)Thread.sleep(1)
+    }
     @Synchronized fun create(id:String,rate:Int):VoiceRecording {
         require(rate in setOf(16000,24000,32000,44100,48000))
         check(!dir(id).exists()) {"Recording already exists"}
@@ -77,10 +93,13 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
         val old=get(id)
         if(old.language!=code)update(old.copy(language=code))
     }
-    @Synchronized fun append(id:String,pcm:ByteArray):VoiceRecording {
-        val old=get(id);require(pcm.isNotEmpty() && pcm.size%2==0 && pcm.size<=old.sampleRate*2*30)
-        write(id,"audio-${old.chunks}",pcm)
-        return old.copy(chunks=old.chunks+1,frames=old.frames+pcm.size/2,peak=maxOf(old.peak,StudioPcm.peak(pcm))).also(::update)
+    fun append(id:String,pcm:ByteArray):VoiceRecording {
+        letStartsGoFirst()
+        return synchronized(this) {
+            val old=get(id);require(pcm.isNotEmpty() && pcm.size%2==0 && pcm.size<=old.sampleRate*2*30)
+            write(id,"audio-${old.chunks}",pcm)
+            old.copy(chunks=old.chunks+1,frames=old.frames+pcm.size/2,peak=maxOf(old.peak,StudioPcm.peak(pcm))).also(::update)
+        }
     }
     @Synchronized fun text(id:String,index:Int,text:StudioText) {
         val old=get(id)
@@ -234,6 +253,7 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
     companion object {
         private val ID_SHAPE=Regex("[A-Za-z0-9_-]{1,128}")
         @Volatile private var instance:VoiceRecordingStore?=null
+        private const val START_WAIT_NANOS=2_000_000_000L
         fun get(c:Context):VoiceRecordingStore=instance ?: synchronized(this) {
             instance ?: VoiceRecordingStore(File(c.noBackupFilesDir,"voice-library"),AesHistoryCipher.android()).also {
                 deleteLeftoverStaging(c.noBackupFilesDir);instance=it

@@ -4,7 +4,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** What kind of job a live id belongs to. */
-enum class LiveKind { TAKE, MEETING_PASS, LABEL_RUN, SHARE_IMPORT }
+enum class LiveKind {
+    TAKE,
+    /** A take whose audio the microphone threads are still storing. It can outlast the controller's session ([TAKE]): Stop, then Cancel. */
+    TAKE_WRITE,
+    MEETING_PASS, LABEL_RUN, SHARE_IMPORT,
+}
 
 /** One live job: the id a screen or a delete rule compares against (a recording id, a note id or a run id) and its kind. */
 data class LiveJob(val id: String, val kind: LiveKind)

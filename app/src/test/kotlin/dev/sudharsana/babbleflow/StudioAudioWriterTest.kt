@@ -657,4 +657,83 @@ class StudioAudioWriterTest {
         assertTrue(mic.sent.toByteArray().contentEquals(storedPcm(done)))
         assertTrue(noCaptureThreads())
     }
+
+    @Test fun `a take whose audio is still being stored stays live work, so nothing marks it interrupted`() {
+        val total = 2 * segmentBytes + 4_096
+        cipher.holdPart = "audio-0"
+        val outcomes = LinkedBlockingQueue<Any>()
+        val (audio, mic) = record(total, outcomes)
+        assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        assertTrue(cipher.entered.await(30, TimeUnit.SECONDS))
+        // Stop, then Cancel on the processing screen: the controller clears its session, and the take's writer is still going.
+        audio.stop()
+        awaitLeaseFree()
+        assertTrue("the take is live work until its status is written", LiveWork.isLive(id))
+        cipher.release.countDown()
+        val done = outcomes.poll(60, TimeUnit.SECONDS) as CapturedAudio
+        assertEquals("saved", done.recording!!.status)
+        assertFalse("a stored take is no longer live by the time it is reported", LiveWork.isLive(id))
+        assertTrue(noCaptureThreads())
+    }
+
+    @Test fun `a cancelled take and a take that did not start leave no live work behind`() {
+        val outcomes = LinkedBlockingQueue<Any>()
+        val (audio, mic) = record(segmentBytes + 4_096, outcomes)
+        assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        audio.cancel()
+        assertTrue(noCaptureThreads())
+        assertFalse(LiveWork.isLive(id))
+        // The same id again while its folder exists: the start fails.
+        store.create(id, rate)
+        val failing = AndroidStudioAudio(app).apply { configure(id, true) }
+        assertTrue(runCatching { failing.start({ _, _ -> }, { outcomes.add(it) }, { outcomes.add(it) }) }.isFailure)
+        assertFalse(LiveWork.isLive(id))
+    }
+
+    @Test fun `a new take starts after the one write in progress, not after everything the old take has queued`() {
+        val total = 3 * segmentBytes + 4_096
+        cipher.holdPart = "audio-0"
+        val outcomes = LinkedBlockingQueue<Any>()
+        val (audio, mic) = record(total, outcomes)
+        assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        assertTrue(cipher.entered.await(30, TimeUnit.SECONDS))
+        audio.stop()
+        awaitLeaseFree()
+        val next = AndroidStudioAudio(app).apply { configure("take-writer-test-next", true) }
+        started.add(next)
+        ShadowAudioRecord.setSourceProvider { opened -> recorders.add(opened); Mic(4_096) }
+        val failure = LinkedBlockingQueue<Throwable>()
+        val starter = Thread({
+            try { next.start({ _, _ -> }, {}, {}) } catch (t: Throwable) { failure.add(t) }
+        }, "test-start").apply { isDaemon = true; start() }
+        awaitTrue("the new take's start to wait for the store", seen = { starter.state }) { starter.state == Thread.State.BLOCKED }
+        // Slow from here on, so a start that waits behind the queued parts is plainly late.
+        cipher.delayMs = 100
+        cipher.release.countDown()
+        starter.join(30_000)
+        assertTrue("the new take started: ${failure.peek()}", failure.isEmpty() && !starter.isAlive)
+        assertTrue(outcomes.poll(60, TimeUnit.SECONDS) is CapturedAudio)
+        val order = cipher.written.map { it.substringAfter(':') }
+        // A start writes the new recording's manifest and then writes it again with the server address: both must get in first.
+        val started = order.indices.filter { order[it] == "take-writer-test-next:manifest" }.getOrNull(1) ?: -1
+        val queued = order.indexOf("$id:audio-1")
+        assertTrue("both were written: $order", started >= 0 && queued >= 0)
+        assertTrue("the new take's start writes come before the old take's next part: $order", started < queued)
+    }
+
+    @Test fun `while a take is starting an audio write stands aside instead of competing for the store`() {
+        store.create(id, rate)
+        val held = CountDownLatch(1)
+        val letGo = CountDownLatch(1)
+        val holder = Thread({ synchronized(store) { held.countDown(); letGo.await(30, TimeUnit.SECONDS) } }, "test-holder").apply { isDaemon = true; start() }
+        assertTrue(held.await(30, TimeUnit.SECONDS))
+        val starter = Thread({ store.ahead { store.create("take-writer-test-next", rate) } }, "test-start").apply { isDaemon = true; start() }
+        awaitTrue("the start to wait for the store", seen = { starter.state }) { starter.state == Thread.State.BLOCKED }
+        val append = Thread({ store.append(id, ByteArray(64)) }, "test-append").apply { isDaemon = true; start() }
+        // Sleeping, not queued on the lock: a write queued there could be given it before the start is.
+        awaitTrue("the write to stand aside", seen = { append.state }) { append.state == Thread.State.TIMED_WAITING }
+        letGo.countDown()
+        listOf(holder, starter, append).forEach { it.join(30_000) }
+        assertEquals("the write is stored once the start is done", 1, store.get(id).chunks)
+    }
 }
