@@ -37,20 +37,10 @@ object Dictionary {
         return entries.values.toList()
     }
 
+    /** The hints a speech or polishing model gets: the terms only. The sounds-like spellings are mishearings, so [DictionaryCorrector] replaces them and no model is told them. */
     fun recognitionTerms(words: List<String>): List<String> = parseEntries(words.joinToString("\n"))
-        .flatMap { listOf(it.canonical) + it.aliases }
+        .map { it.canonical }
         .distinctBy(String::lowercase)
-
-    /** Adds the selected text as a single canonical phrase, preserving punctuation. */
-    fun withSelectedText(words: List<String>, selectedText: String?): List<String> {
-        val selected = selectedText.orEmpty().trim()
-        return if (selected.isBlank()) parse(words.joinToString("\n"))
-        else parse((words + selected).joinToString("\n"))
-    }
-
-    /** True when adding [selectedText] would change nothing: the word, and every sounds-like spelling it names, is already there. */
-    fun alreadyHas(words: List<String>, selectedText: String?): Boolean =
-        selectedText.orEmpty().isNotBlank() && withSelectedText(words, selectedText) == parse(words.joinToString("\n"))
 
     fun save(preferences: SharedPreferences, words: List<String>) {
         preferences.edit().putString(PREF_KEY, parse(words.joinToString("\n")).joinToString("\n")).apply()
@@ -58,7 +48,7 @@ object Dictionary {
 
     fun load(preferences: SharedPreferences): List<String> = parse(preferences.getString(PREF_KEY, null))
 
-    /** sherpa-onnx hotword format is one canonical phrase or pronunciation per line. */
+    /** sherpa-onnx hotword format is one canonical phrase per line. */
     fun writeHotwords(file: File, words: List<String>): String {
         file.parentFile?.mkdirs()
         file.writeText(recognitionTerms(words).joinToString("\n"))

@@ -11,7 +11,10 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-RES = Path(__file__).resolve().parent.parent / "app" / "src" / "main" / "res"
+SRC = Path(__file__).resolve().parent.parent / "app" / "src"
+RES = SRC / "main" / "res"
+# The Play flavor has strings of its own, translated like the rest.
+PLAY_RES = SRC / "play" / "res"
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?[sd]|%%")
 UNESCAPED_APOSTROPHE = re.compile(r"(?<!\\)'")
 
@@ -26,7 +29,7 @@ def load_strings(path, translatable_only=False):
 
 
 def main():
-    return check(RES)
+    return max(check(RES), check(PLAY_RES))
 
 
 def check(res):

@@ -29,4 +29,9 @@ class NoReviewInOssTest {
         assertTrue(app.appPrefs().all.none { it.key.startsWith("review_") })
         assertEquals("nothing was written at all", before, app.appPrefs().all.toMap())
     }
+
+    @Test fun `the oss build has no rating row string`() {
+        val app = RuntimeEnvironment.getApplication()
+        assertEquals(0, app.resources.getIdentifier("settings_more_rate_title", "string", app.packageName))
+    }
 }

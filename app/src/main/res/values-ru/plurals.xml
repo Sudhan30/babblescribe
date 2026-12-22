@@ -234,4 +234,34 @@
         <item quantity="many">Прочитано %1$d из %2$d заметок · %3$s · %4$s</item>
         <item quantity="other">Прочитано %1$d из %2$d заметки · %3$s · %4$s</item>
     </plurals>
+    <plurals name="insights_head_words_week">
+        <item quantity="one">На этой неделе вы надиктовали %1$s слово</item>
+        <item quantity="few">На этой неделе вы надиктовали %1$s слова</item>
+        <item quantity="many">На этой неделе вы надиктовали %1$s слов</item>
+        <item quantity="other">На этой неделе вы надиктовали %1$s слова</item>
+    </plurals>
+    <plurals name="insights_head_words_month">
+        <item quantity="one">В этом месяце вы надиктовали %1$s слово</item>
+        <item quantity="few">В этом месяце вы надиктовали %1$s слова</item>
+        <item quantity="many">В этом месяце вы надиктовали %1$s слов</item>
+        <item quantity="other">В этом месяце вы надиктовали %1$s слова</item>
+    </plurals>
+    <plurals name="insights_head_words_year">
+        <item quantity="one">В этом году вы надиктовали %1$s слово</item>
+        <item quantity="few">В этом году вы надиктовали %1$s слова</item>
+        <item quantity="many">В этом году вы надиктовали %1$s слов</item>
+        <item quantity="other">В этом году вы надиктовали %1$s слова</item>
+    </plurals>
+    <plurals name="insights_head_words_all">
+        <item quantity="one">Всего вы надиктовали %1$s слово</item>
+        <item quantity="few">Всего вы надиктовали %1$s слова</item>
+        <item quantity="many">Всего вы надиктовали %1$s слов</item>
+        <item quantity="other">Всего вы надиктовали %1$s слова</item>
+    </plurals>
+    <plurals name="insights_head_words_past">
+        <item quantity="one">Вы надиктовали %1$s слово</item>
+        <item quantity="few">Вы надиктовали %1$s слова</item>
+        <item quantity="many">Вы надиктовали %1$s слов</item>
+        <item quantity="other">Вы надиктовали %1$s слова</item>
+    </plurals>
 </resources>

@@ -215,6 +215,15 @@ class PhoneStepFlowTest {
         assertEquals("raw_fallback", result.outcome); assertEquals(raw, result.text)
     }
 
+    @Test fun `an answer that offers both sides of a spoken correction keeps the person's words`() {
+        PolishFlows.save(c, phoneFlow())
+        val raw = "Move the meeting to Thursday, no, Friday at ten."
+        val refused = clean(Runner(answer = { ok("Move the meeting to Thursday, or Friday at ten.") }), text = raw)
+        assertEquals("raw_fallback", refused.outcome); assertEquals(raw, refused.text)
+        val resolved = clean(Runner(answer = { ok("Move the meeting to Friday at ten.") }), text = raw)
+        assertEquals("cleaned", resolved.outcome); assertEquals("Move the meeting to Friday at ten.", resolved.text)
+    }
+
     @Test fun `a hot phone skips the step with the reason and sends nothing`() {
         PolishFlows.save(c, phoneFlow())
         val runner = Runner(conditions = LocalPolishPlan.Conditions(4, 80, false, false, false))

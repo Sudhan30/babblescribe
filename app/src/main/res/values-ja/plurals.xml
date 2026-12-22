@@ -156,4 +156,24 @@
         <item quantity="one">%2$d 件中 %1$d 件のノートを読み取り · %3$s · %4$s</item>
         <item quantity="other">%2$d 件中 %1$d 件のノートを読み取り · %3$s · %4$s</item>
     </plurals>
+    <plurals name="insights_head_words_week">
+        <item quantity="one">今週は%1$s語を音声入力しました</item>
+        <item quantity="other">今週は%1$s語を音声入力しました</item>
+    </plurals>
+    <plurals name="insights_head_words_month">
+        <item quantity="one">今月は%1$s語を音声入力しました</item>
+        <item quantity="other">今月は%1$s語を音声入力しました</item>
+    </plurals>
+    <plurals name="insights_head_words_year">
+        <item quantity="one">今年は%1$s語を音声入力しました</item>
+        <item quantity="other">今年は%1$s語を音声入力しました</item>
+    </plurals>
+    <plurals name="insights_head_words_all">
+        <item quantity="one">これまでに%1$s語を音声入力しました</item>
+        <item quantity="other">これまでに%1$s語を音声入力しました</item>
+    </plurals>
+    <plurals name="insights_head_words_past">
+        <item quantity="one">%1$s語を音声入力しました</item>
+        <item quantity="other">%1$s語を音声入力しました</item>
+    </plurals>
 </resources>

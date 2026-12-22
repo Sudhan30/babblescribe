@@ -84,6 +84,7 @@ The Settings description (`accessibility_description`) becomes: "Floating mic fo
   * "When you dictate, it finds the text field you are typing in and types your words there."
   * "If you turn on voice commands, it reads the text in that field and sends it, with your spoken instruction, to the text service you chose."
     * Updated 2026-11-28 (disclosure version 4): the sentence above now reads "If you turn on voice commands, it also reads the field's text and sends it, with your spoken instruction, to your writing connection: your server or a cloud connection. If you have not chosen one, it goes to your paired server." The current text of every paragraph is in `docs/PLAY-ACCESSIBILITY-DECLARATION.md`.
+    * Updated for disclosure version 5, decided on 2026-12-22 (the owner delegated the decision): the floating mic now uses the read it makes before a paste to add a joining space too, so the paragraph about that read names this purpose. People who agreed to version 4 are asked again. Until they agree, dictation pastes as before, without the space, and Undo and voice commands on existing text stay off.
   * "It never reads password fields. What it sees on screen stays on your phone and is not saved. Your recorded audio goes only to the speech service you chose, or nowhere if you use an on phone model."
   * Link "Privacy policy" (`PolicyLinks.PRIVACY`).
   * Buttons: **"Agree and open settings"** (primary) and **"No thanks"**. Back, outside tap and "No thanks" record nothing and start nothing; the screen then points to the voice keyboard ("Use the voice keyboard instead, no Accessibility needed").
@@ -196,6 +197,7 @@ Backups to a storage provider are end to end encrypted with a recovery key only 
 * Full description: first paragraph about private voice typing in any app; then how privacy works, stated accurately (no developer server, no analytics, on phone models, or audio goes to the provider you choose with your own key); "multilingual" only after the first paragraph; provider names only as compatibility ("ElevenLabs speech to text", "your own OpenAI key"); last line verbatim: "Not affiliated with ElevenLabs, OpenAI, OpenRouter, Groq, Anthropic or Google."
 * Never: language learning, translation, tutor, fluency, lessons, practise speaking; no single language named in the short description or first paragraph (the app is language neutral); no Babbel like orange or rounded wordmark in graphics; no provider logos.
 * `play/listing/en-US/*.txt` lives in the repo; `scripts/check-listing.sh` enforces the rules above and Play's length limits (30, 80, 4000).
+* Amendment, decided on 2026-12-21 (the owner delegated the decision): the short description is "Private voice typing and voice keyboard. Offline speech to text. No ads.", replacing the tagline above. The listing also exists in es-ES, fr-FR, it-IT, ja-JP, pt-BR, ru-RU, tr-TR and zh-CN under `play/listing/`, and the script checks each folder.
 
 ### 9. Demo videos
 

@@ -14,7 +14,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -27,6 +29,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.crypto.KeyGenerator
 
 /** Settings, Your data: the row for audio left by notes deleted in an older version. */
@@ -149,5 +153,25 @@ class HistorySettingsLeftoversTest {
         compose.waitUntilIdling { rowCount() == 0 }
         compose.onNodeWithText("Save notes in history").performClick()
         compose.waitUntilIdling { rowCount() == 1 }
+    }
+
+    @Test fun `a load replaced while it was still reading does not hide the newer list`() {
+        val release = CountDownLatch(1)
+        var calls = 0
+        var firstResumed = false
+        var count by mutableStateOf(0)
+        val load: suspend () -> List<String> = {
+            if (calls++ == 0) {
+                try { withContext(Dispatchers.IO) { release.await(30, TimeUnit.SECONDS); emptyList() } } finally { firstResumed = true }
+            } else listOf("a".repeat(32))
+        }
+        compose.setContent { BabbleFlowTheme(false) { Column { LeftoverAudioRow(app, count, { null }, false, true, load) { _, _ -> } } } }
+        compose.waitForIdle()
+        count = 1
+        compose.waitUntilIdling { compose.onAllNodesWithTag("leftover-row").fetchSemanticsNodes().isNotEmpty() }
+        release.countDown()
+        compose.waitUntilIdling { firstResumed }
+        compose.waitForIdle()
+        compose.onNodeWithTag("leftover-row").assertIsDisplayed()
     }
 }

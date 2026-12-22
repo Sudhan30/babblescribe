@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
+import androidx.navigation.NavBackStackEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -65,6 +66,10 @@ internal fun Context.openBatterySettings() {
 }
 internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
 
+private const val NOTE_UNSAVED="note_unsaved"
+/** Whether this back stack entry is a note page that holds edits that are not saved. */
+private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean>(NOTE_UNSAVED)==true
+
 @Composable internal fun BabbleFlowApp(activity: ComponentActivity, startScreen:String="home",
     repository:TranscriptRepository?=null,studioController:StudioViewModel?=null,
     screenRequests:kotlinx.coroutines.flow.Flow<String> = kotlinx.coroutines.flow.emptyFlow(),
@@ -95,20 +100,69 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
     // A cloud or server choice leaves First Run open until a connection or server is saved: coming back unsaved shows the chooser again,
     // and coming back saved continues setup (polishing, microphone, floating mic) instead of landing on Home.
     val firstRunShown=firstRun
-    val viaProvider=leftForRoute && prefs.contains(FirstRun.KEY)
+    // The phone choice alone is not a saved service: setup stores it while the model is still on its way.
+    val viaProvider=leftForRoute && FirstRun.saved(prefs).let {it!=null && it!=FirstRunChoice.PHONE}
     ExistingServiceConsent(activity)
+    // The notes whose open page holds unsaved typing, wherever that page is, including one saved under another tab.
+    var typedNotes by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    fun typed(id:String,unsaved:Boolean) {if((id in typedNotes)!=unsaved)typedNotes=ArrayList(if(unsaved)typedNotes+id else typedNotes-id)}
+    fun pageOf(target:String)=runCatching {nav.getBackStackEntry(target)}.getOrNull()
+    fun openTab(route:String) {nav.navigate(route) {popUpTo(nav.graph.findStartDestination().id) {saveState=true};launchSingleTop=true;restoreState=true}}
+    /** Closes the pages above until [stop], never one that holds unsaved typing. */
+    fun closeDownTo(stop:(NavBackStackEntry)->Boolean) {
+        while(true) {val top=nav.currentBackStackEntry ?: return;if(stop(top) || top.holdsTyping() || !nav.popBackStack())return}
+    }
+    /**
+     * Opens a note or meeting page. One editor per note: a page already open for it is shown again. A note page never takes over another note's page,
+     * whose saved text would come with it: it replaces a note page with nothing unsaved, and goes on top of one with unsaved typing.
+     */
+    fun openPage(target:String) {
+        // Typing left under another tab comes back with that tab, so it is brought back before a second page is made for the note.
+        if(pageOf(target)==null && android.net.Uri.decode(target.substringAfter('/')) in typedNotes)openTab(Routes.HISTORY)
+        val held=pageOf(target)
+        // Another note's unsaved typing can sit above the page asked for. It stays on screen, and the line says what to do.
+        if(held!=null) {closeDownTo {it.id==held.id};if(nav.currentBackStackEntry?.id!=held.id)activity.notice(activity.getString(R.string.na_save_first));return}
+        val top=nav.currentBackStackEntry
+        if(top!=null && noteOpenOverList(top.destination.route) && !top.holdsTyping())nav.navigate(target) {popUpTo(top.destination.id) {inclusive=true}}
+        else nav.navigate(target)
+    }
+    fun onScreen()=Routes.base(nav.currentBackStackEntry?.destination?.route) ?: Routes.HOME
+    /** The tab being left is brought back first when its pages are saved, then closed down to its first page. */
+    fun toFirstPage(route:String) {
+        val from=onScreen()
+        if(pageOf(route)==null)openTab(route)
+        // Words typed on the Recorder live only while it is shown, so it stays, like a note page with unsaved typing.
+        fun holdsDraft()=onScreen()==Routes.STUDIO && studio.state.value.draftDirty
+        // A connection editor left open under another page comes back only with the Connections page, so Settings stops there when asked from above it.
+        fun holdsEditor(page:NavBackStackEntry)=route==Routes.SETTINGS && from!=Routes.PROVIDERS && page.destination.route==Routes.PROVIDERS
+        fun closeDown() {if(pageOf(route)!=null)closeDownTo {it.destination.route==route || holdsDraft() || holdsEditor(it)}}
+        closeDown()
+        // Leaving Home for another tab saves Home's pages, even when there were none, and only restoring them clears that. Without it, pages
+        // opened over Home later are not saved with it, and words typed on one are lost.
+        if(route==Routes.HOME && onScreen()==Routes.HOME) {openTab(route);closeDown()}
+        if(onScreen()!=route && (holdsDraft() || nav.currentBackStackEntry.holdsTyping()))activity.notice(activity.getString(R.string.na_save_first))
+    }
     /** Tabs swap in place (state saved per tab); every other screen is pushed so Back walks up one step. */
     fun navigate(target:String) {
         // An id target ("history/<id>", "meeting-view/<id>", "meeting-note/<id>") opens as it is, e.g. from Studio's "See versions" or a meeting row.
-        if(Routes.isIdTarget(target)) {nav.navigate(target) {launchSingleTop=true};return}
+        if(Routes.isIdTarget(target)) {openPage(target);return}
         val route=Routes.resolveInternal(target)
         if(route in Routes.tabs) {
-            if(navSelected(screen,route) && screen!=route && nav.popBackStack(route,false))return
-            nav.navigate(route) {popUpTo(nav.graph.findStartDestination().id) {saveState=true};launchSingleTop=true;restoreState=true}
+            // Read from the controller: a bar item keeps the callback it was first given, so [screen] inside it can be old.
+            val here=onScreen()
+            // The tab this page sits in, which is how a page that lights no bar item, such as the Recorder, still belongs to Home.
+            val inside=listOf(Routes.HISTORY,Routes.SETTINGS).firstOrNull {pageOf(it)!=null} ?: Routes.HOME
+            // Opening a tab the person is already in would save the pages being left and restore them at once, so nothing would change.
+            if(here!=route && (navSelected(here,route) || route==inside))toFirstPage(route) else {
+                val page=nav.currentBackStackEntry?.id
+                openTab(route)
+                // A page pushed over a typed note can be saved and restored in one step, as above, so the tab goes to its first page instead.
+                if(here!=route && nav.currentBackStackEntry?.id==page)toFirstPage(route)
+            }
         } else nav.navigate(route) {launchSingleTop=true}
     }
     /** Opens one note over History. Back returns to where the tap came from; a repeat tap reuses the destination. */
-    fun openNote(id:String) {nav.navigate(Routes.note(id)) {launchSingleTop=true}}
+    fun openNote(id:String)=openPage(Routes.note(id))
     var deepLinked by rememberSaveable { mutableStateOf(false) }
     var refusedStep by remember { mutableStateOf<RefusedModelAction?>(null) }
     LaunchedEffect(Unit) { OpenRefusedStep.take()?.let { refusedStep = refusedModelAction(activity, it.stepId, it.task) } }
@@ -120,6 +174,7 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
         }
     }
     // A new intent for a running activity moves the existing navigation; it never rebuilds the screen, so unsaved input survives.
+    // A parent already on the stack is not asked for again: its tab would close the pages above it, and what is typed there.
     val currentScreen by rememberUpdatedState(screen)
     LaunchedEffect(screenRequests) {
         screenRequests.collect {requested->
@@ -127,9 +182,18 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
             val toNotes=Routes.resolve(requested)==Routes.HISTORY
             val note=if(toNotes)OpenNote.take() else null
             val list=toNotes && OpenNote.takeList()
-            if(list && note==null) {if(noteOpenOverList(currentScreen))nav.popBackStack(Routes.HISTORY,false) else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).forEach(::navigate);navigate(route)}}
+            // Notes asked for from outside while the open note holds unsaved typing: push over it, never pop it.
+            if(toNotes && nav.currentBackStackEntry.holdsTyping()) {
+                if(note!=null)openNote(note) else if(list || !currentScreen.startsWith("history"))nav.navigate(Routes.HISTORY)
+            }
+            else if(list && note==null) {if(noteOpenOverList(currentScreen)) {
+                fun onList()=nav.currentBackStackEntry?.destination?.route==Routes.HISTORY
+                if(pageOf(Routes.HISTORY)!=null)closeDownTo {it.destination.route==Routes.HISTORY}
+                if(!onList() && !nav.currentBackStackEntry.holdsTyping())openTab(Routes.HISTORY)
+                if(!onList())nav.navigate(Routes.HISTORY)
+            } else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).filter {pageOf(it)==null}.forEach(::navigate);navigate(route)}}
             else if(note!=null) {if(!currentScreen.startsWith("history"))navigate(Routes.HISTORY);openNote(note)}
-            else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).forEach(::navigate);navigate(route)}
+            else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).filter {pageOf(it)==null}.forEach(::navigate);navigate(route)}
         }
     }
     // The keyboard picker is a dialog that does not pause the activity, so watch the keyboard settings directly.
@@ -279,12 +343,15 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                             // Back on main explicitly: the IO check above must not leave these calls on its thread (they touch the UI and the nav state).
                             if(missing && !closed) withContext(Dispatchers.Main.immediate) {
                                 closed=true
+                                typed(id,false)
                                 activity.notice(activity.getString(R.string.notes_note_missing))
                                 nav.popBackStack()
                                 navigate(Routes.HISTORY)
                             }
                         }
-                        NotePage(activity,history,entries,id,::navigate,{closed=true;nav.popBackStack()},controller=studio,index=index,openAsNote=noteRoute==Routes.MEETING_NOTE)
+                        NotePage(activity,history,entries,id,::navigate,{closed=true;typed(id,false);nav.popBackStack()},controller=studio,index=index,openAsNote=noteRoute==Routes.MEETING_NOTE,
+                            // A page that is closing still recomposes with its old text, so it no longer counts.
+                            onUnsaved={if(!closed) {entry.savedStateHandle[NOTE_UNSAVED]=it;typed(id,it)}})
                     }
                     composable(Routes.INSIGHTS) {InsightsScreen(activity,prefs,entries,revision,historyLoading,historyError,::navigate,onRecord=::recordInPlace)}
                     composable(Routes.HOME) {

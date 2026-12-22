@@ -3,9 +3,55 @@
 ## Status
 Amended 2026-12-02 by the owner: cloud models are trusted on spoken corrections, so a polishing reply from a cloud connection skips the negation check in `FaithfulCleanup.validate` (`DictationCleanupRoute.skipsNegationCheck`). The phone, the paired server and a connection on the user's own network keep it. The script check runs on every reply, and Light and Polished replies also keep the number, time and changed too much checks. Shipped in 0.33.3.
 
+Amended 2026-12-21, decided on 2026-12-21 (the owner delegated the decision): polishing through a cloud connection no longer cuts a note into 1,500 character sections. See "Amendment: one request per part that one answer can hold" below. Wherever this document says a connection gets one request per section, or that a Custom note goes whole only up to 6,000 code points on a connection, the amendment replaces it for a cloud connection. The phone model, the paired server and a connection on the user's own network are unchanged.
+
+Amended 2026-12-22, decided on 2026-12-22 (the owner delegated the decision): where the negation check runs, an answer must also act on the spoken correction it excuses. "Thursday, no, Friday" may come back as "Friday" or as spoken, but a part whose answer offers both values or keeps only the old one in one of the common ways is refused like any other, and when in doubt it passes (`SpokenCorrections`, days, months and numbers; a phone side check that the paired server does not have). Parts cached before the update are not checked again.
+
 Proposed (2026-10-31). Written before any code. Owner decisions are restated in Context and are not reopened here. This ADR changes ADR-004 section 3 (what a polishing request carries and how its answer is checked), adds one field use to ADR-006 section 1 (`style` on polish versions), and takes the Verbatim, Light and Polished modes out of BW-009 (section 11).
 
 Naming: code uses `PolishStyle` and `PolishStyles` (prefs `polish_style`, `polish_custom_prompt`), `FillerPass`, `CustomPrompt`, `CustomCheck` and `PolishPrompts`. Style ids are `fillers`, `light`, `polished` and `custom`. They are frozen from the first release that writes them. The UI says "Polishing style", "Remove fillers only", "Light cleanup", "Polished" and "Custom".
+
+---
+
+## Amendment: one request per part that one answer can hold (2026-12-21)
+
+Decided on 2026-12-21 (the owner delegated the decision).
+
+**Why.** One dictation went out as many small requests. Cloud models handle the whole text in one go, with better context, fewer repeated prompts and lower cost. Polishing returns the whole text, so the limit is the output, not the input window.
+
+**Who.** A cloud connection, any style. The phone and the paired server keep their sizes. So does a connection on the user's own network: those servers often have small context windows and some drop the start of a long input without saying so, which no finish reason shows. It keeps one request per 1,500 character section, every check including negation, and the output budget by length.
+
+**Rules.**
+
+* A part is as many whole sections as fit about 7,168 estimated output tokens, so that the budget with room for reasoning stays within 8,192. The estimate counts by script (`CloudPolishPlan.estimateTokens`), never by characters alone. About half an hour of English speech is one part. A longer note takes the fewest parts, each with the usual read only context on both sides. A Custom answer may be up to twice its text, so a Custom part is half as big.
+* The output budget of a request is the estimate plus at least 1,024 tokens, at most 8,192, and never less than the budget by length used before.
+* A request of more than one section may take 12 seconds plus one second per 40 estimated tokens, at most 3 minutes, and the read limit is raised to match. A request of one section keeps its old limit, except that a Custom section now gets 20 seconds plus 10 per 1,000 characters (at most 90).
+* A large part is asked again as its 1,500 character sections, **with the same step**, when the reply is a 200 without a usable answer (a safety refusal, an empty, unreadable or oversized reply, a `content_filter` or `error` finish), when the service cuts the answer off, times out (the request's own limit, 408, 504 or 524), refuses it for size (413, a 400 or 422 naming the context window or the output budget, or a 429 saying the request is too large), or the answer fails a check. That failure does not count against the step. A key, quota, other rate limit, refused model, offline or other server failure adds no request: the flow moves on as before.
+* A step that cuts off, times out or refuses a large part for size is sent sections for the rest of that run.
+* A step that takes sections that comes after a failed large part is given that part's sections. A step order is never changed.
+
+**Checks on a large answer.** A check on a whole part is far weaker than the same check on one section, so a Light or Polished answer is held to the per section checks (`AlignedSectionCheck`). The words of the part and of the answer are matched in order (Chinese, Japanese and Thai by character, inside a band of 400 words around the diagonal), the answer is cut where each section ends, and the part is refused when any section of 8 or more words keeps under half of them, when a stretch of mostly new text is longer than one section may grow by (640 characters), when a stretch of the part that is mostly missing from the answer is longer than 400 characters, or when `FaithfulCleanup.validate` fails on a section and its slice, with the negation flag the connection has. A loss spread thinly (for example two of every five sentences, under half of each section and never 400 characters in one stretch) is not detected, as with one section. The check runs off the main thread, can be cancelled, costs at most 801 cells per word of the part, and took under 60 ms for the largest part on a desktop (not measured on a phone).
+
+**A section sent on its own** (Light or Polished, a connection or the paired server) is held to the same check, by its number of words:
+
+* **Under 40 words:** not matched. A spoken correction can rightly remove most of it.
+* **40 to 149 words:** keeping under half is refused only when the end of the take is missing too. A speaker who starts over or stutters loses words early and keeps the end, but a reply that stops part way loses it. The end is the last 12 words, or the last fifth if that is more. The two texts are matched backwards for this, so that the last words of a cut reply are not matched to later copies of them, and a phrase of up to 4 words repeated at the very end counts once.
+* **150 words or more:** it has to keep half, as inside a large part.
+* **At every size from 40 words:** the 400 character and new text limits above apply.
+
+Measured on 2026-12-22 on 60 hard raw and polished pairs in 12 languages, written by the reviewer of the change (50 of them 40 words or more): none of the 50 single takes (40 to 103 words) was refused, and 12 of 138 joins of several hard takes (all 156 words or more) were. Honest polishes cut to half their length were refused in 60 of 60 plain joins and 41 of 50 hard single takes. These are rates for difficult speech, not for all users. On a second set written before the rule was seen, 0 of 88 ordinary and 1 of 51 hard polishes were refused, and of 42 ordinary single takes 27 cut to exactly half and all 42 cut to 40% were refused.
+
+Limits. Below 150 words a loss at the start or in the middle passes unless it exceeds 400 characters, because it looks like a restart. So does a cut reply that reaches into the end, which happens when the message said again is most of the take. A long withdrawal at the very end of a take is refused, and the spoken words are kept. A reply keeping half or more passes unless a limit above applies. A Custom section sent on its own is not checked for lost words: a Custom style may be meant to shorten.
+
+**What is not checked for a Custom part.** Custom reshapes the text, so words cannot be matched in order. A large Custom answer gets the Custom check on the whole part (script, length, refusals and chat replies) and must keep half of the letters and digits of the part, counted after think blocks and envelopes are removed. Up to half of a part, a whole section included, can be lost or replaced without being noticed. Numbers and negation are not checked, as before.
+
+**Every answer.** An answer more than four times the text (and over 60,000 characters) is refused before it is parsed, and think blocks are removed in one pass. These rules, and the refused finish reasons, apply to every caller of the shared parser. A title request may now use 1,024 output tokens instead of 256, so that a thinking model can reach the title; a cut off answer is refused.
+
+**Storage.** No format changes. Large parts use a new cache revision (tag `/large-parts-v1`), so parts filed by index under the old one are never reused. A cached large part records how many sections it covers. The note's parts are filed in pieces of at most 8,000 characters (at most 24,000 bytes, under the paired server's limit of 40,000) under a revision named after their words, and a partial note filed this way holds every part, the kept words included, so its readers join them. A partial note from an older version is still read section by section.
+
+**Counts.** "x of y polished", the trace and the progress line keep counting 1,500 character sections. A note sent in one request shows no part numbers.
+
+**Known limits.** Some honest polishes are always refused and cost an extra request before the sections, for example many fillers in one stretch, numbers dictated digit by digit and written as figures, Japanese kana rewritten as kanji, sentences moved far and numbered lists. The token estimate is a margin over the preset tokenizers, not a promise: text it underestimates (some languages, long reasoning) costs one cut off request and then sections. A refused answer, a cut off answer or a service that rejects a large request costs one extra request, which the service may charge for, and the same words are then sent again in sections.
 
 ---
 

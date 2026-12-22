@@ -8,6 +8,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import dev.sudharsana.babbleflow.ui.components.DialogText
+import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
 import dev.sudharsana.babbleflow.ui.theme.appearanceIsDark
 
@@ -17,6 +22,8 @@ import dev.sudharsana.babbleflow.ui.theme.appearanceIsDark
  */
 class AddToDictionaryActivity : ComponentActivity() {
     private var selected by mutableStateOf("")
+    /** The word waiting for a yes to replace the spelling the dictionary holds now. */
+    private var replacing by mutableStateOf<Dictionary.Entry?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -26,6 +33,14 @@ class AddToDictionaryActivity : ComponentActivity() {
             // A ComponentActivity, not an AppCompat one: only this Compose content follows the Appearance choice; the window and system bars follow the phone.
             BabbleFlowTheme(appearanceIsDark(AppearanceMode.read(this))) {
                 AddToDictionaryDialog(selected, onAdd = ::add, onDismiss = ::finish)
+                replacing?.let { entry ->
+                    val old = CorrectionOffers.entries(preferences()).firstOrNull { it.canonical.equals(entry.canonical, ignoreCase = true) }
+                    EditorialDialog(
+                        stringResource(R.string.corr_replace_title, old?.canonical.orEmpty(), DictionaryRules.normalized(entry).canonical),
+                        onDismiss = { replacing = null }, confirmText = stringResource(R.string.corr_replace), onConfirm = { save(entry) },
+                        dismissText = stringResource(R.string.cancel), modifier = Modifier.testTag("dictionary-replace"),
+                    ) { DialogText(stringResource(R.string.corr_replace_body)) }
+                }
             }
         }
     }
@@ -45,19 +60,30 @@ class AddToDictionaryActivity : ComponentActivity() {
             return false
         }
         selected = text
+        replacing = null
         return true
     }
 
+    private fun preferences() = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
+
+    /** The text is one term and nothing more: it comes from another app, so it never becomes dictionary syntax. */
     private fun add(text: String) {
-        val preferences = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
-        val words = Dictionary.load(preferences)
-        if (Dictionary.alreadyHas(words, text)) {
-            Toast.makeText(this, R.string.dictionary_already, Toast.LENGTH_SHORT).show()
-            finish()
-            return
+        val entry = Dictionary.Entry(text.trim(), emptyList())
+        val check = DictionaryRules.check(entry, CorrectionOffers.entries(preferences()))
+        when {
+            check.problem == DictionaryRules.Problem.ALREADY_THERE -> {
+                Toast.makeText(this, R.string.dictionary_already, Toast.LENGTH_SHORT).show()
+                finish()
+            }
+            // The screen stays open, so the text can be put right.
+            !check.ok -> Toast.makeText(this, getString(CorrectionOffers.problemText(check), check.other.orEmpty()), Toast.LENGTH_LONG).show()
+            check.replace -> replacing = entry
+            else -> save(entry)
         }
-        Dictionary.save(preferences, Dictionary.withSelectedText(words, text))
-        Toast.makeText(this, R.string.dictionary_added, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun save(entry: Dictionary.Entry) {
+        if (CorrectionOffers.save(preferences(), entry)) Toast.makeText(this, R.string.dictionary_added, Toast.LENGTH_SHORT).show()
         finish()
     }
 }

@@ -156,4 +156,24 @@
         <item quantity="one">%2$d nottan %1$d tanesi okundu · %3$s · %4$s</item>
         <item quantity="other">%2$d nottan %1$d tanesi okundu · %3$s · %4$s</item>
     </plurals>
+    <plurals name="insights_head_words_week">
+        <item quantity="one">Bu hafta %1$s sözcük dikte ettiniz</item>
+        <item quantity="other">Bu hafta %1$s sözcük dikte ettiniz</item>
+    </plurals>
+    <plurals name="insights_head_words_month">
+        <item quantity="one">Bu ay %1$s sözcük dikte ettiniz</item>
+        <item quantity="other">Bu ay %1$s sözcük dikte ettiniz</item>
+    </plurals>
+    <plurals name="insights_head_words_year">
+        <item quantity="one">Bu yıl %1$s sözcük dikte ettiniz</item>
+        <item quantity="other">Bu yıl %1$s sözcük dikte ettiniz</item>
+    </plurals>
+    <plurals name="insights_head_words_all">
+        <item quantity="one">Toplamda %1$s sözcük dikte ettiniz</item>
+        <item quantity="other">Toplamda %1$s sözcük dikte ettiniz</item>
+    </plurals>
+    <plurals name="insights_head_words_past">
+        <item quantity="one">%1$s sözcük dikte ettiniz</item>
+        <item quantity="other">%1$s sözcük dikte ettiniz</item>
+    </plurals>
 </resources>

@@ -359,7 +359,7 @@ Controller messages (errors, cleanup warnings) stay English, as they are for the
 
 **`SettingsScreen.kt`:** new `Section("Voice keyboard")` after "Floating mic". The Floating mic section is unchanged.
 * `NavRow("Voice keyboard", summary.voiceKeyboard)`:
-  * Summary text by status: "Off · turn it on in Android settings", "On · open it from your keyboard's mic key", or "Your current keyboard".
+  * Summary text by status: "Off · turn it on in Android settings", "On · switch with the keyboard button", or "Your current keyboard".
   * Click: open the settings intent when OFF, otherwise show the picker.
 * `SwitchRow("Return to my keyboard after inserting", ..., pref voice_keyboard_auto_return default true)`.
 * `LearnMoreSettings("The voice keyboard has no typing keys. Keyboards such as HeliBoard, FUTO Keyboard and AnySoftKeyboard open it from their mic key. Gboard and Samsung Keyboard use their own voice input, so switch keyboards with the keyboard button instead. Password fields are refused and private fields are never saved.")`.
@@ -373,7 +373,7 @@ Controller messages (errors, cleanup warnings) stay English, as they are for the
 * Add `voiceKeyboard: Boolean = false` (default) to `SetupProgress`. The step count stays 3 or 4, so `"0 of 4 steps done"` assertions hold.
 
 **First run:** after the speech choice, once `HomeUiState.step == null` and both are off and the pref `other_apps_offer_dismissed` is unset, Home shows a quiet card "Dictate in other apps" with:
-* NavRow "Voice keyboard", "Works with your keyboard's mic key", leading to Setup;
+* NavRow "Voice keyboard", "Tap the mic and speak. No letter keys.", leading to Setup;
 * NavRow "Floating mic", "Uses Accessibility", leading to Setup;
 * "Not now", which sets the pref.
 
@@ -415,7 +415,7 @@ Add the field `HomeUiState.otherApps: Boolean = false` so existing Home screensh
 13. Auto-return when our IME is the only or default keyboard: `switchToPreviousInputMethod()` returns false, so the keyboard stays. No loop.
 14. Leftover composing text from the previous keyboard: `finishComposingText()` in `onStartInputView`.
 15. Large transcripts (up to 100,000 chars): commit in pieces of 8,000 chars or fewer inside one batch edit (binder limit). A false return means "kept".
-16. Spacing: `joinSpace` adds one space when the previous char is not whitespace or an opening bracket/quote, and the text starts with a letter or digit. It never adds one before `,.;:!?)`.
+16. Spacing: `joinSpace` (`InsertSpacing.kt`, shared with the floating mic) adds one space only when the previous character is a letter, digit, closing punctuation or a sign that ends a phrase (emoji, percent, a currency sign before a word) and the text starts with a letter, digit, price or opening quote or bracket. It never adds one for Chinese, Japanese, Thai, Lao, Khmer or Burmese on either side. The keyboard reads only the one character before the cursor, so it cannot tell that the cursor is inside a word, and it takes a straight quote there as closing. The floating mic reads the whole focused field, so it handles both, and it leaves email, number, phone and date fields alone.
 17. Mic permission missing: ALLOW opens `MicPermissionActivity`. If the user denies it and `!shouldShowRequestPermissionRationale` after an earlier ask (pref `asked_microphone`), open App details plus `vk_permission_denied`. Re-check in `onStartInputView`.
 18. Permission revoked mid-take: capture error leads to ERROR. Mic busy (phone call): silent audio leads to "No speech was heard".
 19. Foreign session running: BUSY rules from section 4.1. A foreign READY never triggers keyboard delivery (the source check).
