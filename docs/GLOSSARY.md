@@ -62,6 +62,7 @@ The English column is the source. The other columns are proposed words, not yet 
 | advanced | Advanced | Avanzado | Avancé | Avanzate | 詳細設定 | Avançado | Дополнительно | Gelişmiş | 高级 |
 | service | Service | Servicio | Service | Servizio | サービス | Serviço | Сервис | Hizmet | 服务 |
 | backup (of speech) | Backup | Respaldo | Secours | Riserva | 予備 | Reserva | Запасной вариант | Yedek seçenek | 备用 |
+| recap | Recap | Resumen | Récap | Riepilogo | ふりかえり | Resumo | Итоги | Özet | 回顾 |
 
 Polishing and Edit are never the same word in a locale. Turkish: the polishing word is "iyileştirme" or "iyileştir"; "düzenle" is only for Edit, "düzelt" is only for correcting a single word, and never "cila". Decided on 2026-12-16 (the owner delegated the decision). French: retouche or retoucher. Russian: улучшение or улучшить. Brazilian Portuguese: refinamento or refinar. Spanish: the writing connection is "conexión de redacción", never "de escritura". "Private session" is Приватный сеанс, Özel oturum and 私密会话 everywhere, and "Their terms apply" is condizioni in Italian and 利用条件 in Japanese. `GlossaryPolishingWordsTest` checks the retired words.
 

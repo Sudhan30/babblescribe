@@ -2758,4 +2758,11 @@
     <string name="insy_dur_m">%1$d min</string>
     <string name="insights_streak_current">Série en cours : %1$s</string>
     <string name="insights_streak_current_filtered">Série en cours avec ces filtres : %1$s</string>
+    <string name="routes_title_recap">Votre récap</string>
+    <string name="routes_back_recap">votre récap</string>
+    <string name="recap_so_far">%1$s jusqu\’ici</string>
+    <string name="recap_days">Jours avec dictée</string>
+    <string name="recap_streak">Plus longue série</string>
+    <string name="recap_empty_title">Pas encore de récap</string>
+    <string name="recap_empty_body">Un récap demande un mois ou une année complète avec assez de dictées enregistrées. Le minimum est %1$d.</string>
 </resources>

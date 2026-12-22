@@ -48,7 +48,7 @@ case "$FAMILY" in
   pickers) PATTERNS="*-dialog *-picker *-sheet transcribe-again-dialog" ;;
   note) PATTERNS="transcript-detail transcript-detail-bottom transcript-detail-details transcript-detail-edited transcribe-again-dialog history history-bottom" ;;
   home) PATTERNS="home home-bottom" ;;
-  flows-firstrun-insights) PATTERNS="flow polish-flow speaker-flow welcome insights insights-bottom setup" ;;
+  flows-firstrun-insights) PATTERNS="flow polish-flow speaker-flow welcome insights insights-bottom insights-recap-card insights-recap-card-bottom recap recap-bottom setup" ;;
   *) echo "unknown family: $FAMILY (settings, pickers, note, home, flows-firstrun-insights)" >&2; exit 2 ;;
 esac
 

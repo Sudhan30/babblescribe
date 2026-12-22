@@ -1,0 +1,170 @@
+package dev.sudharsana.babbleflow
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import dev.sudharsana.babbleflow.ui.components.Card
+import dev.sudharsana.babbleflow.ui.components.ChoiceChip
+import dev.sudharsana.babbleflow.ui.components.EmptyState
+import dev.sudharsana.babbleflow.ui.components.ListRow
+import dev.sudharsana.babbleflow.ui.components.SectionTone
+import dev.sudharsana.babbleflow.ui.components.ToneBadge
+import dev.sudharsana.babbleflow.ui.components.localizedContext
+import dev.sudharsana.babbleflow.ui.components.topBarLift
+import dev.sudharsana.babbleflow.ui.theme.Spacing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** The one quiet card in Insights that opens the recap. */
+@Composable internal fun PeriodRecapCard(period: RecapPeriod, onOpen: () -> Unit) {
+    val ctx = localizedContext()
+    Card {
+        ListRow(
+            stringResource(R.string.routes_title_recap), Modifier.testTag("insight-period-recap"),
+            supporting = recapPeriodName(ctx, period), supportingMaxLines = Int.MAX_VALUE, divider = false, onClick = onOpen,
+            leading = { ToneBadge(SectionTone.INSIGHTS, null) },
+            trailing = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        )
+    }
+}
+
+/** What the page shows: the periods that exist and the figures of the chosen one. */
+private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigures?)
+
+/**
+ * The recap of one month or year, worked out on the phone from saved notes; nothing of it is stored. It counts all the person's own saved
+ * dictations, whatever Insights is filtered to. [now] and [zone] default to the real clock; tests pass fixed values.
+ */
+@Composable internal fun RecapScreen(
+    c: Context, prefs: SharedPreferences, entries: List<TranscriptEntry>, loading: Boolean, error: String,
+    now: Instant? = null, zone: ZoneId = ZoneId.systemDefault(),
+) {
+    // Empty until the person picks: the page then follows the card's lead period.
+    var kind by rememberSaveable { mutableStateOf("") }
+    var picked by rememberSaveable { mutableStateOf("") }
+    var page by remember { mutableStateOf<RecapPage?>(null) }
+    val typing = prefs.getInt("insights_typing_wpm", DEFAULT_TYPING_WPM)
+    LaunchedEffect(entries, kind, picked, typing) {
+        page = withContext(Dispatchers.Default) {
+            val at = now ?: Instant.now()
+            val periods = PeriodRecaps.periods(entries, at, zone)
+            val lead = periods.lead
+            val grain = InsightGrain.entries.firstOrNull { it.name == kind } ?: lead?.grain
+                ?: if (periods.months.isNotEmpty()) InsightGrain.MONTH else InsightGrain.YEAR
+            val list = periods.of(grain).ifEmpty { periods.months.ifEmpty { periods.years } }
+            val period = list.firstOrNull { it.start.toString() == picked } ?: list.firstOrNull { it == lead } ?: list.firstOrNull()
+            RecapPage(periods, period?.let { PeriodRecaps.figures(entries, it, at, zone, typing) })
+        }
+    }
+    val scroll = rememberScrollState()
+    Column(
+        Modifier.topBarLift(scroll).fillMaxSize().verticalScroll(scroll)
+            .padding(horizontal = Spacing.gutter).padding(top = Spacing.s16, bottom = Spacing.s24),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s16),
+    ) {
+        val shown = page
+        val figures = shown?.figures
+        when {
+            error.isNotBlank() -> {
+                Text(error, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+                MutedText(stringResource(R.string.insx_error_history))
+            }
+            shown == null || (loading && figures == null) -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            figures == null -> EmptyState(
+                stringResource(R.string.recap_empty_body, RECAP_MIN_NOTES), title = stringResource(R.string.recap_empty_title),
+                icon = Icons.Rounded.BarChart, tone = SectionTone.INSIGHTS, modifier = Modifier.testTag("recap-empty"),
+            )
+            else -> {
+                val period = figures.period
+                if (shown.periods.months.isNotEmpty() && shown.periods.years.isNotEmpty()) {
+                    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                        listOf(InsightGrain.MONTH, InsightGrain.YEAR).forEach {
+                            ChoiceChip(stringResource(it.labelRes), period.grain == it, { kind = it.name; picked = "" }, Modifier.testTag("recap-kind-${it.name}"))
+                        }
+                    }
+                }
+                RecapStepper(shown.periods.of(period.grain), period) { kind = it.grain.name; picked = it.start.toString() }
+                RecapFiguresBody(figures)
+            }
+        }
+    }
+}
+
+/** Steps through the periods that have a recap, so no step lands on an empty one. */
+@Composable private fun RecapStepper(list: List<RecapPeriod>, period: RecapPeriod, onPick: (RecapPeriod) -> Unit) {
+    val ctx = localizedContext()
+    val noun = stringResource(period.grain.nounRes)
+    val index = list.indexOf(period)
+    val older = list.getOrNull(index + 1)
+    val newer = if (index > 0) list[index - 1] else null
+    val olderText = stringResource(R.string.insx_prev_period, noun, older?.let { recapPeriodName(ctx, it) }.orEmpty())
+    val newerText = stringResource(R.string.insx_next_period, noun, newer?.let { recapPeriodName(ctx, it) } ?: stringResource(R.string.insx_period_latest, noun))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton({ older?.let(onPick) }, Modifier.size(48.dp).testTag("recap-previous"), enabled = older != null) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, olderText)
+        }
+        Text(
+            recapPeriodName(ctx, period),
+            Modifier.weight(1f).testTag("recap-period").semantics { heading(); liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
+        )
+        IconButton({ newer?.let(onPick) }, Modifier.size(48.dp).testTag("recap-next"), enabled = newer != null) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowForward, newerText)
+        }
+    }
+}
+
+@Composable private fun RecapFiguresBody(figures: RecapFigures) {
+    val ctx = localizedContext()
+    figures.savedMs?.let { saved ->
+        Column(Modifier.testTag("recap-saved").semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+            Text(
+                ctx.getString(R.string.insights_head_saved_past, insightDuration(ctx, saved)),
+                style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface,
+            )
+            MutedText(stringResource(R.string.insights_saved_note, figures.typingWpm))
+        }
+    }
+    Card {
+        recapRows(ctx, figures).forEach { row -> ValueRow(row.label, row.value, tag = "recap-${row.tag}") }
+    }
+    recapChangeLine(ctx, figures)?.let { MutedText(it, Modifier.testTag("recap-change")) }
+}

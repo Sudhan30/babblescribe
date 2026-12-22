@@ -2755,4 +2755,11 @@
     <string name="insy_dur_m">%1$d min</string>
     <string name="insights_streak_current">Racha actual: %1$s</string>
     <string name="insights_streak_current_filtered">Racha actual con estos filtros: %1$s</string>
+    <string name="routes_title_recap">Tu resumen</string>
+    <string name="routes_back_recap">tu resumen</string>
+    <string name="recap_so_far">%1$s hasta ahora</string>
+    <string name="recap_days">Días con dictado</string>
+    <string name="recap_streak">Racha más larga</string>
+    <string name="recap_empty_title">Aún no hay resumen</string>
+    <string name="recap_empty_body">Un resumen necesita un mes o un año completo con suficientes dictados guardados. El mínimo es %1$d.</string>
 </resources>

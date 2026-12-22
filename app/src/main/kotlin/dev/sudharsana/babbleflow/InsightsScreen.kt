@@ -140,8 +140,15 @@ private enum class InsightEdit { GOAL, TYPING }
 
     // Kept across a grain switch so the page stays mounted; [calculating] says the figures on screen are for another grain until the new ones land.
     var stats by remember { mutableStateOf<InsightStats?>(null) }
+    // Set together with the figures, so the page does not move a second time when the recap card arrives.
+    var recapLead by remember { mutableStateOf<RecapPeriod?>(null) }
     LaunchedEffect(entries, grain, offset, filter, hidden, revision) {
-        stats = withContext(Dispatchers.Default) { Insights.calculate(entries, grain, now ?: Instant.now(), zone, offset, filter, hidden, c) }
+        val (figures, lead) = withContext(Dispatchers.Default) {
+            val at = now ?: Instant.now()
+            Insights.calculate(entries, grain, at, zone, offset, filter, hidden, c) to PeriodRecaps.periods(entries, at, zone).lead
+        }
+        recapLead = lead
+        stats = figures
     }
     val calculating = stats?.grain != grain
 
@@ -203,7 +210,7 @@ private enum class InsightEdit { GOAL, TYPING }
                     onEditGoal = { edit(InsightEdit.GOAL, goal.toString()) },
                     onEditTyping = { edit(InsightEdit.TYPING, if (typing > 0) typing.toString() else DEFAULT_TYPING_WPM.toString()) },
                     themesFixtures = themesFixturesEnabled(BuildConfig.DEBUG, prefs),
-                    entries = entries, zone = zone,
+                    entries = entries, zone = zone, recapLead = recapLead,
                 )
             }
         }
@@ -259,6 +266,7 @@ private enum class InsightEdit { GOAL, TYPING }
     c: Context, s: InsightStats, typing: Int, goal: Int, navigate: (String) -> Unit, onRecord: () -> Unit, onClearFilters: () -> Unit,
     hidden: Set<String>, onHide: (String) -> Unit, onManageHidden: () -> Unit, onEditGoal: () -> Unit, onEditTyping: () -> Unit,
     onCurrentPeriod: () -> Unit = {}, themesFixtures: Boolean = false, entries: List<TranscriptEntry> = emptyList(), zone: ZoneId = ZoneId.systemDefault(),
+    recapLead: RecapPeriod? = null,
 ) {
     val sectionGap = Arrangement.spacedBy(Spacing.section)
     Column(verticalArrangement = sectionGap) {
@@ -291,6 +299,9 @@ private enum class InsightEdit { GOAL, TYPING }
             // Nothing to compare when both periods hold no words: a "0 words compared with" line would only be noise.
             s.previousWords?.takeIf { it > 0 || s.words > 0 }?.let { previous -> ComparisonLine(s, s.words - previous) }
         }
+
+        // The recap counts all saved dictations, so it would mislead beside a filtered view.
+        if (!s.filter.active) recapLead?.let { PeriodRecapCard(it) { navigate(Routes.RECAP) } }
 
         if (s.takes > 0) HighlightsSection(s, navigate)
         // In view: the headline, figures and Highlights above, then Activity, the weekly goal and the top words.

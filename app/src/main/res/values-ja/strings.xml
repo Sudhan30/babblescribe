@@ -2755,4 +2755,11 @@
     <string name="insy_dur_m">%1$d分</string>
     <string name="insights_streak_current">現在の連続記録：%1$s</string>
     <string name="insights_streak_current_filtered">この絞り込みでの現在の連続記録：%1$s</string>
+    <string name="routes_title_recap">ふりかえり</string>
+    <string name="routes_back_recap">ふりかえり</string>
+    <string name="recap_so_far">%1$s（これまで）</string>
+    <string name="recap_days">音声入力した日数</string>
+    <string name="recap_streak">最長の連続記録</string>
+    <string name="recap_empty_title">ふりかえりはまだありません</string>
+    <string name="recap_empty_body">ふりかえりには、保存した音声入力が%1$d件以上ある月か年が必要です。</string>
 </resources>

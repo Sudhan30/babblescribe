@@ -21,7 +21,7 @@ import dev.sudharsana.babbleflow.ui.theme.tabular
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private const val BUSIEST_MIN_NOTES = 3
+internal const val BUSIEST_MIN_NOTES = 3
 
 /** The few things worth knowing at a glance: the longest streak, the records of the period, the usual time and the next word milestone. */
 @Suppress("NonObservableLocale")

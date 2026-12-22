@@ -2755,4 +2755,11 @@
     <string name="insy_dur_m">%1$d min</string>
     <string name="insights_streak_current">Serie attuale: %1$s</string>
     <string name="insights_streak_current_filtered">Serie attuale con questi filtri: %1$s</string>
+    <string name="routes_title_recap">Il tuo riepilogo</string>
+    <string name="routes_back_recap">il tuo riepilogo</string>
+    <string name="recap_so_far">%1$s finora</string>
+    <string name="recap_days">Giorni con dettatura</string>
+    <string name="recap_streak">Serie più lunga</string>
+    <string name="recap_empty_title">Ancora nessun riepilogo</string>
+    <string name="recap_empty_body">Un riepilogo richiede un mese o un anno intero con abbastanza dettature salvate. Il minimo è %1$d.</string>
 </resources>

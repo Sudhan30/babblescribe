@@ -2755,4 +2755,11 @@
     <string name="insy_dur_m">%1$d мин</string>
     <string name="insights_streak_current">Текущая серия: %1$s</string>
     <string name="insights_streak_current_filtered">Текущая серия с этими фильтрами: %1$s</string>
+    <string name="routes_title_recap">Ваши итоги</string>
+    <string name="routes_back_recap">ваши итоги</string>
+    <string name="recap_so_far">%1$s, пока что</string>
+    <string name="recap_days">Дни с диктовкой</string>
+    <string name="recap_streak">Самая длинная серия</string>
+    <string name="recap_empty_title">Итогов пока нет</string>
+    <string name="recap_empty_body">Для итогов нужен полный месяц или год с достаточным числом сохранённых диктовок. Минимум: %1$d.</string>
 </resources>

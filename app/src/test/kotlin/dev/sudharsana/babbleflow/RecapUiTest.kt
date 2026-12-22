@@ -1,0 +1,126 @@
+package dev.sudharsana.babbleflow
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.*
+import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+/** The recap card in Insights and the page it opens. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class RecapUiTest {
+    @get:Rule val retrying = RetryOnComposeRace()
+    private val compose get() = retrying.compose
+    private val zone: ZoneId = ZoneOffset.UTC
+    private val now: Instant = LocalDateTime.parse("2026-11-18T12:00:00").toInstant(ZoneOffset.UTC)
+    private var opened: String? = null
+
+    @Before fun setup() {
+        compose.activity.appPrefs().edit().clear().commit()
+    }
+
+    private fun note(time: String, words: Int = 100): TranscriptEntry {
+        val text = List(words) { "w$it" }.joinToString(" ")
+        return TranscriptEntry(id = time, createdAt = LocalDateTime.parse(time).toInstant(ZoneOffset.UTC).toEpochMilli(), text = text, original = text,
+            durationMs = 60_000, source = "studio")
+    }
+
+    private fun three(day: String, words: Int = 100) = listOf("08", "09", "10").map { note("${day}T$it:00:00", words) }
+
+    private fun content(screen: @androidx.compose.runtime.Composable () -> Unit) = compose.setContent {
+        BabbleFlowTheme(false) { Surface(color = MaterialTheme.colorScheme.background) { screen() } }
+    }
+
+    private fun insights(entries: List<TranscriptEntry>) = content {
+        InsightsScreen(compose.activity, compose.activity.appPrefs(), entries, 0, false, "", { opened = it }, now = now, zone = zone)
+    }
+
+    private fun recap(entries: List<TranscriptEntry>) = content {
+        RecapScreen(compose.activity, compose.activity.appPrefs(), entries, false, "", now = now, zone = zone)
+    }
+
+    private fun texts(tag: String): List<String> = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().flatMap { node ->
+        fun all(n: androidx.compose.ui.semantics.SemanticsNode): List<String> =
+            n.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } + n.children.flatMap(::all)
+        all(node)
+    }
+
+    private fun waitTag(tag: String) = compose.waitUntilIdling { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitPeriod(text: String) = compose.waitUntilIdling { texts("recap-period") == listOf(text) }
+    private fun absent(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(0)
+
+    @Test fun theCardSitsUnderTheFiguresAndOpensTheRecap() {
+        insights(three("2026-10-05") + note("2026-11-17T09:00:00"))
+        waitTag("insight-period-recap")
+        compose.onNodeWithTag("insight-period-recap").assertTextContains("Your recap").assertTextContains("October 2026").assertHasClickAction()
+            .assertHeightIsAtLeast(androidx.compose.ui.unit.Dp(48f))
+        val figures = compose.onNodeWithTag("insight-summary").fetchSemanticsNode().boundsInRoot.bottom
+        val card = compose.onNodeWithTag("insight-period-recap").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(card >= figures)
+        compose.onNodeWithTag("insight-period-recap").performScrollTo().performClick()
+        assertEquals(Routes.RECAP, opened)
+    }
+
+    @Test fun noCardWithTooLittleData() {
+        insights(three("2026-10-05").drop(1) + note("2026-11-17T09:00:00"))
+        waitTag("insight-summary")
+        absent("insight-period-recap")
+    }
+
+    @Test fun noCardBesideAFilteredView() {
+        insights(three("2026-10-05") + note("2026-11-17T09:00:00").copy(pinned = true))
+        waitTag("insight-period-recap")
+        compose.onNodeWithTag("insight-filters-toggle").performScrollTo().performClick()
+        compose.onNodeWithTag("insight-filter-pinned").performScrollTo().performClick()
+        waitTag("insight-filtered-note")
+        absent("insight-period-recap")
+    }
+
+    @Test fun thePageShowsTheFiguresAndStepsOnlyThroughPeriodsWithData() {
+        recap(three("2026-07-05") + three("2026-10-05", words = 400))
+        waitPeriod("October 2026")
+        compose.onNodeWithText("1,200").assertExists()
+        compose.onNodeWithTag("recap-period").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        assertTrue(texts("recap-saved").any { it.startsWith("You saved about") })
+        // August and September hold nothing, so one step back is July.
+        compose.onNodeWithTag("recap-next").assertIsNotEnabled()
+        compose.onNodeWithTag("recap-previous").assertContentDescriptionContains("Previous month, July 2026", substring = true)
+        compose.onNodeWithTag("recap-previous").performClick()
+        waitPeriod("July 2026")
+        compose.onNodeWithTag("recap-previous").assertIsNotEnabled()
+        absent("recap-change")
+        // Only months exist, so there is nothing to switch to.
+        absent("recap-kind-YEAR")
+    }
+
+    @Test fun thePageSwitchesBetweenMonthsAndYears() {
+        recap(three("2025-07-05") + three("2026-10-05"))
+        waitPeriod("October 2026")
+        compose.onNodeWithTag("recap-kind-YEAR").performClick()
+        waitPeriod("2025")
+        compose.onNodeWithTag("recap-kind-MONTH").performClick()
+        waitPeriod("October 2026")
+    }
+
+    @Test fun thePageSaysPlainlyWhenThereIsNothingToShow() {
+        recap(emptyList())
+        waitTag("recap-empty")
+        compose.onNodeWithText("No recap yet").assertExists()
+        absent("recap-period")
+    }
+}

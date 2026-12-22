@@ -25,6 +25,22 @@ milestone (all saved dictations).
 
 **Your words** shows the top five, with a button for more words and phrases.
 
+## Recap
+
+One card under the headline figures opens a recap of a month or a year. It is
+there for the last full month and the last full year, and in December for the
+current year "so far". December and January lead with the year. A period needs at
+least 3 saved dictations and one word; with less, the card is hidden. The page
+steps through the months and years that have that much.
+
+It shows words, the time saved estimate, days with dictation, the longest streak
+inside the period, the busiest time, the longest note's word count and the change
+against the period before (for a year so far, against the same point last year).
+A figure with no data is left out. The recap counts all your own saved
+dictations, so the card is hidden while Insights is filtered. It is worked out
+when you open it: nothing is stored or sent. With Save notes in history off, new
+dictations are not saved, so it covers only the notes still saved.
+
 ## Language, setup and source views
 
 - **Language hints** combine recognizer reports and writing scripts. A mixed take

@@ -2755,4 +2755,11 @@
     <string name="insy_dur_m">%1$d 分钟</string>
     <string name="insights_streak_current">当前连续记录：%1$s</string>
     <string name="insights_streak_current_filtered">当前筛选下的连续记录：%1$s</string>
+    <string name="routes_title_recap">回顾</string>
+    <string name="routes_back_recap">回顾</string>
+    <string name="recap_so_far">%1$s（至今）</string>
+    <string name="recap_days">听写天数</string>
+    <string name="recap_streak">最长连续记录</string>
+    <string name="recap_empty_title">还没有回顾</string>
+    <string name="recap_empty_body">回顾需要一个完整的月份或年份，且保存的听写不少于 %1$d 条。</string>
 </resources>

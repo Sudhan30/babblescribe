@@ -2761,4 +2761,11 @@
     <string name="insy_dur_m">%1$dm</string>
     <string name="insights_streak_current">Current streak: %1$s</string>
     <string name="insights_streak_current_filtered">Current streak with these filters: %1$s</string>
+    <string name="routes_title_recap">Your recap</string>
+    <string name="routes_back_recap">your recap</string>
+    <string name="recap_so_far">%1$s so far</string>
+    <string name="recap_days">Days with dictation</string>
+    <string name="recap_streak">Longest streak</string>
+    <string name="recap_empty_title">No recap yet</string>
+    <string name="recap_empty_body">A recap needs a full month or year with enough saved dictations. The fewest is %1$d.</string>
 </resources>
