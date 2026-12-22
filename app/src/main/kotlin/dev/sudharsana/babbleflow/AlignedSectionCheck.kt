@@ -24,6 +24,16 @@ internal object AlignedSectionCheck {
      * it, actually, will send it"), and nothing around it says which happened.
      */
     private const val ALONE_MIN_WORDS = 40
+    /** From this many words a section sent on its own has to keep half of them, as inside a large part. */
+    private const val ALONE_FULL_WORDS = 150
+    /**
+     * Between the two, under half is refused only when the end of the take is missing too. A speaker who starts over or stutters loses words early and
+     * keeps the end, but a reply that stops part way loses the end. The end is the last [END_MIN_WORDS] words, or one [END_SHARE]th of them if more.
+     */
+    private const val END_MIN_WORDS = 12
+    private const val END_SHARE = 5
+    /** The longest phrase that is folded when it repeats at the end of a take. */
+    private const val LOOP_WORDS = 4
 
     internal class Word(val key: String, val start: Int, val end: Int, /** Written with no spaces between words, so one character is one word. */ val solo: Boolean)
 
@@ -59,8 +69,11 @@ internal object AlignedSectionCheck {
     private fun key(word: String) = FaithfulCleanup.asciiDigits(Normalizer.normalize(word, Normalizer.Form.NFKC))
         .lowercase(java.util.Locale.ROOT).replace("\u0307", "").replace('\u0451', '\u0435')
 
-    /** For each word of [a], the index in [b] it was matched to, or -1: the longest common subsequence inside a band around the diagonal. */
-    private fun match(a: List<Word>, b: List<Word>, checkpoint: () -> Unit): IntArray {
+    /**
+     * For each word of [a], the index in [b] it was matched to, or -1: the longest common subsequence inside a band around the diagonal. Of equally
+     * long matchings the later words of [a] are taken, or with [dropB] a word of [b] is left out before one of [a] is passed over.
+     */
+    private fun match(a: List<Word>, b: List<Word>, checkpoint: () -> Unit, dropB: Boolean = false): IntArray {
         val found = IntArray(a.size) { -1 }
         val n = a.size; val m = b.size
         if (n == 0 || m == 0) return found
@@ -80,7 +93,7 @@ internal object AlignedSectionCheck {
             for (j in lo..hi) {
                 var best = if (j in lo0..hi0) above[j - lo0] else -1
                 var step = UP
-                if (j > lo && row[j - 1 - lo] > best) { best = row[j - 1 - lo]; step = LEFT }
+                if (j > lo && (row[j - 1 - lo] > best || (dropB && row[j - 1 - lo] == best))) { best = row[j - 1 - lo]; step = LEFT }
                 if (j - 1 in lo0..hi0 && x[i - 1] == y[j - 1] && above[j - 1 - lo0] + 1 >= best) { best = above[j - 1 - lo0] + 1; step = MATCH }
                 row[j - lo] = maxOf(best, 0)
                 steps[i][j - lo] = step
@@ -110,17 +123,34 @@ internal object AlignedSectionCheck {
         return (maxOf(0, i - 3) until i).any { found[it] == j - 1 } || (i + 1..minOf(words.size - 1, i + 3)).any { found[it] == j + 1 }
     }
 
-    /** [require] for a [section] that was sent on its own, so that a reply that lost words is refused there as it is inside a large part. */
+    /**
+     * Whether a word near the end of the take [words] is in [answered]. The two are matched backwards and as early in the take as they can be: forwards,
+     * the last words of a cut reply would land on their later copies at the end of the take. A phrase repeated at the very end (a speech
+     * recogniser's loop) counts once, or a polish that rightly drops the repeats would seem to stop early.
+     */
+    private fun endKept(words: List<Word>, answered: List<Word>, checkpoint: () -> Unit): Boolean {
+        var n = words.size
+        for (length in 1..LOOP_WORDS) while (n >= 2 * length && (1..length).all { words[n - it].key == words[n - length - it].key }) n -= length
+        val backwards = words.subList(0, n).asReversed()
+        val found = match(backwards, answered.asReversed(), checkpoint, dropB = true)
+        val end = minOf(n, maxOf(END_MIN_WORDS, (n + END_SHARE - 1) / END_SHARE))
+        return (0 until end).any { counts(backwards, found, it) }
+    }
+
+    /** [require] for a [section] that was sent on its own, so that a reply that lost words is refused there too. */
     fun requireAlone(section: String, answer: String, checkNegation: Boolean, checkpoint: () -> Unit = {}) {
         // An empty answer was already held to filler only text.
-        if (answer.isNotEmpty() && words(section).size >= ALONE_MIN_WORDS) require(listOf(section), answer, checkNegation, checkpoint)
+        if (answer.isEmpty()) return
+        val said = words(section).size
+        if (said >= ALONE_MIN_WORDS) require(listOf(section), answer, checkNegation, said < ALONE_FULL_WORDS, checkpoint)
     }
 
     /**
      * Refuses [answer] as a polish of [sections] (one part, in order) with an [IllegalArgumentException]. [answer] is the checked text, with envelopes
-     * and reasoning blocks already taken off. [checkpoint] is called often and may throw to stop the work.
+     * and reasoning blocks already taken off. [checkpoint] is called often and may throw to stop the work. [keptEndExcuses] lets a section keep under
+     * half of its words when the end of [sections] is still there; it is for [requireAlone].
      */
-    fun require(sections: List<String>, answer: String, checkNegation: Boolean, checkpoint: () -> Unit = {}) {
+    fun require(sections: List<String>, answer: String, checkNegation: Boolean, keptEndExcuses: Boolean = false, checkpoint: () -> Unit = {}) {
         val perSection = sections.map { words(it) }
         val original = perSection.flatten()
         val answered = words(answer)
@@ -155,7 +185,7 @@ internal object AlignedSectionCheck {
             val from = until
             until += perSection[k].size
             val kept = (from until until).count { counts(original, found, it) }
-            require(perSection[k].size < MIN_WORDS || 2 * kept >= perSection[k].size) { CHANGED }
+            require(perSection[k].size < MIN_WORDS || 2 * kept >= perSection[k].size || (keptEndExcuses && endKept(original, answered, checkpoint))) { CHANGED }
             for (i in from until until) if (found[i] >= 0) last = found[i]
             if (k == sections.size - 1) break
             var next = until

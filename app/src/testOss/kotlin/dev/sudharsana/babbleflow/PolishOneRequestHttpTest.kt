@@ -499,6 +499,21 @@ class PolishOneRequestHttpTest {
         }
     }
 
+    @Test fun `a take under 150 words that comes back cut short keeps the spoken words`() {
+        val text = distinct(100)
+        one(Service("chat") { t, _ -> Say.Text(t.substring(0, t.length * 2 / 5)) })
+        val result = clean(text)
+        assertEquals("raw_fallback", result.outcome); assertEquals(letters(text), letters(result.text))
+    }
+
+    @Test fun `a take started again is accepted though under half of it is kept`() {
+        val said = distinct(30) + " no wait start again " + "please water the plants on the balcony while we are away next week and feed the cat twice a day"
+        val kept = "Please water the plants on the balcony while we are away next week, and feed the cat twice a day."
+        one(Service("chat") { _, _ -> Say.Text(kept) })
+        val result = clean(said)
+        assertEquals("cleaned", result.outcome); assertEquals(kept, result.text)
+    }
+
     @Test fun `a short take may drop most of its words to a spoken correction`() {
         one(Service("chat") { _, _ -> Say.Text("Will send it.") })
         val result = clean("Don't send it, actually, will send it")
