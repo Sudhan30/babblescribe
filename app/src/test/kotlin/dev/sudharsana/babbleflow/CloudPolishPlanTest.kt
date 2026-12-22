@@ -32,6 +32,26 @@ class CloudPolishPlanTest {
         assertEquals(listOf("abcd", "efgh", "ij"), CloudPolishPlan.lines("abcdefghij", 4))
     }
 
+    @Test fun `lines cut after a full width sentence end, which no space follows`() {
+        assertEquals(listOf("今日は晴れ。", "明日は雨です"), CloudPolishPlan.lines("今日は晴れ。明日は雨です", 8))
+    }
+
+    @Test fun `parts join with a new line only where the words had a paragraph`() {
+        // Cut at a space inside a sentence, or at the end of a chunk of a recording.
+        assertEquals(" ", CloudPolishPlan.join("we went to the ", "shop today", "to the", "shop today"))
+        assertEquals(" ", CloudPolishPlan.join("we went to the\n", "shop today", "to the", "shop today"))
+        // A sentence end alone is inside a paragraph.
+        assertEquals(" ", CloudPolishPlan.join("We went. ", "Then home.", "went.", "Then home."))
+        assertEquals("\n", CloudPolishPlan.join("We went.\n", "Then home.", "went.", "Then home."))
+        assertEquals("\n", CloudPolishPlan.join("He said \"go.\"\n", "Then home.", "go.\"", "Then home."))
+        assertEquals("\n\n", CloudPolishPlan.join("milk and eggs\n\n", "Next week", "eggs", "Next week"))
+        // A cut inside a word, and scripts written without spaces.
+        assertEquals("", CloudPolishPlan.join("super", "market", "super", "market"))
+        assertEquals("", CloudPolishPlan.join("今日は", "晴れです", "今日は", "晴れです"))
+        assertEquals("", CloudPolishPlan.join("今日は\n", "晴れです", "今日は", "晴れです"))
+        assertEquals("\n", CloudPolishPlan.join("晴れです。\n", "明日は", "です。", "明日は"))
+    }
+
     @Test fun `half the words gone is lost text`() {
         assertTrue(CloudPolishPlan.lostText("one two three four five six", "one two"))
         assertTrue(!CloudPolishPlan.lostText("um one two three", "One two three."))

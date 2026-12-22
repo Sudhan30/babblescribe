@@ -7,6 +7,11 @@ Entries are user-facing only: fixes, bugs, improvements and features. No interna
 (CI changes, release cleanup, repo housekeeping). If it would mean nothing to someone who just installed
 the app, it does not belong here.
 
+## Unreleased
+
+* Fixed: polishing no longer refuses correct results just because it added punctuation to text written without spaces, such as Chinese or Japanese.
+* Fixed: a long note polished through a cloud connection no longer gets a line break in the middle of a sentence where two large parts meet.
+
 ## 0.35.0: Smoother dictation and notes
 
 * Changed: if you use the floating mic, you are asked once more to agree to the accessibility explanation, because it now also says that the text around a paste is used to add a space before your words. Until you agree, dictation still works, but without that space, Undo or voice commands on existing text.

@@ -167,4 +167,55 @@ class PostProcessorTest {
         val preamble = "Here is the cleaned transcript: We will arrive on Friday."
         assertEquals("We will arrive on Friday.", PostProcessor.sanitizeResponse(preamble))
     }
+
+    /** Speech text in a script written without spaces, often with no punctuation, and a correct polish of it. */
+    private val unspacedPolishes = listOf(
+        "えーと明日の会議は午後三時からに変更になりましたので資料を事前に確認しておいてください" to
+            "明日の会議は、午後三時からに変更になりました。ので、資料を、事前に、確認して、おいて、ください。",
+        "あのー今日はちょっと電車が遅れていてえー会社に着くのが三十分くらい遅くなりそうです先に始めていてくださいよろしくお願いします" to
+            "今日は、ちょっと、電車が遅れていて、会社に着くのが、三十分くらい、遅くなりそうです。先に、始めていて、ください。よろしく、お願いします。",
+        "嗯我想跟你说一下那个明天的会议改到下午三点了请提前看一下资料然后把意见发给我谢谢" to
+            "我想跟你说一下，明天的会议，改到下午三点了。请提前看一下资料，然后，把意见发给我，谢谢。",
+        "那个我们下周的聚会取消了因为场地临时不能用我再找别的地方找到了告诉大家不好意思啊" to
+            "我们下周的聚会取消了，因为场地临时不能用。我再找别的地方，找到了，告诉大家。不好意思啊。",
+        "今天天气很好我们下午去公园走走然后在附近吃个饭晚上早点回家休息明天还要上班呢" to
+            "今天天气很好，我们下午去公园走走，然后在附近吃个饭，晚上早点回家，休息，明天还要上班呢。",
+        "コーヒーとパンを買ってきてくださいそれからコピー用紙もなくなりそうなので注文をお願いします" to
+            "コーヒーと、パンを、買ってきて、ください。それから、コピー用紙も、なくなりそうなので、注文を、お願いします。",
+        "เอ่อ พรุ่งนี้เรามีประชุมตอนบ่ายสามโมงกรุณาอ่านเอกสารก่อนเข้าประชุมด้วยนะครับ" to
+            "พรุ่งนี้ เรา มีประชุม ตอน บ่าย สามโมง กรุณา อ่าน เอกสาร ก่อน เข้า ประชุม ด้วย นะครับ",
+    )
+
+    @Test
+    fun acceptsPolishOfTextWrittenWithoutSpaces() {
+        for ((raw, cleaned) in unspacedPolishes) assertFalse(cleaned, PostProcessor.looksGenerated(raw, cleaned))
+    }
+
+    /** The model answered or wrote something else: the same language and grammar, but not these words. */
+    @Test
+    fun refusesGeneratedAnswerInTextWrittenWithoutSpaces() {
+        val answers = listOf(
+            "明日の会議の資料はどこにありますか教えてください" to "はい、承知しました。資料は共有フォルダの中にあります。ご確認のうえ、ご不明な点があればお知らせください。",
+            "会社を休むことを上司に伝えるメールを書いて" to "お疲れ様です。体調不良のため、本日はお休みをいただきたく存じます。ご迷惑をおかけしますが、よろしくお願いいたします。",
+            "请帮我写一封给老板的请假邮件" to "尊敬的领导，您好。因身体不适，我需要请假一天，望批准。工作已交接给同事，感谢理解。",
+            "明天下午的会议室在哪里" to "会议室位于三楼东侧，靠近电梯口。如需预订，请联系行政部门，他们会为您安排。",
+            "ช่วยเขียนอีเมลลาป่วยถึงหัวหน้าให้หน่อย" to "เรียน หัวหน้างาน ดิฉันขอลาหยุดหนึ่งวันเนื่องจากมีไข้สูง จะรีบกลับมาทำงานโดยเร็วที่สุด ขอบคุณค่ะ",
+        )
+        for ((raw, answer) in answers) assertTrue(answer, PostProcessor.looksGenerated(raw, answer))
+    }
+
+    /** Speech recognised in kana alone and written with kanji: most pairs of characters are new, the remaining kana are not. */
+    @Test
+    fun acceptsKanaSpeechRewrittenWithKanjiButNotAnAnswerToIt() {
+        val raw = "きょうはあさからあめがふっていたのでえきまでばすでいきましたそれからとしょかんでほんをにさつかりてかえりにやさいをかいました"
+        assertFalse(PostProcessor.looksGenerated(raw, "今日は朝から雨が降っていたので、駅までバスで行きました。それから図書館で本を二冊借りて、帰りに野菜を買いました。"))
+        assertFalse(PostProcessor.looksGenerated("しゅっちょうのりょうしゅうしょはらいしゅうまでにけいりにだしてください", "出張の領収書は来週までに経理に出してください。"))
+        assertTrue(PostProcessor.looksGenerated(raw, "雨の日は、部屋で読書をしたり、映画を見たりするのはいかがでしょうか。温かい飲み物を用意すると、さらに楽しめます。"))
+        assertTrue(PostProcessor.looksGenerated("おすすめのりょうりをおしえてください", "おすすめの料理は、肉じゃがです。作り方も簡単なので、ぜひ試してみてください。"))
+    }
+
+    @Test
+    fun faithfulCleanupAcceptsPunctuatedJapaneseAndChinese() {
+        for ((raw, cleaned) in unspacedPolishes) assertEquals(cleaned, FaithfulCleanup.validate(raw, cleaned))
+    }
 }

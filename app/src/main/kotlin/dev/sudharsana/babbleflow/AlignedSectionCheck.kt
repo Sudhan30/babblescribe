@@ -37,7 +37,8 @@ internal object AlignedSectionCheck {
 
     internal class Word(val key: String, val start: Int, val end: Int, /** Written with no spaces between words, so one character is one word. */ val solo: Boolean)
 
-    private val SOLO = setOf(Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA,
+    /** The scripts written without spaces between words. [PostProcessor.looksGenerated] measures them by character too. */
+    internal val SOLO = setOf(Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA,
         Character.UnicodeScript.THAI, Character.UnicodeScript.LAO, Character.UnicodeScript.KHMER, Character.UnicodeScript.MYANMAR)
 
     /** The words of [text]: runs of letters, digits and their marks, one per character in scripts written without spaces. */
@@ -73,7 +74,7 @@ internal object AlignedSectionCheck {
      * For each word of [a], the index in [b] it was matched to, or -1: the longest common subsequence inside a band around the diagonal. Of equally
      * long matchings the later words of [a] are taken, or with [dropB] a word of [b] is left out before one of [a] is passed over.
      */
-    private fun match(a: List<Word>, b: List<Word>, checkpoint: () -> Unit, dropB: Boolean = false): IntArray {
+    fun match(a: List<Word>, b: List<Word>, checkpoint: () -> Unit, dropB: Boolean = false): IntArray {
         val found = IntArray(a.size) { -1 }
         val n = a.size; val m = b.size
         if (n == 0 || m == 0) return found

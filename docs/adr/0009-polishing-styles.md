@@ -7,6 +7,8 @@ Amended 2026-12-21, decided on 2026-12-21 (the owner delegated the decision): po
 
 Amended 2026-12-22, decided on 2026-12-22 (the owner delegated the decision): where the negation check runs, an answer must also act on the spoken correction it excuses. "Thursday, no, Friday" may come back as "Friday" or as spoken, but a part whose answer offers both values or keeps only the old one in one of the common ways is refused like any other, and when in doubt it passes (`SpokenCorrections`, days, months and numbers; a phone side check that the paired server does not have). Parts cached before the update are not checked again.
 
+Amended 2026-12-22 (the owner delegated the decision): text written without spaces is measured by pairs of characters, and two large parts meet with a new line only where the words had a paragraph. See "Amendment: text without spaces, and where parts meet" below.
+
 Proposed (2026-10-31). Written before any code. Owner decisions are restated in Context and are not reopened here. This ADR changes ADR-004 section 3 (what a polishing request carries and how its answer is checked), adds one field use to ADR-006 section 1 (`style` on polish versions), and takes the Verbatim, Light and Polished modes out of BW-009 (section 11).
 
 Naming: code uses `PolishStyle` and `PolishStyles` (prefs `polish_style`, `polish_custom_prompt`), `FillerPass`, `CustomPrompt`, `CustomCheck` and `PolishPrompts`. Style ids are `fillers`, `light`, `polished` and `custom`. They are frozen from the first release that writes them. The UI says "Polishing style", "Remove fillers only", "Light cleanup", "Polished" and "Custom".
@@ -52,6 +54,16 @@ Limits. Below 150 words a loss at the start or in the middle passes unless it ex
 **Counts.** "x of y polished", the trace and the progress line keep counting 1,500 character sections. A note sent in one request shows no part numbers.
 
 **Known limits.** Some honest polishes are always refused and cost an extra request before the sections, for example many fillers in one stretch, numbers dictated digit by digit and written as figures, Japanese kana rewritten as kanji, sentences moved far and numbered lists. The token estimate is a margin over the preset tokenizers, not a promise: text it underestimates (some languages, long reasoning) costs one cut off request and then sections. A refused answer, a cut off answer or a service that rejects a large request costs one extra request, which the service may charge for, and the same words are then sent again in sections.
+
+---
+
+## Amendment: text without spaces, and where parts meet (2026-12-22)
+
+**Changed too much.** The check that refuses an answer with mostly new words splits at spaces and punctuation. Chinese, Japanese, Thai, Lao, Khmer and Burmese have no spaces, so speech text without punctuation was one long word, and a correct polish that added punctuation was all "new" and refused. In those scripts each pair of neighbouring characters now counts as one word, read across punctuation and spaces. The limits are unchanged: more than half new, from 8 words up, and the length limit. Pairs, because two unrelated sentences share many single characters. On 12 polishes and 9 generated answers in Japanese and Chinese, polishes had at most 40% new pairs and generated answers at least 74%. Speech recognised in kana alone and rewritten with kanji has mostly new pairs, so it is let through when the recognised text has next to no kanji, at least a quarter of the answer's characters are kana, and at least 80% of those are the speaker's in order (7 rewrites kept 94% or more, 6 generated answers 46% or less). Text that already had kanji and gets many more can still be refused. This is a phone side check; the paired server has its own.
+
+**Where large parts meet.** A large note is filed as one text, cut into stored pieces of at most 8,000 characters. Two parts meet with a new line only when the words had a blank line there, or a line break after a sentence end. Otherwise they meet with a space, or with nothing inside a word or between characters of a script without spaces. A stored piece still ends at a new line, a sentence end or a space, so a note over 8,000 characters with no sentence end can still break inside a sentence. Parts of 1,500 characters (the phone, the paired server, your own network) are stored and joined as before.
+
+**Short answers cut in half: no rule added.** Refusing a reply to a take of 15 to 39 words that keeps under half and lost the end was measured on 82 raw and polished pairs written before the measurement (44 ordinary, 38 hard). No ordinary polish was refused, and 42 of 42 ordinary replies cut to 40% were caught (13 of 42 cut to half). But 5 of 37 correct hard polishes were refused (4 of 37 with a longer end): a withdrawn ending, numbers and codes dictated digit by digit, a list with items taken back and a closing remark left out. That is too many, so takes under 40 words are still not matched.
 
 ---
 
