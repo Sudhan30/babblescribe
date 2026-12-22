@@ -46,6 +46,8 @@ Naming: code uses `NoteActions` (the action row), `TidyRun` (a store less polish
 
 **Dictionary**
 * One plain pref, `dictionary_words`: lines of `canonical | alias, alias` (`Dictionary.kt:8`). Entries merge by lowercase canonical. The editor calls aliases pronunciations ("Names, terms and pronunciations", `DictionaryDialogs.kt:219`).
+> **Superseded (PR 152).** Sounds-like spellings are now replaced on the phone by `DictionaryCorrector` and are no longer sent or loaded as hints. See `docs/DICTIONARY.md`. The three points below describe the app when this ADR was written.
+
 * **Nothing replaces an alias with its canonical in text.** The dictionary reaches speech and polishing only as hints:
   * the phone model writes canonical and aliases as sherpa-onnx hotwords, and only for the NeMo transducer model with `cjkchar` units (`LocalTranscriber.kt:141`);
   * OpenAI style speech gets "Dictionary hints: X (pronounced as Y)", capped at 128 bytes, in entry order (`TranscriberClient.kt:53`);
@@ -249,7 +251,7 @@ data class Snippet(val id: String, val trigger: String, val expansion: String, v
 * A card under Save: "Add to your dictionary?" Each row shows the new spelling, "You changed 'Sudarsana' to this", and Add and Edit.
 * Edit opens a dialog with the term (editable), a checkbox "Also save 'Sudarsana' as how it sounds" (**off by default**, owner question 9) and a preview of the exact line that will be saved (`Sudharsana` or `Sudharsana | Sudarsana`).
 * Add saves through `Dictionary.save`. "Not now" closes the card. A link opens the dictionary editor.
-* **Why the misheard spelling is off by default:**
+* **Why the misheard spelling is off by default** (superseded by PR 152: the box stays off because a saved spelling is now always replaced, and no spelling is a hint any more):
   * aliases are written as phone model hotwords, so saving the wrong spelling makes it more likely there;
   * on cloud speech the alias spends the 128 byte hint budget;
   * the canonical alone already steers cloud speech and gives polishing a spelling reference.

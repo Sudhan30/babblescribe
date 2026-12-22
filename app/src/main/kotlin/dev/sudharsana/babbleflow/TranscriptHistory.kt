@@ -462,15 +462,16 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
     suspend fun ids():Set<String> = withContext(Dispatchers.IO) {synchronized(lock) {store.ids()}}
     /** The newest saved note only (the home screen widget reads its title). */
     suspend fun latestOwnVoice():TranscriptEntry? = withContext(Dispatchers.IO) {store.latestOwnVoice()}
-    /** Edits a saved note. A text change keeps the previous text as a version first; throws [VersionKeepException] and changes nothing if that fails. */
-    suspend fun update(id:String,text:String,title:String,pinned:Boolean,visit:String?=null)=withContext(Dispatchers.IO) {synchronized(lock) {
+    /** Edits a saved note. A text change keeps the previous text as a version first; throws [VersionKeepException] and changes nothing if that fails.
+     * [baseHash] is [NoteLabels.hash] of the text the editor loaded or last saved. When the note holds other words by now, they stay a version of their own. */
+    suspend fun update(id:String,text:String,title:String,pinned:Boolean,visit:String?=null,baseHash:String?=null)=withContext(Dispatchers.IO) {synchronized(lock) {
         val old=store.get(id) ?: return@synchronized null
         require(text.isNotBlank() && text.length<=100_000 && title.trim().length<=200)
         // A title the user changes is typed: it stops being a suggestion (ADR-006 section 3).
         // An edit that changes the text no longer shows what the snippets made, so "Snippet used" goes.
         val next=old.copy(text=text,title=title.trim(),pinned=pinned,titleSource=if(title.trim()==old.title)old.titleSource else null,snippetsUsed=if(text==old.text)old.snippetsUsed else 0)
         val changed=old.text!=text
-        val saved=planChange(old,next,VersionKind.EDIT,epoch(),visit).entry
+        val saved=planChange(old,next,VersionKind.EDIT,epoch(),visit,coalesce=baseHash==null || NoteLabels.hash(old.text)==baseHash).entry
         store.put(saved)
         if(changed)labels?.delete(id)
         version.value++
@@ -642,7 +643,7 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
      * Plans a text change of a saved note and writes the versions it needs, before the note itself. The note is not touched here,
      * so any throw leaves it as it was. Every write protects the version that holds the note's previous text and the one in use.
      */
-    private fun planChange(old:TranscriptEntry,next:TranscriptEntry,kind:String,epoch:Long,visit:String?):Plan {
+    private fun planChange(old:TranscriptEntry,next:TranscriptEntry,kind:String,epoch:Long,visit:String?,coalesce:Boolean=true):Plan {
         val store2=versions
         // Retry polishing that returns the same text: only the cleanup fields change, and no version is written. The active version's
         // polish snapshot follows when it holds this text; that part is best effort and never fails the save.
@@ -668,7 +669,7 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
             return Plan(next.withVersion(equal))
         }
         // Only the newest edit is updated in place: a version the user just switched back to must never be overwritten.
-        if(kind==VersionKind.EDIT && active!=null && active.kind==VersionKind.EDIT && !active.baseline && active.id==list.lastOrNull()?.id &&
+        if(coalesce && kind==VersionKind.EDIT && active!=null && active.kind==VersionKind.EDIT && !active.baseline && active.id==list.lastOrNull()?.id &&
             ((visit!=null && lastEdit==Triple(old.id,active.id,visit)) || now-active.createdAt in 0L until COALESCE_MS)) {
             val updated=active.copy(raw=next.original,text=next.text,speech=next.speechSnapshot(),polish=next.polishSnapshot()).withStyleOf(next)
             try {store2.put(updated,epoch,setOf(updated.id))} catch(e:Exception) {throw VersionKeepException(e)}

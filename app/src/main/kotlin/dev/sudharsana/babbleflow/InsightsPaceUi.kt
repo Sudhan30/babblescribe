@@ -52,7 +52,7 @@ private fun perMinute(c: android.content.Context, value: Double): String = c.get
 
 // Pace and length ----------------------------------------------------------------------------------------------
 
-@Composable internal fun PaceLengthSection(s: InsightStats, navigate: (String) -> Unit) {
+@Composable internal fun PaceLengthSection(s: InsightStats) {
     val ctx = localizedContext()
     val pace = s.pace
     var asList by rememberSaveable { mutableStateOf(false) }
@@ -113,12 +113,12 @@ private fun perMinute(c: android.content.Context, value: Double): String = c.get
             pace.bySource.forEach { row -> ValueRow(insightBreakdownText(ctx, row.label), perMinute(ctx, row.pace), supporting = ctx.getString(R.string.insy_pace_source_sup, takesLabel(ctx, row.takes))) }
             Note(ctx.getString(R.string.insy_pace_source_note))
         }
-        LengthBlock(s, navigate)
+        LengthBlock(s)
     }
 }
 
 @Suppress("NonObservableLocale")
-@Composable private fun LengthBlock(s: InsightStats, navigate: (String) -> Unit) {
+@Composable private fun LengthBlock(s: InsightStats) {
     val l = s.length
     val ctx = localizedContext()
     Column(Modifier.padding(top = Spacing.s24), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
@@ -127,20 +127,6 @@ private fun perMinute(c: android.content.Context, value: Double): String = c.get
             l.longest?.let { ctx.getString(R.string.insy_length_summary, s.label, wordsLabel(ctx, Math.round(l.median ?: 0.0), count(Math.round(l.median ?: 0.0))), count(it.words.toLong())) }
                 ?: ctx.getString(R.string.insy_length_none, s.label),
             Modifier.testTag("insight-length-summary"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-    l.longest?.let { longest ->
-        ListRow(
-            ctx.getString(R.string.insy_longest_note),
-            supporting = buildString {
-                append(wordsLabel(ctx, longest.words.toLong(), count(longest.words.toLong())))
-                if (longest.durationMs > 0) append(" · ${recordingTime(longest.durationMs)}")
-                append(" · ${longest.date.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))}")
-            },
-            supportingMaxLines = 2,
-            onClick = { OpenNote.request(longest.id); navigate("history") },
-            trailing = { Text(ctx.getString(R.string.insy_open), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
-            modifier = Modifier.testTag("insight-longest"),
         )
     }
     val top = (l.buckets.maxOrNull() ?: 0).coerceAtLeast(1)

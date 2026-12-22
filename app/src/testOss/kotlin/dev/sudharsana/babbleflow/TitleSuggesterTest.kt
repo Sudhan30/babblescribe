@@ -26,13 +26,13 @@ class TitleSuggesterTest : PolishStylesFixture() {
     }
     private fun titleAnswer(title: String?) = if (title == null) MockResponse().setBody("""{"outcome":"empty"}""") else MockResponse().setBody(JSONObject().put("title", title).put("model", "m").toString())
 
-    @Test fun `a connection gets the title prompt, a 256 token budget and logs one title row`() {
+    @Test fun `a connection gets the title prompt, a 1,024 token budget and logs one title row`() {
         MockWebServer().use { server ->
             val echo = Fixed("\"Rent and repairs\""); server.dispatcher = echo
             val route = route(server, CleanupReport("run-t", false, 0))
             assertEquals("Rent and repairs", suggest(route))
             assertEquals(1, echo.bodies.size); assertEquals(TitleSuggester.PROMPT, echo.system(0))
-            val body = JSONObject(echo.bodies.single()); assertEquals(256, body.optInt("max_tokens", body.optInt("max_completion_tokens", -1)))
+            val body = JSONObject(echo.bodies.single()); assertEquals(1_024, body.optInt("max_tokens", body.optInt("max_completion_tokens", -1)))
             val user = JSONObject(JSONObject(echo.bodies.single()).getJSONArray("messages").getJSONObject(1).getString("content"))
             assertEquals(listOf("note", "language"), user.keys().asSequence().toList()); assertEquals(note, user.getString("note")); assertEquals("en", user.getString("language"))
             val row = sink.rows.single(); assertEquals("title", row.feature); assertEquals("ok", row.status); assertEquals("run-t", row.runId)

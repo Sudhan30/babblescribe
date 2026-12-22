@@ -33,7 +33,7 @@ class LocalTranscriberTest {
     }
 
     @Test
-    fun `compatible catalog transducer gets modified beam search and canonical plus alias hotwords`() {
+    fun `compatible catalog transducer gets modified beam search and the terms as hotwords and never the sounds-like spellings`() {
         withTempDir { dir ->
             val file = File(dir, "dictionary/hotwords.txt")
             val vocabulary = listOf("BabbleScribe | babble flow, bubble flow")
@@ -50,7 +50,7 @@ class LocalTranscriberTest {
             assertEquals("nemo_transducer", config.modelConfig.modelType)
             assertEquals("cjkchar", config.modelConfig.modelingUnit)
             assertEquals("", config.modelConfig.bpeVocab)
-            assertEquals("BabbleScribe\nbabble flow\nbubble flow", file.readText())
+            assertEquals("BabbleScribe", file.readText())
         }
     }
 

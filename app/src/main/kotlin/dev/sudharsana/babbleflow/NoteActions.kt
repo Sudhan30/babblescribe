@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -77,7 +78,11 @@ internal fun wordCountLine(c:Context,before:String,after:String)=c.getString(R.s
     tools:NoteToolsState?=null,
     /** The note's source. On a `shared_local` note a send to a cloud connection asks first (design share-audio-in, Q5). */
     source:String="studio",
+    /** Hides the review without dropping its result, so the person can reach Save. */
+    onLeaveReview:()->Unit={},
 ) {
+    val liveEditor by rememberUpdatedState(editorText)
+    val liveSaved by rememberUpdatedState(savedText)
     val confirm=rememberSendConfirm(noteId)
     val localTools=rememberLocalToolsState()
     val toolsState=tools ?: localTools
@@ -170,8 +175,17 @@ internal fun wordCountLine(c:Context,before:String,after:String)=c.getString(R.s
     }
     review?.let {r->
         val after=r.result.after
+        // Keep replaces the editor text. Typing that is not saved would be lost for good, so it is read live, not only the stored note.
+        fun unsaved()=r.result.keepable && liveEditor!=liveSaved && liveEditor!=r.base.text
+        // The note was saved with other words since the run: keeping is refused, and the result stays on screen until the person closes it.
+        fun noteMoved()=r.result.keepable && !unsaved() && liveSaved!=r.base.text
         AdaptiveAlertDialog(
-            onDismissRequest={if(!busy)lane.preview=null},
+            onDismissRequest={
+                if(!busy) {
+                    if(unsaved()) {lane.message=appContext.getString(R.string.na_save_first);onLeaveReview()}
+                    else lane.preview=null
+                }
+            },
             title={Text(c.getString(if(r.result.keepable)R.string.na_review_result else R.string.na_nothing_to_keep))},
             text={
                 Column(verticalArrangement=Arrangement.spacedBy(Spacing.s8)) {
@@ -184,12 +198,19 @@ internal fun wordCountLine(c:Context,before:String,after:String)=c.getString(R.s
                     }
                     Text(userText(c,r.result.line),Modifier.testTag("tidy-verdict"),style=MaterialTheme.typography.bodyMedium)
                     r.result.partial?.let {Text(userText(c,it),Modifier.testTag("tidy-partial"),style=MaterialTheme.typography.bodyMedium)}
+                    val held=when {
+                        busy->null
+                        unsaved()->R.string.na_save_first
+                        noteMoved()->R.string.na_note_changed
+                        else->null
+                    }
+                    held?.let {Text(c.getString(it),Modifier.testTag("tidy-held"),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)}
                     if(r.result.destination.isNotBlank())Text(userText(c,r.result.destination),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             confirmButton={
                 if(r.result.keepable && after!=null) TextButton({
-                    if(busy)return@TextButton
+                    if(busy || unsaved() || noteMoved())return@TextButton
                     // Claims the lane without showing the working line: a Keep is quick and the review already covers the screen.
                     lane.launch(showsBusy=false) {
                         try {
@@ -201,7 +222,7 @@ internal fun wordCountLine(c:Context,before:String,after:String)=c.getString(R.s
                         catch(e:Exception) {lane.message=appContext.getString(R.string.na_keep_failed)}
                         finally {lane.preview=null}
                     }
-                },Modifier.testTag("tidy-keep")) {Text(c.getString(R.string.na_keep))}
+                },Modifier.testTag("tidy-keep"),enabled=!unsaved() && !noteMoved()) {Text(c.getString(R.string.na_keep))}
             },
             dismissButton={TextButton({if(!busy)lane.preview=null},Modifier.testTag("tidy-discard")) {Text(c.getString(if(r.result.keepable)R.string.na_discard else R.string.na_close))}},
         )

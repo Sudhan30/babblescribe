@@ -86,6 +86,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -140,6 +142,8 @@ import java.util.UUID
     index: NotesIndexHolder? = null,
     /** True when the user chose "Open as note" on a meeting: the note page stays instead of handing over to the meeting view. */
     openAsNote: Boolean = false,
+    /** Told whether the page holds edits that are not saved, so the app never drops the page from under them. */
+    onUnsaved: (Boolean) -> Unit = {},
 ) {
     // A save or delete finishes on a worker thread's continuation; popping the back stack must happen on the main thread.
     val onClose: () -> Unit = {
@@ -158,7 +162,7 @@ import java.util.UUID
         navigate(Routes.meetingView(meeting.noteId))
     }
     val entry = row?.note?.let { note -> entries.firstOrNull { it.id == note.id } }
-    if (entry != null) TranscriptDetail(c, history, entry, controller, navigate, onClose, afterDelete = { if (openAsNote) navigate(Routes.HISTORY) })
+    if (entry != null) TranscriptDetail(c, history, entry, controller, navigate, onClose, afterDelete = { if (openAsNote) navigate(Routes.HISTORY) }, onUnsaved = onUnsaved)
     else if (row != null && row.note == null && row.meeting == null) {
         row.recording?.let { AudioOnlyDetail(c, it, row.state, controller, navigate, onClose) }
     }
@@ -168,10 +172,19 @@ import java.util.UUID
     c: Context, history: TranscriptRepository, entry: TranscriptEntry, controller: StudioViewModel?, navigate: (String) -> Unit, close: () -> Unit,
     /** Runs after the note was deleted from this page and the page closed. Open as note on a meeting sends the user to History from here. */
     afterDelete: () -> Unit = {},
+    onUnsaved: (Boolean) -> Unit = {},
 ) {
     // Saveable: an Appearance change or a rotation recreates the activity, and unsaved edits must survive it.
     var text by rememberSaveable(entry.id) { mutableStateOf(entry.text) }
     var title by rememberSaveable(entry.id) { mutableStateOf(entry.title) }
+    // A hash of the text this editor loaded or last saved. It is saved with the page, so Save can tell that the note moved on while the page was away.
+    var baseHash by rememberSaveable(entry.id) { mutableStateOf(NoteLabels.hash(entry.text)) }
+    // A page that comes back with nothing typed shows the note as it is now, not as it was.
+    remember(entry.id) {
+        val behind = text != entry.text && NoteLabels.hash(text) == baseHash
+        if (behind) { text = entry.text; baseHash = NoteLabels.hash(entry.text) }
+        behind
+    }
     // A title that lands from outside (a suggestion) shows up unless the user has typed over the field.
     // savedTitle is only the title the list last showed: no write of this page assigns it.
     val savedTitle = remember(entry.id) { mutableStateOf(entry.title) }
@@ -224,7 +237,7 @@ import java.util.UUID
     var typedOnly by remember(entry.id) { mutableStateOf(true) }
     fun external(next: String) { text = next; typedOnly = false }
     // Text the history already saved (a version, a kept rewrite): the editor shows it and it counts as saved, so closing does not ask.
-    fun shownSaved(next: String) { external(next); savedText = next }
+    fun shownSaved(next: String) { external(next); savedText = next; baseHash = NoteLabels.hash(next) }
     val scope = rememberCoroutineScope()
     // The rewrite tools' work lives with this page on the back stack, not with the tools, so it survives them leaving composition.
     val tools = rememberNoteToolsState(entry.id)
@@ -233,7 +246,7 @@ import java.util.UUID
     // The tools write the editor text they would work from, so an edit made while they are closed is seen. The page owns it, not the tools.
     SideEffect { tools.editorText = if (tools.useOriginal) entry.original else text }
     ApplyToolResults(tools, { shownSaved(it) }, { message = it })
-    LaunchedEffect(entry.id, revision) { versions = runCatching { history.versionsOf(entry.id) }.getOrDefault(emptyList()) }
+    LaunchedEffect(entry.id, revision) { versions = runCatching { history.versionsOf(entry.id) }.getOrElse { if (it is CancellationException) throw it else emptyList() } }
     fun switchTo(version: NoteVersion) {
         if (busy) return
         scope.launch {
@@ -267,16 +280,26 @@ import java.util.UUID
     val shareJobs = remember { ShareJobs.get(c) }
     val shareRevision = shareJobs.changes.collectAsState().value
     val shareUnfinished = remember(liveNow, shareRevision, entry.id, recordingId) { ShareWork.unfinished(listOfNotNull(entry.id, recordingId), shareJobs, liveNow) }
+    // A new transcription replaces what the Recorder holds, so a draft or an unsaved take there comes first.
+    val recorderHolds = studio != null && controller.takeHeldFor("") != TakeHold.NONE
     val rerunReason = if (rerunAvailable != RerunAvailability.AVAILABLE) null else when {
         studio?.blocksRecover == true -> userText(c, StudioController.PRIVATE_RECOVER_MESSAGE)
         studio?.phase in ACTIVE_PHASES -> stringResource(R.string.note_rerun_wait)
         recording?.status in BUSY_STATES -> stringResource(R.string.note_rerun_saving)
         shareUnfinished -> stringResource(R.string.note_rerun_share_wait)
+        recorderHolds -> stringResource(R.string.vk_finish_last_take)
         else -> null
     }
 
-    // Saves the text and title as typed. [thenClose] closes the note once the save worked; a failed save keeps it open.
-    fun save(thenClose: Boolean) {
+    // Read again at the moment a new transcription runs: a take can finish while the sheet or the save question is open.
+    fun recorderFree(): Boolean {
+        val free = controller == null || controller.takeHeldFor("") == TakeHold.NONE
+        if (!free) message = c.getString(R.string.vk_finish_last_take)
+        return free
+    }
+
+    // Saves the text and title as typed. [then] runs once the save worked (it closes the note); a failed save keeps it open.
+    fun save(then: (() -> Unit)? = null) {
         scope.launch {
             ownBusy = true
             // What this save writes, taken now: the title field stays editable while the save runs, so a later read of [title] could count a keystroke as saved that was never written.
@@ -285,19 +308,21 @@ import java.util.UUID
             val listTitle = savedTitle.value
             // Read before the save: a note that holds an expansion is never mined for corrections.
             val usedSnippets = runCatching { history.entry(entry.id)?.snippetsUsed }.getOrNull() ?: entry.snippetsUsed
-            runCatching { history.update(entry.id, savingText, savingTitle, pinned, visit) }
+            runCatching { history.update(entry.id, savingText, savingTitle, pinned, visit, baseHash) }
                 .onSuccess { written ->
                     // The history gives null when the note is no longer there (deleted or cleared while this page was open): nothing was written, so this is a refused save, not a saved one.
                     if (written == null) { message = c.getString(R.string.note_save_failed); return@onSuccess }
                     message = c.getString(R.string.note_saved)
+                    // A tool that waited for this save no longer has anything to say.
+                    if (titleNote == c.getString(R.string.na_save_first)) titleNote = ""
                     val privateNow = controller?.state?.value?.let { it.gatesPrivate } ?: false
                     offers = if (typedOnly) CorrectionOffers.forSave(savedText, savingText, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
-                    savedText = savingText
+                    savedText = savingText; baseHash = NoteLabels.hash(savingText)
                     // The title is written with the text, so it counts as saved now; waiting for the app to re-read the history would leave Save drawn over a saved note.
                     // Exactly what the store wrote (the snapshot, trimmed as the store keeps it), unless the list moved while the save ran. savedTitle stays the list's title, so the page's own write never makes a re-read overwrite the field.
                     if (savedTitle.value == listTitle) ownTitle = savingTitle.trim()
                     typedOnly = true
-                    if (thenClose) close()
+                    then?.invoke()
                 }
                 .onFailure {
                     message = if (it is VersionKeepException) userText(c, VersionKeepException.MESSAGE)
@@ -311,8 +336,11 @@ import java.util.UUID
     // Read at call time, never captured: a Back right after a keystroke must see that keystroke, before the page recomposes.
     val isDirty = { text != savedText || title.trim() != (ownTitle ?: savedTitle.value.trim()) }
     val dirty = isDirty()
-    var confirmClose by remember { mutableStateOf(false) }
-    val requestClose = { if (isDirty()) confirmClose = true else close() }
+    SideEffect { onUnsaved(dirty) }
+    // What waits for the answer to "Save your changes?": every way off this page goes through [leave].
+    var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun leave(away: () -> Unit) { if (isDirty()) leaving = away else away() }
+    val requestClose = { leave(close) }
 
     // A page, not a window: system Back goes through the same guard as the arrow. The app shell already applies the system bar and keyboard insets.
     BackHandler(onBack = requestClose)
@@ -354,10 +382,13 @@ import java.util.UUID
                                         stringResource(R.string.shared_better_transcript),
                                         {
                                             val record = recording ?: return@SecondaryButton
-                                            controller?.recover(record, SharedNoteLines.betterOverride(entry), entry.id)
-                                            // Like Transcribe again: the take runs in Studio, so the note closes first and Back does not return to a stale copy.
-                                            close()
-                                            navigate(Routes.STUDIO)
+                                            leave {
+                                                if (!recorderFree()) return@leave
+                                                controller?.recover(record, SharedNoteLines.betterOverride(entry), entry.id)
+                                                // Like Transcribe again: the take runs in Studio, so the note closes first and Back does not return to a stale copy.
+                                                close()
+                                                navigate(Routes.STUDIO)
+                                            }
                                         },
                                         Modifier.fillMaxWidth().padding(vertical = Spacing.s4).testTag("shared-better"), enabled = rerunReason == null,
                                     )
@@ -436,9 +467,14 @@ import java.util.UUID
                                     if (roomWanted || roomSeen[0]) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                                         TextAction(
                                             {
+                                                // The title is made from the saved words, so it waits while the typed ones are not saved.
+                                                val saveFirst = c.getString(R.string.na_save_first)
+                                                if (text != savedText) { titleNote = saveFirst; return@TextAction }
                                                 // On a note kept off the cloud, a title call to a cloud connection asks first (design share-audio-in, Q5).
                                                 val cloudAtTap = SharedNoteSend.cloudName((titleRoute as? TitleButtonRoute.Ready)?.route)
                                                 titleConfirm.gate(entry.source, cloudAtTap) {
+                                                // Words typed while the question waited count too.
+                                                if (text != savedText) { titleNote = saveFirst; return@gate }
                                                 scope.launch {
                                                     suggesting = true; titleNote = ""; suggestion = null
                                                     val route = (withContext(Dispatchers.IO) { TitleButtonRoute.capture(c, privateLiveForTitle()) } as? TitleButtonRoute.Ready)?.route
@@ -489,14 +525,14 @@ import java.util.UUID
                                     }
                                     // Only what a tap left (a note it wrote) is a line here. The reason the route is unavailable is not drawn: with no route there is no button to explain.
                                     if (titleNote.isNotBlank()) {
-                                        Text(userText(c, titleNote), Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(userText(c, titleNote), Modifier.testTag("title-note").semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     SendConfirmLine(titleConfirm)
                                 }
                                 // The language tabs sit directly above the text; they change which version the text shows.
                                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
                                     PolishedInTabs(
-                                        c, history, entry.id, text, busy, { ownBusy = it }, { shownSaved(it) }, { message = it },
+                                        c, history, entry.id, text, savedText, busy, { ownBusy = it }, { shownSaved(it) }, { message = it },
                                         privateSession = controller?.state?.value?.let { it.gatesPrivate } ?: false,
                                         source = entry.source,
                                         picked = pickedLanguage, onPickHandled = { pickedLanguage = null },
@@ -516,7 +552,7 @@ import java.util.UUID
                                     if (dirty) {
                                         PrimaryButton(
                                             stringResource(if (busy) R.string.note_saving else R.string.note_save),
-                                            { save(false) },
+                                            { save() },
                                             Modifier.fillMaxWidth().testTag("note-save"), enabled = dirty && text.isNotBlank() && !busy,
                                         )
                                     } else if (offers.isNotEmpty()) {
@@ -597,7 +633,7 @@ import java.util.UUID
                 NoteTidyActions(
                     c, history, entry.id, entry.text, text, busy,
                     privateSession = studioNow?.let { it.gatesPrivate } ?: false,
-                    tools = tools, source = entry.source,
+                    tools = tools, source = entry.source, onLeaveReview = { toolsOpen = false },
                     leadingChip = {
                         ActionChip(
                             {
@@ -653,10 +689,13 @@ import java.util.UUID
         recording?.takeIf { rerunning }?.let { record ->
             TranscribeAgainSheetFor(c, record, entry.source, { rerunning = false }) { override ->
                 rerunning = false
-                controller?.recover(record, override, entry.id)
-                // Like the audio only view: the take runs in Studio, so the note closes first and Back does not return to a stale copy.
-                close()
-                navigate(Routes.STUDIO)
+                leave {
+                    if (!recorderFree()) return@leave
+                    controller?.recover(record, override, entry.id)
+                    // Like the audio only view: the take runs in Studio, so the note closes first and Back does not return to a stale copy.
+                    close()
+                    navigate(Routes.STUDIO)
+                }
             }
         }
         if (showVersions && versions.isNotEmpty()) {
@@ -679,18 +718,20 @@ import java.util.UUID
                 dismissButton = { TextButton({ switching = null }) { Text(stringResource(R.string.note_unsaved_keep)) } },
             )
         }
-        if (confirmClose) {
+        leaving?.let { away ->
+            // The tap that asked can be the first of a double tap, and either answer acts on the note.
+            val armed = rememberArmedAfterTap()
             AdaptiveAlertDialog(
-                onDismissRequest = { confirmClose = false },
+                onDismissRequest = { leaving = null },
                 title = { Text(stringResource(R.string.note_unsaved_title)) },
                 text = { Text(stringResource(R.string.note_unsaved_body)) },
                 confirmButton = {
-                    TextButton({ confirmClose = false; save(true) }, Modifier.testTag("unsaved-save"), enabled = text.isNotBlank() && !busy) { Text(stringResource(R.string.note_unsaved_save)) }
+                    TextButton({ leaving = null; save(away) }, Modifier.testTag("unsaved-save"), enabled = armed && text.isNotBlank() && !busy) { Text(stringResource(R.string.note_unsaved_save)) }
                 },
                 dismissButton = {
                     Row {
-                        TextButton({ confirmClose = false }, Modifier.testTag("unsaved-keep")) { Text(stringResource(R.string.note_unsaved_keep)) }
-                        TextButton({ confirmClose = false; close() }, Modifier.testTag("unsaved-discard")) { Text(stringResource(R.string.note_unsaved_discard)) }
+                        TextButton({ leaving = null }, Modifier.testTag("unsaved-keep")) { Text(stringResource(R.string.note_unsaved_keep)) }
+                        TextButton({ leaving = null; away() }, Modifier.testTag("unsaved-discard"), enabled = armed) { Text(stringResource(R.string.note_unsaved_discard)) }
                     }
                 },
             )

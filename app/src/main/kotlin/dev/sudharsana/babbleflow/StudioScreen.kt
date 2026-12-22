@@ -322,7 +322,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                         runCatching {
                             val existing = history.entries().firstOrNull { it.id == state.entryId }
                                 ?: error("This note was removed from history")
-                            check(history.update(existing.id, draft, existing.title, existing.pinned, visit = "studio:${state.sessionId}") != null)
+                            check(history.update(existing.id, draft, existing.title, existing.pinned, visit = "studio:${state.sessionId}", baseHash = state.text?.text?.let(NoteLabels::hash)) != null)
                             // Show as spoken saves the words before expansion; that is not a fix of a misheard word.
                             offers = if (!typedOnly || draft == state.text?.spoken) emptyList() else CorrectionOffers.forSave(state.text?.text.orEmpty(), draft, state.privateResult, prefs, state.text?.snippetsUsed ?: 0, CorrectionOffers.expansions(c))
                             controller.acceptEdits(draft)
@@ -789,7 +789,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
                 )
             }
             val hasOriginal = output.original != output.text &&
-                (output.cleanupOutcome == "cleaned" || output.cleanupOutcome == "partial")
+                (output.cleanupOutcome == "cleaned" || output.cleanupOutcome == "partial" || output.heard != null)
             if (hasOriginal) {
                 TextAction({ showOriginal = !showOriginal }) {
                     Text(stringResource(if (showOriginal) R.string.note_hide_original else R.string.note_show_original))

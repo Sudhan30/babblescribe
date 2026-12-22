@@ -100,6 +100,8 @@ internal fun contrastRatio(a: Color, b: Color): Double {
     }
 }
 
+private const val WORDS_IN_VIEW = 5
+
 // Your words ----------------------------------------------------------------------------------------------------
 
 @Composable internal fun WordsSection(
@@ -111,6 +113,7 @@ internal fun contrastRatio(a: Color, b: Color): Double {
     var tab by rememberSaveable { mutableStateOf("en") }
     val showTamil = hasTamil && (tab == "ta" || !hasEnglish)
     val list = if (showTamil) lists.tamil else lists.english
+    var showAll by rememberSaveable { mutableStateOf(false) }
     Section(stringResource(R.string.insy_your_words), stackActionAtLargeText = true, action = {
         if (hiddenCount > 0) {
             TextButton(onManageHidden, Modifier.heightIn(min = 48.dp).testTag("insight-hidden-words"), contentPadding = PaddingValues(0.dp)) {
@@ -138,10 +141,15 @@ internal fun contrastRatio(a: Color, b: Color): Double {
             if (showTamil) {
                 MutedText(stringResource(R.string.insy_other_note))
             }
-            list.words.forEach { WordRow(it, top?.count ?: 1, onHide) }
-            if (list.phrases.isNotEmpty()) {
+            (if (showAll) list.words else list.words.take(WORDS_IN_VIEW)).forEach { WordRow(it, top?.count ?: 1, onHide) }
+            if (showAll && list.phrases.isNotEmpty()) {
                 Text(stringResource(R.string.insy_phrases), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.s8))
                 list.phrases.forEach { WordRow(it, list.phrases.first().count, onHide) }
+            }
+            if (list.words.size > WORDS_IN_VIEW || list.phrases.isNotEmpty()) {
+                TextButton({ showAll = !showAll }, Modifier.heightIn(min = 48.dp).testTag("insight-words-more"), contentPadding = PaddingValues(0.dp)) {
+                    Text(stringResource(if (showAll) R.string.insights_words_fewer else R.string.insights_words_more), style = MaterialTheme.typography.labelLarge)
+                }
             }
             MutedText(stringResource(R.string.insy_counted_note))
         }

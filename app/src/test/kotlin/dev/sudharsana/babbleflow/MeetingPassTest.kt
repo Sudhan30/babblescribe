@@ -22,6 +22,8 @@ private class ScriptedSpeech(
 ) : MeetingSpeech {
     override val runId = "run-1"
     override var onBilledSend: () -> Unit = {}
+    var vocabulary = emptyList<String>()
+    override fun correct(text: String, checkpoint: () -> Unit) = DictionaryCorrector(vocabulary).correct(text, checkpoint)
     class Call(val chunk: Int, val wantTimes: Boolean, val subset: Subset, val bytes: Int)
     val calls = mutableListOf<Call>()
     var restarts = 0
@@ -367,6 +369,36 @@ class MeetingPassTest {
         assertFalse(meetings.getMeeting("m1", 0)!!.pending!!.maybeBilled)
     }
 
+    // ---- the personal dictionary ----
+
+    @Test fun `words mode shows the saved spelling in the note and the pass, and keeps the recognised words as the original`() {
+        meeting(seconds = 60)
+        val speech = ScriptedSpeech(listOf(phoneInfo)) { _, chunk, _, _ -> wordsFor(chunk, "hello there") }.apply { vocabulary = listOf("Kavya | hello") }
+        val result = run(runner(listOf(speaker(FixedTurns(twoTurns, 2))), speech)) as PassResult.Saved
+        val note = runBlocking { repo.entry("m1") }!!
+        assertTrue(note.text, note.text.startsWith("Speaker A · 00:00:01\nKavya there"))
+        assertTrue(note.original, note.original.startsWith("Speaker A · 00:00:01\nhello there"))
+        assertTrue(meetings.getPass("m1", result.passId!!, 0)!!.segments.all { "hello" !in it.text && "Kavya" in it.text })
+        assertEquals("Kavya there", recordings.text("m1", 0).text); assertEquals("hello there", recordings.text("m1", 0).original)
+    }
+
+    @Test fun `turn mode shows the saved spelling`() {
+        meeting()
+        val speech = ScriptedSpeech(listOf(noTimes)) { _, _, _, _ -> PartResult.Text("ask kavia now", null, "en", noTimes) }.apply { vocabulary = listOf("Kavya | Kavia") }
+        val result = run(runner(listOf(speaker(FixedTurns(twoTurns, 2))), speech)) as PassResult.Saved
+        assertEquals(listOf("ask Kavya now", "ask Kavya now"), meetings.getPass("m1", result.passId!!, 0)!!.segments.map { it.text })
+        val note = runBlocking { repo.entry("m1") }!!
+        assertTrue("Kavia" !in note.text && "ask kavia now" in note.original)
+    }
+
+    @Test fun `the plain transcript shows the saved spelling and keeps the original`() {
+        meeting(status = MeetingStatus.RECORDED)
+        val speech = ScriptedSpeech(listOf(cloudNoTimes)) { call, _, _, _ -> PartResult.Text("kavia $call", null, "en", cloudNoTimes) }.apply { vocabulary = listOf("Kavya | Kavia") }
+        runBlocking { runner(listOf(speaker(FixedTurns(twoTurns, 2))), speech).runPlain("m1") }
+        val note = runBlocking { repo.entry("m1") }!!
+        assertEquals("Kavya 0\nKavya 1", note.text); assertEquals("kavia 0\nkavia 1", note.original)
+    }
+
     // ---- the plain transcript ----
 
     @Test fun `the plain transcript runs the speech flow in parts with no times and saves no pass`() {
@@ -599,6 +631,11 @@ class MeetingPassTest {
         val engine = PhoneEngine(app, model, { 1 }) { _, _, _ -> loads.ownLoads.incrementAndGet(); loads.inMemory.incrementAndGet(); loads.transcriber }
         val route = StudioRoute(false, model, "p", steps = listOf(routeStep("This phone", engine, phone = true, model = model)), run = FlowRun(), cloudAllowed = true, languages = setOf("en"))
         return RoutedMeetingSpeech(route) { m, l -> PhoneEngine.openSession(app, m, l, loads.wake) { _, _ -> loads.sessionLoads.incrementAndGet(); loads.inMemory.incrementAndGet(); loads.transcriber } }
+    }
+
+    @Test fun `the routed meeting speech corrects with the dictionary of its route`() {
+        val speech = RoutedMeetingSpeech(StudioRoute(false, "m", "p", vocabulary = listOf("Kavya | Kavia")))
+        assertEquals("ask Kavya", speech.correct("ask Kavia"))
     }
 
     private fun runPlain(r: MeetingPassRunner, id: String = "m1") = runBlocking { r.runPlain(id) }

@@ -46,6 +46,20 @@ class NoteVersionsWiredTest {
         assertTrue(repo.save(e,repo.policy()));return repo.entry(e.id)!!
     }
 
+    @Test fun `an editor that is behind keeps the words saved since as their own version`()=runBlocking<Unit> {
+        val note=saved("First words")
+        repo.update(note.id,"Loaded words",note.title,false,"v1")
+        repo.update(note.id,"Words saved elsewhere",note.title,false,"v2")
+        repo.update(note.id,"Words typed over the old ones",note.title,false,"v1",NoteLabels.hash("Loaded words"))
+        assertEquals(listOf("First words","Words saved elsewhere","Words typed over the old ones"),repo.versionsOf(note.id).map {it.text})
+    }
+    @Test fun `an editor that is up to date updates the edit in place`()=runBlocking<Unit> {
+        val note=saved("First words")
+        var last="First words"
+        for(i in 1..10) {val next="Edit number $i";repo.update(note.id,next,note.title,false,"v",NoteLabels.hash(last));last=next}
+        assertEquals(listOf("First words","Edit number 10"),repo.versionsOf(note.id).map {it.text})
+    }
+
     @Test fun `a retry polish with the same text updates only the cleanup fields and writes no version`()=runBlocking<Unit> {
         val first=TranscriptEntry(text="um hello",provider="Groq",model="whisper-large-v3",cleanupOutcome="raw_fallback",cleanupWarning="Polishing unavailable",textProcessingMs=5)
         assertTrue(repo.save(first,repo.policy()))

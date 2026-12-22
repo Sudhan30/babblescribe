@@ -9,6 +9,27 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Improved: recordings are less likely to have tiny gaps when the phone is busy.
+
+## 0.35.0: Smoother dictation and notes
+
+* Changed: if you use the floating mic, you are asked once more to agree to the accessibility explanation, because it now also says that the text around a paste is used to add a space before your words. Until you agree, dictation still works, but without that space, Undo or voice commands on existing text.
+* Improved: setup goes on while the speech model downloads, practice waits until the model is ready, and the last step offers the floating mic and the voice keyboard.
+* Improved: Insights now opens with an estimate of the time you saved, with your streak, busiest time, longest note and next word milestone below it.
+* Improved: your dictionary's "sounds like" spellings are now corrected on your phone with every speech model, before polishing, and speech and polishing services get only the dictionary words, not the spellings.
+* Improved: polishing with a cloud connection now sends a note in one request, or a few for a very long one, instead of many small parts.
+* Improved: polishing on this phone or your own server now catches the common cases where a spoken correction such as "Thursday, no, Friday" came back as "Thursday or Friday", and keeps your words. This covers days, months and numbers in English.
+* Improved: the Google Play version has a Rate on Google Play row in Settings, More, About, and a rating prompt that could not load is no longer lost.
+* Fixed: text you typed in a note is no longer lost when you keep a tool's result, transcribe again, open another note or have a note waiting for Send, and a note no longer shows another note's words.
+* Fixed: Light and Polished now refuse more replies that lost much of what you said, and keep your own words for that part.
+* Fixed: tapping a bottom tab while you are on one of its pages now goes to that tab's first page.
+* Fixed: a new dictation from the floating mic no longer runs into the text before the cursor, once you have agreed to the new explanation.
+* Fixed: the app no longer says your keyboard's mic key opens the voice keyboard. On many keyboards you switch with the keyboard button.
+* Fixed: tapping a language tab right after Save or Polish again no longer asks about unsaved changes.
+* Fixed: a history page could show an empty list after a quick change.
+
+## 0.34.0: Simple by default
+
 * Changed: Settings is now organised around the everyday pages (Speech, Polishing, Typing and More), with expert routing, models, writing, personal voice, usage and Phone and my server only moved behind Settings, Advanced.
 * Changed: the quick settings tile now says "Open to continue" when a tap can only open the app, instead of "Tap to open".
 * Improved: wording is plainer and consistent across the app (My GPU server, Shared audio, Private session, Needs your OK), and in each of the eight other languages polishing now has one word, consent texts say what the English says, and Turkish no longer uses the same word for Polish and Edit.

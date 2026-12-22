@@ -192,6 +192,8 @@ When every step is skipped for the rest of the run, the remaining sections fail 
 
 **Request volume.** Worst case requests = sections × eligible steps, plus one short wait. A skipped step sends nothing. The last eligible step, when it is the paired server, can also get one retry after a Themes wait and one after a short Retry-After, so it may be asked up to 4 times for one section.
 
+**Amended 2026-12-21, decided on 2026-12-21 (the owner delegated the decision).** A cloud connection step is now given as many sections as one answer can hold in one request (ADR-009, amendment of 2026-12-21). The fallback and health rules above apply per part. A large part that is cut off, times out, is refused for size, comes back without a usable answer or fails a check is asked again as sections by the same step, so the worst case becomes (parts + sections) × eligible steps, plus one short wait. A part is one section when the step is the phone, the paired server or a connection on the user's own network, so their bounds are unchanged.
+
 **History.** An entry stores `cleanup_provider` and `polish_steps`, encrypted with the entry. Private takes store neither.
 
 ### 4. UI

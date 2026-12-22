@@ -134,9 +134,9 @@ class InsightsScreenshotTest {
         compose.onNodeWithText("Pace & processing".uppercase()).assertDoesNotExist()
         compose.onNodeWithTag("insight-more-details").performScrollTo().performClick()
         compose.onNodeWithText("Pace & processing".uppercase()).assertExists()
-        // The four figure summary leads the page, and the rows that restated one of its figures are gone.
+        // The headline and the figures lead the page, and the rows that restated one of its figures are gone.
         compose.onNodeWithTag("insight-summary").assertExists()
-        listOf("insight-words", "insight-takes", "insight-time", "insight-typing").forEach { compose.onNodeWithTag(it, useUnmergedTree = true).assertExists() }
+        listOf("insight-headline", "insight-words", "insight-takes", "insight-time").forEach { compose.onNodeWithTag(it, useUnmergedTree = true).assertExists() }
         compose.onNodeWithText("Recording pace").assertDoesNotExist()
         compose.onNodeWithText("Words removed by polishing").assertDoesNotExist()
         capture("insights-${range.lowercase()}-${if (dark) "dark" else "light"}")
