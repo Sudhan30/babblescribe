@@ -30,6 +30,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +55,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -108,14 +111,20 @@ import kotlinx.coroutines.withContext
     val revision by history.changes.collectAsState()
     var saved by remember(noteId) { mutableStateOf<TranscriptEntry?>(null) }
     var versions by remember(noteId) { mutableStateOf<List<NoteVersion>>(emptyList()) }
-    suspend fun load() {
-        val now = history.entry(noteId)
+    // The history revision [saved] and [versions] were read at. While it is behind, they describe the note as it was, so the tabs take no tap.
+    var readAt by remember(noteId) { mutableStateOf(-1L) }
+    // One load at a time, so a later one always reads later state and an older read never lands over a newer one.
+    val loading = remember(noteId) { Mutex() }
+    suspend fun load() = loading.withLock {
+        val at = history.changes.value
+        // A failed read keeps what was there and still moves [readAt] on, so it cannot leave the tabs off; the next change reads again.
+        val now = runCatching { history.entry(noteId) }.getOrElse { if (it is CancellationException) throw it else saved }
         val list = runCatching { history.versionsOf(noteId) }.getOrElse { if (it is CancellationException) throw it else emptyList() }
-        saved = now; versions = list
+        saved = now; versions = list; readAt = at
     }
     LaunchedEffect(noteId, revision) { load() }
     // A switch or a run of this row reads what it wrote before it unlocks the row: the read above lands later, and until then the tabs would
-    // act on the note as it was. Not cancellable, so a cancelled run reads it too. A failed read keeps the old state and never the lock.
+    // act on the note as it was. Not cancellable, so a cancelled run reads it too. A failed read never keeps the lock.
     suspend fun loadBeforeUnlock() { withContext(NonCancellable) { runCatching { load() } } }
     val byId = remember(versions) { versions.associateBy { it.id } }
     val active = byId[saved?.activeVersionId]
@@ -140,6 +149,10 @@ import kotlinx.coroutines.withContext
         else versions.filter { codeOf(it) == code && originOf(it)?.id == original.id }.maxByOrNull { it.createdAt }
     val shownTabs = if (activeCode != null && activeCode !in tabs) tabs + activeCode else tabs
     val locked = busy || running != null
+    val tabsReady = !locked && readAt == revision
+    // Read through state, so a question kept for later (the Send line) sees the editor as it is when it is answered.
+    val editorNow by rememberUpdatedState(editorText)
+    val savedNow by rememberUpdatedState(savedText)
     // Drawn only while a language tab is kept or the note shows a language version.
     val rowShown = shownTabs.isNotEmpty()
     // The panel shows only while the language still has no saved version.
@@ -218,14 +231,20 @@ import kotlinx.coroutines.withContext
         val plan = plans?.get(code) ?: return
         if (plan is RewritePlan.Refused) { stopped = false; status = userText(c, plan.reason); return }
         val shown = (plan as RewritePlan.Ready).line
-        confirm.gate(source, plan.cloud) { launchGenerate(code, language, plan, shown) }
+        // Text typed while the Send line waits was not part of what the tap agreed to replace, so it is asked about at Send.
+        val agreed = editorText
+        confirm.gate(source, plan.cloud) {
+            val run = { launchGenerate(code, language, plan, shown) }
+            if (editorNow != agreed && editorNow != savedNow) asking = run else run()
+        }
     }
 
     /** A change of what the editor shows asks first when the editor holds text that was not saved. */
     fun guarded(action: () -> Unit) { if (editorText != savedText) asking = action else action() }
 
     fun select(code: String?) {
-        if (locked) return
+        // The live revision, not the composed one: a write may have landed since this frame.
+        if (locked || readAt != history.changes.value) return
         if (running == null) { status = ""; stopped = false }
         if (code == null) {
             offered = null
@@ -245,11 +264,11 @@ import kotlinx.coroutines.withContext
             Modifier.fillMaxWidth().testTag("polish-tabs").selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s4),
         ) {
-            PolishTab(originalTabLabel(c, original, versions), activeCode == null && viewing == null, !locked, "tab-original", onClick = { select(null) })
+            PolishTab(originalTabLabel(c, original, versions), activeCode == null && viewing == null, tabsReady, "tab-original", onClick = { select(null) })
             shownTabs.forEach { code ->
                 val language = PolishedIn.language(code) ?: return@forEach
                 PolishTab(
-                    language.native + " ✦", if (viewing != null) viewing == code else activeCode == code, !locked, "tab-lang-$code",
+                    language.native + " ✦", if (viewing != null) viewing == code else activeCode == code, tabsReady, "tab-lang-$code",
                     description = stringResource(R.string.polish_tab_description, language.native), onClick = { select(code) },
                     onLongClick = {
                         if (!locked && code != activeCode) {

@@ -68,25 +68,29 @@ class PolishedInTabsScreenTest {
     @After fun teardown() { reads.open(); hold?.complete(Unit); RewriteRun.polishedCall = oldCall }
 
     /**
-     * Holds every read of the history once armed, on any thread but the test's, so a test decides when the tab row's re-read of the note lands. [openAfterWrites]
+     * Holds every read of the history once armed, on any thread but the test's, so a test decides when the tab row's re-read of the note lands. [holdReadsAfterWrites]
      * arms it on the writer's own thread as the last expected write moves the change counter, so no read that could see that write gets through first.
      */
     private class GatedCipher(private val real: HistoryCipher) : HistoryCipher {
         private val test = Thread.currentThread()
         @Volatile private var gate: java.util.concurrent.CountDownLatch? = null
-        override fun encrypt(bytes: ByteArray, aad: ByteArray) = real.encrypt(bytes, aad)
+        /** Fails every write, and every read off the test thread. */
+        @Volatile var failWrites = false
+        @Volatile var failReads = false
+        override fun encrypt(bytes: ByteArray, aad: ByteArray): ByteArray { check(!failWrites) { "disk full" }; return real.encrypt(bytes, aad) }
         override fun decrypt(bytes: ByteArray, aad: ByteArray): ByteArray {
-            if (Thread.currentThread() !== test) gate?.await(WAIT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS)
+            if (Thread.currentThread() !== test) { gate?.await(WAIT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS); check(!failReads) { "unreadable" } }
             return real.decrypt(bytes, aad)
         }
         fun close() { gate = java.util.concurrent.CountDownLatch(1) }
         fun open() { gate?.countDown(); gate = null }
     }
-    private fun holdReadsAfterWrites(count: Int): kotlinx.coroutines.Job {
+    private fun holdReadsAfterWrites(count: Int) = afterWrites(count) { reads.close() }
+    private fun afterWrites(count: Int, then: () -> Unit): kotlinx.coroutines.Job {
         val last = repo.changes.value + count
         return kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).launch {
             repo.changes.first { it >= last }
-            reads.close()
+            then()
         }
     }
 
@@ -310,6 +314,7 @@ class PolishedInTabsScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText("Switch version?").assertDoesNotExist()
         assertFalse("the tabs wait until the row has read the new version", enabled("tab-original"))
+        assertTrue("the run is not over until then", exists("polish-progress"))
         reads.open(); armed.cancel()
         settled(again = true)
         compose.onNodeWithTag("tab-lang-en").assertIsSelected()
@@ -323,19 +328,106 @@ class PolishedInTabsScreenTest {
         tap("tab-original"); idle { shown() == source }
         compose.waitForIdle()
         assertFalse("a tab tapped now would act on the version shown before the switch", enabled("tab-lang-en"))
+        assertFalse("the switch is not over until then", enabled("transcript-text"))
         reads.open(); armed.cancel()
         idle { enabled("tab-lang-en") && selected("tab-original") }
     }
-    @Test fun `a tab tapped right after Save does not ask about edits that are already saved`() {
+    @Test fun `a tab tapped right after Save waits for the saved note`() {
         open()
         generateEnglish()
         typeInEditor("$answer Typed.")
         val armed = holdReadsAfterWrites(1)
         tap("note-save"); idle { enabled("transcript-text") && !exists("note-save") }
-        tap("tab-original"); compose.waitForIdle()
+        assertFalse("the row still holds the note from before the save", enabled("tab-original"))
+        compose.onNodeWithTag("tab-original").performScrollTo().performClick(); compose.waitForIdle()
         compose.onNodeWithText("Switch version?").assertDoesNotExist()
+        assertEquals("$answer Typed.", shown())
         reads.open(); armed.cancel()
-        idle { shown() == source }
+        idle { enabled("tab-original") }
+        assertEquals("the ignored tap stays ignored", "$answer Typed.", shown())
+    }
+    @Test fun `a version switched somewhere else is not taken for unsaved typing`() {
+        open()
+        generateEnglish()
+        val baseline = versions().first { it.baseline }.id
+        runBlocking { repo.useVersion(note.id, baseline) }
+        idle { selected("tab-original") && enabled("tab-lang-en") }
+        assertEquals("the editor still shows the version from before", answer, shown())
+        tap("tab-lang-en"); compose.waitForIdle()
+        compose.onNodeWithText("Switch version?").assertDoesNotExist()
+        idle { savedText() == answer && selected("tab-lang-en") }
+    }
+    @Test fun `a read that fails leaves the tabs on, and the next change reads again`() {
+        open()
+        generateEnglish()
+        val armed = afterWrites(1) { reads.failReads = true }
+        tap("tab-original"); idle { shown() == source }
+        idle { enabled("tab-lang-en") }
+        reads.failReads = false; armed.cancel()
+        runBlocking { repo.pin(note.id, true) }
+        idle { selected("tab-original") && enabled("tab-lang-en") }
+        tap("tab-lang-en"); idle { shown() == answer }
+    }
+    /** A note whose audio was kept off the cloud, so a send to a cloud connection asks first. */
+    private fun keptOffCloud() {
+        note = TranscriptEntry(id = "s", text = source, original = source, title = "Shared", reportedLanguage = "de", source = TranscriptSource.SHARED_LOCAL)
+        runBlocking { assertTrue(repo.save(note, repo.policy())) }
+    }
+    @Test fun `text typed while the Send line waits is asked about before it is replaced`() {
+        keptOffCloud()
+        open()
+        runFromPanel(); idle { exists("shared-send-yes") }
+        typeInEditor("$source Typed later.")
+        tap("shared-send-yes"); compose.waitForIdle()
+        compose.onNodeWithText("Switch version?").assertExists()
+        assertEquals("nothing is sent before the answer", 0, calls)
+        compose.onNodeWithTag("polish-switch-keep").performClick(); compose.waitForIdle()
+        assertEquals("$source Typed later.", shown()); assertTrue(versions().isEmpty())
+    }
+    @Test fun `text already agreed to be replaced is not asked about again at Send`() {
+        keptOffCloud()
+        open()
+        typeInEditor("$source Typed first.")
+        runFromPanel(); compose.onNodeWithTag("polish-switch-confirm").performClick()
+        idle { exists("shared-send-yes") }
+        tap("shared-send-yes"); compose.waitForIdle()
+        compose.onNodeWithText("Switch version?").assertDoesNotExist()
+        idle { shown() == answer }; settled(again = true)
+        assertEquals(1, calls)
+    }
+    /** The page as the app gives it after it read the history again, with an edit typed on the language version. */
+    private fun openOnEnglishThenType(): androidx.compose.ui.test.junit4.StateRestorationTester {
+        var entries by mutableStateOf(listOf(note))
+        val tester = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        tester.setContent { BabbleFlowTheme { NotePage(app, repo, entries, note.id, {}, {}) } }
+        compose.awaitNotePageSettled()
+        generateEnglish()
+        entries = listOf(runBlocking { repo.entry(note.id)!! })
+        compose.waitForIdle()
+        typeInEditor("$answer Typed.")
+        return tester
+    }
+    private fun assertTabAsksAndKeeps() {
+        tap("tab-original"); compose.waitForIdle()
+        compose.onNodeWithText("Switch version?").assertExists()
+        compose.onNodeWithTag("polish-switch-keep").performClick(); compose.waitForIdle()
+        assertEquals("$answer Typed.", shown())
+    }
+    @Test fun `a tab tap after a rotation still asks about unsaved text`() {
+        val tester = openOnEnglishThenType()
+        compose.waitForIdle()
+        tester.emulateSavedInstanceStateRestore()
+        compose.awaitNotePageSettled()
+        assertEquals("$answer Typed.", shown())
+        assertTabAsksAndKeeps()
+    }
+    @Test fun `a tab tap after a failed save still asks about unsaved text`() {
+        openOnEnglishThenType()
+        reads.failWrites = true
+        tap("note-save"); idle { enabled("transcript-text") && enabled("note-save") }
+        reads.failWrites = false
+        assertEquals(answer, savedText())
+        assertTabAsksAndKeeps()
     }
     @Test fun `after a saved edit the word count follows the text and the first tab stops calling it Original (W-022)`() {
         open()
