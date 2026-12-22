@@ -86,6 +86,7 @@ import dev.sudharsana.babbleflow.ui.components.GroupStyle
 import dev.sudharsana.babbleflow.ui.components.InlineStatus
 import dev.sudharsana.babbleflow.ui.components.StatusKind
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.testTag
@@ -167,8 +168,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     requestMic: () -> Unit,
     navigate: (String) -> Unit,
 ) {
-    // Immediate: the text box is fed from this state, and a value that arrives a frame late would undo keys typed in between.
-    val state by controller.state.collectAsState(Dispatchers.Main.immediate)
+    val state by controller.state.collectAsState()
     // Start, silence and done cues. The first composition has nothing to compare with, so opening the screen stays quiet.
     val view = LocalView.current
     var previousPhase by remember { mutableStateOf(state.phase) }
@@ -176,8 +176,10 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
         AppHaptics.cueFor(previousPhase, state)?.let { view.performHapticFeedback(it.constant) }
         previousPhase = state.phase
     }
-    // Typed words live on the controller state, so leaving the screen, switching tabs or rotating does not drop them. A late result never replaces them.
-    val draft = state.draft ?: state.text?.text.orEmpty()
+    // The box owns the words, so typing never waits for the controller's state to come round. The controller holds a copy, which outlasts the screen (leaving it,
+    // switching tabs, rotating). Another take, or a new text for this one, reads the copy again: words the controller did not keep leave the box with their take.
+    var draft by remember(state.sessionId, state.text) { mutableStateOf(controller.state.value.let { it.draft ?: it.text?.text.orEmpty() }) }
+    fun edit(words: String, typed: Boolean) { draft = words; controller.setDraft(state.sessionId, words, typed) }
     // Fixed words offered for the dictionary after an explicit save that changed the text (ADR-010 BW-007). Never in a private take.
     var offers by remember(state.sessionId) { mutableStateOf<List<CorrectionFinder.Correction>>(emptyList()) }
     var editing by remember { mutableStateOf(false) }
@@ -305,7 +307,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             LaunchedEffect(state.sessionId, state.flowNotice) { if (state.flowNotice != null) controller.noticeShown(state.sessionId) }
             ResultBlock(
                 c = c, prefs = prefs, controller = controller, state = state, output = output,
-                microphone = microphone, draft = draft, onDraft = { controller.setDraft(state.sessionId, it, typed = false) }, onType = { controller.setDraft(state.sessionId, it) }, editing = editing,
+                microphone = microphone, draft = draft, onDraft = { edit(it, typed = false) }, onType = { edit(it, typed = true) }, editing = editing,
                 resultMessage = resultMessage,
                 offers = if (state.entryId != null) offers else emptyList(), onOffersDone = { offers = emptyList() },
                 onSaveTranscript = {
@@ -320,14 +322,17 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                         val tapped = controller.state.value
                         val words = tapped.draft ?: tapped.text?.text.orEmpty()
                         runCatching {
-                            val existing = history.entries().firstOrNull { it.id == state.entryId }
-                                ?: error("This note was removed from history")
-                            check(history.update(existing.id, words, existing.title, existing.pinned, visit = "studio:${tapped.sessionId}", baseHash = tapped.draftBase ?: tapped.text?.text?.let(NoteLabels::hash)) != null)
-                            // Show as spoken saves the words before expansion; that is not a fix of a misheard word.
-                            offers = if (!typedSinceText(tapped) || words == tapped.text?.spoken) emptyList() else CorrectionOffers.forSave(tapped.text?.text.orEmpty(), words, tapped.privateResult, prefs, tapped.text?.snippetsUsed ?: 0, CorrectionOffers.expansions(c))
-                            // A take that started meanwhile is not the one that was saved.
-                            if (controller.state.value.sessionId == tapped.sessionId) controller.acceptEdits(words)
-                            resultMessage = c.getString(R.string.l10n_dr_st_changes_saved)
+                            // Leaving the screen or rotating cancels this scope. The save and what follows it are one step, or the saved words stay marked as unsaved.
+                            withContext(NonCancellable) {
+                                val existing = history.entries().firstOrNull { it.id == tapped.entryId }
+                                    ?: error("This note was removed from history")
+                                check(history.update(existing.id, words, existing.title, existing.pinned, visit = "studio:${tapped.sessionId}", baseHash = tapped.draftBase ?: tapped.text?.text?.let(NoteLabels::hash)) != null)
+                                // Show as spoken saves the words before expansion; that is not a fix of a misheard word.
+                                offers = if (!typedSinceText(tapped) || words == tapped.text?.spoken) emptyList() else CorrectionOffers.forSave(tapped.text?.text.orEmpty(), words, tapped.privateResult, prefs, tapped.text?.snippetsUsed ?: 0, CorrectionOffers.expansions(c))
+                                // A take that started meanwhile is not the one that was saved.
+                                if (controller.state.value.sessionId == tapped.sessionId) controller.acceptEdits(words)
+                                resultMessage = c.getString(R.string.l10n_dr_st_changes_saved)
+                            }
                         }.onFailure {
                             resultMessage = if (it is VersionKeepException) userText(c, VersionKeepException.MESSAGE) else c.getString(R.string.l10n_dr_st_save_failed)
                         }
@@ -601,8 +606,8 @@ private fun typedSinceText(state: StudioState): Boolean = !state.draftRewritten 
 /** Whether closing drops words nothing else holds: any unsaved result, or an edited draft. Never decided by a delivered flag. */
 internal fun closeResultAsks(state: StudioState, draft: String): Boolean = state.text != null && (state.entryId == null || draft != state.text.text)
 
-/** Whether a finished result offers Close result: only one that cannot be saved. Not while a save runs: entryId is still null then, and a cancel would raise the generation in the middle of it. */
-internal fun showsCloseResult(state: StudioState): Boolean = state.phase == StudioPhase.READY && state.entryId == null && !state.saving
+/** Whether a finished result offers Close result: one that cannot be saved, or a saved one with typed words to drop. Not while a save runs: entryId is still null then, and a cancel would raise the generation in the middle of it. */
+internal fun showsCloseResult(state: StudioState): Boolean = state.phase == StudioPhase.READY && !state.saving && (state.entryId == null || state.draftDirty)
 
 /** Retrying a failed take reuses its saved audio, so it needs no microphone; only recording again does. */
 internal fun retryEnabled(state: StudioState, microphone: Boolean): Boolean = microphone || state.retry

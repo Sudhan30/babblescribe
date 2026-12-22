@@ -1228,6 +1228,8 @@ class StudioController(
         val old=mutable.value
         MeetingGate.refusal(visible(),permission(),old.privateSession,history.policy().enabled,old.phase,old.source,RecordingLease.held(),VoiceKeyboardPresence.ownedSession!=null)
             ?.let {return MeetingStart.Refused(it)}
+        // A meeting replaces the take on the Recorder, so one that holds words or the only copy of its audio is finished first.
+        if(takeHeldFor("")!=TakeHold.NONE)return MeetingStart.Refused(context.getString(R.string.vk_finish_last_take))
         val meetings=meetingStore() ?: return MeetingStart.Refused(MeetingGate.NO_STORE)
         val library=recordings()
         val epoch=history.policy().epoch
@@ -1413,7 +1415,7 @@ internal class LiveTakeState(private val inner:MutableStateFlow<StudioState>):Mu
      */
     private fun settle(written:StudioState):StudioState {
         // A draft that says what the text says (typed back, or a late result that matches it) is no draft.
-        val next=if(written.draft!=null && written.draft==written.text?.text)written.copy(draft=null,draftDirty=false,draftBase=null) else written
+        val next=if(written.draft!=null && written.draft==written.text?.text)written.copy(draft=null,draftDirty=false,draftBase=null,draftRewritten=false) else written
         if(!(next.privateSession || next.takePrivate) || next.phase!=StudioPhase.ERROR || next.retry)return next
         // A take that never began keeps the switch armed for the next try; any other error ends the take and the switch with it. An ephemeral take never spent the switch.
         val keep=next.ephemeral || next.failure?.fault in NEVER_BEGAN
