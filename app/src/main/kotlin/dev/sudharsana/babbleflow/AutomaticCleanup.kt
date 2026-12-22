@@ -325,7 +325,11 @@ Input JSON contains target and read-only before_context/after_context, language 
         // A reasoning tag that is still there never belongs in a note, unless the speaker's own text already held it.
         require(THINK_TAG.findAll(text).count()<=THINK_TAG.findAll(raw).count()) {"Polishing changed too much"}
         require(ScriptGuard.check(raw,text)==null) {ScriptGuard.REFUSAL}
-        if(checkNegation)TextMeaning.requirePreserved(raw,text)
+        if(checkNegation) {
+            TextMeaning.requirePreserved(raw,text)
+            // The "no" of "Thursday, no, Friday" is excused above, so the answer must also act on the correction or keep it.
+            require(SpokenCorrections.resolved(raw,text)) {PolishNotices.CHANGED_TOO_MUCH}
+        }
         val allowed=allowedNumbers(raw)
         require(digitRuns(text).all {it in allowed}) {"A number was invented"}
         val times=Regex("(?i)(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\s*(?:a\\.?m\\.?|p\\.?m\\.?)\\b")
