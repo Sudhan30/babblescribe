@@ -509,7 +509,7 @@ import java.util.UUID
                                 // The language tabs sit directly above the text; they change which version the text shows.
                                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
                                     PolishedInTabs(
-                                        c, history, entry.id, text, busy, { ownBusy = it }, { shownSaved(it) }, { message = it },
+                                        c, history, entry.id, text, savedText, busy, { ownBusy = it }, { shownSaved(it) }, { message = it },
                                         privateSession = controller?.state?.value?.let { it.gatesPrivate } ?: false,
                                         source = entry.source,
                                         picked = pickedLanguage, onPickHandled = { pickedLanguage = null },

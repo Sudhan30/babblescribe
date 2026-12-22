@@ -122,6 +122,8 @@ class PolishedInScreenshotTest {
     }
     @Test fun `working in place with Cancel`() {
         open(false, 1.0f)
+        // The tab takes a tap only once the row has read the note; a tap before that is dropped.
+        compose.waitUntilIdling { compose.onAllNodes(hasTestTag("tab-lang-en") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("tab-lang-en").performScrollTo().performClick()
         compose.waitUntilIdling { compose.onAllNodesWithTag("polish-offer-run").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("polish-offer-run").performScrollTo().performClick()

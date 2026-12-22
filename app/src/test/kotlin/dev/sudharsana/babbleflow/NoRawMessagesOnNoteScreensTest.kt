@@ -116,8 +116,9 @@ class NoRawMessagesOnNoteScreensTest {
         runBlocking { assertTrue(repo.save(note, repo.policy())) }
         val messages = mutableListOf<String>()
         PolishedIn.saveTabs(app.appPrefs(), listOf("en"))
-        compose.setContent { BabbleFlowTheme { PolishedInTabs(app, repo, note.id, note.text, false, {}, {}, { messages += it }) } }
-        compose.waitUntilIdling { compose.onAllNodesWithTag("tab-lang-en").fetchSemanticsNodes().isNotEmpty() }
+        compose.setContent { BabbleFlowTheme { PolishedInTabs(app, repo, note.id, note.text, note.text, false, {}, {}, { messages += it }) } }
+        // The tab takes a tap only once the row has read the note; a tap before that is dropped.
+        compose.waitUntilIdling { compose.onAllNodes(hasTestTag("tab-lang-en") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("tab-lang-en").performClick()
         compose.waitUntilIdling { compose.onAllNodesWithTag("polish-offer-change").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("polish-offer-change").performClick()
