@@ -743,7 +743,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
         resultLabel(c, output.cleanupOutcome),
         action = {
             Text(
-                wordsLabel(words), style = MaterialTheme.typography.bodySmall.tabular(),
+                wordsLabel(localizedContext(), words), style = MaterialTheme.typography.bodySmall.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },

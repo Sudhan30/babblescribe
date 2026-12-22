@@ -67,8 +67,12 @@ internal fun Context.openBatterySettings() {
 internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
 
 private const val NOTE_UNSAVED="note_unsaved"
+/** Set by the connection editor on the page it is open over. A flag only: what was typed, a key above all, is never put here. */
+internal const val EDITOR_UNSAVED="editor_unsaved"
 /** Whether this back stack entry is a note page that holds edits that are not saved. */
-private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean>(NOTE_UNSAVED)==true
+private fun NavBackStackEntry?.holdsNoteTyping()=this?.savedStateHandle?.get<Boolean>(NOTE_UNSAVED)==true
+/** Whether closing this entry would lose typed text: a note page's edits, or a connection editor's. */
+private fun NavBackStackEntry?.holdsTyping()=holdsNoteTyping() || this?.savedStateHandle?.get<Boolean>(EDITOR_UNSAVED)==true
 
 @Composable internal fun BabbleFlowApp(activity: ComponentActivity, startScreen:String="home",
     repository:TranscriptRepository?=null,studioController:StudioViewModel?=null,
@@ -112,13 +116,25 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
     fun closeDownTo(stop:(NavBackStackEntry)->Boolean) {
         while(true) {val top=nav.currentBackStackEntry ?: return;if(stop(top) || top.holdsTyping() || !nav.popBackStack())return}
     }
+    fun onScreen()=Routes.base(nav.currentBackStackEntry?.destination?.route) ?: Routes.HOME
+    /**
+     * Run before anything is put on top of Home. After Back from another tab, the pages saved when Home was last left are still set aside, and the
+     * navigation library never writes over a set of saved pages: the ones opened now would be dropped when Home is next left, with what is typed on them.
+     * So the saved ones are brought back and closed again, keeping any that holds typed text.
+     */
+    fun bringBackHome() {
+        if(onScreen()!=Routes.HOME)return
+        openTab(Routes.HOME)
+        closeDownTo {it.destination.route==Routes.HOME}
+    }
     /**
      * Opens a note or meeting page. One editor per note: a page already open for it is shown again. A note page never takes over another note's page,
      * whose saved text would come with it: it replaces a note page with nothing unsaved, and goes on top of one with unsaved typing.
      */
     fun openPage(target:String) {
+        bringBackHome()
         // Typing left under another tab comes back with that tab, so it is brought back before a second page is made for the note.
-        if(pageOf(target)==null && android.net.Uri.decode(target.substringAfter('/')) in typedNotes)openTab(Routes.HISTORY)
+        if(android.net.Uri.decode(target.substringAfter('/')) in typedNotes)for(tab in listOf(Routes.HISTORY,Routes.HOME))if(pageOf(target)==null)openTab(tab)
         val held=pageOf(target)
         // Another note's unsaved typing can sit above the page asked for. It stays on screen, and the line says what to do.
         if(held!=null) {closeDownTo {it.id==held.id};if(nav.currentBackStackEntry?.id!=held.id)activity.notice(activity.getString(R.string.na_save_first));return}
@@ -126,7 +142,6 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
         if(top!=null && noteOpenOverList(top.destination.route) && !top.holdsTyping())nav.navigate(target) {popUpTo(top.destination.id) {inclusive=true}}
         else nav.navigate(target)
     }
-    fun onScreen()=Routes.base(nav.currentBackStackEntry?.destination?.route) ?: Routes.HOME
     /** The tab being left is brought back first when its pages are saved, then closed down to its first page. */
     fun toFirstPage(route:String) {
         val from=onScreen()
@@ -157,7 +172,7 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
                 // A page pushed over a typed note can be saved and restored in one step, as above, so the tab goes to its first page instead.
                 if(here!=route && nav.currentBackStackEntry?.id==page)toFirstPage(route)
             }
-        } else nav.navigate(route) {launchSingleTop=true}
+        } else {bringBackHome();nav.navigate(route) {launchSingleTop=true}}
     }
     /** Opens one note over History. Back returns to where the tap came from; a repeat tap reuses the destination. */
     fun openNote(id:String)=openPage(Routes.note(id))
@@ -181,7 +196,7 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
             val note=if(toNotes)OpenNote.take() else null
             val list=toNotes && OpenNote.takeList()
             // Notes asked for from outside while the open note holds unsaved typing: push over it, never pop it.
-            if(toNotes && nav.currentBackStackEntry.holdsTyping()) {
+            if(toNotes && nav.currentBackStackEntry.holdsNoteTyping()) {
                 if(note!=null)openNote(note) else if(list || !currentScreen.startsWith("history"))nav.navigate(Routes.HISTORY)
             }
             else if(list && note==null) {if(noteOpenOverList(currentScreen)) {

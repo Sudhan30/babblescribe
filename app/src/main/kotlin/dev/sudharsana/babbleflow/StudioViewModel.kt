@@ -78,8 +78,16 @@ data class StudioState(val phase:StudioPhase=StudioPhase.IDLE,val level:Float=0f
  */
 val StudioState.holdsUnsavedText:Boolean get()=(text!=null && draftDirty) || unsavedWords || (phase==StudioPhase.ERROR && retry)
 
-/** Words only the shared state holds: not saved and not yet delivered, being saved, waiting to be copied, or waiting on Retry polishing. An edited draft is [StudioState.draftDirty], kept apart. */
-private val StudioState.unsavedWords:Boolean get()=text!=null && ((entryId==null && !delivered) || saving || copyPending || cleanupRetry)
+/**
+ * Words only the shared state holds: not saved and not yet delivered, being saved, waiting to be copied, or waiting on a Retry polishing that only the
+ * Recorder can give. A saved note keeps its words and is polished from its own page, unless it is too long for that. An edited draft is
+ * [StudioState.draftDirty], kept apart.
+ */
+private val StudioState.unsavedWords:Boolean get() {
+    val words=text?.text ?: return false
+    val retryOnlyHere=cleanupRetry && (entryId==null || words.trim().length>TidyRun.MAX_CHARS)
+    return (entryId==null && !delivered) || saving || copyPending || retryOnlyHere
+}
 
 /** Why the floating mic or the voice keyboard must not start a new take. Each case names what the new take would replace. */
 enum class TakeHold {

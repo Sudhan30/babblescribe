@@ -52,6 +52,8 @@ class TabRootTest {
 
     private enum class Page { HOME, NOTES, INSIGHTS, SETTINGS, TYPING, RECORDER, NOTE }
 
+    @org.junit.After fun removeKeyStore() = FakeAndroidKeyStore.remove()
+
     @Before fun setup() {
         awaitStartupStamp(app)
         app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).putString(FirstRun.KEY, "phone").commit()
@@ -245,9 +247,13 @@ class TabRootTest {
         settings(); on(Page.SETTINGS); ask(Routes.PROVIDERS)
         compose.waitUntilIdling { compose.onAllNodesWithText(ADD).fetchSemanticsNodes().isNotEmpty() }
     }
-    private fun typeAnAddress() {
+    private fun openEditor() {
         compose.onNodeWithText(ADD).performScrollTo().performClick()
         compose.onNodeWithText("My GPU / compatible speech server").performScrollTo().performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithText("Base URL").fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun typeAnAddress() {
+        openEditor()
         compose.onNodeWithText("Base URL").performTextInput(ADDRESS)
         compose.waitForIdle()
     }
@@ -281,6 +287,109 @@ class TabRootTest {
         settings(); on(Page.SETTINGS)
         home(); on(Page.RECORDER)
         home(); on(Page.HOME)
+    }
+
+    // ---- typed words over Home, after a longer path ----
+
+    /** Home's saved pages are not overwritten by a later visit, so a tab left and backed out of once must not decide what is kept afterwards. */
+    @Test fun `words typed in a note survive Settings, Back, the note, the Recorder, Settings and Home`() {
+        start(); settings(); on(Page.SETTINGS); back(); on(Page.HOME)
+        noteOnHome(); typedNoteUnderRecorder()
+        settings(); on(Page.SETTINGS)
+        home(); on(Page.RECORDER)
+        back(); typedWords()
+    }
+
+    @Test fun `words typed in a note survive Notes, Back, the note, the Recorder, Notes and Home`() {
+        start(); notes(); on(Page.NOTES); back(); on(Page.HOME)
+        noteOnHome(); typedNoteUnderRecorder()
+        notes(); on(Page.NOTES)
+        home(); on(Page.RECORDER)
+        back(); typedWords()
+    }
+
+    @Test fun `the same note opened from Notes shows the words typed on it from Home`() {
+        start(); noteOnHome(); typedNoteUnderRecorder()
+        notes(); on(Page.NOTES)
+        noteOnHome(); typedWords()
+    }
+
+    @Test fun `the same note asked for from outside shows the words typed on it from Home`() {
+        start(); noteOnHome(); typedNoteUnderRecorder()
+        settings(); on(Page.SETTINGS)
+        OpenNote.request("n"); ask(Routes.HISTORY); typedWords()
+    }
+
+    @Test fun `the same note opened from Home after Back from another tab shows the typed words`() {
+        start(); noteOnHome(); typedNoteUnderRecorder()
+        settings(); on(Page.SETTINGS); back(); on(Page.HOME)
+        noteOnHome(); typedWords()
+    }
+
+    @Test fun `words typed over Home survive a page opened from Home after Back from another tab`() {
+        start(); noteOnHome(); typedNoteUnderRecorder()
+        settings(); on(Page.SETTINGS); back(); on(Page.HOME)
+        ask(Routes.INSIGHTS); on(Page.INSIGHTS)
+        settings(); on(Page.SETTINGS)
+        home(); on(Page.INSIGHTS)
+        back(); typedWords()
+    }
+
+    // ---- the connection editor ----
+
+    private fun dialogBack() { compose.runOnUiThread { org.robolectric.shadows.ShadowDialog.getLatestDialog().onBackPressed() }; compose.waitForIdle() }
+    private fun arrow() { compose.onNodeWithContentDescription(app.getString(R.string.prv_back)).performClick(); compose.waitForIdle() }
+    private fun asks() = compose.waitUntilIdling { compose.onAllNodesWithText(app.getString(R.string.note_unsaved_title)).fetchSemanticsNodes().isNotEmpty() }
+    private fun answer(button: Int) {
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText(app.getString(button)).performClick(); compose.waitForIdle()
+    }
+
+    @Test fun `system Back on a connection editor with typed text asks, and Keep editing keeps it`() {
+        start(); connections(); typeAnAddress()
+        dialogBack(); asks()
+        answer(R.string.note_unsaved_keep); addressKept()
+    }
+
+    @Test fun `the back arrow on a connection editor with typed text asks, and Discard closes it`() {
+        start(); connections(); typeAnAddress()
+        arrow(); asks()
+        answer(R.string.note_unsaved_discard); editorGone()
+        assertTrue(Connections.all(app).none { it.baseUrl == ADDRESS })
+    }
+
+    @Test fun `a typed API key alone makes the back arrow ask`() {
+        start(); connections(); openEditor()
+        compose.onNodeWithText("API key").performTextInput("typed-key-for-test"); compose.waitForIdle()
+        arrow(); asks()
+    }
+
+    @Test fun `Save and close on the question saves the connection`() {
+        FakeAndroidKeyStore.install()
+        start(); connections(); typeAnAddress()
+        compose.onNodeWithText("API key").performTextInput("typed-key-for-test"); compose.waitForIdle()
+        arrow(); asks()
+        answer(R.string.note_unsaved_save); editorGone()
+        compose.waitUntilIdling { Connections.all(app).any { it.baseUrl == ADDRESS } }
+    }
+
+    @Test fun `an untouched connection editor closes without asking`() {
+        start(); connections(); openEditor()
+        arrow(); editorGone()
+        assertTrue(compose.onAllNodesWithText(app.getString(R.string.note_unsaved_title)).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `Settings asked for keeps a connection editor with typed text`() {
+        start(); connections(); typeAnAddress()
+        ask(Routes.SETTINGS); addressKept()
+        saysSaveFirst()
+    }
+
+    @Test fun `Settings asked for closes an editor again once its text is discarded and reopened untouched`() {
+        start(); connections(); typeAnAddress()
+        arrow(); asks(); answer(R.string.note_unsaved_discard); editorGone()
+        openEditor()
+        ask(Routes.SETTINGS); on(Page.SETTINGS)
     }
 
     @Test fun `a double tap on the lit tab lands on its first page and Back leaves it once`() {

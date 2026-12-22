@@ -330,23 +330,21 @@ class KeepTypedTextTest {
         assertEquals(listOf("um hello there", "edit two"), versions())
     }
 
-    @Test fun `a second editor of one note cannot erase what the first one saved`() {
+    /** Opening the note again shows the editor that holds the typed words, and saving them keeps what was written to the note meanwhile. */
+    @Test fun `the note opened again from Notes shows its typed words, and saving them erases no other write`() {
         runBlocking { repo.save(note(), repo.policy()) }
         compose.setContent { BabbleFlowApp(compose.activity, Routes.HOME, repo, screenRequests = requests) }
         tapRow("Mine"); compose.waitUntilIdling { editor() == "um hello there" }; compose.awaitNotePageSettled()
         type("words I typed"); ask(Routes.SETTINGS)
         compose.waitUntilIdling { !exists("note-dock") }
+        changedElsewhere("written elsewhere")
         tab(R.string.routes_title_history); tapRow("Mine")
-        compose.waitUntilIdling { editor() == "um hello there" }; compose.awaitNotePageSettled()
-        type("second editor"); saveNow()
-        systemBack(); compose.waitUntilIdling { !exists("note-dock") }
-        tab(R.string.routes_title_home); backToFirst()
+        compose.waitUntilIdling { editor() == "words I typed" }; compose.awaitNotePageSettled()
         saveNow()
         assertEquals("words I typed", stored())
-        assertTrue(versions().toString(), "second editor" in versions())
+        assertTrue(versions().toString(), "written elsewhere" in versions())
     }
     private fun tab(title: Int) { compose.onAllNodes(hasText(app.getString(title)) and hasClickAction()).onLast().performClick(); compose.waitForIdle() }
-    private fun backToFirst() = compose.waitUntilIdling { editor() == "words I typed" }
 
     @Test fun `asking for a note under another one's typed words says to save first`() {
         app(); OpenNote.request("m"); ask()
