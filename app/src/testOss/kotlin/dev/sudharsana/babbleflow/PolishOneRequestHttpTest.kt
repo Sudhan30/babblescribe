@@ -522,4 +522,25 @@ class PolishOneRequestHttpTest {
         assertEquals(sections(long), service.targets.toList())
         assertEquals(Math.ceil(minOf(90.0, 20 + service.targets[0].length / 100.0)).toInt() * 1000, limits[0])
     }
+
+    @Test fun `a partial large note shows and exports the word the dictionary corrected`() {
+        val raw = english(6_000) + " we moved it to cubernetes today " + english(6_000)
+        val fixed = raw.replace("cubernetes", "Kubernetes")
+        // The part holding the word is the one that fails, so those words are the ones kept as spoken.
+        val service = Service("chat") { t, _ -> if ("Kubernetes" in t) Say.Http(500) else Say.Text(t.trim()) }
+        one(service)
+        val store = store(); store.create("take", 16000); store.text("take", 0, StudioText(raw).corrected(fixed))
+        // As the Studio builds it: the text of each part, which is the corrected one.
+        val doc = CleanupDocument({ sequenceOf(store.text("take", 0).text) }, store, "take")
+        val result = clean(raw, doc)
+        assertEquals("partial", result.outcome)
+        assertTrue("more than one section to a part", service.targets.size < sections(fixed).size)
+        assertEquals("partial", store.get("take").cleanupOutcome)
+        for (shown in listOf(result.text, doc.preview(), exported(store))) {
+            assertEquals(letters(fixed), letters(shown)); assertFalse(shown.contains("cubernetes"))
+        }
+        // What was recognised is still kept beside it.
+        assertEquals(raw, store.text("take", 0).original)
+        store.root.deleteRecursively()
+    }
 }
