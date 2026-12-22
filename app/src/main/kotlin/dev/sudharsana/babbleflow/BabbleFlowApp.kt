@@ -131,16 +131,14 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
     fun toFirstPage(route:String) {
         val from=onScreen()
         if(pageOf(route)==null)openTab(route)
-        // Words typed on the Recorder live only while it is shown, so it stays, like a note page with unsaved typing.
-        fun holdsDraft()=onScreen()==Routes.STUDIO && studio.state.value.draftDirty
         // A connection editor left open under another page comes back only with the Connections page, so Settings stops there when asked from above it.
         fun holdsEditor(page:NavBackStackEntry)=route==Routes.SETTINGS && from!=Routes.PROVIDERS && page.destination.route==Routes.PROVIDERS
-        fun closeDown() {if(pageOf(route)!=null)closeDownTo {it.destination.route==route || holdsDraft() || holdsEditor(it)}}
+        fun closeDown() {if(pageOf(route)!=null)closeDownTo {it.destination.route==route || holdsEditor(it)}}
         closeDown()
         // Leaving Home for another tab saves Home's pages, even when there were none, and only restoring them clears that. Without it, pages
         // opened over Home later are not saved with it, and words typed on one are lost.
         if(route==Routes.HOME && onScreen()==Routes.HOME) {openTab(route);closeDown()}
-        if(onScreen()!=route && (holdsDraft() || nav.currentBackStackEntry.holdsTyping()))activity.notice(activity.getString(R.string.na_save_first))
+        if(onScreen()!=route && nav.currentBackStackEntry.holdsTyping())activity.notice(activity.getString(R.string.na_save_first))
     }
     /** Tabs swap in place (state saved per tab); every other screen is pushed so Back walks up one step. */
     fun navigate(target:String) {

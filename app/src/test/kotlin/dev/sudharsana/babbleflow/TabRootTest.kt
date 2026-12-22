@@ -176,19 +176,48 @@ class TabRootTest {
         notes(); typedWords()
     }
 
-    @Test fun `the Home tab keeps the Recorder while words typed on it are not saved`() {
-        start(); ask(Routes.STUDIO); on(Page.RECORDER)
+    /** Records a take, types over its result and leaves the words unsaved. */
+    private fun typedOnRecorder() {
+        ask(Routes.STUDIO); on(Page.RECORDER)
         compose.startRecordingOnScreen(compose.activity, studio)
         compose.onNodeWithContentDescription("Stop and transcribe").performScrollTo().performClick()
         compose.waitUntilIdling { exists("result-text") }
         compose.onNodeWithTag("result-text").performTextReplacement("words I typed")
         compose.waitUntilIdling { studio.state.value.draftDirty }
-        home()
-        compose.waitUntilIdling { compose.onAllNodesWithText(app.getString(R.string.na_save_first)).fetchSemanticsNodes().isNotEmpty() }
+    }
+    /** The words are on the Recorder again, still not saved. */
+    private fun recorderHasTypedWords() {
+        // A Recorder with a result on it shows no record button, so the result box is what marks the page.
+        compose.waitUntilIdling { exists("result-text") && shown().isEmpty() }
         compose.onNodeWithTag("result-text").assert(hasText("words I typed"))
-        compose.onNodeWithText("Save changes").performScrollTo().performClick()
-        compose.waitUntilIdling { !studio.state.value.draftDirty }
+        assertTrue(studio.state.value.draftDirty)
+    }
+    private fun noSaveFirst() = assertTrue(compose.onAllNodesWithText(app.getString(R.string.na_save_first)).fetchSemanticsNodes().isEmpty())
+
+    @Test fun `the Home tab leaves the Recorder and the words typed on it are still there on return`() {
+        start(); typedOnRecorder()
+        home(); on(Page.HOME); noSaveFirst()
+        ask(Routes.STUDIO); recorderHasTypedWords()
+    }
+
+    @Test fun `words typed on the Recorder stay after Settings then Home`() {
+        start(); typedOnRecorder()
+        settings(); on(Page.SETTINGS); home()
+        recorderHasTypedWords()
         home(); on(Page.HOME)
+        ask(Routes.STUDIO); recorderHasTypedWords()
+    }
+
+    @Test fun `words typed on the Recorder stay after Notes then Home`() {
+        start(); typedOnRecorder()
+        notes(); on(Page.NOTES); home()
+        recorderHasTypedWords()
+    }
+
+    @Test fun `words typed on the Recorder stay after Back`() {
+        start(); typedOnRecorder()
+        back(); on(Page.HOME)
+        ask(Routes.STUDIO); recorderHasTypedWords()
     }
 
     @Test fun `typed words over Home are kept after the Home tab closed a page`() {
