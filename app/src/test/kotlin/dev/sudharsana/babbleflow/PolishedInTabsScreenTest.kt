@@ -342,9 +342,34 @@ class PolishedInTabsScreenTest {
         compose.onNodeWithTag("tab-original").performScrollTo().performClick(); compose.waitForIdle()
         compose.onNodeWithText("Switch version?").assertDoesNotExist()
         assertEquals("$answer Typed.", shown())
+        // The route line says the plans are read again, so only the row's own read can be what holds Polish again back.
+        idle { exists("polish-line") }
+        assertFalse("Polish again would send the words from before the save", enabled("polish-again"))
         reads.open(); armed.cancel()
         idle { enabled("tab-original") }
         assertEquals("the ignored tap stays ignored", "$answer Typed.", shown())
+    }
+    @Test fun `the panel's button right after Save waits for the saved note`() {
+        open()
+        openPanel()
+        typeInEditor("$source Typed.")
+        val armed = holdReadsAfterWrites(1)
+        tap("note-save"); idle { enabled("transcript-text") && !exists("note-save") }
+        idle { exists("polish-offer-run") && exists("polish-line") }
+        assertFalse("the row still holds the note from before the save", enabled("polish-offer-run"))
+        reads.open(); armed.cancel()
+        idle { enabled("polish-offer-run") }
+        assertEquals(0, calls)
+    }
+    @Test fun `a save while the Send line waits drops the question`() {
+        keptOffCloud()
+        open()
+        runFromPanel(); tap("shared-send-yes"); idle { shown() == answer }; settled(again = true)
+        tap("polish-again"); idle { exists("shared-send-yes") }
+        typeInEditor("$answer Typed.")
+        tap("note-save"); idle { savedText() == "$answer Typed." && !exists("note-save") }
+        idle { !exists("shared-send-yes") }
+        assertEquals(1, calls); assertEquals("$answer Typed.", shown())
     }
     @Test fun `a version switched somewhere else is not taken for unsaved typing`() {
         open()

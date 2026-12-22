@@ -96,6 +96,8 @@ import kotlinx.coroutines.withContext
     var status by remember { mutableStateOf("") }
     // True while the status is the "Stopped" line that follows a cancelled run (a flag, so the check never depends on the language's wording).
     var stopped by remember { mutableStateOf(false) }
+    // A save or a switch while the Send line waits changes what was asked about, so the question is dropped and the person taps again.
+    LaunchedEffect(savedText) { confirm.pending = null }
     // The language whose "no version yet" panel is open: opening it sends nothing.
     var offered by remember(noteId) { mutableStateOf<String?>(null) }
     var changing by remember { mutableStateOf(false) }
@@ -239,12 +241,14 @@ import kotlinx.coroutines.withContext
         }
     }
 
+    /** Whether the row may act now. It reads the live revision, not the composed one: a write may have landed since this frame. */
+    fun fresh() = !locked && readAt == history.changes.value
+
     /** A change of what the editor shows asks first when the editor holds text that was not saved. */
     fun guarded(action: () -> Unit) { if (editorText != savedText) asking = action else action() }
 
     fun select(code: String?) {
-        // The live revision, not the composed one: a write may have landed since this frame.
-        if (locked || readAt != history.changes.value) return
+        if (!fresh()) return
         if (running == null) { status = ""; stopped = false }
         if (code == null) {
             offered = null
@@ -295,15 +299,15 @@ import kotlinx.coroutines.withContext
                         Modifier.weight(1f).testTag("polish-status"),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextAction({ if (!locked) guarded { generate(activeCode) } }, Modifier.testTag("polish-again"), enabled = !locked && plans?.get(activeCode) is RewritePlan.Ready) { Text(stringResource(R.string.polish_again)) }
+                    TextAction({ if (fresh()) guarded { generate(activeCode) } }, Modifier.testTag("polish-again"), enabled = tabsReady && plans?.get(activeCode) is RewritePlan.Ready) { Text(stringResource(R.string.polish_again)) }
                 }
             }
             viewing?.let { code ->
                 PolishedIn.language(code)?.let { language ->
                     OfferPanel(
-                        language.native, plans?.get(code), locked,
+                        language.native, plans?.get(code), !tabsReady,
                         onChange = { if (!locked) changing = true },
-                        onRun = { if (!locked) guarded { generate(code) } },
+                        onRun = { if (fresh()) guarded { generate(code) } },
                     )
                 }
             }
