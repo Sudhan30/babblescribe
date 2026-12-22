@@ -37,6 +37,13 @@ class ShareRoutesTest {
         NoCloudRoute(server, phone, setOf("en"), emptyList(), gate, FlowExecutor(wait = {}), { now }, backoff)
     private val ok = { _: Int -> SpeechOutcome.Text("from the server", "en") }
 
+    @Test fun `both share routes correct with the dictionary they were built with`() {
+        val words = listOf("Kavya | Kavia")
+        val noCloud = NoCloudRoute(null, phoneSide(), setOf("en"), words, gate)
+        val flow = StickyFlowRoute(StudioRoute(false, "", "", vocabulary = words, steps = listOf(server(FakeEngine { ok(it) }))), gate)
+        assertEquals("Kavya", noCloud.correct("Kavia")); assertEquals("Kavya", flow.correct("Kavia"))
+    }
+
     // ---- NoCloudRoute (Q9) -------------------------------------------------------------------------------------------------------------------------
 
     @Test fun `the server takes the piece when it answers and the phone is not touched`() {

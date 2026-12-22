@@ -35,6 +35,7 @@ import dev.sudharsana.babbleflow.ui.components.NavRow
 import dev.sudharsana.babbleflow.ui.components.StatusKind
 import dev.sudharsana.babbleflow.ui.components.SwitchRow
 import dev.sudharsana.babbleflow.ui.theme.Spacing
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,14 +48,17 @@ import java.time.LocalDate
  * (after a confirmation with the count) and Keep. Shows only while some such recording, made before this version first started, is one the user has not kept. [onResult] reports an outcome line and whether it is a problem. Hidden while [busy].
  */
 @Composable internal fun LeftoverAudioRow(
-    c: Context, noteCount: Int, studio: () -> StudioState?, busy: Boolean, saveHistory: Boolean, onResult: (String, Boolean) -> Unit,
+    c: Context, noteCount: Int, studio: () -> StudioState?, busy: Boolean, saveHistory: Boolean,
+    load: suspend () -> List<String> = { NoteDeletion.leftovers(c, studio()) },
+    onResult: (String, Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var refresh by remember { mutableStateOf(0) }
     var working by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
     val leftovers by produceState(emptyList<String>(), noteCount, refresh, busy, saveHistory) {
-        value = runCatching { NoteDeletion.leftovers(c, studio()) }.getOrDefault(emptyList())
+        // A load replaced by a newer one must not write its empty fallback over the newer list.
+        value = runCatching { load() }.getOrElse { if (it is CancellationException) throw it else emptyList() }
     }
     if (busy || !saveHistory || !NoteDeletion.showLeftovers(leftovers, NoteDeletion.kept(c))) return
     ListRow(

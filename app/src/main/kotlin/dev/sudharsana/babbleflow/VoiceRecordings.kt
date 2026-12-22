@@ -87,6 +87,8 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
         require(index in 0..old.transcriptChunks) {"Transcript parts must be saved in order"}
         val prior=if(index<old.transcriptChunks)TranscriptWords.count(text(id,index).original) else 0
         val part=JSONObject().put("original",text.original).put("text",text.text).put("language",text.language)
+        // Says recognition itself made `text` differ from `original`, so it is not mistaken for a page the person edited. Absent otherwise.
+        if(text.heard!=null && text.heard==text.text)part.put("corrected",true)
         PartTimes.put(part,text.words,text.segments)   // only when the part has times: a part without them is the file it always was
         write(id,"text-$index",part.toString().toByteArray())
         update(old.copy(cleanupOutcome="none",transcriptChunks=maxOf(old.transcriptChunks,index+1),originalWords=old.originalWords-prior+TranscriptWords.count(text.original)))
@@ -94,7 +96,7 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
     fun text(id:String,index:Int):StudioText {
         val j=JsonGuard.objectValue(String(read(id,"text-$index"),Charsets.UTF_8))
         return StudioText(j.getString("original"),j.getString("text"),j.optString("language").takeIf {it.isNotEmpty() && it!="null"},
-            words=PartTimes.readWords(j),segments=PartTimes.readSegments(j))
+            words=PartTimes.readWords(j),segments=PartTimes.readSegments(j),heard=if(j.optBoolean("corrected"))j.getString("text") else null)
     }
     /**
      * Starts a new transcription pass (Transcribe again): the count goes back to 0, so every reader, which is bounded by
@@ -103,11 +105,11 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
      */
     @Synchronized fun restartPass(id:String):VoiceRecording =
         get(id).copy(transcriptChunks=0,originalWords=0,status="transcribing",cleanupOutcome="none").also(::update)
-    /** The parts joined the way the note text is: first every part's `original`, then every part's `text` (page edits included). */
+    /** The parts joined the way the note text is: first every part's `original`, then every part's `text` (page edits included; a dictionary replacement is not an edit). */
     fun joinedPages(id:String):Pair<String,String> {
         val count=get(id).transcriptChunks
         val parts=(0 until count).map {text(id,it)}
-        return parts.joinToString("\n") {it.original}.take(100_000) to parts.joinToString("\n") {it.text}.take(100_000)
+        return parts.joinToString("\n") {it.original}.take(100_000) to parts.joinToString("\n") {if(it.heard!=null)it.original else it.text}.take(100_000)
     }
     fun clean(id:String,revision:String,index:Int):String {
         require(revision.matches(Regex("[a-f0-9]{64}")) && index>=0)
@@ -184,7 +186,7 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
             val filed=allClean(id,entry.cleanupRevision,entry.cleanupParts)
             if(filed!=null) {filed.forEachIndexed {i,part->if(i>0)out.write('\n'.code);out.write(part.toByteArray())};return}
             // Cleaned sections where they succeeded, the spoken words for the rest.
-            val raw=(0 until entry.transcriptChunks).asSequence().map {text(id,it).original}
+            val raw=(0 until entry.transcriptChunks).asSequence().map {text(id,it).text}
             for((i,section) in FaithfulCleanup.sections(raw).withIndex()) {if(i>0)out.write('\n'.code);out.write(runCatching {clean(id,entry.cleanupRevision,i)}.getOrDefault(section.target).toByteArray())}
             return
         }

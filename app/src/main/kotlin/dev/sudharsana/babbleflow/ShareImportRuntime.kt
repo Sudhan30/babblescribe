@@ -183,6 +183,7 @@ internal class ShareImportRunner(private val d: ShareDeps) {
         // The history this job belongs to. A file from before the field existed takes the epoch seen now.
         val epoch = start.historyEpoch.takeIf { it != ShareJob.NO_EPOCH } ?: d.notes.epoch().also { seen -> set(id) { it.copy(historyEpoch = seen) } }
         val parts = mutableListOf<String>()      // the original text of every piece, in order; "" for a piece without speech
+        val shown = mutableListOf<String>()      // the same pieces as the note reads them: the dictionary's spellings replaced
         var previous = ""
         var recognitionMs = 0L
         var language: String? = null
@@ -198,12 +199,12 @@ internal class ShareImportRunner(private val d: ShareDeps) {
             if (index < resumeFrom) {
                 // Cached by an earlier run: its text is kept, and the piece is not sent again.
                 val cached = d.recordings.text(id, index)
-                parts += cached.original; previous = cached.original; language = language ?: cached.language
+                parts += cached.original; shown += cached.text; previous = cached.original; language = language ?: cached.language
                 continue
             }
             if (index == resumeFrom) {
                 // The note must be the one this job wrote. An edited note stays the user's; a note that is gone (deleted while paused) is never recreated.
-                if (written != null && written != joined(parts)) noteLocked = true
+                if (written != null && written != joined(shown)) noteLocked = true
                 if (written == null && joined(parts).isNotBlank()) noteLocked = true
             }
             // Clear history or turning history off ends the job before any more audio is sent.
@@ -231,12 +232,14 @@ internal class ShareImportRunner(private val d: ShareDeps) {
             }
             val deduplicated = if (spoken.isBlank()) "" else removeSpeechOverlap(previous, spoken)
             previous = spoken
-            d.recordings.text(id, index, StudioText(deduplicated, deduplicated, language))
-            parts += deduplicated
+            val job = currentCoroutineContext()
+            val corrected = route.correct(deduplicated) { job.ensureActive() }
+            d.recordings.text(id, index, StudioText(deduplicated, language = language).corrected(corrected))
+            parts += deduplicated; shown += corrected
             set(id) { it.copy(piecesDone = index + 1, provider = provider, phoneProduced = phoneProduced, state = ShareState.RUNNING) }
             if (!noteLocked && joined(parts).isNotBlank()) {
-                val text = joined(parts)
-                val entry = noteEntry(d.jobs.get(id) ?: start, record, text, route, recognitionMs, language, provider, model)
+                val text = joined(shown)
+                val entry = noteEntry(d.jobs.get(id) ?: start, record, text, joined(parts), route, recognitionMs, language, provider, model)
                 when (d.notes.save(entry, written, epoch)) {
                     TranscriptRepository.ProgressSave.SAVED -> written = text
                     TranscriptRepository.ProgressSave.REFUSED -> return fail(id, ShareFailure.HISTORY_OFF)
@@ -294,9 +297,9 @@ internal class ShareImportRunner(private val d: ShareDeps) {
 
     /** The note as it reads after piece N. The "own voice" rules are applied here: fixed title, polishing off, no snippets, no voice commands. */
     private fun noteEntry(
-        job: ShareJob, record: VoiceRecording, text: String, route: ShareRoute, recognitionMs: Long, language: String?, provider: String, model: String,
+        job: ShareJob, record: VoiceRecording, text: String, original: String, route: ShareRoute, recognitionMs: Long, language: String?, provider: String, model: String,
     ): TranscriptEntry = TranscriptEntry(
-        id = job.noteId, createdAt = job.createdAt, text = text, original = text,
+        id = job.noteId, createdAt = job.createdAt, text = text, original = original,
         title = d.noteTitle(record.durationMs),
         durationMs = record.durationMs, model = model, provider = provider,
         source = if (job.destination == ShareDestination.NO_CLOUD) TranscriptSource.SHARED_LOCAL else TranscriptSource.SHARED,

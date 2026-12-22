@@ -233,7 +233,7 @@ import java.util.UUID
     // The tools write the editor text they would work from, so an edit made while they are closed is seen. The page owns it, not the tools.
     SideEffect { tools.editorText = if (tools.useOriginal) entry.original else text }
     ApplyToolResults(tools, { shownSaved(it) }, { message = it })
-    LaunchedEffect(entry.id, revision) { versions = runCatching { history.versionsOf(entry.id) }.getOrDefault(emptyList()) }
+    LaunchedEffect(entry.id, revision) { versions = runCatching { history.versionsOf(entry.id) }.getOrElse { if (it is CancellationException) throw it else emptyList() } }
     fun switchTo(version: NoteVersion) {
         if (busy) return
         scope.launch {

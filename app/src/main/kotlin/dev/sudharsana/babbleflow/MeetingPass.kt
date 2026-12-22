@@ -76,6 +76,8 @@ internal interface MeetingSpeech {
     val runId: String
     /** Called, before the audio of a part is handed to a billed step, so the record can say "may have been charged" before a kill could hide it. */
     var onBilledSend: () -> Unit
+    /** Recognised words with the dictionary's sounds-like spellings replaced. */
+    fun correct(text: String, checkpoint: () -> Unit = {}): String = text
     suspend fun part(pcm: ByteArray, chunk: Int, wantTimes: Boolean, subset: Subset): PartResult
     /** From now on a part may go only to the steps whose [PassModeChoice.keyName] is in [names] (the steps the user was shown). */
     fun restrictTo(names: Set<String>) {}
@@ -248,7 +250,7 @@ internal class MeetingPassRunner(private val d: PassDeps) {
                 when (result) {
                     null -> d.recordings.text(noteId, i, StudioText(""))
                     is PartResult.Text -> {
-                        d.recordings.text(noteId, i, StudioText(result.text, language = result.language))
+                        d.recordings.text(noteId, i, heard(speech, StudioText(result.text, language = result.language)))
                         if (result.text.isNotBlank()) texts += result.text.trim()
                         language = language ?: result.language; producer = result.producer ?: producer
                     }
@@ -261,8 +263,10 @@ internal class MeetingPassRunner(private val d: PassDeps) {
             }
             if (texts.isEmpty()) return@guarded PassResult.Failed(NO_SPEECH, offerPlain = false)
             progress(PassProgress(PassStage.SAVING))
-            val text = texts.joinToString("\n").let(MeetingNoteText::cut)
-            val entry = noteEntry(noteId, record, text, speech, producer?.name.orEmpty(), producer?.model.orEmpty(), language, mode = if (producer?.network == EngineNetwork.NONE) "phone" else "remote")
+            val job = currentCoroutineContext()
+            val text = texts.joinToString("\n") { speech.correct(it) { job.ensureActive() } }.let(MeetingNoteText::cut)
+            val entry = noteEntry(noteId, record, text, speech, producer?.name.orEmpty(), producer?.model.orEmpty(), language, mode = if (producer?.network == EngineNetwork.NONE) "phone" else "remote",
+                original = texts.joinToString("\n").let(MeetingNoteText::cut))
             if (!d.notes.save(entry)) return@guarded PassResult.Failed(NOT_SAVED, offerPlain = false)
             finish(noteId, epoch, MeetingStatus.READY, null)
             PassResult.Saved(noteId, null, null)
@@ -360,7 +364,7 @@ internal class MeetingPassRunner(private val d: PassDeps) {
                             // Text without times. On a billed cloud step the pass stops; anywhere else it restarts in turn mode.
                             return if (result.producer?.billed == true) Stage.Failed(PassResult.Failed(NO_TIMES_BILLED, offerPlain = true)) else Stage.NoTimes
                         }
-                        StudioText(result.text, language = result.language, words = timed).also { d.recordings.text(noteId, i, it) }
+                        heard(speech, StudioText(result.text, language = result.language, words = timed)).also { d.recordings.text(noteId, i, it) }
                     }
                 }
             }
@@ -404,7 +408,7 @@ internal class MeetingPassRunner(private val d: PassDeps) {
                             }
                             is PartResult.Text -> {
                                 language = language ?: result.language
-                                result.text.trim().also { d.recordings.text(noteId, i, StudioText(it, language = result.language)) }
+                                result.text.trim().also { d.recordings.text(noteId, i, heard(speech, StudioText(it, language = result.language))) }
                             }
                         }
                     } finally { pcm.fill(0) }
@@ -434,10 +438,15 @@ internal class MeetingPassRunner(private val d: PassDeps) {
     ): PassResult {
         if (built.segments.isEmpty()) return PassResult.Failed(NO_SPEECH, offerPlain = false)
         progress(PassProgress(PassStage.SAVING))
-        val text = MeetingNoteText.build(built.segments)
+        // The one place a speaker pass corrects words, whichever step wrote them. The note keeps the recognised words as its original.
+        val job = currentCoroutineContext()
+        val corrected = SpeakerSegments.Built(built.segments.map { s ->
+            s.copy(text = speech.correct(s.text) { job.ensureActive() }.takeIf { it.length <= MeetingValidator.MAX_SEGMENT_TEXT } ?: s.text)
+        }, built.speakers, built.truncated)
+        val text = MeetingNoteText.build(corrected.segments)
         val producer = speech.trace().lastOrNull { it.outcome == SpeechStepRow.OK }
-        val entry = noteEntry(noteId, record, text, speech, producer?.profile.orEmpty(), producer?.model.orEmpty(), language, mode = "meeting_speakers", steps = source.speechSteps)
-        fun build(versionId: String?) = MeetingPassBuilder.build(MeetingPassBuilder.Source(source.id, source.createdAt, versionId, source.mode, source.speakerStep, source.speechSteps, source.language, source.audioMs), built)
+        val entry = noteEntry(noteId, record, text, speech, producer?.profile.orEmpty(), producer?.model.orEmpty(), language, mode = "meeting_speakers", steps = source.speechSteps, original = MeetingNoteText.build(built.segments))
+        fun build(versionId: String?) = MeetingPassBuilder.build(MeetingPassBuilder.Source(source.id, source.createdAt, versionId, source.mode, source.speakerStep, source.speechSteps, source.language, source.audioMs), corrected)
         val live = d.meetings.getMeeting(noteId, epoch)
         fun protectedIds(versions: Set<String>) =
             d.meetings.listPasses(noteId, epoch).filter { it.versionId != null && it.versionId in versions }.map { it.id }.toSet() + setOfNotNull(live?.summary?.passId)
@@ -458,9 +467,9 @@ internal class MeetingPassRunner(private val d: PassDeps) {
 
     private fun noteEntry(
         noteId: String, record: VoiceRecording, text: String, speech: MeetingSpeech, provider: String, model: String, language: String?, mode: String,
-        steps: List<SpeechStepRow> = speech.trace().take(SpeechStepRow.MAX_ROWS),
+        steps: List<SpeechStepRow> = speech.trace().take(SpeechStepRow.MAX_ROWS), original: String = text,
     ) = TranscriptEntry(
-        id = noteId, createdAt = record.createdAt, text = text, original = text, source = "meeting", durationMs = record.durationMs,
+        id = noteId, createdAt = record.createdAt, text = text, original = original, source = "meeting", durationMs = record.durationMs,
         model = model, provider = provider, speechMode = mode, reportedLanguage = language,
         recordingId = noteId, speechSteps = steps, usageRunId = speech.runId.takeIf { UsageSets.ID.matches(it) },
     )
@@ -554,6 +563,11 @@ internal class MeetingPassRunner(private val d: PassDeps) {
 
     private fun cleanParts(record: VoiceRecording) {
         d.recordings.modify(record.id) { it.copy(transcriptChunks = 0, originalWords = 0, cleanupOutcome = "none") }
+    }
+
+    private suspend fun heard(speech: MeetingSpeech, part: StudioText): StudioText {
+        val job = currentCoroutineContext()
+        return part.corrected(speech.correct(part.original) { job.ensureActive() })
     }
 
     private fun silent(pcm: ByteArray) = d.peak(pcm) < 64 || !d.hasSpeech(pcm)
