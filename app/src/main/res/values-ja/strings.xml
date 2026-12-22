@@ -394,6 +394,7 @@
     <string name="corr_problem_already">すでに辞書にあります。</string>
     <string name="corr_problem_other">この表記はすでに辞書の「%1$s」に属しています。</string>
     <string name="corr_problem_large">辞書がいっぱいです。</string>
+    <string name="dictionary_problem_negation">保存されませんでした。「%1$s」と聞こえ方の表記は否定の有無が異なり、意味が変わります。</string>
     <string name="insights_typing_default_hint">既定の平均速度：1分あたり%1$d語。自分の入力速度に合わせて変更できます。この設定はこの端末にのみ保存されます。</string>
     <string name="insights_typing_use_average">平均速度を使う（%1$d語/分）</string>
     <string name="insights_typing_estimate_hint">入力速度は%1$d語/分として計算しています。編集、確認、処理の時間は含まず、実測した時間短縮ではありません。</string>
@@ -432,7 +433,6 @@
     <string name="phone_dialog_body">%1$s がこのスマートフォン上で言葉を整えます。何も送信されないため、「このスマートフォンのみ」やプライベートセッションでも使えます。</string>
     <string name="phone_dialog_light">常に軽い整えのみを行います。言いよどみや言い直しは取り除かれ、あなたの言葉づかいは残ります。</string>
     <string name="phone_dialog_styles">選んだスタイルで動作します。軽い整えは言い回しを残し、通常の整えは文法も直します。</string>
-    <string name="setup_floating_keyboard_note">音声キーボードでも他のアプリで音声入力できます。あとで設定の「入力」からオンにできます。</string>
     <string name="phone_dialog_size">ダウンロード: %1$s。このスマートフォンに保存され、いつでも削除できます。</string>
     <string name="phone_dialog_metered">モバイルデータ通信中で、このダウンロードは %1$s です。</string>
     <string name="speaker_dialog_title">話者ラベルをダウンロード</string>
@@ -851,11 +851,11 @@
     <string name="download_cancelled">ダウンロードをキャンセルしました</string>
     <string name="download_failed">ダウンロードに失敗しました</string>
     <string name="dictionary_editor_title">大切な言葉</string>
-    <string name="dictionary_editor_helper">名前、用語、発音を1行に1つずつ入力します。別の表記は、言葉のあとに | と、カンマ区切りの候補を書きます。例: Kavya | Kavia, Kaavya。この端末に保存され、ヒントは選んだ接続にのみ送られます。</string>
+    <string name="dictionary_editor_helper">1行に1語。| のあとに聞き間違いを書くと置き換えます。例: Kavya | Kavia, Kaavya。この端末に保存され、言葉はヒントとしてモデルに送られることがあります。</string>
     <string name="dictionary_editor_field">言葉と名前</string>
     <string name="dictionary_add_title">辞書に追加</string>
     <string name="dictionary_add_confirm">追加</string>
-    <string name="dictionary_add_helper">BabbleScribeはこの表記を聞き取り、ノートを書くときに使います。</string>
+    <string name="dictionary_add_helper">この端末に保存されます。一部の音声モデルと整形モデルにはヒントとして送られます。聞き間違いを置き換えるには、設定で聞こえ方の表記を追加します。</string>
     <string name="dictionary_add_field">言葉または名前</string>
     <string name="secret_show">表示</string>
     <string name="secret_hide">非表示</string>
@@ -1565,7 +1565,7 @@
     <string name="a11y_disc_decline">いいえ</string>
     <string name="a11y_disc_p1">BabbleScribe は Android のユーザー補助サービスを、フローティングマイクのためだけに使います。障害のある方向けのアクセシビリティツールではありません。</string>
     <string name="a11y_disc_p2">前面にあるアプリ、フォーカスされている入力欄、キーボードが表示されているかどうかを確認でき、入力欄の上にマイクを表示できます。</string>
-    <string name="a11y_disc_p3">貼り付けの直前と直後に、フォーカスされている入力欄のテキストを読み取り、音声入力した言葉が入ったかを確認して「元に戻す」を表示できるようにします。「元に戻す」をタップしたときも、その言葉だけを削除する前に再度読み取ります。音声コマンドで置き換えるときにも読み取ります。</string>
+    <string name="a11y_disc_p3">貼り付けの直前と直後に、フォーカスされている入力欄のテキストを読み取り、必要に応じて音声入力した言葉の前にスペースを追加し、言葉が入ったかを確認して「元に戻す」を表示できるようにします。「元に戻す」をタップしたときも、その言葉だけを削除する前に再度読み取ります。音声コマンドで置き換えるときにも読み取ります。</string>
     <string name="a11y_disc_p4">音声コマンドをオンにすると、入力欄のテキストも読み取り、話した指示とともに、文章作成の接続（サーバーまたはクラウド接続）に送信します。接続を選んでいない場合は、ペアリング済みのサーバーに送信されます。</string>
     <string name="a11y_disc_p5">アプリがパスワード欄として指定した入力欄は対象外です。</string>
     <string name="a11y_disc_p6">音声コマンド以外では、画面で見た内容はスマートフォン内にとどまり、保存されません。データは広告や分析には使われません。</string>
@@ -1909,7 +1909,6 @@
     <string name="l10n_su_g_step_of">ステップ %1$d/%2$d · %3$s</string>
     <string name="l10n_su_g_stage_choice">音声認識</string>
     <string name="l10n_su_g_stage_practice">練習</string>
-    <string name="l10n_su_g_stage_floating">フローティングマイク</string>
     <string name="l10n_su_g_model_head">音声モデルを入手する</string>
     <string name="l10n_su_g_model_body">BabbleScribe は、この端末に保存されたモデルで音声をテキストに変換します。ボタンをタップするまで何もダウンロードされません。</string>
     <string name="l10n_su_g_fact_download">ダウンロード</string>
@@ -1936,7 +1935,6 @@
     <string name="l10n_su_g_other_model">別のモデルを選ぶ</string>
     <string name="l10n_su_g_suggested_many">多くの言語におすすめ</string>
     <string name="l10n_su_g_back">戻る</string>
-    <string name="l10n_su_g_back_cancel">戻ってダウンロードをキャンセル</string>
     <string name="l10n_su_g_download_recommended">おすすめのモデルをダウンロード</string>
     <string name="l10n_su_g_download_named">%1$s をダウンロード</string>
     <string name="l10n_su_g_fail_network">ダウンロードが完了する前に止まりました。接続を確認して「ダウンロードを再試行」をタップすると、続きから再開します。</string>
@@ -1968,7 +1966,6 @@
     <string name="l10n_su_p_body">話した後、BabbleScribe は「えー」などの言いよどみを取り除き、句読点や大文字を直し、意味はそのまま保てます。</string>
     <string name="setup_polish_later">文章の整形は後から「設定」の「整形」でオンにできます。</string>
     <string name="l10n_su_p_keep_going">先に進めます。ダウンロードはバックグラウンドで続きます。</string>
-    <string name="l10n_su_f_head">フローティングマイクを追加する</string>
     <string name="l10n_su_f_body">小さなマイクがどのアプリの上にも浮かびます。タップすると、いま開いている入力欄に音声入力できます。</string>
     <string name="l10n_su_f_on">フローティングマイクがオンです。</string>
     <string name="l10n_su_f_finish">設定を完了</string>
@@ -2733,4 +2730,18 @@
     <string name="problem_microphone_unavailable">マイクを利用できません</string>
     <string name="model_refused_notice">%1$s は BabbleScribe が求めたモデルを受け付けませんでした。</string>
     <string name="model_refused_use">%1$s を使う</string>
+    <string name="setup_stage_other_apps">他のアプリ</string>
+    <string name="setup_dl_progress">音声モデル: ダウンロード中 %1$d%%</string>
+    <string name="setup_dl_starting">音声モデル: ダウンロードを開始しています</string>
+    <string name="setup_dl_installing">音声モデル: インストール中</string>
+    <string name="setup_dl_paused">音声モデルのダウンロードは一時停止中です。</string>
+    <string name="setup_dl_missing">音声モデルはまだダウンロードされていません。</string>
+    <string name="setup_dl_wait">音声モデルの準備ができると、音声入力を試せます。</string>
+    <string name="model_still_downloading">音声モデルはまだダウンロード中です。完了してからもう一度お試しください。</string>
+    <string name="home_head_downloading">音声モデルはまだダウンロード中です。</string>
+    <string name="home_head_download_stopped">音声モデルのダウンロードが停止しました。</string>
+    <string name="home_step_see_download">ダウンロードを表示</string>
+    <string name="setup_other_body">どちらも任意です。あとで設定の「入力」から設定できます。</string>
+    <string name="setup_kbd_line">音声入力したいときは、キーボード切り替えボタンで切り替えます。</string>
+    <string name="home_recent_empty_wait">音声入力できるようになると、メモがここに表示されます。</string>
 </resources>

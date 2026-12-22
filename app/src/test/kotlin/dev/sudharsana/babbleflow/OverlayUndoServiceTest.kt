@@ -244,8 +244,8 @@ class OverlayUndoServiceTest {
         assertEquals("$before $words", info.text.toString())
         service.updatePill(ready(), PillDone.INSERTED); offer()
         assertTrue(service.undoTokenLive())
-        // The clipboard goes back to the words alone once a slow paste has had time to read it.
-        idleFor(1_000); assertEquals(words, clipText())
+        // The pasted words stay on the clipboard: nothing writes to it later.
+        idleFor(1_000); assertEquals(" $words", clipText())
         // Copy text in the Undo panel gives the words alone too.
         overlay().performClick(); row("Copy text")!!.performClick(); idleFor(50)
         assertEquals(words, clipText())
@@ -273,6 +273,66 @@ class OverlayUndoServiceTest {
         shadowOf(info).setOnPerformActionListener { _, _ -> false }
         assertFalse(inject(arm = true))
         assertEquals(words, clipText())
+    }
+    private fun copyElsewhere(text: String) = (app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+        .setPrimaryClip(android.content.ClipData.newPlainText("other", text))
+
+    @Test fun `what the person copies after a spaced paste is never overwritten`() {
+        val info = realField("late", 4); aimAt(info)
+        assertTrue(inject(arm = true)); assertEquals("late $words", info.text.toString())
+        copyElsewhere("a code I copied")
+        idleFor(2_000)
+        assertEquals("a code I copied", clipText())
+    }
+    @Test fun `switching the service off right after a paste leaves a newer copy alone`() {
+        val info = realField("late", 4); aimAt(info)
+        assertTrue(inject(arm = true))
+        copyElsewhere("a code I copied")
+        service.onDestroy(); idleFor(2_000)
+        assertEquals("a code I copied", clipText())
+    }
+    @Test fun `agreement to version 4 still dictates, without the space or Undo`() {
+        consent(4)
+        val info = realField("late", 4); aimAt(info)
+        assertTrue(inject(arm = true))
+        assertEquals("late$words", info.text.toString()); assertEquals(words, clipText()); assertNull(prepared())
+    }
+    @Test fun `a replaced selection is spaced by what is before it`() {
+        for ((text, expected) in listOf("say foo" to "say $words", "late.foo" to "late. $words")) {
+            val info = realField(text, text.length); info.setTextSelection(text.length - 3, text.length); aimAt(info)
+            assertTrue(inject(arm = true))
+            assertEquals(expected, info.text.toString())
+        }
+    }
+    @Test fun `email, web address and number fields get no space`() {
+        val text = InputType.TYPE_CLASS_TEXT
+        val types = listOf(text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, text or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+            text or InputType.TYPE_TEXT_VARIATION_URI, InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME)
+        for (type in types) {
+            val info = realField("late", 4); info.inputType = type; aimAt(info)
+            assertTrue(inject(arm = true))
+            assertEquals("type $type", "late$words", info.text.toString())
+        }
+    }
+    /** A field that refuses paste, so the words go in by set text. Returns what was set. */
+    private fun setByText(text: String, setup: android.view.accessibility.AccessibilityNodeInfo.() -> Unit): Pair<Boolean, String?> {
+        val info = realField(text, 0); info.setup(); aimAt(info)
+        var set: String? = null
+        shadowOf(info).setOnPerformActionListener { action, args ->
+            if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT) set = args!!.getCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE).toString()
+            action != android.view.accessibility.AccessibilityNodeInfo.ACTION_PASTE
+        }
+        return inject(arm = true) to set
+    }
+    @Test fun `set text never writes the hint into the field`() {
+        for (caret in listOf(0, -1)) {
+            val result = setByText("Message") { isShowingHintText = true; setTextSelection(caret, caret) }
+            assertEquals("caret $caret", true to words, result)
+        }
+    }
+    @Test fun `set text is refused when it could lose text`() {
+        assertEquals(false to null, setByText("x".repeat(100_000)) { })
+        assertEquals(false to null, setByText("abc") { setTextSelection(9, 9) })
     }
     @Test fun `set text gets the same space`() {
         val info = realField("late", 4); aimAt(info)

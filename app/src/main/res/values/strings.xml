@@ -393,6 +393,7 @@
     <string name="corr_problem_already">Already in your dictionary.</string>
     <string name="corr_problem_other">That spelling already belongs to “%1$s” in your dictionary.</string>
     <string name="corr_problem_large">Your dictionary is full.</string>
+    <string name="dictionary_problem_negation">Not saved. “%1$s” and its sounds-like spelling differ by a “no” or “not”, which would change the meaning.</string>
     <string name="insights_typing_default_hint">Default average: %1$d words per minute. Change it to match your typing pace. This preference stays on this phone.</string>
     <string name="insights_typing_use_average">Use average (%1$d words/minute)</string>
     <string name="insights_typing_estimate_hint">At %1$d words/minute. This estimate excludes editing, review and processing; it is not measured time saved.</string>
@@ -437,7 +438,6 @@
     <string name="phone_dialog_body">%1$s polishes your words on this phone. Nothing is sent anywhere, so it also works with On this phone only and in a Private session.</string>
     <string name="phone_dialog_light">It always uses light polishing: filler sounds and spoken corrections go, and your own wording stays.</string>
     <string name="phone_dialog_styles">It uses the style you choose: light polishing keeps your own wording, full polishing also fixes grammar.</string>
-    <string name="setup_floating_keyboard_note">The voice keyboard also dictates in other apps. You can switch it on later in Settings under Typing.</string>
     <string name="phone_dialog_size">Download: %1$s. It is kept on this phone, and you can remove it at any time.</string>
     <string name="phone_dialog_metered">You are on mobile data, and this download is %1$s.</string>
     <string name="speaker_dialog_title">Download speaker labels</string>
@@ -856,11 +856,11 @@
     <string name="download_cancelled">Download cancelled</string>
     <string name="download_failed">Download failed</string>
     <string name="dictionary_editor_title">Words that matter</string>
-    <string name="dictionary_editor_helper">Names, terms and pronunciations, one per line. For other spellings, write the word, then | and the alternatives separated by commas, like: Kavya | Kavia, Kaavya. Saved on this phone; hints are sent only to your chosen connection.</string>
+    <string name="dictionary_editor_helper">One word per line. Add | and its mishearings to have them replaced: Kavya | Kavia, Kaavya. Saved on this phone. Models may get words as hints.</string>
     <string name="dictionary_editor_field">Your words &amp; names</string>
     <string name="dictionary_add_title">Add to dictionary</string>
     <string name="dictionary_add_confirm">Add</string>
-    <string name="dictionary_add_helper">BabbleScribe will listen for this spelling and use it when it writes your notes.</string>
+    <string name="dictionary_add_helper">Saved on this phone. Some speech and polishing models get it as a hint. To have mishearings replaced, add sounds-like spellings in Settings.</string>
     <string name="dictionary_add_field">Word or name</string>
     <string name="secret_show">Show</string>
     <string name="secret_hide">Hide</string>
@@ -1570,7 +1570,7 @@
     <string name="a11y_disc_decline">No thanks</string>
     <string name="a11y_disc_p1">BabbleScribe uses Android\'s Accessibility service only for the floating mic. It is not an accessibility tool for people with disabilities.</string>
     <string name="a11y_disc_p2">It can see which app is in front, which text field is focused and whether your keyboard is showing, so the mic can appear over text fields.</string>
-    <string name="a11y_disc_p3">It reads the text of the focused field just before and just after each paste, to check your dictated words landed so Undo can be offered, and again if you tap Undo, before it removes exactly those words. It also reads it to replace it for a voice command.</string>
+    <string name="a11y_disc_p3">It reads the text of the focused field just before and just after each paste, to add a space before your dictated words when needed and to check they landed so Undo can be offered, and again if you tap Undo, before it removes exactly those words. It also reads it to replace it for a voice command.</string>
     <string name="a11y_disc_p4">If you turn on voice commands, it also reads the field\'s text and sends it, with your spoken instruction, to your writing connection: your server or a cloud connection. If you have not chosen one, it goes to your paired server.</string>
     <string name="a11y_disc_p5">It skips fields that apps mark as passwords.</string>
     <string name="a11y_disc_p6">Apart from voice commands, what it sees on screen stays on your phone and is not saved. No data is used for ads or analytics.</string>
@@ -1915,7 +1915,6 @@
     <string name="l10n_su_g_step_of">Step %1$d of %2$d · %3$s</string>
     <string name="l10n_su_g_stage_choice">Speech recognition</string>
     <string name="l10n_su_g_stage_practice">Practice</string>
-    <string name="l10n_su_g_stage_floating">Floating mic</string>
     <string name="l10n_su_g_model_head">Get a speech model</string>
     <string name="l10n_su_g_model_body">BabbleScribe turns speech into text with a model stored on this phone. Nothing downloads until you tap the button.</string>
     <string name="l10n_su_g_fact_download">Download</string>
@@ -1942,7 +1941,6 @@
     <string name="l10n_su_g_other_model">Choose a different model</string>
     <string name="l10n_su_g_suggested_many">Suggested for many languages</string>
     <string name="l10n_su_g_back">Back</string>
-    <string name="l10n_su_g_back_cancel">Back and cancel download</string>
     <string name="l10n_su_g_download_recommended">Download recommended model</string>
     <string name="l10n_su_g_download_named">Download %1$s</string>
     <string name="l10n_su_g_fail_network">The download stopped before it finished. Check your connection, then tap Retry download to continue where it left off.</string>
@@ -1974,7 +1972,6 @@
     <string name="l10n_su_p_body">After you speak, BabbleScribe can remove fillers like \"um\", fix punctuation and capitals, and keep your meaning.</string>
     <string name="setup_polish_later">You can turn polishing on later in Settings, Polishing.</string>
     <string name="l10n_su_p_keep_going">You can keep going. The download continues in the background.</string>
-    <string name="l10n_su_f_head">Add the floating mic</string>
     <string name="l10n_su_f_body">A small mic floats over any app. Tap it to dictate into the field you are in.</string>
     <string name="l10n_su_f_on">Floating mic is on.</string>
     <string name="l10n_su_f_finish">Finish setup</string>
@@ -2739,4 +2736,18 @@
     <string name="problem_microphone_unavailable">Microphone unavailable</string>
     <string name="model_refused_notice">%1$s did not accept the model BabbleScribe asked for.</string>
     <string name="model_refused_use">Use %1$s</string>
+    <string name="setup_stage_other_apps">Other apps</string>
+    <string name="setup_dl_progress">Speech model: downloading %1$d%%</string>
+    <string name="setup_dl_starting">Speech model: download starting</string>
+    <string name="setup_dl_installing">Speech model: installing</string>
+    <string name="setup_dl_paused">The speech model download is paused.</string>
+    <string name="setup_dl_missing">The speech model is not downloaded yet.</string>
+    <string name="setup_dl_wait">You can try dictation when the speech model is ready.</string>
+    <string name="model_still_downloading">The speech model is still downloading. Try again when it finishes.</string>
+    <string name="home_head_downloading">The speech model is still downloading.</string>
+    <string name="home_head_download_stopped">The speech model download stopped.</string>
+    <string name="home_step_see_download">See the download</string>
+    <string name="setup_other_body">Both are optional. You can set them up later in Settings, Typing.</string>
+    <string name="setup_kbd_line">Switch to it with the keyboard button when you want to dictate.</string>
+    <string name="home_recent_empty_wait">Your notes appear here once you can dictate.</string>
 </resources>

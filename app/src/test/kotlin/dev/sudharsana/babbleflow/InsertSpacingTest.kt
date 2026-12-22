@@ -13,8 +13,29 @@ class InsertSpacingTest {
     }
 
     @Test fun `no space after whitespace, a line start, an opener, a joiner or a sign`() {
-        listOf(null, "", "a ", "a\n", "a\t", "a\u00A0", "(", "[", "{", "“", "‘", "«", "„", "¿", "¡", "say \"", "say '", "\"", "'", "well-", "and/", "name@", "#", "50%", "a—", "😀", "❤️")
+        listOf(null, "", "a ", "a\n", "a\t", "a\u00A0", "(", "[", "{", "“", "‘", "«", "„", "¿", "¡", "say \"", "say '", "well-", "and/", "name@", "#", "a—")
             .forEach { assertEquals("$it", false, spaced(it)) }
+    }
+
+    @Test fun `emoji, percent and signs end a phrase`() {
+        // The last two are what the keyboard sees of an emoji: one half of a pair.
+        listOf("50%", "5‰", "٥٪", "😀", "❤️", "👍🏽", "1️⃣", "20°", "Acme™", "\uDE00").forEach { assertEquals(it, true, spaced(it)) }
+        assertEquals(false, spaced("😀", "中"))
+    }
+
+    @Test fun `a lone straight quote is closing only to the one character reader`() {
+        for (quote in listOf("\"", "'")) {
+            assertEquals(true, spaced(quote))
+            assertEquals(false, spaced(quote, after = ""))
+        }
+    }
+
+    @Test fun `prices and currency signs`() {
+        assertEquals(" \$50", joinSpace("costs", "\$50"))
+        assertEquals("a sign without a number", "\$ and", joinSpace("costs", "\$ and"))
+        assertEquals("\$", joinSpace("costs", "\$"))
+        assertEquals(true, spaced("5€", "please"))
+        assertEquals(false, spaced("\$", "50"))
     }
 
     @Test fun `only words and openers get the space`() {

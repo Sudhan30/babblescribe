@@ -1,6 +1,8 @@
 # Play accessibility declaration: floating mic disclosure
 
-Paste the text below into the Play Console accessibility declaration so it matches the in app disclosure (`AccessibilityDisclosure.VERSION` 4).
+Paste the text below into the Play Console accessibility declaration so it matches the in app disclosure (`AccessibilityDisclosure.VERSION` 5).
+
+Changed in version 5: the paragraph about reading around each paste now says the read is also used to add a space before your dictated words when needed. Decided on 2026-12-22 (the owner delegated the decision).
 
 Changed in version 4: the voice command paragraph now names the writing connection and the paired server fallback. It no longer says "on your phone", because no text model on the phone handles commands.
 
@@ -16,7 +18,7 @@ BabbleScribe uses Android's Accessibility service only for the floating mic. It 
 
 It can see which app is in front, which text field is focused and whether your keyboard is showing, so the mic can appear over text fields.
 
-It reads the text of the focused field just before and just after each paste, to check your dictated words landed so Undo can be offered, and again if you tap Undo, before it removes exactly those words. It also reads it to replace it for a voice command.
+It reads the text of the focused field just before and just after each paste, to add a space before your dictated words when needed and to check they landed so Undo can be offered, and again if you tap Undo, before it removes exactly those words. It also reads it to replace it for a voice command.
 
 If you turn on voice commands, it also reads the field's text and sends it, with your spoken instruction, to your writing connection: your server or a cloud connection. If you have not chosen one, it goes to your paired server.
 

@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import dev.sudharsana.babbleflow.ui.theme.Spacing
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -59,7 +60,7 @@ internal object SharedNoteLines {
     val could = SharedNoteLines.phoneWroteIt(entry)
     val answers by produceState(false, entry.id, could) {
         value = false
-        if (could) value = runCatching { SharedNoteLines.serverAnswers(c) }.getOrDefault(false)
+        if (could) value = runCatching { SharedNoteLines.serverAnswers(c) }.getOrElse { if (it is CancellationException) throw it else false }
     }
     return could && answers
 }

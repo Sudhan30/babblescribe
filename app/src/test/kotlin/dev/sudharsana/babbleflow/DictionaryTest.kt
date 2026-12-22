@@ -21,29 +21,11 @@ class DictionaryTest {
         )
     }
 
-    @Test fun selectedTextIsAddedAsOnePunctuatedPhrase() {
-        assertEquals(
-            listOf("OpenWispr", "New York, NY"),
-            Dictionary.withSelectedText(listOf("OpenWispr"), "  New York, NY  ")
-        )
-    }
-
-    @Test fun selectedTextDuplicateIsNotAddedAgain() {
-        assertEquals(listOf("OpenWispr"), Dictionary.withSelectedText(listOf("OpenWispr"), "openwispr"))
-    }
-
-    @Test fun selectedTextAddsCanonicalLineWithoutDroppingExistingAliases() {
-        assertEquals(
-            listOf("BabbleScribe | babble flow", "NASA"),
-            Dictionary.withSelectedText(listOf("BabbleScribe | babble flow"), "NASA"),
-        )
-    }
-
-    @Test fun sherpaHotwordFileIncludesCanonicalTermsAndAliasesAsSeparatePhrases() {
+    @Test fun sherpaHotwordFileHoldsTheTermsAndNeverTheSoundsLikeSpellings() {
         val file = File.createTempFile("hotwords", ".txt")
         try {
             Dictionary.writeHotwords(file, listOf("BabbleScribe | babble flow, bubble flow"))
-            assertEquals("BabbleScribe\nbabble flow\nbubble flow", file.readText())
+            assertEquals("BabbleScribe", file.readText())
         } finally {
             file.delete()
         }

@@ -394,6 +394,7 @@
     <string name="corr_problem_already">Ya está en tu diccionario.</string>
     <string name="corr_problem_other">Esa grafía ya pertenece a “%1$s” en tu diccionario.</string>
     <string name="corr_problem_large">Tu diccionario está lleno.</string>
+    <string name="dictionary_problem_negation">No se guardó. “%1$s” y su grafía de cómo suena difieren en una negación, lo que cambiaría el sentido.</string>
     <string name="insights_typing_default_hint">Promedio predeterminado: %1$d palabras por minuto. Cámbialo para ajustarlo a tu ritmo de escritura. Esta preferencia se guarda solo en este teléfono.</string>
     <string name="insights_typing_use_average">Usar promedio (%1$d palabras/minuto)</string>
     <string name="insights_typing_estimate_hint">A %1$d palabras/minuto. Esta estimación excluye edición, revisión y procesamiento; no es un ahorro de tiempo medido.</string>
@@ -432,7 +433,6 @@
     <string name="phone_dialog_body">%1$s pule tus palabras en este teléfono. No se envía nada a ningún sitio, así que también funciona con «Solo en este teléfono» y en una sesión privada.</string>
     <string name="phone_dialog_light">Siempre usa un pulido ligero: se quitan las muletillas y las correcciones habladas, y tus palabras se conservan.</string>
     <string name="phone_dialog_styles">Usa el estilo que elijas: el pulido ligero conserva tus palabras, el pulido completo también corrige la gramática.</string>
-    <string name="setup_floating_keyboard_note">El teclado de voz también dicta en otras aplicaciones. Puedes activarlo más tarde en Ajustes, en Entrada.</string>
     <string name="phone_dialog_size">Descarga: %1$s. Se guarda en este teléfono y puedes quitarla cuando quieras.</string>
     <string name="phone_dialog_metered">Estás con datos móviles y esta descarga es de %1$s.</string>
     <string name="speaker_dialog_title">Descargar las etiquetas de hablantes</string>
@@ -851,11 +851,11 @@
     <string name="download_cancelled">Descarga cancelada</string>
     <string name="download_failed">Descarga fallida</string>
     <string name="dictionary_editor_title">Palabras importantes</string>
-    <string name="dictionary_editor_helper">Nombres, términos y pronunciaciones, uno por línea. Para otras grafías, escribe la palabra, luego | y las alternativas separadas por comas, así: Kavya | Kavia, Kaavya. Se guarda en este teléfono; las pistas solo se envían a la conexión que elijas.</string>
+    <string name="dictionary_editor_helper">Una palabra por línea. Añade | y cómo se oye mal para sustituirlo: Kavya | Kavia, Kaavya. Se guarda en este teléfono. Los modelos pueden recibir las palabras como pistas.</string>
     <string name="dictionary_editor_field">Tus palabras y nombres</string>
     <string name="dictionary_add_title">Añadir al diccionario</string>
     <string name="dictionary_add_confirm">Añadir</string>
-    <string name="dictionary_add_helper">BabbleScribe buscará esta grafía y la usará al escribir tus notas.</string>
+    <string name="dictionary_add_helper">Se guarda en este teléfono. Algunos modelos de voz y de pulido la reciben como pista. Para sustituir lo mal oído, añade en Ajustes las grafías de cómo suena.</string>
     <string name="dictionary_add_field">Palabra o nombre</string>
     <string name="secret_show">Mostrar</string>
     <string name="secret_hide">Ocultar</string>
@@ -1565,7 +1565,7 @@
     <string name="a11y_disc_decline">No, gracias</string>
     <string name="a11y_disc_p1">BabbleScribe usa el servicio de Accesibilidad de Android solo para el micrófono flotante. No es una herramienta de accesibilidad para personas con discapacidad.</string>
     <string name="a11y_disc_p2">Puede ver qué aplicación está al frente, qué campo de texto tiene el foco y si el teclado está visible, para que el micrófono pueda aparecer sobre los campos de texto.</string>
-    <string name="a11y_disc_p3">Lee el texto del campo con el foco justo antes y justo después de cada pegado, para comprobar que tus palabras dictadas llegaron y poder ofrecer Deshacer, y de nuevo si pulsas Deshacer, antes de quitar exactamente esas palabras. También lo lee para reemplazarlo con un comando de voz.</string>
+    <string name="a11y_disc_p3">Lee el texto del campo con el foco justo antes y justo después de cada pegado, para añadir un espacio antes de tus palabras dictadas cuando haga falta y para comprobar que llegaron y poder ofrecer Deshacer, y de nuevo si pulsas Deshacer, antes de quitar exactamente esas palabras. También lo lee para reemplazarlo con un comando de voz.</string>
     <string name="a11y_disc_p4">Si activas los comandos de voz, también lee el texto del campo y lo envía, junto con tu instrucción hablada, a tu conexión de redacción: tu servidor o una conexión en la nube. Si no has elegido ninguna, va a tu servidor emparejado.</string>
     <string name="a11y_disc_p5">Omite los campos que las aplicaciones marcan como contraseñas.</string>
     <string name="a11y_disc_p6">Salvo en los comandos de voz, lo que ve en pantalla se queda en tu teléfono y no se guarda. Ningún dato se usa para publicidad ni analíticas.</string>
@@ -1909,7 +1909,6 @@
     <string name="l10n_su_g_step_of">Paso %1$d de %2$d · %3$s</string>
     <string name="l10n_su_g_stage_choice">Reconocimiento de voz</string>
     <string name="l10n_su_g_stage_practice">Práctica</string>
-    <string name="l10n_su_g_stage_floating">Micrófono flotante</string>
     <string name="l10n_su_g_model_head">Consigue un modelo de voz</string>
     <string name="l10n_su_g_model_body">BabbleScribe convierte la voz en texto con un modelo guardado en este teléfono. No se descarga nada hasta que toques el botón.</string>
     <string name="l10n_su_g_fact_download">Descarga</string>
@@ -1936,7 +1935,6 @@
     <string name="l10n_su_g_other_model">Elegir otro modelo</string>
     <string name="l10n_su_g_suggested_many">Sugerido para muchos idiomas</string>
     <string name="l10n_su_g_back">Atrás</string>
-    <string name="l10n_su_g_back_cancel">Volver y cancelar la descarga</string>
     <string name="l10n_su_g_download_recommended">Descargar el modelo recomendado</string>
     <string name="l10n_su_g_download_named">Descargar %1$s</string>
     <string name="l10n_su_g_fail_network">La descarga se detuvo antes de terminar. Revisa tu conexión y toca Reintentar la descarga para continuar donde se quedó.</string>
@@ -1968,7 +1966,6 @@
     <string name="l10n_su_p_body">Después de hablar, BabbleScribe puede quitar muletillas como \"eh\", corregir la puntuación y las mayúsculas, y conservar tu significado.</string>
     <string name="setup_polish_later">Puedes activar el pulido más adelante en Ajustes, Pulido.</string>
     <string name="l10n_su_p_keep_going">Puedes seguir. La descarga continúa en segundo plano.</string>
-    <string name="l10n_su_f_head">Añade el micrófono flotante</string>
     <string name="l10n_su_f_body">Un pequeño micrófono flota sobre cualquier app. Tócalo para dictar en el campo donde estés.</string>
     <string name="l10n_su_f_on">El micrófono flotante está activado.</string>
     <string name="l10n_su_f_finish">Terminar la configuración</string>
@@ -2733,4 +2730,18 @@
     <string name="problem_microphone_unavailable">Micrófono no disponible</string>
     <string name="model_refused_notice">%1$s no aceptó el modelo que pidió BabbleScribe.</string>
     <string name="model_refused_use">Usar %1$s</string>
+    <string name="setup_stage_other_apps">Otras apps</string>
+    <string name="setup_dl_progress">Modelo de voz: descargando %1$d%%</string>
+    <string name="setup_dl_starting">Modelo de voz: iniciando la descarga</string>
+    <string name="setup_dl_installing">Modelo de voz: instalando</string>
+    <string name="setup_dl_paused">La descarga del modelo de voz está en pausa.</string>
+    <string name="setup_dl_missing">El modelo de voz aún no está descargado.</string>
+    <string name="setup_dl_wait">Podrás probar el dictado cuando el modelo de voz esté listo.</string>
+    <string name="model_still_downloading">El modelo de voz aún se está descargando. Inténtalo de nuevo cuando termine.</string>
+    <string name="home_head_downloading">El modelo de voz aún se está descargando.</string>
+    <string name="home_head_download_stopped">La descarga del modelo de voz se detuvo.</string>
+    <string name="home_step_see_download">Ver la descarga</string>
+    <string name="setup_other_body">Ambos son opcionales. Puedes configurarlos más tarde en Ajustes, en Entrada.</string>
+    <string name="setup_kbd_line">Cámbiate a él con el botón de teclado cuando quieras dictar.</string>
+    <string name="home_recent_empty_wait">Tus notas aparecerán aquí cuando puedas dictar.</string>
 </resources>
