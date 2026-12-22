@@ -1,0 +1,104 @@
+package dev.sudharsana.babbleflow
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** A spoken correction the negation guard excuses must also be acted on (ADR-009, 2026-12-22). */
+class SpokenCorrectionsTest {
+    private fun accepted(vararg cases: Pair<String, String>) = cases.forEach { (raw, out) -> assertTrue("$raw -> $out", SpokenCorrections.resolved(raw, out)) }
+    private fun refused(vararg cases: Pair<String, String>) = cases.forEach { (raw, out) -> assertFalse("$raw -> $out", SpokenCorrections.resolved(raw, out)) }
+
+    private val seen = "Um, so I wanted to, uh, check if we can move the meeting to Thursday, no, Friday at ten. I don't think Monday works."
+
+    @Test fun `the seen answer is refused and the right one passes`() {
+        val wrong = "I wanted to check if we can move the meeting to Thursday, or Friday at ten. I don't think Monday works."
+        val right = "I wanted to check if we can move the meeting to Friday at ten. I don't think Monday works."
+        assertEquals(seen, PolishSample.EXAMPLE)
+        refused(seen to wrong)
+        accepted(seen to right, seen to PolishSample.EXAMPLE)
+        assertEquals(right, FaithfulCleanup.validate(seen, right))
+        assertThrows(IllegalArgumentException::class.java) { FaithfulCleanup.validate(seen, wrong) }
+        // A cloud reply stays trusted on spoken corrections.
+        assertEquals(wrong, FaithfulCleanup.validate(seen, wrong, checkNegation = false))
+    }
+
+    @Test fun `every way of offering both days is refused, and so is keeping only the old one`() {
+        val raw = "Meet on Thursday, no, Friday."
+        listOf("Thursday or Friday", "Thursday, or Friday", "Thursday or on Friday", "either Thursday or maybe Friday", "Thursday and Friday", "Thursday, Friday",
+            "Thursday/Friday", "Thursday to Friday", "Thursday & Friday", "Thu or Fri", "Thursday").forEach { refused(raw to "Meet on $it.") }
+        listOf("Meet on Friday.", "Meet on Thursday, no, Friday.", "Meet on Thursday. No, Friday.", "Meet on Thursday, or no, Friday.", "Meet on Fri.").forEach { accepted(raw to it) }
+    }
+
+    @Test fun `months`() {
+        refused("We ship in June, no, July." to "We ship in June or July.", "We ship in June, no, July." to "We ship in June.",
+            "We ship in June, no sorry, July." to "We ship in June, July.")
+        accepted("We ship in June, no, July." to "We ship in July.", "We ship in June, no, July." to "We ship in June, no, July.")
+    }
+
+    @Test fun `numbers, as words or digits, with units and cues`() {
+        val twenty = "I need it in twenty minutes, no, thirty minutes."
+        refused(twenty to "I need it in 20 or 30 minutes.", twenty to "I need it in 20 minutes or 30 minutes.", twenty to "I need it in 20 minutes.",
+            "Buy 3, no, 4 apples." to "Buy 3 or 4 apples.", "Buy three, no, four apples." to "Buy 3, 4 apples.",
+            "Come at five, no sorry, six." to "Come at 5 p.m. to 6.", "Come at 6pm, no, 7pm." to "Come at 6pm or 7pm.",
+            "Meet at ten, no, eleven." to "Meet at 10:00 or 11:00.", "Pay twenty five, no, thirty five." to "Pay 25 and 35.",
+            "Meet in 20 minutes? No, no. 10 minutes." to "Meet in 20 or 10 minutes.", "The box weighs five kilos no six kilos" to "The box weighs five or six kilos.",
+            "Order two thousand, no, three thousand." to "Order 2,000/3,000.")
+        accepted(twenty to "I need it in 30 minutes.", twenty to "I need it in thirty minutes.", twenty to "I need it in twenty minutes, no, thirty minutes.",
+            "Buy 3, no, 4 apples." to "Buy four apples.", "Pay twenty five, no, thirty five." to "Pay 35.",
+            "Meet in 20 minutes? No, no. 10 minutes." to "Can we meet in 10 minutes?", "Meet at ten, no, eleven." to "Meet at 11:00.",
+            "Order two thousand, no, three thousand." to "Order 3,000.")
+    }
+
+    @Test fun `the same values elsewhere in the note do not count against the answer`() {
+        val raw = "Thursday or Friday would suit Ana. Book Thursday, no, Friday."
+        accepted(raw to "Thursday or Friday would suit Ana. Book Friday.")
+        refused(raw to "Thursday or Friday would suit Ana. Book Thursday or Friday.")
+        accepted("Friday is busy. Book Thursday, no, Friday." to "Friday is busy. Book Friday.")
+        refused("Friday is busy. Book Thursday, no, Friday." to "Friday is busy. Book Thursday.")
+        // Kept as spoken, with a repeat of the new day dropped elsewhere.
+        accepted("Friday it is. Thursday, no, Friday." to "Thursday, no, Friday.")
+        accepted("The fee is 5 to 6 dollars. Room 5, no, 7." to "The fee is 5 to 6 dollars. Room 7.")
+    }
+
+    @Test fun `several corrections in one text are each held`() {
+        val raw = "Meet Monday, no, Tuesday. Pay 5, no, 6 dollars."
+        accepted(raw to "Meet Tuesday. Pay 6 dollars.")
+        refused(raw to "Meet Tuesday. Pay 5 or 6 dollars.", raw to "Meet Monday or Tuesday. Pay 6 dollars.")
+        val chain = "Come Monday, no, Tuesday, no, Wednesday."
+        accepted(chain to "Come Wednesday.")
+        refused(chain to "Come Monday or Wednesday.")
+        val twice = "Seat 5, no, 6. Row 5, no, 7."
+        accepted(twice to "Seat 6. Row 7.")
+        refused(twice to "Seat 6. Row 5 or 7.")
+    }
+
+    @Test fun `a no that is an answer, and text with no correction, is never refused`() {
+        accepted("Is it Thursday? No, Friday." to "Is it Thursday or Friday?", "Did you buy 5? No, 6." to "Did you buy 5 or 6?",
+            "We have 2, no one, 3 came." to "We have 2 or 3.", "Thursday, no meeting. Friday." to "Thursday or Friday.",
+            "I have five, no more than that. Six would be a stretch." to "I have five or six.", "No, Friday is fine, not Thursday." to "Thursday or Friday.",
+            "Thursday or Friday." to "Thursday or Friday.", "Come on Thursday." to "Come on Thursday or Friday.", "" to "")
+    }
+
+    @Test(timeout = 60_000) fun `long text takes linear time`() {
+        fun millis(raw: String, out: String): Long {
+            val start = System.nanoTime()
+            SpokenCorrections.resolved(raw, out)
+            return (System.nanoTime() - start) / 1_000_000
+        }
+        val corrections = "Meet on Thursday, no, Friday, or in 5, no, 6 days ".repeat(20_000)
+        val numbers = "one two three 4 5 and or , ".repeat(40_000) + "no, 6"
+        val plain = "we talked about the plan and nobody minded ".repeat(25_000)
+        val noes = "no, ".repeat(250_000)
+        millis(corrections.take(50_000), corrections.take(50_000))
+        // A resolved answer passes, so every one of the 40,000 corrections is looked at. A kept one would skip that work.
+        val resolved = "Meet on Friday, or in 6 days ".repeat(20_000)
+        assertTrue(SpokenCorrections.resolved(corrections, resolved))
+        for ((text, out) in listOf(corrections to resolved, corrections to corrections, numbers to numbers, plain to plain, noes to noes)) {
+            val took = millis(text, out)
+            assertTrue("$took ms for ${text.length} characters", took < 10_000)
+        }
+    }
+}
