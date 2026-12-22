@@ -39,8 +39,7 @@ import javax.crypto.KeyGenerator
  * A screen reader hears a change to the Recorder or Home headline, a Recorder error and the Recorder's message line without exploring the screen again.
  * Polite on purpose: it waits for the reader to finish speaking and never interrupts.
  *
- * The headline has two readings that must stay apart: touching the visible words reads them in full, step counter included, and a change of phase
- * (start, pause, fail) is announced once as the phase alone. A tick of the step counter is announced by nothing.
+ * The Recorder headline announces its own words, step counter included. Home announces the phase alone and no tick.
  *
  * Some tests record the accessibility events Compose sends and check that the node named as the source of a content change is the live region:
  * a screen reader takes the live region from the source of the event, so a flag on a node that is never a source would stay silent.
@@ -135,75 +134,43 @@ class RecorderLiveRegionTest {
         assertTrue("whatever else it sends the live box is only a subtree event", log.events.filter { it.second == liveId }.all { it.first == AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE })
     }
 
-    @Test fun `the Recorder headline is a polite live region that speaks the phase before and after recording starts`() {
+    @Test fun `the Recorder headline is a polite live region before and after recording starts`() {
         compose.setContent { BabbleFlowApp(compose.activity, startScreen = "studio", repository = history, studioController = studio) }
         compose.waitUntilIdling { hasTag("studio-headline") }
         assertEquals(LiveRegionMode.Polite, liveRegion("studio-headline"))
-        assertEquals("Ready to record.", spoken("studio-headline"))
+        compose.onNodeWithTag("studio-headline").assertTextEquals("Ready to record.")
         compose.runOnUiThread { studio.start() }
         compose.waitUntilIdling { studio.state.value.phase == StudioPhase.RECORDING && hasTag("studio-headline") }
         assertEquals(LiveRegionMode.Polite, liveRegion("studio-headline"))
-        assertEquals(studioAnnouncement(compose.activity, studio.state.value, true), spoken("studio-headline"))
-        // The visible words stay in the tree for everyone: not hidden, and not a live region themselves.
-        val words = compose.onNodeWithTag("studio-headline", useUnmergedTree = true).onChildren().onFirst()
-        words.assertTextEquals(studioHeadline(compose.activity, studio.state.value, true))
-        assertFalse("the visible words are in the reader's tree", words.fetchSemanticsNode().config.contains(SemanticsProperties.HideFromAccessibility))
-        assertEquals("the visible words are not a live region", null, words.fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion))
+        compose.onNodeWithTag("studio-headline").assertTextEquals(studioHeadline(compose.activity, studio.state.value, true))
     }
 
-    @Test fun `the headline announces the phase and never the step counter`() {
-        val c = compose.activity
-        val transcribing = StudioState(phase = StudioPhase.PROCESSING, chunk = 2, chunks = 5)
-        assertEquals("Transcribing 2 of 5", studioHeadline(c, transcribing, true))
-        assertEquals("Transcribing…", studioAnnouncement(c, transcribing, true))
-        val polishing = StudioState(phase = StudioPhase.PROCESSING, stage = StudioStage.CLEANING, section = 3, sections = 4)
-        assertEquals("Polishing 3 of 4", studioHeadline(c, polishing, true))
-        assertEquals("Polishing…", studioAnnouncement(c, polishing, true))
-        // Pause and failure are phase changes and still differ.
-        assertEquals("Paused.", studioAnnouncement(c, StudioState(phase = StudioPhase.RECORDING, paused = true), true))
-        assertEquals(studioHeadline(c, StudioState(phase = StudioPhase.ERROR), true), studioAnnouncement(c, StudioState(phase = StudioPhase.ERROR), true))
-    }
-
-    @Test fun `touching the Recorder headline reads the full words with the step counter and the live box is not a second stop`() {
-        var state by mutableStateOf(StudioState(phase = StudioPhase.PROCESSING, chunk = 2, chunks = 5))
-        val log = showRecorded { StudioHeadline(state, true) }
-        compose.waitUntilIdling { hasTag("studio-headline") }
-        val box = log.info(node("studio-headline").id)
-        val words = log.info(textNodeId("Transcribing 2 of 5"))
-        // What a reader lands on and speaks when the person touches the headline: the full line.
-        assertEquals("Transcribing 2 of 5", words.text.toString())
-        assertTrue("the words are a stop", words.isScreenReaderFocusable)
-        assertFalse("the words are not hidden from the reader", compose.onAllNodesWithText("Transcribing 2 of 5", useUnmergedTree = true).fetchSemanticsNodes().single().config.contains(SemanticsProperties.HideFromAccessibility))
-        // The live box says the phase alone, and swiping does not stop on it: that would read the same words twice in a row.
-        assertEquals("Transcribing…", box.contentDescription.toString())
-        assertFalse("the live box is not a second stop", box.isScreenReaderFocusable)
-    }
-
-    @Test fun `a Recorder state change is announced once and a step counter tick announces nothing`() {
+    /**
+     * The live region is the visible text itself, as on the meeting screen. A live box around it, meant to keep the step counter quiet, made TalkBack
+     * repeat the phase at every step, so every step is read with its number instead.
+     */
+    @Test fun `the Recorder headline is one stop that announces itself at each change, step counter included`() {
         var state by mutableStateOf(StudioState(phase = StudioPhase.READY))
         val log = showRecorded { StudioHeadline(state, true) }
         compose.waitUntilIdling { hasTag("studio-headline") }
         val id = node("studio-headline").id
-        fun change(next: StudioState, spoken: String) {
+        fun change(next: StudioState, words: String) {
             log.events.clear()
             compose.runOnUiThread { state = next }
-            compose.waitUntilIdling { spoken("studio-headline") == spoken && log.from(id, AccessibilityEvent.CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION) > 0 }
-            assertEquals("$spoken: the live box is the source of exactly one description change", 1, log.from(id, AccessibilityEvent.CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION))
+            // Compose names a changed text with no change type of its own, so any content change from the live node counts.
+            compose.waitUntilIdling { compose.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() && log.from(id) > 0 }
+            // The same node is still the headline, and what a reader is handed is the visible line itself.
+            assertEquals(id, node("studio-headline").id)
+            assertEquals(LiveRegionMode.Polite, liveRegion("studio-headline"))
+            assertEquals(words, log.info(id).text.toString())
+            assertTrue("the headline is a stop", log.info(id).isScreenReaderFocusable)
+            assertEquals("no second wording is put on it", null, spoken("studio-headline"))
         }
         change(StudioState(phase = StudioPhase.RECORDING), "Listening…")
         change(StudioState(phase = StudioPhase.RECORDING, paused = true), "Paused.")
-        change(StudioState(phase = StudioPhase.PROCESSING, chunk = 1, chunks = 5), "Transcribing…")
-        change(StudioState(phase = StudioPhase.ERROR), studioAnnouncement(compose.activity, StudioState(phase = StudioPhase.ERROR), true))
-
-        change(StudioState(phase = StudioPhase.PROCESSING, chunk = 1, chunks = 5), "Transcribing…")
-        log.events.clear()
-        compose.runOnUiThread { state = state.copy(chunk = 2) }
-        compose.waitUntilIdling { compose.onAllNodesWithText("Transcribing 2 of 5", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        // The zero events check needs the accessibility event batch to flush, so this one waits a fixed time.
-        flushEvents()
-        assertEquals("the words on screen moved on", "Transcribing 2 of 5", log.info(textNodeId("Transcribing 2 of 5")).text.toString())
-        assertEquals("the phase did not change", "Transcribing…", spoken("studio-headline"))
-        assertNoAnnouncement(log, id)
+        change(StudioState(phase = StudioPhase.PROCESSING, chunk = 1, chunks = 5), "Transcribing 1 of 5")
+        change(StudioState(phase = StudioPhase.PROCESSING, chunk = 2, chunks = 5), "Transcribing 2 of 5")
+        change(StudioState(phase = StudioPhase.ERROR), studioHeadline(compose.activity, StudioState(phase = StudioPhase.ERROR), true))
     }
 
     @Test fun `a Recorder error is announced as one polite message and it is the source of its change event`() {

@@ -154,22 +154,16 @@ internal fun studioHeadline(c: Context, state: StudioState, microphone: Boolean)
     StudioPhase.ERROR -> R.string.studio_head_error
 })
 
-/** What a screen reader announces when [studioHeadline] changes: the phase without a step counter. */
-internal fun studioAnnouncement(c: Context, state: StudioState, microphone: Boolean): String = studioHeadline(c, state.copy(chunk = 0, section = 0), microphone)
-
 /**
- * The Recorder headline. Two things a screen reader does with it, kept apart:
- * * Touching it reads the visible words in full, step counter included ("Transcribing 2 of 5"). The text is not a live region, so a tick of the counter says nothing by itself.
- * * Starting, pausing or failing is announced once, politely, by the box around it: a live region whose description is the phase alone ([studioAnnouncement]).
- *
- * The box is not a second stop when swiping: it has a child, does not merge its children, so the reader lands on the text and not on the box.
+ * The Recorder headline: a polite live region on the words themselves, so starting, pausing and failing are announced and the headline is one stop.
+ * It speaks every step of the counter too: a live box around it, meant to keep the counter quiet, made TalkBack repeat the phase at every step.
  */
 @Composable
 internal fun StudioHeadline(state: StudioState, microphone: Boolean, modifier: Modifier = Modifier) {
-    val context = localizedContext()
-    Box(modifier.testTag("studio-headline").semantics { liveRegion = LiveRegionMode.Polite; contentDescription = studioAnnouncement(context, state, microphone) }) {
-        Text(studioHeadline(context, state, microphone), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-    }
+    Text(
+        studioHeadline(localizedContext(), state, microphone), modifier.testTag("studio-headline").semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface,
+    )
 }
 
 private fun resultLabel(c: Context, outcome: String): String = c.getString(when (outcome) {
