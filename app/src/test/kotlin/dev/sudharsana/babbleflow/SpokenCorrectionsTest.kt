@@ -82,6 +82,76 @@ class SpokenCorrectionsTest {
             "Thursday or Friday." to "Thursday or Friday.", "Come on Thursday." to "Come on Thursday or Friday.", "" to "")
     }
 
+    @Test fun `p m at the very start of either text is read`() {
+        accepted("p.m. works, I know that." to "p.m. works, I know that.", "a.m. or not" to "a.m. or not", "No, not now." to "p.m. No.",
+            "p.m. is fine. Come at 5, no, 6." to "p.m. is fine. Come at 6.")
+        refused("p.m. is fine. Come at 5, no, 6." to "p.m. is fine. Come at 5 or 6.", "Come at 5, no, 6." to "p.m. 5 or 6.")
+        assertEquals("p.m. works, I know that.", FaithfulCleanup.validate("p.m. works, I know that.", "p.m. works, I know that."))
+    }
+
+    @Test fun `keeping only the old clock time is refused`() {
+        val digits = "Meet at 10:30, no, 11:30."
+        refused(digits to "Meet at 10:30.", digits to "Meet at 10:30 or 11:30.")
+        accepted(digits to "Meet at 11:30.", digits to digits)
+        val words = "Meet at ten thirty, no, eleven thirty."
+        refused(words to "Meet at 10:30.", words to "Meet at ten thirty.")
+        accepted(words to "Meet at 11:30.", words to "Meet at eleven thirty.")
+    }
+
+    @Test fun `the two offered in reverse or as a range are refused`() {
+        val raw = "Meet on Thursday, no, Friday."
+        listOf("Friday or Thursday", "Friday, Thursday", "Thursday-Friday", "Thursday–Friday", "Thursday — Friday").forEach { refused(raw to "Meet on $it.") }
+        refused("Wait 20, no, 30 minutes." to "Wait 20-30 minutes.")
+    }
+
+    @Test fun `numbered items are not corrections`() {
+        accepted("Read No. 5, No. 6 and No. 7, but do not skip." to "Read numbers 5, 6 and 7, but do not skip.",
+            "Flat 5, No. 6 Elm Street" to "Flat 5, #6 Elm Street")
+    }
+
+    @Test fun `one kept correction does not excuse a second one that is wrong`() {
+        val raw = "Book Thursday, no, Friday. Pay Thursday, no, Friday."
+        refused(raw to "Book Thursday, no, Friday. Pay Thursday or Friday.", raw to "Book Thursday, no, Friday. Pay Thursday.")
+        accepted(raw to "Book Thursday, no, Friday. Pay Friday.", raw to raw)
+    }
+
+    @Test fun `a value the answer rejects with not is not offered`() {
+        accepted("I don't think Monday works. Meet Thursday, no, Friday." to "I don't think Monday works. Meet not Thursday, Friday.")
+    }
+
+    @Test fun `what the original already offers, or splits into sentences, does not count`() {
+        accepted("Thursday or Friday suits Ana. Thursday was booked. Book Thursday, no, Friday." to "Thursday or Friday suits Ana. Thursday was booked. On Thursday, book Friday.",
+            "Meet on Thursday, no, Friday." to "Cancel Thursday. And Friday works.")
+    }
+
+    @Test fun `what is not a correction is not held to one`() {
+        accepted(
+            // A day needs a comma after the "no" unless a cue follows.
+            "Thursday, no Friday delivery." to "Thursday or Friday delivery.",
+            // A number needs a pause after the "no" unless the unit repeats.
+            "Of the 5, no 6 year old may enter." to "Of the 5 or 6 year olds none may enter.",
+            "We rang 2, no, one answered." to "We rang 2, 1 answered.",
+            // Words before the "no" must repeat or end the clause.
+            "Two votes no, three people abstained." to "2 or 3 people abstained.")
+    }
+
+    @Test fun `no input makes the check throw anything but a refusal`() {
+        val pieces = listOf("p.m.", "a.m", "P.", "no", "No", "not", "sorry", "I", "mean", "Thursday", "Fri", "may", "ten", "thirty", "hundred", "thousand", "one", "and", "or",
+            "5", "10:30", "2,000", "2.5", "999999999999999999999", "௫", "１", "𝟝", "😀", "நாளை", "’", "'", ".", ",", ":", "-", "—", "/", "&", "?", "\n", " ", " ", " ", "m", "a", "p")
+        val random = kotlin.random.Random(20261222)
+        fun text() = buildString { repeat(random.nextInt(24)) { if (random.nextInt(12) == 0) append(random.nextInt(0x10000).toChar()) else append(pieces.random(random)) } }
+        repeat(20_000) {
+            val raw = text(); val out = if (random.nextBoolean()) text() else raw
+            try {
+                SpokenCorrections.resolved(raw, out)
+                FaithfulCleanup.validate(raw, out)
+            } catch (_: IllegalArgumentException) {
+            } catch (e: Throwable) {
+                throw AssertionError("$raw -> $out", e)
+            }
+        }
+    }
+
     @Test(timeout = 60_000) fun `long text takes linear time`() {
         fun millis(raw: String, out: String): Long {
             val start = System.nanoTime()

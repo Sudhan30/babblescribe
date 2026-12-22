@@ -328,7 +328,7 @@ Input JSON contains target and read-only before_context/after_context, language 
         if(checkNegation) {
             TextMeaning.requirePreserved(raw,text)
             // The "no" of "Thursday, no, Friday" is excused above, so the answer must also act on the correction or keep it.
-            require(SpokenCorrections.resolved(raw,text)) {"Polishing changed too much"}
+            require(SpokenCorrections.resolved(raw,text)) {PolishNotices.CHANGED_TOO_MUCH}
         }
         val allowed=allowedNumbers(raw)
         require(digitRuns(text).all {it in allowed}) {"A number was invented"}
