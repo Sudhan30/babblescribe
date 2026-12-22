@@ -237,10 +237,11 @@ class NoteSaveStateTest {
             runBlocking { repo.setTypedTitle("n", "My own") }
             readHistoryAgain()
             compose.waitUntilIdling { runCatching { compose.onNodeWithTag("transcript-title").assertTextEquals("My own") }.isSuccess }
-            typeText("um hello there, edited")
             compose.onNodeWithTag("suggest-title").performScrollTo().performClick()
             compose.waitUntilIdling { exists("title-chip") }
-            compose.onNodeWithTag("title-chip").performClick()
+            // The suggestion needs a saved text, so the edit is typed while its chip waits.
+            typeText("um hello there, edited")
+            compose.onNodeWithTag("title-chip").performScrollTo().performClick()
             compose.waitUntilIdling { stored()?.title == "Rent and repairs" && !exists("title-chip") }
             compose.onNodeWithTag("transcript-title").assertTextEquals("Rent and repairs")
             assertTrue("the text is still unsaved, so Save must stay", saveDrawn())

@@ -39,7 +39,8 @@ class StudioCorrectionCardTest {
         val c = compose.activity; c.appPrefs().edit().clear().commit()
         shadowOf(c.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "sc-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
+        history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "sc-${UUID.randomUUID()}.db"), AesHistoryCipher { key }), null,
+            NoteVersions(NoteVersionDatabase(c, "scv-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
         val profile = ProviderProfile("fixture", "My GPU", "speech", "transcription", "https://speech.example/v1", "whisper-large-v3", allowNoKey = true)
         c.saveConnection(profile, ""); c.activateSpeech(profile)
         val route = StudioRoute(false, profile.model, profile.name, profile.speechConfig())
@@ -61,6 +62,22 @@ class StudioCorrectionCardTest {
         compose.waitForIdle()
     }
 
+    @Test fun `Save changes keeps words saved on the note page since, and otherwise updates one edit`() {
+        CorrectionOffers.expansionSource = { emptyList() }
+        recordAndFix()
+        val id = studio.state.value.entryId!!
+        fun versions() = kotlinx.coroutines.runBlocking { history.versionsOf(id) }.map { it.text }
+        fun saveOnRecorder(words: String) {
+            compose.onNodeWithTag("result-text").performScrollTo().performTextReplacement(words)
+            compose.onNodeWithText("Save changes").performScrollTo().performClick()
+            compose.waitUntilIdling { words in versions() && studio.state.value.text?.text == words }
+        }
+        saveOnRecorder("A second fix")
+        assertEquals(listOf(spoken, "A second fix"), versions())
+        kotlinx.coroutines.runBlocking { history.update(id, "Words saved on the note page", "", false, "note") }
+        saveOnRecorder("A third fix")
+        assertTrue(versions().toString(), "Words saved on the note page" in versions())
+    }
     @Test fun `a typed fix then Save edits shows the card`() {
         CorrectionOffers.expansionSource = { emptyList() }
         recordAndFix()
