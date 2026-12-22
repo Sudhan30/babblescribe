@@ -10,6 +10,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.graphics.asAndroidBitmap
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -42,6 +44,7 @@ class PolishedInTabsScreenTest {
     private var hold: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     private var answer = "Meeting at 11 on Friday."
     private lateinit var repo: TranscriptRepository
+    private lateinit var reads: GatedCipher
     private lateinit var note: TranscriptEntry
 
     @Before fun setup() {
@@ -57,12 +60,35 @@ class PolishedInTabsScreenTest {
             hold?.await()
             answer
         }
-        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); val cipher = AesHistoryCipher { key }
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); val cipher = GatedCipher(AesHistoryCipher { key }).also { reads = it }
         repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "pt-${UUID.randomUUID()}.db"), cipher), null, NoteVersions(NoteVersionDatabase(app, "pv-${UUID.randomUUID()}.db"), cipher))
         note = TranscriptEntry(id = "n", text = source, original = source, title = "Mine", reportedLanguage = "de")
         runBlocking { assertTrue(repo.save(note, repo.policy())) }
     }
-    @After fun teardown() { hold?.complete(Unit); RewriteRun.polishedCall = oldCall }
+    @After fun teardown() { reads.open(); hold?.complete(Unit); RewriteRun.polishedCall = oldCall }
+
+    /**
+     * Holds every read of the history once armed, on any thread but the test's, so a test decides when the tab row's re-read of the note lands. [openAfterWrites]
+     * arms it on the writer's own thread as the last expected write moves the change counter, so no read that could see that write gets through first.
+     */
+    private class GatedCipher(private val real: HistoryCipher) : HistoryCipher {
+        private val test = Thread.currentThread()
+        @Volatile private var gate: java.util.concurrent.CountDownLatch? = null
+        override fun encrypt(bytes: ByteArray, aad: ByteArray) = real.encrypt(bytes, aad)
+        override fun decrypt(bytes: ByteArray, aad: ByteArray): ByteArray {
+            if (Thread.currentThread() !== test) gate?.await(WAIT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS)
+            return real.decrypt(bytes, aad)
+        }
+        fun close() { gate = java.util.concurrent.CountDownLatch(1) }
+        fun open() { gate?.countDown(); gate = null }
+    }
+    private fun holdReadsAfterWrites(count: Int): kotlinx.coroutines.Job {
+        val last = repo.changes.value + count
+        return kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).launch {
+            repo.changes.first { it >= last }
+            reads.close()
+        }
+    }
 
     private fun gate(allowed: Boolean) {
         app.saveConnection(ProviderProfile("sp", "Speech", "speech", "transcription", "https://nas.local/v1", "w", allowNoKey = true), "")
@@ -267,10 +293,49 @@ class PolishedInTabsScreenTest {
         tap("polish-again"); idle { shown() == answer }; idle { versions().size == 3 }
         assertEquals(2, calls); assertEquals(3, versions().size); assertEquals("polished_in_en", versions().last().style)
         assertEquals(source, versions().first { it.baseline }.text)
-        // The third version is saved before the screen has finished the run (progress, selected tab, controls). A tap now can land in that last recomposition and be undone by it.
-        idle { selected("tab-lang-en") }
+        // The third version is saved before the screen has finished the run. The row unlocks only after it has read that version back.
         settled(again = true)
+        compose.onNodeWithTag("tab-lang-en").assertIsSelected()
         tap("tab-original"); idle { shown() == source }
+    }
+    @Test fun `a tap right after Polish again shows its text never meets the old saved note`() {
+        open()
+        generateEnglish()
+        answer = "The meeting is at 11 on Friday."
+        // Polish again writes twice: back to the original, then the new version.
+        val armed = holdReadsAfterWrites(2)
+        tap("polish-again"); idle { shown() == answer }
+        compose.waitForIdle()
+        compose.onNodeWithTag("tab-original").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Switch version?").assertDoesNotExist()
+        assertFalse("the tabs wait until the row has read the new version", enabled("tab-original"))
+        reads.open(); armed.cancel()
+        settled(again = true)
+        compose.onNodeWithTag("tab-lang-en").assertIsSelected()
+        tap("tab-original"); idle { shown() == source }
+        compose.onNodeWithText("Switch version?").assertDoesNotExist()
+    }
+    @Test fun `the tabs stay locked after a switch until the row has read it`() {
+        open()
+        generateEnglish()
+        val armed = holdReadsAfterWrites(1)
+        tap("tab-original"); idle { shown() == source }
+        compose.waitForIdle()
+        assertFalse("a tab tapped now would act on the version shown before the switch", enabled("tab-lang-en"))
+        reads.open(); armed.cancel()
+        idle { enabled("tab-lang-en") && selected("tab-original") }
+    }
+    @Test fun `a tab tapped right after Save does not ask about edits that are already saved`() {
+        open()
+        generateEnglish()
+        typeInEditor("$answer Typed.")
+        val armed = holdReadsAfterWrites(1)
+        tap("note-save"); idle { enabled("transcript-text") && !exists("note-save") }
+        tap("tab-original"); compose.waitForIdle()
+        compose.onNodeWithText("Switch version?").assertDoesNotExist()
+        reads.open(); armed.cancel()
+        idle { shown() == source }
     }
     @Test fun `after a saved edit the word count follows the text and the first tab stops calling it Original (W-022)`() {
         open()

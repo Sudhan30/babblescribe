@@ -53,6 +53,8 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * The tab row directly above the note text: Original and the languages the user keeps ("English ✦").
@@ -73,6 +75,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun PolishedInTabs(
     c: Context, history: TranscriptRepository, noteId: String, editorText: String,
+    /** The note page's text as last saved. It moves with every save and switch of the page, before [history] is read again here. */
+    savedText: String,
     busy: Boolean, onBusy: (Boolean) -> Unit, onShown: (String) -> Unit, onMessage: (String) -> Unit, privateSession: Boolean = false,
     /** The note's source. On a `shared_local` note a send to a cloud connection asks first (design share-audio-in, Q5). */
     source: String = "studio",
@@ -104,11 +108,15 @@ import kotlinx.coroutines.launch
     val revision by history.changes.collectAsState()
     var saved by remember(noteId) { mutableStateOf<TranscriptEntry?>(null) }
     var versions by remember(noteId) { mutableStateOf<List<NoteVersion>>(emptyList()) }
-    LaunchedEffect(noteId, revision) {
+    suspend fun load() {
         val now = history.entry(noteId)
         val list = runCatching { history.versionsOf(noteId) }.getOrElse { if (it is CancellationException) throw it else emptyList() }
         saved = now; versions = list
     }
+    LaunchedEffect(noteId, revision) { load() }
+    // A switch or a run of this row reads what it wrote before it unlocks the row: the read above lands later, and until then the tabs would
+    // act on the note as it was. Not cancellable, so a cancelled run reads it too. A failed read keeps the old state and never the lock.
+    suspend fun loadBeforeUnlock() { withContext(NonCancellable) { runCatching { load() } } }
     val byId = remember(versions) { versions.associateBy { it.id } }
     val active = byId[saved?.activeVersionId]
     fun codeOf(v: NoteVersion?) = v?.takeIf { it.kind == VersionKind.REWRITE }?.let { PolishedIn.codeOf(it.style) }
@@ -167,6 +175,7 @@ import kotlinx.coroutines.launch
                     else onMessage(c.getString(R.string.lo_pit_version_gone))
                 }
                 .onFailure { onMessage(if (it is VersionKeepException) userText(c, VersionKeepException.MESSAGE) else c.getString(R.string.lo_pit_switch_failed)) }
+            loadBeforeUnlock()
             onBusy(false); guard.set(false)
         }
     }
@@ -199,7 +208,7 @@ import kotlinx.coroutines.launch
                 status = c.getString(R.string.lo_pit_stopped); stopped = true; throw e
             } catch (e: VersionKeepException) { status = userText(c, VersionKeepException.MESSAGE) }
             catch (e: Exception) { status = c.getString(R.string.recordings_action_failed) }
-            finally { running = null; job = null; onBusy(false); guard.set(false) }
+            finally { loadBeforeUnlock(); running = null; job = null; onBusy(false); guard.set(false) }
         }
     }
 
@@ -213,7 +222,7 @@ import kotlinx.coroutines.launch
     }
 
     /** A change of what the editor shows asks first when the editor holds text that was not saved. */
-    fun guarded(action: () -> Unit) { if (saved != null && editorText != saved?.text) asking = action else action() }
+    fun guarded(action: () -> Unit) { if (editorText != savedText) asking = action else action() }
 
     fun select(code: String?) {
         if (locked) return
