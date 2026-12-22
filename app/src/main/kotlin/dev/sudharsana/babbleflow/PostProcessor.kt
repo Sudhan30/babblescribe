@@ -62,7 +62,7 @@ object PostProcessor {
             else -> throw IllegalArgumentException("Unknown response format")
         }.trim()
         require(text.isNotEmpty()) { "Empty text response" }
-        require(text.length <= maxChars) { "Text response was far too long" }
+        require(text.length <= maxChars) { "Text response did not complete" }
         Result(sanitizeResponse(text),null)
     } catch(e:Exception) { Result(null,e.message ?: "Could not parse provider response",e is Truncated) }
 

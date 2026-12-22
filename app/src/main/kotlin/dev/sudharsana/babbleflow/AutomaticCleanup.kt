@@ -480,7 +480,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                                 if(carried.firstError!=null)carried.firstStep else outcome.firstStep,carried.firstError ?: outcome.firstError,carried.tried+outcome.tried)
                         }
                         when(outcome) {
-                            is PolishOutcome.Split->error("A split never reaches here")
+                            is PolishOutcome.Split->error("split")
                             is PolishOutcome.Ok->{
                                 text=outcome.value.text
                                 // A paired answer the server did not confirm is Light text. It is never filed under the requested style's revision.
@@ -754,7 +754,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                 } else FaithfulCleanup.validate(section.target,output,checkNegation)
                 if(checkNegation)TextMeaning.requirePreserved(section.target,text)
                 if(large) {
-                    if(style.id==PolishStyles.CUSTOM)require(!CloudPolishPlan.lostText(section.target,text)) {"Polishing changed too much"}
+                    if(style.id==PolishStyles.CUSTOM)require(!CloudPolishPlan.lostText(section.target,text)) {AlignedSectionCheck.CHANGED}
                     else AlignedSectionCheck.require(parts,text,checkNegation) {active.ensureActive()}
                 }
                 text
@@ -791,7 +791,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         when(val r=TextCall.send(client,request,usage,TextCall.MAX_BODY,TextCall.MAX_BODY,accept)) {
             is TextResult.Ok->r.body
             is TextResult.Http->throw if(r.bodyLost)IllegalStateException("Check failed.") else httpFailure(r.status,r.headers,r.body,model)
-            is TextResult.TooLarge->throw if(accept!=null)UnusableAnswer("Check failed.") else IllegalStateException("Check failed.")
+            is TextResult.TooLarge->throw if(accept!=null)UnusableAnswer() else IllegalStateException("Check failed.")
             is TextResult.Failed->throw r.error
         }
     /** The server answers cleanup problems as {"error":{"message":{"outcome":"...","reason":"..."}}}; older servers use a plain string. */
@@ -803,9 +803,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         val refused=model!=null && ModelRefusal.strict(code,body,model)
         val message=if(refused)null else runCatching {JsonGuard.objectValue(body).optJSONObject("error")?.opt("message")}.getOrNull()
         val detail=message as? JSONObject
-        val tooLarge=code==413 || (model!=null && !refused && (code==400 || code==422) && body.take(4096).lowercase().let {b->"unsupported" !in b && "not supported" !in b && SIZE_WORDS.any {it in b}}) ||
-            // Some services answer 429 when one request is bigger than the minute's allowance: smaller requests can still pass.
-            (model!=null && !refused && code==429 && body.take(4096).lowercase().let {b->REQUEST_SIZE_WORDS.any {it in b}})
+        val tooLarge=code==413 || (model!=null && !refused && saysTooLarge(code,body))
         return CleanupHttpException(code,detail?.optString("outcome").orEmpty(),detail?.optString("reason") ?: (message as? String).orEmpty(),
             ProviderFailures.retryAfterMs(headers,System.currentTimeMillis()),ProviderFailures.hasQuotaCode(body.take(4096)),detail?.optString("kind").orEmpty(),refused,tooLarge)
     }
@@ -825,10 +823,6 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         private const val LARGE_PARTS="/large-parts-v1"
         /** The least an answer may be long before it is refused unread: room for reasoning text in front of a short answer. */
         private const val MIN_ANSWER_LIMIT=60_000
-        private val REQUEST_SIZE_WORDS=listOf("request too large","request_too_large","reduce your message size","reduce the length")
-        /** What a service says when the text or the output budget is too big for the model. */
-        private val SIZE_WORDS=listOf("context_length","context length","context window","too long","too large","too many tokens","maximum number of tokens",
-            "max_tokens","max_completion_tokens","max_output_tokens","maxoutputtokens")
         /** 401, 402 and 403: a key or a balance, never a refused model, whatever the body says. */
         private val KEY_OR_CREDIT_STATUSES=setOf(401,402,403)
         internal fun parseCapability(block:JSONObject?):CleanupCapability {

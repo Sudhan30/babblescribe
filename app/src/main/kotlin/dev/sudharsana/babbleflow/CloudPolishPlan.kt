@@ -111,6 +111,23 @@ internal class TruncatedAnswer : UnusableAnswer()
 
 private val TIMEOUT_STATUSES = setOf(408, 504, 524)
 
+/** What a service says when the text or the output budget is too big for the model. Matched in its error body, never shown. */
+private val SIZE_WORDS = listOf("context_length", "context length", "context window", "too long", "too large", "too many tokens", "maximum number of tokens",
+    "max_tokens", "max_completion_tokens", "max_output_tokens", "maxoutputtokens")
+
+/** Some services answer 429 when one request is bigger than the minute's allowance: smaller requests can still pass. Matched, never shown. */
+private val REQUEST_SIZE_WORDS = listOf("request too large", "request_too_large", "reduce your message size", "reduce the length")
+
+/** True when a connection's error answer says the request was too big for it. A refused parameter is not a size. */
+internal fun saysTooLarge(code: Int, body: String): Boolean {
+    val said = body.take(4096).lowercase()
+    return when (code) {
+        400, 422 -> "unsupported" !in said && "not supported" !in said && SIZE_WORDS.any { it in said }
+        429 -> REQUEST_SIZE_WORDS.any { it in said }
+        else -> false
+    }
+}
+
 /**
  * The failures of a large part that asking for its sections can cure: an unusable or cut off answer, a time out, a refusal for size. A refused
  * answer is marked by the caller. A connection that was never made is not one, and neither is a key, an allowance, a refused model or a busy or

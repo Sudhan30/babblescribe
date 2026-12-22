@@ -18,7 +18,7 @@ internal object AlignedSectionCheck {
     private const val MAX_NEW_RUN = FaithfulCleanup.SECTION_CHARS * 2 / 5 + 40
     /** The longest stretch of the original that may be mostly missing, so a gap across a section border cannot take half of both its sections. */
     private const val MAX_LOST_RUN = 400
-    private const val CHANGED = "Polishing changed too much"
+    internal const val CHANGED = "Polishing changed too much"
 
     internal class Word(val key: String, val start: Int, val end: Int, /** Written with no spaces between words, so one character is one word. */ val solo: Boolean)
 
