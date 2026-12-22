@@ -132,8 +132,12 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
         if(pageOf(route)==null)openTab(route)
         // Words typed on the Recorder live only while it is shown, so it stays, like a note page with unsaved typing.
         fun holdsDraft()=onScreen()==Routes.STUDIO && studio.state.value.draftDirty
-        if(pageOf(route)!=null)closeDownTo {it.destination.route==route || holdsDraft()}
-        if(holdsDraft())activity.notice(activity.getString(R.string.na_save_first))
+        fun closeDown() {if(pageOf(route)!=null)closeDownTo {it.destination.route==route || holdsDraft()}}
+        closeDown()
+        // Leaving Home for another tab saves Home's pages, even when there were none, and only restoring them clears that. Without it, pages
+        // opened over Home later are not saved with it, and words typed on one are lost.
+        if(route==Routes.HOME && onScreen()==Routes.HOME) {openTab(route);closeDown()}
+        if(onScreen()!=route && (holdsDraft() || nav.currentBackStackEntry.holdsTyping()))activity.notice(activity.getString(R.string.na_save_first))
     }
     /** Tabs swap in place (state saved per tab); every other screen is pushed so Back walks up one step. */
     fun navigate(target:String) {
@@ -146,7 +150,12 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
             // The tab this page sits in, which is how a page that lights no bar item, such as the Recorder, still belongs to Home.
             val inside=listOf(Routes.HISTORY,Routes.SETTINGS).firstOrNull {pageOf(it)!=null} ?: Routes.HOME
             // Opening a tab the person is already in would save the pages being left and restore them at once, so nothing would change.
-            if(here!=route && (navSelected(here,route) || route==inside))toFirstPage(route) else openTab(route)
+            if(here!=route && (navSelected(here,route) || route==inside))toFirstPage(route) else {
+                val page=nav.currentBackStackEntry?.id
+                openTab(route)
+                // A page pushed over a typed note can be saved and restored in one step, as above, so the tab goes to its first page instead.
+                if(here!=route && nav.currentBackStackEntry?.id==page)toFirstPage(route)
+            }
         } else nav.navigate(route) {launchSingleTop=true}
     }
     /** Opens one note over History. Back returns to where the tap came from; a repeat tap reuses the destination. */
@@ -162,6 +171,7 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
         }
     }
     // A new intent for a running activity moves the existing navigation; it never rebuilds the screen, so unsaved input survives.
+    // A parent already on the stack is not asked for again: its tab would close the pages above it, and what is typed there.
     val currentScreen by rememberUpdatedState(screen)
     LaunchedEffect(screenRequests) {
         screenRequests.collect {requested->
@@ -178,9 +188,9 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
                 if(pageOf(Routes.HISTORY)!=null)closeDownTo {it.destination.route==Routes.HISTORY}
                 if(!onList() && !nav.currentBackStackEntry.holdsTyping())openTab(Routes.HISTORY)
                 if(!onList())nav.navigate(Routes.HISTORY)
-            } else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).forEach(::navigate);navigate(route)}}
+            } else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).filter {pageOf(it)==null}.forEach(::navigate);navigate(route)}}
             else if(note!=null) {if(!currentScreen.startsWith("history"))navigate(Routes.HISTORY);openNote(note)}
-            else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).forEach(::navigate);navigate(route)}
+            else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).filter {pageOf(it)==null}.forEach(::navigate);navigate(route)}
         }
     }
     // The keyboard picker is a dialog that does not pause the activity, so watch the keyboard settings directly.

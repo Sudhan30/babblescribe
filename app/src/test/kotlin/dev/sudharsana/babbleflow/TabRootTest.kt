@@ -4,6 +4,8 @@ package dev.sudharsana.babbleflow
 
 import android.Manifest
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -51,7 +53,7 @@ class TabRootTest {
         app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).putString(FirstRun.KEY, "phone").commit()
     }
 
-    private fun start() {
+    private fun start(show: (@Composable () -> Unit) -> Unit = { compose.setContent(it) }) {
         val repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "tab-h-${UUID.randomUUID()}.db"), cipher), null,
             NoteVersions(NoteVersionDatabase(app, "tab-v-${UUID.randomUUID()}.db"), cipher))
         runBlocking { repo.save(TranscriptEntry(id = "n", text = "um hello there", title = "Mine"), repo.policy()) }
@@ -60,7 +62,7 @@ class TabRootTest {
         app.saveConnection(profile, ""); app.activateSpeech(profile)
         val route = StudioRoute(false, profile.model, profile.name, profile.speechConfig())
         studio = StudioViewModel(app, repo, { Mic() }, StudioSpeechProcessor { _, _ -> StudioText("Hello world.", language = "en") }, { route }, { true })
-        compose.setContent { BabbleFlowApp(compose.activity, Routes.HOME, repo, studio, screenRequests = requests) }
+        show { BabbleFlowApp(compose.activity, Routes.HOME, repo, studio, screenRequests = requests) }
         on(Page.HOME)
     }
 
@@ -150,9 +152,13 @@ class TabRootTest {
         compose.onAllNodesWithTag("transcript-text").fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.EditableText)?.text == "words I typed"
     }
 
+    private fun saysSaveFirst() = compose.waitUntilIdling { compose.onAllNodesWithText(app.getString(R.string.na_save_first)).fetchSemanticsNodes().isNotEmpty() }
+    private fun noteOnHome() = compose.onAllNodesWithText("Mine").onFirst().performScrollTo().performClick()
+
     @Test fun `the Notes tab stops at a note with typed words`() {
         start(); notes(); on(Page.NOTES); OpenNote.request("n"); ask(Routes.HISTORY); typedNoteUnderRecorder()
         notes(); typedWords()
+        saysSaveFirst()
     }
 
     @Test fun `the Home tab stops at a note with typed words opened over Home`() {
@@ -178,6 +184,50 @@ class TabRootTest {
         compose.onNodeWithTag("result-text").assert(hasText("words I typed"))
         compose.onNodeWithText("Save changes").performScrollTo().performClick()
         compose.waitUntilIdling { !studio.state.value.draftDirty }
+        home(); on(Page.HOME)
+    }
+
+    @Test fun `typed words over Home are kept after the Home tab closed a page`() {
+        start(); settings(); on(Page.SETTINGS); back(); on(Page.HOME)
+        ask(Routes.STUDIO); on(Page.RECORDER); home(); on(Page.HOME)
+        noteOnHome(); typedNoteUnderRecorder()
+        settings(); on(Page.SETTINGS)
+        home(); on(Page.RECORDER)
+        back(); typedWords()
+    }
+
+    @Test fun `the Home tab on Notes opened over a typed note shows the note`() {
+        start(); noteOnHome()
+        compose.waitUntilIdling { exists("transcript-text") }
+        compose.awaitNotePageSettled()
+        compose.onNodeWithTag("transcript-text").performTextReplacement("words I typed")
+        compose.waitUntilIdling { exists("note-save") }
+        OpenNote.requestList(); ask(Routes.HISTORY); on(Page.NOTES)
+        home(); typedWords()
+        saysSaveFirst()
+    }
+
+    @Test fun `a request for a settings page keeps what is typed in the connection editor`() {
+        start(); settings(); on(Page.SETTINGS); ask(Routes.PROVIDERS)
+        val add = "Add a connection"
+        compose.waitUntilIdling { compose.onAllNodesWithText(add).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(add).performScrollTo().performClick()
+        compose.onNodeWithText("My GPU / compatible speech server").performScrollTo().performClick()
+        compose.onNodeWithText("Base URL").performTextInput("https://gpu.example.com/v1")
+        compose.waitForIdle()
+        ask(Routes.MODELS)
+        compose.waitUntilIdling { compose.onAllNodesWithText("Base URL").fetchSemanticsNodes().isEmpty() }
+        back()
+        compose.waitUntilIdling { compose.onAllNodesWithText("https://gpu.example.com/v1").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `a lit tab still goes to its first page after the app is restored`() {
+        val restoration = StateRestorationTester(compose)
+        start { restoration.setContent(it) }
+        ask(Routes.STUDIO); on(Page.RECORDER); settings(); typing()
+        restoration.emulateSavedInstanceStateRestore(); on(Page.TYPING)
+        settings(); on(Page.SETTINGS)
+        home(); on(Page.RECORDER)
         home(); on(Page.HOME)
     }
 
