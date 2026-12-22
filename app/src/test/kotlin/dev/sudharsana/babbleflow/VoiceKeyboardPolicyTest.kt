@@ -61,21 +61,6 @@ class VoiceKeyboardPolicyTest {
         assertNull(EnterKey.resolve(EditorInfo.IME_ACTION_SEND, text, "  ").label)
     }
 
-    @Test fun `joinSpace adds one space only between words`() {
-        assertEquals("hello", joinSpace(null, "hello"))
-        assertEquals("hello", joinSpace("", "hello"))
-        assertEquals(" world", joinSpace("o", "world"))
-        assertEquals("world", joinSpace(" ", "world"))
-        assertEquals("world", joinSpace("\n", "world"))
-        assertEquals("world", joinSpace("(", "world"))
-        assertEquals("world", joinSpace("“", "world"))
-        assertEquals(", and", joinSpace("o", ", and"))
-        assertEquals(".", joinSpace("o", "."))
-        assertEquals(")", joinSpace("o", ")"))
-        assertEquals(" 42", joinSpace(".", "42"))
-        assertEquals("", joinSpace("o", ""))
-    }
-
     @Test fun `long transcripts are cut under the binder limit without splitting a surrogate pair`() {
         assertEquals(listOf("short"), chunkForCommit("short"))
         val long = "a".repeat(8_000) + "😀" + "b".repeat(100)

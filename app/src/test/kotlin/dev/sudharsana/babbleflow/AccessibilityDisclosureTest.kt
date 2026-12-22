@@ -87,7 +87,7 @@ class AccessibilityDisclosureTest {
         compose.onNodeWithText("Agree and open settings").performClick()
         assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS, shadowOf(compose.activity).nextStartedActivity.action)
         assertEquals(AccessibilityDisclosure.VERSION, prefs.getInt(Prefs.A11Y_DISCLOSURE_VERSION, 0))
-        assertEquals(4, AccessibilityDisclosure.VERSION)
+        assertEquals(5, AccessibilityDisclosure.VERSION)
     }
 
     @Test fun `Refresh with the service off goes through the disclosure`() {
@@ -141,14 +141,18 @@ class AccessibilityDisclosureTest {
         assertNull(shadowOf(compose.activity).nextStartedActivity); assertTrue(disabled.isEmpty())
     }
 
-    @Test fun `someone who agreed to version 3 with the service on must agree again`() = withServiceOn {
-        prefs.edit().putInt(Prefs.A11Y_DISCLOSURE_VERSION, 3).commit()
+    @Test fun `someone who agreed to version 4 with the service on must agree again, and nothing else is reset`() = withServiceOn {
+        prefs.edit().putInt(Prefs.A11Y_DISCLOSURE_VERSION, 4).putBoolean("service_master_enabled", true).putString("kept_setting", "kept").commit()
         assertTrue(AccessibilityDisclosure.needsConsent(compose.activity))
         compose.setContent { BabbleFlowApp(compose.activity, "settings") }
         compose.onNodeWithText("Keep the floating mic on?").assertExists()
+        compose.waitForIdle()
+        fun others() = prefs.all.filterKeys { it != Prefs.A11Y_DISCLOSURE_VERSION }
+        val before = others()
         compose.onNodeWithText("Agree").performClick()
         compose.waitForIdle()
-        assertEquals(4, prefs.getInt(Prefs.A11Y_DISCLOSURE_VERSION, 0))
+        assertEquals(5, prefs.getInt(Prefs.A11Y_DISCLOSURE_VERSION, 0))
+        assertEquals(before, others())
         assertFalse(AccessibilityDisclosure.needsConsent(compose.activity))
     }
 
@@ -187,7 +191,7 @@ class AccessibilityDisclosureTest {
 
     @Test fun `the disclosure says what the Play policy needs`() {
         val text = AccessibilityDisclosure.paragraphs(compose.activity).joinToString(" ")
-        listOf("which app is in front", "just before and just after each paste", "replace it for a voice command", "if you tap Undo", "stays on your phone and is not saved", "to your writing connection: your server or a cloud connection", "If you have not chosen one, it goes to your paired server",
+        listOf("which app is in front", "just before and just after each paste", "add a space before your dictated words", "replace it for a voice command", "if you tap Undo", "stays on your phone and is not saved", "to your writing connection: your server or a cloud connection", "If you have not chosen one, it goes to your paired server",
             "skips fields that apps mark as passwords", "ads or analytics", "not an accessibility tool").forEach { assertTrue(it, text.contains(it)) }
         assertFalse(text.contains("—") || text.contains("–"))
     }

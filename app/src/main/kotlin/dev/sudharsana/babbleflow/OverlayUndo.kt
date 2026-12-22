@@ -42,8 +42,10 @@ internal interface UndoEnv {
 }
 
 /** What an insertion should have made of the field: only the caret, the words and a hash. */
-internal class Expectation(val start: Int, val inserted: String, val hash: ByteArray) {
+internal class Expectation(val start: Int, val inserted: String, val hash: ByteArray, private val lead: Int = 0) {
     val length get() = inserted.length
+    /** The dictated words, without the joining space in front of [inserted]. */
+    val words get() = inserted.substring(lead)
     /** Never prints the words or the hash. */
     override fun toString() = "Expectation(start=$start, length=$length)"
 }
@@ -53,6 +55,7 @@ internal class OverlayToken(
 ) {
     val start get() = expectation.start
     val inserted get() = expectation.inserted
+    val words get() = expectation.words
     override fun toString() = "OverlayToken(start=$start, length=${expectation.length}, windowId=$windowId, generation=$generation)"
 }
 
@@ -76,13 +79,13 @@ internal object OverlayUndoRules {
      * Decided before the paste, from the field as it is. A known, collapsed caret means the words are added and replace nothing; a hint counts
      * as an empty field with the caret at 0. The text read here is hashed into the expectation and not kept.
      */
-    fun prepare(v: NodeView, inserted: String): Expectation? {
+    fun prepare(v: NodeView, inserted: String, lead: Int = 0): Expectation? {
         if (inserted.isEmpty() || inserted.length > MAX_UNITS || passwordLike(v) || v.rich) return null
         val s = if (v.hint && v.selStart < 0 && v.selEnd < 0) 0 else v.selStart
         val e = if (v.hint && v.selStart < 0 && v.selEnd < 0) 0 else v.selEnd
         if (s < 0 || s != e || s > v.text.length) return null
         val expected = v.text.substring(0, s) + inserted + v.text.substring(s)
-        return Expectation(s, inserted, sha256(expected))
+        return Expectation(s, inserted, sha256(expected), lead)
     }
 
     /** After the paste: the field is exactly what the insertion should have made, and the caret is at the end of the words. */
