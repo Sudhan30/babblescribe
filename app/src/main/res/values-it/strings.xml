@@ -1555,7 +1555,7 @@
     <string name="a11y_disc_decline">No, grazie</string>
     <string name="a11y_disc_p1">BabbleScribe usa il servizio di accessibilità di Android solo per il microfono flottante. Non è uno strumento di accessibilità per persone con disabilità.</string>
     <string name="a11y_disc_p2">Può vedere quale app è in primo piano, quale campo di testo è attivo e se la tastiera è visibile, così il microfono può comparire sopra i campi di testo.</string>
-    <string name="a11y_disc_p3">Legge il testo del campo attivo subito prima e subito dopo ogni incolla, per verificare che le parole dettate siano arrivate e poter offrire Annulla, e di nuovo se tocchi Annulla, prima di rimuovere esattamente quelle parole. Lo legge anche per sostituirlo con un comando vocale.</string>
+    <string name="a11y_disc_p3">Legge il testo del campo attivo subito prima e subito dopo ogni incolla, per aggiungere uno spazio prima delle parole dettate quando serve e per verificare che siano arrivate e poter offrire Annulla, e di nuovo se tocchi Annulla, prima di rimuovere esattamente quelle parole. Lo legge anche per sostituirlo con un comando vocale.</string>
     <string name="a11y_disc_p4">Se attivi i comandi vocali, legge anche il testo del campo e lo invia, insieme alla tua istruzione parlata, alla tua connessione di scrittura: il tuo server o una connessione cloud. Se non ne hai scelta nessuna, va al tuo server abbinato.</string>
     <string name="a11y_disc_p5">Ignora i campi che le app contrassegnano come password.</string>
     <string name="a11y_disc_p6">Tranne che per i comandi vocali, ciò che vede sullo schermo resta sul telefono e non viene salvato. Nessun dato viene usato per pubblicità o analisi.</string>
