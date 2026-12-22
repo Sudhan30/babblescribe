@@ -32,6 +32,8 @@ internal data class RecapFigures(
     val busiest: Pair<Int, Int>?, val longestWords: Int?,
     /** Words more (or fewer) than the period before; for a year so far, than the same point last year. */
     val change: Long?,
+    /** Words in each day of a month, or each month of a year: the bars Insights charts. */
+    val activity: List<Long>? = null,
 )
 
 /** Which months and years have a recap, and their figures. Every figure comes from [Insights.calculate]. */
@@ -71,6 +73,7 @@ internal object PeriodRecaps {
             busiest = s.heatmap.busiest?.takeIf { s.takes >= BUSIEST_MIN_NOTES },
             longestWords = s.length.longest?.words?.takeIf { it > 0 },
             change = s.previousWords?.takeIf { it > 0 }?.let { s.words - it },
+            activity = s.chart.map { it.words },
         )
     }
 }

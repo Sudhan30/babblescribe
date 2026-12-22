@@ -2762,4 +2762,11 @@
     <string name="insx_same_point_week">与上周同一时间点相比%1$s。</string>
     <string name="insx_same_point_month">与上月同期相比%1$s。</string>
     <string name="insx_same_point_year">与去年同期相比%1$s。</string>
+    <string name="recap_picture_heading">分享用图片</string>
+    <string name="recap_picture_note">图片包含时间段、数字、你最常使用的星期和时段，以及活动图表，不含笔记中的任何词语。</string>
+    <string name="recap_share_picture">分享图片</string>
+    <string name="recap_share_failed">无法分享图片，请重试。</string>
+    <string name="recap_time_saved">节省的时间</string>
+    <string name="recap_chart_days">按天显示词数的图表。最多：%1$s，%2$s。</string>
+    <string name="recap_chart_months">按月显示词数的图表。最多：%1$s，%2$s。</string>
 </resources>

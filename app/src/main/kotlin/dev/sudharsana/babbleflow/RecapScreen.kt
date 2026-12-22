@@ -2,6 +2,17 @@ package dev.sudharsana.babbleflow
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import dev.sudharsana.babbleflow.ui.components.PrimaryButton
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -82,6 +94,7 @@ private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigure
     now: Instant? = null, zone: ZoneId = ZoneId.systemDefault(),
     /** Changes when the app is resumed, so the page reads the day again. */
     revision: Int = 0, work: CoroutineDispatcher = Dispatchers.Default,
+    draw: (Context, RecapPictureText, ColorScheme) -> Bitmap = ::drawRecapPicture,
 ) {
     // Empty until the person picks: the page then follows the card's lead period.
     var kind by rememberSaveable { mutableStateOf("") }
@@ -139,6 +152,7 @@ private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigure
                 RecapStepper(shown.periods.of(period.grain), period) { kind = it.grain.name; picked = it.start.toString() }
                 Column(Modifier.alpha(if (stale) 0.4f else 1f), verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
                     RecapFiguresBody(figures)
+                    RecapPictureSection(c, figures, !stale, draw)
                 }
             }
         }
@@ -185,3 +199,69 @@ private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigure
     }
     recapChangeLine(ctx, figures)?.let { MutedText(it, Modifier.testTag("recap-change")) }
 }
+
+/** A drawn picture, the words in it and the history it was drawn from. */
+private data class Drawn(val text: RecapPictureText, val picture: Bitmap, val epoch: Long)
+
+/** The picture as it will be sent, and the button that sends that same picture. */
+@Composable private fun RecapPictureSection(
+    c: Context, figures: RecapFigures,
+    /** False while the figures above still belong to the last choice. */
+    current: Boolean, draw: (Context, RecapPictureText, ColorScheme) -> Bitmap,
+) {
+    val ctx = localizedContext()
+    val scheme = MaterialTheme.colorScheme
+    val locale = LocalConfiguration.current.locales[0]
+    var drawn by remember { mutableStateOf<Drawn?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    var failed by remember(figures) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var sharing by remember { mutableStateOf(false) }
+    LaunchedEffect(figures, scheme, locale, attempt) {
+        drawn = null
+        failed = false
+        val epoch = recapEpoch(c)
+        drawn = withContext(Dispatchers.Default) {
+            runCatching { recapPictureText(ctx, figures).let { Drawn(it, draw(ctx, it, scheme), epoch) } }.getOrNull()
+        }
+        if (drawn == null) failed = true
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+        Text(
+            stringResource(R.string.recap_picture_heading), Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
+        )
+        drawn?.let { (text, picture, _) ->
+            val image = remember(picture) { picture.asImageBitmap() }
+            Image(
+                image, text.description,
+                Modifier.align(Alignment.CenterHorizontally).widthIn(max = PREVIEW_MAX_WIDTH).fillMaxWidth()
+                    .aspectRatio(RECAP_PICTURE_WIDTH.toFloat() / RECAP_PICTURE_HEIGHT).testTag("recap-picture"),
+                contentScale = ContentScale.Fit,
+            )
+        }
+        MutedText(stringResource(R.string.recap_picture_note))
+        PrimaryButton(
+            stringResource(R.string.recap_share_picture),
+            {
+                // After a picture that could not be drawn, the button draws it again.
+                val shown = drawn ?: run { attempt++; return@PrimaryButton }
+                sharing = true
+                failed = false
+                scope.launch {
+                    failed = !shareRecapPicture(c, shown.picture, ctx.getString(R.string.recap_share_picture), shown.epoch)
+                    sharing = false
+                }
+            },
+            Modifier.fillMaxWidth().testTag("recap-share"), enabled = current && !sharing && (drawn != null || failed),
+        )
+        if (failed) {
+            Text(
+                stringResource(R.string.recap_share_failed), Modifier.testTag("recap-share-failed").semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+private val PREVIEW_MAX_WIDTH = 360.dp

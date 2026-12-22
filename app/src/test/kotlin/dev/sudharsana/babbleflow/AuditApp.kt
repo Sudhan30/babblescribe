@@ -238,7 +238,7 @@ internal class AuditApp(
         Visit(RECAP_CARD, Routes.INSIGHTS, prepare = ::seedLastMonth, then = {
             if (populated) { compose.awaitTag("insight-period-recap"); compose.onNodeWithTag("insight-period-recap").performScrollTo(); compose.waitForIdle() }
         }),
-        Visit(Routes.RECAP, Routes.RECAP, prepare = ::seedLastMonth, then = { compose.awaitTag(if (populated) "recap-words" else "recap-empty") }),
+        Visit(Routes.RECAP, Routes.RECAP, prepare = ::seedLastMonth, then = { compose.awaitTag(if (populated) "recap-picture" else "recap-empty") }),
         // Last: it removes the connection and the stored choice the other visits need.
         Visit(FIRST_RUN, Routes.HOME, prepare = ::unconfigure, then = { compose.awaitTag("first-run-card-phone") }),
     )

@@ -2762,4 +2762,11 @@
     <string name="insx_same_point_week">%1$s по сравнению с тем же моментом прошлой недели.</string>
     <string name="insx_same_point_month">%1$s по сравнению с тем же моментом прошлого месяца.</string>
     <string name="insx_same_point_year">%1$s по сравнению с тем же моментом прошлого года.</string>
+    <string name="recap_picture_heading">Картинка для отправки</string>
+    <string name="recap_picture_note">На картинке период, числа, самые активные день и время и график активности. Слов из ваших заметок на ней нет.</string>
+    <string name="recap_share_picture">Поделиться картинкой</string>
+    <string name="recap_share_failed">Не удалось поделиться картинкой. Повторите попытку.</string>
+    <string name="recap_time_saved">Сэкономленное время</string>
+    <string name="recap_chart_days">График слов по дням. Максимум: %1$s, %2$s.</string>
+    <string name="recap_chart_months">График слов по месяцам. Максимум: %1$s, %2$s.</string>
 </resources>
