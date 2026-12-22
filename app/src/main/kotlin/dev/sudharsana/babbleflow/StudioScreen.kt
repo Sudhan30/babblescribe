@@ -789,7 +789,7 @@ internal fun waveformLevel(phase: StudioPhase, paused: Boolean, level: Float): F
                 )
             }
             val hasOriginal = output.original != output.text &&
-                (output.cleanupOutcome == "cleaned" || output.cleanupOutcome == "partial")
+                (output.cleanupOutcome == "cleaned" || output.cleanupOutcome == "partial" || output.heard != null)
             if (hasOriginal) {
                 TextAction({ showOriginal = !showOriginal }) {
                     Text(stringResource(if (showOriginal) R.string.note_hide_original else R.string.note_show_original))

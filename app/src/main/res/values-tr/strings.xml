@@ -394,6 +394,7 @@
     <string name="corr_problem_already">Zaten sözlüğünüzde.</string>
     <string name="corr_problem_other">Bu yazım sözlüğünüzde zaten “%1$s” terimine ait.</string>
     <string name="corr_problem_large">Sözlüğünüz dolu.</string>
+    <string name="dictionary_problem_negation">Kaydedilmedi. “%1$s” ile duyulduğu gibi yazımı arasında olumsuzluk farkı var; bu, anlamı değiştirir.</string>
     <string name="insights_typing_default_hint">Varsayılan ortalama: dakikada %1$d kelime. Yazma hızınıza göre değiştirebilirsiniz. Bu tercih yalnızca bu telefonda saklanır.</string>
     <string name="insights_typing_use_average">Ortalamayı kullan (%1$d kelime/dakika)</string>
     <string name="insights_typing_estimate_hint">Dakikada %1$d kelime üzerinden hesaplanır. Bu tahmin düzenleme, inceleme ve işlemeyi içermez; ölçülmüş bir zaman tasarrufu değildir.</string>
@@ -850,11 +851,11 @@
     <string name="download_cancelled">İndirme iptal edildi</string>
     <string name="download_failed">İndirme başarısız</string>
     <string name="dictionary_editor_title">Önemli sözcükler</string>
-    <string name="dictionary_editor_helper">Adlar, terimler ve söyleyişler, her satırda bir tane. Başka yazılışlar için sözcüğü yazın, ardından | ve virgülle ayrılmış seçenekleri ekleyin, örneğin: Kavya | Kavia, Kaavya. Bu telefonda saklanır; ipuçları yalnızca seçtiğiniz bağlantıya gönderilir.</string>
+    <string name="dictionary_editor_helper">Her satırda bir sözcük. Değiştirilmesi için | ve yanlış duyulan yazımları ekleyin: Kavya | Kavia, Kaavya. Bu telefonda saklanır. Modeller sözcükleri ipucu olarak alabilir.</string>
     <string name="dictionary_editor_field">Sözcükleriniz ve adlarınız</string>
     <string name="dictionary_add_title">Sözlüğe ekle</string>
     <string name="dictionary_add_confirm">Ekle</string>
-    <string name="dictionary_add_helper">BabbleScribe bu yazılışı dinler ve notlarınızı yazarken kullanır.</string>
+    <string name="dictionary_add_helper">Bu telefonda saklanır. Bazı konuşma ve iyileştirme modelleri bunu ipucu olarak alır. Yanlış duyulanların değiştirilmesi için Ayarlar\'da duyulduğu gibi yazımları ekleyin.</string>
     <string name="dictionary_add_field">Sözcük veya ad</string>
     <string name="secret_show">Göster</string>
     <string name="secret_hide">Gizle</string>

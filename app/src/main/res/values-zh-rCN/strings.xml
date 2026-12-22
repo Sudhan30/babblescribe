@@ -394,6 +394,7 @@
     <string name="corr_problem_already">已在你的词典中。</string>
     <string name="corr_problem_other">该写法已属于你词典中的“%1$s”。</string>
     <string name="corr_problem_large">你的词典已满。</string>
+    <string name="dictionary_problem_negation">未保存。“%1$s”与其听起来像的写法相差一个否定词，会改变意思。</string>
     <string name="insights_typing_default_hint">默认平均速度：每分钟 %1$d 词。可根据您的打字速度修改。此偏好设置仅保存在本手机上。</string>
     <string name="insights_typing_use_average">使用平均速度（%1$d 词/分钟）</string>
     <string name="insights_typing_estimate_hint">按每分钟 %1$d 词估算。此估算不包括编辑、审阅和处理时间，并非实测节省的时间。</string>
@@ -850,11 +851,11 @@
     <string name="download_cancelled">下载已取消</string>
     <string name="download_failed">下载失败</string>
     <string name="dictionary_editor_title">重要的词</string>
-    <string name="dictionary_editor_helper">姓名、术语和发音，每行一个。如需其他写法，先写词，再写 | 和用逗号分隔的备选，例如：Kavya | Kavia, Kaavya。保存在这部手机上；提示仅发送到你选择的连接。</string>
+    <string name="dictionary_editor_helper">每行一个词。加上 | 和听错的写法即可替换，例如：Kavya | Kavia, Kaavya。保存在这部手机上。模型可能会收到这些词作为提示。</string>
     <string name="dictionary_editor_field">你的词和姓名</string>
     <string name="dictionary_add_title">添加到词典</string>
     <string name="dictionary_add_confirm">添加</string>
-    <string name="dictionary_add_helper">BabbleScribe 会留意这种写法，并在写你的笔记时使用。</string>
+    <string name="dictionary_add_helper">保存在这部手机上。部分语音模型和润色模型会将它作为提示。要替换听错的词，请在设置中添加听起来像的写法。</string>
     <string name="dictionary_add_field">词或姓名</string>
     <string name="secret_show">显示</string>
     <string name="secret_hide">隐藏</string>

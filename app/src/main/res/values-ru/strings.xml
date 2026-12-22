@@ -394,6 +394,7 @@
     <string name="corr_problem_already">Уже есть в словаре.</string>
     <string name="corr_problem_other">Это написание уже принадлежит «%1$s» в вашем словаре.</string>
     <string name="corr_problem_large">Ваш словарь заполнен.</string>
+    <string name="dictionary_problem_negation">Не сохранено. «%1$s» и вариант звучания различаются отрицанием, что изменило бы смысл.</string>
     <string name="insights_typing_default_hint">Средняя скорость по умолчанию: %1$d слов в минуту. Измените её в соответствии со своей скоростью набора. Эта настройка хранится только на этом телефоне.</string>
     <string name="insights_typing_use_average">Использовать среднюю (%1$d слов/минуту)</string>
     <string name="insights_typing_estimate_hint">При скорости %1$d слов/минуту. Оценка не включает редактирование, проверку и обработку; это не измеренная экономия времени.</string>
@@ -850,11 +851,11 @@
     <string name="download_cancelled">Загрузка отменена</string>
     <string name="download_failed">Загрузка не удалась</string>
     <string name="dictionary_editor_title">Важные слова</string>
-    <string name="dictionary_editor_helper">Имена, термины и произношения, по одному в строке. Для других написаний укажите слово, затем | и варианты через запятую, например: Kavya | Kavia, Kaavya. Сохраняется на этом телефоне; подсказки отправляются только выбранному подключению.</string>
+    <string name="dictionary_editor_helper">Одно слово в строке. Добавьте | и ослышки для замены: Kavya | Kavia, Kaavya. Сохраняется на этом телефоне. Модели могут получать слова как подсказки.</string>
     <string name="dictionary_editor_field">Ваши слова и имена</string>
     <string name="dictionary_add_title">Добавить в словарь</string>
     <string name="dictionary_add_confirm">Добавить</string>
-    <string name="dictionary_add_helper">BabbleScribe будет искать это написание и использовать его в ваших заметках.</string>
+    <string name="dictionary_add_helper">Сохраняется на этом телефоне. Некоторые модели речи и улучшения текста получают это как подсказку. Чтобы заменять ослышки, добавьте варианты звучания в настройках.</string>
     <string name="dictionary_add_field">Слово или имя</string>
     <string name="secret_show">Показать</string>
     <string name="secret_hide">Скрыть</string>
