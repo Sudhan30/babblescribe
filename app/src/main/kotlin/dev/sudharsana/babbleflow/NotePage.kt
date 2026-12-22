@@ -140,6 +140,8 @@ import java.util.UUID
     index: NotesIndexHolder? = null,
     /** True when the user chose "Open as note" on a meeting: the note page stays instead of handing over to the meeting view. */
     openAsNote: Boolean = false,
+    /** Told whether the page holds edits that are not saved, so the app never drops the page from under them. */
+    onUnsaved: (Boolean) -> Unit = {},
 ) {
     // A save or delete finishes on a worker thread's continuation; popping the back stack must happen on the main thread.
     val onClose: () -> Unit = {
@@ -158,7 +160,7 @@ import java.util.UUID
         navigate(Routes.meetingView(meeting.noteId))
     }
     val entry = row?.note?.let { note -> entries.firstOrNull { it.id == note.id } }
-    if (entry != null) TranscriptDetail(c, history, entry, controller, navigate, onClose, afterDelete = { if (openAsNote) navigate(Routes.HISTORY) })
+    if (entry != null) TranscriptDetail(c, history, entry, controller, navigate, onClose, afterDelete = { if (openAsNote) navigate(Routes.HISTORY) }, onUnsaved = onUnsaved)
     else if (row != null && row.note == null && row.meeting == null) {
         row.recording?.let { AudioOnlyDetail(c, it, row.state, controller, navigate, onClose) }
     }
@@ -168,6 +170,7 @@ import java.util.UUID
     c: Context, history: TranscriptRepository, entry: TranscriptEntry, controller: StudioViewModel?, navigate: (String) -> Unit, close: () -> Unit,
     /** Runs after the note was deleted from this page and the page closed. Open as note on a meeting sends the user to History from here. */
     afterDelete: () -> Unit = {},
+    onUnsaved: (Boolean) -> Unit = {},
 ) {
     // Saveable: an Appearance change or a rotation recreates the activity, and unsaved edits must survive it.
     var text by rememberSaveable(entry.id) { mutableStateOf(entry.text) }
@@ -275,8 +278,8 @@ import java.util.UUID
         else -> null
     }
 
-    // Saves the text and title as typed. [thenClose] closes the note once the save worked; a failed save keeps it open.
-    fun save(thenClose: Boolean) {
+    // Saves the text and title as typed. [then] runs once the save worked (it closes the note); a failed save keeps it open.
+    fun save(then: (() -> Unit)? = null) {
         scope.launch {
             ownBusy = true
             // What this save writes, taken now: the title field stays editable while the save runs, so a later read of [title] could count a keystroke as saved that was never written.
@@ -297,7 +300,7 @@ import java.util.UUID
                     // Exactly what the store wrote (the snapshot, trimmed as the store keeps it), unless the list moved while the save ran. savedTitle stays the list's title, so the page's own write never makes a re-read overwrite the field.
                     if (savedTitle.value == listTitle) ownTitle = savingTitle.trim()
                     typedOnly = true
-                    if (thenClose) close()
+                    then?.invoke()
                 }
                 .onFailure {
                     message = if (it is VersionKeepException) userText(c, VersionKeepException.MESSAGE)
@@ -311,8 +314,11 @@ import java.util.UUID
     // Read at call time, never captured: a Back right after a keystroke must see that keystroke, before the page recomposes.
     val isDirty = { text != savedText || title.trim() != (ownTitle ?: savedTitle.value.trim()) }
     val dirty = isDirty()
-    var confirmClose by remember { mutableStateOf(false) }
-    val requestClose = { if (isDirty()) confirmClose = true else close() }
+    SideEffect { onUnsaved(dirty) }
+    // What waits for the answer to "Save your changes?": every way off this page goes through [leave].
+    var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun leave(away: () -> Unit) { if (isDirty()) leaving = away else away() }
+    val requestClose = { leave(close) }
 
     // A page, not a window: system Back goes through the same guard as the arrow. The app shell already applies the system bar and keyboard insets.
     BackHandler(onBack = requestClose)
@@ -354,10 +360,12 @@ import java.util.UUID
                                         stringResource(R.string.shared_better_transcript),
                                         {
                                             val record = recording ?: return@SecondaryButton
-                                            controller?.recover(record, SharedNoteLines.betterOverride(entry), entry.id)
-                                            // Like Transcribe again: the take runs in Studio, so the note closes first and Back does not return to a stale copy.
-                                            close()
-                                            navigate(Routes.STUDIO)
+                                            leave {
+                                                controller?.recover(record, SharedNoteLines.betterOverride(entry), entry.id)
+                                                // Like Transcribe again: the take runs in Studio, so the note closes first and Back does not return to a stale copy.
+                                                close()
+                                                navigate(Routes.STUDIO)
+                                            }
                                         },
                                         Modifier.fillMaxWidth().padding(vertical = Spacing.s4).testTag("shared-better"), enabled = rerunReason == null,
                                     )
@@ -436,9 +444,14 @@ import java.util.UUID
                                     if (roomWanted || roomSeen[0]) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                                         TextAction(
                                             {
+                                                // The title is made from the saved words, so it waits while the typed ones are not saved.
+                                                val saveFirst = c.getString(R.string.na_save_first)
+                                                if (text != savedText) { titleNote = saveFirst; return@TextAction }
                                                 // On a note kept off the cloud, a title call to a cloud connection asks first (design share-audio-in, Q5).
                                                 val cloudAtTap = SharedNoteSend.cloudName((titleRoute as? TitleButtonRoute.Ready)?.route)
                                                 titleConfirm.gate(entry.source, cloudAtTap) {
+                                                // Words typed while the question waited count too.
+                                                if (text != savedText) { titleNote = saveFirst; return@gate }
                                                 scope.launch {
                                                     suggesting = true; titleNote = ""; suggestion = null
                                                     val route = (withContext(Dispatchers.IO) { TitleButtonRoute.capture(c, privateLiveForTitle()) } as? TitleButtonRoute.Ready)?.route
@@ -488,7 +501,7 @@ import java.util.UUID
                                         }
                                     }
                                     // Only what a tap left (a note it wrote) is a line here. The reason the route is unavailable is not drawn: with no route there is no button to explain.
-                                    if (titleNote.isNotBlank()) {
+                                    if (titleNote.isNotBlank() && !(titleNote == stringResource(R.string.na_save_first) && text == savedText)) {
                                         Text(userText(c, titleNote), Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     SendConfirmLine(titleConfirm)
@@ -516,7 +529,7 @@ import java.util.UUID
                                     if (dirty) {
                                         PrimaryButton(
                                             stringResource(if (busy) R.string.note_saving else R.string.note_save),
-                                            { save(false) },
+                                            { save() },
                                             Modifier.fillMaxWidth().testTag("note-save"), enabled = dirty && text.isNotBlank() && !busy,
                                         )
                                     } else if (offers.isNotEmpty()) {
@@ -597,7 +610,7 @@ import java.util.UUID
                 NoteTidyActions(
                     c, history, entry.id, entry.text, text, busy,
                     privateSession = studioNow?.let { it.gatesPrivate } ?: false,
-                    tools = tools, source = entry.source,
+                    tools = tools, source = entry.source, onLeaveReview = { toolsOpen = false },
                     leadingChip = {
                         ActionChip(
                             {
@@ -653,10 +666,12 @@ import java.util.UUID
         recording?.takeIf { rerunning }?.let { record ->
             TranscribeAgainSheetFor(c, record, entry.source, { rerunning = false }) { override ->
                 rerunning = false
-                controller?.recover(record, override, entry.id)
-                // Like the audio only view: the take runs in Studio, so the note closes first and Back does not return to a stale copy.
-                close()
-                navigate(Routes.STUDIO)
+                leave {
+                    controller?.recover(record, override, entry.id)
+                    // Like the audio only view: the take runs in Studio, so the note closes first and Back does not return to a stale copy.
+                    close()
+                    navigate(Routes.STUDIO)
+                }
             }
         }
         if (showVersions && versions.isNotEmpty()) {
@@ -679,18 +694,18 @@ import java.util.UUID
                 dismissButton = { TextButton({ switching = null }) { Text(stringResource(R.string.note_unsaved_keep)) } },
             )
         }
-        if (confirmClose) {
+        leaving?.let { away ->
             AdaptiveAlertDialog(
-                onDismissRequest = { confirmClose = false },
+                onDismissRequest = { leaving = null },
                 title = { Text(stringResource(R.string.note_unsaved_title)) },
                 text = { Text(stringResource(R.string.note_unsaved_body)) },
                 confirmButton = {
-                    TextButton({ confirmClose = false; save(true) }, Modifier.testTag("unsaved-save"), enabled = text.isNotBlank() && !busy) { Text(stringResource(R.string.note_unsaved_save)) }
+                    TextButton({ leaving = null; save(away) }, Modifier.testTag("unsaved-save"), enabled = text.isNotBlank() && !busy) { Text(stringResource(R.string.note_unsaved_save)) }
                 },
                 dismissButton = {
                     Row {
-                        TextButton({ confirmClose = false }, Modifier.testTag("unsaved-keep")) { Text(stringResource(R.string.note_unsaved_keep)) }
-                        TextButton({ confirmClose = false; close() }, Modifier.testTag("unsaved-discard")) { Text(stringResource(R.string.note_unsaved_discard)) }
+                        TextButton({ leaving = null }, Modifier.testTag("unsaved-keep")) { Text(stringResource(R.string.note_unsaved_keep)) }
+                        TextButton({ leaving = null; away() }, Modifier.testTag("unsaved-discard")) { Text(stringResource(R.string.note_unsaved_discard)) }
                     }
                 },
             )

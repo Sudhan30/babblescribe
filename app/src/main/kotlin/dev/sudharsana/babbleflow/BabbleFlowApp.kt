@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
+import androidx.navigation.NavBackStackEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,6 +65,10 @@ internal fun Context.openBatterySettings() {
         .onFailure { openSystem(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true) }
 }
 internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
+
+private const val NOTE_UNSAVED="note_unsaved"
+/** Whether this back stack entry is a note page that holds edits that are not saved. */
+private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean>(NOTE_UNSAVED)==true
 
 @Composable internal fun BabbleFlowApp(activity: ComponentActivity, startScreen:String="home",
     repository:TranscriptRepository?=null,studioController:StudioViewModel?=null,
@@ -109,7 +114,12 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
         } else nav.navigate(route) {launchSingleTop=true}
     }
     /** Opens one note over History. Back returns to where the tap came from; a repeat tap reuses the destination. */
-    fun openNote(id:String) {nav.navigate(Routes.note(id)) {launchSingleTop=true}}
+    fun openNote(id:String) {
+        val top=nav.currentBackStackEntry
+        // launchSingleTop would replace a note that holds unsaved typing with this one, so another note goes on top of it instead.
+        if(top.holdsTyping()) {if(top?.arguments?.getString(Routes.NOTE_ARG)!=id)nav.navigate(Routes.note(id))}
+        else nav.navigate(Routes.note(id)) {launchSingleTop=true}
+    }
     var deepLinked by rememberSaveable { mutableStateOf(false) }
     var refusedStep by remember { mutableStateOf<RefusedModelAction?>(null) }
     LaunchedEffect(Unit) { OpenRefusedStep.take()?.let { refusedStep = refusedModelAction(activity, it.stepId, it.task) } }
@@ -128,7 +138,11 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
             val toNotes=Routes.resolve(requested)==Routes.HISTORY
             val note=if(toNotes)OpenNote.take() else null
             val list=toNotes && OpenNote.takeList()
-            if(list && note==null) {if(noteOpenOverList(currentScreen))nav.popBackStack(Routes.HISTORY,false) else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).forEach(::navigate);navigate(route)}}
+            // Notes asked for from outside while the open note holds unsaved typing: push over it, never pop it.
+            if(toNotes && nav.currentBackStackEntry.holdsTyping()) {
+                if(note!=null)openNote(note) else if(list || !currentScreen.startsWith("history"))nav.navigate(Routes.HISTORY)
+            }
+            else if(list && note==null) {if(noteOpenOverList(currentScreen))nav.popBackStack(Routes.HISTORY,false) else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).forEach(::navigate);navigate(route)}}
             else if(note!=null) {if(!currentScreen.startsWith("history"))navigate(Routes.HISTORY);openNote(note)}
             else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).forEach(::navigate);navigate(route)}
         }
@@ -285,7 +299,8 @@ internal fun micGranted(c:Context) = ContextCompat.checkSelfPermission(c,Manifes
                                 navigate(Routes.HISTORY)
                             }
                         }
-                        NotePage(activity,history,entries,id,::navigate,{closed=true;nav.popBackStack()},controller=studio,index=index,openAsNote=noteRoute==Routes.MEETING_NOTE)
+                        NotePage(activity,history,entries,id,::navigate,{closed=true;nav.popBackStack()},controller=studio,index=index,openAsNote=noteRoute==Routes.MEETING_NOTE,
+                            onUnsaved={entry.savedStateHandle[NOTE_UNSAVED]=it})
                     }
                     composable(Routes.INSIGHTS) {InsightsScreen(activity,prefs,entries,revision,historyLoading,historyError,::navigate,onRecord=::recordInPlace)}
                     composable(Routes.HOME) {
