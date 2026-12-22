@@ -1236,7 +1236,7 @@ class VoiceKeyboardSessionTest {
     @Test fun `an edited unsaved draft is not replaced by a keyboard take`() = runTest(dispatcher) {
         focus(); recorderTake()
         assertNotNull(controller.state.value.entryId)
-        controller.setDraftDirty(true)
+        controller.setDraft(controller.state.value.sessionId, "typed on the Recorder")
         val held = controller.state.value
         assertTrue(held.draftDirty)
         assertRefused(held)

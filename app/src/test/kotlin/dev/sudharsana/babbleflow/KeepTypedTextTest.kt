@@ -2,6 +2,7 @@
 
 package dev.sudharsana.babbleflow
 
+import androidx.compose.runtime.setValue
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -210,7 +211,7 @@ class KeepTypedTextTest {
         compose.runOnUiThread { controller.recover(store.get(id), RouteOverride(null, PolishChoice.Off)) }
         // It can run before any page is up, so it is not a Compose wait.
         awaitIdling("the take on the Recorder", seen = { controller.state.value.message }) { controller.state.value.phase == StudioPhase.READY }
-        controller.setDraftDirty(true)
+        controller.setDraft(controller.state.value.sessionId, "typed on the Recorder")
     }
 
     @Test fun `neither new transcription replaces an unsaved draft on the Recorder`() {
@@ -219,7 +220,7 @@ class KeepTypedTextTest {
         compose.waitUntilIdling { exists("rerun-reason") }
         assertEquals("Finish the last take in BabbleScribe first", textOf("rerun-reason"))
         assertFalse(enabled("transcribe-again")); assertFalse(enabled("shared-better"))
-        compose.runOnUiThread { controller.setDraftDirty(false) }
+        compose.runOnUiThread { controller.setDraft(controller.state.value.sessionId, controller.state.value.text!!.text) }
         compose.waitUntilIdling { enabled("transcribe-again") && enabled("shared-better") }
     }
 
@@ -312,6 +313,21 @@ class KeepTypedTextTest {
         OpenNote.request("n"); ask()
         compose.waitUntilIdling { editor() == "newer words" }
         assertFalse("nothing was typed", exists("note-save"))
+    }
+
+    @Test fun `a page restored with the saved text and an old hash does not start a second edit`() {
+        runBlocking { repo.save(note(), repo.policy()) }
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        var current by androidx.compose.runtime.mutableStateOf(note())
+        restoration.setContent { BabbleFlowTheme(false) { NotePage(app, repo, listOf(current), "n", { navigated += it }, { closed++ }, controller = StudioViewModel(controller, false)) } }
+        compose.awaitTag("transcript-text"); compose.awaitNotePageSettled()
+        // What a rotation during a save leaves: the page's text is the note's text, its hash is the one from before.
+        type("edit one")
+        changedElsewhere("edit one")
+        compose.runOnUiThread { current = runBlocking { repo.entry("n")!! } }; compose.waitForIdle()
+        restoration.emulateSavedInstanceStateRestore(); compose.awaitTag("transcript-text"); compose.awaitNotePageSettled()
+        type("edit two"); saveNow()
+        assertEquals(listOf("um hello there", "edit two"), versions())
     }
 
     @Test fun `a second editor of one note cannot erase what the first one saved`() {

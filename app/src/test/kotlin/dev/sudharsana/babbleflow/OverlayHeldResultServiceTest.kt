@@ -115,7 +115,7 @@ class OverlayHeldResultServiceTest {
     @Test fun `an edited unsaved draft is not replaced by a tap on the bubble`() {
         recorderTake()
         assertNotNull(controller.state.value.entryId)
-        controller.setDraftDirty(true)
+        controller.setDraft(controller.state.value.sessionId, "typed on the Recorder")
         tapAndAssertRefused(controller.state.value)
     }
 

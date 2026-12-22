@@ -182,7 +182,9 @@ import java.util.UUID
     // A page that comes back with nothing typed shows the note as it is now, not as it was.
     remember(entry.id) {
         val behind = text != entry.text && NoteLabels.hash(text) == baseHash
-        if (behind) { text = entry.text; baseHash = NoteLabels.hash(entry.text) }
+        if (behind) text = entry.text
+        // Text that matches the note counts as seen: a rotation during a save brings the new text back with the old hash.
+        if (text == entry.text) baseHash = NoteLabels.hash(entry.text)
         behind
     }
     // A title that lands from outside (a suggestion) shows up unless the user has typed over the field.

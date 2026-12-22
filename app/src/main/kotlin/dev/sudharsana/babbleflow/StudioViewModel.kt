@@ -54,8 +54,17 @@ data class StudioState(val phase:StudioPhase=StudioPhase.IDLE,val level:Float=0f
     val loadingLanguage:String?=null,
     /** The language pair as the controller last saw it, or null while it is not active. */
     val pair:PairState?=null,
-    /** The Recorder's editor holds changes that are not saved. Set by the screen, so a surface outside it (the bar, the tile) can refuse to replace them. Cleared by start, cancel, acceptEdits, a save and when the screen leaves. */
+    /** The Recorder's editor holds changes that are not saved, so a surface outside it (the bar, the tile) can refuse to replace them. */
     val draftDirty:Boolean=false,
+    /**
+     * Those changes: the words as typed, or null when the editor shows [text]. Kept here so they outlast the screen. In memory only, like [text]: every new take,
+     * cancel and reset builds a fresh state without them.
+     */
+    val draft:String?=null,
+    /** [NoteLabels.hash] of the text [draft] was typed over, which Save hands to the history. */
+    val draftBase:String?=null,
+    /** The editor's words were replaced by something other than typing (a draft applied, Show as spoken), so the next save offers no corrections. */
+    val draftRewritten:Boolean=false,
     /**
      * The words that a surface confirmed it delivered: set by [StudioController.clipboardFinished] with true and [StudioController.keyboardDelivered] with true, never by a
      * failed copy, a field that changed, or the start of a copy. It holds the text itself, so any later change of the shown text (an edit, Retry polishing, a new result)
@@ -995,8 +1004,18 @@ class StudioController(
     }
     /** An edit that changes the shown text ends the link to the words as spoken: Show as spoken would otherwise discard the edit. */
     private fun StudioText.edited(text:String)=if(text==this.text)this else copy(text=text,spoken=null,snippetsUsed=0)
-    fun acceptEdits(text:String) {mutable.update {state->state.copy(text=state.text?.edited(text),message=context.getString(R.string.l10n_fin_a_saved_phone),draftDirty=false)}}
-    fun setDraftDirty(dirty:Boolean) {if(mutable.value.draftDirty!=dirty)mutable.update {it.copy(draftDirty=dirty)}}
+    fun acceptEdits(text:String) {mutable.update {state->state.copy(text=state.text?.edited(text),message=context.getString(R.string.l10n_fin_a_saved_phone)).savedAs(text)}}
+    /** The editor of the take [sessionId] now shows [words]. [typed] is false for words the app put there. */
+    fun setDraft(sessionId:String,words:String,typed:Boolean=true) {mutable.update {state->
+        val shown=state.text
+        if(state.sessionId!=sessionId || shown==null)state
+        else state.copy(draft=words,draftDirty=words!=shown.text,draftBase=state.draftBase ?: NoteLabels.hash(shown.text),draftRewritten=state.draftRewritten || !typed)
+    }}
+    /** [words] are saved now. Anything typed since the save began is still a draft, over them. */
+    private fun StudioState.savedAs(words:String):StudioState {
+        val newer=draft?.takeIf {it!=words}
+        return copy(draft=newer,draftDirty=newer!=null,draftBase=newer?.let {NoteLabels.hash(words)},draftRewritten=newer!=null && draftRewritten)
+    }
     fun saveResult(edited:String?=null) {
         val original=mutable.value.text ?: return
         val text=original.edited(edited ?: original.text)
@@ -1007,7 +1026,7 @@ class StudioController(
         mutable.update {it.copy(saving=true)}
         sessionScope.launch {
             runCatching {history.save(entry(text,selected,mutable.value.durationMs),history.policy(),kind=VersionKind.EDIT,visit="studio:$id") {permit.get()}}
-                .onSuccess {saved->if(ticket==generation)mutable.update {it.copy(text=text,entryId=if(saved)id else null,saving=false,draftDirty=false,message=if(saved)context.getString(R.string.l10n_fin_a_saved_phone) else context.getString(R.string.l10n_fin_a_history_off))}}
+                .onSuccess {saved->if(ticket==generation)mutable.update {it.copy(text=text,entryId=if(saved)id else null,saving=false,message=if(saved)context.getString(R.string.l10n_fin_a_saved_phone) else context.getString(R.string.l10n_fin_a_history_off)).savedAs(text.text)}}
                 .onFailure {if(ticket==generation)mutable.update {s->s.copy(saving=false,
                     message=if(it is VersionKeepException)VersionKeepException.MESSAGE else context.getString(R.string.l10n_fin_a_save_failed))}}
         }
@@ -1364,7 +1383,7 @@ class StudioViewModel internal constructor(private val controller:StudioControll
     fun noticeShown(sessionId:String)=controller.noticeShown(sessionId)
     fun reconcileHistory(ids:Set<String>)=controller.reconcileHistory(ids)
     fun acceptEdits(text:String)=controller.acceptEdits(text)
-    fun setDraftDirty(dirty:Boolean)=controller.setDraftDirty(dirty)
+    fun setDraft(sessionId:String,words:String,typed:Boolean=true)=controller.setDraft(sessionId,words,typed)
     fun saveResult(edited:String?=null)=controller.saveResult(edited)
     fun onHidden()=controller.onHidden()
     override fun onCleared() {if(owned)controller.close();super.onCleared()}
@@ -1392,7 +1411,9 @@ internal class LiveTakeState(private val inner:MutableStateFlow<StudioState>):Mu
      * An error that still offers Retry keeps the flag, because the retry is the same take and must stay private. The take's own privacy lives
      * on its route ([StudioRoute.privateTake]) and does not depend on this flag.
      */
-    private fun settle(next:StudioState):StudioState {
+    private fun settle(written:StudioState):StudioState {
+        // A draft that says what the text says (typed back, or a late result that matches it) is no draft.
+        val next=if(written.draft!=null && written.draft==written.text?.text)written.copy(draft=null,draftDirty=false,draftBase=null) else written
         if(!(next.privateSession || next.takePrivate) || next.phase!=StudioPhase.ERROR || next.retry)return next
         // A take that never began keeps the switch armed for the next try; any other error ends the take and the switch with it. An ephemeral take never spent the switch.
         val keep=next.ephemeral || next.failure?.fault in NEVER_BEGAN
