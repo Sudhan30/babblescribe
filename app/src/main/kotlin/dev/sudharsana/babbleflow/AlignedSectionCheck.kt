@@ -19,6 +19,11 @@ internal object AlignedSectionCheck {
     /** The longest stretch of the original that may be mostly missing, so a gap across a section border cannot take half of both its sections. */
     private const val MAX_LOST_RUN = 400
     internal const val CHANGED = "Polishing changed too much"
+    /**
+     * A section sent on its own is matched only from this many words. A shorter one may rightly lose most of them to a spoken correction ("Don't send
+     * it, actually, will send it"), and nothing around it says which happened.
+     */
+    private const val ALONE_MIN_WORDS = 40
 
     internal class Word(val key: String, val start: Int, val end: Int, /** Written with no spaces between words, so one character is one word. */ val solo: Boolean)
 
@@ -103,6 +108,12 @@ internal object AlignedSectionCheck {
         if (j < 0) return false
         if (!words[i].solo) return true
         return (maxOf(0, i - 3) until i).any { found[it] == j - 1 } || (i + 1..minOf(words.size - 1, i + 3)).any { found[it] == j + 1 }
+    }
+
+    /** [require] for a [section] that was sent on its own, so that a reply that lost words is refused there as it is inside a large part. */
+    fun requireAlone(section: String, answer: String, checkNegation: Boolean, checkpoint: () -> Unit = {}) {
+        // An empty answer was already held to filler only text.
+        if (answer.isNotEmpty() && words(section).size >= ALONE_MIN_WORDS) require(listOf(section), answer, checkNegation, checkpoint)
     }
 
     /**

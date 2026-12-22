@@ -450,6 +450,71 @@ class PolishOneRequestHttpTest {
         fallsBack { Say.Text("a ".repeat(100_000)) }
     }
 
+    /** Speech with no run of repeated words, so a cut cannot be matched against a later copy of what it lost. */
+    private fun distinct(words: Int) = (0 until words).joinToString(" ") { i -> "w" + generateSequence(i) { if (it >= 26) it / 26 - 1 else null }.map { 'a' + it % 26 }.joinToString("") }
+
+    private fun half(t: String) = t.substring(0, t.length / 2)
+
+    @Test fun `sections that come back halved after a halved large part keep the spoken words`() {
+        val text = distinct(700)
+        val n = sections(text).size
+        assertTrue(n > 1)
+        for (protocol in listOf("chat", "anthropic", "responses", "gemini")) {
+            c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+            val service = Service(protocol) { t, _ -> Say.Text(half(t)) }
+            one(service)
+            val (store, doc) = stored(text)
+            val result = clean(text, doc)
+            assertEquals(protocol, "raw_fallback", result.outcome)
+            assertEquals(protocol, PolishNotices.CHANGED_TOO_MUCH, result.warning)
+            assertEquals(protocol, 1 + n, service.targets.size)
+            assertEquals(protocol, letters(text), letters(result.text))
+            store.root.deleteRecursively()
+        }
+    }
+
+    @Test fun `only the halved section keeps the spoken words`() {
+        val text = distinct(700)
+        val n = sections(text).size
+        val service = Service("chat") { t, i -> if (i == 0 || i == 2) Say.Text(half(t)) else Say.Text(t.trim().uppercase()) }
+        one(service)
+        val (store, doc) = stored(text)
+        val result = clean(text, doc)
+        assertEquals("partial", result.outcome); assertEquals(n - 1, result.cleanedSections)
+        assertTrue(result.text.contains(sections(text)[1].trim()))
+        assertEquals(letters(text).uppercase(), letters(result.text).uppercase())
+        store.root.deleteRecursively()
+    }
+
+    @Test fun `a note of one section that comes back halved keeps the spoken words, on the user's own network too`() {
+        val text = distinct(270)
+        assertEquals(1, sections(text).size)
+        for (style in listOf(PolishStyles.LIGHT, PolishStyles.POLISHED)) for (cloud in listOf(true, false)) {
+            c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
+            PolishStyles.save(c, style)
+            one(Service("chat") { t, _ -> Say.Text(half(t)) }, cloud)
+            val result = clean(text)
+            assertEquals("$style $cloud", "raw_fallback", result.outcome)
+            assertEquals("$style $cloud", letters(text), letters(result.text))
+        }
+    }
+
+    @Test fun `a short take may drop most of its words to a spoken correction`() {
+        one(Service("chat") { _, _ -> Say.Text("Will send it.") })
+        val result = clean("Don't send it, actually, will send it")
+        assertEquals("cleaned", result.outcome); assertEquals("Will send it.", result.text)
+    }
+
+    @Test fun `a Custom style that shortens is still accepted section by section`() {
+        custom("Summarise in one line")
+        val text = distinct(700)
+        val service = Service("chat") { _, _ -> Say.Text("A short summary.") }
+        one(service)
+        val result = clean(text)
+        assertEquals("cleaned", result.outcome)
+        assertEquals("the large part is refused for lost words, its sections are not", 1 + sections(text).size, service.targets.size)
+    }
+
     @Test fun `words dropped or text added inside a large part is asked again in sections`() {
         // A tail cut that leaves well over half of the whole part.
         fallsBack(words = 1_200) { Say.Text(it.substring(0, it.length * 6 / 10)) }

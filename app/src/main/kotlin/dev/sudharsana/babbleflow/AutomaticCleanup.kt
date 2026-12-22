@@ -760,7 +760,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                 if(large) {
                     if(style.id==PolishStyles.CUSTOM)require(!CloudPolishPlan.lostText(section.target,text)) {AlignedSectionCheck.CHANGED}
                     else AlignedSectionCheck.require(parts,text,checkNegation) {active.ensureActive()}
-                }
+                } else if(ran!=PolishStyles.CUSTOM)AlignedSectionCheck.requireAlone(section.target,text,checkNegation) {active.ensureActive()}
                 text
             } catch(e:IllegalArgumentException) {checkFailed();throw e}
             answer=Answer(checked,ran)

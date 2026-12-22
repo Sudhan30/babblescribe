@@ -203,6 +203,43 @@ class AlignedSectionCheckTest {
         AlignedSectionCheck.require(sections, sections.joinToString("").replace("twenty", "20"), false)
     }
 
+    private fun refusedAlone(section: String, answer: String) = runCatching { AlignedSectionCheck.requireAlone(section, answer, false) }.isFailure
+
+    @Test fun `a section sent on its own is refused when its second half is gone, and accepted when honestly polished`() {
+        for (language in languages) for (n in 0 until 20) {
+            val random = Random(n.toLong())
+            val section = part(language, random, 2_500).first()
+            assertTrue(language.name, !refusedAlone(section, section.trim()))
+            assertTrue(language.name, !refusedAlone(section, polish(language, listOf(section), random)))
+            if (section.length > 1_000) assertTrue("${language.name} $n", refusedAlone(section, section.substring(0, section.length / 2)))
+        }
+    }
+
+    @Test fun `a section sent on its own is matched from 40 words`() {
+        val words = (0 until 40).map { "w" + ('a' + it / 26) + ('a' + it % 26) }
+        val short = words.take(39).joinToString(" ")
+        val long = words.joinToString(" ")
+        AlignedSectionCheck.requireAlone(short, words.take(5).joinToString(" "), false)
+        assertThrows(IllegalArgumentException::class.java) { AlignedSectionCheck.requireAlone(long, words.take(19).joinToString(" "), false) }
+        AlignedSectionCheck.requireAlone(long, words.take(20).joinToString(" "), false)
+    }
+
+    /** Every polish the shared fixtures call right, with the spoken corrections a cloud model is trusted on, is still accepted. */
+    @Test fun `no accepted fixture polish is refused on its own`() {
+        fun res(name: String) = javaClass.classLoader!!.getResourceAsStream(name)!!.bufferedReader().use { it.readText() }
+        val pairs = mutableListOf<Pair<String, String>>()
+        val canaries = org.json.JSONArray(res("cleanup-canaries.json"))
+        for (i in 0 until canaries.length()) canaries.getJSONObject(i).let { if (it.optString("expect") == "accept") pairs += it.getString("text") to it.getString("cleaned") }
+        for (name in listOf("cleanup-negation-cases.json", "cleanup-script-cases.json")) {
+            val text = res(name).trim()
+            val cases = if (text.startsWith("[")) org.json.JSONArray(text) else org.json.JSONObject(text).getJSONArray("cases")
+            for (i in 0 until cases.length()) cases.getJSONObject(i).let { if (it.optBoolean("accepted")) pairs += it.getString("input") to it.getString("output") }
+        }
+        Regex("^\"(.+)\" -> \"(.+)\"$", RegexOption.MULTILINE).findAll(FaithfulCleanup.PROMPT).forEach { pairs += it.groupValues[1] to it.groupValues[2] }
+        assertTrue("${pairs.size}", pairs.size > 100)
+        for ((raw, out) in pairs) assertTrue("$raw => $out", !refusedAlone(raw, if (out == "EMPTY") "" else out))
+    }
+
     @Test fun `the largest part is checked well within a second and the work can be stopped`() {
         for (language in languages) {
             val sections = part(language, Random(6))
