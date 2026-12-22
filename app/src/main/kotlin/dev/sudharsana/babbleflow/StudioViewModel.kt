@@ -257,6 +257,8 @@ class StudioController(
     private var override:RouteOverride?=null
     private var document:CleanupDocument?=null
     private var policy:HistoryPolicy?=null
+    /** The policy of the take whose microphone audio is [audio]; null when [audio] is a recording that was saved earlier (see [recover]). */
+    private var capturedPolicy:HistoryPolicy?=null
     private var id=""
     private var created=0L
     /** [StudioState.commandPhrase] of the current take, taken once when it starts, so a Settings change mid take cannot make expansion and delivery disagree. */
@@ -306,22 +308,22 @@ class StudioController(
         mutable.update {StudioState(phase=StudioPhase.RECORDING,privateSession=armed,takePrivate=armed && !ephemeral,quickCapture=copyOnReady,locked=!copyOnReady,sessionId=id,source=source,ephemeral=ephemeral,commandPhrase=phrase,
             takeLanguage=startLanguage,startLanguage=startLanguage).carry(it,next=false)}
         warmUpFor(selected,ticket)
+        val taken=policy   // this take's own: a late callback must not read a newer take's
         val capture=audioFactory();this@StudioController.source=capture
         if(capture is AndroidStudioAudio)capture.configure(id,policy?.enabled==true)
         runCatching {capture.start(
             {level,millis->if(ticket==generation) {mutable.update {if(it.phase==StudioPhase.RECORDING)it.copy(level=level,durationMs=millis) else it};silenceCheck(ticket,level)}},
-            {pcm->sessionScope.launch {if(ticket!=generation) {noteStopped(pcm);pcm.dispose();return@launch}
+            {pcm->sessionScope.launch {if(ticket!=generation) {noteStopped(taken,pcm);pcm.dispose();return@launch}
                 if(ticket==generation) {
                 this@StudioController.source=null
                 if(pcm.recording!=null && pcm.store!=null && !pcm.temporary) {
-                    val allowed=policy?.let {it.enabled && history.policy().enabled}==true
-                    if(!allowed) {abandonTake();pcm.store.delete(pcm.recording.id);mutable.update {it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.l10n_fin_a_discarded),retry=false,failure=StudioFailure(fault=StudioFault.DISCARDED))};return@launch}
+                    if(!keepOrDelete(taken,pcm.store,pcm.recording.id)) {abandonTake();mutable.update {it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.l10n_fin_a_discarded),retry=false,failure=StudioFailure(fault=StudioFault.DISCARDED))};return@launch}
                     VoiceSyncWorker.schedule(context)
                 }
                 if(pcm.empty || pcm.peak<64) {
                     abandonTake();pcm.dispose();mutable.update {it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.l10n_fin_a_no_speech),level=0f,retry=false,failure=StudioFailure(fault=StudioFault.NO_SPEECH))}
                 } else {
-                    audio=pcm
+                    audio=pcm;capturedPolicy=taken
                     // The take's audio exists: the switch is spent (an ephemeral take never spends it). The take stays private through [StudioState.takePrivate].
                     if(!mutable.value.ephemeral)mutable.update {if(it.sessionId==id)it.copy(privateSession=false) else it}
                     if(selected.pairLanguage==null) {
@@ -336,14 +338,24 @@ class StudioController(
         }.onFailure {failure->capture.cancel();this@StudioController.source=null;abandonTake();mutable.update {if(failure is ForegroundStartRefused)it.copy(phase=StudioPhase.ERROR,message=ForegroundStartRefused.MESSAGE,level=0f,retry=false,failure=StudioFailure(fault=StudioFault.START_REFUSED)) else if(failure is LowStorage)setupFailure(it,failure.message ?: Problems.LOW_STORAGE_START,StudioFault.LOW_STORAGE,source,copyOnReady) else it.copy(phase=StudioPhase.ERROR,message=failure.message ?: "Microphone unavailable",level=0f,retry=false,failure=StudioFailure(fault=StudioFault.MIC_UNAVAILABLE))}}
     }
     /**
-     * A take that arrives after Cancel on the processing screen: [cancel] found no audio yet, so the note and the sync it gives a kept take are
-     * given here. A take that ended interrupted keeps its own status and reason. A private take is only disposed.
+     * The one rule for a take the microphone recorded into the library: it stays only when history was on as the take began ([taken]) and is
+     * still on now. Otherwise it is deleted and false is returned, and the caller must not schedule a sync, also when the delete failed.
      */
-    private fun noteStopped(pcm:CapturedAudio) {
+    private fun keepOrDelete(taken:HistoryPolicy?,store:VoiceRecordingStore,recordingId:String):Boolean {
+        if(taken?.enabled==true && history.policy().enabled)return true
+        runCatching {store.delete(recordingId)}
+        return false
+    }
+    /**
+     * A take that arrives after Cancel on the processing screen: [cancel] found no audio yet, so the note and the sync it gives a kept take are
+     * given here, unless history was switched off. A take that ended interrupted keeps its own status and reason. A private take is only disposed.
+     */
+    private fun noteStopped(taken:HistoryPolicy?,pcm:CapturedAudio) {
         val record=pcm.recording ?: return
         val store=pcm.store ?: return
         if(pcm.temporary)return
         bookkeepingScope.launch {
+            if(!keepOrDelete(taken,store,record.id))return@launch
             runCatching {store.modifyIf(record.id) {if(it.status=="saved")it.copy(message=RecordingMessages.TRANSCRIPTION_STOPPED_KEPT) else null}}
             runCatching {VoiceSyncWorker.schedule(context)}
         }
@@ -1044,7 +1056,8 @@ class StudioController(
         if(discardPending && id.isNotBlank()) {
             if(ownsNote)history.discardPending(id)
             val captured=audio
-            if(captured?.recording!=null && captured.store!=null && !captured.temporary)runCatching {
+            val taken=capturedPolicy
+            if(captured?.recording!=null && captured.store!=null && !captured.temporary && (taken==null || keepOrDelete(taken,captured.store,captured.recording.id)))runCatching {
                 captured.store.modify(captured.recording.id) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_STOPPED_KEPT)}
                 VoiceSyncWorker.schedule(context)
             }
@@ -1135,7 +1148,7 @@ class StudioController(
         // Transcribe again never resumes: it starts a fresh pass, so a later Retry continues from this pass's parts only.
         process(++generation,audio!!,shown,resume=override==null && record.status!="complete" && record.transcriptChunks>0,rerun=override!=null,loadOnce=true)
     }
-    private fun resetAudio() {awaitingPhoneModel=false;audio?.dispose();audio=null;document=null;abandonTake()}
+    private fun resetAudio() {awaitingPhoneModel=false;audio?.dispose();audio=null;capturedPolicy=null;document=null;abandonTake()}
     /** A take that ends or is dropped before polishing: its speech model closes and a warm-up that is still running is stopped. */
     private fun abandonTake() {endTakeRecognizer();warmUp?.cancel();warmUp=null}
     @Volatile private var warmUp:Job?=null

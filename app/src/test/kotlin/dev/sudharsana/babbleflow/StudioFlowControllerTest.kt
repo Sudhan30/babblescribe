@@ -441,6 +441,74 @@ class StudioFlowControllerTest {
         assertEquals("kept",local.get(id).message)
         controller.close()
     }
+    private fun switchHistory(on:Boolean) {c.appPrefs().edit().putBoolean("save_history",on).commit()}
+    private fun syncWork()=androidx.work.WorkManager.getInstance(c).getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get()
+    /** Ends what an earlier step or test scheduled, so [syncScheduled] sees only what comes after. */
+    private fun forgetSync() {androidx.work.WorkManager.getInstance(c).cancelUniqueWork(VoiceSyncWorker.WORK_NAME).result.get()}
+    private fun syncScheduled()=syncWork().any {!it.state.isFinished}
+    private fun savedTake(into:VoiceRecordingStore):CapturedAudio=take(1,into).also {into.modify(it.recording!!.id) {r->r.copy(status="saved")}}
+    @Test fun historySwitchedOffBeforeTheLateTakeArrivesDeletesItAndSchedulesNoSync()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();controller.stop();controller.cancel()
+        forgetSync();switchHistory(false)
+        mic.done(captured);runCurrent();held.runAll()
+        assertFalse("the audio is deleted",local.exists(id))
+        assertFalse("nothing is scheduled",syncScheduled())
+        controller.close()
+    }
+    @Test fun aLateTakeFollowsItsOwnHistorySettingNotTheNewerTakes()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();val firstDone=mic.done
+        controller.stop();controller.cancel()
+        // The next take is a private one: its policy keeps nothing. The first take began with history on, and history is still on.
+        controller.privateSession(true);controller.start()
+        assertEquals(StudioPhase.RECORDING,controller.state.value.phase)
+        forgetSync()
+        firstDone(captured);runCurrent();held.runAll()
+        assertEquals(RecordingMessages.TRANSCRIPTION_STOPPED_KEPT,local.get(id).message)
+        assertTrue(syncScheduled())
+        controller.close()
+    }
+    @Test fun aPrivateTakeThatArrivesAfterCancelIsOnlyDisposed()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=savedTake(local).copy(temporary=true);val id=captured.recording!!.id
+        controller.privateSession(true);controller.start();controller.stop();controller.cancel()
+        forgetSync()
+        mic.done(captured);runCurrent();held.runAll()
+        assertFalse(local.exists(id))
+        assertFalse(syncScheduled())
+        controller.close()
+    }
+    @Test fun cancelWithTheAudioAlreadyThereDeletesItWhenHistoryWasSwitchedOff()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held,FakeEngine {kotlinx.coroutines.awaitCancellation()})
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();mic.done(captured);runCurrent()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        forgetSync();switchHistory(false)
+        controller.cancel()
+        assertFalse("the audio is deleted",local.exists(id))
+        assertFalse("nothing is scheduled",syncScheduled())
+        controller.close()
+    }
+    /** A recording that was saved earlier is not a take of this moment: cancelling its transcription never deletes it. */
+    @Test fun cancellingASavedRecordingsTranscriptionWithHistoryOffKeepsIt()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held,FakeEngine {kotlinx.coroutines.awaitCancellation()})
+        val captured=savedTake(local);val id=captured.recording!!.id
+        switchHistory(false)
+        controller.recover(local.get(id));runCurrent()
+        repeat(200) {if(controller.state.value.phase!=StudioPhase.PROCESSING) {Thread.sleep(10);runCurrent()}}
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        controller.cancel()
+        assertTrue("the saved recording stays",local.exists(id))
+        controller.close()
+    }
     @Test fun aCancelDuringTheCompleteWriteDoesNotPublishReady()=runTest(dispatcher) {
         val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
         val controller=controllerWith(local,mic,held)
