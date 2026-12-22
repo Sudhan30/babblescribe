@@ -16,7 +16,7 @@ the app, it does not belong here.
 * Improved: polishing with a cloud connection now sends a note in one request, or a few for a very long one, instead of many small parts.
 * Improved: polishing on this phone or your own server now catches the common cases where a spoken correction such as "Thursday, no, Friday" came back as "Thursday or Friday", and keeps your words. This covers days, months and numbers in English.
 * Improved: the Google Play version has a Rate on Google Play row in Settings, More, About, and a rating prompt that could not load is no longer lost.
-* Fixed: text you typed in a note is no longer replaced without asking when you keep a polished result, transcribe again, open another note or a note waits for Send, and a note no longer shows another note's words.
+* Fixed: text you typed in a note is no longer lost when you keep a tool's result, transcribe again, open another note or have a note waiting for Send, and a note no longer shows another note's words.
 * Fixed: a new dictation from the floating mic no longer runs into the text before the cursor, once you have agreed to the new explanation.
 * Fixed: the app no longer says your keyboard's mic key opens the voice keyboard. On many keyboards you switch with the keyboard button.
 * Fixed: tapping a language tab right after Save or Polish again no longer asks about unsaved changes.
