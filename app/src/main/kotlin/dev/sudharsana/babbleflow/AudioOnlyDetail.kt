@@ -63,6 +63,8 @@ import kotlinx.coroutines.withContext
     val studio = controller?.state?.collectAsState()?.value
     val studioBusy = studio?.phase in ACTIVE_PHASES
     val privateSession = studio?.blocksRecover == true
+    // A new transcription replaces what the Recorder holds, so a draft or an unsaved take there comes first.
+    val recorderHolds = studio != null && controller.takeHeldFor("") != TakeHold.NONE
     val historyOff = record.status == "complete" && !c.appPrefs().getBoolean("save_history", true)
     val playable = record.status !in BUSY_STATES
     var message by remember(record.id) { mutableStateOf("") }
@@ -135,7 +137,7 @@ import kotlinx.coroutines.withContext
                             if (actionLabel != null) {
                                 PrimaryButton(
                                     stringResource(actionLabel), ::act, Modifier.testTag("audio-action"),
-                                    enabled = controller != null && !busy && !studioBusy && !privateSession && !historyOff,
+                                    enabled = controller != null && !busy && !studioBusy && !privateSession && !historyOff && !recorderHolds,
                                 )
                             }
                             SecondaryButton(stringResource(R.string.notes_audio_export), { exportAudio.launch("BabbleScribe-${record.id}.wav") }, enabled = record.status != "recording")
@@ -147,6 +149,9 @@ import kotlinx.coroutines.withContext
                         }
                         if (actionLabel != null && controller != null && studioBusy && !busy && !privateSession && !historyOff) {
                             Text(stringResource(R.string.notes_audio_wait), Modifier.testTag("audio-wait"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (actionLabel != null && recorderHolds) {
+                            Text(stringResource(R.string.vk_finish_last_take), Modifier.testTag("audio-held"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (historyOff) {
                             Text(TranscribeAgainPlan.historyOff(c), Modifier.testTag("rerun-history-off"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

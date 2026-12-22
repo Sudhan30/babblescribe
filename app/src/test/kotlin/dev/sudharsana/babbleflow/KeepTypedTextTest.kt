@@ -91,12 +91,13 @@ class KeepTypedTextTest {
         compose.waitUntilIdling { enabled("dock-tools") }; compose.onNodeWithTag("dock-tools").performClick()
         compose.waitUntilIdling { exists("note-tools-sheet") }; compose.mainClock.advanceTimeBy(1_000)
     }
-    private fun show(entry: TranscriptEntry) {
+    private fun armed() = compose.waitUntilIdling { enabled("unsaved-discard") }
+    private fun show(entry: TranscriptEntry, live: Boolean = true) {
         runBlocking { repo.save(entry, repo.policy()) }
         compose.setContent {
             // The list follows the store, as the app's does, so a Save reaches the page.
             val revision by repo.changes.collectAsState()
-            val entries by produceState(listOf(entry), revision) { value = repo.entries() }
+            val entries by produceState(listOf(entry), revision) { if (live) value = repo.entries() }
             BabbleFlowTheme(false) { NotePage(app, repo, entries, entry.id, { navigated += it }, { closed++ }, controller = StudioViewModel(controller, false)) }
         }
         compose.awaitTag("transcript-text")
@@ -131,20 +132,23 @@ class KeepTypedTextTest {
 
     // ---- B: a new transcription ----
 
-    private fun withRecording() {
+    private fun withRecording(live: Boolean = true) {
         val id = UUID.randomUUID().toString(); store.create(id, 16000); store.append(id, TestPcm.speech1s()); store.update(store.get(id).copy(status = "complete"))
-        show(note(TranscriptSource.SHARED_LOCAL).copy(recordingId = id, speechMode = "phone"))
+        show(note(TranscriptSource.SHARED_LOCAL).copy(recordingId = id, speechMode = "phone"), live)
         compose.awaitTag("transcribe-again")
     }
     private fun asksThenSaves(run: () -> Unit) {
         type("words I typed")
         run(); compose.waitUntilIdling { exists("unsaved-save") }
         assertEquals("nothing left the page", 0, closed); assertTrue(navigated.isEmpty())
+        assertEquals(StudioPhase.IDLE, controller.state.value.phase)
+        armed()
         compose.onNodeWithTag("unsaved-keep").performClick(); compose.waitUntilIdling { !exists("unsaved-save") }
         assertEquals("words I typed", editor()); assertEquals(0, closed)
         run(); compose.waitUntilIdling { exists("unsaved-save") }
-        compose.onNodeWithTag("unsaved-save").performClick()
+        armed(); compose.onNodeWithTag("unsaved-save").performClick()
         compose.waitUntilIdling { closed == 1 }
+        compose.waitUntilIdling { controller.state.value.phase != StudioPhase.IDLE }
         assertEquals(listOf(Routes.STUDIO), navigated); assertEquals("words I typed", stored())
     }
 
@@ -161,6 +165,72 @@ class KeepTypedTextTest {
             compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
             compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction() and hasAnyAncestor(hasTestTag("transcribe-again-sheet"))).performClick()
         }
+    }
+
+    private fun transcribeAgain() {
+        compose.waitUntilIdling { enabled("transcribe-again") }; compose.onNodeWithTag("transcribe-again").performTouchInput { click() }
+        compose.waitUntilIdling { exists("transcribe-again-sheet") }
+        compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
+        compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction() and hasAnyAncestor(hasTestTag("transcribe-again-sheet"))).performClick()
+    }
+
+    @Test fun `Discard changes transcribes and leaves the saved words alone`() {
+        withRecording(); type("words I typed"); transcribeAgain()
+        compose.waitUntilIdling { exists("unsaved-save") }; armed()
+        compose.onNodeWithTag("unsaved-discard").performClick()
+        compose.waitUntilIdling { closed == 1 && controller.state.value.phase != StudioPhase.IDLE }
+        assertEquals(listOf(Routes.STUDIO), navigated); assertEquals("um hello there", stored())
+    }
+
+    @Test fun `a save that fails starts no transcription`() {
+        // The list stays as it was, so the page is still open over a note the store no longer has.
+        withRecording(live = false); type("words I typed"); transcribeAgain()
+        compose.waitUntilIdling { exists("unsaved-save") }; armed()
+        runBlocking { repo.delete("n") }
+        compose.onNodeWithTag("unsaved-save").performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithText(app.getString(R.string.note_save_failed)).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(0, closed); assertTrue(navigated.isEmpty()); assertEquals(StudioPhase.IDLE, controller.state.value.phase)
+        assertEquals("words I typed", editor())
+    }
+
+    @Test fun `the question's answers ignore the tap that asked`() {
+        show(note()); type("words I typed")
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription(app.getString(R.string.notes_back_to_list)).performClick()
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithTag("unsaved-discard").assertIsNotEnabled(); compose.onNodeWithTag("unsaved-save").assertIsNotEnabled()
+        compose.mainClock.autoAdvance = true
+        armed()
+    }
+
+    /** A take on the Recorder whose text was edited there and not saved. */
+    private fun recorderDraft() {
+        cloud()
+        val id = UUID.randomUUID().toString(); store.create(id, 16000); store.append(id, TestPcm.speech1s()); store.update(store.get(id).copy(status = "complete"))
+        compose.runOnUiThread { controller.recover(store.get(id), RouteOverride(null, PolishChoice.Off)) }
+        // No page is up yet, so there is nothing for a Compose wait to watch.
+        val until = System.nanoTime() + 20_000_000_000
+        while (controller.state.value.phase != StudioPhase.READY && System.nanoTime() < until) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(10) }
+        assertEquals(controller.state.value.message, StudioPhase.READY, controller.state.value.phase)
+        controller.setDraftDirty(true)
+    }
+
+    @Test fun `neither new transcription replaces an unsaved draft on the Recorder`() {
+        recorderDraft()
+        withRecording(); compose.awaitTag("shared-better")
+        compose.waitUntilIdling { exists("rerun-reason") }
+        assertEquals("Finish the last take in BabbleScribe first", textOf("rerun-reason"))
+        assertFalse(enabled("transcribe-again")); assertFalse(enabled("shared-better"))
+        compose.runOnUiThread { controller.setDraftDirty(false) }
+        compose.waitUntilIdling { enabled("transcribe-again") && enabled("shared-better") }
+    }
+
+    @Test fun `a take without words does not replace an unsaved draft on the Recorder`() {
+        recorderDraft()
+        val id = UUID.randomUUID().toString(); store.create(id, 16000); store.append(id, TestPcm.speech1s()); store.update(store.get(id).copy(status = "complete"))
+        compose.setContent { BabbleFlowTheme(false) { AudioOnlyDetail(app, store.get(id), RowState.NOT_TRANSCRIBED, StudioViewModel(controller, false), {}, {}) } }
+        compose.awaitTag("audio-held")
+        compose.onNodeWithTag("audio-action").assertIsNotEnabled()
     }
 
     // ---- C: Create draft while Send waits ----
@@ -188,7 +258,11 @@ class KeepTypedTextTest {
         type("words I typed"); tap("suggest-title")
         compose.waitUntilIdling { textOf("title-note") == "Save your changes first" }
         assertEquals(0, titleCalls.get())
+        assertTrue(compose.onNodeWithTag("title-note").fetchSemanticsNode().config.contains(SemanticsProperties.LiveRegion))
         compose.tapSaveOnNotePage(); compose.waitUntilIdling { stored() == "words I typed" && !exists("title-note") }
+        type("more words"); compose.waitForIdle()
+        assertFalse("the line must not come back and move the text", exists("title-note"))
+        type("words I typed"); compose.waitForIdle()
         tap("suggest-title"); compose.waitUntilIdling { titleCalls.get() == 1 }
     }
 
@@ -211,7 +285,7 @@ class KeepTypedTextTest {
     // ---- requests from outside the app ----
 
     private val requests = MutableSharedFlow<String>(extraBufferCapacity = 4)
-    private fun app() {
+    private fun app(typed: Boolean = true) {
         runBlocking {
             repo.save(note(), repo.policy())
             repo.save(TranscriptEntry(id = "m", text = "the other note", title = "Other"), repo.policy())
@@ -220,7 +294,7 @@ class KeepTypedTextTest {
         compose.setContent { BabbleFlowApp(compose.activity, Routes.HISTORY, repo, screenRequests = requests) }
         compose.waitUntilIdling { editor() == "um hello there" }
         compose.awaitNotePageSettled()
-        type("words I typed")
+        if (typed) type("words I typed")
     }
     private fun ask(screen: String = Routes.HISTORY) { compose.runOnIdle { requests.tryEmit(screen) }; compose.waitForIdle() }
     private fun systemBack() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
@@ -247,5 +321,63 @@ class KeepTypedTextTest {
         OpenNote.request("m"); ask()
         compose.waitUntilIdling { editor() == "the other note" }
         systemBack(); backToTypedWords()
+    }
+
+    // ---- one editor per note ----
+
+    /** Saves what the open editor holds, then one Back must reach the list: there is no second page of this note under it. */
+    private fun saveThenOneBackLeavesTheNote() {
+        compose.tapSaveOnNotePage(); compose.waitUntilIdling { !exists("note-save") && stored() == "words I typed" }
+        systemBack(); compose.waitUntilIdling { !exists("note-dock") }
+    }
+    private fun tapRow(title: String) {
+        compose.waitUntilIdling { compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText(title).onFirst().performClick(); compose.waitForIdle()
+    }
+
+    @Test fun `tapping the note in the list shows the page that holds the typing`() {
+        app(); OpenNote.requestList(); ask()
+        compose.waitUntilIdling { !exists("note-dock") }
+        tapRow("Mine"); compose.waitUntilIdling { editor() == "words I typed" }
+        saveThenOneBackLeavesTheNote()
+    }
+
+    @Test fun `a request for the note again after another one shows the page that holds the typing`() {
+        app(); OpenNote.request("m"); ask()
+        compose.waitUntilIdling { editor() == "the other note" }
+        OpenNote.request("n"); ask()
+        backToTypedWords()
+        saveThenOneBackLeavesTheNote()
+    }
+
+    @Test fun `the note tapped on Home shows the page left behind under Notes`() {
+        app(); ask(Routes.HOME)
+        compose.waitUntilIdling { !exists("note-dock") }
+        tapRow("Mine"); backToTypedWords()
+        saveThenOneBackLeavesTheNote()
+    }
+
+    @Test fun `the list asked for over a second note keeps the typing`() {
+        app(); OpenNote.request("m"); ask()
+        compose.waitUntilIdling { editor() == "the other note" }
+        OpenNote.requestList(); ask()
+        compose.waitUntilIdling { !exists("note-dock") }
+        systemBack(); backToTypedWords()
+    }
+
+    @Test fun `the Notes tab from Insights over a note keeps the typing`() {
+        app(); ask(Routes.INSIGHTS)
+        compose.waitUntilIdling { !exists("note-dock") }
+        compose.onNode(hasText(app.getString(R.string.routes_title_history)) and hasClickAction()).performClick()
+        backToTypedWords()
+    }
+
+    @Test fun `a second note shows its own words, not those of the note it replaced`() {
+        app(typed = false); OpenNote.request("m"); ask()
+        compose.waitUntilIdling { compose.onAllNodesWithText("Other").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("the other note", editor())
+        assertFalse("nothing was typed", exists("note-save"))
+        systemBack(); compose.waitUntilIdling { !exists("note-dock") }
+        assertEquals("the other note", stored("m")); assertEquals("um hello there", stored("n"))
     }
 }

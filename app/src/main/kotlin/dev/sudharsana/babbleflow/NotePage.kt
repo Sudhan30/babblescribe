@@ -86,6 +86,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -270,11 +272,14 @@ import java.util.UUID
     val shareJobs = remember { ShareJobs.get(c) }
     val shareRevision = shareJobs.changes.collectAsState().value
     val shareUnfinished = remember(liveNow, shareRevision, entry.id, recordingId) { ShareWork.unfinished(listOfNotNull(entry.id, recordingId), shareJobs, liveNow) }
+    // A new transcription replaces what the Recorder holds, so a draft or an unsaved take there comes first.
+    val recorderHolds = studio != null && controller.takeHeldFor("") != TakeHold.NONE
     val rerunReason = if (rerunAvailable != RerunAvailability.AVAILABLE) null else when {
         studio?.blocksRecover == true -> userText(c, StudioController.PRIVATE_RECOVER_MESSAGE)
         studio?.phase in ACTIVE_PHASES -> stringResource(R.string.note_rerun_wait)
         recording?.status in BUSY_STATES -> stringResource(R.string.note_rerun_saving)
         shareUnfinished -> stringResource(R.string.note_rerun_share_wait)
+        recorderHolds -> stringResource(R.string.vk_finish_last_take)
         else -> null
     }
 
@@ -293,6 +298,8 @@ import java.util.UUID
                     // The history gives null when the note is no longer there (deleted or cleared while this page was open): nothing was written, so this is a refused save, not a saved one.
                     if (written == null) { message = c.getString(R.string.note_save_failed); return@onSuccess }
                     message = c.getString(R.string.note_saved)
+                    // A tool that waited for this save no longer has anything to say.
+                    if (titleNote == c.getString(R.string.na_save_first)) titleNote = ""
                     val privateNow = controller?.state?.value?.let { it.gatesPrivate } ?: false
                     offers = if (typedOnly) CorrectionOffers.forSave(savedText, savingText, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
                     savedText = savingText
@@ -501,8 +508,8 @@ import java.util.UUID
                                         }
                                     }
                                     // Only what a tap left (a note it wrote) is a line here. The reason the route is unavailable is not drawn: with no route there is no button to explain.
-                                    if (titleNote.isNotBlank() && !(titleNote == stringResource(R.string.na_save_first) && text == savedText)) {
-                                        Text(userText(c, titleNote), Modifier.testTag("title-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (titleNote.isNotBlank()) {
+                                        Text(userText(c, titleNote), Modifier.testTag("title-note").semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     SendConfirmLine(titleConfirm)
                                 }
@@ -695,17 +702,19 @@ import java.util.UUID
             )
         }
         leaving?.let { away ->
+            // The tap that asked can be the first of a double tap, and either answer acts on the note.
+            val armed = rememberArmedAfterTap()
             AdaptiveAlertDialog(
                 onDismissRequest = { leaving = null },
                 title = { Text(stringResource(R.string.note_unsaved_title)) },
                 text = { Text(stringResource(R.string.note_unsaved_body)) },
                 confirmButton = {
-                    TextButton({ leaving = null; save(away) }, Modifier.testTag("unsaved-save"), enabled = text.isNotBlank() && !busy) { Text(stringResource(R.string.note_unsaved_save)) }
+                    TextButton({ leaving = null; save(away) }, Modifier.testTag("unsaved-save"), enabled = armed && text.isNotBlank() && !busy) { Text(stringResource(R.string.note_unsaved_save)) }
                 },
                 dismissButton = {
                     Row {
                         TextButton({ leaving = null }, Modifier.testTag("unsaved-keep")) { Text(stringResource(R.string.note_unsaved_keep)) }
-                        TextButton({ leaving = null; away() }, Modifier.testTag("unsaved-discard")) { Text(stringResource(R.string.note_unsaved_discard)) }
+                        TextButton({ leaving = null; away() }, Modifier.testTag("unsaved-discard"), enabled = armed) { Text(stringResource(R.string.note_unsaved_discard)) }
                     }
                 },
             )

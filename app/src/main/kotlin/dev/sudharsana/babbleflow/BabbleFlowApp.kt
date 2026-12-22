@@ -103,23 +103,40 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
     // The phone choice alone is not a saved service: setup stores it while the model is still on its way.
     val viaProvider=leftForRoute && FirstRun.saved(prefs).let {it!=null && it!=FirstRunChoice.PHONE}
     ExistingServiceConsent(activity)
+    // The notes whose open page holds unsaved typing, wherever that page is, including one saved under another tab.
+    var typedNotes by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    fun typed(id:String,unsaved:Boolean) {if((id in typedNotes)!=unsaved)typedNotes=ArrayList(if(unsaved)typedNotes+id else typedNotes-id)}
+    fun pageOf(target:String)=runCatching {nav.getBackStackEntry(target)}.getOrNull()
+    fun openTab(route:String) {nav.navigate(route) {popUpTo(nav.graph.findStartDestination().id) {saveState=true};launchSingleTop=true;restoreState=true}}
+    /** Closes the pages above until [stop], never one that holds unsaved typing. */
+    fun closeDownTo(stop:(NavBackStackEntry)->Boolean) {
+        while(true) {val top=nav.currentBackStackEntry ?: return;if(stop(top) || top.holdsTyping() || !nav.popBackStack())return}
+    }
+    /**
+     * Opens a note or meeting page. One editor per note: a page already open for it is shown again. A note page never takes over another note's page,
+     * whose saved text would come with it: it replaces a note page with nothing unsaved, and goes on top of one with unsaved typing.
+     */
+    fun openPage(target:String) {
+        // Typing left under another tab comes back with that tab, so it is brought back before a second page is made for the note.
+        if(pageOf(target)==null && android.net.Uri.decode(target.substringAfter('/')) in typedNotes)openTab(Routes.HISTORY)
+        val held=pageOf(target)
+        if(held!=null) {closeDownTo {it.id==held.id};return}
+        val top=nav.currentBackStackEntry
+        if(top!=null && noteOpenOverList(top.destination.route) && !top.holdsTyping())nav.navigate(target) {popUpTo(top.destination.id) {inclusive=true}}
+        else nav.navigate(target)
+    }
     /** Tabs swap in place (state saved per tab); every other screen is pushed so Back walks up one step. */
     fun navigate(target:String) {
         // An id target ("history/<id>", "meeting-view/<id>", "meeting-note/<id>") opens as it is, e.g. from Studio's "See versions" or a meeting row.
-        if(Routes.isIdTarget(target)) {nav.navigate(target) {launchSingleTop=true};return}
+        if(Routes.isIdTarget(target)) {openPage(target);return}
         val route=Routes.resolveInternal(target)
         if(route in Routes.tabs) {
-            if(navSelected(screen,route) && screen!=route && nav.popBackStack(route,false))return
-            nav.navigate(route) {popUpTo(nav.graph.findStartDestination().id) {saveState=true};launchSingleTop=true;restoreState=true}
+            if(navSelected(screen,route) && screen!=route && pageOf(route)!=null) {closeDownTo {it.destination.route==route};return}
+            openTab(route)
         } else nav.navigate(route) {launchSingleTop=true}
     }
     /** Opens one note over History. Back returns to where the tap came from; a repeat tap reuses the destination. */
-    fun openNote(id:String) {
-        val top=nav.currentBackStackEntry
-        // launchSingleTop would replace a note that holds unsaved typing with this one, so another note goes on top of it instead.
-        if(top.holdsTyping()) {if(top?.arguments?.getString(Routes.NOTE_ARG)!=id)nav.navigate(Routes.note(id))}
-        else nav.navigate(Routes.note(id)) {launchSingleTop=true}
-    }
+    fun openNote(id:String)=openPage(Routes.note(id))
     var deepLinked by rememberSaveable { mutableStateOf(false) }
     var refusedStep by remember { mutableStateOf<RefusedModelAction?>(null) }
     LaunchedEffect(Unit) { OpenRefusedStep.take()?.let { refusedStep = refusedModelAction(activity, it.stepId, it.task) } }
@@ -142,7 +159,12 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
             if(toNotes && nav.currentBackStackEntry.holdsTyping()) {
                 if(note!=null)openNote(note) else if(list || !currentScreen.startsWith("history"))nav.navigate(Routes.HISTORY)
             }
-            else if(list && note==null) {if(noteOpenOverList(currentScreen))nav.popBackStack(Routes.HISTORY,false) else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).forEach(::navigate);navigate(route)}}
+            else if(list && note==null) {if(noteOpenOverList(currentScreen)) {
+                fun onList()=nav.currentBackStackEntry?.destination?.route==Routes.HISTORY
+                if(pageOf(Routes.HISTORY)!=null)closeDownTo {it.destination.route==Routes.HISTORY}
+                if(!onList() && !nav.currentBackStackEntry.holdsTyping())openTab(Routes.HISTORY)
+                if(!onList())nav.navigate(Routes.HISTORY)
+            } else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).forEach(::navigate);navigate(route)}}
             else if(note!=null) {if(!currentScreen.startsWith("history"))navigate(Routes.HISTORY);openNote(note)}
             else routeChange(currentScreen,requested)?.let {route->Routes.parents(route).forEach(::navigate);navigate(route)}
         }
@@ -299,8 +321,9 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
                                 navigate(Routes.HISTORY)
                             }
                         }
-                        NotePage(activity,history,entries,id,::navigate,{closed=true;nav.popBackStack()},controller=studio,index=index,openAsNote=noteRoute==Routes.MEETING_NOTE,
-                            onUnsaved={entry.savedStateHandle[NOTE_UNSAVED]=it})
+                        NotePage(activity,history,entries,id,::navigate,{closed=true;typed(id,false);nav.popBackStack()},controller=studio,index=index,openAsNote=noteRoute==Routes.MEETING_NOTE,
+                            // A page that is closing still recomposes with its old text, so it no longer counts.
+                            onUnsaved={if(!closed) {entry.savedStateHandle[NOTE_UNSAVED]=it;typed(id,it)}})
                     }
                     composable(Routes.INSIGHTS) {InsightsScreen(activity,prefs,entries,revision,historyLoading,historyError,::navigate,onRecord=::recordInPlace)}
                     composable(Routes.HOME) {
