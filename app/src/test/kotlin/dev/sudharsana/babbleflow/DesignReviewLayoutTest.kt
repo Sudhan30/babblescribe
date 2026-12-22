@@ -127,16 +127,11 @@ class DesignReviewLayoutTest {
     // D-005
 
     @Config(qualifiers = "w412dp-h892dp-xhdpi")
-    @Test fun `an empty Insights page keeps its four figures on one baseline and shows no zero comparison`() {
+    @Test fun `an empty Insights page says so with one action and shows no zeros`() {
         compose.setContent { BabbleFlowApp(app, "insights", history) }
-        compose.waitUntilIdling { compose.onAllNodesWithTag("insight-time", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        val tops = listOf("insight-words", "insight-takes", "insight-time", "insight-typing").map {
-            compose.onNodeWithTag(it, useUnmergedTree = true).fetchSemanticsNode()
-        }
-        val spoken = tops[2]
-        assertNotEquals("The Spoken cell shows a short figure, not the wrapping words", app.getString(R.string.insx_fig_not_recorded), spoken.config[SemanticsProperties.Text].joinToString { it.text })
-        assertEquals("Every figure sits on the same bottom line: " + tops.map { it.config[SemanticsProperties.Text].joinToString { t -> t.text } + "@" + it.boundsInRoot }, 1, tops.map { it.boundsInRoot.bottom.toInt() }.toSet().size)
-        compose.onNode(hasContentDescription(app.getString(R.string.insx_fig_not_recorded)), useUnmergedTree = true).assertExists()
+        compose.waitUntilIdling { compose.onAllNodesWithTag("insights-empty-record").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("insight-summary").assertCountEquals(0)
+        compose.onAllNodesWithTag("insight-headline").assertCountEquals(0)
         compose.onAllNodes(hasText("compared with", substring = true), useUnmergedTree = true).assertCountEquals(0)
     }
 
@@ -178,7 +173,7 @@ class DesignReviewLayoutTest {
     }
 
     @Config(qualifiers = "w320dp-h400dp-xhdpi")
-    @Test fun `Insights lifts the top bar when it scrolls`() = liftsOnScroll("insights") { compose.onAllNodesWithTag("insight-words", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    @Test fun `Insights lifts the top bar when it scrolls`() = liftsOnScroll("insights") { compose.onAllNodesWithTag("insights-empty-record").fetchSemanticsNodes().isNotEmpty() }
 
     @Config(qualifiers = "w320dp-h400dp-xhdpi")
     @Test fun `the Recorder lifts the top bar when it scrolls`() = liftsOnScroll("studio") { compose.onAllNodesWithTag("record-button", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }

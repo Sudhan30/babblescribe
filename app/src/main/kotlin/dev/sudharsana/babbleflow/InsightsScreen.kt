@@ -106,8 +106,6 @@ private fun percent(part: Int, whole: Int): String = "${(part * 100f / whole.coe
 
 internal fun takesLabel(c: Context, takes: Int): String = c.resources.getQuantityString(R.plurals.insx_takes, takes, takes)
 
-private fun daysLabel(c: Context, days: Int): String = c.resources.getQuantityString(R.plurals.insx_days, days, days)
-
 private enum class InsightEdit { GOAL, TYPING }
 
 /**
@@ -200,7 +198,7 @@ private enum class InsightEdit { GOAL, TYPING }
             // Dimmed, not removed, while the figures for a new grain are worked out, so the page does not flash.
             s != null -> Box(Modifier.alpha(if (calculating) 0.4f else 1f)) {
                 InsightsBody(
-                    c, s, typing, goal, navigate, onRecord, onClearFilters = { filter = InsightFilter() },
+                    c, s, typing, goal, navigate, onRecord, onClearFilters = { filter = InsightFilter() }, onCurrentPeriod = { offset = 0 },
                     hidden = hidden, onHide = { setHidden(hidden + it) }, onManageHidden = { showHidden = true },
                     onEditGoal = { edit(InsightEdit.GOAL, goal.toString()) },
                     onEditTyping = { edit(InsightEdit.TYPING, if (typing > 0) typing.toString() else DEFAULT_TYPING_WPM.toString()) },
@@ -260,44 +258,45 @@ private enum class InsightEdit { GOAL, TYPING }
 @Composable private fun InsightsBody(
     c: Context, s: InsightStats, typing: Int, goal: Int, navigate: (String) -> Unit, onRecord: () -> Unit, onClearFilters: () -> Unit,
     hidden: Set<String>, onHide: (String) -> Unit, onManageHidden: () -> Unit, onEditGoal: () -> Unit, onEditTyping: () -> Unit,
-    themesFixtures: Boolean = false, entries: List<TranscriptEntry> = emptyList(), zone: ZoneId = ZoneId.systemDefault(),
+    onCurrentPeriod: () -> Unit = {}, themesFixtures: Boolean = false, entries: List<TranscriptEntry> = emptyList(), zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val sectionGap = Arrangement.spacedBy(Spacing.section)
     Column(verticalArrangement = sectionGap) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
-            FigureRow(s, typing, onEditTyping, Modifier.testTag("insight-summary"))
+        if (s.takes == 0) {
+            // An empty period says so in words, with one thing to do: a row of zeros would tell nothing.
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
+                if (s.filter.active) FilteredNote(s.filter)
+                // A streak that ran to yesterday is still alive on the first morning of a new period.
+                if (s.offset == 0 && s.currentStreak > 0) CurrentStreakLine(s)
+                when {
+                    s.historyTakes == 0 -> InsightsEmpty(
+                        stringResource(R.string.insx_empty_none_title), stringResource(R.string.insx_empty_none_body), Icons.Rounded.BarChart,
+                    ) { PrimaryButton(stringResource(R.string.insx_empty_none_action), onRecord, Modifier.testTag("insights-empty-record")) }
+                    s.filter.active -> InsightsEmpty(
+                        stringResource(R.string.insx_empty_filter_title), stringResource(R.string.insx_empty_filter_body, s.label), Icons.Rounded.FilterList,
+                    ) { SecondaryButton(stringResource(R.string.insx_clear_filters), onClearFilters) }
+                    else -> InsightsEmpty(
+                        stringResource(R.string.insx_empty_quiet_title), stringResource(R.string.insx_empty_quiet_body, s.label), Icons.Rounded.Bedtime,
+                    ) {
+                        if (s.offset > 0) SecondaryButton(stringResource(R.string.insights_empty_current), onCurrentPeriod, Modifier.testTag("insights-empty-current"))
+                        else PrimaryButton(stringResource(R.string.insx_empty_none_action), onRecord, Modifier.testTag("insights-empty-record"))
+                    }
+                }
+            }
+        } else Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
+            // Above the headline, so its total is never heard or read before what limits it.
             if (s.filter.active) FilteredNote(s.filter)
+            InsightsHeadline(s, typing, onEditTyping)
+            FigureRow(s, Modifier.testTag("insight-summary"))
             // Nothing to compare when both periods hold no words: a "0 words compared with" line would only be noise.
             s.previousWords?.takeIf { it > 0 || s.words > 0 }?.let { previous -> ComparisonLine(s, s.words - previous) }
         }
 
-        if (s.takes == 0) {
-            when {
-                s.historyTakes == 0 -> EmptyState(
-                    stringResource(R.string.insx_empty_none_body),
-                    title = stringResource(R.string.insx_empty_none_title), icon = Icons.Rounded.BarChart, tone = SectionTone.INSIGHTS,
-                    modifier = Modifier.padding(vertical = 0.dp),
-                    action = { PrimaryButton(stringResource(R.string.insx_empty_none_action), onRecord, Modifier.testTag("insights-empty-record")) },
-                )
-                s.filter.active -> EmptyState(
-                    stringResource(R.string.insx_empty_filter_body, s.label),
-                    title = stringResource(R.string.insx_empty_filter_title), icon = Icons.Rounded.FilterList, tone = SectionTone.INSIGHTS,
-                    modifier = Modifier.padding(vertical = 0.dp),
-                    action = { SecondaryButton(stringResource(R.string.insx_clear_filters), onClearFilters) },
-                )
-                else -> EmptyState(
-                    stringResource(R.string.insx_empty_quiet_body, s.label),
-                    title = stringResource(R.string.insx_empty_quiet_title), icon = Icons.Rounded.Bedtime, tone = SectionTone.INSIGHTS,
-                    modifier = Modifier.padding(vertical = 0.dp),
-                )
-            }
-        }
-
-        // In view: the figures above, then Activity with its heat map, Your words and the weekly goal.
+        if (s.takes > 0) HighlightsSection(s, navigate)
+        // In view: the headline, figures and Highlights above, then Activity, the weekly goal and the top words.
         ActivitySection(s)
-        if (s.takes > 0) HeatmapSection(s.heatmap)
-        if (s.takes > 0) WordsSection(s.wordLists, hidden.size, onHide, onManageHidden)
         if (s.grain == InsightGrain.WEEK && !s.filter.active) GoalSection(s, goal, onEditGoal)
+        if (s.takes > 0) WordsSection(s.wordLists, hidden.size, onHide, onManageHidden)
 
         // The long tail sits behind one row that starts closed and keeps its state across a rotation.
         var detailsOpen by rememberSaveable { mutableStateOf(false) }
@@ -307,10 +306,10 @@ private enum class InsightEdit { GOAL, TYPING }
                 Modifier.testTag("insight-more-details"), divider = !detailsOpen,
             )
             if (detailsOpen) {
+                if (s.takes > 0) HeatmapSection(s.heatmap)
                 if (s.takes > 0) VocabularySection(s.wordLists)
-                if (s.takes > 0) PaceLengthSection(s, navigate)
+                if (s.takes > 0) PaceLengthSection(s)
                 if (s.takes > 0) CleanupSection(s)
-                RhythmSection(s)
                 if (s.languages.isNotEmpty()) LanguagesSection(s)
                 if (s.setups.isNotEmpty()) SetupsSection(s)
                 if (s.takes > 0) SourcesSection(s)
@@ -322,7 +321,7 @@ private enum class InsightEdit { GOAL, TYPING }
             }
         }
         // Sharing stays in view: it is an action, not detail, and it reads the figures above.
-        if (s.takes > 0) ShareSection(c, s)
+        if (s.takes > 0) ShareSection(c, s, typing)
 
         MutedText(stringResource(R.string.insx_footer))
     }
@@ -455,57 +454,45 @@ private val InsightFilterSaver = listSaver<InsightFilter, Any>(
 
 // Headline figures ----------------------------------------------------------------------------------------------
 
-/** The four figure summary that leads the page: words, notes, spoken time and typing time, all in tabular digits. Later sections do not repeat them. */
-@Composable private fun FigureRow(s: InsightStats, typing: Int, onEditTyping: () -> Unit, modifier: Modifier = Modifier) {
+/** The three figures under the headline: words, notes and spoken time, all in tabular digits. Later sections do not repeat them. */
+@Composable private fun FigureRow(s: InsightStats, modifier: Modifier = Modifier) {
     val ctx = localizedContext()
+    // Notes without a recording length have no spoken time to show, and a zero would read as one.
     val spoken = if (s.recordedTakes > 0) insightDuration(ctx, s.recordingMs) else null
-    // With no recorded take the cell still shows a short figure, so the four cells keep one baseline; the long wording is only for TalkBack.
-    val spokenShown = spoken ?: insightDuration(ctx, 0)
-    val typed = if (typing > 0) insightDuration(ctx, (s.words * 60000.0 / typing).roundToLong()) else null
     val wordsText = stringResource(R.string.insx_fig_words)
     val notesText = stringResource(R.string.insx_fig_notes)
     val spokenText = stringResource(R.string.insx_fig_spoken)
-    val typingText = stringResource(R.string.insx_fig_typing)
     val notRecorded = stringResource(R.string.insx_fig_not_recorded)
-    val setPace = stringResource(R.string.insx_fig_set_pace)
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val compact = maxWidth < 300.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 Figure(wordsText, count(s.words), "insight-words", Modifier.weight(1f))
                 Figure(notesText, count(s.takes.toLong()), "insight-takes", Modifier.weight(1f))
-                if (!compact) {
-                    Figure(spokenText, spokenShown, "insight-time", Modifier.weight(1f), spoken = spoken != null, spokenDescription = notRecorded)
-                    Figure(typingText, typed ?: setPace, "insight-typing", Modifier.weight(1f), available = typed != null, onClick = onEditTyping)
-                }
+                // Spoken is the longest figure ("12 h 59 min"). Unweighted, it is measured first and takes the width it needs, so it stays on one line.
+                if (!compact) Figure(spokenText, spoken ?: notRecorded, "insight-time", Modifier, available = spoken != null)
             }
-            if (compact) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                Figure(spokenText, spokenShown, "insight-time", Modifier.weight(1f), spoken = spoken != null, spokenDescription = notRecorded)
-                Figure(typingText, typed ?: setPace, "insight-typing", Modifier.weight(1f), available = typed != null, onClick = onEditTyping)
-            }
+            if (compact) Figure(spokenText, spoken ?: notRecorded, "insight-time", Modifier.fillMaxWidth(), available = spoken != null)
         }
     }
 }
 
 /** A large tabular figure over a small label. Unavailable values drop to a quiet body size so they can wrap. */
-@Composable private fun Figure(
-    label: String, value: String, tag: String, modifier: Modifier, available: Boolean = true, onClick: (() -> Unit)? = null,
-    spoken: Boolean = true, spokenDescription: String = "",
-) {
-    Column(
-        modifier.then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-    ) {
+@Composable private fun Figure(label: String, value: String, tag: String, modifier: Modifier, available: Boolean = true) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
         Box(Modifier.heightIn(min = 34.dp), contentAlignment = Alignment.BottomStart) {
             Text(
-                value, Modifier.testTag(tag).then(if (!spoken) Modifier.semantics { contentDescription = spokenDescription } else Modifier),
+                value, Modifier.testTag(tag),
                 style = if (available) MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp).tabular() else MaterialTheme.typography.bodyMedium,
-                maxLines = Int.MAX_VALUE,
                 color = if (available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+@Composable private fun InsightsEmpty(title: String, body: String, icon: androidx.compose.ui.graphics.vector.ImageVector, action: @Composable () -> Unit) {
+    EmptyState(body, title = title, icon = icon, tone = SectionTone.INSIGHTS, modifier = Modifier.padding(vertical = 0.dp), action = action)
 }
 
 /** Says the page is narrowed, right under the numbers it narrows, so a filtered view is never mistaken for everything. */
@@ -639,7 +626,7 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
 
 @Composable internal fun GoalSection(s: InsightStats, goal: Int, onEdit: () -> Unit) {
     val ctx = localizedContext()
-    Section(stringResource(R.string.insx_weekly_goal), tone = SectionTone.INSIGHTS, stackActionAtLargeText = true, action = {
+    Section(stringResource(R.string.insx_weekly_goal), Modifier.testTag("insight-goal"), tone = SectionTone.INSIGHTS, stackActionAtLargeText = true, action = {
         TextButton(onEdit, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.insx_edit_goal), style = MaterialTheme.typography.labelLarge) }
     }) {
         Column(Modifier.padding(vertical = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
@@ -660,28 +647,14 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
     }
 }
 
-/** A 2dp hairline track with an accent fill, as on Home. */
-@Composable private fun ProgressLine(fraction: Float) {
-    val percentText = stringResource(R.string.insx_goal_percent, (fraction * 100).toInt())
+/** A 2dp hairline track with an accent fill, as on Home. [weeklyGoal] names the percentage for a screen reader; other tracks say nothing. */
+@Composable internal fun ProgressLine(fraction: Float, weeklyGoal: Boolean = true) {
+    val percentText = if (weeklyGoal) stringResource(R.string.insx_goal_percent, (fraction * 100).toInt()) else null
     Box(
         Modifier.fillMaxWidth().height(2.dp).background(BabbleScribe.colors.hairline).clipToBounds()
-            .semantics { stateDescription = percentText },
+            .semantics { if (percentText != null) stateDescription = percentText },
     ) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(MaterialTheme.colorScheme.primary))
-    }
-}
-
-@Composable private fun RhythmSection(s: InsightStats) {
-    val ctx = localizedContext()
-    Section(stringResource(R.string.insx_rhythm), tone = SectionTone.INSIGHTS, style = GroupStyle.Primary) {
-        val streakNote = stringResource(if (s.filter.active) R.string.insx_streak_all_filtered else R.string.insx_streak_all, s.label)
-        ValueRow(stringResource(R.string.insx_current_streak), daysLabel(ctx, s.currentStreak), supporting = streakNote)
-        ValueRow(stringResource(R.string.insx_longest_streak), daysLabel(ctx, s.longestStreak), supporting = streakNote)
-        ValueRow(stringResource(R.string.insx_active_days), count(s.activeDays.toLong()), tag = "insight-days")
-        s.bestDay?.let { day ->
-            ValueRow(stringResource(R.string.insx_best_day), wordsLabel(ctx, day.words, count(day.words)), supporting = day.date.format(DateTimeFormatter.ofPattern("d MMM yyyy")))
-        }
-        Note(stringResource(if (s.filter.active) R.string.insx_streak_note_filtered else R.string.insx_streak_note))
     }
 }
 
@@ -734,6 +707,7 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
         ValueRow(
             stringResource(R.string.insx_typical_speech_wait), insightWait(ctx, s.speechWaitMs),
             supporting = stringResource(R.string.insx_speech_measured, s.speechTimedTakes),
+            tag = "insight-speech-wait",
         )
         if (s.textTimedTakes > 0) {
             ValueRow(
@@ -741,8 +715,7 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
                 supporting = stringResource(R.string.insx_text_measured, s.textTimedTakes),
             )
         }
-        // The typing figure itself leads the page (Typing time); only its caveat stays here, next to the control that changes it.
-        if (typing > 0) Note(stringResource(R.string.insights_typing_estimate_hint, typing))
+        if (typing > 0) Note(stringResource(R.string.insights_saved_detail, typing))
         if (s.speechTimedTakes == 0) Note(stringResource(R.string.insx_timings_new))
         TextButton(onEditTyping, Modifier.padding(top = Spacing.s8, bottom = Spacing.s8), contentPadding = PaddingValues(0.dp)) {
             Text(stringResource(if (typing > 0) R.string.insx_change_typing else R.string.insx_set_typing), style = MaterialTheme.typography.labelLarge)
@@ -750,8 +723,8 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
     }
 }
 
-@Composable private fun ShareSection(c: Context, s: InsightStats) {
-    Section(stringResource(R.string.insx_share), style = GroupStyle.Primary) {
+@Composable private fun ShareSection(c: Context, s: InsightStats, typing: Int) {
+    Section(stringResource(R.string.insx_share), Modifier.testTag("insight-share"), style = GroupStyle.Primary) {
         ValueRow(
             stringResource(R.string.insx_edited_after), stringResource(R.string.insx_x_of_y, s.changedTakes, s.takes),
             supporting = stringResource(R.string.insx_edited_note),
@@ -759,14 +732,15 @@ private fun dayLabelFor(c: Context, day: InsightBucket): String =
         // Side by side the two labels need a word each per line; at large text they stack so each keeps its whole width.
         if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) {
             Column(Modifier.fillMaxWidth().padding(top = Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-                SecondaryButton(stringResource(R.string.insx_copy_summary), { TranscriptActions.copy(c, s.summary(c)) }, Modifier.fillMaxWidth())
-                SecondaryButton(stringResource(R.string.insx_share_summary), { TranscriptActions.share(c, s.summary(c), c.getString(R.string.insx_share_subject)) }, Modifier.fillMaxWidth())
+                SecondaryButton(stringResource(R.string.insx_copy_summary), { TranscriptActions.copy(c, s.summary(c, typing)) }, Modifier.fillMaxWidth())
+                SecondaryButton(stringResource(R.string.insx_share_summary), { TranscriptActions.share(c, s.summary(c, typing), c.getString(R.string.insx_share_subject)) }, Modifier.fillMaxWidth())
             }
         } else Row(Modifier.fillMaxWidth().padding(top = Spacing.s16), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-            SecondaryButton(stringResource(R.string.insx_copy_summary), { TranscriptActions.copy(c, s.summary(c)) }, Modifier.weight(1f))
-            SecondaryButton(stringResource(R.string.insx_share_summary), { TranscriptActions.share(c, s.summary(c), c.getString(R.string.insx_share_subject)) }, Modifier.weight(1f))
+            SecondaryButton(stringResource(R.string.insx_copy_summary), { TranscriptActions.copy(c, s.summary(c, typing)) }, Modifier.weight(1f))
+            SecondaryButton(stringResource(R.string.insx_share_summary), { TranscriptActions.share(c, s.summary(c, typing), c.getString(R.string.insx_share_subject)) }, Modifier.weight(1f))
         }
-        Note(stringResource(R.string.insx_summary_note))
+        // The card draws no padding of its own, and this is its last line.
+        MutedText(stringResource(R.string.insx_summary_note), Modifier.padding(vertical = Spacing.s12).testTag("insight-share-note"))
     }
 }
 

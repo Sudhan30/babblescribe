@@ -156,4 +156,24 @@
         <item quantity="one">%1$d di %2$d nota letta · %3$s · %4$s</item>
         <item quantity="other">%1$d di %2$d note lette · %3$s · %4$s</item>
     </plurals>
+    <plurals name="insights_head_words_week">
+        <item quantity="one">Questa settimana hai dettato %1$s parola</item>
+        <item quantity="other">Questa settimana hai dettato %1$s parole</item>
+    </plurals>
+    <plurals name="insights_head_words_month">
+        <item quantity="one">Questo mese hai dettato %1$s parola</item>
+        <item quantity="other">Questo mese hai dettato %1$s parole</item>
+    </plurals>
+    <plurals name="insights_head_words_year">
+        <item quantity="one">Quest’anno hai dettato %1$s parola</item>
+        <item quantity="other">Quest’anno hai dettato %1$s parole</item>
+    </plurals>
+    <plurals name="insights_head_words_all">
+        <item quantity="one">In tutto hai dettato %1$s parola</item>
+        <item quantity="other">In tutto hai dettato %1$s parole</item>
+    </plurals>
+    <plurals name="insights_head_words_past">
+        <item quantity="one">Hai dettato %1$s parola</item>
+        <item quantity="other">Hai dettato %1$s parole</item>
+    </plurals>
 </resources>
