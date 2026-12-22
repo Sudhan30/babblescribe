@@ -3,16 +3,26 @@ package dev.sudharsana.babbleflow
 import org.json.JSONArray
 
 object PostProcessor {
-    data class Result(val text: String?, val error: String?)
+    data class Result(val text: String?, val error: String?, /** The service said it stopped at its output limit. */ val truncated: Boolean = false)
 
-    fun parseResponse(json: String): Result = try {
+    /** Finish reasons that mean the service stopped on a filter or a fault, whatever text came with them. */
+    private fun failedFinish(reason: String) = reason.lowercase().let { it.startsWith("content_filter") || it in setOf("error", "safety", "recitation", "refusal") }
+
+    private class Truncated(message: String) : IllegalArgumentException(message)
+
+    /** [maxChars] refuses a longer answer before any of it is read as text. */
+    fun parseResponse(json: String, maxChars: Int = Int.MAX_VALUE): Result = try {
         val obj = JsonGuard.objectValue(json)
         val text = when {
-            obj.has("error") -> throw IllegalArgumentException(serverSays(obj.optJSONObject("error")?.optString("message") ?: "Provider error"))
+            obj.has("error") && !obj.isNull("error") -> throw IllegalArgumentException(serverSays(obj.optJSONObject("error")?.optString("message") ?: "Provider error"))
             obj.has("candidates") -> {
                 val candidates = obj.getJSONArray("candidates")
                 require(candidates.length() > 0) { "No candidates in response" }
                 val candidate = candidates.getJSONObject(0)
+                // Checked before the content, which an answer cut off at its limit may not have at all.
+                val finish = if (candidate.isNull("finishReason")) "" else candidate.optString("finishReason").uppercase()
+                if (finish == "MAX_TOKENS") throw Truncated("Text response was truncated")
+                require(finish.isEmpty() || finish == "STOP") { "Text response did not complete" }
                 val content = candidate.getJSONObject("content")
                 val parts = content.getJSONArray("parts")
                 (0 until parts.length()).map { i ->
@@ -23,11 +33,13 @@ object PostProcessor {
                 val choices=obj.getJSONArray("choices")
                 require(choices.length()>0) { "No choices in response" }
                 val choice = choices.getJSONObject(0)
-                require(choice.optString("finish_reason") != "length") { "Text response was truncated" }
+                if (choice.optString("finish_reason").lowercase() in setOf("length", "max_tokens", "model_length")) throw Truncated("Text response was truncated")
+                require(!failedFinish(choice.optString("finish_reason"))) { "Text response did not complete" }
                 val message=choice.getJSONObject("message")
                 if(message.isNull("content")) "" else message.getString("content")
             }
             obj.has("output") -> {
+                if (obj.optString("status") == "incomplete" && obj.optJSONObject("incomplete_details")?.optString("reason") != "content_filter") throw Truncated("Text response did not complete")
                 require(obj.optString("status") !in setOf("incomplete","failed")) { "Text response did not complete" }
                 val output=obj.getJSONArray("output")
                 (0 until output.length()).flatMap { i ->
@@ -39,7 +51,8 @@ object PostProcessor {
                 }.joinToString("\n")
             }
             obj.has("content") -> {
-                require(obj.optString("stop_reason") !in setOf("max_tokens","refusal")) { "Text response did not complete" }
+                if (obj.optString("stop_reason").lowercase() in setOf("max_tokens","model_context_window_exceeded")) throw Truncated("Text response did not complete")
+                require(!failedFinish(obj.optString("stop_reason"))) { "Text response did not complete" }
                 val content=obj.getJSONArray("content")
                 (0 until content.length()).mapNotNull { i ->
                     val part=content.getJSONObject(i)
@@ -49,14 +62,15 @@ object PostProcessor {
             else -> throw IllegalArgumentException("Unknown response format")
         }.trim()
         require(text.isNotEmpty()) { "Empty text response" }
+        require(text.length <= maxChars) { "Text response did not complete" }
         Result(sanitizeResponse(text),null)
-    } catch(e:Exception) { Result(null,e.message ?: "Could not parse provider response") }
+    } catch(e:Exception) { Result(null,e.message ?: "Could not parse provider response",e is Truncated) }
 
     /** Sanitizes text model responses, removing reasoning blocks (<think>), code fences,
      * JSON envelopes, and preambles from models like Gemini, Llama, and DeepSeek. */
     fun sanitizeResponse(raw: String): String {
         var s = raw.trim()
-        s = s.replace(Regex("(?s)<think>.*?</think>"), "").trim()
+        s = ThinkingText.withoutBlocks(s).trim()
         if (s.startsWith("```")) {
             val fenceEnd = s.lastIndexOf("```")
             if (fenceEnd > 3) {
