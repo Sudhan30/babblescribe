@@ -12,6 +12,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -45,6 +46,9 @@ class TabRootTest {
         override fun stop() { complete!!(CapturedAudio(TestPcm.speech1s())) }
         override fun cancel() {}
     }
+
+    private val ADD = "Add a connection"
+    private val ADDRESS = "https://gpu.example.com/v1"
 
     private enum class Page { HOME, NOTES, INSIGHTS, SETTINGS, TYPING, RECORDER, NOTE }
 
@@ -207,18 +211,37 @@ class TabRootTest {
         saysSaveFirst()
     }
 
-    @Test fun `a request for a settings page keeps what is typed in the connection editor`() {
-        start(); settings(); on(Page.SETTINGS); ask(Routes.PROVIDERS)
-        val add = "Add a connection"
-        compose.waitUntilIdling { compose.onAllNodesWithText(add).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText(add).performScrollTo().performClick()
+    /** Settings, then Connections, which shows no bottom bar. */
+    private fun connections() {
+        settings(); on(Page.SETTINGS); ask(Routes.PROVIDERS)
+        compose.waitUntilIdling { compose.onAllNodesWithText(ADD).fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun typeAnAddress() {
+        compose.onNodeWithText(ADD).performScrollTo().performClick()
         compose.onNodeWithText("My GPU / compatible speech server").performScrollTo().performClick()
-        compose.onNodeWithText("Base URL").performTextInput("https://gpu.example.com/v1")
+        compose.onNodeWithText("Base URL").performTextInput(ADDRESS)
         compose.waitForIdle()
-        ask(Routes.MODELS)
-        compose.waitUntilIdling { compose.onAllNodesWithText("Base URL").fetchSemanticsNodes().isEmpty() }
-        back()
-        compose.waitUntilIdling { compose.onAllNodesWithText("https://gpu.example.com/v1").fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun editorGone() = compose.waitUntilIdling { compose.onAllNodesWithText("Base URL").fetchSemanticsNodes().isEmpty() }
+    private fun addressKept() = compose.waitUntilIdling { compose.onAllNodesWithText(ADDRESS).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun `a request for a settings page keeps what is typed in the connection editor`() {
+        start(); connections(); typeAnAddress()
+        ask(Routes.MODELS); editorGone()
+        back(); addressKept()
+    }
+
+    @Test fun `the Settings tab over an open connection editor brings the typed text back`() {
+        start(); connections(); typeAnAddress()
+        ask(Routes.STUDIO); editorGone(); on(Page.RECORDER)
+        settings(); addressKept()
+    }
+
+    /** The bar is hidden on Connections, so only a request can ask for Settings from there. */
+    @Test fun `Settings asked for on Connections lands on the board`() {
+        start(); connections()
+        assertTrue(compose.onAllNodesWithText(app.getString(R.string.bar_settings)).fetchSemanticsNodes().isEmpty())
+        ask(Routes.SETTINGS); on(Page.SETTINGS)
     }
 
     @Test fun `a lit tab still goes to its first page after the app is restored`() {

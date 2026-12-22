@@ -129,10 +129,13 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
     fun onScreen()=Routes.base(nav.currentBackStackEntry?.destination?.route) ?: Routes.HOME
     /** The tab being left is brought back first when its pages are saved, then closed down to its first page. */
     fun toFirstPage(route:String) {
+        val from=onScreen()
         if(pageOf(route)==null)openTab(route)
         // Words typed on the Recorder live only while it is shown, so it stays, like a note page with unsaved typing.
         fun holdsDraft()=onScreen()==Routes.STUDIO && studio.state.value.draftDirty
-        fun closeDown() {if(pageOf(route)!=null)closeDownTo {it.destination.route==route || holdsDraft()}}
+        // A connection editor left open under another page comes back only with the Connections page, so Settings stops there when asked from above it.
+        fun holdsEditor(page:NavBackStackEntry)=route==Routes.SETTINGS && from!=Routes.PROVIDERS && page.destination.route==Routes.PROVIDERS
+        fun closeDown() {if(pageOf(route)!=null)closeDownTo {it.destination.route==route || holdsDraft() || holdsEditor(it)}}
         closeDown()
         // Leaving Home for another tab saves Home's pages, even when there were none, and only restoring them clears that. Without it, pages
         // opened over Home later are not saved with it, and words typed on one are lost.
