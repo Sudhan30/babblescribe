@@ -120,7 +120,8 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
         // Typing left under another tab comes back with that tab, so it is brought back before a second page is made for the note.
         if(pageOf(target)==null && android.net.Uri.decode(target.substringAfter('/')) in typedNotes)openTab(Routes.HISTORY)
         val held=pageOf(target)
-        if(held!=null) {closeDownTo {it.id==held.id};return}
+        // Another note's unsaved typing can sit above the page asked for. It stays on screen, and the line says what to do.
+        if(held!=null) {closeDownTo {it.id==held.id};if(nav.currentBackStackEntry?.id!=held.id)activity.notice(activity.getString(R.string.na_save_first));return}
         val top=nav.currentBackStackEntry
         if(top!=null && noteOpenOverList(top.destination.route) && !top.holdsTyping())nav.navigate(target) {popUpTo(top.destination.id) {inclusive=true}}
         else nav.navigate(target)
@@ -316,6 +317,7 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
                             // Back on main explicitly: the IO check above must not leave these calls on its thread (they touch the UI and the nav state).
                             if(missing && !closed) withContext(Dispatchers.Main.immediate) {
                                 closed=true
+                                typed(id,false)
                                 activity.notice(activity.getString(R.string.notes_note_missing))
                                 nav.popBackStack()
                                 navigate(Routes.HISTORY)

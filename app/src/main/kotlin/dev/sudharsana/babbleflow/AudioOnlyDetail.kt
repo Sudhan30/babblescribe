@@ -107,11 +107,17 @@ import kotlinx.coroutines.withContext
             }
         }
     }
+    // Read again at the moment a new transcription runs: a take can finish while the sheet is open.
+    fun recorderFree(): Boolean {
+        val free = controller == null || controller.takeHeldFor("") == TakeHold.NONE
+        if (!free) message = c.getString(R.string.vk_finish_last_take)
+        return free
+    }
     // The action is Try again or Continue, never both, and none while the take is still working.
     val actionLabel = state?.let(::rowActionLabelRes)
     fun act() {
         // A finished recording asks which route to use. An unfinished one continues with the saved flow and no sheet.
-        if (record.status == "complete") rerunningId = record.id else { controller?.recover(record); close(); navigate(Routes.STUDIO) }
+        if (record.status == "complete") rerunningId = record.id else if (recorderFree()) { controller?.recover(record); close(); navigate(Routes.STUDIO) }
     }
 
     BackHandler(onBack = close)
@@ -179,9 +185,11 @@ import kotlinx.coroutines.withContext
         source?.let { resolved ->
             TranscribeAgainSheetFor(c, target, resolved, { rerunningId = null }) { override ->
                 rerunningId = null
-                controller?.recover(target, override)
-                close()
-                navigate(Routes.STUDIO)
+                if (recorderFree()) {
+                    controller?.recover(target, override)
+                    close()
+                    navigate(Routes.STUDIO)
+                }
             }
         }
     }

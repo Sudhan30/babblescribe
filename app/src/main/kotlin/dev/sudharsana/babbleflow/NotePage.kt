@@ -177,6 +177,14 @@ import java.util.UUID
     // Saveable: an Appearance change or a rotation recreates the activity, and unsaved edits must survive it.
     var text by rememberSaveable(entry.id) { mutableStateOf(entry.text) }
     var title by rememberSaveable(entry.id) { mutableStateOf(entry.title) }
+    // A hash of the text this editor loaded or last saved. It is saved with the page, so Save can tell that the note moved on while the page was away.
+    var baseHash by rememberSaveable(entry.id) { mutableStateOf(NoteLabels.hash(entry.text)) }
+    // A page that comes back with nothing typed shows the note as it is now, not as it was.
+    remember(entry.id) {
+        val behind = text != entry.text && NoteLabels.hash(text) == baseHash
+        if (behind) { text = entry.text; baseHash = NoteLabels.hash(entry.text) }
+        behind
+    }
     // A title that lands from outside (a suggestion) shows up unless the user has typed over the field.
     // savedTitle is only the title the list last showed: no write of this page assigns it.
     val savedTitle = remember(entry.id) { mutableStateOf(entry.title) }
@@ -229,7 +237,7 @@ import java.util.UUID
     var typedOnly by remember(entry.id) { mutableStateOf(true) }
     fun external(next: String) { text = next; typedOnly = false }
     // Text the history already saved (a version, a kept rewrite): the editor shows it and it counts as saved, so closing does not ask.
-    fun shownSaved(next: String) { external(next); savedText = next }
+    fun shownSaved(next: String) { external(next); savedText = next; baseHash = NoteLabels.hash(next) }
     val scope = rememberCoroutineScope()
     // The rewrite tools' work lives with this page on the back stack, not with the tools, so it survives them leaving composition.
     val tools = rememberNoteToolsState(entry.id)
@@ -283,6 +291,13 @@ import java.util.UUID
         else -> null
     }
 
+    // Read again at the moment a new transcription runs: a take can finish while the sheet or the save question is open.
+    fun recorderFree(): Boolean {
+        val free = controller == null || controller.takeHeldFor("") == TakeHold.NONE
+        if (!free) message = c.getString(R.string.vk_finish_last_take)
+        return free
+    }
+
     // Saves the text and title as typed. [then] runs once the save worked (it closes the note); a failed save keeps it open.
     fun save(then: (() -> Unit)? = null) {
         scope.launch {
@@ -293,7 +308,7 @@ import java.util.UUID
             val listTitle = savedTitle.value
             // Read before the save: a note that holds an expansion is never mined for corrections.
             val usedSnippets = runCatching { history.entry(entry.id)?.snippetsUsed }.getOrNull() ?: entry.snippetsUsed
-            runCatching { history.update(entry.id, savingText, savingTitle, pinned, visit) }
+            runCatching { history.update(entry.id, savingText, savingTitle, pinned, visit, baseHash) }
                 .onSuccess { written ->
                     // The history gives null when the note is no longer there (deleted or cleared while this page was open): nothing was written, so this is a refused save, not a saved one.
                     if (written == null) { message = c.getString(R.string.note_save_failed); return@onSuccess }
@@ -302,7 +317,7 @@ import java.util.UUID
                     if (titleNote == c.getString(R.string.na_save_first)) titleNote = ""
                     val privateNow = controller?.state?.value?.let { it.gatesPrivate } ?: false
                     offers = if (typedOnly) CorrectionOffers.forSave(savedText, savingText, privateNow, c.appPrefs(), usedSnippets, CorrectionOffers.expansions(c)) else emptyList()
-                    savedText = savingText
+                    savedText = savingText; baseHash = NoteLabels.hash(savingText)
                     // The title is written with the text, so it counts as saved now; waiting for the app to re-read the history would leave Save drawn over a saved note.
                     // Exactly what the store wrote (the snapshot, trimmed as the store keeps it), unless the list moved while the save ran. savedTitle stays the list's title, so the page's own write never makes a re-read overwrite the field.
                     if (savedTitle.value == listTitle) ownTitle = savingTitle.trim()
@@ -368,6 +383,7 @@ import java.util.UUID
                                         {
                                             val record = recording ?: return@SecondaryButton
                                             leave {
+                                                if (!recorderFree()) return@leave
                                                 controller?.recover(record, SharedNoteLines.betterOverride(entry), entry.id)
                                                 // Like Transcribe again: the take runs in Studio, so the note closes first and Back does not return to a stale copy.
                                                 close()
@@ -674,6 +690,7 @@ import java.util.UUID
             TranscribeAgainSheetFor(c, record, entry.source, { rerunning = false }) { override ->
                 rerunning = false
                 leave {
+                    if (!recorderFree()) return@leave
                     controller?.recover(record, override, entry.id)
                     // Like the audio only view: the take runs in Studio, so the note closes first and Back does not return to a stale copy.
                     close()

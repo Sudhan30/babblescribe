@@ -208,10 +208,8 @@ class KeepTypedTextTest {
         cloud()
         val id = UUID.randomUUID().toString(); store.create(id, 16000); store.append(id, TestPcm.speech1s()); store.update(store.get(id).copy(status = "complete"))
         compose.runOnUiThread { controller.recover(store.get(id), RouteOverride(null, PolishChoice.Off)) }
-        // No page is up yet, so there is nothing for a Compose wait to watch.
-        val until = System.nanoTime() + 20_000_000_000
-        while (controller.state.value.phase != StudioPhase.READY && System.nanoTime() < until) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(10) }
-        assertEquals(controller.state.value.message, StudioPhase.READY, controller.state.value.phase)
+        // It can run before any page is up, so it is not a Compose wait.
+        awaitIdling("the take on the Recorder", seen = { controller.state.value.message }) { controller.state.value.phase == StudioPhase.READY }
         controller.setDraftDirty(true)
     }
 
@@ -231,6 +229,115 @@ class KeepTypedTextTest {
         compose.setContent { BabbleFlowTheme(false) { AudioOnlyDetail(app, store.get(id), RowState.NOT_TRANSCRIBED, StudioViewModel(controller, false), {}, {}) } }
         compose.awaitTag("audio-held")
         compose.onNodeWithTag("audio-action").assertIsNotEnabled()
+    }
+
+    /** A draft appears on the Recorder while a new transcription waits for an answer: nothing may run over it. */
+    private fun refusedAtTheLastMoment(run: () -> Unit) {
+        val draft = controller.state.value.sessionId
+        run()
+        compose.waitUntilIdling { compose.onAllNodesWithText("Finish the last take in BabbleScribe first").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        assertEquals(0, closed); assertTrue(navigated.isEmpty()); assertEquals(draft, controller.state.value.sessionId)
+    }
+
+    @Test fun `a draft that appears during the save question stops the better transcript`() {
+        withRecording(); compose.awaitTag("shared-better")
+        type("words I typed")
+        compose.waitUntilIdling { enabled("shared-better") }; compose.onNodeWithTag("shared-better").performClick()
+        compose.waitUntilIdling { exists("unsaved-save") }; armed()
+        recorderDraft()
+        refusedAtTheLastMoment { compose.onNodeWithTag("unsaved-save").performClick() }
+        assertEquals("the save still happened", "words I typed", stored())
+    }
+
+    @Test fun `a draft that appears under the Transcribe again sheet stops it`() {
+        withRecording()
+        compose.waitUntilIdling { enabled("transcribe-again") }; compose.onNodeWithTag("transcribe-again").performTouchInput { click() }
+        compose.waitUntilIdling { exists("transcribe-again-sheet") }
+        compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
+        recorderDraft()
+        refusedAtTheLastMoment { compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction() and hasAnyAncestor(hasTestTag("transcribe-again-sheet"))).performClick() }
+    }
+
+    @Test fun `a draft that appears under the sheet stops a take without words too`() {
+        val id = UUID.randomUUID().toString(); store.create(id, 16000); store.append(id, TestPcm.speech1s()); store.update(store.get(id).copy(status = "complete"))
+        compose.setContent { BabbleFlowTheme(false) { AudioOnlyDetail(app, store.get(id), RowState.NOT_TRANSCRIBED, StudioViewModel(controller, false), { navigated += it }, { closed++ }) } }
+        compose.awaitTag("audio-action")
+        compose.onNodeWithTag("audio-action").performClick()
+        compose.waitUntilIdling { exists("transcribe-again-sheet") }
+        compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
+        recorderDraft()
+        refusedAtTheLastMoment { compose.onAllNodesWithText("Transcribe again").filterToOne(hasClickAction() and hasAnyAncestor(hasTestTag("transcribe-again-sheet"))).performClick() }
+    }
+
+    // ---- a save never writes over words this editor has not seen ----
+
+    private fun versions() = runBlocking { repo.versionsOf("n") }.map { it.text }
+    private fun saveNow() { compose.tapSaveOnNotePage(); compose.waitUntilIdling { !exists("note-save") } }
+    private fun changedElsewhere(words: String) = runBlocking { repo.update("n", words, "Mine", false, "elsewhere") }
+
+    @Test fun `ten saves of one editor stay one edit`() {
+        show(note())
+        for (i in 1..10) { type("edit number $i"); saveNow() }
+        assertEquals(listOf("um hello there", "edit number 10"), versions())
+    }
+
+    @Test fun `words saved elsewhere while the person types stay as a version`() {
+        app(); changedElsewhere("newer words"); compose.waitForIdle()
+        saveNow()
+        assertEquals("words I typed", stored()); assertTrue(versions().toString(), "newer words" in versions())
+        val kept = versions().size
+        type("words I typed on"); saveNow()
+        assertEquals("later saves merge as before", kept, versions().size)
+    }
+
+    @Test fun `a version switch moves what the editor has seen`() {
+        runBlocking { repo.save(note(), repo.policy()); repo.update("n", "edit A", "Mine", false, "v"); repo.useRaw("n") }
+        show(runBlocking { repo.entry("n")!! })
+        compose.onNodeWithTag("note-more").performClick()
+        compose.waitUntilIdling { exists("menu-versions") }; compose.onNodeWithTag("menu-versions").performClick()
+        compose.waitUntilIdling { exists("versions-sheet") }; compose.mainClock.advanceTimeBy(1_000)
+        val edit = runBlocking { repo.versionsOf("n") }.first { it.text == "edit A" }.id
+        compose.onNodeWithTag("use-$edit").performScrollTo().performClick()
+        compose.waitUntilIdling { editor() == "edit A" }
+        val before = versions().size
+        type("edit B"); saveNow()
+        assertEquals(versions().toString(), before, versions().size)
+    }
+
+    @Test fun `a page that comes back with nothing typed shows the note as it is now`() {
+        app(typed = false); ask(Routes.STUDIO)
+        compose.waitUntilIdling { !exists("note-dock") }
+        changedElsewhere("newer words"); compose.waitForIdle()
+        OpenNote.request("n"); ask()
+        compose.waitUntilIdling { editor() == "newer words" }
+        assertFalse("nothing was typed", exists("note-save"))
+    }
+
+    @Test fun `a second editor of one note cannot erase what the first one saved`() {
+        runBlocking { repo.save(note(), repo.policy()) }
+        compose.setContent { BabbleFlowApp(compose.activity, Routes.HOME, repo, screenRequests = requests) }
+        tapRow("Mine"); compose.waitUntilIdling { editor() == "um hello there" }; compose.awaitNotePageSettled()
+        type("words I typed"); ask(Routes.SETTINGS)
+        compose.waitUntilIdling { !exists("note-dock") }
+        tab(R.string.routes_title_history); tapRow("Mine")
+        compose.waitUntilIdling { editor() == "um hello there" }; compose.awaitNotePageSettled()
+        type("second editor"); saveNow()
+        systemBack(); compose.waitUntilIdling { !exists("note-dock") }
+        tab(R.string.routes_title_home); backToFirst()
+        saveNow()
+        assertEquals("words I typed", stored())
+        assertTrue(versions().toString(), "second editor" in versions())
+    }
+    private fun tab(title: Int) { compose.onAllNodes(hasText(app.getString(title)) and hasClickAction()).onLast().performClick(); compose.waitForIdle() }
+    private fun backToFirst() = compose.waitUntilIdling { editor() == "words I typed" }
+
+    @Test fun `asking for a note under another one's typed words says to save first`() {
+        app(); OpenNote.request("m"); ask()
+        compose.waitUntilIdling { editor() == "the other note" }
+        type("typed in the other"); OpenNote.request("n"); ask()
+        compose.waitUntilIdling { compose.onAllNodesWithText("Save your changes first").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("typed in the other", editor())
     }
 
     // ---- C: Create draft while Send waits ----
