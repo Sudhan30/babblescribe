@@ -120,7 +120,7 @@ This choice is final once a bundle reaches any track (ADR 0007, section 7).
    * a universal APK built from the bundle has the same signing certificate digest as the play APK (bundletool signs that APK with your key, so it only proves the bundle contents build to the right app)
 3. The build ends with `./gradlew` daemons stopped (`--no-daemon`), so the password does not linger. The output is `artifacts/BabbleScribe-<version>-play.aab` and a checksum line in `artifacts/BabbleScribe-<version>-play-SHA256SUMS`.
 4. Which key signs: the build signs with whatever `BABBLESCRIBE_KEYSTORE` points at. For a Play upload, point it at the upload keystore (and set `BABBLESCRIBE_KEY_ALIAS=upload`) once the upload key is registered. The play APK in the same run uses that key too, so the digest check still compares like with like. Before the upload key exists, build with the release key: that proves the signed bundle and the GitHub APK carry the same certificate.
-5. Upload the `.aab` to the track in Play Console.
+5. Upload the `.aab` to the track in Play Console. When `AccessibilityDisclosure.VERSION` changed since the last Play upload (it is 5 from 0.35.0), paste the new text from `docs/PLAY-ACCESSIBILITY-DECLARATION.md` into the accessibility declaration in Play Console with this release.
 6. Add a row to the "Last Play upload" table in a PR.
 7. Delete the `.aab` from `artifacts/`.
 
