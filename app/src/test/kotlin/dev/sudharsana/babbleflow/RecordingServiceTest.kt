@@ -459,6 +459,37 @@ class RecordingServiceTest {
         manager.cancelAll()
     }
 
+    @Suppress("UNCHECKED_CAST")
+    private fun recorderHolds(state:StudioState) {
+        val field=StudioController::class.java.getDeclaredField("mutable").apply {isAccessible=true}
+        (field.get(controller) as kotlinx.coroutines.flow.MutableStateFlow<StudioState>).value=state
+    }
+    /** Taps [id]'s notice and answers where it led: the Recorder, or the note it names. */
+    private fun tap(id:String):String {
+        val manager=app.getSystemService(android.app.NotificationManager::class.java)
+        val intent=shadowOf(shadowOf(manager).getNotification(id,43).contentIntent).savedIntent
+        OpenNote.take()
+        val opener=Robolectric.buildActivity(OpenNoteActivity::class.java,intent).create().get()
+        val screen=shadowOf(opener).nextStartedActivity.getStringExtra("screen")
+        val note=OpenNote.take()
+        return if(screen==Routes.STUDIO && note==null)"recorder" else "note $note"
+    }
+
+    @Test fun `a take whose polishing failed leads to the Recorder while the Recorder still holds it`() {
+        val failed=StudioState(phase=StudioPhase.READY,entryId="n1",cleanupRetry=true,text=StudioText("a"))
+        recorderHolds(failed);postResultNotification(app,failed)
+        assertEquals("recorder",tap("n1"))
+        recorderHolds(failed.copy(phase=StudioPhase.PROCESSING,cleanupRetry=false))
+        assertEquals("while the retry runs","recorder",tap("n1"))
+        recorderHolds(StudioState(phase=StudioPhase.READY,entryId="n2",cleanupRetry=true,text=StudioText("b")))
+        assertEquals("a newer take replaced it","note n1",tap("n1"))
+        recorderHolds(failed.copy(cleanupRetry=false))
+        assertEquals("polished since","note n1",tap("n1"))
+        runtimeField.set(null,null)
+        assertEquals("a new process","note n1",tap("n1"))
+        runtimeField.set(null,controller)
+    }
+
     @Test fun `an unsaved take and a failed take still open the Recorder`() {
         assertEquals("studio",resultScreen(StudioState(phase=StudioPhase.READY,source="studio",entryId=null)))
         assertEquals("studio",resultScreen(StudioState(phase=StudioPhase.ERROR,source="studio",entryId="n1")))

@@ -33,7 +33,7 @@ internal fun postResultNotification(c:Context,state:StudioState,title:String?=nu
         manager.createNotificationChannel(NotificationChannel(channel,c.getString(R.string.recording_channel_name),NotificationManager.IMPORTANCE_LOW).apply {setShowBadge(false)})
         // A saved take opens its own note: the Recorder shows whatever take is newest. The data keeps one note's intent apart from another's.
         val note=state.entryId?.takeIf {state.phase==StudioPhase.READY && state.source!="meeting"}
-        val target=if(note!=null)Intent(c,OpenNoteActivity::class.java).setData(android.net.Uri.fromParts("note",note,null)).putExtra(OpenNoteActivity.EXTRA_NOTE,note)
+        val target=if(note!=null)Intent(c,OpenNoteActivity::class.java).setData(android.net.Uri.fromParts("note",note,null)).putExtra(OpenNoteActivity.EXTRA_NOTE,note).putExtra(OpenNoteActivity.EXTRA_RETRY,state.cleanupRetry)
             else Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         if(note==null) {if(state.source=="meeting")target.putExtra("screen",Routes.MEETING) else target.putExtra("screen","studio")}
         val open=PendingIntent.getActivity(c,40,target,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

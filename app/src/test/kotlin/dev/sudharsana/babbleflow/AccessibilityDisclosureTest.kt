@@ -3,6 +3,9 @@ package dev.sudharsana.babbleflow
 import android.provider.Settings
 import android.view.MotionEvent
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.view.KeyEvent
 import android.view.View
 import androidx.activity.ComponentActivity
@@ -169,19 +172,29 @@ class AccessibilityDisclosureTest {
         compose.waitForIdle()
     }
 
-    @Test fun `a question dismissed with Back is asked again after the process is killed, and not after a rotation`() = withServiceOn {
+    /** What a new process starts with: nothing dismissed. The field is private to the app, so the test reaches it by name. */
+    @Suppress("UNCHECKED_CAST")
+    private fun newProcess() {
+        val field = Class.forName("dev.sudharsana.babbleflow.AccessibilityDisclosureKt").getDeclaredField("consentDismissed").apply { isAccessible = true }
+        (field.get(null) as androidx.compose.runtime.MutableState<Boolean>).value = false
+    }
+    @org.junit.Before fun nothingDismissed() = newProcess()
+
+    @Test fun `a question dismissed with Back is asked again only by a new process`() = withServiceOn {
         val tester = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
-        tester.setContent { ExistingServiceConsent(compose.activity) }
+        var open by mutableStateOf(true)
+        tester.setContent { if (open) ExistingServiceConsent(compose.activity) }
         back(); keepTitle().assertDoesNotExist()
         tester.emulateSavedInstanceStateRestore()
         keepTitle().assertDoesNotExist()
-        val launch = AccessibilityDisclosure.launch
-        AccessibilityDisclosure.launch = "another process"
-        try {
-            tester.emulateSavedInstanceStateRestore()
-            keepTitle().assertExists()
-            assertFalse(prefs.contains(Prefs.A11Y_DISCLOSURE_VERSION))
-        } finally { AccessibilityDisclosure.launch = launch }
+        // The app is swiped away and opened again while the process lives: a fresh screen with no saved state.
+        open = false; compose.waitForIdle(); open = true; compose.waitForIdle()
+        keepTitle().assertDoesNotExist()
+        assertFalse(prefs.contains(Prefs.A11Y_DISCLOSURE_VERSION))
+        // The process is killed: saved state comes back, the dismissal does not.
+        newProcess()
+        tester.emulateSavedInstanceStateRestore()
+        keepTitle().assertExists()
     }
 
     @Test fun `a service that connects after the screen opened is asked about on the next resume`() {

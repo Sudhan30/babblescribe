@@ -471,7 +471,9 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         // An edit that changes the text no longer shows what the snippets made, so "Snippet used" goes.
         val next=old.copy(text=text,title=title.trim(),pinned=pinned,titleSource=if(title.trim()==old.title)old.titleSource else null,snippetsUsed=if(text==old.text)old.snippetsUsed else 0)
         val changed=old.text!=text
-        val saved=planChange(old,next,VersionKind.EDIT,epoch(),visit,coalesce=baseHash==null || NoteLabels.hash(old.text)==baseHash).entry
+        // Only the note page passes [baseHash], and only it has language tabs: a matching one says the editor showed the version in use.
+        val showed=baseHash!=null && NoteLabels.hash(old.text)==baseHash
+        val saved=planChange(old,next,VersionKind.EDIT,epoch(),visit,coalesce=baseHash==null || showed,onShownText=showed).entry
         store.put(saved)
         if(changed)labels?.delete(id)
         version.value++
@@ -643,7 +645,7 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
      * Plans a text change of a saved note and writes the versions it needs, before the note itself. The note is not touched here,
      * so any throw leaves it as it was. Every write protects the version that holds the note's previous text and the one in use.
      */
-    private fun planChange(old:TranscriptEntry,next:TranscriptEntry,kind:String,epoch:Long,visit:String?,coalesce:Boolean=true):Plan {
+    private fun planChange(old:TranscriptEntry,next:TranscriptEntry,kind:String,epoch:Long,visit:String?,coalesce:Boolean=true,onShownText:Boolean=false):Plan {
         val store2=versions
         // Retry polishing that returns the same text: only the cleanup fields change, and no version is written. The active version's
         // polish snapshot follows when it holds this text; that part is best effort and never fails the save.
@@ -664,7 +666,8 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         val active=old.activeVersionId?.let {id->list.firstOrNull {it.id==id}}
         val now=System.currentTimeMillis()
         // An edit made on a language tab stays that tab's version (design: the tab row), so the version it was made from stays the original.
-        val language=active?.takeIf {kind==VersionKind.EDIT && it.kind==VersionKind.REWRITE && PolishedIn.codeOf(it.style)!=null}
+        // Text typed over anything else (the Recorder, a page that is behind the note) is a plain edit, whatever version is in use by now.
+        val language=active?.takeIf {onShownText && kind==VersionKind.EDIT && it.kind==VersionKind.REWRITE && PolishedIn.codeOf(it.style)!=null}
         val equal=list.firstOrNull {it.text==next.text}
         if(equal!=null) {
             keepOldText(store2,old,list,epoch,setOfNotNull(active?.id,equal.id))
@@ -679,7 +682,7 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
             return Plan(next.copy(activeVersionId=updated.id),active)
         }
         // A second save on a language tab in the same visit updates the edit it made. The version the model wrote is never overwritten.
-        if(language!=null && coalesce && visit!=null && language.id==list.lastOrNull()?.id && lastEdit==Triple(old.id,language.id,visit)) {
+        if(language!=null && visit!=null && language.id==list.lastOrNull()?.id && lastEdit==Triple(old.id,language.id,visit)) {
             val updated=language.copy(text=next.text)
             try {store2.put(updated,epoch,setOfNotNull(updated.id,updated.parent))} catch(e:Exception) {throw VersionKeepException(e)}
             return Plan(next.copy(activeVersionId=updated.id),language)

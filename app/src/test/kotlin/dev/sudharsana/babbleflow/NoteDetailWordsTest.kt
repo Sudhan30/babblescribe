@@ -30,6 +30,13 @@ class NoteDetailWordsTest {
     @Test @Config(qualifiers = "tr") fun turkish() { assertEquals("11 sözcük", meta(11)) }
     @Test @Config(qualifiers = "zh-rCN") fun chinese() { assertEquals("11 个词", meta(11)) }
 
+    private fun saysItOnce() {
+        val line = transcriptMeta(app, entry(PolishStyles.POLISHED)).split(" · ")
+        assertEquals(app.getString(R.string.insy_cleanup_polished), line.last())
+        assertFalse(line.toString(), PolishStyles.displayName(app, PolishStyles.POLISHED) in line.dropLast(1))
+    }
+    @Test @Config(qualifiers = "ru") fun `in Russian the Polished style is said once`() = saysItOnce()
+    @Test @Config(qualifiers = "tr") fun `in Turkish the Polished style is said once`() = saysItOnce()
     @Test fun `a note polished with the Polished style says Polished once`() {
         val line = transcriptMeta(app, entry(PolishStyles.POLISHED))
         assertEquals(line, 1, line.split(" · ").count { it == "Polished" })

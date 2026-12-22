@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,9 +36,6 @@ internal object AccessibilityDisclosure {
         R.string.a11y_disc_p1, R.string.a11y_disc_p2, R.string.a11y_disc_p3, R.string.a11y_disc_p4,
         R.string.a11y_disc_p5, R.string.a11y_disc_p6, R.string.a11y_disc_p7,
     )
-
-    /** Names this process. A dismissal of [ExistingServiceConsent] is saved under it, so saved state from a killed process does not count. Tests replace it. */
-    internal var launch: String = java.util.UUID.randomUUID().toString()
 
     fun paragraphs(c: Context): List<String> = PARAGRAPH_IDS.map(c::getString)
 
@@ -70,6 +66,9 @@ internal object AccessibilityDisclosure {
     fun needsConsent(c: Context): Boolean = DictationOverlayService.instance != null && acceptedVersion(c) < VERSION
 }
 
+/** Whether [ExistingServiceConsent] was answered without agreeing. It lives as long as the process: a killed app asks again. */
+private val consentDismissed = mutableStateOf(false)
+
 /** Shows the disclosure. Decline, Back and an outside tap only call [onDismiss]: nothing is recorded and nothing starts. */
 @Composable internal fun AccessibilityDisclosureDialog(c: Context, afterAgree: () -> Unit = {}, direct: Boolean = false, onDismiss: () -> Unit) {
     DisclosureCard(c, c.getString(AccessibilityDisclosure.TITLE), c.getString(AccessibilityDisclosure.AGREE), c.getString(AccessibilityDisclosure.DECLINE), onDismiss,
@@ -84,16 +83,14 @@ internal object AccessibilityDisclosure {
 @Composable internal fun ExistingServiceConsent(c: Context) {
     var needed by remember { mutableStateOf(AccessibilityDisclosure.needsConsent(c)) }
     LifecycleResumeEffect(Unit) { needed = AccessibilityDisclosure.needsConsent(c); onPauseOrDispose {} }
-    // The launch that answered. It survives a rotation, and saved state restored into a new process does not match, so that launch asks again.
-    var answeredIn by rememberSaveable { mutableStateOf("") }
-    if (!needed || answeredIn == AccessibilityDisclosure.launch) return
-    fun answered() { answeredIn = AccessibilityDisclosure.launch }
-    DisclosureCard(c, c.getString(R.string.a11y_keep_title), c.getString(R.string.a11y_keep_agree), c.getString(R.string.a11y_keep_off), ::answered,
-        onConfirm = { AccessibilityDisclosure.record(c); answered() },
+    var dismissed by consentDismissed
+    if (!needed || dismissed) return
+    DisclosureCard(c, c.getString(R.string.a11y_keep_title), c.getString(R.string.a11y_keep_agree), c.getString(R.string.a11y_keep_off), { dismissed = true },
+        onConfirm = { AccessibilityDisclosure.record(c); needed = false },
         onDecline = {
             DictationOverlayService.instance?.let(AccessibilityDisclosure.disableService)
             c.notice(c.getString(R.string.a11y_keep_off_notice))
-            answered()
+            dismissed = true
         })
 }
 

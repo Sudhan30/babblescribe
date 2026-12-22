@@ -434,7 +434,10 @@ internal fun transcriptMeta(c: Context, entry: TranscriptEntry, words: Int = ent
     }
     if (entry.snippetsUsed > 0) parts += c.resources.getQuantityString(R.plurals.l10n_st_snippets_used, entry.snippetsUsed, entry.snippetsUsed)
     // Light cleanup is the default and adds nothing, so existing notes read as before.
-    if (entry.cleanupOutcome in setOf("cleaned", "partial", "empty")) entry.cleanupStyle?.takeIf { it != PolishStyles.LIGHT }?.let { style -> PolishStyles.displayName(c, style).takeIf { it !in parts }?.let { parts += it } }
+    if (entry.cleanupOutcome in setOf("cleaned", "partial", "empty")) entry.cleanupStyle?.takeIf { it != PolishStyles.LIGHT }?.let {
+        // "Polished" with the Polished style is one fact. Decided on the stored values: the two words differ in some languages.
+        if (!(entry.cleanupOutcome == "cleaned" && it == PolishStyles.POLISHED)) parts += PolishStyles.displayName(c, it)
+    }
     return parts.joinToString(" · ")
 }
 
