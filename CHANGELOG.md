@@ -9,7 +9,7 @@ the app, it does not belong here.
 
 ## Unreleased
 
-* Improved: screen readers now announce when recording starts, pauses or fails on the Recorder, and when recording starts on Home.
+* Improved: screen readers now announce when recording starts, pauses or fails on the Recorder.
 
 ## 0.35.0: Smoother dictation and notes
 
