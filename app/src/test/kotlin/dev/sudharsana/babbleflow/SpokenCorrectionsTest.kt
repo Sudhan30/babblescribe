@@ -98,6 +98,25 @@ class SpokenCorrectionsTest {
         accepted(words to "Meet at 11:30.", words to "Meet at eleven thirty.")
     }
 
+    @Test fun `a clock time kept as spoken passes when the new hour is dropped elsewhere`() {
+        accepted("Call at 10:30, no, 11:30. The 11 o'clock slot is gone." to "Call at 10:30, no, 11:30. That slot is gone.")
+    }
+
+    @Test fun `a cue needs no comma before the new value`() {
+        refused("Thursday, no sorry Friday." to "Thursday or Friday.")
+    }
+
+    @Test fun `only the hour of the same clock time is retracted with its minutes`() {
+        // A number further back is not the hour of the retracted value.
+        accepted("Rooms 4, 5, no, 6." to "Rooms 4, 6.")
+        // An hour that the new time shares is not retracted.
+        accepted("Call at 10:30, no, 10:45." to "Call in the 10 to 10:45 window.")
+    }
+
+    @Test fun `a kept no no counts as one kept correction`() {
+        refused("Book Thursday, no no, Friday. Pay Thursday, no, Friday." to "Book Thursday, no no, Friday. Pay Thursday or Friday.")
+    }
+
     @Test fun `the two offered in reverse or as a range are refused`() {
         val raw = "Meet on Thursday, no, Friday."
         listOf("Friday or Thursday", "Friday, Thursday", "Thursday-Friday", "Thursday–Friday", "Thursday — Friday").forEach { refused(raw to "Meet on $it.") }

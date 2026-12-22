@@ -6,7 +6,7 @@ package dev.sudharsana.babbleflow
  * mirrored [NegationRules] and their shared fixtures. Days, months and numbers, with or without a cue ("no sorry").
  *
  * A correction is refused only when the retracted value still stands and either the new value is gone or the two are now offered together
- * ("X or Y", "X, Y", "X and Y", "X/Y", "X to Y"). An answer that keeps the "no" between them passes. When in doubt, it passes.
+ * ("X or Y", "X, Y", "X and Y", "X & Y", "X/Y", "X to Y", "X-Y" with any dash, and each of these in reverse order). An answer that keeps the "no" between them passes. When in doubt, it passes.
  *
  * No regex: each text is read into words once and every look ahead or back is a few words, so the cost grows with the length of the text.
  */
@@ -190,6 +190,9 @@ internal object SpokenCorrections {
             val x = (i - 1 downTo maxOf(0, i - 4)).firstOrNull { t[it].kind != WORD } ?: continue
             val y = (i + 1..minOf(t.lastIndex, i + 4)).firstOrNull { t[it].kind != WORD } ?: continue
             Fix(t[x].key, t[y].key).let { out[it] = (out[it] ?: 0) + 1 }
+            // A clock time kept as spoken also keeps its hour.
+            val hour = t.getOrNull(x - 1)
+            if (hour?.kind == NUMBER && t[x].kind == NUMBER && (t[x].gap == ":" || t[x].gap == "")) Fix(hour.key, t[y].key).let { out[it] = (out[it] ?: 0) + 1 }
         }
         return out
     }
