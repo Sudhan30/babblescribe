@@ -7,6 +7,10 @@ Entries are user-facing only: fixes, bugs, improvements and features. No interna
 (CI changes, release cleanup, repo housekeeping). If it would mean nothing to someone who just installed
 the app, it does not belong here.
 
+## Unreleased
+
+* Fixed: tapping a bottom tab while you are on one of its pages now goes to that tab's first page.
+
 ## 0.35.0: Smoother dictation and notes
 
 * Changed: if you use the floating mic, you are asked once more to agree to the accessibility explanation, because it now also says that the text around a paste is used to add a space before your words. Until you agree, dictation still works, but without that space, Undo or voice commands on existing text.
