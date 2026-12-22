@@ -1555,7 +1555,7 @@
     <string name="a11y_disc_decline">Hayır, teşekkürler</string>
     <string name="a11y_disc_p1">BabbleScribe, Android\'in Erişilebilirlik hizmetini yalnızca yüzen mikrofon için kullanır. Engelli kişilere yönelik bir erişilebilirlik aracı değildir.</string>
     <string name="a11y_disc_p2">Hangi uygulamanın önde olduğunu, hangi metin alanına odaklanıldığını ve klavyenizin görünüp görünmediğini görebilir; böylece mikrofon metin alanlarının üzerinde belirebilir.</string>
-    <string name="a11y_disc_p3">Her yapıştırmadan hemen önce ve hemen sonra odaklanılan alanın metnini okur; böylece dikte ettiğiniz sözcüklerin yerine ulaştığını kontrol eder ve Geri al seçeneğini sunabilir. Geri al\'a dokunursanız, tam olarak bu sözcükleri kaldırmadan önce alanı bir kez daha okur. Sesli komutla değiştirmek için de metni okur.</string>
+    <string name="a11y_disc_p3">Her yapıştırmadan hemen önce ve hemen sonra odaklanılan alanın metnini okur; böylece gerektiğinde dikte ettiğiniz sözcüklerin önüne bir boşluk ekler, sözcüklerin yerine ulaştığını kontrol eder ve Geri al seçeneğini sunabilir. Geri al\'a dokunursanız, tam olarak bu sözcükleri kaldırmadan önce alanı bir kez daha okur. Sesli komutla değiştirmek için de metni okur.</string>
     <string name="a11y_disc_p4">Sesli komutları açarsanız alanın metnini de okur ve sözlü yönergenizle birlikte yazma bağlantınıza gönderir: sunucunuza ya da bir bulut bağlantısına. Hiçbirini seçmediyseniz eşlenmiş sunucunuza gider.</string>
     <string name="a11y_disc_p5">Uygulamaların parola olarak işaretlediği alanları atlar.</string>
     <string name="a11y_disc_p6">Sesli komutlar dışında, ekranda gördükleri telefonunuzda kalır ve kaydedilmez. Hiçbir veri reklam veya analiz için kullanılmaz.</string>

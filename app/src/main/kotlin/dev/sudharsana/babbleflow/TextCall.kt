@@ -91,8 +91,10 @@ object TextCall {
      */
     @VisibleForTesting internal fun resetForTest() { privateBase = newPrivateBase(); ownNetworkBase = newOwnNetworkBase() }
 
-    fun client(seconds: Long, ownNetworkOnly: Boolean = false): OkHttpClient =
-        (if (ownNetworkOnly) ownNetworkBase.value else privateBase.value).newBuilder().callTimeout(seconds, TimeUnit.SECONDS).build()
+    /** [waitAll] lets a long answer use the whole of [seconds] before its first byte, past OkHttp's own 10 second read limit. */
+    fun client(seconds: Long, ownNetworkOnly: Boolean = false, waitAll: Boolean = false): OkHttpClient =
+        (if (ownNetworkOnly) ownNetworkBase.value else privateBase.value).newBuilder().callTimeout(seconds, TimeUnit.SECONDS)
+            .apply { if (waitAll) readTimeout(seconds, TimeUnit.SECONDS) }.build()
             .also { built?.invoke(it) }
 
     /** How long after the first pass the second one runs, so a connection freed by the cancelled calls (an HTTP/2 stream reset) is closed too. */

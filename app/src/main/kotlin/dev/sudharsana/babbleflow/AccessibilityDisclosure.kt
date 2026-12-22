@@ -25,7 +25,7 @@ import dev.sudharsana.babbleflow.ui.components.QuietDialog
  */
 internal object AccessibilityDisclosure {
     /** Bump whenever the text below changes, so a recorded consent can be told apart from a stale one. */
-    const val VERSION = 4
+    const val VERSION = 5
 
     /** Text lives in strings.xml so the disclosure reads in the app's language. Its meaning is pinned by [VERSION]. */
     val TITLE = R.string.a11y_disc_title

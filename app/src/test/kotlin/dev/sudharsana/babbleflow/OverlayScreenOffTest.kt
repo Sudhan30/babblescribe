@@ -235,7 +235,7 @@ class OverlayScreenOffTest {
         startOverlayTake()
         stopViaPill()
         until("the result is pasted") { pastes(info) > 0 }
-        assertEquals("the paste reads the clipboard", words, clipText())
+        assertEquals("the paste reads the clipboard, spaced because the field reads abc", " $words", clipText())
         assertFalse("the app has nothing left to copy", controller.state.value.copyPending)
     }
 

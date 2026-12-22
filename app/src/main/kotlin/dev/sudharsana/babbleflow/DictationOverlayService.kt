@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import android.text.InputType
 import android.accessibilityservice.AccessibilityService
 import android.app.NotificationManager
 import android.animation.Animator
@@ -48,6 +49,7 @@ class DictationOverlayService : AccessibilityService() {
     companion object {
         var instance: DictationOverlayService? = null
         private const val TAG = "BabbleScribe"
+        private const val MAX_SET_TEXT = 99_999
         private const val MASTER_KEY = "service_master_enabled"
         private const val MARGIN_DP = 8
         /** Above this system font scale the HUD shows the language code instead of its name. */
@@ -1569,7 +1571,7 @@ class DictationOverlayService : AccessibilityService() {
 
     /** Re-copies the inserted words through the same sensitive clipboard write dictation uses. The clip is the user's tap, not a background write. */
     private fun copyUndoWords() {
-        overlayUndo.token()?.inserted?.let { copyToClipboard(it); showFeedback(getString(R.string.copied_to_clipboard), 1500) }
+        overlayUndo.token()?.words?.let { copyToClipboard(it); showFeedback(getString(R.string.copied_to_clipboard), 1500) }
         hideUndoPanel()
     }
 
@@ -2362,12 +2364,16 @@ class DictationOverlayService : AccessibilityService() {
         Log.i(TAG, "Inserting into original dictation field: $valid") // language-neutral-ok: log line, never shown
         // Undo is decided here, from the field as it is before the paste. Only a plain dictation arms it: a voice command passes arm = false.
         val before = if (valid && arm && undoAllowed()) AccessibilityUndoNode(target!!) else null
-        val expectation = before?.let { OverlayUndoRules.prepare(it.view(), text) }
+        // Only a plain dictation is spaced, from the same read Undo makes. The paste reads the clipboard, so it holds the spaced words until then.
+        val view = before?.view()
+        val spaced = if (view == null) text else spacedFor(view, text)
+        val expectation = view?.let { OverlayUndoRules.prepare(it, spaced, spaced.length - text.length) }
+        if (spaced != text) copyToClipboard(spaced)
 
         var injected = false
         try {
             for (candidate in candidates) {
-                if (tryInjectIntoNode(candidate, text)) {
+                if (tryInjectIntoNode(candidate, spaced)) {
                     injected = true
                     break
                 }
@@ -2377,6 +2383,8 @@ class DictationOverlayService : AccessibilityService() {
         }
 
         Log.i(TAG, if (injected) "Text injection action reported success" else "No injection action succeeded; clipboard fallback only") // language-neutral-ok: log line, never shown
+        // The fallback never carries the space. After a paste the spaced words stay: a later write could overwrite something the person copied.
+        if (!injected && spaced != text) copyToClipboard(text)
         if (!injected) feedback?.let { showFeedback(it, feedbackDurationMs) }
         if (injected && expectation != null) lastInsertion = PreparedInsertion(expectation, before!!.copy(), target!!.windowId, targetGeneration)
         return if (injected) Placement.INSERTED else Placement.CLIPBOARD
@@ -2395,6 +2403,22 @@ class DictationOverlayService : AccessibilityService() {
             putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
         (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
+    }
+
+    /** [text] with the joining space the field calls for. A password type, a hint, an unknown cursor or an email or number field leaves it as it is. */
+    private fun spacedFor(v: NodeView, text: String): String {
+        val start = minOf(v.selStart, v.selEnd)
+        val end = maxOf(v.selStart, v.selEnd)
+        if (OverlayUndoRules.passwordLike(v) || takesNoSpaces(v.inputType) || v.hint || start < 0 || end > v.text.length) return text
+        return joinSpace(v.text.substring(0, start), text, v.text.substring(end))
+    }
+
+    /** Email, number, phone and date fields. Not web address fields: browser address bars report that type, and people dictate searches there. A field that reports no type is treated as ordinary text. */
+    private fun takesNoSpaces(type: Int): Boolean {
+        val cls = type and InputType.TYPE_MASK_CLASS
+        if (cls != InputType.TYPE_CLASS_TEXT) return cls != 0
+        val variation = type and InputType.TYPE_MASK_VARIATION
+        return variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
     }
 
     private fun tryInjectIntoNode(node: AccessibilityNodeInfo, text: String): Boolean {
@@ -2418,9 +2442,13 @@ class DictationOverlayService : AccessibilityService() {
 
     private fun trySetText(node: AccessibilityNodeInfo, text: String): Boolean {
         if (!(node.isEditable || node.className?.toString()?.contains("EditText") == true)) return false
-        val current = node.text?.toString().orEmpty()
-        val start = if (node.textSelectionStart >= 0) node.textSelectionStart else current.length
-        val end = if (node.textSelectionEnd >= 0) node.textSelectionEnd else start
+        // A hint is not the field's text.
+        val hint = node.isShowingHintText
+        val current = if (hint) "" else node.text?.toString().orEmpty()
+        if (current.length >= MAX_SET_TEXT) return false   // Android trims longer text: setting it back would lose the rest
+        val start = if (!hint && node.textSelectionStart >= 0) node.textSelectionStart else current.length
+        val end = if (!hint && node.textSelectionEnd >= 0) node.textSelectionEnd else start
+        if (maxOf(start, end) > current.length) return false
         val replacementStart = minOf(start, end)
         val replacementEnd = maxOf(start, end)
         val updated = current.replaceRange(replacementStart, replacementEnd, text)
