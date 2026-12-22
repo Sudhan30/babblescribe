@@ -101,7 +101,7 @@ object TidyRun {
         val spans=java.util.concurrent.ConcurrentHashMap<Int,Int>()
         val document=CleanupDocument({sequenceOf(text)},onSection={index,tidiedText,ok,span->if(ok) {spans[index]=span;tidied[index]=tidiedText}})
         // A connection takes the note in large parts, each with a longer limit, and may then be asked again section by section.
-        val whole=if(route.steps().any {it.profile?.isPrivateStep()==false})CloudPolishPlan.seconds(text)*1000 else 0L
+        val whole=largePartMs(route,text)
         val limit=timeoutMs ?: minOf(MAX_RUN_MS,timeoutMs(originals.size,if(route.paired!=null && cleaner is AndroidDictationCleaner)cleaner.knownCapability(route) else null)+whole)
         var stoppedEarly=false
         val result=try {
@@ -132,3 +132,6 @@ object TidyRun {
         }
     }
 }
+
+/** The extra time a run gets when any of its steps is a cloud connection, which may be sent the whole text in one request. */
+internal fun largePartMs(route:DictationCleanupRoute,text:String):Long = if(route.steps().any {it.profile?.isPrivateStep()==false})CloudPolishPlan.seconds(text)*1000 else 0L

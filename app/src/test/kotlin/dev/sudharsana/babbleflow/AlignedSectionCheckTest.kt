@@ -124,6 +124,29 @@ class AlignedSectionCheckTest {
         }
     }
 
+    /** Where each section ends in the joined part. */
+    private fun borders(sections: List<String>) = sections.runningFold(0) { at, s -> at + s.length }.drop(1).dropLast(1)
+
+    @Test fun `a gap across a section border is refused, though each section keeps half`() {
+        for (language in languages) {
+            val sections = part(language, Random(7))
+            val whole = sections.joinToString("")
+            val border = borders(sections)[1]
+            assertTrue("${language.name} one gap", refused(sections, whole.removeRange(border - 500, border + 500)))
+            var cut = whole
+            for (at in borders(sections).filterIndexed { i, _ -> i % 2 == 0 }.reversed()) cut = cut.removeRange(at - 680, minOf(cut.length, at + 680))
+            assertTrue("${language.name} a gap at every second border", refused(sections, cut))
+        }
+    }
+
+    @Test fun `a slice is checked exactly as it is kept`() {
+        val sections = part(english, Random(8)).toMutableList()
+        sections[sections.size - 1] = sections.last() + "there are 42 chairs. "
+        // JSON around one section with more beside it: cleaning the slice again would show the check only the text field.
+        val answer = "{\"text\":\"" + sections[0].trim() + "\",\"x\":\"pay 42 now\"} " + sections.drop(1).joinToString("")
+        assertThrows(IllegalArgumentException::class.java) { AlignedSectionCheck.require(sections, answer, false) }
+    }
+
     @Test fun `invented text is refused wherever it is put`() {
         for (language in languages) {
             val sections = part(language, Random(2))

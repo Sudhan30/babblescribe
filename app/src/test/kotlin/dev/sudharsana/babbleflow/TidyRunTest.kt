@@ -69,6 +69,17 @@ class TidyRunTest : PolishStylesFixture() {
         assertTrue(TidyRun.plan(c, PolishStyles.POLISHED, false) is SamplePlan.Refused)
     }
 
+    @Test fun `only a run with a cloud step gets the extra time of a large part`() {
+        val text = "hello there ".repeat(500)
+        val cloud = DictationCleanupRoute(profile = hosted)
+        val mine = DictationCleanupRoute(profile = own)
+        val paired = DictationCleanupRoute(paired = ServerConfig("https://nas.local/v1"))
+        val more = CloudPolishPlan.seconds(text) * 1000
+        for (route in listOf(mine, paired, DictationCleanupRoute(onPhone = true), DictationCleanupRoute(phoneModel = true), mine.copy(then = listOf(paired)))) assertEquals(route.toString(), 0L, largePartMs(route, text))
+        assertEquals(more, largePartMs(cloud, text))
+        assertEquals(more, largePartMs(mine.copy(then = listOf(cloud)), text))
+    }
+
     // Destination, input and what is sent
 
     @Test fun `the plan says where the note goes before the tap`() {

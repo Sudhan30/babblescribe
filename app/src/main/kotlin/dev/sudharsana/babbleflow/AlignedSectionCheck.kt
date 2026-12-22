@@ -16,6 +16,8 @@ internal object AlignedSectionCheck {
     private const val MIN_WORDS = 8
     /** What one section may grow by before [PostProcessor.looksGenerated] refuses it. A longer run of new text is never a polish. */
     private const val MAX_NEW_RUN = FaithfulCleanup.SECTION_CHARS * 2 / 5 + 40
+    /** The longest stretch of the original that may be mostly missing, so a gap across a section border cannot take half of both its sections. */
+    private const val MAX_LOST_RUN = 400
     private const val CHANGED = "Polishing changed too much"
 
     internal class Word(val key: String, val start: Int, val end: Int, /** Written with no spaces between words, so one character is one word. */ val solo: Boolean)
@@ -124,6 +126,14 @@ internal object AlignedSectionCheck {
             require(run <= MAX_NEW_RUN) { CHANGED }
         }
 
+        // The same for the original: a stretch of it that is mostly missing.
+        val source = sections.flatMapIndexed { k, _ -> perSection[k].map { it.end - it.start + 1 } }
+        var lost = 0
+        for (i in original.indices) {
+            lost = if (counts(original, found, i)) maxOf(0, lost - source[i]) else lost + source[i]
+            require(lost <= MAX_LOST_RUN) { CHANGED }
+        }
+
         // Where each section ends in the answer: after its last matched word, sharing the unmatched words up to the next match by how many of
         // its own and of the following words found none.
         val ends = IntArray(sections.size) { answer.length }
@@ -155,7 +165,8 @@ internal object AlignedSectionCheck {
             val slice = answer.substring(at, end).trim()
             at = end
             if (slice.isEmpty()) require(perSection[k].isEmpty() || FaithfulCleanup.fillerOnly(sections[k])) { CHANGED }
-            else FaithfulCleanup.validate(sections[k], slice, checkNegation)
+            // The slice is kept as it stands, so it is checked as it stands: cleaning it again could hide text from the check.
+            else FaithfulCleanup.checkCleaned(sections[k], slice, checkNegation)
         }
     }
 }

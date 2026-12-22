@@ -6,7 +6,7 @@ object PostProcessor {
     data class Result(val text: String?, val error: String?, /** The service said it stopped at its output limit. */ val truncated: Boolean = false)
 
     /** Finish reasons that mean the service stopped on a filter or a fault, whatever text came with them. */
-    private val FAILED_FINISH = setOf("content_filter", "error")
+    private fun failedFinish(reason: String) = reason.lowercase().let { it.startsWith("content_filter") || it in setOf("error", "safety", "recitation", "refusal") }
 
     private class Truncated(message: String) : IllegalArgumentException(message)
 
@@ -33,8 +33,8 @@ object PostProcessor {
                 val choices=obj.getJSONArray("choices")
                 require(choices.length()>0) { "No choices in response" }
                 val choice = choices.getJSONObject(0)
-                if (choice.optString("finish_reason") in setOf("length", "max_tokens", "model_length")) throw Truncated("Text response was truncated")
-                require(choice.optString("finish_reason") !in FAILED_FINISH) { "Text response did not complete" }
+                if (choice.optString("finish_reason").lowercase() in setOf("length", "max_tokens", "model_length")) throw Truncated("Text response was truncated")
+                require(!failedFinish(choice.optString("finish_reason"))) { "Text response did not complete" }
                 val message=choice.getJSONObject("message")
                 if(message.isNull("content")) "" else message.getString("content")
             }
@@ -51,8 +51,8 @@ object PostProcessor {
                 }.joinToString("\n")
             }
             obj.has("content") -> {
-                if (obj.optString("stop_reason") in setOf("max_tokens","model_context_window_exceeded")) throw Truncated("Text response did not complete")
-                require(obj.optString("stop_reason") != "refusal" && obj.optString("stop_reason") !in FAILED_FINISH) { "Text response did not complete" }
+                if (obj.optString("stop_reason").lowercase() in setOf("max_tokens","model_context_window_exceeded")) throw Truncated("Text response did not complete")
+                require(!failedFinish(obj.optString("stop_reason"))) { "Text response did not complete" }
                 val content=obj.getJSONArray("content")
                 (0 until content.length()).mapNotNull { i ->
                     val part=content.getJSONObject(i)

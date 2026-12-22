@@ -14,15 +14,15 @@ object ThinkingText {
     private val anyTag = Regex("</?think>", RegexOption.IGNORE_CASE)
 
     /**
-     * [text] without its closed `<think>...</think>` blocks. One pass forward: a regex for this takes time that grows with the square of an answer
+     * [text] without its closed `<think>...</think>` blocks, in any case. One pass forward: a regex for this takes time that grows with the square of an answer
      * full of opening tags with no end.
      */
-    fun withoutBlocks(text: String, ignoreCase: Boolean = false): String {
+    fun withoutBlocks(text: String): String {
         val out = StringBuilder()
         var from = 0
         while (true) {
-            val open = text.indexOf("<think>", from, ignoreCase)
-            val close = if (open < 0) -1 else text.indexOf("</think>", open + 7, ignoreCase)
+            val open = text.indexOf("<think>", from, ignoreCase = true)
+            val close = if (open < 0) -1 else text.indexOf("</think>", open + 7, ignoreCase = true)
             if (close < 0) break
             out.append(text, from, open)
             from = close + 8
@@ -31,7 +31,7 @@ object ThinkingText {
     }
 
     fun strip(reply: String): String {
-        val text = withoutBlocks(reply, ignoreCase = true)
+        val text = withoutBlocks(reply)
         return if (anyTag.containsMatchIn(text)) "" else text.trim()
     }
 }

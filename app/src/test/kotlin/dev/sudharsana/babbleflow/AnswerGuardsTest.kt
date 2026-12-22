@@ -30,6 +30,26 @@ class AnswerGuardsTest {
         }
     }
 
+    @Test fun `finish reasons are read in any case, and a safety or recitation stop is refused`() {
+        for (reason in listOf("safety", "SAFETY", "recitation", "Content_Filter", "content_filtered", "ERROR", "Refusal")) {
+            assertNull(reason, PostProcessor.parseResponse(chat("\"$reason\"")).text)
+            assertNull(reason, PostProcessor.parseResponse("""{"stop_reason":"$reason","content":[{"type":"text","text":"hello"}]}""").text)
+        }
+        for (reason in listOf("LENGTH", "Max_Tokens")) assertTrue(reason, PostProcessor.parseResponse(chat("\"$reason\"")).truncated)
+        assertTrue(PostProcessor.parseResponse("""{"stop_reason":"MAX_TOKENS","content":[{"type":"text","text":"hello"}]}""").truncated)
+        assertEquals("hello", PostProcessor.parseResponse(chat("\"STOP\"")).text)
+    }
+
+    @Test fun `a think tag left in an answer is refused unless the speaker's text held it`() {
+        val said = "we should think about the garden and the fence this week"
+        for (answer in listOf("<think> We should think about the garden and the fence this week.", "We should think about the garden </THINK> and the fence this week.")) {
+            assertTrue(answer, runCatching { FaithfulCleanup.validate(said, answer, false) }.isFailure)
+        }
+        FaithfulCleanup.validate(said, "We should think about the garden and the fence this week.", false)
+        val written = "the tag <think> opens the reasoning of the model we tried"
+        assertEquals("The tag <think> opens the reasoning of the model we tried.", FaithfulCleanup.validate(written, "The tag <think> opens the reasoning of the model we tried.", false))
+    }
+
     @Test fun `a null error and a null finish reason are not a failure`() {
         for (body in listOf(chat("null"), chat("\"stop\"", """"error":null,"""),
             """{"error":null,"status":"completed","output":[{"content":[{"type":"output_text","text":"hello"}]}]}""",
@@ -45,8 +65,9 @@ class AnswerGuardsTest {
 
     @Test(timeout = 60_000) fun `think blocks are removed in one pass, however many never close`() {
         assertEquals("a b  c <think> d", ThinkingText.withoutBlocks("a <think>x</think>b <think></think> c <think> d"))
-        assertEquals("<THINK>x</THINK>", ThinkingText.withoutBlocks("<THINK>x</THINK>"))
-        assertEquals("", ThinkingText.withoutBlocks("<THINK>x</THINK>", ignoreCase = true))
+        assertEquals("", ThinkingText.withoutBlocks("<THINK>x</Think>"))
+        assertEquals("hello", PostProcessor.sanitizeResponse("<THINK>x</THINK>hello"))
+        assertFalse(CustomCheck.validate("hello", "<THINK>x</THINK>{\"text\":[\"hello\"]}").accepted)
         val open = "<think>".repeat(150_000) // over 1 MB
         for (text in listOf(open, "</think>".repeat(130_000) + open, "<think></think>".repeat(70_000))) {
             val started = System.nanoTime()

@@ -316,10 +316,14 @@ Input JSON contains target and read-only before_context/after_context, language 
         return digitRuns(raw).toSet()+values.map {it.toString()}+(if(values.isNotEmpty())setOf("00") else emptySet())
     }
     /** [checkNegation] is false only for a reply from a cloud connection: the owner decided (2026-12-02) that cloud models are trusted on spoken corrections. Every other check still runs. */
-    fun validate(raw:String,output:String,checkNegation:Boolean=true):String {
-        val text=PostProcessor.sanitizeResponse(output)
+    fun validate(raw:String,output:String,checkNegation:Boolean=true):String = checkCleaned(raw,PostProcessor.sanitizeResponse(output),checkNegation)
+    private val THINK_TAG=Regex("</?think>",RegexOption.IGNORE_CASE)
+    /** The checks of [validate] on text that is already cleaned: [text] is judged, and returned, exactly as it is. */
+    fun checkCleaned(raw:String,text:String,checkNegation:Boolean):String {
         if(text=="EMPTY") {require(fillerOnly(raw)) {"Meaningful speech was discarded"};return ""}
         require(text.isNotBlank() && !PostProcessor.looksGenerated(raw,text)) {"Polishing changed too much"}
+        // A reasoning tag that is still there never belongs in a note, unless the speaker's own text already held it.
+        require(THINK_TAG.findAll(text).count()<=THINK_TAG.findAll(raw).count()) {"Polishing changed too much"}
         require(ScriptGuard.check(raw,text)==null) {ScriptGuard.REFUSAL}
         if(checkNegation)TextMeaning.requirePreserved(raw,text)
         val allowed=allowedNumbers(raw)
@@ -727,7 +731,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         // Cloud replies are trusted on negation; the paired server, a connection on the user's own network and the phone keep the check.
         val checkNegation=!route.skipsNegationCheck()
         var answer=Answer("",style.id)
-        // An answer this much longer than the text is never a polish. It is refused before any of it is parsed.
+        // An answer this much longer than the text is never a polish. It is refused before its text is cleaned or checked.
         val longest=maxOf(MIN_ANSWER_LIMIT,4*section.target.length)
         // The guard runs inside the call, so a refused section is logged as rejected with the tokens it used. A large part's checks stay off the main thread.
         kotlinx.coroutines.withContext(if(large)kotlinx.coroutines.Dispatchers.Default else kotlin.coroutines.EmptyCoroutineContext) {
