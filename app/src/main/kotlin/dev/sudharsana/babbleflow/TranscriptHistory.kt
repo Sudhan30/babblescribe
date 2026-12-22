@@ -463,17 +463,18 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
     /** The newest saved note only (the home screen widget reads its title). */
     suspend fun latestOwnVoice():TranscriptEntry? = withContext(Dispatchers.IO) {store.latestOwnVoice()}
     /** Edits a saved note. A text change keeps the previous text as a version first; throws [VersionKeepException] and changes nothing if that fails.
-     * [baseHash] is [NoteLabels.hash] of the text the editor loaded or last saved. When the note holds other words by now, they stay a version of their own. */
-    suspend fun update(id:String,text:String,title:String,pinned:Boolean,visit:String?=null,baseHash:String?=null)=withContext(Dispatchers.IO) {synchronized(lock) {
+     * [baseHash] is [NoteLabels.hash] of the text the editor loaded or last saved. When the note holds other words by now, they stay a version of their own.
+     * [fromNotePage] is set by the note page alone, the one editor with language tabs: with a matching [baseHash], the edit stays on the tab in use. */
+    suspend fun update(id:String,text:String,title:String,pinned:Boolean,visit:String?=null,baseHash:String?=null,fromNotePage:Boolean=false)=withContext(Dispatchers.IO) {synchronized(lock) {
         val old=store.get(id) ?: return@synchronized null
         require(text.isNotBlank() && text.length<=100_000 && title.trim().length<=200)
         // A title the user changes is typed: it stops being a suggestion (ADR-006 section 3).
         // An edit that changes the text no longer shows what the snippets made, so "Snippet used" goes.
         val next=old.copy(text=text,title=title.trim(),pinned=pinned,titleSource=if(title.trim()==old.title)old.titleSource else null,snippetsUsed=if(text==old.text)old.snippetsUsed else 0)
         val changed=old.text!=text
-        // Only the note page passes [baseHash], and only it has language tabs: a matching one says the editor showed the version in use.
+        // The Recorder passes a [baseHash] too, and its words can equal a language version's, so the hash alone does not say which tab was typed on.
         val showed=baseHash!=null && NoteLabels.hash(old.text)==baseHash
-        val saved=planChange(old,next,VersionKind.EDIT,epoch(),visit,coalesce=baseHash==null || showed,onShownText=showed).entry
+        val saved=planChange(old,next,VersionKind.EDIT,epoch(),visit,coalesce=baseHash==null || showed,onShownText=fromNotePage && showed).entry
         store.put(saved)
         if(changed)labels?.delete(id)
         version.value++

@@ -308,7 +308,7 @@ import java.util.UUID
             val listTitle = savedTitle.value
             // Read before the save: a note that holds an expansion is never mined for corrections.
             val usedSnippets = runCatching { history.entry(entry.id)?.snippetsUsed }.getOrNull() ?: entry.snippetsUsed
-            runCatching { history.update(entry.id, savingText, savingTitle, pinned, visit, baseHash) }
+            runCatching { history.update(entry.id, savingText, savingTitle, pinned, visit, baseHash, fromNotePage = true) }
                 .onSuccess { written ->
                     // The history gives null when the note is no longer there (deleted or cleared while this page was open): nothing was written, so this is a refused save, not a saved one.
                     if (written == null) { message = c.getString(R.string.note_save_failed); return@onSuccess }

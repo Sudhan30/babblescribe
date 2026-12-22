@@ -172,29 +172,41 @@ class AccessibilityDisclosureTest {
         compose.waitForIdle()
     }
 
-    /** What a new process starts with: nothing dismissed. The field is private to the app, so the test reaches it by name. */
-    @Suppress("UNCHECKED_CAST")
+    /** A new process has another name than the one a dismissal was saved under. The field is private to the app, so the test reaches it by name. */
     private fun newProcess() {
-        val field = Class.forName("dev.sudharsana.babbleflow.AccessibilityDisclosureKt").getDeclaredField("consentDismissed").apply { isAccessible = true }
-        (field.get(null) as androidx.compose.runtime.MutableState<Boolean>).value = false
+        val field = Class.forName("dev.sudharsana.babbleflow.AccessibilityDisclosureKt").getDeclaredField("consentProcess").apply { isAccessible = true }
+        field.set(null, java.util.UUID.randomUUID().toString())
     }
-    @org.junit.Before fun nothingDismissed() = newProcess()
 
-    @Test fun `a question dismissed with Back is asked again only by a new process`() = withServiceOn {
+    @Test fun `a dismissal lasts one launch, and a fresh launch or a new process asks again`() = withServiceOn {
         val tester = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
         var open by mutableStateOf(true)
         tester.setContent { if (open) ExistingServiceConsent(compose.activity) }
         back(); keepTitle().assertDoesNotExist()
         tester.emulateSavedInstanceStateRestore()
         keepTitle().assertDoesNotExist()
-        // The app is swiped away and opened again while the process lives: a fresh screen with no saved state.
-        open = false; compose.waitForIdle(); open = true; compose.waitForIdle()
+        leaveAndReturn()
         keepTitle().assertDoesNotExist()
-        assertFalse(prefs.contains(Prefs.A11Y_DISCLOSURE_VERSION))
-        // The process is killed: saved state comes back, the dismissal does not.
+        // The app is swiped away and opened again: a fresh screen with no saved state, even while the process lives.
+        open = false; compose.waitForIdle(); open = true; compose.waitForIdle()
+        keepTitle().assertExists()
+        back(); keepTitle().assertDoesNotExist()
+        // The process is killed: saved state comes back, but it names the old process.
         newProcess()
         tester.emulateSavedInstanceStateRestore()
         keepTitle().assertExists()
+        assertFalse(prefs.contains(Prefs.A11Y_DISCLOSURE_VERSION))
+    }
+
+    @Test fun `after Turn it off, a service that is on again without agreement is asked about on the next resume`() = withServiceOn {
+        compose.setContent { ExistingServiceConsent(compose.activity) }
+        compose.onNodeWithText("Turn it off").performClick()
+        compose.waitForIdle()
+        keepTitle().assertDoesNotExist()
+        // The stand in for disableService leaves the service connected, which is what switching it on again looks like.
+        leaveAndReturn()
+        keepTitle().assertExists()
+        assertFalse(prefs.contains(Prefs.A11Y_DISCLOSURE_VERSION))
     }
 
     @Test fun `a service that connects after the screen opened is asked about on the next resume`() {

@@ -502,6 +502,14 @@ class PolishedInTabsScreenTest {
         assertEquals(VersionKind.EDIT, last.kind); assertNull(last.style); assertEquals(fixed, last.text)
         assertEquals(listOf(answer), versions().filter { it.style == "polished_in_en" }.map { it.text })
     }
+    @Test fun `a matching hash alone does not file an edit under the language, when both texts are the same`() = runBlocking {
+        val now = repo.entry(note.id)!!
+        repo.keepRewrite(note.id, source, "polished_in_en", "m", NoteLabels.hash(now.text), NoteLabels.hash(now.original), repo.policy().epoch)!!
+        val fixed = "Treffen um 12 Uhr am Freitag."
+        assertNotNull(repo.update(note.id, fixed, note.title, false, "studio:n", NoteLabels.hash(source)))
+        assertEquals(VersionKind.EDIT, versions().last().kind); assertNull(versions().last().style)
+        assertEquals(listOf(source), versions().filter { it.style == "polished_in_en" }.map { it.text })
+    }
     @Test fun `a restored page with unsaved typing, after the note moved to English, saves no English version`() {
         val english = withEnglishKept()
         var entries by mutableStateOf(listOf(runBlocking { repo.entry(note.id)!! }))
