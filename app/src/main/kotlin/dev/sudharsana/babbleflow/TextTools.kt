@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,6 +93,8 @@ import kotlinx.coroutines.ensureActive
     // The state outlives this composable, so it carries the latest input for the "input changed while writing" check. In a note the page writes it
     // (the tools may be closed while the note changes); here it is written only when the state is this composable's own.
     if (tools == null) SideEffect { state.editorText = input }
+    // A question that waits on Send holds what was chosen when it was asked. A change drops it, so nothing is made from old settings.
+    LaunchedEffect(format, tone, instructions, useServer, useOriginal, routeVersion) { confirm.pending = null }
     var choosingFormat by remember { mutableStateOf(false) }
     var before by remember { mutableStateOf<String?>(null) }
     val busy = lane.busy
