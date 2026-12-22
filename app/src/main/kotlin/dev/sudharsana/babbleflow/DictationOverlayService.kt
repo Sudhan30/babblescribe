@@ -46,6 +46,7 @@ import dev.sudharsana.babbleflow.ui.MicOrbState
 class DictationOverlayService : AccessibilityService() {
 
     companion object {
+        private const val CLIPBOARD_RESTORE_MS = 1_000L
         var instance: DictationOverlayService? = null
         private const val TAG = "BabbleScribe"
         private const val MASTER_KEY = "service_master_enabled"
@@ -532,6 +533,7 @@ class DictationOverlayService : AccessibilityService() {
         runCatching { appPrefs().unregisterOnSharedPreferenceChangeListener(appearanceListener) }
         dropUndo()
         commandRun.release()
+        clipboardRestore?.run()                       // the words alone, before the pending restore is dropped below
         handler.removeCallbacksAndMessages(null)      // a posted command result must not land after teardown
         if (screenOffRegistered) { runCatching { unregisterReceiver(screenOff) }; screenOffRegistered = false }
         sessionScope.cancel()
@@ -1569,7 +1571,7 @@ class DictationOverlayService : AccessibilityService() {
 
     /** Re-copies the inserted words through the same sensitive clipboard write dictation uses. The clip is the user's tap, not a background write. */
     private fun copyUndoWords() {
-        overlayUndo.token()?.inserted?.let { copyToClipboard(it); showFeedback(getString(R.string.copied_to_clipboard), 1500) }
+        overlayUndo.token()?.words?.let { copyToClipboard(it); showFeedback(getString(R.string.copied_to_clipboard), 1500) }
         hideUndoPanel()
     }
 
@@ -2362,12 +2364,16 @@ class DictationOverlayService : AccessibilityService() {
         Log.i(TAG, "Inserting into original dictation field: $valid") // language-neutral-ok: log line, never shown
         // Undo is decided here, from the field as it is before the paste. Only a plain dictation arms it: a voice command passes arm = false.
         val before = if (valid && arm && undoAllowed()) AccessibilityUndoNode(target!!) else null
-        val expectation = before?.let { OverlayUndoRules.prepare(it.view(), text) }
+        // Only a plain dictation is spaced, from the same read Undo makes. The paste reads the clipboard, so it holds the spaced words until then.
+        val view = before?.view()
+        val spaced = if (view == null) text else spacedFor(view, text)
+        val expectation = view?.let { OverlayUndoRules.prepare(it, spaced, spaced.length - text.length) }
+        if (spaced != text) copyToClipboard(spaced)
 
         var injected = false
         try {
             for (candidate in candidates) {
-                if (tryInjectIntoNode(candidate, text)) {
+                if (tryInjectIntoNode(candidate, spaced)) {
                     injected = true
                     break
                 }
@@ -2377,6 +2383,11 @@ class DictationOverlayService : AccessibilityService() {
         }
 
         Log.i(TAG, if (injected) "Text injection action reported success" else "No injection action succeeded; clipboard fallback only") // language-neutral-ok: log line, never shown
+        if (spaced != text) {
+            // The clipboard fallback never carries the space. After a paste it waits, since some apps read the clipboard after answering.
+            if (!injected) copyToClipboard(text)
+            else clipboardRestore = Runnable { copyToClipboard(text) }.also { handler.postDelayed(it, CLIPBOARD_RESTORE_MS) }
+        }
         if (!injected) feedback?.let { showFeedback(it, feedbackDurationMs) }
         if (injected && expectation != null) lastInsertion = PreparedInsertion(expectation, before!!.copy(), target!!.windowId, targetGeneration)
         return if (injected) Placement.INSERTED else Placement.CLIPBOARD
@@ -2390,12 +2401,24 @@ class DictationOverlayService : AccessibilityService() {
      * ClipDescription.EXTRA_IS_SENSITIVE (API 33), so this compiles and runs
      * on minSdk 30, where it is simply ignored. */
     private fun copyToClipboard(text: String) {
+        // Any newer write wins over a pending restore.
+        clipboardRestore?.let { handler.removeCallbacks(it) }; clipboardRestore = null
         val clip = ClipData.newPlainText("babblescribe", text)
         clip.description.extras = PersistableBundle().apply {
             putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
         (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
     }
+
+    /** [text] with the joining space the field calls for. A password type, a hint or an unknown cursor leaves it as it is. */
+    private fun spacedFor(v: NodeView, text: String): String {
+        val start = minOf(v.selStart, v.selEnd)
+        val end = maxOf(v.selStart, v.selEnd)
+        if (OverlayUndoRules.passwordLike(v) || v.hint || start < 0 || end > v.text.length) return text
+        return joinSpace(v.text.substring(0, start), text, v.text.substring(end))
+    }
+
+    private var clipboardRestore: Runnable? = null
 
     private fun tryInjectIntoNode(node: AccessibilityNodeInfo, text: String): Boolean {
         logNode("Trying node", node) // language-neutral-ok: log line, never shown

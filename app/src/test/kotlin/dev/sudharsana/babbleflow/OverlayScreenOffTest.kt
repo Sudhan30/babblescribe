@@ -235,7 +235,9 @@ class OverlayScreenOffTest {
         startOverlayTake()
         stopViaPill()
         until("the result is pasted") { pastes(info) > 0 }
-        assertEquals("the paste reads the clipboard", words, clipText())
+        // The field reads "abc", so the paste reads a spaced clipboard; then the clipboard goes back to the words alone.
+        idleFor(1_000)
+        assertEquals("the words alone once the paste has had time to read them", words, clipText())
         assertFalse("the app has nothing left to copy", controller.state.value.copyPending)
     }
 

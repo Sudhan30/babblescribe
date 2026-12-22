@@ -62,16 +62,6 @@ object EnterKey {
     }
 }
 
-/** Puts one space between the text before the cursor and the inserted words when they would run together. */
-internal fun joinSpace(before: CharSequence?, text: String): String {
-    if (text.isEmpty() || before.isNullOrEmpty()) return text
-    val last = before.last()
-    if (last.isWhitespace() || last in OPENERS) return text
-    return if (text.first().isLetterOrDigit()) " $text" else text
-}
-
-private const val OPENERS = "([{“‘«¿¡„<"
-
 /** Splits a long transcript so one commitText never exceeds the binder limit. */
 internal fun chunkForCommit(text: String, max: Int = 8_000): List<String> {
     if (text.length <= max) return listOf(text)

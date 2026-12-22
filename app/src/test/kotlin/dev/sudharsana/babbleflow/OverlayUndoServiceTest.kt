@@ -220,13 +220,86 @@ class OverlayUndoServiceTest {
         info.addAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_PASTE)
         shadowOf(info).setOnPerformActionListener { action, _ ->
             if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_PASTE) {
-                val current = info.text.toString(); val s = info.textSelectionStart
-                info.text = current.substring(0, s) + words + current.substring(s); info.setTextSelection(s + words.length, s + words.length)
+                // As a real field does: paste what the clipboard holds now, over the selection.
+                val pasted = clipText()
+                val current = info.text.toString(); val s = info.textSelectionStart; val e = info.textSelectionEnd
+                info.text = current.substring(0, s) + pasted + current.substring(e); info.setTextSelection(s + pasted.length, s + pasted.length)
             }
             true
         }
         return info
     }
+    /** The window a real field sits in, which Robolectric cannot answer for. */
+    private fun envFor(info: android.view.accessibility.AccessibilityNodeInfo) = object : UndoEnv {
+        override fun activeWindowId() = info.windowId
+        override fun focusedInput(): UndoNode = AccessibilityUndoNode(android.view.accessibility.AccessibilityNodeInfo.obtain(info))
+    }
+    private fun clipText() = (app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip!!.getItemAt(0).text.toString()
+
+    @Test fun `a second dictation gets a space in front and Undo removes the space with the words`() {
+        val before = "I will be 10 minutes late"
+        val info = realField(before, before.length); aimAt(info)
+        setEnv(envFor(info))
+        assertTrue(inject(arm = true))
+        assertEquals("$before $words", info.text.toString())
+        service.updatePill(ready(), PillDone.INSERTED); offer()
+        assertTrue(service.undoTokenLive())
+        // The clipboard goes back to the words alone once a slow paste has had time to read it.
+        idleFor(1_000); assertEquals(words, clipText())
+        // Copy text in the Undo panel gives the words alone too.
+        overlay().performClick(); row("Copy text")!!.performClick(); idleFor(50)
+        assertEquals(words, clipText())
+    }
+    @Test fun `the space is part of what Undo removes`() {
+        val info = realField("late", 4); aimAt(info)
+        shadowOf(info).setOnPerformActionListener { action, args ->
+            when (action) {
+                android.view.accessibility.AccessibilityNodeInfo.ACTION_PASTE -> {
+                    info.text = info.text.toString() + clipText(); info.setTextSelection(info.text.length, info.text.length)
+                }
+                android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT -> info.text = args!!.getCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE)
+                android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_SELECTION -> info.setTextSelection(args!!.getInt(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT), args.getInt(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT))
+            }
+            true
+        }
+        assertTrue(inject(arm = true)); assertEquals("late $words", info.text.toString())
+        service.updatePill(ready(), PillDone.INSERTED); offer()
+        setEnv(envFor(info))
+        service.performUndo(); idleFor(50)
+        assertEquals("late", info.text.toString())
+    }
+    @Test fun `a paste nothing accepts leaves the words alone on the clipboard`() {
+        val info = realField("late", 4); aimAt(info)
+        shadowOf(info).setOnPerformActionListener { _, _ -> false }
+        assertFalse(inject(arm = true))
+        assertEquals(words, clipText())
+    }
+    @Test fun `set text gets the same space`() {
+        val info = realField("late", 4); aimAt(info)
+        var set: String? = null
+        shadowOf(info).setOnPerformActionListener { action, args ->
+            if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT) set = args!!.getCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE).toString()
+            action != android.view.accessibility.AccessibilityNodeInfo.ACTION_PASTE
+        }
+        assertTrue(inject(arm = true)); assertEquals("late $words", set)
+    }
+    @Test fun `a command answer, old consent, a password type and an unknown caret keep the words as they are`() {
+        fun pasted(arm: Boolean = true, setup: android.view.accessibility.AccessibilityNodeInfo.() -> Unit = {}): String {
+            val info = realField("late", 4); info.setup(); aimAt(info)
+            var seen: String? = null
+            shadowOf(info).setOnPerformActionListener { action, _ -> if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_PASTE) seen = clipText(); true }
+            assertTrue(inject(arm)); return seen!!
+        }
+        assertEquals(" $words", pasted())
+        assertEquals(words, pasted(arm = false))
+        assertEquals(words, pasted { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD })
+        assertEquals(words, pasted { setTextSelection(-1, -1) })
+        assertEquals(words, pasted { isShowingHintText = true })
+        assertEquals("the cursor inside a word", words, pasted { setTextSelection(2, 2) })
+        app.appPrefs().edit().putInt(Prefs.A11Y_DISCLOSURE_VERSION, AccessibilityDisclosure.VERSION - 1).commit()
+        assertEquals(words, pasted())
+    }
+
     private fun aimAt(info: android.view.accessibility.AccessibilityNodeInfo) {
         field<Any>("recordingTarget").set(service, info)
         field<Any>("focusProvider").set(service, { info })
@@ -243,7 +316,7 @@ class OverlayUndoServiceTest {
     @Test fun `a dictation through the real insert path prepares Undo once the user has agreed to version 2`() {
         val info = realField("abc def", 3); aimAt(info)
         assertTrue(inject(arm = true))
-        assertNotNull(prepared()); assertEquals("abc${words} def", info.text.toString())
+        assertNotNull(prepared()); assertEquals("abc ${words} def", info.text.toString())
         service.updatePill(ready(), PillDone.INSERTED); offer()
         assertTrue(service.undoTokenLive()); assertTrue(service.pillSnapshot().undo)
     }
