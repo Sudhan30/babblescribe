@@ -514,6 +514,60 @@ class ShareImportRuntimeTest {
         assertEquals(app.getString(R.string.server_forgotten_stopped), ShareText.pausedLine(app, after.failure))
     }
 
+    /** A speech flow of the paired server then a cloud step, as the runner rebuilds it: Forget takes the server out of the next route built. */
+    private inner class ServerThenCloud(val server: FakeEngine = FakeEngine { SpeechOutcome.Text("server words", "en") }, val behind: Boolean = false) {
+        val cloud = FakeEngine { SpeechOutcome.Text("cloud words", "en") }
+        @Volatile var forgot = false
+        private fun serverStep() = RouteStep(FlowStep(PAIRED_SERVER_ID, addedAt = 1, id = "s-server"), "GPU", "m", server)
+        fun forget() { PairedForgets.removing(null) {}; forgot = true }
+        fun flow(): ShareRoute {
+            val steps = if (forgot) listOf(routeStep("cloud", cloud)) else if (behind) listOf(routeStep("cloud", cloud), serverStep()) else listOf(serverStep(), routeStep("cloud", cloud))
+            return StickyFlowRoute(StudioRoute(false, "m", "p", languages = setOf("en"), steps = steps, run = FlowRun()), gate, FlowExecutor(wait = {}), fingerprint = name())
+        }
+        fun noCloud(): ShareRoute = if (forgot) flow() else NoCloudRoute(serverStep(), null, setOf("en"), emptyList(), gate, FlowExecutor(wait = {}), { 0L }, fingerprint = name())
+        fun name() = if (forgot) "after" else "before"
+    }
+
+    private fun assertWaitsForContinue(id: String, f: ServerThenCloud) {
+        val after = jobs.get(id)!!
+        assertEquals("no request reaches the cloud step before Continue", 0, f.cloud.calls)
+        assertEquals(ShareState.PAUSED_ASK, after.state); assertEquals(ShareFailure.ROUTE_FORGOTTEN, after.failure)
+        assertTrue(store.exists(id))
+    }
+
+    @Test fun `Forget between two pieces pauses the job and Continue takes the route as it is then`() {
+        val job = add(); val f = ServerThenCloud()
+        val d = deps(route2 = { f.flow() }, fingerprint = { f.name() }, stepWorked = { if (!f.forgot) f.forget() })
+        run(job.id, d)
+        assertWaitsForContinue(job.id, f)
+        assertEquals(1, f.server.calls); assertEquals(1, jobs.get(job.id)!!.piecesDone)
+        run(job.id, d)
+        assertEquals(ShareState.DONE, jobs.get(job.id)!!.state)
+        assertEquals(1, f.server.calls); assertEquals(2, f.cloud.calls)
+    }
+
+    @Test fun `Forget while a job waits for a dictation pauses it`() {
+        val job = add(); val f = ServerThenCloud()
+        val d = deps(route2 = { f.flow() }, fingerprint = { f.name() }, stepWorked = { if (!f.forgot) gate.take = true }, sleep = { f.forget(); gate.take = false })
+        run(job.id, d)
+        assertWaitsForContinue(job.id, f)
+        assertEquals(1, f.server.calls)
+    }
+
+    @Test fun `Forget while a job waits for the server pauses it`() {
+        val job = add(ShareDestination.NO_CLOUD); val f = ServerThenCloud(FakeEngine(EngineNetwork.PRIVATE) { failed(FailureKind.OFFLINE) })
+        run(job.id, deps(route2 = { f.noCloud() }, fingerprint = { f.name() }, waitForServer = { f.forget() }))
+        assertWaitsForContinue(job.id, f)
+        assertEquals(1, f.server.calls)
+    }
+
+    @Test fun `a job working on another step goes on when the server is forgotten`() {
+        val job = add(); val f = ServerThenCloud(behind = true)
+        run(job.id, deps(route2 = { f.flow() }, fingerprint = { f.name() }, stepWorked = { if (!f.forgot) f.forget() }))
+        assertEquals(ShareState.DONE, jobs.get(job.id)!!.state)
+        assertEquals(3, f.cloud.calls); assertEquals(0, f.server.calls)
+    }
+
     // ---- stopping between two steps: the note ends with every word ---------------------------------------------------------------------------------
 
     /** The process ends here: not an Exception, so the runner writes nothing on the way out, as after a kill. */

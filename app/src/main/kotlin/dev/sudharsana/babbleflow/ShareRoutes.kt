@@ -52,6 +52,8 @@ internal interface ShareRoute : AutoCloseable {
     val runId: String
     /** Where this route sends audio: the flow and every connection's profile and key hash it was built from, never a key. See [ShareImportRunner]. */
     val fingerprint: String get() = ""
+    /** The step doing this route's work was the paired server, forgotten since. Such a route is not rebuilt: it stops, and Continue builds the next. */
+    val lostServer: Boolean get() = false
     /** Recognised words with the dictionary's sounds-like spellings replaced. */
     fun correct(text: String, checkpoint: () -> Unit = {}): String = text
 }
@@ -84,14 +86,19 @@ internal class NoCloudRoute(
     private val route = StudioRoute(false, "", "", languages = languages, vocabulary = vocabulary, run = run, cloudAllowed = false, onEmpty = OnEmpty.STOP)
     private var session: PhoneEngine.Session? = null
     private var serverDownUntil = 0L
+    /** The last piece that got words got them from this phone, so the job is not on the server. */
+    private var onPhone = false
+    override val lostServer get() = server?.forgotten == true && !onPhone
 
     override suspend fun piece(pcm: ByteArray, index: Int): PieceResult {
         // Before anything is sent or loaded: the dictation owns the server's one job slot and the phone's memory.
         if (gate.takeActive()) return PieceResult.Paused
-        if (server != null && clock() >= serverDownUntil) {
+        if (lostServer) return PieceResult.Failed(ShareFailure.ROUTE_FORGOTTEN)
+        if (server != null && !server.forgotten && clock() >= serverDownUntil) {
             when (val result = callServer(server, pcm, index)) {
                 // The only failure the call hands back is that the server was forgotten: the job stops and waits for a tap.
-                is PieceResult.Text, PieceResult.Empty, is PieceResult.Failed -> return result
+                is PieceResult.Text -> { onPhone = false; return result }
+                PieceResult.Empty, is PieceResult.Failed -> return result
                 else -> {}
             }
             // A dictation may have started while the server was being asked.
@@ -124,7 +131,7 @@ internal class NoCloudRoute(
         val outcome = executor.execute(route, listOf(side.step), run, SpeechRequest(pcm, languages, vocabulary, privateOnly = true, recognizer = held?.recognizer), index + 1)
         currentCoroutineContext().ensureActive()
         return when (outcome) {
-            is SpeechOutcome.Text -> PieceResult.Text(outcome.text, outcome.language, side.step.name, side.step.model, onPhone = true)
+            is SpeechOutcome.Text -> PieceResult.Text(outcome.text, outcome.language, side.step.name, side.step.model, onPhone = true).also { onPhone = true }
             is SpeechOutcome.Failed -> when (outcome.kind) {
                 FailureKind.EMPTY -> PieceResult.Empty
                 // The server was out of reach and the phone could not do it either: waiting for the server is the only way forward.
@@ -158,6 +165,7 @@ internal class StickyFlowRoute(
     override val fingerprint: String = "",
 ) : ShareRoute {
     private val run = route.run ?: FlowRun()
+    override val lostServer get() = route.steps.getOrNull(run.sticky)?.forgotten == true
     override val runId: String get() = run.id
     private val dictionary by lazy { DictionaryCorrector(route.vocabulary) }
     override fun correct(text: String, checkpoint: () -> Unit): String = dictionary.correct(text, checkpoint)

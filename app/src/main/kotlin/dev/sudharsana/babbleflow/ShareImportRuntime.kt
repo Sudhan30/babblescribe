@@ -181,6 +181,8 @@ internal class ShareImportRunner(private val d: ShareDeps) {
     private fun freshRoute(job: ShareJob, box: RouteBox): ShareRoute? {
         val current = d.currentFingerprint ?: return box.route
         val old = box.route ?: return null
+        // The next step is not taken in a forgotten server's place: the old route says so for this piece, and the job waits for a tap.
+        if (old.lostServer) return old
         val now = current(job)
         if (now != null && now == old.fingerprint) return old
         old.close()

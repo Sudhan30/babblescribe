@@ -97,6 +97,20 @@ class ForgetStopsEverythingTest : PolishStylesFixture() {
         assertEquals(emptyList<String>(), others.toList())
     }
 
+    @Test fun `a route captured again at the end of a recording does not move on until Retry`() {
+        speechFlow()
+        val start = StudioRoute.capture(c, null)
+        forget()
+        // As the recorder does when the language changes at Stop: a fresh route, under the take's own run.
+        val fresh = StudioRoute.capture(c, run = start.run!!.discardingSetup()).copy(run = start.run)
+        val speak = { runBlocking { RoutedSpeech(c).transcribe(CapturedAudio(pcm), fresh) } }
+        assertEquals(Problems.SERVER_FORGOTTEN, assertThrows(Exception::class.java) { speak() }.message)
+        assertEquals(emptyList<String>(), others.toList())
+        // The person's next tap goes on with the flow as it is now.
+        assertEquals("ok", speak().text)
+        assertEquals(1, others.size)
+    }
+
     @Test fun `a shared file stops with the reason, on both destinations`() {
         speechFlow()
         val gate = object : ShareGate {

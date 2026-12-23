@@ -69,6 +69,8 @@ class FlowRun(
     /** Index of the step that last succeeded. Later chunks start there. */
     @Volatile var sticky = 0
         internal set
+    /** The paired server's step when the take's first route began with it. It outlives a route captured again for the same take. */
+    @Volatile internal var startedOn: RouteStep? = null
     private val rows = mutableListOf<SpeechStepRow>()
     private val audio = LinkedHashMap<Triple<String, String, Boolean>, Long>()
 
