@@ -202,4 +202,15 @@ class KeyFromTextMenuSecurityTest {
         )
         assertTrue(handlers.any { it.activityInfo.name == KeyFromTextMenuActivity::class.java.name })
     }
+
+    @Test fun `a selection that cannot be read is refused without a crash`() {
+        openSetup()
+        val controller = Robolectric.buildActivity(KeyFromTextMenuActivity::class.java)
+        controller.get().intent = object : Intent(ACTION_PROCESS_TEXT) {
+            override fun getCharSequenceExtra(name: String?): CharSequence = throw android.os.BadParcelableException("unknown class")
+        }
+        shadowOf(controller.get()).setCallingPackage(browser)
+        controller.create()
+        assertRefused(controller.get())
+    }
 }

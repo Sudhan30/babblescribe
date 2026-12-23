@@ -1547,6 +1547,7 @@
     <string name="sign_in_with_openrouter">使用 OpenRouter 登录</string>
     <string name="sign_in_again">请重新登录。你离开期间 Android 关闭了 BabbleScribe，而登录的任何信息在这种情况下都不会保存。</string>
     <string name="sign_in_failed">登录未完成。你可以改为粘贴密钥。</string>
+    <string name="sign_in_key_not_kept">地址已更改，因此未保留在 OpenRouter 创建的密钥。如果不需要，请在 OpenRouter 删除它。</string>
     <string name="text_menu_key_label">用作连接密钥</string>
     <string name="text_menu_key_no_setup">请先在 BabbleScribe 中打开一个连接</string>
     <string name="text_menu_key_refused">请只选中 BabbleScribe 打开的页面上的密钥，然后重试</string>

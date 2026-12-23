@@ -61,6 +61,11 @@ private data class PairedJoin(val connection: Connection, val model: String, val
     var name by remember { mutableStateOf(initialName) }
     var address by remember { mutableStateOf(initial.baseUrl) }
     var token by remember { mutableStateOf(pairing?.second.orEmpty()) }
+    // The token in storage.
+    var storedToken by remember { mutableStateOf(pairing?.second.orEmpty()) }
+    // False while the field holds the stored token, so it is never shown. It turns on once the field is emptied or a pairing code replaces it. The
+    // system's own paste over the token does not turn it on.
+    var tokenRevealable by remember { mutableStateOf(pairing?.second.isNullOrEmpty()) }
     var model by remember { mutableStateOf(initial.model) }
     var language by remember { mutableStateOf(initial.language) }
     var http by remember { mutableStateOf(Distribution.allowPlainHttp && initial.allowHttp) }
@@ -70,6 +75,12 @@ private data class PairedJoin(val connection: Connection, val model: String, val
     // The address the token in the field belongs to. A new origin must not inherit the token: Test connection would send it to the new host.
     var tokenAddress by remember { mutableStateOf(initial.baseUrl) }
     var tokenCleared by remember { mutableStateOf(false) }
+    fun setToken(value: String) {
+        token = value
+        if (value.isEmpty()) tokenRevealable = true
+        // The stored token back in the field, however it got there, stays hidden. Typed or pasted, it belongs to the address in the form like any other.
+        if (storedToken.isNotEmpty() && value.contains(storedToken)) tokenRevealable = false
+    }
     // Shown inside the paste dialog. A fixed line only: the code holds the key, so neither it nor the parser's message is ever echoed.
     var importError by remember { mutableStateOf("") }
     val refusedHttp = remember { Distribution.needsHttps(initial.baseUrl) }
@@ -126,6 +137,9 @@ private data class PairedJoin(val connection: Connection, val model: String, val
             saved = true
             tokenAddress = address
             tokenCleared = false
+            // What was typed is now a stored token.
+            storedToken = token.trim()
+            tokenRevealable = token.isEmpty()
             saveVersion++
             messageKind = StatusKind.Success
             message = if (offer) c.getString(R.string.l10n_srv_saved_offer) else c.getString(R.string.l10n_srv_saved)
@@ -148,6 +162,7 @@ private data class PairedJoin(val connection: Connection, val model: String, val
             val (cfg, key) = ServerConfig.fromJson(code)
             address = cfg.baseUrl
             token = key
+            tokenRevealable = true
             tokenAddress = cfg.baseUrl
             tokenCleared = false
             model = cfg.model
@@ -198,10 +213,10 @@ private data class PairedJoin(val connection: Connection, val model: String, val
                     address = it
                     if (tokenAddress.isNotBlank() && connectionOrigin(it.trim()) != connectionOrigin(tokenAddress)) {
                         if (token.isNotEmpty()) tokenCleared = true
-                        token = ""
+                        setToken("")
                     }
                 }, hint = "https://dictation.example.com")
-                FormField(stringResource(R.string.l10n_srv_token), token, { token = it; tokenAddress = address }, secret = true)
+                FormField(stringResource(R.string.l10n_srv_token), token, { setToken(it); tokenAddress = address }, secret = true, revealable = tokenRevealable)
                 if (tokenCleared) InlineStatus(stringResource(R.string.server_token_cleared_note), kind = StatusKind.Neutral)
                 FormField(stringResource(R.string.l10n_srv_model), model, { model = it }, hint = "whisper-large-v3")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
@@ -270,7 +285,8 @@ private data class PairedJoin(val connection: Connection, val model: String, val
                 Connections.forgetPairedServer(c)
                 name = "My GPU server"
                 address = ""
-                token = ""
+                setToken("")
+                storedToken = ""
                 tokenAddress = ""
                 tokenCleared = false
                 model = "whisper-large-v3"

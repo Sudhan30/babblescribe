@@ -1552,6 +1552,7 @@
     <string name="sign_in_with_openrouter">Sign in with OpenRouter</string>
     <string name="sign_in_again">Sign in again. Android closed BabbleScribe while you were away, and nothing from sign in is kept for that.</string>
     <string name="sign_in_failed">Sign in did not finish. You can paste a key instead.</string>
+    <string name="sign_in_key_not_kept">The address changed, so the key made at OpenRouter was not kept. Delete it there if you do not need it.</string>
     <string name="text_menu_key_label">Use as connection key</string>
     <string name="text_menu_key_no_setup">Open a connection in BabbleScribe first</string>
     <string name="text_menu_key_refused">Select only the key on the page BabbleScribe opened, then try again</string>

@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -570,5 +572,112 @@ class OpenRouterSignInTest {
         shadowOf(app.packageManager).removeResolveInfosForIntent(probe, app.packageName)
         shadowOf(app.packageManager).addResolveInfoForIntent(probe, browser)
         assertFalse(OpenRouterSignIn.queryDomainVerified(app))
+    }
+
+    // Only OpenRouter's own address
+
+    private val proxy = "https://proxy.example/v1"
+    private fun address(url: String) = compose.onNodeWithText("Base URL").performTextReplacement(url)
+    private fun tapSignIn() = compose.onNodeWithText(signInLabel).performScrollTo().performClick()
+
+    @Test fun `no sign in button while the address is not OpenRouter's own`() {
+        show(openRouter)
+        address(proxy)
+        compose.onAllNodesWithText(signInLabel).assertCountEquals(0)
+        compose.onNodeWithText("Paste key").assertExists()
+        compose.onNodeWithText(app.getString(R.string.get_key_from, "OpenRouter")).assertExists()
+        address("https://openrouter.ai/api/v2")
+        compose.onNodeWithText(signInLabel).assertExists()
+    }
+
+    @Test fun `a restored OpenRouter connection with another address has no sign in button, in either form`() {
+        Connections.addWithoutKeys(app, listOf(Connection("conn-or", "OpenRouter", ConnectionKind.OPENAI_COMPATIBLE, proxy, false, false, "OpenRouter")))
+        val restored = Connections.get(app, "conn-or")!!
+        var plain by androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                if (plain) PlainKeyForm(app, restored, null, onContinue = { _, _, _ -> }, close = {}) else ConnectionEditor(app, restored, null, { _, _ -> }, {})
+            }
+        }
+        compose.onNodeWithText("Paste key").assertExists()
+        compose.onAllNodesWithText(signInLabel).assertCountEquals(0)
+        plain = true
+        compose.onNodeWithText("Paste key").assertExists()
+        compose.onAllNodesWithText(signInLabel).assertCountEquals(0)
+    }
+
+    @Test fun `sign in itself refuses another address`() {
+        compose.runOnUiThread {
+            val state = KeyInputState(
+                app, "editor-1", null, "", "", false, { "OpenRouter" }, { proxy },
+                { Connection("editor-1", "OpenRouter", ConnectionKind.OPENAI_COMPATIBLE, proxy, false, false, "OpenRouter") },
+                false, kotlinx.coroutines.MainScope(),
+            )
+            state.signIn()
+        }
+        assertNull("no sign in is waiting", OpenRouterSignIn.waitingForTest())
+        assertNull("no page is opened", shadowOf(app).nextStartedActivity)
+    }
+
+    @Test fun `a sign in key is not filled when the address changed before it arrived`() {
+        show(openRouter)
+        tapSignIn()
+        address(proxy)
+        assertEquals(SignInOutcome.Key, finish(callback()))
+        compose.waitUntilIdling { GuidedKeyInbox.pending.value == null }
+        compose.waitForIdle()
+        assertEquals("", keyText())
+        compose.onNodeWithText(app.getString(R.string.sign_in_key_not_kept)).assertExists()
+        assertTrue("the key is sent nowhere", asked.isEmpty())
+    }
+
+    @Test fun `a sign in key is cleared when the address leaves OpenRouter after it arrived`() {
+        show(openRouter)
+        tapSignIn()
+        assertEquals(SignInOutcome.Key, finish(callback()))
+        compose.waitUntilIdling { asked.isNotEmpty() }
+        address("https://openrouter.ai/api/v2")
+        assertEquals("the same origin keeps it", madeKey.length, keyText().length)
+        address(proxy)
+        assertEquals("", keyText())
+        compose.onNodeWithText(app.getString(R.string.connection_key_cleared_note)).assertExists()
+    }
+
+    private fun signedIn() {
+        show(openRouter)
+        tapSignIn()
+        assertEquals(SignInOutcome.Key, finish(callback()))
+        compose.waitUntilIdling { asked.isNotEmpty() }
+    }
+
+    /** The system's own paste or typing: the whole field changes without Paste key. */
+    private fun enter(value: String) = compose.onNodeWithText("API key").performTextReplacement(value)
+
+    @Test fun `a sign in key with one character changed is still cleared when the address leaves OpenRouter`() {
+        signedIn()
+        enter(madeKey.replaceRange(madeKey.length / 2, madeKey.length / 2 + 1, "Z"))
+        address(proxy)
+        assertEquals("", keyText())
+    }
+
+    @Test fun `a person's own key put over a sign in key stays when the address changes`() {
+        signedIn()
+        val own = "sk-or-v1-ZYXWVUTSRQPONMLKJIHGFEDCBA9876"
+        enter(own)
+        address(proxy)
+        assertEquals(own.length, keyText().length)
+    }
+
+    @Test fun `text that was refused is not remembered as a sign in key`() {
+        compose.runOnUiThread {
+            val state = KeyInputState(
+                app, "editor-1", null, "", "", false, { "OpenRouter" }, { openRouter.baseUrl },
+                { Connection("editor-1", "OpenRouter", ConnectionKind.OPENAI_COMPATIBLE, openRouter.baseUrl, false, false, "OpenRouter") },
+                false, kotlinx.coroutines.MainScope(),
+            )
+            state.key = "a-key-the-person-typed-themselves"
+            state.applySignInKey("x".repeat(MAX_PASTED_KEY + 1))
+            assertFalse(state.signInKeyHeld)
+        }
     }
 }

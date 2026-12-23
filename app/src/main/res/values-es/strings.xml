@@ -1547,6 +1547,7 @@
     <string name="sign_in_with_openrouter">Iniciar sesión con OpenRouter</string>
     <string name="sign_in_again">Inicia sesión de nuevo. Android cerró BabbleScribe mientras estabas fuera, y nada del inicio de sesión se guarda para ese caso.</string>
     <string name="sign_in_failed">El inicio de sesión no terminó. Puedes pegar una clave en su lugar.</string>
+    <string name="sign_in_key_not_kept">La dirección cambió, así que no se guardó la clave creada en OpenRouter. Elimínala allí si no la necesitas.</string>
     <string name="text_menu_key_label">Usar como clave de conexión</string>
     <string name="text_menu_key_no_setup">Primero abre una conexión en BabbleScribe</string>
     <string name="text_menu_key_refused">Selecciona solo la clave en la página que abrió BabbleScribe y vuelve a intentarlo</string>
