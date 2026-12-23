@@ -11,7 +11,7 @@ data class InsightWordList(
     /** Too few words make the ratio swing wildly, so it is only shown from this many words. */
     val vocabularyReady:Boolean get()=tokens>=InsightWordCounter.MIN_VOCABULARY_TOKENS
 }
-/** Latin script words and words in any other script are ranked apart: other scripts can attach endings, so their forms are exact surface forms and not comparable with Latin script ones. The first list is named [InsightWordLists.english] but holds every Latin script language, so the screen never calls it English. The second list keeps the Tamil stopwords. */
+/** Latin script words and words in any other script are ranked apart: other scripts can attach endings, so their forms are exact surface forms and not comparable with Latin script ones. The first list is named [InsightWordLists.english] but holds every Latin script language, so the screen never calls it English. The second list skips the Tamil, Japanese and Chinese stopwords when ranking; its counts keep every word. */
 data class InsightWordLists(val english:InsightWordList,val tamil:InsightWordList) {
     companion object {
         val EMPTY=InsightWordLists(InsightWordList(0,emptyList(),emptyList()),InsightWordList(0,emptyList(),emptyList()))
@@ -31,7 +31,7 @@ object InsightWordCounter {
     const val MATTR_WINDOW=100
     private const val EN=0
     private const val TA=1
-    private val stops=arrayOf(InsightStopwords.english,InsightStopwords.tamil)
+    private val stops=arrayOf(InsightStopwords.english,InsightStopwords.tamil+InsightStopwords.japaneseAndChinese)
 
     private class Tally {
         val words=HashMap<String,Int>();val phrases=HashMap<String,Int>();var tokens=0

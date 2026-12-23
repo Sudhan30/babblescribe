@@ -113,6 +113,23 @@ class InsightWordsTest {
         val lists=InsightWordCounter.build(listOf("iPhoneを買う。iPhoneを買う。"),null)
         assertEquals(listOf("iphone" to 2),lists.english.words.map {it.text to it.count})
     }
+    private fun ranked(text:String)=InsightWordCounter.build(listOf(text),null).tamil
+    @Test fun `japanese function words are left out of the ranking and content words stay`() {
+        val text="今日は予算の会議がありました。それで、予算の資料を私たちが作ることになりました。会議の資料は大事なことなので、忘れないようにしてください。" +
+            "えっと、予算についてはもう少し時間が必要だと思います。それから、資料を確認してください。よろしくお願いします。"
+        val list=ranked(text)
+        assertEquals(setOf("予算" to 3,"資料" to 3,"会議" to 2),list.words.map {it.text to it.count}.toSet())
+        for(word in listOf("今日","予算","会議","資料","大事","時間","必要","確認")) assertFalse(word,word in InsightStopwords.japaneseAndChinese)
+        assertTrue("every word still counts",list.tokens>40)
+    }
+    @Test fun `chinese function words are left out of the ranking and content words stay`() {
+        val text="我们今天开会讨论预算。然后我觉得这个预算还需要一些时间。所以我们要准备资料，就是说，这个资料很重要。如果有问题，我们可以在开会之前讨论。" +
+            "其实我们已经跟客户确认过了，不过客户还没有回复。"
+        val list=ranked(text)
+        assertEquals(setOf("开会" to 2,"讨论" to 2,"预算" to 2,"资料" to 2,"客户" to 2),list.words.map {it.text to it.count}.toSet())
+        for(word in listOf("今天","开会","讨论","预算","时间","准备","资料","重要","问题","客户","确认","回复")) assertFalse(word,word in InsightStopwords.japaneseAndChinese)
+        assertTrue("every word still counts",list.tokens>30)
+    }
     @Test fun `five thousand japanese notes are split quickly`() {
         val texts=(0 until 5000).map {"今日は会議があります。明日も予算の話をします。資料を$it 件確認しました。"}
         val (lists,median)=cpuMillisOf(warmUps=1,runs=3) {InsightWordCounter.build(texts,null)}
