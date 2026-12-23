@@ -619,6 +619,7 @@
     <string name="meeting_view_text_cut">İlk %1$s karakter gösteriliyor. Metnin tamamı notunuzda.</string>
     <string name="meeting_view_note_cut">Bu toplantı tek bir not için çok uzun. Notta yalnızca ilk bölüm var.</string>
     <string name="meeting_view_preview_note_cut">İlk %1$s karakter gösteriliyor. Notta bu toplantının yalnızca ilk bölümü var.</string>
+    <string name="meeting_find_replaces_full">Yeni bir işlem tam dökümün yerini alır. Saklamak istiyorsanız önce dışa aktarın.</string>
     <string name="meeting_view_plain">Konuşmacısız döküm</string>
     <string name="meeting_view_charged">%1$s bu toplantı için zaten ücret almış olabilir.</string>
     <string name="meeting_view_charged_cost">%1$s bu toplantı için zaten ücret almış olabilir (yaklaşık %2$s).</string>

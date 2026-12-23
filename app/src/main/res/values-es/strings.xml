@@ -619,6 +619,7 @@
     <string name="meeting_view_text_cut">Se muestran los primeros %1$s caracteres. El texto completo está en tu nota.</string>
     <string name="meeting_view_note_cut">Esta reunión es demasiado larga para una sola nota. La nota solo contiene la primera parte.</string>
     <string name="meeting_view_preview_note_cut">Se muestran los primeros %1$s caracteres. La nota solo contiene la primera parte de esta reunión.</string>
+    <string name="meeting_find_replaces_full">Una nueva pasada reemplaza la transcripción completa. Expórtala antes si quieres conservarla.</string>
     <string name="meeting_view_plain">Transcripción sin hablantes</string>
     <string name="meeting_view_charged">Es posible que %1$s ya haya cobrado por esta reunión.</string>
     <string name="meeting_view_charged_cost">Es posible que %1$s ya haya cobrado por esta reunión (unos %2$s).</string>

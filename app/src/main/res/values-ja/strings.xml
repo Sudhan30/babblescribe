@@ -619,6 +619,7 @@
     <string name="meeting_view_text_cut">最初の%1$s文字を表示しています。全文はノートにあります。</string>
     <string name="meeting_view_note_cut">この会議は1つのノートには長すぎます。ノートには最初の部分だけが入っています。</string>
     <string name="meeting_view_preview_note_cut">最初の%1$s文字を表示しています。ノートにはこの会議の最初の部分だけが入っています。</string>
+    <string name="meeting_find_replaces_full">もう一度実行すると全文の文字起こしは置き換えられます。残すには先に書き出してください。</string>
     <string name="meeting_view_plain">話者なしの文字起こし</string>
     <string name="meeting_view_charged">この会議について、%1$sはすでに料金を請求した可能性があります。</string>
     <string name="meeting_view_charged_cost">この会議について、%1$sはすでに料金を請求した可能性があります（約%2$s）。</string>

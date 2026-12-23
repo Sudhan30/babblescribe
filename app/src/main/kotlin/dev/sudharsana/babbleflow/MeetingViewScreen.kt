@@ -127,17 +127,21 @@ internal object MeetingViewModel {
     /** True when the note is too small for every turn of the pass: it was cut at a paragraph. */
     fun noteCut(record: MeetingRecord?, pass: SpeakerPass): Boolean = noteSegments(pass).let { MeetingNoteText.kept(it, noteLabel(record, pass)) < it.size }
 
+    /** True when [text] is the pass's own note text, with the stored names or the default labels. */
+    fun isPassText(record: MeetingRecord?, pass: SpeakerPass, text: String): Boolean = noteSegments(pass).let {
+        text == MeetingNoteText.build(it, noteLabel(record, pass)) || text == MeetingNoteText.build(it)
+    }
+
     /**
-     * True when the note was edited, polished or switched to another version after the speakers were labelled. A pass that names a version is compared by
-     * it: the note's active version belongs to no pass. A first pass names none (its note had no version yet, and the first edit made one), so the
-     * note's text is compared with the pass's own, with the stored names or the default labels.
+     * True when the note was edited, polished or switched to another version after the speakers were labelled: it uses a version that belongs to no
+     * pass, or its text is not the pass's own. The text is read too because an edit soon after a rename updates the same version in place, and a first
+     * pass names no version (its note had none yet, and the first edit made one).
      */
     fun editedSince(passes: List<SpeakerPass>, activeVersionId: String?, noteText: String, record: MeetingRecord? = null): Boolean {
         if (activeVersionId == null) return false
         val pass = shown(passes, activeVersionId) ?: return false
-        if (pass.versionId != null) return passes.none { it.versionId == activeVersionId }
-        val segments = noteSegments(pass)
-        return noteText != MeetingNoteText.build(segments, noteLabel(record, pass)) && noteText != MeetingNoteText.build(segments)
+        if (pass.versionId != null && passes.none { it.versionId == activeVersionId }) return true
+        return !isPassText(record, pass, noteText)
     }
 }
 
@@ -152,6 +156,8 @@ internal class MeetingViewData(
     val pass: SpeakerPass? get() = MeetingViewModel.shown(passes, entry?.activeVersionId)
     /** The note moved on after the speakers were labelled: the speaker turns stay, a banner says so, and Copy and Share use the note's own text. */
     val edited: Boolean = entry != null && MeetingViewModel.editedSince(passes, entry.activeVersionId, entry.text, record)
+    /** The recognised words of a plain note fill it, so it was most likely cut, whether or not the parts to prove and export that are still here. */
+    val plainFull: Boolean = entry != null && entry.speechMode != "meeting_speakers" && entry.original.length >= MeetingNoteText.MAX - 1
     /** The speaker note was cut to fit: it holds only the first turns. A plain note says so through [plainCut]. */
     val speakerCut: Boolean = entry?.speechMode == "meeting_speakers" && pass?.let { MeetingViewModel.noteCut(record, it) } == true
 }
@@ -181,6 +187,8 @@ internal suspend fun loadMeetingView(c: Context, noteId: String): MeetingViewDat
         passes = runCatching { meetings.listPasses(noteId, epoch) }.getOrDefault(emptyList()),
         // Only a finished meeting reads every part, so a running pass does not decrypt them on each step.
         plainCut = record?.status == MeetingStatus.READY && recording != null && entry != null && entry.speechMode != "meeting_speakers" &&
+            // A later pass that did not finish may have written over some of them; `speakers` is the one step that writes none.
+            (record.pending == null || record.pending.step == "speakers") &&
             runCatching { plainNoteCut(recordings, recording, entry) }.getOrDefault(false),
         continuable = record?.status == MeetingStatus.INTERRUPTED && runCatching { MeetingSweep.pending(recordings, meetings, epoch)?.id == noteId }.getOrDefault(false),
     )
@@ -191,11 +199,13 @@ internal data class FindSheetUi(
     val line: String, val packReady: Boolean, val hasSpeakerStep: Boolean, val chargingOffer: Boolean, val queued: Boolean = false, val note: String = "",
     /** The speaker pack's download as the downloader reports it, or null when none is known. Shown in place of the Download button while it runs or after it failed. */
     val pack: DownloadState? = null,
+    /** A new pass would write over the only full copy of a plain transcript the note could not hold. */
+    val replacesFull: Boolean = false,
 )
 
 /** The End sheet's data from the plan and the live flags. The charging offer needs a slow pass on a phone that is not charging. */
-internal fun findSheetUi(view: PassPlanView, allowCharging: Boolean, charging: Boolean, queued: Boolean, note: String, pack: DownloadState? = null) =
-    FindSheetUi(view.shownLine, view.packReady, view.hasSpeakerStep, chargingOffer = allowCharging && view.phoneMs > MeetingEstimate.CHARGING_OFFER_MS && !charging, queued = queued, note = note, pack = pack)
+internal fun findSheetUi(view: PassPlanView, allowCharging: Boolean, charging: Boolean, queued: Boolean, note: String, pack: DownloadState? = null, replacesFull: Boolean = false) =
+    FindSheetUi(view.shownLine, view.packReady, view.hasSpeakerStep, chargingOffer = allowCharging && view.phoneMs > MeetingEstimate.CHARGING_OFFER_MS && !charging, queued = queued, note = note, pack = pack, replacesFull = replacesFull)
 
 /** Whether the speaker pack is being fetched or installed right now. */
 internal fun packBusy(pack: DownloadState?): Boolean = pack is DownloadState.Downloading || pack is DownloadState.Extracting || pack is DownloadState.Paused
@@ -212,6 +222,7 @@ internal fun confirmCanSend(kind: ConfirmKind, hasSpeakerStep: Boolean): Boolean
     ui: FindSheetUi, onStart: (Int?) -> Unit, onWhenCharging: () -> Unit, onGetPack: () -> Unit, onPlain: () -> Unit, onDismiss: () -> Unit,
 ) {
     AppSheet(onDismiss, Modifier.testTag("find-sheet"), title = stringResource(R.string.meeting_find_title)) {
+        if (ui.replacesFull) Text(stringResource(R.string.meeting_find_replaces_full), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("find-replaces-full"))
         if (ui.hasSpeakerStep) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 SecondaryButton(stringResource(R.string.meeting_find_not_sure), { onStart(null) }, Modifier.testTag("find-chip-0"))
@@ -248,7 +259,7 @@ internal fun confirmCanSend(kind: ConfirmKind, hasSpeakerStep: Boolean): Boolean
 }
 
 /** What the view offers, from the stored meeting and whether a pass is running now. */
-internal enum class ViewMode { WORKING, FINISH, CONFIRM, FIND, FAILED, READY, INTERRUPTED, GONE }
+internal enum class ViewMode { WORKING, FINISH, CONFIRM, FIND, FAILED, READY, INTERRUPTED, RECORDING, GONE }
 
 internal fun viewMode(record: MeetingRecord?, recording: VoiceRecording?, running: Boolean): ViewMode = when {
     record == null || recording == null -> ViewMode.GONE
@@ -258,6 +269,7 @@ internal fun viewMode(record: MeetingRecord?, recording: VoiceRecording?, runnin
     record.status == MeetingStatus.FAILED -> ViewMode.FAILED
     record.status == MeetingStatus.READY -> ViewMode.READY
     record.status == MeetingStatus.INTERRUPTED -> ViewMode.INTERRUPTED
+    record.status == MeetingStatus.RECORDING -> ViewMode.RECORDING
     else -> ViewMode.GONE
 }
 
@@ -367,7 +379,7 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
             DockItem(Icons.Rounded.EditNote, stringResource(R.string.meeting_view_open_note), { navigate(Routes.meetingNote(noteId)) }, "meeting-view-open-note"),
         )
     } else null
-    val canDelete = view.entry != null || view.record != null || view.recording != null
+    val canDelete = mode != ViewMode.RECORDING && (view.entry != null || view.record != null || view.recording != null)
     MeetingViewFrame(onBack, backDescription, onDelete = if (canDelete) ({ deleting = true }) else null, actions = dockActions) {
     LazyColumn(Modifier.topBarLift(listState).fillMaxSize().testTag("meeting-view"), state = listState, contentPadding = PaddingValues(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.s16, bottom = Spacing.s24), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
         item {
@@ -376,6 +388,7 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
         item {
             val status = when (mode) {
                 ViewMode.GONE -> stringResource(R.string.meeting_view_gone)
+                ViewMode.RECORDING -> stringResource(R.string.meeting_head_recording)
                 ViewMode.WORKING -> MeetingPassText.progress(c, run.progress)
                 ViewMode.FAILED -> stringResource(R.string.meeting_view_status_failed)
                 ViewMode.INTERRUPTED -> stringResource(R.string.meeting_stopped_early, stringResource(R.string.lo_meeting_min_kept, minutes))
@@ -414,6 +427,7 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
                         // Recording goes on only from the Meeting screen, where the timer lives, and that screen offers the newest one.
                         if (view.continuable) SecondaryButton(stringResource(R.string.meeting_recovery_continue), { navigate(Routes.MEETING) }, Modifier.fillMaxWidth().testTag("meeting-view-continue"), enabled = !finishing)
                     }
+                    ViewMode.RECORDING -> PrimaryButton(stringResource(R.string.meeting_find_open), { navigate(Routes.MEETING) }, Modifier.fillMaxWidth().testTag("meeting-view-open-recording"))
                     ViewMode.GONE -> {}
                 }
                 if (mode == ViewMode.FIND || mode == ViewMode.FAILED || mode == ViewMode.CONFIRM) SecondaryButton(stringResource(R.string.meeting_find_plain), { confirm = ConfirmKind.PLAIN }, Modifier.fillMaxWidth().testTag("meeting-view-plain"))
@@ -427,10 +441,11 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
         }
         val pass = view.pass
         // Said above the transcript, not below it: the page can be very long.
-        if (mode == ViewMode.READY && (view.plainCut || view.speakerCut)) item {
+        if (mode == ViewMode.READY && (view.plainCut || view.plainFull || view.speakerCut)) item {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 Text(
-                    if (pass == null) stringResource(R.string.meeting_view_preview_note_cut, java.text.NumberFormat.getIntegerInstance().format(PLAIN_TEXT_LIMIT))
+                    // "Showing the first" only when the page does cut: an edit can leave a short note.
+                    if (pass == null && view.entry != null && plainTextCut(view.entry.text)) stringResource(R.string.meeting_view_preview_note_cut, java.text.NumberFormat.getIntegerInstance().format(PLAIN_TEXT_LIMIT))
                     else stringResource(R.string.meeting_view_note_cut),
                     style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("meeting-view-note-cut"),
                 )
@@ -470,14 +485,14 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
             item { Section(stringResource(R.string.meeting_view_plain)) {} }
             item { Text(view.entry.text.take(PLAIN_TEXT_LIMIT), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("meeting-view-plain-text")) }
             // The cut is said, as the speaker view says its own. A note that was cut too says so above instead, since it does not hold every word.
-            if (!view.plainCut && plainTextCut(view.entry.text)) item {
+            if (!view.plainCut && !view.plainFull && plainTextCut(view.entry.text)) item {
                 Text(stringResource(R.string.meeting_view_text_cut, java.text.NumberFormat.getIntegerInstance().format(PLAIN_TEXT_LIMIT)), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("meeting-view-text-cut"))
             }
         }
     }
     }
     val audioMs = view.recording?.durationMs ?: 0
-    if (sheet && view.recording != null) FindSpeakersHost(c, noteId, audioMs, allowCharging = mode == ViewMode.FIND || mode == ViewMode.FAILED, onStarted = { sheet = false }, onClose = { sheet = false })
+    if (sheet && view.recording != null) FindSpeakersHost(c, noteId, audioMs, allowCharging = mode == ViewMode.FIND || mode == ViewMode.FAILED, onStarted = { sheet = false }, onClose = { sheet = false }, replacesFull = view.plainCut)
     if (deleting) MeetingDeleteDialog(c, noteId, hasNote = view.entry != null, onDeleted = { deleting = false; leave() }, onDismiss = { deleting = false })
     val renamingKey = renaming
     val renamingPass = view.pass
@@ -581,7 +596,7 @@ internal fun talkLine(c: Context, label: String, talkMs: Long, percent: Int): St
  * starts the pass from this visible screen with the flow the line named. Dismissing the sheet never starts a pass. [onClose] runs when the sheet goes away for any reason, and
  * [onStarted] when a pass is really under way.
  */
-@Composable internal fun FindSpeakersHost(c: Context, noteId: String, audioMs: Long, allowCharging: Boolean, onStarted: () -> Unit, onClose: () -> Unit) {
+@Composable internal fun FindSpeakersHost(c: Context, noteId: String, audioMs: Long, allowCharging: Boolean, onStarted: () -> Unit, onClose: () -> Unit, replacesFull: Boolean = false) {
     var queued by remember(noteId) { mutableStateOf(false) }
     var pulse by remember { mutableStateOf(0) }
     val plan by produceState<PassPlanView?>(null, noteId, pulse) { value = withContext(Dispatchers.IO) { MeetingPassPlanner.describe(c, audioMs, MeetingPassPlanner.languageOf(c, noteId)) } }
@@ -594,7 +609,7 @@ internal fun talkLine(c: Context, label: String, talkMs: Long, percent: Int): St
     val view = plan ?: return
     fun go(count: Int?) = starter.start(PassRequest(noteId, count, flow = view.flow))
     FindSpeakersSheet(
-        findSheetUi(view, allowCharging, charging, queued, starter.note, pack),
+        findSheetUi(view, allowCharging, charging, queued, starter.note, pack, replacesFull),
         onStart = ::go,
         onWhenCharging = { MeetingPassWorker.enqueue(c, noteId); queued = true },
         onGetPack = { getPack(SpeakerPack.MODEL) },

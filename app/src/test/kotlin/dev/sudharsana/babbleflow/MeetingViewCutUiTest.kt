@@ -57,12 +57,12 @@ class MeetingViewCutUiTest {
     private val full = words.joinToString("\n")
 
     /** A finished plain pass: the parts on the recording, and the note holding what fits. */
-    private fun plain(parts: List<String> = words, original: String = MeetingNoteText.cut(parts.joinToString("\n")), text: String = original): String {
+    private fun plain(parts: List<String> = words, original: String = MeetingNoteText.cut(parts.joinToString("\n")), text: String = original, pending: MeetingPending? = null): String {
         val id = recording()
         parts.forEachIndexed { i, p -> VoiceRecordingStore.get(app).text(id, i, StudioText(p)) }
         val repo = TranscriptRepository.get(app)
         runBlocking { repo.save(TranscriptEntry(id = id, text = text, original = original, recordingId = id, source = "meeting", speechMode = "phone"), repo.policy()) }
-        MeetingRuntime.get(app).putMeeting(MeetingRecord(id, MeetingStatus.READY, updatedAt = 5), epoch())
+        MeetingRuntime.get(app).putMeeting(MeetingRecord(id, MeetingStatus.READY, updatedAt = 5, pending = pending), epoch())
         return id
     }
 
@@ -92,6 +92,51 @@ class MeetingViewCutUiTest {
     @Test fun `the cut is still said when an edit made the note short`() {
         open(plain(text = "Short now"))
         assertTrue(onPage("meeting-view-note-cut")); assertTrue(onPage("meeting-view-export"))
+        compose.onNodeWithTag("meeting-view").performScrollToNode(hasTestTag("meeting-view-note-cut"))
+        compose.onNodeWithTag("meeting-view-note-cut").assertTextEquals("This meeting is too long for one note. The note holds only the first part.")
+    }
+
+    @Test fun `a note as long as a note can be is never said to hold everything, even with no parts to export`() {
+        open(plain(emptyList(), original = "x".repeat(MeetingNoteText.MAX - 1)))
+        assertFalse(onPage("meeting-view-text-cut")); assertFalse(onPage("meeting-view-export")); assertTrue(onPage("meeting-view-note-cut"))
+    }
+
+    @Test fun `parts a later pass began to overwrite are not offered as the full transcript`() {
+        open(plain(pending = MeetingPending("words", failure = "Stopped before it finished.")))
+        assertFalse(onPage("meeting-view-export")); assertTrue(onPage("meeting-view-note-cut"))
+    }
+
+    @Test fun `a rerun that stopped before it touched the parts still offers them`() {
+        open(plain(pending = MeetingPending("speakers", failure = "Stopped before it finished.")))
+        assertTrue(onPage("meeting-view-export"))
+    }
+
+    private fun openSheet() {
+        compose.onNodeWithTag("meeting-view").performScrollToNode(hasTestTag("meeting-view-again"))
+        compose.onNodeWithTag("meeting-view-again").performClick()
+        compose.waitUntilIdling { count("find-line") == 1 }
+    }
+
+    @Test fun `finding speakers again warns that the full transcript will be replaced`() {
+        open(plain())
+        openSheet()
+        compose.onNodeWithTag("find-replaces-full").assertExists()
+    }
+
+    @Test fun `finding speakers again says nothing of it when the note has everything`() {
+        open(plain(listOf("short words")))
+        openSheet()
+        assertEquals(0, count("find-replaces-full"))
+    }
+
+    @Test fun `a meeting that is recording again says so and leads back to it`() {
+        val id = recording("recording")
+        MeetingRuntime.get(app).putMeeting(MeetingRecord(id, MeetingStatus.RECORDING, updatedAt = 5), epoch())
+        open(id)
+        compose.onNodeWithTag("meeting-view-status").assertTextEquals("Recording a meeting")
+        assertEquals("a live meeting is not deleted from here", 0, count("meeting-view-more"))
+        compose.onNodeWithTag("meeting-view-open-recording").performClick()
+        assertEquals(listOf(Routes.MEETING), sent)
     }
 
     @Test fun `parts that are not the note's own are never offered as its full transcript`() {

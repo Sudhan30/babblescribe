@@ -35,7 +35,8 @@ class MeetingViewTest {
         assertEquals(ViewMode.FIND, viewMode(record(MeetingStatus.RECORDED), recording, false))
         assertEquals(ViewMode.FAILED, viewMode(record(MeetingStatus.FAILED), recording, false))
         assertEquals(ViewMode.READY, viewMode(record(MeetingStatus.READY), recording, false))
-        assertEquals(ViewMode.GONE, viewMode(record(MeetingStatus.RECORDING), recording, false))
+        assertEquals("RECORDING", viewMode(record(MeetingStatus.RECORDING), recording, false).name)
+        assertEquals(ViewMode.GONE, viewMode(record(MeetingStatus.RECORDING), null, false))
         assertEquals("the audio is still here", ViewMode.INTERRUPTED, viewMode(record(MeetingStatus.INTERRUPTED), recording, false))
         assertEquals(ViewMode.GONE, viewMode(record(MeetingStatus.INTERRUPTED), null, false))
     }

@@ -103,6 +103,21 @@ class MeetingRenameTest {
         assertEquals("my own notes", noteText()); assertEquals("Priya", names().getValue("p1")["A"])
     }
 
+    @Test fun `an edit saved into the rename's own version is noticed, and the next rename keeps it`() {
+        seed()
+        assertTrue(rename("A", "Priya"))
+        val renamed = runBlocking { repo.entry("m1")!! }
+        val corrected = renamed.text.replace("Hi there.", "Hi Theo.")
+        runBlocking { repo.update("m1", corrected, "", false) }
+        val entry = runBlocking { repo.entry("m1")!! }
+        assertEquals("the precondition: the edit updated the version in place", renamed.activeVersionId, entry.activeVersionId)
+        val epoch = runBlocking { repo.policy() }.epoch
+        val pass = meetings.getPass("m1", "p1", epoch)!!
+        assertTrue(MeetingViewModel.editedSince(listOf(pass), entry.activeVersionId, entry.text, meetings.getMeeting("m1", epoch)))
+        assertTrue(rename("A", "Ann"))
+        assertEquals(corrected, noteText()); assertEquals("Ann", names().getValue("p1")["A"])
+    }
+
     @Test fun `a name that would push turns out of the note is refused and nothing changes`() {
         val long = List(150) { SpeakerSegment(if (it % 2 == 0) "A" else "B", it * 1_000L, it * 1_000L + 900, "x".repeat(1_000)) }
         seed(long)

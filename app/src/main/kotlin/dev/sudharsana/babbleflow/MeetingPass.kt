@@ -213,6 +213,8 @@ internal class MeetingPassRunner(private val d: PassDeps) {
             val key = MeetingPassFlow.forPlan(runnable.map(MeetingPassFlow::speakerKey), speech.steps, PassModeChoice.choose(speech.steps))
             if (!flowOk(req.flow, meeting.pending?.flow, key, resuming)) return@guarded PassResult.FlowChanged
             speech.restrictTo(MeetingPassFlow.speechNames(key))
+            // Parts an unfinished pass left are dropped before this one's `speakers` step, which reads as "the parts are untouched".
+            if (!resuming && meeting.pending != null && meeting.pending.step != "speakers") cleanParts(record)
             val count = req.speakers?.takeIf { it in 1..SpeakerSegments.MAX_SPEAKERS } ?: if (resuming) meeting.speakerCount else null
             start(meeting, epoch, MeetingPending(if (resuming) meeting.pending?.step ?: "speakers" else "speakers", attempts = (meeting.pending?.attempts ?: -1).let { if (resuming) it + 1 else 0 }.coerceIn(0, MeetingValidator.MAX_ATTEMPTS),
                 maybeBilled = meeting.pending?.maybeBilled == true, flow = key), count)
@@ -276,9 +278,15 @@ internal class MeetingPassRunner(private val d: PassDeps) {
             progress(PassProgress(PassStage.SAVING))
             val job = currentCoroutineContext()
             val text = texts.joinToString("\n") { speech.correct(it) { job.ensureActive() } }.let(MeetingNoteText::cut)
-            // A resume that had every part already sent nothing: the flow's first step says where they were written.
-            val wrote = producer ?: speech.steps.firstOrNull()
-            val entry = noteEntry(noteId, record, text, speech, producer?.name.orEmpty(), producer?.model.orEmpty(), language, mode = if (wrote?.network == EngineNetwork.NONE) "phone" else "remote",
+            // Parts kept from the killed pass were written by the flow it stored. A changed flow, or a step that may have been charged, means the words
+            // did not all come from this phone. With nothing sent now, the stored flow's first step is the writer.
+            val stored = meeting.pending?.flow.takeIf { cached > 0 }
+            val mixed = cached > 0 && (stored != key || d.meetings.getMeeting(noteId, epoch)?.pending?.maybeBilled == true)
+            val kept = stored?.let { MeetingPassFlow.speechNames(it).firstOrNull() }?.substringBefore('@')
+            val provider = producer?.name ?: kept?.substringBefore('/').orEmpty()
+            val model = producer?.model ?: kept?.substringAfter('/', "").orEmpty()
+            val writer = producer ?: speech.steps.firstOrNull()
+            val entry = noteEntry(noteId, record, text, speech, provider, model, language, mode = if (!mixed && writer?.network == EngineNetwork.NONE) "phone" else "remote",
                 original = texts.joinToString("\n").let(MeetingNoteText::cut))
             if (!d.notes.save(entry)) return@guarded PassResult.Failed(NOT_SAVED, offerPlain = false)
             finish(noteId, epoch, MeetingStatus.READY, null)
@@ -560,15 +568,16 @@ internal class MeetingPassRunner(private val d: PassDeps) {
     }
 
     /**
-     * A pass that ended without a transcript. With an earlier pass the meeting is `ready` again (that pass stays and the reason is shown); with none it is
+     * A pass that ended without a transcript. With an earlier pass or a note the meeting is `ready` again (that pass stays and the reason is shown); with none it is
      * `failed`. The reason lives in `pending.failure` and `pending` keeps its step so the view can say where it stopped. [keepFinding] leaves the status
      * alone (the user must confirm a resend first).
      */
-    private fun settle(noteId: String, epoch: Long, hadPass: Boolean, failure: String?, keepFinding: Boolean) {
+    private suspend fun settle(noteId: String, epoch: Long, hadPass: Boolean, failure: String?, keepFinding: Boolean) {
         val meeting = d.meetings.getMeeting(noteId, epoch) ?: return
         if (keepFinding) return
         if (meeting.status != MeetingStatus.FINDING) return
-        val to = if (hadPass) MeetingStatus.READY else MeetingStatus.FAILED
+        // A meeting that has a note (a plain transcript, say) stays `ready` too: the note is still there to read.
+        val to = if (hadPass || runCatching { d.notes.entry(noteId) }.getOrNull() != null) MeetingStatus.READY else MeetingStatus.FAILED
         if (!MeetingStatus.canMove(meeting.status, to)) return
         val pending = (meeting.pending ?: MeetingPending("speakers")).copy(failure = failure?.take(MeetingValidator.MAX_TEXT))
         d.meetings.putMeeting(meeting.copy(status = to, updatedAt = d.now(), pending = pending), epoch)

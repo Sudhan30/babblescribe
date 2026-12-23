@@ -461,6 +461,68 @@ class MeetingPassTest {
         assertEquals(listOf(0, 1), speech.calls.map { it.chunk })
     }
 
+    private val phoneNoTimes = noTimes
+    private val cloudWriter = SpeechStepInfo("Groq", "whisper-large-v3", EngineNetwork.CLOUD, wordTimes = false)
+    private fun killedAtSave(speech: MeetingSpeech) {
+        val notes = object : MeetingNotes by RepositoryNotes(repo) { override suspend fun save(entry: TranscriptEntry): Boolean = throw Killed() }
+        killed { runBlocking { runner(emptyList(), speech, notes = notes).runPlain("m1", flow = MeetingPassFlow.forPlain(speech.steps)) } }
+    }
+    private fun saying(info: SpeechStepInfo, dieAt: Int = -1) = ScriptedSpeech(listOf(info)) { call, chunk, _, _ ->
+        if (call == dieAt) throw Killed() else PartResult.Text("part $chunk", null, "en", info)
+    }
+
+    @Test fun `a resume with another flow is recorded as remote when a part was already written`() {
+        meeting(seconds = 150)
+        killed { plain(saying(cloudWriter, dieAt = 2)) }
+        assertTrue(plain(saying(phoneNoTimes)) is PassResult.Saved)
+        val note = runBlocking { repo.entry("m1") }!!
+        assertEquals("remote", note.speechMode); assertEquals("This phone", note.provider)
+    }
+
+    @Test fun `a resume with every part written fills the writer from what wrote them`() {
+        meeting(seconds = 60)
+        killedAtSave(saying(cloudWriter))
+        assertTrue(plain(saying(phoneNoTimes)) is PassResult.Saved)
+        val note = runBlocking { repo.entry("m1") }!!
+        assertEquals("remote", note.speechMode); assertEquals("Groq", note.provider); assertEquals("whisper-large-v3", note.model)
+    }
+
+    @Test fun `a resume of the same phone flow stays a phone note`() {
+        meeting(seconds = 60)
+        killedAtSave(saying(phoneNoTimes))
+        assertTrue(plain(saying(phoneNoTimes)) is PassResult.Saved)
+        val note = runBlocking { repo.entry("m1") }!!
+        assertEquals("phone", note.speechMode); assertEquals("This phone", note.provider); assertEquals("whisper", note.model)
+    }
+
+    @Test fun `a failed or cancelled rerun of a meeting that has a note returns it to ready`() {
+        meeting()
+        assertTrue(plain(saying(phoneNoTimes)) is PassResult.Saved)
+        val failing = ScriptedSpeech(listOf(phoneNoTimes)) { _, _, _, _ -> PartResult.Failed(FailureKind.SERVER_ERROR, Delivery.NOT_SENT, "It broke") }
+        assertTrue(plain(failing) is PassResult.Failed)
+        assertEquals(MeetingStatus.READY, meetings.getMeeting("m1", 0)!!.status)
+        val cancelled = ScriptedSpeech(listOf(phoneNoTimes)) { _, _, _, _ -> throw CancellationException("stop") }
+        try { plain(cancelled); fail() } catch (_: CancellationException) {}
+        assertEquals(MeetingStatus.READY, meetings.getMeeting("m1", 0)!!.status)
+    }
+
+    @Test fun `a new speaker pass drops parts an unfinished one left, and keeps those of a finished one`() {
+        meeting(seconds = 60)
+        assertTrue(plain(saying(phoneNoTimes)) is PassResult.Saved)
+        val speakerFails = object : SpeakerEngine {
+            override val caps = SpeakerCaps(EngineNetwork.NONE, 28_800, null, allInOne = false)
+            override suspend fun label(audio: MeetingAudio, speakers: Int?, deadline: StepDeadline): SpeakerOutcome = throw CancellationException("stop")
+        }
+        fun cancelledAtSpeakers() { try { run(runner(listOf(speaker(speakerFails)), saying(phoneNoTimes))); fail() } catch (_: CancellationException) {} }
+        cancelledAtSpeakers()
+        assertEquals("untouched", 2, recordings.get("m1").transcriptChunks)
+        val dies = ScriptedSpeech(listOf(noTimes)) { call, _, _, _ -> if (call == 1) throw CancellationException("stop") else PartResult.Text("turn", null, "en", noTimes) }
+        try { run(runner(listOf(speaker(FixedTurns(twoTurns, 2))), dies)); fail() } catch (_: CancellationException) {}
+        assertEquals(1, recordings.get("m1").transcriptChunks)
+        cancelledAtSpeakers()
+        assertEquals("parts of an unfinished pass are not kept", 0, recordings.get("m1").transcriptChunks)
+    }
+
     // ---- the note of a first pass ----
 
     @Test fun `the note a first pass saves is not read as edited, and any other text is`() {

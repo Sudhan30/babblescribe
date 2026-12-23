@@ -43,12 +43,13 @@ class MeetingViewEditedUiTest {
         val repo = TranscriptRepository.get(app)
         val epoch = runBlocking { repo.policy() }.epoch
         VoiceRecordingStore.get(app).let { r -> r.create(id, 16000); r.append(id, ByteArray(9600)); r.modify(id) { it.copy(status = "complete") } }
-        runBlocking { repo.save(TranscriptEntry(id = id, text = "Original words", recordingId = id, source = "meeting", title = "Planning", activeVersionId = "v-first"), repo.policy()) }
+        val segments = listOf(SpeakerSegment("A", 0, 5_000, "Hello all."))
+        runBlocking { repo.save(TranscriptEntry(id = id, text = MeetingNoteText.build(segments), recordingId = id, source = "meeting", title = "Planning", activeVersionId = "v-first"), repo.policy()) }
         val versionId = "v-first"
         val meetings = MeetingRuntime.get(app)
         meetings.putMeeting(MeetingRecord(id, MeetingStatus.READY, updatedAt = 5), epoch)
         meetings.putPass(id, SpeakerPass("p1", 1, versionId = versionId, speakers = listOf(SpeakerInfo("A", "s0", 5_000)),
-            segments = listOf(SpeakerSegment("A", 0, 5_000, "Hello all."))), epoch, emptySet())
+            segments = segments), epoch, emptySet())
         return id
     }
 
@@ -92,10 +93,12 @@ class MeetingViewEditedUiTest {
     }
 
     @Test fun `editedSince is false when the active version has a pass and true when it has none`() {
-        val pass = SpeakerPass("p", 1, versionId = "v1")
-        assertFalse(MeetingViewModel.editedSince(listOf(pass), "v1", "anything"))
+        val pass = SpeakerPass("p", 1, versionId = "v1", segments = listOf(SpeakerSegment("A", 0, 5_000, "Hello.")))
+        val own = MeetingNoteText.build(pass.segments)
+        assertFalse(MeetingViewModel.editedSince(listOf(pass), "v1", own))
         assertFalse(MeetingViewModel.editedSince(listOf(pass), null, "anything"))
-        assertTrue(MeetingViewModel.editedSince(listOf(pass), "v2", "anything"))
+        assertTrue(MeetingViewModel.editedSince(listOf(pass), "v2", own))
+        assertTrue("an edit saved into the pass's own version", MeetingViewModel.editedSince(listOf(pass), "v1", "anything"))
     }
 
     @Test fun `a pass with no version is compared by its text, with stored names or default labels`() {
