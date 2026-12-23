@@ -133,6 +133,15 @@ class ShareImportRuntimeTest {
 
     private fun run(id: String, d: ShareDeps) = runBlocking { withTimeout(20_000) { ShareImportRunner(d).run(id) } }
 
+    @Test fun `a file shared before history was cleared is never decoded`() {
+        val job = add(state = ShareState.QUEUED); val decoder = FakeDecoder(store, 30)
+        notes.epoch = 1
+        val result = run(job.id, deps(decoder = decoder))
+        assertEquals(ShareFailure.HISTORY_OFF, (result as ShareRunResult.Failed).code)
+        assertEquals(0, decoder.calls)
+        assertFalse(store.exists(job.id))
+    }
+
     // ---- the whole path --------------------------------------------------------------------------------------------------------------------------
 
     @Test fun `a file is decoded, transcribed piece by piece, saved as a note and marked done`() {

@@ -384,6 +384,8 @@ object Connections {
 
     /** Removes the connection, its key, and every step and choice that used it. Steps of a merged away profile are not touched. */
     fun remove(c: Context, connection: Connection) {
+        // First, so a waiting server delete never keeps the token of a removed server. A failure here stops with nothing removed.
+        if (connection.kind == ConnectionKind.PAIRED) VoiceDeletionQueue.forget(c, connection.baseUrl, SecureKeyStorage.profileApiKey(c, connection.id))
         val prefs = c.appPrefs()
         val wasSelected = prefs.getString("selected_speech_profile", null) == connection.id
         SpeechFlows.dropTarget(c, connection.id)

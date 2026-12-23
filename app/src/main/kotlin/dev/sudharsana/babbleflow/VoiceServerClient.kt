@@ -291,7 +291,25 @@ object VoiceDeletionQueue {
         queue.importMember(record.id,"manifest",payload.toString().toByteArray())
         VoiceSyncWorker.schedule(c)
     }
-    /** Runs while no upload runs. A server that answers 404 or 410 has no copy left, so that entry is done. */
+    /**
+     * The person forgot [server]. Every entry for its address, or holding its token, is rewritten without the token and marked forgotten: the id and
+     * the address stay, so a restore still leaves these recordings out. Throws when an entry cannot be rewritten. One that cannot be read holds
+     * nothing that could be sent.
+     */
+    fun forget(c:Context,server:String,token:String)=forget(store(c),server,token)
+    internal fun forget(queue:VoiceRecordingStore,server:String,token:String) {
+        fun address(value:String)=runCatching {ServerConfig(value,allowHttp=true).endpoint()}.getOrElse {value.trim().trimEnd('/')}
+        val gone=address(server)
+        for(id in queuedIds(queue)) {
+            val j=runCatching {JsonGuard.objectValue(String(queue.read(id,"manifest")))}.getOrNull() ?: continue
+            if(address(j.optString("server"))!=gone && !(token.isNotEmpty() && j.optString("key")==token))continue
+            queue.importMember(id,"manifest",j.put("key","").put("forgotten",true).toString().toByteArray())
+        }
+    }
+    /**
+     * Runs while no upload runs. A 410 means the server has no copy left. A 404 means that only from a server that says it has the recording library:
+     * otherwise the route itself may be missing, so the entry stays. A forgotten entry waits, with no request, until its server is paired again.
+     */
     suspend fun drain(c:Context):Boolean=drain(c,store(c))
     internal suspend fun drain(c:Context,queue:VoiceRecordingStore):Boolean {
         // Paused, not dropped: the queue stays as it is and runs when the switch goes off.
@@ -300,12 +318,18 @@ object VoiceDeletionQueue {
             var completed=true
             for(file in queue.root.listFiles().orEmpty().filter {it.isDirectory}) {
                 try {
+                    // Who is paired is read before the entry, so a Forget in between is seen in the entry.
+                    val current=runCatching {PairedServer.capture(c)}.getOrNull()
                     val s=queue;val j=JsonGuard.objectValue(String(s.read(file.name,"manifest")))
                     val original=ServerConfig(j.getString("server"),allowHttp=j.getBoolean("http"))
-                    val current=runCatching {PairedServer.capture(c)}.getOrNull()
-                    val credential=if(current!=null && current.first.endpoint()==original.endpoint())current.second else j.getString("key")
-                    try {VoiceServerClient(c,original,credential).deleteRemote(file.name)}
-                    catch(e:VoiceServerError) {if(e.status!=404 && e.status!=410)throw e}
+                    val same=current!=null && runCatching {current.first.endpoint()==original.endpoint()}.getOrDefault(false)
+                    // Not unfinished work: nothing can be done until the person pairs that server again.
+                    if(j.optBoolean("forgotten") && !same)continue
+                    val client=VoiceServerClient(c,original,if(same)current!!.second else j.getString("key"))
+                    try {client.deleteRemote(file.name)}
+                    catch(e:VoiceServerError) {
+                        if(e.status!=410 && !(e.status==404 && client.capabilities().optBoolean("recording_library")))throw e
+                    }
                     s.delete(file.name)
                 } catch(cancelled:kotlinx.coroutines.CancellationException) {throw cancelled}
                 catch(_:Exception) {completed=false}

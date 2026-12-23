@@ -143,6 +143,18 @@ class DiscardedSweepTest {
         DiscardedTakes.sweep(app)
         assertTrue(store.exists(id))
     }
+    @Test fun theStartSweepLiftsTheMarkWhenHistoryIsOnAndANoteNamesTheAudio() {
+        val id = take("lifted", status = VoiceRecording.DISCARDED)
+        val noteKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val notes = TranscriptRepository.createForTest(app, AesHistoryCipher { noteKey })
+        runBlocking { assertTrue(notes.save(TranscriptEntry(id = "lifted-note", text = "words", recordingId = id), notes.policy())) }
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        DiscardedTakes.sweep(app)
+        assertEquals("history off keeps the mark", VoiceRecording.DISCARDED, store.get(id).status)
+        app.appPrefs().edit().putBoolean("save_history", true).commit()
+        DiscardedTakes.sweep(app)
+        assertEquals("complete", store.get(id).status)
+    }
     @Test fun startingTheAppSweepsWhatIsLeft() {
         val id = take("a", status = VoiceRecording.DISCARDED)
         (app as BabbleFlowApplication).onCreate()

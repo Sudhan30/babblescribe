@@ -162,7 +162,8 @@ private data class PairedJoin(val connection: Connection, val model: String, val
             val (cfg, key) = ServerConfig.fromJson(code)
             address = cfg.baseUrl
             token = key
-            tokenRevealable = true
+            // A code that carries the token already stored does not uncover it.
+            tokenRevealable = storedToken.isEmpty() || !key.contains(storedToken)
             tokenAddress = cfg.baseUrl
             tokenCleared = false
             model = cfg.model
@@ -281,8 +282,13 @@ private data class PairedJoin(val connection: Connection, val model: String, val
         EditorialDialog(
             stringResource(R.string.l10n_srv_forget_title), onDismiss = { forgetting = false },
             confirmText = stringResource(R.string.l10n_srv_forget_confirm), dismissText = stringResource(R.string.l10n_srv_keep),
-            onConfirm = {
-                Connections.forgetPairedServer(c)
+            onConfirm = onConfirm@{
+                if (runCatching { Connections.forgetPairedServer(c) }.isFailure) {
+                    messageKind = StatusKind.Problem
+                    message = c.getString(R.string.l10n_srv_forget_failed)
+                    forgetting = false
+                    return@onConfirm
+                }
                 name = "My GPU server"
                 address = ""
                 setToken("")
@@ -301,6 +307,7 @@ private data class PairedJoin(val connection: Connection, val model: String, val
             },
         ) {
             DialogText(stringResource(R.string.l10n_srv_forget_body))
+            if (remember { VoiceDeletionQueue.queuedIds(c).isNotEmpty() }) DialogText(stringResource(R.string.l10n_srv_forget_pending))
         }
     }
 

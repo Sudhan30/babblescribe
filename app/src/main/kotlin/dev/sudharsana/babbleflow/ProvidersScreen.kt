@@ -194,12 +194,16 @@ import kotlinx.coroutines.launch
             c.getString(R.string.prv_delete_title, connection.name), onDismiss = { deleting = null },
             confirmText = c.getString(R.string.prv_delete_connection), dismissText = c.getString(R.string.prv_keep_connection),
             onConfirm = {
-                Connections.remove(c, connection)
+                if (runCatching { Connections.remove(c, connection) }.isFailure) {
+                    messageKind = StatusKind.Problem
+                    message = c.getString(R.string.l10n_srv_forget_failed)
+                }
                 listVersion++
                 deleting = null
             },
         ) {
             DialogText(c.getString(R.string.prv_delete_body))
+            if (connection.kind == ConnectionKind.PAIRED && remember { VoiceDeletionQueue.queuedIds(c).isNotEmpty() }) DialogText(c.getString(R.string.l10n_srv_forget_pending))
             connectionPresetFor(connection)?.takeIf { it.baseUrl.startsWith("https://") }?.let { DialogText(c.getString(R.string.delete_key_still_works, it.title)) }
         }
     }
@@ -239,7 +243,10 @@ internal class KeyInputState(
             if (value.isEmpty()) revealable = true
             if (holdsStoredKey(value)) revealable = false
         }
-    /** True while the field holds the sign in key or an edited piece of it, which may only go to OpenRouter's own address. */
+    /**
+     * True while the field holds the sign in key or an edited piece of it. The form does not send that to another address than OpenRouter's own.
+     * A person can still paste the key back by hand at another address.
+     */
     val signInKeyHeld: Boolean get() = holdsPieceOf(key, signInKey)
     private fun holdsStoredKey(value: String) = storedKey.isNotBlank() && value.contains(storedKey.trim())
     var keyCleared by mutableStateOf(restoredToOtherOrigin)

@@ -115,6 +115,8 @@ internal class ShareImportRunner(private val d: ShareDeps) {
             // 1. Decode, unless an earlier run already committed the recording (a kill between the commit and the first piece).
             if (!d.recordings.exists(id)) {
                 val job = d.jobs.get(id) ?: return ShareRunResult.Gone
+                // Cleared history since the file was shared: nothing of it is decoded onto the phone again.
+                if (job.historyEpoch != ShareJob.NO_EPOCH && !d.notes.valid(job.historyEpoch)) return fail(id, ShareFailure.HISTORY_OFF)
                 val decoded = d.decoder.decode(job) { d.abandoned() || d.cancelRequested(id) }
                 // A cancel makes the decoder answer as if it failed. It is the user's own choice, so it ends quietly: no failure notice, nothing counted.
                 if (d.cancelRequested(id)) { cancelledJob(id); return ShareRunResult.Gone }

@@ -1846,6 +1846,8 @@
     <string name="l10n_srv_forget_confirm">サーバーを削除</string>
     <string name="l10n_srv_keep">サーバーを残す</string>
     <string name="l10n_srv_forget_body">このサーバーのペアリングトークンはこの端末から削除されます。音声の接続として使っていた場合、再びペアリングするまで音声入力は端末内の音声認識に切り替わります。</string>
+    <string name="l10n_srv_forget_pending">削除待ちのサーバー上のコピーは、このサーバーを再びペアリングしない限りサーバーに残ります。</string>
+    <string name="l10n_srv_forget_failed">サーバーの登録を解除できませんでした。もう一度お試しください。</string>
     <string name="l10n_srv_paste_title">プライベートなセットアップコード</string>
     <string name="l10n_srv_import_code">コードをインポート</string>
     <string name="l10n_srv_paste_hidden">貼り付けたコードは非表示になります。</string>

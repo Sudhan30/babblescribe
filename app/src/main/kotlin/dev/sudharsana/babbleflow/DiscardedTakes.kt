@@ -52,10 +52,18 @@ internal object DiscardedTakes {
         pending(store,live).forEach {purge(store,it,enqueue)}
     }
     /**
-     * At app start, off the main thread. A marked take that a stored note names, or that an unreadable note might, is left: the process
-     * can have died between saving the note and lifting the mark ([VoiceRecordingStore.keepAfterAll]).
+     * At app start, off the main thread. A process can die between saving a note and lifting the mark ([VoiceRecordingStore.keepAfterAll]), so with
+     * history on, the mark comes off a take that a stored note names. A marked take that an unreadable note might name is left as it is.
      */
-    fun sweep(c:Context) {sweep(VoiceRecordingStore.get(c),{VoiceDeletionQueue.enqueue(c,it)}) {LiveWork.isLive(it) || namedByANote(c,it)}}
+    fun sweep(c:Context) {
+        val store=VoiceRecordingStore.get(c)
+        if(c.appPrefs().getBoolean("save_history",true)) {
+            val saved=pending(store).filter {id->runCatching {runBlocking {TranscriptRepository.get(c).audioUsers(id)}}.getOrNull()?.ids?.isNotEmpty()==true}
+            saved.forEach {runCatching {store.keepAfterAll(it)}}
+            if(saved.isNotEmpty())runCatching {VoiceSyncWorker.schedule(c)}
+        }
+        sweep(store,{VoiceDeletionQueue.enqueue(c,it)}) {LiveWork.isLive(it) || namedByANote(c,it)}
+    }
     private fun namedByANote(c:Context,id:String):Boolean=
         runCatching {runBlocking {TranscriptRepository.get(c).audioUsers(id)}}.map {it.ids.isNotEmpty() || it.unreadable>0}.getOrDefault(true)
 }
