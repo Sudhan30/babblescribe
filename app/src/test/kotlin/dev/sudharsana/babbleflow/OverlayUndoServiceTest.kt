@@ -203,8 +203,14 @@ class OverlayUndoServiceTest {
         assertTrue(f.edits.isEmpty()); assertEquals("abc${words}!", f.text)
         assertEquals(app.getString(R.string.overlay_undo_changed), (field<TextView>("feedbackView").get(service) as TextView).text.toString())
     }
+    @Test fun `Undo of a take that was not saved does not claim it is in Notes`() {
+        // History off, or a Private session: no note, so no entry id.
+        insertInto(Field("abc", 3))
+        overlay().performClick(); row("Undo")!!.performClick(); idleFor(50)
+        assertEquals(app.getString(R.string.overlay_undone), (field<TextView>("feedbackView").get(service) as TextView).text.toString())
+    }
     @Test fun `the message after Undo tells a saved take from a private one`() {
-        val f = Field("abc", 3); insertInto(f)
+        val f = Field("abc", 3); insertInto(f, session = ready().copy(entryId = "note"))
         overlay().performClick(); row("Undo")!!.performClick(); idleFor(50)
         assertEquals(app.getString(R.string.overlay_undone_kept), (field<TextView>("feedbackView").get(service) as TextView).text.toString())
         val g = Field("abc", 3); insertInto(g, session = ready().copy(sessionId = "p", ephemeral = true))

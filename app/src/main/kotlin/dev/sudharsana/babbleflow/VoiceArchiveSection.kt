@@ -3,6 +3,7 @@
 package dev.sudharsana.babbleflow
 
 import android.content.Context
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -14,16 +15,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
 import dev.sudharsana.babbleflow.ui.components.CardBody
 import dev.sudharsana.babbleflow.ui.components.FormField
@@ -46,69 +51,94 @@ import kotlinx.coroutines.withContext
  * screen (it was Library's "Audio backup" section). The archive format, [VoiceArchive], and its recovery key are unchanged.
  */
 /**
- * What a restore needs to remember across a rotation while the file picker is open: the key typed for it, and, once it worked with a key other than
- * the stored one, the question whether to keep that key. A ViewModel, so a recreated screen neither falls back to the stored key nor loses the question.
+ * The voice archive run and everything it has to remember. It belongs to the activity, so a rotation or leaving the Backup screen keeps the
+ * progress, the result and the question whether to keep a key. A run is not tied to the screen that started it.
  */
-internal class VoiceArchiveViewModel : androidx.lifecycle.ViewModel() {
+internal class VoiceArchiveViewModel : ViewModel() {
+    /** The key typed for the restore whose file picker is open. Cleared when the run ends or the picker is cancelled. */
     var restoreKey by mutableStateOf("")
     /** The key a finished restore used when it differs from the stored one: asked about, never silently kept. */
     var offerKey by mutableStateOf("")
     var offerCount by mutableStateOf(0)
+    var busy by mutableStateOf(false)
+        private set
+    /** What the last run said, put into words by the screen that shows it, so it follows the current language. */
+    var message by mutableStateOf<((Context) -> String)?>(null)
+
     fun clearAll() { restoreKey = ""; offerKey = ""; offerCount = 0 }
-}
 
-@Composable internal fun VoiceArchiveSection(c: Context, keys: BackupKeyStore = remember { AndroidBackupKeyStore(c) }) {
-    val state: VoiceArchiveViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-    ClearCopiedKeyOnReturn(c)
-    val store = remember { VoiceRecordingStore.get(c) }
-    var recovery by remember { mutableStateOf(keys.read()) }
-    var confirmingKey by remember { mutableStateOf(false) }
-    // What is typed in the key dialog. The stored key is not touched until a restore with it has worked, so a wrong paste never replaces it.
-    var typedKey by remember { mutableStateOf("") }
-    var keyError by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    fun perform(work: suspend () -> String) {
+    /** The screen was left. A run in progress keeps everything; otherwise no typed key or old result stays in memory. */
+    fun screenLeft() {
         if (busy) return
+        clearAll()
+        message = null
+    }
+
+    /** [work] must hold only the application context: it can outlive the screen. */
+    fun perform(work: suspend () -> (Context) -> String) {
+        if (busy) {
+            restoreKey = ""
+            return
+        }
         busy = true
-        scope.launch {
+        viewModelScope.launch {
             try {
                 message = work()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
-                message = e.userProblem(c, R.string.archive_file_problem)
+                message = { c -> e.userProblem(c, R.string.archive_file_problem) }
             } finally {
+                restoreKey = ""
                 busy = false
             }
         }
     }
+}
+
+private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getString(id, *args) }
+
+/**
+ * [hasKey] is whether the backup file card above has stored a key, so this card reads it again when that changes. A new key is made by that card:
+ * [onCreateKey] opens its dialog, where the key is stored only once the person says it is saved, and is false when the stored key cannot be read.
+ */
+@Composable internal fun VoiceArchiveSection(c: Context, keys: BackupKeyStore = remember { AndroidBackupKeyStore(c) }, hasKey: Boolean = false, onCreateKey: () -> Boolean = { true }) {
+    val activity = c as? ComponentActivity
+    val state: VoiceArchiveViewModel = viewModel(viewModelStoreOwner = activity ?: checkNotNull(LocalViewModelStoreOwner.current))
+    ClearCopiedKeyOnReturn(c)
+    DisposableEffect(state) { onDispose { if (activity?.isChangingConfigurations != true) state.screenLeft() } }
+    val app = c.applicationContext
+    val store = remember { VoiceRecordingStore.get(app) }
+    var recovery by remember(hasKey) { mutableStateOf(keys.read()) }
+    var confirmingKey by remember { mutableStateOf(false) }
+    // What is typed in the key dialog. The stored key is not touched until a restore with it has worked, so a wrong paste never replaces it.
+    var typedKey by remember { mutableStateOf("") }
+    var keyError by remember { mutableStateOf("") }
 
     val exportArchive = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) {
-            perform {
-                withContext(Dispatchers.IO) { c.contentResolver.openOutputStream(uri)!!.use { VoiceArchive.export(store, it, recovery) } }
-                c.getString(R.string.archive_saved)
+            // Read now, not when the card was drawn: the key may have changed since.
+            val key = keys.read()
+            state.perform {
+                withContext(Dispatchers.IO) { app.contentResolver.openOutputStream(uri)!!.use { VoiceArchive.export(store, it, key) } }
+                said(R.string.archive_saved)
             }
         }
     }
     val importArchive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            perform {
-                // The typed key is used for this restore only. The stored key is the one the notes backups use too: it changes only if the person says so below.
-                val typed = state.restoreKey
-                val count = try {
-                    withContext(Dispatchers.IO) {
-                        c.contentResolver.openInputStream(uri)!!.use { VoiceArchive.restore(store, it, typed.ifBlank { recovery }) }
-                    }
-                } finally {
-                    state.restoreKey = ""
+        if (uri == null) {
+            state.restoreKey = ""
+        } else {
+            // The typed key is used for this restore only. The stored key is the one the notes backups use too: it changes only if the person says so below.
+            val typed = state.restoreKey
+            val stored = keys.read()
+            val model = state
+            state.perform {
+                val count = withContext(Dispatchers.IO) {
+                    app.contentResolver.openInputStream(uri)!!.use { VoiceArchive.restore(store, it, typed.ifBlank { stored }) }
                 }
-                if (typed.isNotBlank() && typed != recovery) { state.offerKey = typed; state.offerCount = count }
-                state.restoreKey = ""
-                c.getString(R.string.archive_restored, count)
+                if (typed.isNotBlank() && typed != stored) { model.offerKey = typed; model.offerCount = count }
+                said(R.string.archive_restored, count)
             }
         }
     }
@@ -117,21 +147,16 @@ internal class VoiceArchiveViewModel : androidx.lifecycle.ViewModel() {
         CardBody(spacing = Spacing.s12) {
             // Same order as the backup file card above: intro, status, full width actions, then the disclosure link last.
             Text(stringResource(R.string.archive_summary), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (busy) {
+            if (state.busy) {
                 LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = BabbleScribe.colors.hairline)
             }
-            if (message.isNotBlank()) {
-                Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            state.message?.let {
+                Text(it(c), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (recovery.isBlank()) {
                 SecondaryButton(
                     stringResource(R.string.archive_create_key),
-                    {
-                        recovery = BackupRecoveryKey.generate()
-                        keys.write(recovery)
-                        typedKey = recovery; keyError = ""
-                        confirmingKey = true
-                    },
+                    { if (!onCreateKey()) state.message = said(R.string.recordings_action_failed) },
                     Modifier.fillMaxWidth().testTag("archive-create-key"),
                 )
             } else {
@@ -139,7 +164,7 @@ internal class VoiceArchiveViewModel : androidx.lifecycle.ViewModel() {
                     stringResource(R.string.archive_export_button),
                     { exportArchive.launch("BabbleScribe-voices.babbleflowvoice") },
                     Modifier.fillMaxWidth(),
-                    enabled = !busy,
+                    enabled = !state.busy,
                 )
                 TextAction({ typedKey = recovery; keyError = ""; confirmingKey = true }) { Text(stringResource(R.string.archive_key_and_restore)) }
             }
@@ -157,8 +182,8 @@ internal class VoiceArchiveViewModel : androidx.lifecycle.ViewModel() {
                     val newKey = state.offerKey; val n = state.offerCount
                     state.clearAll()
                     runCatching { keys.write(newKey) }
-                        .onSuccess { recovery = newKey; message = c.getString(R.string.archive_key_now_used) }
-                        .onFailure { message = c.getString(R.string.archive_restored_key_failed, n) }
+                        .onSuccess { recovery = newKey; state.message = said(R.string.archive_key_now_used) }
+                        .onFailure { state.message = said(R.string.archive_restored_key_failed, n) }
                 }) { Text(stringResource(R.string.archive_use_key_yes)) }
             },
             dismissButton = { TextButton({ state.clearAll() }) { Text(stringResource(R.string.archive_use_key_no)) } },
@@ -166,7 +191,7 @@ internal class VoiceArchiveViewModel : androidx.lifecycle.ViewModel() {
     }
 
     if (confirmingKey) {
-        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { SensitiveClip.clearPending(c, onlyExpired = false) } }
+        DisposableEffect(Unit) { onDispose { SensitiveClip.clearPending(c, onlyExpired = false) } }
         AdaptiveAlertDialog(
             properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOff),
             onDismissRequest = { confirmingKey = false },
@@ -188,7 +213,7 @@ internal class VoiceArchiveViewModel : androidx.lifecycle.ViewModel() {
                 }
             },
             confirmButton = {
-                TextButton({
+                TextButton(enabled = !state.busy, onClick = {
                     runCatching { BackupRecoveryKey.normalize(typedKey) }
                         .onSuccess { normalized ->
                             state.restoreKey = normalized
@@ -220,7 +245,7 @@ internal object SecureClipFor {
 @Composable internal fun ClearCopiedKeyOnReturn(c: Context) {
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val view = androidx.compose.ui.platform.LocalView.current
-    androidx.compose.runtime.DisposableEffect(lifecycle, view) {
+    DisposableEffect(lifecycle, view) {
         val focus = android.view.ViewTreeObserver.OnWindowFocusChangeListener { hasFocus -> if (hasFocus) SensitiveClip.clearPending(c, onlyExpired = true) }
         view.viewTreeObserver.addOnWindowFocusChangeListener(focus)
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event -> if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) SensitiveClip.clearPending(c, onlyExpired = true) }

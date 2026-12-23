@@ -1473,7 +1473,7 @@ class DictationOverlayService : AccessibilityService() {
         lastInsertion = null
         val plain = done == PillDone.INSERTED && OverlayPill.forSession(session, pillWords, done).let { it.kind == PillKind.DONE && it.then == null }
         if (!plain || commandRunning || instance !== this || !undoAllowed()) { candidate.node.recycle(); return }
-        overlayUndo.begin(candidate.expectation, candidate.node, candidate.windowId, candidate.generation, session.privateResult)
+        overlayUndo.begin(candidate.expectation, candidate.node, candidate.windowId, candidate.generation, session.entryId != null)
         verifyIndex = 0
         handler.removeCallbacks(verifyRun)
         handler.postDelayed(verifyRun, OverlayUndoRules.VERIFY_DELAYS_MS[0])
@@ -1606,7 +1606,7 @@ class DictationOverlayService : AccessibilityService() {
 
     internal fun performUndo() {
         if (!undoAllowed()) { dropUndo(); return }
-        val private = overlayUndo.token()?.privateTake == true
+        val saved = overlayUndo.token()?.savedNote == true
         hideUndoPanel()
         handler.removeCallbacks(undoExpire)
         val result = overlayUndo.undo(undoEnv, targetGeneration)
@@ -1614,7 +1614,7 @@ class DictationOverlayService : AccessibilityService() {
         showFeedback(
             getString(
                 when (result) {
-                    OverlayUndoResult.REMOVED -> if (private) R.string.overlay_undone else R.string.overlay_undone_kept
+                    OverlayUndoResult.REMOVED -> if (saved) R.string.overlay_undone_kept else R.string.overlay_undone
                     OverlayUndoResult.UNCONFIRMED -> R.string.overlay_undo_unconfirmed
                     OverlayUndoResult.EXPIRED -> R.string.overlay_undo_expired
                     OverlayUndoResult.RICH, OverlayUndoResult.EDIT_REFUSED -> R.string.overlay_undo_unsupported

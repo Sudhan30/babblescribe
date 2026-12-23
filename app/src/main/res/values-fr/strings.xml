@@ -472,7 +472,7 @@
     <string name="speech_model_out_of_memory">Mémoire insuffisante pour ce modèle. Fermez d\'autres apps ou choisissez-en un plus petit.</string>
     <string name="speech_model_files_unusable">Impossible de charger ce modèle. Essayez de le télécharger à nouveau.</string>
     <string name="speech_loading_language_model">Chargement du modèle %1$s</string>
-    <string name="studio_private_temporary">Les sessions privées sont temporaires et ne sont jamais enregistrées ni envoyées.</string>
+    <string name="studio_private_temporary">Les sessions privées ne sont ni enregistrées dans l\'historique ni synchronisées. Un service vocal ou votre serveur reçoivent quand même l\'audio, sauf si cette étape ignore les sessions privées.</string>
     <string name="studio_retry_reuses">Réessayer réutilise le même enregistrement. L’audio enregistré reste dans Notes.</string>
     <string name="studio_private_chip">Session privée</string>
     <string name="studio_interrupted_kept">Le traitement s’est arrêté de façon inattendue. Votre audio est conservé dans Notes.</string>
