@@ -90,7 +90,7 @@ internal class LibraryKit(context: Context, key: SecretKey = KeyGenerator.getIns
         )
         override suspend fun recordings(): List<BackupRecording> =
             store.root.listFiles().orEmpty().filter { File(it, "manifest").exists() }.map { store.get(it.name) }
-                .filter { it.status !in setOf("recording", "restoring", "synthetic") && it.chunks > 0 }.sortedByDescending { it.createdAt }.map { StoreRecording(store, it) }
+                .filter { it.status !in setOf("recording", "restoring", "synthetic", VoiceRecording.DISCARDED) && it.chunks > 0 }.sortedByDescending { it.createdAt }.map { StoreRecording(store, it) }
     }
 
     /** Everything in the recording as (member, plaintext), for comparing two libraries. */

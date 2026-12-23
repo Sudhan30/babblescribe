@@ -89,6 +89,23 @@ class CleanupSessionTest {
         assertEquals(CleanupRouting.CLOUD_OFF_NOTICE,controller.state.value.message)
         assertFalse(controller.state.value.cleanupRetry)
     }
+    @Test fun polishingAgainAndSavingWithHistoryOnKeepsTheAudio()=runTest(dispatcher) {
+        runCatching {androidx.work.WorkManager.initialize(c,androidx.work.Configuration.Builder().build())}
+        val mic=Mic();var calls=0
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
+        val store=VoiceRecordingStore(File(c.cacheDir,"kept-polish-${UUID.randomUUID()}"),AesHistoryCipher {key})
+        store.create("kept-take",16000);store.append("kept-take",pcm().pcm)
+        val controller=main.own(StudioController(c,history,{mic},StudioSpeechProcessor {_,_->c.appPrefs().edit().putBoolean("save_history",false).commit();StudioText("um hello world")},{route},{true},DictationCleaner {doc,_,_,_,_->
+            if(++calls==1)DictationCleanupResult(doc.preview(true),"raw_fallback","Polishing unavailable") else DictationCleanupResult("Hello world.","cleaned")
+        },bookkeeping=Dispatchers.Unconfined))
+        controller.start();mic.done(CapturedAudio(recording=store.get("kept-take"),store=store));runCurrent();ready(controller)
+        assertEquals(VoiceRecording.DISCARDED,store.get("kept-take").status)
+        c.appPrefs().edit().putBoolean("save_history",true).commit()
+        controller.retryCleanup();runCurrent();ready(controller)
+        controller.cancel();runCurrent()
+        assertTrue(store.exists("kept-take"));assertEquals("complete",store.get("kept-take").status)
+        controller.close()
+    }
     @Test fun privateSessionDiscardsAudioButKeepsEncryptedTextUntilCleanupRetryAndClose()=runTest(dispatcher) {
         val mic=Mic();var calls=0
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()

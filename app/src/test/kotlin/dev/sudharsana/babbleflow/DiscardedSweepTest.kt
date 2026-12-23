@@ -1,0 +1,152 @@
+package dev.sudharsana.babbleflow
+
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+import java.util.UUID
+import javax.crypto.KeyGenerator
+
+/** What happens to a take history no longer allows when it could not be deleted at once: [DiscardedTakes]. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class DiscardedSweepTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+    /** Fails the chosen kind of access, to stand in for a disk or key problem. */
+    private class Failing(private val inner: HistoryCipher) : HistoryCipher {
+        @Volatile var failMark = false
+        @Volatile var failRead = false
+        override fun encrypt(bytes: ByteArray, aad: ByteArray): ByteArray {
+            if (failMark && String(bytes).contains("\"status\":\"discarded\"")) throw java.io.IOException("disk full")
+            return inner.encrypt(bytes, aad)
+        }
+        override fun decrypt(bytes: ByteArray, aad: ByteArray): ByteArray {
+            if (failRead) throw java.io.IOException("unreadable")
+            return inner.decrypt(bytes, aad)
+        }
+    }
+    private lateinit var cipher: Failing
+    private lateinit var store: VoiceRecordingStore
+    private val queued = mutableListOf<String>()
+
+    @Before fun setup() {
+        awaitStartupStamp(app as BabbleFlowApplication)
+        app.appPrefs().edit().clear().commit()
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        cipher = Failing(AesHistoryCipher { key })
+        store = VoiceRecordingStore.createForTest(File(app.cacheDir, "sweep-${UUID.randomUUID()}"), cipher)
+    }
+    @After fun reset() { VoiceRecordingStore.resetForTest() }
+
+    private fun take(id: String, server: String = "", status: String = "saved"): String {
+        store.create(id, 16000); store.append(id, ByteArray(3200) { 1 })
+        store.modify(id) { it.copy(status = status, serverUrl = server) }
+        return id
+    }
+    private val queue: (VoiceRecording) -> Unit = { queued += it.serverUrl }
+    private val unpaired: (VoiceRecording) -> Unit = { throw NotPairedException("unpaired") }
+    private val locked: (VoiceRecordingStore, String) -> Unit = { _, _ -> throw java.io.IOException("locked") }
+    private fun repo() = TranscriptRepository.get(app)
+    private fun row() = runBlocking { NoteDeletion.leftovers(app, null, repo()) }
+
+    @Test fun aTakeThatCouldNotBeDeletedIsInTheLeftoverRowUntilTheNextStartRemovesIt() {
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        val id = take("a")
+        assertFalse(DiscardedTakes.purge(store, id, queue, locked))
+        assertEquals("listed even with history off", listOf(id), row())
+        DiscardedTakes.sweep(store, queue) { false }
+        assertFalse(store.exists(id)); assertEquals(emptyList<String>(), row())
+    }
+    @Test fun aServerDeleteThatCannotBeQueuedKeepsTheTakeAndTheSweepFinishesIt() {
+        val id = take("a", server = "http://server")
+        assertEquals(0, store.get(id).syncedChunks)
+        assertFalse(DiscardedTakes.purge(store, id, unpaired))
+        assertEquals(VoiceRecording.DISCARDED, store.get(id).status)
+        DiscardedTakes.sweep(store, unpaired) { false }
+        assertTrue("still not queued, still kept", store.exists(id))
+        DiscardedTakes.sweep(store, queue) { false }
+        assertEquals(listOf("http://server"), queued); assertFalse(store.exists(id))
+    }
+    @Test fun theSweepLeavesLiveWorkAndOtherRecordingsAlone() {
+        val live = take("live", status = VoiceRecording.DISCARDED); val kept = take("kept")
+        DiscardedTakes.sweep(store, queue) { it == live }
+        assertTrue(store.exists(live)); assertTrue(store.exists(kept))
+    }
+    @Test fun aMarkThatCannotBeWrittenStillReadsTheStoredRecord() {
+        val id = take("a", server = "http://server"); cipher.failMark = true
+        assertTrue(DiscardedTakes.purge(store, id, queue))
+        assertEquals(listOf("http://server"), queued); assertFalse(store.exists(id))
+    }
+    @Test fun aRecordThatCannotBeReadIsKept() {
+        val id = take("a", server = "http://server"); cipher.failRead = true
+        assertFalse(DiscardedTakes.purge(store, id, queue))
+        assertTrue(store.exists(id)); assertEquals(emptyList<String>(), queued)
+    }
+    @Test fun aTakeAlreadyGoneCountsAsDeleted() {
+        assertTrue(DiscardedTakes.purge(store, "gone", queue))
+    }
+    @Test fun thePersonCanDeleteItFromTheRowWithHistoryOff() {
+        val id = take("a", status = VoiceRecording.DISCARDED); val finished = take("b", status = "complete")
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        assertEquals(listOf(id), runBlocking { NoteDeletion.leftovers(app, null, repo()) })
+        val result = runBlocking { NoteDeletion.deleteLeftovers(app, listOf(id, finished), null, repo()) }
+        assertEquals(1, result.deleted)
+        assertFalse(store.exists(id)); assertTrue("history off leaves finished takes alone", store.exists(finished))
+    }
+    /** Older versions wrote the selected speech service's address on every recording, paired or not. */
+    @Test fun anOldRecordWithACloudAddressCanStillBeDeletedByHand() {
+        val id = take("a", server = "https://api.example.com/v1", status = VoiceRecording.DISCARDED)
+        assertEquals(DiscardedTakes.Removal.COPY_MAY_REMAIN, DiscardedTakes.remove(store, id, unpaired))
+        assertFalse(store.exists(id))
+    }
+    @Test fun anOldRecordOfTheStillPairedServerQueuesItsDelete() {
+        val id = take("a", server = "https://speech.example/v1", status = VoiceRecording.DISCARDED)
+        assertEquals(DiscardedTakes.Removal.DELETED, DiscardedTakes.remove(store, id, queue))
+        assertEquals(listOf("https://speech.example/v1"), queued)
+    }
+    @Test fun anOldRecordOfAServerNoLongerPairedIsKeptByTheSweepAndDeletedByHand() {
+        val id = take("a", server = "http://192.168.1.5:8000/v1", status = VoiceRecording.DISCARDED)
+        DiscardedTakes.sweep(store, unpaired) { false }
+        assertTrue("it may have been a library server, so no silent delete", store.exists(id))
+        assertEquals(DiscardedTakes.Removal.COPY_MAY_REMAIN, DiscardedTakes.remove(store, id, unpaired))
+    }
+    @Test fun theRowCountsItWithHistoryOnToo() {
+        val id = take("a", status = VoiceRecording.DISCARDED)
+        assertEquals(listOf(id), row())
+    }
+    @Test fun keepNeverRemembersATakeThatWasToBeDeleted() {
+        val marked = take("a", status = VoiceRecording.DISCARDED); val old = take("b", status = "complete")
+        NoteDeletion.keep(app, listOf(marked, old))
+        assertEquals(setOf(old), NoteDeletion.kept(app))
+    }
+    @Test fun theMarkOnceStoredStays() {
+        val id = take("a", status = VoiceRecording.DISCARDED)
+        store.modify(id) { it.copy(status = "saved") }
+        assertEquals(VoiceRecording.DISCARDED, store.get(id).status)
+        store.modifyIf(id) { it.copy(status = "complete") }
+        assertEquals(VoiceRecording.DISCARDED, store.get(id).status)
+        store.restartPass(id)
+        assertEquals(VoiceRecording.DISCARDED, store.get(id).status)
+    }
+    /** A process killed between the note's save and the lifting of the mark leaves a marked recording that a note names. */
+    @Test fun theStartSweepNeverDeletesAudioAStoredNoteNames() {
+        val id = take("named", status = VoiceRecording.DISCARDED)
+        val noteKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val notes = TranscriptRepository.createForTest(app, AesHistoryCipher { noteKey })
+        runBlocking { assertTrue(notes.save(TranscriptEntry(id = "named-note", text = "words", recordingId = id), notes.policy())) }
+        DiscardedTakes.sweep(app)
+        assertTrue(store.exists(id))
+    }
+    @Test fun startingTheAppSweepsWhatIsLeft() {
+        val id = take("a", status = VoiceRecording.DISCARDED)
+        (app as BabbleFlowApplication).onCreate()
+        awaitStartupStamp(app as BabbleFlowApplication)
+        assertFalse(store.exists(id))
+    }
+}

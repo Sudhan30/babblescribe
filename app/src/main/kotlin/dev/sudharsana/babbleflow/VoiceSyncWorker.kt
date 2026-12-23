@@ -33,10 +33,11 @@ class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,param
          * snapshot takes its folder: that one is skipped and the rest carry on. Any other failure is thrown.
          */
         internal suspend fun syncRecords(store:VoiceRecordingStore,stopped:()->Boolean,upload:suspend (String)->Unit):Boolean {
-            for(record in store.entries().filter {it.status !in setOf("recording","restoring")}) {
+            for(record in store.entries().filter {it.status !in setOf("recording","restoring",VoiceRecording.DISCARDED)}) {
                 if(stopped())return false
                 try {upload(record.id)}
                 catch(cancelled:CancellationException) {throw cancelled}
+                catch(_:DiscardedRecording) {}   // marked after the snapshot: skipped, never retried
                 catch(e:Exception) {if(store.exists(record.id))throw e}
             }
             return true

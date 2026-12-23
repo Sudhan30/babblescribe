@@ -678,13 +678,16 @@
     <string name="leftover_delete">Удалить</string>
     <string name="leftover_keep">Оставить</string>
     <string name="leftover_delete_failed">Не удалось удалить эти записи. Попробуйте ещё раз.</string>
+    <string name="leftover_server_copy_stays">Удалено с этого телефона, но на сервере, куда это было отправлено, может оставаться копия, и удалить её нужно там.</string>
+    <string name="leftover_discarded_explain">Это аудио должно было быть удалено, потому что история была выключена, но оно всё ещё на этом телефоне.</string>
+    <string name="leftover_mixed_explain">Часть из них должна была быть удалена, потому что история была выключена, и в «Заметках» они не видны. Остальные записи более старые, их можно прослушать в «Заметках» перед удалением.</string>
     <string name="leftover_explain">Это может быть звук, оставшийся после удаления заметок до этого обновления, или записи, сохранённые при выключенной истории. Прослушайте их в «Заметках» перед удалением.</string>
     <string name="leftover_confirm_body">Звук будет удалён с этого телефона. Отменить это нельзя.</string>
     <string name="notes_open_recording">Открыть запись</string>
     <string name="archive_restored">Восстановлено записей: %1$d</string>
     <string name="server_sync_title">Синхронизировать сохранённые записи</string>
     <string name="server_sync_section">Записи на вашем сервере</string>
-    <string name="server_sync_needs">Нужна функция записей на вашем сервере.</string>
+    <string name="server_sync_needs">Копирует каждую сохранённую запись на ваш сервер, какой бы речевой сервис вы ни использовали. Нужна функция записей на вашем сервере.</string>
     <string name="server_sync_now">Синхронизировать сейчас</string>
     <string name="server_restore_button">Восстановить записи с вашего сервера</string>
     <string name="server_synced_count">Записей синхронизировано с вашим сервером GPU: %1$d</string>

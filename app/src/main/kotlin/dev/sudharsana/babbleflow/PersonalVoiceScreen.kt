@@ -119,7 +119,7 @@ internal fun sharedRecordingIds(notes: List<TranscriptEntry>): Set<String> =
     notes.filter { !TranscriptSource.isOwnVoice(it.source) }.flatMap { listOfNotNull(it.id, it.recordingId) }.toSet()
 
 /** The recordings the picker offers: those no shared note names. */
-internal fun voiceSampleCandidates(records: List<VoiceRecording>, shared: Set<String>): List<VoiceRecording> = records.filter { it.id !in shared }
+internal fun voiceSampleCandidates(records: List<VoiceRecording>, shared: Set<String>): List<VoiceRecording> = records.filter { it.id !in shared && it.status != VoiceRecording.DISCARDED }
 
 /** What is still to do before "Approve my voice sample" turns on, as string ids in the order a person does them. Empty when it is ready. */
 internal fun approveMissing(listened: Boolean, confirmed: Boolean, transcript: String, sentenceReady: Boolean, consentRecorded: Boolean): List<Int> = buildList {
@@ -267,6 +267,8 @@ internal val VOICE_REFERENCE_LANGUAGES = listOf("en", "ta")
                                 message = c.getString(R.string.l10n_st_pv_created)
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
+                            } catch (_: DiscardedRecording) {
+                                // It has just left the list, so there is nothing to say.
                             } catch (e: Exception) {
                                 message = e.userProblem(c)
                                 // The server uses the sentence up on these errors, so a fresh one is needed.

@@ -683,13 +683,16 @@
     <string name="leftover_delete">Delete them</string>
     <string name="leftover_keep">Keep</string>
     <string name="leftover_delete_failed">Could not delete that audio. Please try again.</string>
+    <string name="leftover_server_copy_stays">Deleted from this phone, but a copy may still be on the server it was sent to and has to be deleted there.</string>
+    <string name="leftover_discarded_explain">This audio was to be deleted because history was off, but it is still on this phone.</string>
+    <string name="leftover_mixed_explain">Some of these were to be deleted because history was off, and Notes does not show them. Any others are older audio you can listen to in Notes before deleting.</string>
     <string name="leftover_explain">These may be audio left when notes were deleted before this update, or takes saved while history was off. Listen in Notes before deleting.</string>
     <string name="leftover_confirm_body">This removes their audio from this phone. It cannot be undone.</string>
     <string name="notes_open_recording">Open recording</string>
     <string name="archive_restored">Restored %1$d recordings</string>
     <string name="server_sync_title">Sync saved recordings</string>
     <string name="server_sync_section">Recordings on your server</string>
-    <string name="server_sync_needs">Needs the recordings feature on your server.</string>
+    <string name="server_sync_needs">Copies every saved recording to your server, whichever speech service you use. Needs the recordings feature on your server.</string>
     <string name="server_sync_now">Sync now</string>
     <string name="server_restore_button">Restore recordings from your server</string>
     <string name="server_synced_count">Recordings synced to your GPU server: %1$d</string>

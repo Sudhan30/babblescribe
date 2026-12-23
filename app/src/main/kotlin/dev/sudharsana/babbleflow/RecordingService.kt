@@ -80,7 +80,9 @@ object RecordingRuntime {
                 override fun start(onLevel:(Float,Long)->Unit,onComplete:(CapturedAudio)->Unit,onError:(String)->Unit) {
                     val state=get(c).state.value
                     val meeting=get(c).meetingCapture()
-                    capture.configure(state.sessionId,meeting!=null || TranscriptRepository.get(c).policy(state.privateResult).enabled,meeting)
+                    val history=TranscriptRepository.get(c)
+                    // A meeting is always kept; a dictation only while history stays on.
+                    capture.configure(state.sessionId,meeting!=null || history.policy(state.privateResult).enabled,meeting) {meeting!=null || history.policy().enabled}
                     // Fallback B for the voice keyboard: no microphone foreground service, because Android may refuse one
                     // started from an input method (device gate G1). Recording is only safe while the keyboard panel is
                     // showing, so the session stops it on hide, screen off and destroy. Every take that enters PROCESSING (at Stop, Retry,

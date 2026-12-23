@@ -678,13 +678,16 @@
     <string name="leftover_delete">Sil</string>
     <string name="leftover_keep">Tut</string>
     <string name="leftover_delete_failed">Bu ses silinemedi. Lütfen tekrar deneyin.</string>
+    <string name="leftover_server_copy_stays">Bu telefondan silindi, ancak gönderildiği sunucuda hâlâ bir kopya kalmış olabilir ve oradan silinmesi gerekir.</string>
+    <string name="leftover_discarded_explain">Geçmiş kapalı olduğu için bu sesin silinmesi gerekiyordu, ancak hâlâ bu telefonda.</string>
+    <string name="leftover_mixed_explain">Bunların bazıları geçmiş kapalı olduğu için silinmeliydi ve Notlar bunları göstermez. Diğerleri, silmeden önce Notlar\'da dinleyebileceğiniz eski seslerdir.</string>
     <string name="leftover_explain">Bunlar, bu güncellemeden önce notlar silindiğinde kalan sesler ya da geçmiş kapalıyken kaydedilen kayıtlar olabilir. Silmeden önce Notlar’da dinleyin.</string>
     <string name="leftover_confirm_body">Bunların sesi bu telefondan kaldırılır. Geri alınamaz.</string>
     <string name="notes_open_recording">Kaydı aç</string>
     <string name="archive_restored">%1$d kayıt geri yüklendi</string>
     <string name="server_sync_title">Kayıtlı ses kayıtlarını eşitle</string>
     <string name="server_sync_section">Sunucunuzdaki kayıtlar</string>
-    <string name="server_sync_needs">Sunucunuzda kayıtlar özelliğinin açık olması gerekir.</string>
+    <string name="server_sync_needs">Hangi konuşma hizmetini kullanırsanız kullanın, kayıtlı her sesi sunucunuza kopyalar. Sunucunuzda kayıtlar özelliğinin açık olması gerekir.</string>
     <string name="server_sync_now">Şimdi eşitle</string>
     <string name="server_restore_button">Kayıtları sunucunuzdan geri yükle</string>
     <string name="server_synced_count">GPU sunucunuzla eşitlenen kayıtlar: %1$d</string>

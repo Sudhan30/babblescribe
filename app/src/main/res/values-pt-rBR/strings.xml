@@ -678,13 +678,16 @@
     <string name="leftover_delete">Apagar</string>
     <string name="leftover_keep">Manter</string>
     <string name="leftover_delete_failed">Não foi possível apagar esse áudio. Tente de novo.</string>
+    <string name="leftover_server_copy_stays">Apagado deste celular, mas uma cópia ainda pode estar no servidor para onde foi enviado e precisa ser apagada lá.</string>
+    <string name="leftover_discarded_explain">Este áudio deveria ter sido apagado porque o histórico estava desativado, mas ainda está neste celular.</string>
+    <string name="leftover_mixed_explain">Alguns deveriam ter sido apagados porque o histórico estava desativado, e Notas não os mostra. Os outros são áudios antigos que você pode ouvir em Notas antes de apagar.</string>
     <string name="leftover_explain">Podem ser áudios que sobraram quando notas foram apagadas antes desta atualização, ou gravações salvas com o histórico desativado. Ouça em Notas antes de apagar.</string>
     <string name="leftover_confirm_body">Isso remove o áudio delas deste telefone. Não dá para desfazer.</string>
     <string name="notes_open_recording">Abrir gravação</string>
     <string name="archive_restored">%1$d gravações restauradas</string>
     <string name="server_sync_title">Sincronizar gravações salvas</string>
     <string name="server_sync_section">Gravações no seu servidor</string>
-    <string name="server_sync_needs">Precisa do recurso de gravações no seu servidor.</string>
+    <string name="server_sync_needs">Copia todas as gravações salvas para o seu servidor, seja qual for o serviço de fala usado. Precisa do recurso de gravações no seu servidor.</string>
     <string name="server_sync_now">Sincronizar agora</string>
     <string name="server_restore_button">Restaurar gravações do seu servidor</string>
     <string name="server_synced_count">Gravações sincronizadas com seu servidor GPU: %1$d</string>

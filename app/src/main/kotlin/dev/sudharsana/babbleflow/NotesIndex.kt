@@ -53,7 +53,7 @@ object NotesIndex {
 
     /** The row state of a recording that no note names, or null for a status that is never listed. */
     internal fun stateOf(status: String): RowState? = when (status) {
-        "synthetic" -> null
+        "synthetic", VoiceRecording.DISCARDED -> null
         "recording", "transcribing", "restoring" -> RowState.WORKING
         "interrupted" -> RowState.INTERRUPTED
         // saved, complete, and any status a newer version writes: the audio is safe and has no words, so Try again is the honest action.

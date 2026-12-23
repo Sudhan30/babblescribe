@@ -23,7 +23,8 @@ class StudioFlowControllerTest {
     private lateinit var store:VoiceRecordingStore
     private class Mic:StudioAudioSource {
         lateinit var done:(CapturedAudio)->Unit
-        override fun start(onLevel:(Float,Long)->Unit,onComplete:(CapturedAudio)->Unit,onError:(String)->Unit) {done=onComplete}
+        lateinit var failed:(String)->Unit
+        override fun start(onLevel:(Float,Long)->Unit,onComplete:(CapturedAudio)->Unit,onError:(String)->Unit) {done=onComplete;failed=onError}
         override fun stop() {}
         override fun cancel() {}
     }
@@ -412,6 +413,403 @@ class StudioFlowControllerTest {
             controller.close()
         } finally {worker.shutdownNow()}
     }
+    /** Stop, then Cancel while the capture thread is still writing: the take arrives after the cancel. */
+    @Test fun aKeptTakeThatArrivesAfterCancelIsNotedAsStopped()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=take(1,local);val id=captured.recording!!.id
+        local.modify(id) {it.copy(status="saved")}   // as the capture thread leaves it
+        controller.start();controller.stop()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        controller.cancel()
+        mic.done(captured);runCurrent()
+        assertEquals("the note is written off the main thread",1,held.size)
+        held.runAll()
+        assertEquals("saved",local.get(id).status)
+        assertEquals(RecordingMessages.TRANSCRIPTION_STOPPED_KEPT,local.get(id).message)
+        assertTrue("a sync is scheduled",androidx.work.WorkManager.getInstance(c).getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().isNotEmpty())
+        assertEquals(StudioPhase.IDLE,controller.state.value.phase)
+        controller.close()
+    }
+    @Test fun anInterruptedTakeThatArrivesAfterCancelStaysInterrupted()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=take(1,local);val id=captured.recording!!.id
+        local.modify(id) {it.copy(status="interrupted",message="kept")}
+        controller.start();controller.stop();controller.cancel()
+        mic.done(captured);runCurrent();held.runAll()
+        assertEquals("interrupted",local.get(id).status)
+        assertEquals("kept",local.get(id).message)
+        controller.close()
+    }
+    private fun switchHistory(on:Boolean) {c.appPrefs().edit().putBoolean("save_history",on).commit()}
+    private fun syncWork()=androidx.work.WorkManager.getInstance(c).getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get()
+    /** Ends what an earlier step or test scheduled, so [syncScheduled] sees only what comes after. */
+    private fun forgetSync() {androidx.work.WorkManager.getInstance(c).cancelUniqueWork(VoiceSyncWorker.WORK_NAME).result.get()}
+    private fun syncScheduled()=syncWork().any {!it.state.isFinished}
+    private fun savedTake(into:VoiceRecordingStore):CapturedAudio=take(1,into).also {into.modify(it.recording!!.id) {r->r.copy(status="saved")}}
+    @Test fun historySwitchedOffBeforeTheLateTakeArrivesDeletesItAndSchedulesNoSync()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();controller.stop();controller.cancel()
+        forgetSync();switchHistory(false)
+        mic.done(captured);runCurrent();held.runAll()
+        assertFalse("the audio is deleted",local.exists(id))
+        assertFalse("nothing is scheduled",syncScheduled())
+        controller.close()
+    }
+    @Test fun aLateTakeFollowsItsOwnHistorySettingNotTheNewerTakes()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();val firstDone=mic.done
+        controller.stop();controller.cancel()
+        // The next take is a private one: its policy keeps nothing. The first take began with history on, and history is still on.
+        controller.privateSession(true);controller.start()
+        assertEquals(StudioPhase.RECORDING,controller.state.value.phase)
+        forgetSync()
+        firstDone(captured);runCurrent();held.runAll()
+        assertEquals(RecordingMessages.TRANSCRIPTION_STOPPED_KEPT,local.get(id).message)
+        assertTrue(syncScheduled())
+        controller.close()
+    }
+    @Test fun aPrivateTakeThatArrivesAfterCancelIsOnlyDisposed()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=savedTake(local).copy(temporary=true);val id=captured.recording!!.id
+        controller.privateSession(true);controller.start();controller.stop();controller.cancel()
+        forgetSync()
+        mic.done(captured);runCurrent();held.runAll()
+        assertFalse(local.exists(id))
+        assertFalse(syncScheduled())
+        controller.close()
+    }
+    @Test fun cancelWithTheAudioAlreadyThereDeletesItWhenHistoryWasSwitchedOff()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held,FakeEngine {kotlinx.coroutines.awaitCancellation()})
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();mic.done(captured);runCurrent()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        forgetSync();switchHistory(false)
+        controller.cancel();held.runAll()
+        assertFalse("the audio is deleted",local.exists(id))
+        assertFalse("nothing is scheduled",syncScheduled())
+        controller.close()
+    }
+    /** A recording that was saved earlier is not a take of this moment: cancelling its transcription never deletes it. */
+    @Test fun cancellingASavedRecordingsTranscriptionWithHistoryOffKeepsIt()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held,FakeEngine {kotlinx.coroutines.awaitCancellation()})
+        val captured=savedTake(local);val id=captured.recording!!.id
+        switchHistory(false)
+        controller.recover(local.get(id));runCurrent()
+        repeat(200) {if(controller.state.value.phase!=StudioPhase.PROCESSING) {Thread.sleep(10);runCurrent()}}
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        controller.cancel();held.runAll()
+        assertTrue("the saved recording stays",local.exists(id))
+        controller.close()
+    }
+    private fun uploads(from:VoiceRecordingStore):List<String> =ArrayList<String>().also {up->kotlinx.coroutines.runBlocking {VoiceSyncWorker.syncRecords(from,{false}) {up+=it}}}
+    /** What the capture thread leaves behind when its last save fails: audio on disk, the manifest still `recording`. */
+    private fun unsavedTake(into:VoiceRecordingStore,id:String) {into.create(id,16000);into.append(id,TestPcm.speechMs(5_000))}
+    private fun failedSave(cancel:Boolean,historyOn:Boolean)=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        controller.start();val id=controller.state.value.sessionId
+        unsavedTake(local,id);controller.stop();if(cancel)controller.cancel()
+        switchHistory(historyOn)
+        mic.failed("save failed");runCurrent();held.runAll()
+        assertEquals("the take is kept only when history is on",historyOn,local.exists(id))
+        NotesIndexSources.repairThroughModify(local,id) {false}
+        assertEquals(historyOn,id in uploads(local))
+        controller.close()
+    }
+    @Test fun aFailedSaveWithHistoryOffDeletesTheTake() {failedSave(cancel=false,historyOn=false)}
+    @Test fun aFailedSaveAfterCancelWithHistoryOffDeletesTheTake() {failedSave(cancel=true,historyOn=false)}
+    @Test fun aFailedSaveWithHistoryOnKeepsTheTake() {failedSave(cancel=true,historyOn=true)}
+    @Test fun aTakeThatCannotBeDeletedSaysSoAndIsNeverSynced()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        controller.deleteRecording={_,_->throw java.io.IOException("locked")}
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();forgetSync();switchHistory(false)
+        mic.done(captured);runCurrent();held.runAll();runCurrent()
+        assertEquals(StudioPhase.ERROR,controller.state.value.phase)
+        assertEquals(c.getString(R.string.leftover_delete_failed),controller.state.value.message)
+        assertTrue(local.exists(id))
+        assertEquals(VoiceRecording.DISCARDED,local.get(id).status)
+        assertFalse(id in uploads(local))
+        assertFalse(syncScheduled())
+        controller.close()
+    }
+    @Test fun aLateTakeThatCannotBeDeletedIsNeverSynced()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        controller.deleteRecording={_,_->throw java.io.IOException("locked")}
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();controller.stop();controller.cancel();forgetSync();switchHistory(false)
+        mic.done(captured);runCurrent();held.runAll()
+        assertEquals(VoiceRecording.DISCARDED,local.get(id).status)
+        assertFalse(id in uploads(local))
+        assertFalse(syncScheduled())
+        controller.close()
+    }
+    /** A take already named a server, and history is off by the time it arrives. */
+    private fun discardWithAServer(synced:Int,queue:(VoiceRecording,VoiceRecordingStore)->Unit,after:(VoiceRecordingStore,String,StudioController)->Unit)=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        controller.enqueueServerDelete={queue(it,local)}
+        val captured=savedTake(local);val id=captured.recording!!.id
+        local.modify(id) {it.copy(serverUrl="http://server",syncedChunks=synced)}
+        controller.start();forgetSync();switchHistory(false)
+        mic.done(captured);runCurrent();held.runAll();runCurrent()
+        after(local,id,controller)
+        controller.close()
+    }
+    @Test fun theServerCopyIsQueuedForDeleteBeforeThePhoneCopyGoes() {
+        val queued=mutableListOf<Pair<String,Boolean>>()
+        discardWithAServer(1,{record,local->queued+=record.serverUrl to local.exists(record.id)}) {local,id,_->
+            assertEquals(listOf("http://server" to true),queued);assertFalse(local.exists(id))
+        }
+    }
+    @Test fun aServerCopyThatCannotBeQueuedKeepsTheMarkedTake() {
+        discardWithAServer(1,{_,_->throw NotPairedException("unpaired")}) {local,id,controller->
+            assertEquals(VoiceRecording.DISCARDED,local.get(id).status);assertEquals("http://server",local.get(id).serverUrl)
+            assertEquals(c.getString(R.string.leftover_delete_failed),controller.state.value.message)
+        }
+    }
+    /** The server's name is written before the first request, so no synced count means nothing: a part may be there already. */
+    @Test fun aServerNameAloneMeansACopyMayExist() {
+        discardWithAServer(0,{_,_->throw NotPairedException("unpaired")}) {local,id,controller->
+            assertEquals(VoiceRecording.DISCARDED,local.get(id).status);assertEquals(c.getString(R.string.leftover_delete_failed),controller.state.value.message)
+        }
+    }
+    @Test fun aLiveTakeHistoryNoLongerAllowsIsDeletedOffTheMainThread()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();switchHistory(false)
+        mic.done(captured);runCurrent()
+        assertTrue("nothing is deleted until the bookkeeping thread runs",local.exists(id))
+        held.runAll();runCurrent()
+        assertFalse(local.exists(id));assertEquals(StudioPhase.ERROR,controller.state.value.phase)
+        controller.close()
+    }
+    private fun TestScope.pump(held:Held,until:()->Boolean) {repeat(500) {if(!until()) {held.runAll();runCurrent();if(!until())Thread.sleep(10)}};assertTrue("never reached",until())}
+    /** A live take whose engine is [engine], run until the controller reaches [end]. */
+    private fun liveTake(engine:suspend TestScope.(Int)->SpeechOutcome,end:StudioPhase,after:TestScope.(StudioController,VoiceRecordingStore,String,Held)->Unit)=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held();var calls=0
+        val scope=this
+        val controller=controllerWith(local,mic,held,FakeEngine {scope.engine(calls++)})
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();mic.done(captured);runCurrent()
+        pump(held) {controller.state.value.phase==end}
+        held.runAll()
+        after(controller,local,id,held)
+        controller.close()
+    }
+    /** Once a take has ended as kept, only the person's own delete removes it. */
+    @Test fun retryThenCancelNeverDeletesATakeThatEndedAsKept() {
+        liveTake({call->if(call==0)throw java.io.IOException("offline") else kotlinx.coroutines.awaitCancellation()},StudioPhase.ERROR) {controller,local,id,held->
+            switchHistory(false)
+            controller.retry();runCurrent();controller.cancel();held.runAll()
+            assertTrue(local.exists(id));assertEquals("saved",local.get(id).status)
+        }
+    }
+    @Test fun aRetriedTakeIsKeptWhenHistoryWentOffAfterItEnded() {
+        liveTake({call->if(call==0)throw java.io.IOException("offline") else SpeechOutcome.Text("part",null)},StudioPhase.ERROR) {controller,local,id,held->
+            switchHistory(false)
+            controller.retry();pump(held) {controller.state.value.phase==StudioPhase.READY};held.runAll()
+            controller.cancel();held.runAll()
+            assertEquals("complete",local.get(id).status)
+        }
+    }
+    /** A take that never reached a transcription (no phone model yet) has ended as kept too. */
+    @Test fun aRetryAfterNoPhoneModelNeverDiscardsTheTake()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held();var missing=false
+        val r=route(FakeEngine {SpeechOutcome.Text("part",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{if(missing)throw ModelUnavailable(PhoneOnly.NO_MODEL) else r},{true},bookkeeping=held))
+        val captured=savedTake(local);val id=captured.recording!!.id
+        try {
+            controller.start();PhoneOnly.set(c,true);missing=true;mic.done(captured);runCurrent()
+            pump(held) {controller.state.value.phase==StudioPhase.ERROR}
+            PhoneOnly.set(c,false);missing=false;switchHistory(false)
+            controller.retry();pump(held) {controller.state.value.phase==StudioPhase.READY};held.runAll()
+            controller.cancel();held.runAll()
+            assertEquals("complete",local.get(id).status)
+        } finally {PhoneOnly.set(c,false)}
+        controller.close()
+    }
+    /** Waits for [until] while running what is held on the bookkeeping thread; the closed take's audio is checked afterwards. */
+    private fun TestScope.closeAndSettle(controller:StudioController,held:Held) {controller.cancel();repeat(20) {held.runAll();runCurrent();Thread.sleep(5)}}
+    @Test fun aSaveWithHistoryOnAgainKeepsTheAudio() {
+        liveTake({switchHistory(false);SpeechOutcome.Text("part",null)},StudioPhase.READY) {controller,local,id,held->
+            switchHistory(true);forgetSync()
+            controller.saveResult();pump(held) {controller.state.value.entryId!=null}
+            closeAndSettle(controller,held)
+            assertTrue(local.exists(id));assertEquals("complete",local.get(id).status)
+            assertTrue("synced like any kept take",syncScheduled())
+        }
+    }
+    /** Holds the next note write until let go, so a save is still running when the next take begins. */
+    private class HeldWrite(private val inner:HistoryCipher):HistoryCipher {
+        @Volatile var hold=false
+        val reached=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)
+        override fun encrypt(bytes:ByteArray,aad:ByteArray):ByteArray {
+            if(hold) {hold=false;reached.countDown();check(release.await(20,java.util.concurrent.TimeUnit.SECONDS))}
+            return inner.encrypt(bytes,aad)
+        }
+        override fun decrypt(bytes:ByteArray,aad:ByteArray)=inner.decrypt(bytes,aad)
+    }
+    @Test fun aSaveThatEndsInANewerTakeDoesNotKeepThatTakesDisallowedAudio() {
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
+        val write=HeldWrite(AesHistoryCipher {key})
+        history=TranscriptRepository(c,TranscriptStore(TranscriptDatabase(c,"held-${UUID.randomUUID()}.db"),write))
+        runTest(dispatcher) {
+            val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held();var missing=false
+            val r=route(FakeEngine {switchHistory(false);SpeechOutcome.Text("part",null)})
+            val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{if(missing) {switchHistory(false);throw ModelUnavailable(PhoneOnly.NO_MODEL)} else r},{true},bookkeeping=held))
+            try {
+                val first=savedTake(local);controller.start();mic.done(first);runCurrent()
+                pump(held) {controller.state.value.phase==StudioPhase.READY};held.runAll()
+                switchHistory(true)
+                write.hold=true;controller.saveResult();runCurrent()
+                assertTrue(write.reached.await(20,java.util.concurrent.TimeUnit.SECONDS))
+                // A newer take ends without a result, and without reaching the history, after history was switched off: it is marked for deletion.
+                val second=savedTake(local);val id=second.recording!!.id
+                controller.start();PhoneOnly.set(c,true);missing=true;mic.done(second);runCurrent()
+                pump(held) {controller.state.value.phase==StudioPhase.ERROR};held.runAll()
+                assertEquals("marked, and deleted only when the take closes",VoiceRecording.DISCARDED,local.get(id).status)
+                switchHistory(true);write.release.countDown()
+                repeat(100) {held.runAll();runCurrent();Thread.sleep(5)}
+                assertEquals("the older save went through",1,history.entries().size)
+                closeAndSettle(controller,held)
+                assertFalse("the newer take's audio is still deleted",local.exists(id))
+            } finally {write.release.countDown();PhoneOnly.set(c,false)}
+            controller.close()
+        }
+    }
+    @Test fun aRetrySavedWithHistoryOnAgainKeepsTheAudio() {
+        liveTake({call->if(call==0) {switchHistory(false);throw java.io.IOException("offline")} else SpeechOutcome.Text("part",null)},StudioPhase.ERROR) {controller,local,id,held->
+            switchHistory(true)
+            controller.retry();pump(held) {controller.state.value.phase==StudioPhase.READY};held.runAll()
+            assertNotNull(controller.state.value.entryId)
+            closeAndSettle(controller,held)
+            assertTrue(local.exists(id));assertEquals("complete",local.get(id).status)
+        }
+    }
+    /** A live take that ends without ever reaching a result, with history switched off on the way there. */
+    private fun endsWithoutAResult(pair:String?,engine:SpeechEngine,refresh:()->Unit,languageFails:Boolean=false,phoneOnlyMidTake:Boolean=false,check:(StudioController,VoiceRecordingStore,String)->Unit) {
+        var ran=false
+        val uncaught=runCatching {runTest(dispatcher) {
+            val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+            val r=route(engine).copy(pairLanguage=pair)
+            var captures=0
+            val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{if(captures++>0)refresh();r},{true},
+                languageRoute={_,_->if(languageFails) {switchHistory(false);error("removed")};r},bookkeeping=held))
+            val captured=savedTake(local);val id=captured.recording!!.id
+            try {
+                controller.start();if(phoneOnlyMidTake)PhoneOnly.set(c,true);mic.done(captured);runCurrent()
+            pump(held) {controller.state.value.phase==StudioPhase.ERROR};held.runAll()
+                check(controller,local,id);ran=true
+            } finally {PhoneOnly.set(c,false)}
+            controller.close();held.runAll()
+        }}
+        assertTrue("the checks ran: "+uncaught.exceptionOrNull(),ran)
+    }
+    private fun assertDiscarded(local:VoiceRecordingStore,id:String) {assertEquals(VoiceRecording.DISCARDED,local.get(id).status)}
+    @Test fun noPhoneModelAtStopDiscardsATakeHistoryNoLongerAllows() {
+        endsWithoutAResult(null,FakeEngine {SpeechOutcome.Text("part",null)},{switchHistory(false);throw ModelUnavailable(PhoneOnly.NO_MODEL)},phoneOnlyMidTake=true) {_,local,id->assertDiscarded(local,id)}
+    }
+    @Test fun aRefusedLanguageRouteDiscardsATakeHistoryNoLongerAllows() {
+        endsWithoutAResult("fr",FakeEngine {SpeechOutcome.Text("part",null)},{},languageFails=true) {_,local,id->assertDiscarded(local,id)}
+    }
+    @Test fun aStuckTakeHistoryNoLongerAllowsIsDiscarded() {
+        endsWithoutAResult(null,FakeEngine {switchHistory(false);throw StackOverflowError("stuck")},{}) {_,local,id->assertDiscarded(local,id)}
+    }
+    /** The retry is of a take that had already ended as kept, so its Cancel deletes nothing. */
+    @Test fun retryThenCancelAfterARefusedLanguageRouteKeepsTheTake()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held();var captures=0
+        val r=route(FakeEngine {kotlinx.coroutines.awaitCancellation()}).copy(pairLanguage="fr")
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},languageRoute={_,_->if(captures++==0)error("removed");r},bookkeeping=held))
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();mic.done(captured);runCurrent()
+        pump(held) {controller.state.value.phase==StudioPhase.ERROR};held.runAll()
+        switchHistory(false)
+        controller.retry();runCurrent();controller.cancel();held.runAll()
+        assertTrue(local.exists(id));assertEquals("saved",local.get(id).status)
+        controller.close()
+    }
+    private fun held(local:VoiceRecordingStore,id:String)=DiscardedTakes.held(c,local.get(id),isMeeting={false})
+    /** A stored recording is held only while a take is running, not while its result or error is on screen. */
+    @Test fun aRunningTakeIsHeldAndOneThatHasEndedIsNot() {
+        liveTake({throw java.io.IOException("offline")},StudioPhase.ERROR) {controller,local,id,held->
+            switchHistory(false)
+            assertFalse("the take has ended as kept",held(local,id))
+            // The same under the id the controller still holds for the error on screen.
+            val shown=controller.state.value.sessionId
+            local.create(shown,16000);local.append(shown,TestPcm.speechMs(1_000));local.modify(shown) {it.copy(status="saved")}
+            assertFalse("nothing is running",held(local,shown))
+            controller.cancel();held.runAll()
+            controller.start();val next=controller.state.value.sessionId
+            local.create(next,16000);local.append(next,TestPcm.speechMs(1_000));local.modify(next) {it.copy(status="saved")}
+            assertTrue("running",held(local,next))
+            assertFalse("a running take is the studio's own rule for deletes",LiveWork.isLiveOutsideTake(next))
+            controller.cancel();held.runAll()
+            assertFalse(local.exists(next) && held(local,next))
+        }
+    }
+    @Test fun aTakeThatIsDiscardedIsNeverSaidToBeInNotes() {
+        liveTake({switchHistory(false);SpeechOutcome.Text("",null)},StudioPhase.ERROR) {controller,local,id,held->
+            assertEquals(VoiceRecording.DISCARDED,local.get(id).status)
+            val said=controller.state.value.message
+            assertFalse(said,said.contains(c.getString(R.string.studio_no_speech_kept)))
+            controller.cancel();held.runAll()
+        }
+    }
+    @Test fun historyOffWhileTranscribingDiscardsTheTakeAndKeepsTheWords() {
+        liveTake({switchHistory(false);forgetSync();SpeechOutcome.Text("part",null)},StudioPhase.READY) {controller,local,id,held->
+            assertEquals(VoiceRecording.DISCARDED,local.get(id).status)
+            assertFalse("nothing is scheduled",syncScheduled());assertFalse(id in uploads(local))
+            assertEquals("part",controller.state.value.text?.text)
+            assertTrue("the result is still open",local.exists(id))
+            controller.cancel();held.runAll()
+            assertFalse(local.exists(id))
+        }
+    }
+    @Test fun historyOffWhileATranscriptionFailsDiscardsTheTake() {
+        liveTake({switchHistory(false);forgetSync();throw java.io.IOException("offline")},StudioPhase.ERROR) {controller,local,id,held->
+            assertEquals(VoiceRecording.DISCARDED,local.get(id).status)
+            assertFalse(syncScheduled());assertTrue(controller.state.value.retry);assertTrue(local.exists(id))
+            controller.dismissError(controller.state.value.sessionId);held.runAll()
+            assertFalse(local.exists(id))
+        }
+    }
+    /** The capture thread saw history off; switching it on again before the audio arrives does not bring the take back. */
+    @Test fun aTakeThatArrivesMarkedDiscardedIsDeletedEvenWithHistoryOnAgain()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val taken=savedTake(local);val id=taken.recording!!.id
+        val captured=taken.copy(recording=local.modify(id) {it.copy(status=VoiceRecording.DISCARDED)})
+        controller.start();forgetSync()
+        mic.done(captured);runCurrent();held.runAll();runCurrent()
+        assertFalse(local.exists(id))
+        assertFalse(syncScheduled())
+        controller.close()
+    }
+    @Test fun cancelLeavesItsStoreWorkToTheBookkeepingThread()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held,FakeEngine {kotlinx.coroutines.awaitCancellation()})
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();mic.done(captured);runCurrent()
+        assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
+        controller.cancel()
+        assertEquals("nothing is written on the caller's thread","",local.get(id).message)
+        held.runAll()
+        assertEquals(RecordingMessages.TRANSCRIPTION_STOPPED_KEPT,local.get(id).message)
+        controller.close()
+    }
     @Test fun aCancelDuringTheCompleteWriteDoesNotPublishReady()=runTest(dispatcher) {
         val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
         val controller=controllerWith(local,mic,held)
@@ -432,7 +830,7 @@ class StudioFlowControllerTest {
         controller.start();mic.done(captured);untilQueued(held,1)
         // The cancel arrives after the write started (it reads the manifest first) and before it decides: the write must then do nothing.
         cipher.onNextManifestRead={controller.cancel()}
-        held.runNext();runCurrent()
+        held.runNext();runCurrent();held.runAll()
         assertNull("the hook ran",cipher.onNextManifestRead)
         assertEquals("the cancel's status stands","saved",local.get(id).status)
         assertEquals(RecordingMessages.TRANSCRIPTION_STOPPED_KEPT,local.get(id).message)
@@ -447,7 +845,7 @@ class StudioFlowControllerTest {
         controller.start();mic.done(captured);untilQueued(held,1)
         held.runNext()
         assertEquals("the write ran","complete",local.get(id).status)
-        controller.cancel();runCurrent()
+        controller.cancel();held.runAll();runCurrent()
         assertNotEquals(StudioPhase.READY,controller.state.value.phase)
         assertEquals("the cancel wrote its status after the write","saved",local.get(id).status)
         assertEquals(0,held.size)

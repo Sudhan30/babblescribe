@@ -56,18 +56,37 @@ import java.time.LocalDate
     var refresh by remember { mutableStateOf(0) }
     var working by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
-    val leftovers by produceState(emptyList<String>(), noteCount, refresh, busy, saveHistory) {
+    // The ids, and which of them are takes that were to be deleted. Notes hides those and Keep does not apply to them.
+    val found by produceState(emptyList<String>() to emptySet<String>(), noteCount, refresh, busy, saveHistory) {
         // A load replaced by a newer one must not write its empty fallback over the newer list.
-        value = runCatching { load() }.getOrElse { if (it is CancellationException) throw it else emptyList() }
+        val ids = runCatching { load() }.getOrElse { if (it is CancellationException) throw it else emptyList() }
+        val marked = withContext(Dispatchers.IO) {
+            val store = VoiceRecordingStore.get(c)
+            ids.filter { runCatching { store.get(it).status == VoiceRecording.DISCARDED }.getOrDefault(false) }.toSet()
+        }
+        value = ids to marked
     }
-    if (busy || !saveHistory || !NoteDeletion.showLeftovers(leftovers, NoteDeletion.kept(c))) return
+    val (ids, marked) = found
+    val others = ids.filterNot { it in marked }
+    // Kept audio stays out of the row, and so out of its Delete, while the takes that were to be deleted stay in it.
+    val older = if (NoteDeletion.showLeftovers(others, NoteDeletion.kept(c))) others else emptyList()
+    val leftovers = ids.filter { it in marked || it in older }
+    if (busy || leftovers.isEmpty()) return
+    val explain = when {
+        leftovers.none { it in marked } -> R.string.leftover_explain
+        older.isEmpty() -> R.string.leftover_discarded_explain
+        else -> R.string.leftover_mixed_explain
+    }
     ListRow(
         pluralStringResource(R.plurals.leftover_recordings, leftovers.size, leftovers.size),
-        Modifier.testTag("leftover-row"), supporting = stringResource(R.string.leftover_explain), supportingMaxLines = Int.MAX_VALUE, trailingBelow = true,
+        Modifier.testTag("leftover-row"), supporting = stringResource(explain), supportingMaxLines = Int.MAX_VALUE, trailingBelow = true,
         trailing = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 TextButton({ confirming = true }, Modifier.testTag("leftover-delete"), enabled = !working) { Text(stringResource(R.string.leftover_delete)) }
-                TextButton({ NoteDeletion.keep(c, leftovers); refresh++ }, Modifier.testTag("leftover-keep"), enabled = !working) { Text(stringResource(R.string.leftover_keep)) }
+                if (older.isNotEmpty()) TextButton(
+                    { scope.launch { withContext(Dispatchers.IO) { NoteDeletion.keep(c, leftovers) }; refresh++ } },
+                    Modifier.testTag("leftover-keep"), enabled = !working,
+                ) { Text(stringResource(R.string.leftover_keep)) }
             }
         },
     )
@@ -80,7 +99,9 @@ import java.time.LocalDate
                 scope.launch {
                     runCatching { NoteDeletion.deleteLeftovers(c, leftovers, studio()) }
                         .onSuccess { result ->
-                            if (result.refusal != null) onResult(c.getString(R.string.delete_note_busy), true)
+                            if (result.failed) onResult(c.getString(R.string.leftover_delete_failed), true)
+                            else if (result.copyMayRemain) onResult(c.getString(R.string.leftover_server_copy_stays), true)
+                            else if (result.refusal != null) onResult(c.getString(R.string.delete_note_busy), true)
                             else onResult(c.resources.getQuantityString(R.plurals.leftover_deleted_count, result.deleted, result.deleted), false)
                         }
                         .onFailure { onResult(c.getString(R.string.leftover_delete_failed), true) }

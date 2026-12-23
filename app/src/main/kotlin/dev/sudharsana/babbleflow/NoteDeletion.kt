@@ -248,8 +248,14 @@ object NoteDeletion {
      * Decrypts, so it runs on the IO dispatcher.
      */
     suspend fun leftovers(c: Context, studio: StudioState? = RecordingRuntime.peek()?.state?.value, repo: TranscriptRepository = TranscriptRepository.get(c)): List<String> =
-        if (!c.appPrefs().getBoolean("save_history", true)) emptyList()
-        else leftovers(repo, VoiceRecordingStore.get(c), studio, eligibleBefore(c)) { MeetingRuntime.get(c).hasMeetingRow(it) }
+        if (studio != null && studio.phase in ACTIVE_PHASES) emptyList()
+        else withContext(Dispatchers.IO) {
+            // Takes history no longer allows that could not be deleted yet ([DiscardedTakes]) are listed whatever the setting says.
+            val recordings = VoiceRecordingStore.get(c)
+            val discarded = DiscardedTakes.pending(recordings)
+            if (!c.appPrefs().getBoolean("save_history", true)) discarded
+            else discarded + leftovers(repo, recordings, studio, eligibleBefore(c)) { MeetingRuntime.get(c).hasMeetingRow(it) }
+        }
 
     /** Device only preference: when this version first started, in epoch milliseconds. Set once, never moved, never backed up. */
     internal const val CUTOFF_PREF = "leftovers_cutoff"
@@ -311,21 +317,32 @@ object NoteDeletion {
     }
 
     /** What a leftover delete did: how many folders it removed, or why it did nothing. */
-    class LeftoverDelete(val deleted: Int, val refusal: DeleteRefusal? = null)
+    class LeftoverDelete(val deleted: Int, val refusal: DeleteRefusal? = null, val copyMayRemain: Boolean = false, val failed: Boolean = false)
 
     /**
      * Deletes the recording folders in [ids] that are still leftovers now, and nothing else: notes, meeting records and server copies stay.
      * An id that a note names by now, or that is not a recording, is skipped. Refuses with [DeleteRefusal.Busy] while a take or a speaker pass
-     * runs. Does nothing while Save notes in history is off. Reports the number it actually removed.
+     * runs. While Save notes in history is off, only takes that history no longer allows ([DiscardedTakes]) are deleted. Reports the number it actually removed.
      */
     suspend fun deleteLeftovers(
         c: Context, ids: Collection<String>, studio: StudioState? = RecordingRuntime.peek()?.state?.value, repo: TranscriptRepository = TranscriptRepository.get(c),
     ): LeftoverDelete {
-        if (!c.appPrefs().getBoolean("save_history", true)) return LeftoverDelete(0)
-        return deleteLeftovers(
-            repo, VoiceRecordingStore.get(c), ids, studio, eligibleBefore(c), pass = MeetingPassRuntime.state.value,
+        val pass = MeetingPassRuntime.state.value
+        if ((studio != null && studio.phase in ACTIVE_PHASES) || passBusy(pass, null)) return LeftoverDelete(0, DeleteRefusal.Busy)
+        val removed = withContext(Dispatchers.IO) {
+            val recordings = VoiceRecordingStore.get(c)
+            DiscardedTakes.pending(recordings).filter { it in ids }.map { id -> DiscardedTakes.remove(recordings, id) { VoiceDeletionQueue.enqueue(c, it) } }
+        }
+        val gone = removed.count { it != DiscardedTakes.Removal.NOT_DELETED }
+        val copyMayRemain = DiscardedTakes.Removal.COPY_MAY_REMAIN in removed
+        val failed = DiscardedTakes.Removal.NOT_DELETED in removed
+        if (!c.appPrefs().getBoolean("save_history", true)) return LeftoverDelete(gone, copyMayRemain = copyMayRemain, failed = failed)
+        val result = deleteLeftovers(
+            repo, VoiceRecordingStore.get(c), ids, studio, eligibleBefore(c), pass = pass,
             hasMeeting = { MeetingRuntime.get(c).hasMeetingRow(it) }, forgetOrigin = { ShareJobs.get(c).forgetOrigin(it) },
-        ).also { forgetKept(c) }
+        )
+        forgetKept(c)
+        return LeftoverDelete(gone + result.deleted, result.refusal, copyMayRemain, failed)
     }
 
     internal suspend fun deleteLeftovers(
@@ -345,8 +362,12 @@ object NoteDeletion {
     /** The ids the user chose to keep. */
     internal fun kept(c: Context): Set<String> = c.appPrefs().getStringSet(KEPT_PREF, emptySet()).orEmpty().toSet()
 
-    /** Keep: remembers exactly these ids, so the row stays hidden until a leftover appears that is not among them. */
-    internal fun keep(c: Context, ids: Collection<String>) { c.appPrefs().edit().putStringSet(KEPT_PREF, ids.toSet()).commit() }
+    /** Keep: remembers exactly these ids, so the row stays hidden until a leftover appears that is not among them. A take that was to be deleted is never remembered. Reads manifests, so not on the main thread. */
+    internal fun keep(c: Context, ids: Collection<String>) {
+        val recordings = VoiceRecordingStore.get(c)
+        val kept = ids.filterNot { runCatching { recordings.get(it).status == VoiceRecording.DISCARDED }.getOrDefault(false) }
+        c.appPrefs().edit().putStringSet(KEPT_PREF, kept.toSet()).commit()
+    }
 
     /** Whether the row shows: some leftover is not one the user kept. */
     internal fun showLeftovers(leftovers: List<String>, kept: Set<String>): Boolean = leftovers.any { it !in kept }

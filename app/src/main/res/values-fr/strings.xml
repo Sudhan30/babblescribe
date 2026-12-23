@@ -681,13 +681,16 @@
     <string name="leftover_delete">Les supprimer</string>
     <string name="leftover_keep">Garder</string>
     <string name="leftover_delete_failed">Impossible de supprimer cet audio. Veuillez réessayer.</string>
+    <string name="leftover_server_copy_stays">Supprimé de ce téléphone, mais une copie peut encore se trouver sur le serveur auquel il a été envoyé et doit y être supprimée.</string>
+    <string name="leftover_discarded_explain">Cet audio devait être supprimé parce que l\'historique était désactivé, mais il est toujours sur ce téléphone.</string>
+    <string name="leftover_mixed_explain">Certains devaient être supprimés parce que l\'historique était désactivé, et Notes ne les affiche pas. Les autres sont des audios plus anciens que vous pouvez écouter dans Notes avant de supprimer.</string>
     <string name="leftover_explain">Il peut s’agir d’audio resté après la suppression de notes avant cette mise à jour, ou de prises enregistrées quand l’historique était désactivé. Écoutez-les dans Notes avant de supprimer.</string>
     <string name="leftover_confirm_body">Cela retire leur audio de ce téléphone. Impossible d’annuler.</string>
     <string name="notes_open_recording">Ouvrir l’enregistrement</string>
     <string name="archive_restored">%1$d enregistrements restaurés</string>
     <string name="server_sync_title">Synchroniser les enregistrements sauvegardés</string>
     <string name="server_sync_section">Enregistrements sur votre serveur</string>
-    <string name="server_sync_needs">Nécessite la fonction d’enregistrements sur votre serveur.</string>
+    <string name="server_sync_needs">Copie chaque enregistrement conservé sur votre serveur, quel que soit le service vocal utilisé. Nécessite la fonction d’enregistrements sur votre serveur.</string>
     <string name="server_sync_now">Synchroniser maintenant</string>
     <string name="server_restore_button">Restaurer les enregistrements depuis votre serveur</string>
     <string name="server_synced_count">Enregistrements synchronisés avec votre serveur GPU : %1$d</string>
