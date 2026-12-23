@@ -63,6 +63,6 @@ class SnippetDictationUiTest {
         compose.onNodeWithTag("result-text").assertTextContains("here is snippet my meeting link",substring=true)
         val versions=runBlocking {history.versionsOf(note.id)}
         assertTrue("the expansion stays in Versions",versions.any {it.text=="here is https://meet.example/abc"})
-        assertEquals(VersionKind.EDIT,versions.last().kind)
+        assertEquals(VersionKind.EDIT,versions.inUse(runBlocking {history.entries()}.single()).kind)
     }
 }

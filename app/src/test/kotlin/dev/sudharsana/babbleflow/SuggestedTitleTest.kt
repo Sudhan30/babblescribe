@@ -187,7 +187,7 @@ class SuggestedTitleTest {
         val after=repo.entry("n")!!;assertEquals("My title",after.title);assertNull(after.titleSource)
         assertEquals("edited since the screen opened",after.text);assertTrue(after.pinned)
         assertFalse(repo.setTypedTitle("n","   "));assertFalse(repo.setTypedTitle("gone","x"));assertFalse(repo.setTypedTitle("n","x".repeat(201)))
-        assertEquals("the note's text is untouched, and so are its versions",note.text,repo.versionsOf("n").first().text)
+        assertEquals("the note's text is untouched, and so are its versions",note.text,repo.versionsOf("n").single {it.baseline}.text)
         assertEquals("a title change alone adds no version",2,repo.versionsOf("n").size)
     }
 }

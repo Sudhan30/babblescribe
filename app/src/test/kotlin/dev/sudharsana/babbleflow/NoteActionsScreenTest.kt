@@ -113,7 +113,7 @@ class NoteActionsScreenTest {
         val saved = runBlocking { repo.entry(note.id)!! }
         assertEquals("Hello there.", saved.text); assertEquals("Mine", saved.title)
         val versions = runBlocking { repo.versionsOf(note.id) }
-        assertEquals(listOf(VersionKind.TRANSCRIPTION, VersionKind.REWRITE), versions.map { it.kind }); assertEquals(PolishStyles.LIGHT, versions.last().style)
+        assertEquals(listOf(VersionKind.TRANSCRIPTION, VersionKind.REWRITE).sorted(), versions.map { it.kind }.sorted()); assertEquals(PolishStyles.LIGHT, versions.inUse(saved).style)
     }
     @Test fun `a raw fallback result shows why and offers no Keep`() {
         show(Fake(DictationCleanupResult("um hello there", "raw_fallback", "Polishing changed too much, so your original words were kept")))
@@ -203,7 +203,8 @@ class NoteActionsScreenTest {
         compose.onNodeWithTag("tidy-keep").performClick()
         compose.waitUntilIdling { kept != null }
         val versions = runBlocking { repo.versionsOf(note.id) }
-        assertEquals("concise", versions.last().style); assertEquals(VersionKind.REWRITE, versions.last().kind)
+        val inUse = versions.inUse(runBlocking { repo.entry(note.id)!! })
+        assertEquals("concise", inUse.style); assertEquals(VersionKind.REWRITE, inUse.kind)
         assertEquals("Hello.", runBlocking { repo.entry(note.id)!!.text })
     }
     @Test fun `a refused Summarize shows why and offers no Keep`() {
