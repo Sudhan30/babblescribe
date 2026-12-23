@@ -53,6 +53,8 @@ open class BabbleFlowApplication:Application() {
             runCatching { NoteDeletion.stampCutoff(this, startedAt) }
             // Private-session keys exist only in the old process; stale ciphertext is unrecoverable. Folders made by this process are skipped.
             runCatching { PrivateTakeRoots.sweepStale(cacheDir) }
+            // A take history no longer allows that could not be deleted when it ended.
+            runCatching { DiscardedTakes.sweep(this) }
             runCatching { File(cacheDir,"voice-exports").listFiles().orEmpty().filter {System.currentTimeMillis()-it.lastModified()>3_600_000}.forEach {it.delete()} }
             runCatching { NoteDeletion.stampNewest(this) }
         })

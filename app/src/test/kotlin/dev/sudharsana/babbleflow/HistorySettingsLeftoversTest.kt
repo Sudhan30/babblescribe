@@ -145,6 +145,14 @@ class HistorySettingsLeftoversTest {
         assertEquals(0, rowCount())
     }
 
+    @Test fun `a take that could not be deleted is offered even with history off`() {
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        leftover("stuck", VoiceRecording.DISCARDED)
+        show()
+        compose.waitUntilIdling { rowCount() == 1 }
+        compose.onNodeWithText(count(1)).assertExists()
+    }
+
     @Test fun `turning Save notes in history off hides the row and turning it on shows it again`() {
         leftover("a")
         show()

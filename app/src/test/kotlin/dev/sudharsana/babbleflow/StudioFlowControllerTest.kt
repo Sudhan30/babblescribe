@@ -579,9 +579,10 @@ class StudioFlowControllerTest {
             assertEquals(c.getString(R.string.leftover_delete_failed),controller.state.value.message)
         }
     }
-    @Test fun aTakeThatNeverSentAudioIsDeletedEvenWhenNothingCanBeQueued() {
+    /** The server's name is written before the first request, so no synced count means nothing: a part may be there already. */
+    @Test fun aServerNameAloneMeansACopyMayExist() {
         discardWithAServer(0,{_,_->throw NotPairedException("unpaired")}) {local,id,controller->
-            assertFalse(local.exists(id));assertEquals(c.getString(R.string.l10n_fin_a_discarded),controller.state.value.message)
+            assertEquals(VoiceRecording.DISCARDED,local.get(id).status);assertEquals(c.getString(R.string.leftover_delete_failed),controller.state.value.message)
         }
     }
     @Test fun aLiveTakeHistoryNoLongerAllowsIsDeletedOffTheMainThread()=runTest(dispatcher) {

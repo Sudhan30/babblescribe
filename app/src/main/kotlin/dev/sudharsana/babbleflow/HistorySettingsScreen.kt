@@ -60,7 +60,7 @@ import java.time.LocalDate
         // A load replaced by a newer one must not write its empty fallback over the newer list.
         value = runCatching { load() }.getOrElse { if (it is CancellationException) throw it else emptyList() }
     }
-    if (busy || !saveHistory || !NoteDeletion.showLeftovers(leftovers, NoteDeletion.kept(c))) return
+    if (busy || !NoteDeletion.showLeftovers(leftovers, NoteDeletion.kept(c))) return
     ListRow(
         pluralStringResource(R.plurals.leftover_recordings, leftovers.size, leftovers.size),
         Modifier.testTag("leftover-row"), supporting = stringResource(R.string.leftover_explain), supportingMaxLines = Int.MAX_VALUE, trailingBelow = true,

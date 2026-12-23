@@ -348,20 +348,10 @@ class StudioController(
     private enum class Kept {YES,DELETED,DELETE_FAILED}
     /** A take stays only when history was on as it began ([taken]), is still on now, and the capture thread did not mark it [VoiceRecording.DISCARDED]. */
     private fun keeps(taken:HistoryPolicy?,record:VoiceRecording)=record.status!=VoiceRecording.DISCARDED && taken?.enabled==true && history.policy().enabled
-    /**
-     * The one rule for a take the microphone recorded into the library. One that [keeps] refuses is marked first (nothing sends a marked take,
-     * so neither a failed delete nor a death in between leads to an upload) and then deleted. A copy that may be on the server is queued for delete
-     * before the manifest that names the server goes. When it cannot be queued and audio was sent, the marked take stays. Only [Kept.YES] may be
-     * followed by a sync.
-     */
-    private fun applyHistory(taken:HistoryPolicy?,store:VoiceRecordingStore,record:VoiceRecording):Kept {
-        if(keeps(taken,record))return Kept.YES
-        // The manifest as stored now: an upload may have written the server's name since the caller read it.
-        val marked=runCatching {store.modify(record.id) {it.copy(status=VoiceRecording.DISCARDED)}}.getOrNull() ?: record
-        val queued=marked.serverUrl.isBlank() || runCatching {enqueueServerDelete(marked)}.isSuccess
-        if(!queued && marked.syncedChunks>0)return Kept.DELETE_FAILED
-        return if(runCatching {deleteRecording(store,record.id)}.isSuccess)Kept.DELETED else Kept.DELETE_FAILED
-    }
+    /** The one way a take in the library is settled, by the rule in [DiscardedTakes]. Only [Kept.YES] may be followed by a sync. */
+    private fun applyHistory(taken:HistoryPolicy?,store:VoiceRecordingStore,record:VoiceRecording):Kept =
+        if(keeps(taken,record))Kept.YES
+        else if(DiscardedTakes.purge(store,record.id,enqueueServerDelete,deleteRecording))Kept.DELETED else Kept.DELETE_FAILED
     /**
      * The take failed without handing over its audio. When the last save failed, the folder is still there as `recording`, which a repair turns
      * into `interrupted` and sync uploads, so the history rule applies to it too.
