@@ -1521,7 +1521,7 @@
     <string name="insy_vocab_summary">在%1$s中，你在 %3$s 里用了 %2$s 个不同的词。</string>
     <string name="insy_vocab_row_value">%1$s 个不同的词</string>
     <string name="insy_vocab_variety">多样性得分 %1$s，基于 %2$s</string>
-    <string name="insy_vocab_note">评分计算每 100 字中不重复词的平均值。不同语言分开统计，每种语言需满 300 字才会显示。</string>
+    <string name="insy_vocab_note">评分计算每 100 个词中不重复词的平均值。不同语言分开统计，每种语言需满 300 个词才会显示。</string>
     <string name="insy_recap_title">本周回顾</string>
     <string name="insy_recap_range">%2$s%1$d日至%4$s%3$d日</string>
     <string name="insy_recap_dismiss">关闭每周回顾</string>

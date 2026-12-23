@@ -79,7 +79,8 @@ class CheckLocalesTest(unittest.TestCase):
             return code, out.getvalue()
 
     def test_half_width_punctuation_next_to_chinese_fails(self):
-        for text in ("好,好", "好;", "好:%1$s", "删除?", "好!", "OK,好", "删除\\?", "“开启”:好"):
+        for text in ("好,好", "好;", "好:%1$s", "删除?", "好!", "OK,好", "删除\\?", "“开启”:好", "%1$s,%2$s", "%1$s: %2$s", "OK, 好", "%1$s: 好",
+                     "包(30 MB)", "(已筛选)", "%1$s (好)", "(30 MB)。"):
             code, out = self.run_chinese(f'<string name="a">{text}</string>\n')
             self.assertEqual(1, code, text)
             self.assertIn("values-zh-rCN: half width punctuation next to Chinese in a", out, text)
@@ -90,7 +91,8 @@ class CheckLocalesTest(unittest.TestCase):
             "请使用 https:// 地址",
             "以 ? 开头的部分",
             "例如：Kavya | Kavia, Kaavya。",
-            "%1$s,%2$s",
+            "%1$s/%2$s (Whisper)",
+            "OpenAI, Groq",
             "Apache License 2.0: notice",
         ):
             code, out = self.run_chinese(f'<string name="a">{text}</string>\n')
