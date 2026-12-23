@@ -469,7 +469,7 @@
     <string name="speech_model_out_of_memory">このモデルに必要な空きメモリが足りません。ほかのアプリを閉じるか、より小さいモデルを選んでください。</string>
     <string name="speech_model_files_unusable">このモデルを読み込めませんでした。もう一度ダウンロードしてください。</string>
     <string name="speech_loading_language_model">%1$s のモデルを読み込み中</string>
-    <string name="studio_private_temporary">プライベートセッションは一時的なもので、保存もアップロードもされません。</string>
+    <string name="studio_private_temporary">プライベートセッションは履歴に保存されず、同期もされません。そのステップがプライベートセッションをスキップしない限り、音声サービスやご自身のサーバーには音声は送られます。</string>
     <string name="studio_retry_reuses">再試行では同じ録音を使います。保存した音声はノートに残ります。</string>
     <string name="studio_private_chip">プライベートセッション</string>
     <string name="studio_interrupted_kept">処理が予期せず停止しました。音声はノートに保存されています。</string>
