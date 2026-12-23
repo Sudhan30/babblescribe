@@ -161,7 +161,8 @@ class NoteRewriteVersionsTest {
         val want=repo.versionsOf(note.id);val got=other.versionsOf(note.id)
         assertEquals(listOf(VersionKind.TRANSCRIPTION,VersionKind.REWRITE,VersionKind.REWRITE),got.map {it.kind})
         assertEquals(want.map {it.style},got.map {it.style});assertEquals(want.map {it.id},got.map {it.id})
-        assertEquals(listOf(PolishStyles.POLISHED,VersionStyle.CONCISE,VersionStyle.VERBATIM),got.map {it.style})
+        assertEquals(PolishStyles.POLISHED,got.single {it.baseline}.style)
+        assertEquals(listOf(VersionStyle.CONCISE,VersionStyle.VERBATIM).sorted(),got.filter {!it.baseline}.map {it.style!!}.sorted())
         // 0.20 reads the same payload: every field of a rewrite version is one it already validated.
         got.forEach {assertNotNull(VersionValidator.payload(it.noteId,it.id,it.json()))}
     }

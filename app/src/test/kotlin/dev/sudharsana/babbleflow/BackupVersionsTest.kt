@@ -76,17 +76,18 @@ class BackupVersionsTest {
         val kept=source.repo.keepRewrite("n1","Meeting at 11.",PolishedIn.styleId("en"),"gemma-x",NoteLabels.hash("Treffen um 11 Uhr"),NoteLabels.hash("Treffen um 11 Uhr"),
             app.appPrefs().getLong("history_epoch",0))!!
         val snap=backup(source)
-        val sent=snap.versions.getValue("n1").last()
+        val sent=snap.versions.getValue("n1").single {it.kind==VersionKind.REWRITE}
         assertEquals("polished_in_en",sent.style);assertEquals(VersionKind.REWRITE,sent.kind)
         val destination=phone();assertEquals(BackupImportResult(1,0,0),destination.repo.importBackup(snap.entries,snap.versions))
         val got=destination.repo.versionsOf("n1")
         assertEquals(source.repo.versionsOf("n1").map {it.id to it.style},got.map {it.id to it.style})
-        assertEquals("Polished in English",VersionStyle.label(got.last().style));assertEquals("Meeting at 11.",destination.repo.entry("n1")!!.text)
+        val original=got.single {it.baseline};val english=got.single {it.kind==VersionKind.REWRITE}
+        assertEquals("Polished in English",VersionStyle.label(english.style));assertEquals("Meeting at 11.",destination.repo.entry("n1")!!.text)
         assertEquals(kept.activeVersionId,destination.repo.entry("n1")!!.activeVersionId)
-        assertEquals("Treffen um 11 Uhr",got.first().text);assertTrue(got.first().baseline)
-        assertEquals(got.first().id,got.last().parent)
+        assertEquals("Treffen um 11 Uhr",original.text)
+        assertEquals(original.id,english.parent)
         // The original comes back on the other phone through the same version switch the tabs use.
-        assertEquals("Treffen um 11 Uhr",destination.repo.useVersion("n1",got.first().id)!!.text)
+        assertEquals("Treffen um 11 Uhr",destination.repo.useVersion("n1",original.id)!!.text)
     }
     @Test fun `a repeat restore adds no note, conflict or version`()=runBlocking<Unit> {
         val source=phone();withHistory(source);val snap=backup(source)
