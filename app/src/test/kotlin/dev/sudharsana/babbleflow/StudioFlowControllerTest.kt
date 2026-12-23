@@ -534,7 +534,7 @@ class StudioFlowControllerTest {
         controller.deleteRecording={_,_->throw java.io.IOException("locked")}
         val captured=savedTake(local);val id=captured.recording!!.id
         controller.start();forgetSync();switchHistory(false)
-        mic.done(captured);runCurrent()
+        mic.done(captured);runCurrent();held.runAll();runCurrent()
         assertEquals(StudioPhase.ERROR,controller.state.value.phase)
         assertEquals(c.getString(R.string.leftover_delete_failed),controller.state.value.message)
         assertTrue(local.exists(id))
@@ -555,6 +555,46 @@ class StudioFlowControllerTest {
         assertFalse(syncScheduled())
         controller.close()
     }
+    /** A take already named a server, and history is off by the time it arrives. */
+    private fun discardWithAServer(synced:Int,queue:(VoiceRecording,VoiceRecordingStore)->Unit,after:(VoiceRecordingStore,String,StudioController)->Unit)=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        controller.enqueueServerDelete={queue(it,local)}
+        val captured=savedTake(local);val id=captured.recording!!.id
+        local.modify(id) {it.copy(serverUrl="http://server",syncedChunks=synced)}
+        controller.start();forgetSync();switchHistory(false)
+        mic.done(captured);runCurrent();held.runAll();runCurrent()
+        after(local,id,controller)
+        controller.close()
+    }
+    @Test fun theServerCopyIsQueuedForDeleteBeforeThePhoneCopyGoes() {
+        val queued=mutableListOf<Pair<String,Boolean>>()
+        discardWithAServer(1,{record,local->queued+=record.serverUrl to local.exists(record.id)}) {local,id,_->
+            assertEquals(listOf("http://server" to true),queued);assertFalse(local.exists(id))
+        }
+    }
+    @Test fun aServerCopyThatCannotBeQueuedKeepsTheMarkedTake() {
+        discardWithAServer(1,{_,_->throw NotPairedException("unpaired")}) {local,id,controller->
+            assertEquals(VoiceRecording.DISCARDED,local.get(id).status);assertEquals("http://server",local.get(id).serverUrl)
+            assertEquals(c.getString(R.string.leftover_delete_failed),controller.state.value.message)
+        }
+    }
+    @Test fun aTakeThatNeverSentAudioIsDeletedEvenWhenNothingCanBeQueued() {
+        discardWithAServer(0,{_,_->throw NotPairedException("unpaired")}) {local,id,controller->
+            assertFalse(local.exists(id));assertEquals(c.getString(R.string.l10n_fin_a_discarded),controller.state.value.message)
+        }
+    }
+    @Test fun aLiveTakeHistoryNoLongerAllowsIsDeletedOffTheMainThread()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();switchHistory(false)
+        mic.done(captured);runCurrent()
+        assertTrue("nothing is deleted until the bookkeeping thread runs",local.exists(id))
+        held.runAll();runCurrent()
+        assertFalse(local.exists(id));assertEquals(StudioPhase.ERROR,controller.state.value.phase)
+        controller.close()
+    }
     /** The capture thread saw history off; switching it on again before the audio arrives does not bring the take back. */
     @Test fun aTakeThatArrivesMarkedDiscardedIsDeletedEvenWithHistoryOnAgain()=runTest(dispatcher) {
         val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
@@ -562,7 +602,7 @@ class StudioFlowControllerTest {
         val taken=savedTake(local);val id=taken.recording!!.id
         val captured=taken.copy(recording=local.modify(id) {it.copy(status=VoiceRecording.DISCARDED)})
         controller.start();forgetSync()
-        mic.done(captured);runCurrent()
+        mic.done(captured);runCurrent();held.runAll();runCurrent()
         assertFalse(local.exists(id))
         assertFalse(syncScheduled())
         controller.close()

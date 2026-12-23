@@ -268,7 +268,7 @@ import java.util.UUID
     LaunchedEffect(entry.id, recordingId, revision, studio?.phase) {
         recording = if (controller == null) null else withContext(Dispatchers.IO) {
             recordingId?.takeIf { it.isNotBlank() }?.let { id ->
-                runCatching { VoiceRecordingStore.get(c).takeIf { s -> s.exists(id) }?.get(id) }.getOrNull()
+                runCatching { VoiceRecordingStore.get(c).takeIf { s -> s.exists(id) }?.get(id) }.getOrNull()?.takeIf { it.status != VoiceRecording.DISCARDED }
             }
         }
     }

@@ -91,10 +91,7 @@ import kotlinx.coroutines.launch
                             // The count is how many recordings were checked and brought up to date in this run (the server skips chunks it already has); with syncing switched off none are, and it says 0.
                             var synced = 0
                             if (c.appPrefs().getBoolean("voice_server_sync", true)) {
-                                for (record in store.entries().filter { it.status !in BUSY_STATES }) {
-                                    client.sync(store, record.id)
-                                    synced++
-                                }
+                                VoiceSyncWorker.syncRecords(store, { false }) { id -> client.sync(store, id); synced++ }
                             }
                             c.getString(R.string.server_synced_count, synced)
                         }

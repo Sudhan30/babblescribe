@@ -318,7 +318,9 @@ class StudioController(
                 if(ticket==generation) {
                 this@StudioController.source=null
                 if(pcm.recording!=null && pcm.store!=null && !pcm.temporary) {
-                    val kept=applyHistory(taken,pcm.store,pcm.recording)
+                    // Deleting writes, decrypts the pairing and deletes files, so it runs on the bookkeeping thread.
+                    val kept=if(keeps(taken,pcm.recording))Kept.YES else withContext(bookkeeping) {applyHistory(taken,pcm.store,pcm.recording)}
+                    if(ticket!=generation) {pcm.dispose();return@launch}
                     if(kept!=Kept.YES) {
                         val message=context.getString(if(kept==Kept.DELETED)R.string.l10n_fin_a_discarded else R.string.leftover_delete_failed)
                         abandonTake();mutable.update {it.copy(phase=StudioPhase.ERROR,message=message,retry=false,failure=StudioFailure(fault=StudioFault.DISCARDED))};return@launch
@@ -344,14 +346,20 @@ class StudioController(
     }
     /** What the history rule did with a take. */
     private enum class Kept {YES,DELETED,DELETE_FAILED}
+    /** A take stays only when history was on as it began ([taken]), is still on now, and the capture thread did not mark it [VoiceRecording.DISCARDED]. */
+    private fun keeps(taken:HistoryPolicy?,record:VoiceRecording)=record.status!=VoiceRecording.DISCARDED && taken?.enabled==true && history.policy().enabled
     /**
-     * The one rule for a take the microphone recorded into the library: it stays only when history was on as the take began ([taken]), is still
-     * on now, and the capture thread did not mark it [VoiceRecording.DISCARDED]. Otherwise it is marked so (sync skips the mark, so neither a
-     * failed delete nor a death in between leads to an upload) and deleted. Only [Kept.YES] may be followed by a sync.
+     * The one rule for a take the microphone recorded into the library. One that [keeps] refuses is marked first (nothing sends a marked take,
+     * so neither a failed delete nor a death in between leads to an upload) and then deleted. A copy that may be on the server is queued for delete
+     * before the manifest that names the server goes. When it cannot be queued and audio was sent, the marked take stays. Only [Kept.YES] may be
+     * followed by a sync.
      */
     private fun applyHistory(taken:HistoryPolicy?,store:VoiceRecordingStore,record:VoiceRecording):Kept {
-        if(record.status!=VoiceRecording.DISCARDED && taken?.enabled==true && history.policy().enabled)return Kept.YES
-        if(record.status!=VoiceRecording.DISCARDED)runCatching {store.modify(record.id) {it.copy(status=VoiceRecording.DISCARDED)}}
+        if(keeps(taken,record))return Kept.YES
+        // The manifest as stored now: an upload may have written the server's name since the caller read it.
+        val marked=runCatching {store.modify(record.id) {it.copy(status=VoiceRecording.DISCARDED)}}.getOrNull() ?: record
+        val queued=marked.serverUrl.isBlank() || runCatching {enqueueServerDelete(marked)}.isSuccess
+        if(!queued && marked.syncedChunks>0)return Kept.DELETE_FAILED
         return if(runCatching {deleteRecording(store,record.id)}.isSuccess)Kept.DELETED else Kept.DELETE_FAILED
     }
     /**
@@ -1100,6 +1108,7 @@ class StudioController(
     internal var elapsed:()->Long = {SystemClock.elapsedRealtime()}
     /** Deletes a take that history does not allow. Tests make it fail. */
     internal var deleteRecording:(VoiceRecordingStore,String)->Unit={store,recordingId->store.delete(recordingId)}
+    internal var enqueueServerDelete:(VoiceRecording)->Unit={VoiceDeletionQueue.enqueue(context,it)}
     /** Written on the main thread by [interacted], read on the microphone thread by the silence check. */
     @Volatile private var lastInteraction=0L
     /** The user touched the take (pause, resume, a panel action). Restarts the [SilenceStop.IDLE_CAP_MS] timer. */
