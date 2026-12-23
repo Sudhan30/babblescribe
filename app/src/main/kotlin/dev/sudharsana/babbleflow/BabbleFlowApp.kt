@@ -82,10 +82,11 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
     val studioState by studio.state.collectAsState()
     var entries by remember {mutableStateOf<List<TranscriptEntry>>(emptyList())}
     var historyLoading by remember {mutableStateOf(true)}
+    var entriesEpoch by remember {mutableStateOf<Long?>(null)}
     var historyError by remember {mutableStateOf("")}
     LaunchedEffect(historyRevision) {
         historyLoading=true
-        try {entries=history.entries();history.sweepLabels();history.sweepVersions();historyError="";studio.reconcileHistory(entries.map {it.id}.toSet())}
+        try {val epoch=recapEpoch(activity);entries=history.entries();entriesEpoch=epoch;history.sweepLabels();history.sweepVersions();historyError="";studio.reconcileHistory(entries.map {it.id}.toSet())}
         catch(cancelled:CancellationException) {throw cancelled}
         catch(_:Exception) {historyError=activity.getString(R.string.l10n_dr_app_history_unreadable)}
         finally {historyLoading=false}
@@ -354,7 +355,7 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
                             onUnsaved={if(!closed) {entry.savedStateHandle[NOTE_UNSAVED]=it;typed(id,it)}})
                     }
                     composable(Routes.INSIGHTS) {InsightsScreen(activity,prefs,entries,revision,historyLoading,historyError,::navigate,onRecord=::recordInPlace)}
-                    composable(Routes.RECAP) {RecapScreen(activity,prefs,entries,historyLoading,historyError,revision=revision)}
+                    composable(Routes.RECAP) {RecapScreen(activity,prefs,entries,historyLoading,historyError,revision=revision,loadedEpoch=entriesEpoch)}
                     composable(Routes.HOME) {
                         if(firstRunShown)FirstRunFlow(activity,prefs,studio,studioState,{choice->
                             val route=FirstRun.choose(prefs,choice)

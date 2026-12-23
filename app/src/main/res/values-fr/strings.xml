@@ -2765,4 +2765,13 @@
     <string name="insx_same_point_week">%1$s par rapport au même moment la semaine dernière.</string>
     <string name="insx_same_point_month">%1$s par rapport au même moment le mois dernier.</string>
     <string name="insx_same_point_year">%1$s par rapport au même moment l’année dernière.</string>
+    <string name="recap_picture_heading">Image à partager</string>
+    <string name="recap_picture_note">L’image contient la période, des chiffres, votre jour et votre heure les plus actifs et un graphique de chaque jour ou mois. Aucun mot de vos notes n’y figure.</string>
+    <string name="recap_share_picture">Partager l\’image</string>
+    <string name="recap_share_failed">Impossible de partager l\’image. Réessayez.</string>
+    <string name="recap_time_saved">Temps gagné</string>
+    <string name="recap_chart_days">Graphique des mots jour par jour. Le maximum : %1$s, %2$s.</string>
+    <string name="recap_chart_months">Graphique des mots mois par mois. Le maximum : %1$s, %2$s.</string>
+    <string name="recap_words_per_day">Mots par jour</string>
+    <string name="recap_words_per_month">Mots par mois</string>
 </resources>

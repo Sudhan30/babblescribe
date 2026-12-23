@@ -55,7 +55,7 @@ open class BabbleFlowApplication:Application() {
             runCatching { PrivateTakeRoots.sweepStale(cacheDir) }
             // A take history no longer allows that could not be deleted when it ended.
             runCatching { DiscardedTakes.sweep(this) }
-            runCatching { File(cacheDir,"voice-exports").listFiles().orEmpty().filter {System.currentTimeMillis()-it.lastModified()>3_600_000}.forEach {it.delete()} }
+            runCatching { listOf("voice-exports",RECAP_PICTURE_DIR).flatMap {File(cacheDir,it).listFiles().orEmpty().asList()}.filter {System.currentTimeMillis()-it.lastModified()>3_600_000}.forEach {it.delete()} }
             runCatching { NoteDeletion.stampNewest(this) }
         })
         // Creating the usage sink starts the once a day retention run, off the main thread (ADR-006 section 4).

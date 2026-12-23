@@ -523,7 +523,7 @@ private val InsightFilterSaver = listSaver<InsightFilter, Any>(
     }
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
         Icon(icon, null, Modifier.padding(top = 2.dp).size(18.dp), tint = MaterialTheme.colorScheme.primary)
-        val change = (if (difference > 0) "+" else "") + wordsLabel(ctx, difference, count(difference))
+        val change = changeWords(ctx, difference)
         MutedText(
             if (s.offset > 0) stringResource(R.string.insx_compare_line, change, s.previousLabel.orEmpty()) else samePointLine(ctx, s.grain, change),
             Modifier.weight(1f),

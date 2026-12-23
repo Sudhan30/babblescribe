@@ -114,7 +114,7 @@ class InspectHarness(unittest.TestCase):
             if args[1:3] == ["dump", "resources"]:
                 return resources
             if "--file" in args:
-                return "<paths><cache-path path='voice-exports/'/></paths>"
+                return "<paths><cache-path path='voice-exports/'/><cache-path path='recap-pictures/'/></paths>"
             return xml
 
         with mock.patch.object(audit, "run", side_effect=fake_run), \
