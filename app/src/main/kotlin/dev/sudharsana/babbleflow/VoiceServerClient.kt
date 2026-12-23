@@ -47,7 +47,7 @@ class VoiceServerClient(private val context:Context,
     private val config:ServerConfig=PairedServer.capture(context).first,private val key:String=PairedServer.capture(context).second,
     /** Phone and my server only: every call, the capability probe included, needs the address to resolve to the user's own network. Built per client so the resolver in force is the one used. */
     private val ownNetworkOnly:Boolean=false,
-    /** Whether a recording is a meeting's. Asked only for an interrupted one while history is off. */
+    /** Whether a recording is a meeting's. Asked only for one that would otherwise be held ([DiscardedTakes.held]). */
     private val isMeeting:(String)->Boolean={MeetingRuntime.get(context).hasMeetingRow(it)}) {
     private val http=if(ownNetworkOnly)TextCall.client(180,ownNetworkOnly=true) else client
     private val base=config.endpoint().removeSuffix("/audio/transcriptions")
@@ -88,9 +88,7 @@ class VoiceServerClient(private val context:Context,
     }
     suspend fun capabilities()=json("/capabilities")
     /** The record as it is now. A mark can land at any point of an upload, so this is asked again before each part is sent. */
-    private fun uploadable(store:VoiceRecordingStore,id:String):VoiceRecording=store.get(id).also {if(it.status==VoiceRecording.DISCARDED || heldForHistory(it))throw DiscardedRecording()}
-    /** A take cut off by a process death may have run with history switched off, so while it is off such a take waits. Nothing is deleted. */
-    private fun heldForHistory(record:VoiceRecording)=record.status=="interrupted" && !context.appPrefs().getBoolean("save_history",true) && !isMeeting(record.id)
+    private fun uploadable(store:VoiceRecordingStore,id:String):VoiceRecording=store.get(id).also {if(it.status==VoiceRecording.DISCARDED || DiscardedTakes.held(context,it,isMeeting))throw DiscardedRecording()}
     /** Uploads one recording. The only way audio or words reach the library on the server, so this is where [DiscardedRecording] is refused. */
     suspend fun sync(store:VoiceRecordingStore,id:String)=syncMutex.withLock {withContext(Dispatchers.IO) {
         try {

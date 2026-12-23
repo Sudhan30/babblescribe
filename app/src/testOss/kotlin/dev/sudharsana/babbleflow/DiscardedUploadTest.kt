@@ -138,6 +138,45 @@ class DiscardedUploadTest {
         assertEquals(2, sent("/recordings/$meeting/chunks/"))
     }
 
+    private fun historyOff() { app.appPrefs().edit().putBoolean("save_history", false).commit() }
+    private fun pass() = runBlocking { VoiceSyncWorker.syncRecords(store, { false }) { client().sync(store, it) } }
+
+    /** Left behind by a process death, or still being transcribed: neither is settled. */
+    @Test fun aTranscribingTakeWaitsWhileHistoryIsOff() {
+        val stale = recording("stale"); val live = recording("live"); val done = recording("done")
+        for (id in listOf(stale, live)) store.modify(id) { it.copy(status = "transcribing") }
+        store.modify(done) { it.copy(status = "complete") }
+        LiveWork.register(live, LiveKind.TAKE_WRITE)
+        historyOff()
+        try { assertTrue(pass()) } finally { LiveWork.unregister(live) }
+        assertEquals(0, sent("/recordings/$stale")); assertEquals(0, sent("/recordings/$live"))
+        assertEquals("what is settled still goes", 2, sent("/recordings/$done/chunks/"))
+        assertTrue(store.exists(stale) && store.exists(live))
+    }
+
+    @Test fun aSavedTakeWhoseJobIsStillLiveWaitsAndGoesOnceItIsOver() {
+        val id = recording("a")
+        LiveWork.register(id, LiveKind.TAKE_WRITE)
+        historyOff()
+        try { assertTrue(pass()); assertEquals(0, sent("/recordings/$id")) } finally { LiveWork.unregister(id) }
+        assertTrue(pass())
+        assertEquals(2, sent("/recordings/$id/chunks/"))
+    }
+
+    @Test fun aMeetingStillSyncsWhileHistoryIsOff() {
+        val id = recording("m"); store.modify(id) { it.copy(status = "transcribing") }
+        historyOff()
+        runBlocking { VoiceServerClient(app, config(), "k", isMeeting = { true }).sync(store, id) }
+        assertEquals(2, sent("/recordings/$id/chunks/"))
+    }
+
+    @Test fun historySwitchedOffBetweenTwoPartsHoldsATranscribingTake() {
+        val id = recording("a"); store.modify(id) { it.copy(status = "transcribing") }
+        onRequest = { if ("/chunks/0" in it) historyOff() }
+        assertTrue(runCatching { runBlocking { client().sync(store, id) } }.exceptionOrNull() is DiscardedRecording)
+        assertEquals(1, sent("/recordings/$id/chunks/"))
+    }
+
     @Test fun aMarkSetBetweenTwoCleanupPartsStopsTheUpload() {
         val id = recording("a"); val revision = "a".repeat(64)
         repeat(2) { store.clean(id, revision, it, "clean") }

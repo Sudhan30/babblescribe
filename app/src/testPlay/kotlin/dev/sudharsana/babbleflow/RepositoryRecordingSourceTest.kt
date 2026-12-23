@@ -32,6 +32,23 @@ class RepositoryRecordingSourceTest {
         kit.delete()
     }
 
+    @Test fun `with history off a recording that is not settled is listed as held, a settled one and a meeting are not`() {
+        val kit = LibraryKit(app)
+        kit.add("done", FakeBackupRecording.pcm(1, 2), status = "complete")
+        kit.add("cut", FakeBackupRecording.pcm(2, 2), status = "interrupted")
+        kit.add("busy", FakeBackupRecording.pcm(3, 2), status = "transcribing")
+        kit.add("meeting", FakeBackupRecording.pcm(4, 2), status = "transcribing")
+        val source = RepositoryBackupSource(app, { kit.store }, isMeeting = { it == "meeting" }) { error("the notes are not part of this test") }
+        fun held() = runBlocking { source.recordings() }.filter { it.held }.map { it.id }.toSet()
+        assertEquals(emptySet<String>(), held())
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        try {
+            assertEquals(setOf("cut", "busy"), held())
+            assertEquals(4, runBlocking { source.recordings() }.size)
+        } finally { app.appPrefs().edit().putBoolean("save_history", true).commit() }
+        kit.delete()
+    }
+
     @Test fun `a private take is never in the library, so it is never listed`() {
         val kit = LibraryKit(app)
         kit.add("kept", FakeBackupRecording.pcm(1, 2))

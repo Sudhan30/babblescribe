@@ -8,6 +8,8 @@ enum class LiveKind {
     TAKE,
     /** A take whose audio the microphone threads are still storing. It can outlast the controller's session ([TAKE]): Stop, then Cancel. */
     TAKE_WRITE,
+    /** The take while it records or is transcribed. Narrower than [TAKE], which lasts while a result or an error is on screen. */
+    TAKE_RUNNING,
     MEETING_PASS, LABEL_RUN, SHARE_IMPORT,
 }
 
@@ -56,7 +58,10 @@ object LiveWork {
     fun ids(): Set<String> = mutable.value.mapTo(HashSet()) { it.id }
 
     /** Whether a job other than a take has [id]. A take keeps its own phase rules in [NoteDeletion]. */
-    fun isLiveOutsideTake(id: String): Boolean = id.isNotBlank() && mutable.value.any { it.id == id && it.kind != LiveKind.TAKE }
+    fun isLiveOutsideTake(id: String): Boolean = id.isNotBlank() && mutable.value.any { it.id == id && it.kind != LiveKind.TAKE && it.kind != LiveKind.TAKE_RUNNING }
+
+    /** Whether a take with [id] is running: recording, being transcribed, or its audio still being stored. */
+    fun isTakeRunning(id: String): Boolean = mutable.value.any { it.id == id && (it.kind == LiveKind.TAKE_RUNNING || it.kind == LiveKind.TAKE_WRITE) }
 
     /** Whether a take is live: a session the controller holds, from the moment recording starts until the session is cleared. */
     fun takeLive(): Boolean = mutable.value.any { it.kind == LiveKind.TAKE }

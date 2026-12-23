@@ -641,6 +641,25 @@ class StudioFlowControllerTest {
         } finally {PhoneOnly.set(c,false)}
         controller.close()
     }
+    private fun held(local:VoiceRecordingStore,id:String)=DiscardedTakes.held(c,local.get(id),isMeeting={false})
+    /** A stored recording is held only while a take is running, not while its result or error is on screen. */
+    @Test fun aRunningTakeIsHeldAndOneThatHasEndedIsNot() {
+        liveTake({throw java.io.IOException("offline")},StudioPhase.ERROR) {controller,local,id,held->
+            switchHistory(false)
+            assertFalse("the take has ended as kept",held(local,id))
+            // The same under the id the controller still holds for the error on screen.
+            val shown=controller.state.value.sessionId
+            local.create(shown,16000);local.append(shown,TestPcm.speechMs(1_000));local.modify(shown) {it.copy(status="saved")}
+            assertFalse("nothing is running",held(local,shown))
+            controller.cancel();held.runAll()
+            controller.start();val next=controller.state.value.sessionId
+            local.create(next,16000);local.append(next,TestPcm.speechMs(1_000));local.modify(next) {it.copy(status="saved")}
+            assertTrue("running",held(local,next))
+            assertFalse("a running take is the studio's own rule for deletes",LiveWork.isLiveOutsideTake(next))
+            controller.cancel();held.runAll()
+            assertFalse(local.exists(next) && held(local,next))
+        }
+    }
     @Test fun aTakeThatIsDiscardedIsNeverSaidToBeInNotes() {
         liveTake({switchHistory(false);SpeechOutcome.Text("",null)},StudioPhase.ERROR) {controller,local,id,held->
             assertEquals(VoiceRecording.DISCARDED,local.get(id).status)

@@ -14,6 +14,7 @@ internal class SnippetsRead(val set: SnippetSet?, val unreadable: Boolean, val u
 internal class RepositoryBackupSource(
     private val context: Context,
     private val recordingStore: () -> VoiceRecordingStore = { VoiceRecordingStore.get(context) },
+    private val isMeeting: (String) -> Boolean = { MeetingRuntime.get(context).hasMeetingRow(it) },
     /** The snippets to back up with the settings. */
     private val snippets: () -> SnippetsRead = {
         runCatching { SnippetStore.get(context).load().let { if (it.unreadable) SnippetsRead(null, true) else SnippetsRead(BackupArchive.snippets(it.set), false) } }.getOrDefault(SnippetsRead(null, true))
@@ -28,7 +29,7 @@ internal class RepositoryBackupSource(
     }
 
     /**
-     * The saved recordings of the voice library. A take that is still being recorded or restored is skipped, and so is generated speech (not
+     * The saved recordings of the voice library. One that history holds back ([DiscardedTakes.held]) is listed as held. A take that is still being recorded or restored is skipped, and so is generated speech (not
      * the user's own recording). Private takes are never in the library: Studio keeps them in a throwaway store in the cache directory and
      * drops their audio, so there is nothing here to leave out by accident; this lists the library and nothing else.
      */
@@ -36,7 +37,7 @@ internal class RepositoryBackupSource(
         val store = recordingStore()
         val found = store.root.listFiles().orEmpty().filter { it.isDirectory && File(it, "manifest").exists() }
             .mapNotNull { dir -> runCatching { store.get(dir.name) }.getOrNull()?.takeIf { it.id == dir.name } }
-        return found.filter { it.status !in NOT_BACKED_UP && it.chunks > 0 }.sortedByDescending { it.createdAt }.map { StoreRecording(store, it) }
+        return found.filter { it.status !in NOT_BACKED_UP && it.chunks > 0 }.sortedByDescending { it.createdAt }.map { StoreRecording(store, it, DiscardedTakes.held(context, it, isMeeting)) }
     }
 
 
@@ -81,7 +82,7 @@ internal fun localRecordingSummary(root: File): Pair<Int, Long> {
 }
 
 /** One recording of the voice library as frames: the segments are read and decrypted one at a time as the stream is read. */
-internal class StoreRecording(private val store: VoiceRecordingStore, private val record: VoiceRecording) : BackupRecording {
+internal class StoreRecording(private val store: VoiceRecordingStore, private val record: VoiceRecording, override val held: Boolean = false) : BackupRecording {
     override val id get() = record.id
     override val createdAt get() = record.createdAt
     override val sampleRate get() = record.sampleRate

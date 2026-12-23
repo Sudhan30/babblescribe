@@ -14,12 +14,22 @@ import android.content.Context
  * | Deleted | Only after the mark and the queue. A record that cannot be read is kept. A take marked at the end of transcription is deleted when its result is closed, so it can still be polished again. |
  * | Swept | Whatever is still marked is tried again at each app start ([sweep]), unless a job has it. Until then the leftover audio row counts it, also with history off; Keep never hides it. |
  * | Removed by hand | The person may delete it there ([remove]). The phone copy goes. If a server delete was needed and could not be queued, they are told a copy may still be on that server ([Removal.COPY_MAY_REMAIN]). |
- * | Held | Not marked: a take cut off by a process death (`interrupted`, not a meeting) is not sent while history is off, and goes once it is on. |
+ * | Held | Not marked, only waiting ([held]): while history is off, a recording that is not a meeting and not settled is neither synced nor backed up. Not settled: `interrupted`, `transcribing`, or not `complete` while a take with it is running (recording, transcribing or still storing). It goes on a later pass once it ended as kept or history is on again. Nothing is deleted, and a backup keeps the copy it already has. |
  *
  * If neither the mark nor the delete can be written, the take stays as it was stored.
  */
 internal object DiscardedTakes {
     /** Marks, queues and deletes. True when nothing of the take is left on the phone. */
+    /**
+     * The Held row of the table: whether [record] may not leave the phone for now. Asked by everything that sends a recording off it.
+     * [isMeeting] is asked only for a recording that would otherwise be held. Reads preferences and maybe a database, so not on the main thread.
+     */
+    fun held(context: Context, record: VoiceRecording, isMeeting: (String) -> Boolean = { MeetingRuntime.get(context).hasMeetingRow(it) }): Boolean {
+        if (context.appPrefs().getBoolean("save_history", true)) return false
+        val unsettled = record.status == "interrupted" || record.status == "transcribing" ||
+            (record.status != "complete" && LiveWork.isTakeRunning(record.id))
+        return unsettled && !isMeeting(record.id)
+    }
     fun purge(store:VoiceRecordingStore,id:String,enqueue:(VoiceRecording)->Unit,delete:(VoiceRecordingStore,String)->Unit={s,i->s.delete(i)}):Boolean {
         if(!store.exists(id))return true
         // The record as stored now, never a caller's copy: an upload may have written the server's name since that was read.

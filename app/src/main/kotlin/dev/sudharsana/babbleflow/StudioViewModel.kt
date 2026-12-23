@@ -1448,8 +1448,16 @@ class StudioViewModel internal constructor(private val controller:StudioControll
 internal class LiveTakeState(private val inner:MutableStateFlow<StudioState>):MutableStateFlow<StudioState> by inner {
     private val lock=Any()
     private var registered:String?=null
+    private var running:String?=null
     private fun sync(next:StudioState) {
         val id=next.sessionId.takeIf {it.isNotBlank()}
+        val busy=id?.takeIf {next.phase in ACTIVE_PHASES}
+        if(busy!=running) {
+            // The new one first, so a take that goes on under another id is never seen as not running.
+            if(busy!=null)LiveWork.register(busy,LiveKind.TAKE_RUNNING)
+            running?.let {LiveWork.unregister(it,LiveKind.TAKE_RUNNING)}
+            running=busy
+        }
         if(id==registered)return
         registered?.let {LiveWork.unregister(it,LiveKind.TAKE)}
         if(id!=null)LiveWork.register(id,LiveKind.TAKE)
