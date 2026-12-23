@@ -80,11 +80,29 @@ class WrapperJar(unittest.TestCase):
             self.assertIn("not the expected Gradle wrapper", result.stderr)
             self.assertFalse((root / "gradlew-args").exists(), "gradlew ran")
 
+    def test_the_owner_validation_build_stops_on_a_changed_jar_before_gradle_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = scratch(tmp, "build-google-backup-validation.sh", "check-wrapper-jar.sh")
+            (root / JAR).write_bytes(b"not the wrapper")
+            result = run(root, "scripts/build-google-backup-validation.sh")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("not the expected Gradle wrapper", result.stderr)
+            self.assertFalse((root / "gradlew-args").exists(), "gradlew ran")
+
+    def test_the_bundle_check_stops_on_a_changed_jar_before_gradle_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = scratch(tmp, "verify-bundle.sh", "check-wrapper-jar.sh")
+            (root / JAR).write_bytes(b"not the wrapper")
+            result = run(root, "scripts/verify-bundle.sh", "app.aab", "app.apk")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("not the expected Gradle wrapper", result.stderr)
+            self.assertFalse((root / "gradlew-args").exists(), "gradlew ran")
+
 
 class BundleClasspathLookup(unittest.TestCase):
     def test_gradle_gets_no_signing_variable_and_leaves_no_daemon(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = scratch(tmp, "verify-bundle.sh")
+            root = scratch(tmp, "verify-bundle.sh", "check-wrapper-jar.sh")
             # The stub prints no classpath, so the script stops right after the lookup.
             result = run(root, "scripts/verify-bundle.sh", "app.aab", "app.apk")
             self.assertIn("could not resolve the bundletool classpath", result.stderr)

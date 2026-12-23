@@ -9,6 +9,8 @@ set -euo pipefail
 aab="${1:?usage: $0 <bundle.aab> <play.apk>}"
 apk="${2:?usage: $0 <bundle.aab> <play.apk>}"
 cd "$(dirname "$0")/.."
+# Checked before any use of ./gradlew: its jar is a committed binary, and this script holds the signing key.
+scripts/check-wrapper-jar.sh
 : "${BABBLESCRIBE_KEYSTORE:?}" "${BABBLESCRIBE_KEYSTORE_PASSWORD:?}"
 alias_name="${BABBLESCRIBE_KEY_ALIAS:-${BABBLEFLOW_KEY_ALIAS:-murmur}}" # brand-legacy: alias inside the existing release keystore, BABBLEFLOW_KEY_ALIAS as Gradle honours it
 # bundletool 1.18.3 and its dependencies come from Gradle, so every jar is checked against gradle/verification-metadata.xml.
