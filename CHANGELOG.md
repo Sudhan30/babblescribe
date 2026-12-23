@@ -24,6 +24,11 @@ the app, it does not belong here.
 * Fixed: in Chinese, the day and time of your busiest hours now use the Chinese comma.
 * New: Insights has a Month and year recap of your last full month and year, with your words, time saved, days, longest streak, busiest time and longest note.
 * New: you can share the recap as a picture. It holds numbers, a chart of each day or month and the period, never your words.
+* Fixed: in Japanese, polishing now has one name everywhere, 整形, including the two style names.
+* Fixed: in Chinese, the app now uses Chinese punctuation and 你 throughout, and calls a count of words 词数.
+* Fixed: in Italian, the Insights comparison with a past week now reads as a sentence.
+* Fixed: Insights sentences that name a week, month or year now read correctly in English, Spanish, French, Italian, Portuguese and Turkish.
+* Fixed: in Turkish, the Back button to Insights no longer shows a stray dot on its first letter.
 
 ## 0.35.0: Smoother dictation and notes
 

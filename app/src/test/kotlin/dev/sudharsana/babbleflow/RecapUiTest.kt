@@ -142,7 +142,7 @@ class RecapUiTest {
     @Test fun theEmptyPageSaysWhatARecapNeeds() {
         recap(emptyList())
         waitTag("recap-empty")
-        compose.onNodeWithText("A recap needs at least 3 saved dictations in a past month or year, or this year from December.").assertExists()
+        compose.onNodeWithText("A recap needs at least 3 saved dictations in a past month or year. From December, this year counts too.").assertExists()
     }
 
     @Test fun theCardAndThePageAreNamedAfterWhatTheyHold() {
