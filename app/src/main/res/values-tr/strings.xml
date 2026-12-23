@@ -1968,7 +1968,7 @@
     <string name="l10n_su_f_not_now">Şimdi değil</string>
     <string name="l10n_su_q_title">Yeni bir kayıt başlatılsın mı?</string>
     <string name="l10n_su_q_body">Kaydedilmemiş mevcut metin silinecek. Saklamak istiyorsanız önce kopyalayın veya düzenlemelerinizi kaydedin.</string>
-    <string name="studio_new_retry_body">Sözleriniz kaydedildi. Yeni bir kayıt başlatırsanız bu kaydın iyileştirmesini artık burada yeniden deneyemezsiniz.</string>
+    <string name="studio_new_retry_body">Sözleriniz kaydedildi. Yeni bir kayıt başlatırsanız bu kaydın metnini iyileştirmeyi artık burada yeniden deneyemezsiniz.</string>
     <string name="l10n_su_q_start">Yeni kaydı başlat</string>
     <string name="l10n_su_q_keep">Mevcut metni koru</string>
     <string name="l10n_su_d_saved">Tanılama kaydedildi. Dosyayı yalnızca isterseniz paylaşın.</string>

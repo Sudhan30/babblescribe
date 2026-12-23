@@ -1968,7 +1968,7 @@
     <string name="l10n_su_f_not_now">Agora não</string>
     <string name="l10n_su_q_title">Iniciar uma nova gravação?</string>
     <string name="l10n_su_q_body">O texto atual não salvo será apagado. Copie-o ou salve suas edições antes, se quiser mantê-lo.</string>
-    <string name="studio_new_retry_body">Suas palavras estão salvas. Se você iniciar uma nova gravação, não poderá mais tentar refinar esta aqui.</string>
+    <string name="studio_new_retry_body">Suas palavras estão salvas. Se você iniciar uma nova gravação, não poderá mais tentar de novo aqui o refinamento desta.</string>
     <string name="l10n_su_q_start">Iniciar nova gravação</string>
     <string name="l10n_su_q_keep">Manter o texto atual</string>
     <string name="l10n_su_d_saved">Diagnóstico salvo. Compartilhe o arquivo somente se quiser.</string>
