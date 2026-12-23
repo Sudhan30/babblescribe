@@ -176,4 +176,8 @@
         <item quantity="one">%1$s語を音声入力しました</item>
         <item quantity="other">%1$s語を音声入力しました</item>
     </plurals>
+    <plurals name="recap_empty_body">
+        <item quantity="one">ふりかえりには、過去の月か年、または12月以降の今年に、保存した音声入力が%1$d件以上必要です。</item>
+        <item quantity="other">ふりかえりには、過去の月か年、または12月以降の今年に、保存した音声入力が%1$d件以上必要です。</item>
+    </plurals>
 </resources>

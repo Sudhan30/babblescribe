@@ -141,6 +141,15 @@ object Insights {
             entries.any {it.pinned},
         )
     }
+    /** The notes any figure may count: the person's own dictations, once each, never from the future. */
+    fun counted(entries:List<TranscriptEntry>,now:Instant):List<TranscriptEntry> =
+        entries.ownDictation().distinctBy {it.id}.filter {it.createdAt>=0 && it.createdAt<=now.toEpochMilli()}
+    /** The longest run of consecutive days in [days], which are distinct and in ascending order. */
+    fun longestRun(days:List<LocalDate>):Int {
+        var longest=0;var run=0;var last:LocalDate?=null
+        days.forEach {day->run=if(last?.plusDays(1)==day)run+1 else 1;longest=maxOf(longest,run);last=day}
+        return longest
+    }
     /**
      * Figures for one period of [grain], [offset] periods before the current one (0 is now). The comparison covers the same point
      * of the previous period while the current one is still running, and the whole previous period otherwise. [filter] narrows
@@ -149,9 +158,11 @@ object Insights {
     fun calculate(
         entries:List<TranscriptEntry>,grain:InsightGrain,now:Instant=Instant.now(),zone:ZoneId=ZoneId.systemDefault(),
         offset:Int=0,filter:InsightFilter=InsightFilter(),hidden:Set<String> = emptySet(),c:Context?=null,
+        /** False leaves the word lists empty. Counting them reads every word of the period, and a caller with no use for them skips it. */
+        wordStats:Boolean=true,
     ):InsightStats {
         val current=now.atZone(zone);val today=current.toLocalDate()
-        val valid=entries.ownDictation().distinctBy {it.id}.filter {it.createdAt>=0 && it.createdAt<=now.toEpochMilli()}
+        val valid=counted(entries,now)
         val all=valid.filter {filter.matches(it)}
             .map {val at=Instant.ofEpochMilli(it.createdAt).atZone(zone);Take(it,at.toLocalDate(),it.words.toLong(),at.hour)}
         val step=if(grain==InsightGrain.ALL)0 else offset.coerceAtLeast(0)
@@ -167,8 +178,7 @@ object Insights {
         val activeSet=active.toSet();var cursor=if(today in activeSet)today else today.minusDays(1);var streak=0
         val streakDays=linkedSetOf<LocalDate>()
         while(cursor in activeSet) {streak++;streakDays+=cursor;cursor=cursor.minusDays(1)}
-        var longest=0;var run=0;var last:LocalDate?=null
-        active.forEach {day->run=if(last?.plusDays(1)==day)run+1 else 1;longest=maxOf(longest,run);last=day}
+        val longest=longestRun(active)
         val previousTakes=if(before!=null) {
             val from=before.start.atStartOfDay(zone).toInstant().toEpochMilli()
             val wholeEnd=before.endExclusive.atStartOfDay(zone).toInstant().toEpochMilli()-1
@@ -198,7 +208,7 @@ object Insights {
             takes.count {it.entry.text!=it.entry.original && insightCleanup(it.entry)==InsightCleanup.NOT_CLEANED && it.entry.cleanupOutcome!="empty"},
             ran.count {it.entry.text!=it.entry.original},
         )
-        val wordLists=InsightWordCounter.build(takes.sortedBy {it.entry.createdAt}.map {it.entry.original},previousTakes?.map {it.entry.original},hidden)
+        val wordLists=if(!wordStats)InsightWordLists.EMPTY else InsightWordCounter.build(takes.sortedBy {it.entry.createdAt}.map {it.entry.original},previousTakes?.map {it.entry.original},hidden)
         fun input(t:Take)=PaceInput(t.day,t.words,t.entry.durationMs,insightSourceKey(t.entry),t.entry.id)
         val pace=InsightsPace.pace(all.map(::input),takes.map(::input),grain,start,end,today)
         val length=InsightsPace.length(takes.map(::input),zone)

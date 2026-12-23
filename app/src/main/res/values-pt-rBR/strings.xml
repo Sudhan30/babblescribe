@@ -1188,7 +1188,6 @@
     <string name="insx_fig_not_recorded">Não registrado</string>
     <string name="insx_filtered_note">Visualização filtrada: %1$s. Esses números não representam todo o seu histórico.</string>
     <string name="insx_compare_line">%1$s em comparação com %2$s.</string>
-    <string name="insx_compare_same_point">o mesmo ponto do período anterior (%1$s)</string>
     <string name="insx_title_yearly">Seu ritmo anual</string>
     <string name="insx_title_monthly">Seu ritmo mensal</string>
     <string name="insx_title_daily">Seu ritmo diário</string>
@@ -1534,7 +1533,6 @@
     <string name="insy_recap_open_longest">Abrir a nota mais longa, %1$s</string>
     <string name="insy_recap_include">Incluir as palavras principais ao compartilhar</string>
     <string name="insy_recap_include_sup">Desativado por padrão. As palavras vêm das suas notas.</string>
-    <string name="insy_recap_share">Compartilhar resumo</string>
     <string name="insy_rs_title">BabbleScribe · semana de %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
     <string name="insy_rs_up">%1$d palavras a mais que na semana anterior</string>
@@ -2755,4 +2753,13 @@
     <string name="insy_dur_m">%1$d min</string>
     <string name="insights_streak_current">Sequência atual: %1$s</string>
     <string name="insights_streak_current_filtered">Sequência atual com estes filtros: %1$s</string>
+    <string name="routes_title_recap">Resumo do mês e do ano</string>
+    <string name="routes_back_recap">resumo do mês e do ano</string>
+    <string name="recap_so_far">%1$s até agora</string>
+    <string name="recap_days">Dias com ditado</string>
+    <string name="recap_streak">Maior sequência</string>
+    <string name="recap_empty_title">Ainda não há resumo</string>
+    <string name="insx_same_point_week">%1$s em comparação com o mesmo momento da semana passada.</string>
+    <string name="insx_same_point_month">%1$s em comparação com o mesmo momento do mês passado.</string>
+    <string name="insx_same_point_year">%1$s em comparação com o mesmo momento do ano passado.</string>
 </resources>

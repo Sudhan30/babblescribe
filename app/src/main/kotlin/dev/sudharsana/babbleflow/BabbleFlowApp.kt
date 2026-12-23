@@ -354,6 +354,7 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
                             onUnsaved={if(!closed) {entry.savedStateHandle[NOTE_UNSAVED]=it;typed(id,it)}})
                     }
                     composable(Routes.INSIGHTS) {InsightsScreen(activity,prefs,entries,revision,historyLoading,historyError,::navigate,onRecord=::recordInPlace)}
+                    composable(Routes.RECAP) {RecapScreen(activity,prefs,entries,historyLoading,historyError,revision=revision)}
                     composable(Routes.HOME) {
                         if(firstRunShown)FirstRunFlow(activity,prefs,studio,studioState,{choice->
                             val route=FirstRun.choose(prefs,choice)

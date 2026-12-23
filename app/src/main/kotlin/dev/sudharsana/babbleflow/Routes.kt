@@ -48,6 +48,8 @@ internal object Routes {
     const val STUDIO = "studio"
     const val MEETING = "meeting"
     const val INSIGHTS = "insights"
+    /** A month or a year looked back on, opened from Insights. */
+    const val RECAP = "recap"
     const val LICENCES = "licences"
     const val MODEL_LICENCES = "model-licences"
     const val USAGE = "usage"
@@ -113,6 +115,7 @@ internal object Routes {
         Destination(MEETING_VIEW, R.string.routes_title_meeting, R.string.routes_back_meeting, emptyList(), null, false),
         Destination(MEETING_NOTE, R.string.routes_title_history, R.string.routes_back_history, listOf(HISTORY), BarItem.NOTES, false),
         Destination(INSIGHTS, R.string.routes_title_insights, R.string.routes_back_insights, emptyList(), BarItem.NOTES, true),
+        Destination(RECAP, R.string.routes_title_recap, R.string.routes_back_recap, listOf(INSIGHTS), BarItem.NOTES, true),
         Destination(LICENCES, R.string.routes_title_licences, R.string.routes_back_licences, underSettings, null, false),
         Destination(MODEL_LICENCES, R.string.routes_title_model_licences, R.string.routes_back_model_licences, underSettings, null, false),
         Destination(USAGE, R.string.routes_title_usage, R.string.routes_back_usage, underSettings, null, false),

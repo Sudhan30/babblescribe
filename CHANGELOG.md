@@ -16,6 +16,7 @@ the app, it does not belong here.
 * Fixed: an edit you save on a language tab of a note stays on that tab, and Original keeps your words.
 * Fixed: the word count on Home, on a note and in its versions now follows your phone's language, and a note no longer says "Polished" twice.
 * Fixed: "Get a key" for Anthropic now opens its current page.
+* New: Insights has a Month and year recap of your last full month and year, with your words, time saved, days, longest streak, busiest time and longest note.
 
 ## 0.35.0: Smoother dictation and notes
 
