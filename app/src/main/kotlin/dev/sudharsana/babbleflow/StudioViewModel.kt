@@ -1319,6 +1319,7 @@ class StudioController(
         val shown=if(polishRuns(noteSource,override))selected else selected.copy(automaticCleanup=null,cleanupWarning=null)
         timing=null;frozenLanguage=null;id=noteId ?: record.id;created=record.createdAt;route=shown;this.override=override;rerunSession=override!=null;policy=history.policy();active=AtomicBoolean(true)
         takePhrase=commandPhrase(noteSource)
+        pairedPolishingSince=PairedForgets.mark().takeIf {shown.automaticCleanup?.paired!=null}
         mutable.value=StudioState(sessionId=id,source=noteSource,durationMs=record.durationMs,locked=true,commandPhrase=takePhrase).carry(mutable.value)
         audio=CapturedAudio(recording=record,store=VoiceRecordingStore.get(context))
         // A finished recording re-transcribes in full (a deliberate choice, often with a new model). An unfinished one continues after its saved parts, so nothing is sent twice.

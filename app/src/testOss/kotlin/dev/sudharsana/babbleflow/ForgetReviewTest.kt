@@ -184,6 +184,28 @@ class ForgetReviewTest : PolishStylesFixture() {
         assertEquals(emptyList<String>(), polishRequests())
     }
 
+    @Test fun `a recording from Notes stopped by Forget is not polished by the next step`() = runTest(dispatcher) {
+        second(); flow(paired, next); cloudPolishingBehind()
+        VoiceRecordingStore.resetForTest()
+        val store = VoiceRecordingStore.get(c)
+        val id = UUID.randomUUID().toString()
+        store.create(id, 16000); store.append(id, TestPcm.speech1s())
+        val record = store.modify(id) { it.copy(status = "saved") }
+        val controller = controller()
+        onRequest = { r ->
+            if (r.path!!.endsWith("/capabilities")) MockResponse().setBody(oldCaps)
+            else { forgetMidRequest(); ok().setSocketPolicy(SocketPolicy.NO_RESPONSE) }
+        }
+        controller.recover(record)
+        until("never stopped") { controller.state.value.phase == StudioPhase.ERROR }
+        assertEquals(Problems.SERVER_FORGOTTEN, controller.state.value.message)
+        toldFirst(controller, "Conn b")
+        controller.retry(); settle(controller)
+        assertEquals("ok", controller.state.value.text?.text)
+        assertEquals(emptyList<String>(), polishRequests())
+        VoiceRecordingStore.resetForTest()
+    }
+
     private fun job(id: String, state: ShareState, pieces: Int) =
         assertTrue(ShareJobs.get(c).add(ShareJob(id, ShareDestination.FLOW, "en", 1, state, piecesDone = pieces, historyEpoch = 0)))
 
