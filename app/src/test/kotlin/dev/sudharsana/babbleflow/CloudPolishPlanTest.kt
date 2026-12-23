@@ -66,6 +66,15 @@ class CloudPolishPlanTest {
         assertEquals(" ", join("It was 5", "-3 outside"))
     }
 
+    @Test fun `Chinese, Japanese and lettered list items keep their new line`() {
+        for (item in listOf("1、牛奶", "12、鸡蛋", "1.牛奶", "2)たまご", "3．パン", "4）卵", "a) bread", "B) eggs")) {
+            assertEquals(item, "\n", CloudPolishPlan.join("and then we ", "buy it", "Shopping", item))
+            assertEquals(item, "\n", CloudPolishPlan.join("and then we ", "buy it", "Shopping:\n$item", "and more"))
+        }
+        for (words in listOf("3.5 percent", "2026. Then", "2026 was good", "2026、然后", "a)nd so", "ab) no"))
+            assertEquals(words, " ", CloudPolishPlan.join("and then we ", "buy it", "We said", words))
+    }
+
     @Test fun `only Chinese and Japanese join without a space`() {
         assertEquals(" ", CloudPolishPlan.join("สวัสดี\n", "ครับ", "สวัสดี", "ครับ"))
         assertEquals(" ", CloudPolishPlan.join("ខ្ញុំ\n", "ទៅ", "ខ្ញុំ", "ទៅ"))

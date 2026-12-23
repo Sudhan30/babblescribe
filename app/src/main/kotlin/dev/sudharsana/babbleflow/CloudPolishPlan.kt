@@ -85,7 +85,7 @@ internal object CloudPolishPlan {
     }
 
     /** The start of a list item, a heading, a quote or a table row. */
-    private val LINE_MARKER = Regex("^[ \\t]*(?:(?:[-*+•‣◦]|#{1,6}|[0-9]{1,2}[.)])[ \\t]|[・>|])")
+    private val LINE_MARKER = Regex("^[ \\t]*(?:(?:[-*+•‣◦]|#{1,6}|[0-9]{1,2}[.)]|[A-Za-z]\\))[ \\t]|[0-9]{1,2}[、．）]|[0-9]{1,2}[.)][\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]|[・>|])")
     private const val SENTENCE_ENDS = ".!?…。！？｡؟۔।॥။។"
     /** Sentence ends that no space follows. */
     private const val WIDE_ENDS = "。！？"
