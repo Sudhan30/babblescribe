@@ -91,15 +91,17 @@ private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigure
     val today = (now ?: Instant.now()).atZone(zone).toLocalDate()
     // A newer choice cancels the calculation in hand: it then stops between steps and its figures are never shown.
     LaunchedEffect(entries, kind, picked, typing, today, zone, revision) {
+        // The choice is taken now: the calculation must work out what was asked, not what the chips say by the time it runs.
         val asked = kind to picked
+        val (wantKind, wantStart) = asked
         page = withContext(work) {
             val at = now ?: Instant.now()
             val periods = PeriodRecaps.periods(entries, at, zone)
             val lead = periods.lead
-            val grain = InsightGrain.entries.firstOrNull { it.name == kind } ?: lead?.grain
+            val grain = InsightGrain.entries.firstOrNull { it.name == wantKind } ?: lead?.grain
                 ?: if (periods.months.isNotEmpty()) InsightGrain.MONTH else InsightGrain.YEAR
             val list = periods.of(grain).ifEmpty { periods.months.ifEmpty { periods.years } }
-            val period = list.firstOrNull { it.start.toString() == picked } ?: list.firstOrNull { it == lead } ?: list.firstOrNull()
+            val period = list.firstOrNull { it.start.toString() == wantStart } ?: list.firstOrNull { it == lead } ?: list.firstOrNull()
             ensureActive()
             RecapPage(periods, period?.let { PeriodRecaps.figures(entries, it, at, zone, typing) }, asked)
         }

@@ -155,7 +155,8 @@ class RecapUiTest {
     private class Held : kotlinx.coroutines.CoroutineDispatcher() {
         private val queue = java.util.concurrent.LinkedBlockingQueue<Runnable>()
         override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { queue.add(block) }
-        fun run() { while (true) (queue.poll() ?: return).run() }
+        fun run() { while (runNext()) Unit }
+        fun runNext(): Boolean = queue.poll()?.also { it.run() } != null
     }
 
     @Test fun aProgressBarShowsWhileTheChosenPeriodIsStillBeingWorkedOut() {
@@ -169,6 +170,29 @@ class RecapUiTest {
         compose.onNodeWithTag("recap-loading").assertExists()
         assertEquals(listOf("October 2026"), texts("recap-period"))
         compose.waitUntilIdling { held.run(); texts("recap-period") == listOf("July 2026") }
+        absent("recap-loading")
+    }
+
+    @Test fun ofTwoChoicesMadeWhileNothingHasBeenWorkedOutOnlyTheSecondAppears() {
+        val held = Held()
+        val history = three("2025-05-05") + three("2026-07-05") + three("2026-10-05")
+        content { RecapScreen(compose.activity, compose.activity.appPrefs(), history, false, "", now = now, zone = zone, work = held) }
+        compose.waitUntilIdling { held.run(); texts("recap-period") == listOf("October 2026") }
+        compose.onNodeWithTag("recap-kind-YEAR").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("recap-previous").performClick()
+        compose.waitForIdle()
+        // One held step at a time, so a result of the first choice could not slip past unseen.
+        val seen = mutableSetOf<String>()
+        while (held.runNext()) {
+            // The step's result comes back through the main looper, and is on screen only after that and a recomposition.
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            compose.waitForIdle()
+            seen += texts("recap-period")
+        }
+        assertTrue("$seen", seen.isNotEmpty())
+        compose.waitUntilIdling { held.run(); texts("recap-period") == listOf("July 2026") }
+        assertEquals(setOf("October 2026", "July 2026"), seen + "October 2026" + "July 2026")
         absent("recap-loading")
     }
 }

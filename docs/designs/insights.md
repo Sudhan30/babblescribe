@@ -33,7 +33,7 @@ Decided 2026-12-21: the owner delegated the decision. The page opens with one pl
 
 ## Month and year recap
 
-Added after the first build. Where the card sits, which periods it offers and what it shows are in [INSIGHTS.md](../INSIGHTS.md), under Recap. Every figure comes from the same calculation as the rest of the page, over one month or year.
+Added after the first build. Where the card sits, which periods it offers and what it shows are in [INSIGHTS.md](../INSIGHTS.md), under Month and year recap. Every figure comes from the same calculation as the rest of the page, over one month or year.
 
 ## Definitions
 
