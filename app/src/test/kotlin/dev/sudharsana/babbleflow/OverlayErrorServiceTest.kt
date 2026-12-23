@@ -149,7 +149,7 @@ class OverlayErrorServiceTest {
         assertNull(panel()); assertEquals(PillKind.ERROR, service!!.pillSnapshot().kind)
         assertEquals(StudioPhase.ERROR, controller.state.value.phase)
         assertTrue("the take still offers Retry, so its audio is held", controller.state.value.retry)
-        // What the Recorder's Retry does once the key is fixed: the same audio is sent again.
+        // What the Recorder's Retry does once the cause has cleared with the same connection and key: the same audio is sent again.
         val sent = requests
         controller.retry()
         val deadline = System.currentTimeMillis() + 10_000

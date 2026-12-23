@@ -1180,6 +1180,7 @@ class DictationOverlayService : AccessibilityService() {
                             wm.updateViewLayout(feedbackView, it)
                         }
                     }
+                    applyDueReposition()
                     true
                 }
                 else -> false
@@ -2203,10 +2204,13 @@ class DictationOverlayService : AccessibilityService() {
     /** Runs a voice command. [onPlaced] hears what became of the answer when it was placed (only for a command with dictated words). */
     private fun runVoiceCommand(instruction: String, dictated: String?, privateTake: Boolean, onPlaced: (Placement) -> Unit = {}) {
         val commandGeneration = targetGeneration
+        // The take and the selection as the command began: by the time it fails, the shared state may hold another take.
+        val take = RecordingRuntime.get(this).state.value
+        val selection = selectedRange()
         // A command that cannot run never takes the words said before it with it: the reason is shown and they are delivered as a dictation.
         fun failed(reason: String) {
             toast(reason)
-            if (dictated != null) deliverWithoutCommand(dictated, onPlaced)
+            if (dictated != null) deliverWithoutCommand(dictated, take, selection, onPlaced)
             goIdle()
         }
         // A refusal known before any request. A newer take or a torn down service owns the overlay by the time it runs: it then places nothing.
@@ -2284,16 +2288,31 @@ class DictationOverlayService : AccessibilityService() {
     }
 
     /** The words dictated before a command that did not run, delivered as a dictation that finished now would be: never pasted unseen. */
-    private fun deliverWithoutCommand(words: String, onPlaced: (Placement) -> Unit) {
-        if (!unseen()) {
-            val placed = placeText(words)
-            if (placed == Placement.INSERTED) hapticStep(MicOrbState.INSERTED)
-            onPlaced(placed)
-        } else if (RecordingRuntime.get(this).state.value.entryId == null) {
+    private fun deliverWithoutCommand(words: String, take: StudioState, selectionThen: Pair<Int, Int>?, onPlaced: (Placement) -> Unit) {
+        if (unseen()) {
             // A saved take has its words in Notes. An unsaved one exists nowhere else, so it goes to the sensitive clipboard.
+            val now = RecordingRuntime.get(this).state.value
+            if (take.entryId != null || (now.sessionId == take.sessionId && now.entryId != null)) return
             copyToClipboard(sanitizeInsertedText(words))
             onPlaced(Placement.CLIPBOARD)
+        } else if (selectedRange().let { it != null && it != selectionThen } && masterEnabled()) {
+            // Text selected while the command ran would be pasted over: copy the words and leave the field alone.
+            copyToClipboard(sanitizeInsertedText(words))
+            showFeedback(getString(R.string.copied_to_clipboard), 2000)
+            onPlaced(Placement.CLIPBOARD)
+        } else {
+            val placed = placeText(words, space = true)
+            if (placed == Placement.INSERTED) hapticStep(MicOrbState.INSERTED)
+            onPlaced(placed)
         }
+    }
+
+    /** The text selected in the field the take began in, or null when only a cursor, or nothing, is there. Reads no text. */
+    private fun selectedRange(): Pair<Int, Int>? {
+        val target = recordingTarget?.takeIf { it.refresh() } ?: return null
+        val start = target.textSelectionStart
+        val end = target.textSelectionEnd
+        return if (start < 0 || end < 0 || start == end) null else minOf(start, end) to maxOf(start, end)
     }
 
     /** Best-effort read of whatever text is already in the focused field,
@@ -2323,7 +2342,11 @@ class DictationOverlayService : AccessibilityService() {
     }
 
     /** What the person has in [node]. An empty field reports its hint as its text, and a hint is the app's words, never the person's. */
-    private fun fieldValue(node: AccessibilityNodeInfo): String = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
+    private fun fieldValue(node: AccessibilityNodeInfo): String = if (showsHint(node)) "" else node.text?.toString().orEmpty()
+
+    /** A field can set the hint flag wrongly: when it also names its hint, only that exact text is one, so real text is never taken for empty. */
+    private fun showsHint(node: AccessibilityNodeInfo): Boolean =
+        node.isShowingHintText && node.hintText.let { it == null || it.toString() == node.text?.toString() }
 
     /** The field recording began in, only while it is still focused and not a password field. Commands never act on another field. */
     private fun commandTargetNode(): AccessibilityNodeInfo? {
@@ -2422,6 +2445,8 @@ class DictationOverlayService : AccessibilityService() {
         feedback: String? = getString(R.string.copied_to_clipboard),
         feedbackDurationMs: Long = 2000,
         arm: Boolean = false,
+        /** Join the words to the text before the cursor. A plain dictation does; [arm] also prepares Undo. */
+        space: Boolean = arm,
     ): Placement {
         lastInsertion?.node?.recycle(); lastInsertion = null
         val text = sanitizeInsertedText(rawText)
@@ -2437,11 +2462,11 @@ class DictationOverlayService : AccessibilityService() {
         val candidates = if (valid) listOf(AccessibilityNodeInfo.obtain(target!!)) else emptyList()
         Log.i(TAG, "Inserting into original dictation field: $valid") // language-neutral-ok: log line, never shown
         // Undo is decided here, from the field as it is before the paste. Only a plain dictation arms it: a voice command passes arm = false.
-        val before = if (valid && arm && undoAllowed()) AccessibilityUndoNode(target!!) else null
-        // Only a plain dictation is spaced, from the same read Undo makes. The paste reads the clipboard, so it holds the spaced words until then.
+        val before = if (valid && (space || arm) && undoAllowed()) AccessibilityUndoNode(target!!) else null
+        // Only dictated words are spaced, from the same read Undo makes. The paste reads the clipboard, so it holds the spaced words until then.
         val view = before?.view()
         val spaced = if (view == null) text else spacedFor(view, text)
-        val expectation = view?.let { OverlayUndoRules.prepare(it, spaced, spaced.length - text.length) }
+        val expectation = view?.takeIf { arm }?.let { OverlayUndoRules.prepare(it, spaced, spaced.length - text.length) }
         if (spaced != text) copyToClipboard(spaced)
 
         var injected = false
@@ -2516,7 +2541,7 @@ class DictationOverlayService : AccessibilityService() {
 
     private fun trySetText(node: AccessibilityNodeInfo, text: String): Boolean {
         if (!(node.isEditable || node.className?.toString()?.contains("EditText") == true)) return false
-        val hint = node.isShowingHintText
+        val hint = showsHint(node)
         val current = fieldValue(node)
         if (current.length >= MAX_SET_TEXT) return false   // Android trims longer text: setting it back would lose the rest
         val start = if (!hint && node.textSelectionStart >= 0) node.textSelectionStart else current.length

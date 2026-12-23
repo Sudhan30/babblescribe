@@ -586,6 +586,28 @@ class OverlayUndoServiceTest {
         }
     }
 
+    @Test fun `a hint flag on text that is not the field's hint keeps that text`() = withServer { server ->
+        consent(AccessibilityDisclosure.VERSION)
+        fun wrong(text: String) = realField(text, text.length).apply { hintText = "Message"; isShowingHintText = true }
+        val read = wrong("Real words"); aimAt(read); routeTo(server, paired = false)
+        voiceCommand(dictated = null)
+        assertTrue(server.takeRequest(10, TimeUnit.SECONDS)!!.body.readUtf8().contains("Real words"))
+        var set: String? = null
+        fun listen(info: android.view.accessibility.AccessibilityNodeInfo) = shadowOf(info).setOnPerformActionListener { action, args ->
+            if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT) set = args!!.getCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE).toString()
+            action != android.view.accessibility.AccessibilityNodeInfo.ACTION_PASTE
+        }
+        val replaced = wrong("Real words"); aimAt(replaced); listen(replaced)
+        replaceCommand("A list", "")
+        assertNull("real text is never replaced as if empty", set)
+        val typed = wrong("Real words"); aimAt(typed); listen(typed)
+        assertTrue(inject(arm = false))
+        assertEquals("Real words$words", set)
+        val empty = wrong("Message"); aimAt(empty); listen(empty)
+        replaceCommand("A list", "")
+        assertEquals("A list", set)
+    }
+
     @Test fun `current consent sends the field text for a command, to a writing connection or the paired server`() {
         for (paired in listOf(false, true)) withServer { server ->
             consent(AccessibilityDisclosure.VERSION)

@@ -165,6 +165,25 @@ class OverlayDragPositionTest {
         assertEquals(screenW - ring - margin, params.x); assertEquals(savedHome.y, params.y)
     }
 
+    @Test @Config(qualifiers = "w360dp-h800dp") fun `a rotation under a finger waits until the touch is cancelled`() {
+        val before = params.x
+        send(MotionEvent.ACTION_DOWN, 100f, 100f)
+        rotate()
+        assertEquals("not moved under the finger", before, params.x)
+        send(MotionEvent.ACTION_CANCEL, 100f, 100f); idleFor(50)
+        assertEquals(screenW - ring - margin, params.x); assertEquals(savedHome.y, params.y)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h800dp") fun `a rotation under a finger is applied when a tap ends`() {
+        // A tap that starts no take: the field is a password field.
+        val info = android.view.accessibility.AccessibilityNodeInfo.obtain().apply { isPassword = true }
+        field("focusProvider").set(service, { info })
+        send(MotionEvent.ACTION_DOWN, 100f, 100f)
+        rotate()
+        send(MotionEvent.ACTION_UP, 100f, 100f); idleFor(50)
+        assertEquals(screenW - ring - margin, params.x); assertEquals(savedHome.y, params.y)
+    }
+
     @Test fun `a tap and a cancelled drag save nothing`() {
         drag(2f, 2f)
         assertFalse("a tap", prefs.contains(BubbleSize.ON_LEFT_KEY) || prefs.contains(BubbleSize.POSITION_PERCENT_KEY))

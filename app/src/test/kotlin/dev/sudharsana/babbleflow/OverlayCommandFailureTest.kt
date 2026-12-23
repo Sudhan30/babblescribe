@@ -112,7 +112,7 @@ class OverlayCommandFailureTest {
         ShadowToast.reset()
         command("Meet me at noon", privateTake = true); idle()
         assertEquals(WritingChoices.CLOUD_COMMAND_REFUSED_PRIVATE, ShadowToast.getTextOfLatestToast())
-        assertEquals(" Meet me at noon".trim(), t.pasted?.trim())
+        assertEquals(" Meet me at noon", t.pasted)
         assertEquals(listOf(Placement.INSERTED), placed)
     }
 
@@ -121,7 +121,7 @@ class OverlayCommandFailureTest {
         serve(MockResponse().setResponseCode(500))
         ShadowToast.reset()
         command("Meet me at noon"); toasted(); idle()
-        assertEquals("Meet me at noon", t.pasted?.trim())
+        assertEquals(" Meet me at noon", t.pasted)
         assertEquals(listOf(Placement.INSERTED), placed)
     }
 
@@ -131,7 +131,59 @@ class OverlayCommandFailureTest {
         ShadowToast.reset()
         command("Meet me at noon"); toasted(); idle()
         assertEquals(app.getString(R.string.command_not_recognized), ShadowToast.getTextOfLatestToast())
-        assertEquals("Meet me at noon", t.pasted?.trim())
+        assertEquals(" Meet me at noon", t.pasted)
+    }
+
+    @Test fun `text selected while the command ran is not pasted over`() {
+        val t = target()
+        serve(MockResponse().setResponseCode(500))
+        ShadowToast.reset()
+        command("Meet me at noon"); t.info.setTextSelection(0, 3); toasted(); idle()
+        assertEquals(null, t.pasted)
+        assertEquals("Meet me at noon", clipText()); assertEquals(true, sensitive())
+        assertEquals(listOf(Placement.CLIPBOARD), placed)
+    }
+
+    @Test fun `text selected before the command began is pasted over, as for any dictation`() {
+        val t = target()
+        t.info.setTextSelection(4, 9)
+        serve(MockResponse().setResponseCode(500))
+        ShadowToast.reset()
+        command("Meet me at noon"); toasted(); idle()
+        assertEquals("Meet me at noon", t.pasted)
+        assertEquals(listOf(Placement.INSERTED), placed)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun shared(state: StudioState) {
+        val flow = StudioController::class.java.getDeclaredField("mutable").apply { isAccessible = true }.get(controller)
+        (flow as kotlinx.coroutines.flow.MutableStateFlow<StudioState>).value = state
+        idle()
+    }
+
+    @Test fun `a saved take that fails unseen is not copied, whatever take the state holds by then`() {
+        val t = target()
+        serve(MockResponse().setResponseCode(500))
+        shared(StudioState(phase = StudioPhase.READY, sessionId = "first", source = "overlay", entryId = "note"))
+        clipboard().setPrimaryClip(ClipData.newPlainText("before", "untouched"))
+        ShadowToast.reset()
+        command("Meet me at noon"); screenOff()
+        shared(StudioState(phase = StudioPhase.READY, sessionId = "second", source = "keyboard"))
+        toasted(); idle()
+        assertEquals(null, t.pasted); assertEquals("untouched", clipText())
+        assertEquals(emptyList<Placement>(), placed)
+    }
+
+    @Test fun `a refusal that arrives after a newer take began places nothing`() {
+        val t = target()
+        val cloud = ProviderProfile("or", "OpenRouter", "text", "chat", "https://openrouter.ai/api/v1", "m", allowNoKey = true)
+        route(cloud.baseUrl, cloud)
+        ShadowToast.reset()
+        command("Meet me at noon", privateTake = true)
+        field("targetGeneration").setLong(service, field("targetGeneration").getLong(service) + 1)
+        idle()
+        assertEquals(null, t.pasted); assertEquals(null, ShadowToast.getTextOfLatestToast())
+        assertEquals("untouched", clipText()); assertEquals(emptyList<Placement>(), placed)
     }
 
     @Test fun `a command that fails after the screen turned off puts unsaved words on the clipboard and pastes nothing`() {
