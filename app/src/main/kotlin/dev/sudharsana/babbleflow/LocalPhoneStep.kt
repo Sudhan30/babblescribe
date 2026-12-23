@@ -159,9 +159,10 @@ internal class LocalPhoneStep(private val runner: LocalPhoneRunner, private val 
 
     /** The lost words check of a section sent on its own, as for a connection: the small model can end a reply early and say nothing about it. */
     private suspend fun requireWords(said: String, polished: String) {
-        // A take recognised in kana and written with kanji keeps too few characters to be matched. It is excused only when its end is still there.
+        // A take recognised in kana and written with kanji keeps too few characters to be matched. It is excused only when the reply still has at
+        // least half as many characters and the end of the take, so one that left out much of the middle is not.
         if (PostProcessor.rewrittenFromKana(said, polished) && polished.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN } &&
-            AlignedSectionCheck.endKept(said, polished)) return
+            2 * AlignedSectionCheck.words(polished).size >= AlignedSectionCheck.words(said).size && AlignedSectionCheck.endKept(said, polished)) return
         val run = currentCoroutineContext()
         AlignedSectionCheck.requireAlone(said, polished, checkNegation = true) { run.ensureActive() }
     }

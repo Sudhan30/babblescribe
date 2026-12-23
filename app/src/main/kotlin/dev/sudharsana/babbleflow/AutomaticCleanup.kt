@@ -408,8 +408,9 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
         // Every step the flow offers for this take. A one step flow is the route itself, so it behaves as it always has.
         val chain=route.steps()
         val infos=chain.map {PolishStepInfo(stepName(it),it.model,it.profile?.isPrivateStep()==false,it.paired!=null,it.profile?.id ?: if(it.paired!=null)PAIRED_SERVER_ID else "")}
-        // Before every request, even one after a wait: the take was not cancelled and the flow still reads as it did, so a step that was held,
-        // removed or switched off meanwhile, or a cloud step once Phone and my server only is on, never gets a request.
+        // Before every request, even one after a wait: the take was not cancelled and the route is still current (CleanupRouting.current). For a
+        // take that means the flow still reads as it did, so a step held, removed or switched off meanwhile gets nothing; for a step picked for
+        // one re-run, that its connection and key are unchanged. Either way a cloud step gets nothing once Phone and my server only is on.
         val executor=PolishExecutor(infos,route.gated || route.ownNetworkOnly,wait) {currentCoroutineContext().ensureActive();check(CleanupRouting.current(context,route))}
         // The report belongs to every step: each billed call of a fallback step writes its own usage row.
         val usages=chain.map {usageSpec(it.copy(report=route.report))}

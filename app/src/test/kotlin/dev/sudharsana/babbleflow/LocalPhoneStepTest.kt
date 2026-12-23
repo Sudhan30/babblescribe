@@ -85,9 +85,16 @@ class LocalPhoneStepTest {
         )) assertEquals(polished, polish(FakeRunner(answer = { reply(polished) }), said, language = "auto"))
     }
 
+    private val kanaTake = "あしたのあさじゅうじにかいぎしつであつまります。そのまえにほうこくしょをわたしにおくってください。それからよさんとにっていをいっしょにかくにんしましょう。さいごにらいしゅうのたんとうをきめます。"
+
     @Test fun `a kana take whose reply stops early is refused`() {
-        val said = "あしたのあさじゅうじにかいぎしつであつまります。そのまえにほうこくしょをわたしにおくってください。それからよさんとにっていをいっしょにかくにんしましょう。さいごにらいしゅうのたんとうをきめます。"
-        assertThrows(IllegalArgumentException::class.java) { polish(FakeRunner(answer = { reply("明日の朝十時に会議室で集まります。その前に報告書を") }), said, language = "ja") }
+        // The first three sentences: more than half of the take, the end missing.
+        assertThrows(IllegalArgumentException::class.java) { polish(FakeRunner(answer = { reply("明日の朝十時に会議室で集まります。その前に報告書を私に送ってください。それから予算と日程を一緒に確認しましょう。") }), kanaTake, language = "ja") }
+    }
+
+    @Test fun `a kana take whose reply lost half its middle is refused though the end is there`() {
+        // A long take, said twice. The reply has one copy and the last sentence: under half of the characters, with the end still there.
+        assertThrows(IllegalArgumentException::class.java) { polish(FakeRunner(answer = { reply("明日の朝十時に会議室で集まります。その前に報告書を私に送ってください。それから予算と日程を一緒に確認しましょう。最後に来週の担当を決めます。最後に来週の担当を決めます。") }), kanaTake.repeat(2), language = "ja") }
     }
 
     @Test fun `an opening and quote marks the speaker said are kept on the phone`() {

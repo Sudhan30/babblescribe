@@ -104,19 +104,28 @@ object PostProcessor {
     /** Sounds and words a polish may drop from the front of a take, so the words after them still open it. */
     private val LEADING_FILLERS = setOf("um", "umm", "uh", "uhh", "ah", "er", "erm", "hmm", "so", "well", "okay", "ok", "like")
     private const val QUOTE_MARKS = "\"“”„«»「」『』"
+    private const val OPENING_QUOTES = "“„«「『"
+    private val HERES = Regex("(?i)\\bhere['’]s\\b")
+    /** How many words of the speaker's own may come before an opening phrase ("right, here is the result"). */
+    private const val WORDS_BEFORE = 2
 
-    /** Whether the words of [said] start with the words of [phrase], whatever the case and punctuation. */
+    /** Whether [said] opens with the words of [phrase], whatever the case and punctuation, "here's" being "here is". */
     private fun opensWith(said: String, phrase: String): Boolean {
-        val words = AlignedSectionCheck.words(said).map { it.key }.dropWhile { it in LEADING_FILLERS }
+        val words = AlignedSectionCheck.words(said.replace(HERES, "here is")).map { it.key }.dropWhile { it in LEADING_FILLERS }
         val opening = AlignedSectionCheck.words(phrase).map { it.key }
-        return words.size >= opening.size && words.subList(0, opening.size) == opening
+        return (0..WORDS_BEFORE).any { words.drop(it).take(opening.size) == opening }
     }
 
-    /** The outer quote marks of [answer] are the model's: [said] neither starts nor ends with one, and there is none between them. */
+    /**
+     * The outer quote marks of [answer] are the model's: [said] neither starts nor ends with one, and the first mark between them, if any, opens a
+     * quote. In `"Stop," he said. "Go."` it closes one, so the outer two belong to different quotes and stay.
+     */
     private fun addedQuotes(said: String, answer: String): Boolean {
         val own = said.trim()
-        return own.firstOrNull()?.let { it in QUOTE_MARKS } != true && own.lastOrNull()?.let { it in QUOTE_MARKS } != true &&
-            answer.substring(1, answer.length - 1).none { it in QUOTE_MARKS }
+        if (own.firstOrNull()?.let { it in QUOTE_MARKS } == true || own.lastOrNull()?.let { it in QUOTE_MARKS } == true) return false
+        val inner = answer.substring(1, answer.length - 1)
+        val at = inner.indexOfFirst { it in QUOTE_MARKS }
+        return at <= 0 || inner[at] in OPENING_QUOTES || inner[at - 1].isWhitespace()
     }
 
     /** [cleanup] Removes any <transcript> tags the model echoes back. */

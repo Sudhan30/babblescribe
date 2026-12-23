@@ -200,7 +200,18 @@ class PostProcessorTest {
         assertEquals("We won.", PostProcessor.sanitizeResponse("Here is the text: We won.", "we won"))
         assertEquals("We won.", PostProcessor.sanitizeResponse("\"We won.\"", "we won"))
         for (own in listOf("\"Stop,\" he said. \"Go.\"", "“Go.”")) assertEquals(own, PostProcessor.sanitizeResponse(own, own))
-        assertEquals("\"He said \"go\" now.\"", PostProcessor.sanitizeResponse("\"He said \"go\" now.\"", "he said go now"))
+        // The model wrapped a reply that has quotes of its own: the outer pair goes.
+        assertEquals("He said \"go\" now.", PostProcessor.sanitizeResponse("\"He said \"go\" now.\"", "he said go now"))
+        assertEquals("He said “go” now.", PostProcessor.sanitizeResponse("“He said “go” now.”", "he said go now"))
+        assertEquals("“Go” he said.", PostProcessor.sanitizeResponse("\"“Go” he said.\"", "go he said"))
+        // Here the outer marks are two different quotes of the reply's own.
+        assertEquals("\"Stop,\" he said. \"Go.\"", PostProcessor.sanitizeResponse("\"Stop,\" he said. \"Go.\"", "stop he said go"))
+        assertEquals("“Stop,” he said. “Go.”", PostProcessor.sanitizeResponse("“Stop,” he said. “Go.”", "stop he said go"))
+        // The speaker's own opening may be shortened or have a word or two before it.
+        for (own in listOf("here's the result we won", "right, here is the result we won", "and then here's the result we won"))
+            assertEquals(own, "Here is the result: we won.", PostProcessor.sanitizeResponse("Here is the result: we won.", own))
+        // With more than two words before it, the phrase is not the opening.
+        assertEquals("We won.", PostProcessor.sanitizeResponse("Here is the result: We won.", "I will tell you here is the result we won"))
         // Without the recognised text, as for titles and drafts, both are removed as before.
         assertEquals("we won", PostProcessor.sanitizeResponse("Here is the result: we won"))
     }
