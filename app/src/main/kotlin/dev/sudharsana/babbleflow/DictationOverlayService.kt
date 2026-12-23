@@ -2250,6 +2250,13 @@ class DictationOverlayService : AccessibilityService() {
                 if (instance !== this || targetGeneration != commandGeneration || !commandRun.accepts(commandTicket)) return@post
                 if (!masterEnabled()) { goIdle(); return@post }
                 val out = result.text?.trim()
+                // Nobody is looking: nothing is written into any field. The answer is saved nowhere else, so it goes to the sensitive clipboard.
+                if (!out.isNullOrBlank() && out != CommandProcessor.UNSUPPORTED && unseen()) {
+                    copyToClipboard(sanitizeInsertedText(out))
+                    if (dictated != null) onPlaced(Placement.CLIPBOARD)
+                    goIdle()
+                    return@post
+                }
                 when {
                     out.isNullOrBlank() -> {
                         failed(getString(R.string.command_failed, localProblem(result.error ?: getString(R.string.empty_response))))
