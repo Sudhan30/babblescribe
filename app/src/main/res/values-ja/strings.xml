@@ -1455,7 +1455,6 @@
     <string name="insy_your_words">よく使う言葉</string>
     <string name="insy_hidden_count">非表示の言葉(%1$d)</string>
     <string name="insy_words_empty">この期間に保存されたノートがあると、言葉が表示されます。</string>
-    <string name="insy_tab_en">英語</string>
     <string name="insy_tab_other">その他の言語(語形そのまま)</string>
     <string name="insy_top_none">2回以上出てきた言葉はまだありません。期間を長くすると順位がより正確になります。</string>
     <string name="insy_other_note">他の言語の言葉は語形そのままで数えます。語尾が違う同じ言葉は別の行に表示されます。</string>
@@ -1516,7 +1515,7 @@
     <string name="insy_len_3">200〜999語</string>
     <string name="insy_len_4">1,000語以上</string>
     <string name="insy_vocab_title">語彙</string>
-    <string name="insy_vocab_name_en">英語</string>
+    <string name="insy_vocab_name_en">ラテン文字</string>
     <string name="insy_vocab_name_other">その他の言語</string>
     <string name="insy_vocab_summary">%1$sでは、%3$sのうち%2$s種類の言葉を使いました。</string>
     <string name="insy_vocab_row_value">%1$s種類の言葉</string>
@@ -1535,11 +1534,11 @@
     <string name="insy_recap_include_sup">初期設定ではオフです。言葉はあなたのノートから取り出されます。</string>
     <string name="insy_rs_title">BabbleScribe · %1$sの週</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">前の週より%1$d語増加</string>
-    <string name="insy_rs_down">前の週より%1$d語減少</string>
+    <string name="insy_rs_up">前の週より%1$s増加</string>
+    <string name="insy_rs_down">前の週より%1$s減少</string>
     <string name="insy_rs_same">前の週と同じ</string>
-    <string name="insy_rs_busiest">最も多かった日: %1$s、%2$d語</string>
-    <string name="insy_rs_longest">最長のノート: %1$d語</string>
+    <string name="insy_rs_busiest">最も多かった日: %1$s、%2$s</string>
+    <string name="insy_rs_longest">最長のノート: %1$s</string>
     <string name="insy_rs_top">上位の言葉: %1$s</string>
     <string name="insy_rs_foot">このスマートフォンに保存された履歴に基づきます。</string>
     <string name="sign_in_with_openrouter">OpenRouter でサインイン</string>
@@ -2320,6 +2319,9 @@
     <string name="l10n_fin_b_cost_both">%1$s と約 %2$s</string>
     <string name="l10n_fin_b_about">約 %1$s</string>
     <string name="l10n_fin_b_not_reported">報告なし</string>
+    <string name="usage_call_failed">失敗</string>
+    <string name="usage_call_cancelled">キャンセル</string>
+    <string name="usage_call_rejected">拒否</string>
     <string name="l10n_fin_b_no_calls">呼び出しなし</string>
     <string name="l10n_fin_b_tokens">%1$s トークン</string>
     <string name="l10n_fin_b_about_credits">約 %1$s クレジット</string>

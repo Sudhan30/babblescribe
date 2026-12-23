@@ -129,6 +129,14 @@ class InsightsPaceTest {
         assertFalse(plain.contains("banana"));assertFalse(plain.contains("Top words"));assertTrue(plain.contains("5 words"));assertTrue(plain.contains("Longest note: 5 words"))
         assertTrue(r.share(ctx,true).contains("Top words: banana, apple"))
     }
+    @Test fun `recap share says one word and writes large numbers as the card does`() {
+        val one=recap(listOf(at("a","2026-10-13T10:00:00Z","hello")))!!.share(ctx,false)
+        for(line in listOf("Up 1 word from the week before","Longest note: 1 word",", 1 word\n"))assertTrue(one,one.contains(line))
+        val large=recap(listOf(at("a","2026-10-13T10:00:00Z",words(1234))))!!.share(ctx,false)
+        for(line in listOf("1,234 words · ","Up 1,234 words from","Tuesday, 1,234 words","Longest note: 1,234 words"))assertTrue(large,large.contains(line))
+        val down=recap(listOf(at("a","2026-10-13T10:00:00Z","hello"),at("b","2026-10-06T10:00:00Z","one two")))!!.share(ctx,false)
+        assertTrue(down,down.contains("Down 1 word from"))
+    }
     @Test fun `open note request is handed over once`() {
         OpenNote.request("abc");assertEquals("abc",OpenNote.take());assertNull(OpenNote.take())
     }

@@ -1460,7 +1460,6 @@
     <string name="insy_your_words">Your words</string>
     <string name="insy_hidden_count">Hidden words (%1$d)</string>
     <string name="insy_words_empty">Words appear once there are saved notes in this period.</string>
-    <string name="insy_tab_en">English</string>
     <string name="insy_tab_other">Other languages, exact word forms</string>
     <string name="insy_top_none">No word came up twice yet. Longer periods rank better.</string>
     <string name="insy_other_note">Words in other languages are counted as exact word forms. One word with different endings shows as separate rows.</string>
@@ -1521,7 +1520,7 @@
     <string name="insy_len_3">200 to 999 words</string>
     <string name="insy_len_4">1,000 words or more</string>
     <string name="insy_vocab_title">Vocabulary</string>
-    <string name="insy_vocab_name_en">English</string>
+    <string name="insy_vocab_name_en">Latin script</string>
     <string name="insy_vocab_name_other">your other languages</string>
     <string name="insy_vocab_summary">In %1$s you used %2$s different words across %3$s.</string>
     <string name="insy_vocab_row_value">%1$s different words</string>
@@ -1540,11 +1539,11 @@
     <string name="insy_recap_include_sup">Off by default. Words come from your notes.</string>
     <string name="insy_rs_title">BabbleScribe · week of %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">Up %1$d words from the week before</string>
-    <string name="insy_rs_down">Down %1$d words from the week before</string>
+    <string name="insy_rs_up">Up %1$s from the week before</string>
+    <string name="insy_rs_down">Down %1$s from the week before</string>
     <string name="insy_rs_same">Same as the week before</string>
-    <string name="insy_rs_busiest">Busiest day: %1$s, %2$d words</string>
-    <string name="insy_rs_longest">Longest note: %1$d words</string>
+    <string name="insy_rs_busiest">Busiest day: %1$s, %2$s</string>
+    <string name="insy_rs_longest">Longest note: %1$s</string>
     <string name="insy_rs_top">Top words: %1$s</string>
     <string name="insy_rs_foot">Based on saved history on this phone.</string>
     <string name="sign_in_with_openrouter">Sign in with OpenRouter</string>
@@ -2326,6 +2325,9 @@
     <string name="l10n_fin_b_cost_both">%1$s plus about %2$s</string>
     <string name="l10n_fin_b_about">about %1$s</string>
     <string name="l10n_fin_b_not_reported">not reported</string>
+    <string name="usage_call_failed">failed</string>
+    <string name="usage_call_cancelled">cancelled</string>
+    <string name="usage_call_rejected">rejected</string>
     <string name="l10n_fin_b_no_calls">No calls</string>
     <string name="l10n_fin_b_tokens">%1$s tokens</string>
     <string name="l10n_fin_b_about_credits">about %1$s credits</string>

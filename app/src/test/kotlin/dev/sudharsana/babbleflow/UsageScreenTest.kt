@@ -89,6 +89,12 @@ class UsageScreenTest {
         assertEquals("14:00 · Speech · My Groq · whisper-large-v3 · 30 s · not reported · failed · 1.2 s", lines[2])
     }
 
+    @Config(qualifiers = "ja") @Test fun `a recent call's status is in the phone's language`() {
+        val data = empty.copy(recent = listOf("failed", "cancelled", "rejected").map { call("g1", cost = null, source = "none", status = it) })
+        val lines = report(data, groq).recent
+        for ((line, word) in lines.zip(listOf("失敗", "キャンセル", "拒否"))) assertTrue(line, line.contains(" · $word · "))
+    }
+
     @Test fun `only OpenRouter and ElevenLabs cards get a balance button, named after the host`() {
         val eleven = Connection("el1", "Voice", ConnectionKind.ELEVENLABS, "https://api.elevenlabs.io/v1", preset = "ElevenLabs")
         val custom = router.copy(id = "or2", name = "Proxy", baseUrl = "https://proxy.example/api/v1")
