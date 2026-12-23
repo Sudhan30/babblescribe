@@ -91,7 +91,11 @@ internal sealed interface ShareRunResult {
  */
 internal class ShareImportRunner(private val d: ShareDeps) {
 
-    suspend fun run(jobId: String): ShareRunResult = LiveWork.run(jobId, LiveKind.SHARE_IMPORT) { withContext(Dispatchers.IO) { runLive(jobId) } }
+    suspend fun run(jobId: String): ShareRunResult {
+        // Read before the job counts as live: from then on Forget leaves it to this run, which therefore has to see that Forget itself.
+        val forgetMark = PairedForgets.mark()
+        return LiveWork.run(jobId, LiveKind.SHARE_IMPORT) { withContext(Dispatchers.IO) { runLive(jobId, forgetMark) } }
+    }
 
     private fun set(id: String, change: (ShareJob) -> ShareJob): ShareJob? = d.jobs.update(id, change)?.also { d.onChange(it) }
 
@@ -106,7 +110,7 @@ internal class ShareImportRunner(private val d: ShareDeps) {
         return ShareRunResult.PausedAsk
     }
 
-    private suspend fun runLive(id: String): ShareRunResult {
+    private suspend fun runLive(id: String, forgetMark: Long): ShareRunResult {
         val box = RouteBox()
         try {
             // A job that is gone, or finished (done, or failed and so cancelled and waiting for its audio to be deleted), is never started or brought back.
@@ -147,6 +151,8 @@ internal class ShareImportRunner(private val d: ShareDeps) {
             set(id) { it.copy(state = ShareState.RUNNING, piecesTotal = pieces, durationMs = record.durationMs) }
             val job = d.jobs.get(id) ?: return ShareRunResult.Gone
             box.route = d.route(job) ?: return pauseAsk(id, ShareFailure.ROUTE_NONE)
+            // Asked after the route is built: a Forget since the run began may have left it on the step behind the server.
+            if (job.piecesDone > 0 && PairedForgets.stale(forgetMark)) return pauseAsk(id, ShareFailure.ROUTE_FORGOTTEN)
             return transcribe(job, record, box)
         } catch (cancelled: CancellationException) {
             // Cancelled by the user: the job goes. Cancelled by the service ending: the job waits for the user's tap, and nothing else is written.
@@ -190,9 +196,10 @@ internal class ShareImportRunner(private val d: ShareDeps) {
         if (old.lostServer) return old
         val now = current(job)
         if (now != null && now == old.fingerprint) return old
-        old.close()
-        box.route = null
         val rebuilt = if (now == null) null else d.route(job)
+        // Asked again after both reads: a Forget in between has already changed the flow they read.
+        if (old.lostServer) { rebuilt?.close(); return old }
+        old.close()
         box.route = rebuilt
         return rebuilt
     }

@@ -571,6 +571,51 @@ class ShareImportRuntimeTest {
         assertEquals(ShareState.PAUSED_ASK, jobs.get(job.id)!!.state)
     }
 
+    /** A job that the server gave one piece of three, waiting for the person's tap. */
+    private fun startedJob(f: ServerThenCloud): String {
+        val job = add(); var stop = false
+        run(job.id, deps(route2 = { f.flow() }, fingerprint = { f.name() }, stepWorked = { stop = true }, abandoned = { stop }))
+        assertEquals(1, jobs.get(job.id)!!.piecesDone)
+        ShareImportRuntime.resume(app, job.id, jobs, noticeCanceller = {}, starter = {})
+        return job.id
+    }
+
+    private fun assertContinues(id: String, f: ServerThenCloud) {
+        ShareImportRuntime.resume(app, id, jobs, noticeCanceller = {}, starter = {})
+        run(id, deps(route2 = { f.flow() }, fingerprint = { f.name() }))
+        assertEquals(ShareState.DONE, jobs.get(id)!!.state)
+        assertEquals(1, f.server.calls); assertEquals(2, f.cloud.calls)
+    }
+
+    @Test fun `Forget while a started job builds its route again pauses it, and Continue goes on`() {
+        val f = ServerThenCloud(); val id = startedJob(f)
+        run(id, deps(route2 = { f.forget(); f.flow() }, fingerprint = { f.name() }))
+        assertWaitsForContinue(id, f)
+        assertContinues(id, f)
+    }
+
+    @Test fun `a started job picked while the server is being removed waits`() {
+        val f = ServerThenCloud(); val id = startedJob(f)
+        PairedForgets.removing(null) { f.forgot = true; run(id, deps(route2 = { f.flow() }, fingerprint = { f.name() })) }
+        assertWaitsForContinue(id, f)
+        assertContinues(id, f)
+    }
+
+    @Test fun `a job with no finished piece goes on with the flow as it is when Forget runs while it starts`() {
+        val f = ServerThenCloud(); val job = add()
+        run(job.id, deps(route2 = { f.forget(); f.flow() }, fingerprint = { f.name() }))
+        assertEquals(ShareState.DONE, jobs.get(job.id)!!.state)
+        assertEquals(0, f.server.calls); assertEquals(3, f.cloud.calls)
+    }
+
+    @Test fun `Forget while the route is checked between two pieces does not move the job on`() {
+        val job = add(); val f = ServerThenCloud(); var armed = false
+        val d = deps(route2 = { f.flow() }, fingerprint = { if (armed && !f.forgot) f.forget(); f.name() }, stepWorked = { armed = true })
+        run(job.id, d)
+        assertWaitsForContinue(job.id, f)
+        assertEquals(1, f.server.calls)
+    }
+
     @Test fun `a job working on another step goes on when the server is forgotten`() {
         val job = add(); val f = ServerThenCloud(behind = true)
         run(job.id, deps(route2 = { f.flow() }, fingerprint = { f.name() }, stepWorked = { if (!f.forgot) f.forget() }))
