@@ -5,9 +5,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.Month
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
-import java.util.Date
 import java.util.Locale
 
 /** A month or a year needs this many saved dictations, and at least one word, before it gets a recap. Fewer say nothing about a period. */
@@ -85,13 +83,11 @@ internal fun recapPeriodName(c: Context, period: RecapPeriod): String {
 }
 
 internal fun recapDateName(grain: InsightGrain, start: LocalDate, midSentence: Boolean = false): String {
-    val format = android.icu.text.DateFormat.getInstanceForSkeleton(if (grain == InsightGrain.YEAR) "y" else "yMMMM", Locale.getDefault())
-    format.timeZone = android.icu.util.TimeZone.GMT_ZONE
     // A title starts with a capital; inside a sentence Spanish, French and others write the month in lower case.
-    format.setContext(
+    val name = localeDate(
+        start, if (grain == InsightGrain.YEAR) "y" else "yMMMM",
         if (midSentence) android.icu.text.DisplayContext.CAPITALIZATION_FOR_MIDDLE_OF_SENTENCE else android.icu.text.DisplayContext.CAPITALIZATION_FOR_STANDALONE,
     )
-    val name = format.format(Date(start.atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()))
     // The platform leaves some languages' months in lower case even for a title, so the first letter is raised here.
     return if (midSentence) name else name.replaceFirstChar { it.titlecase(Locale.getDefault()) }
 }

@@ -44,7 +44,7 @@ class RecapWordingTest {
 
     @Test fun `a month inside a sentence is written as that language writes it mid sentence`() {
         assertEquals("+2 palabras en comparación con agosto de 2026.", line("es", InsightGrain.MONTH, 2))
-        assertTrue(line("fr", InsightGrain.MONTH, 2).endsWith("à août 2026."))
+        assertTrue(line("fr", InsightGrain.MONTH, 2).endsWith("à la période : août 2026."))
         assertTrue(line("it", InsightGrain.MONTH, 2).endsWith("confronto con agosto 2026."))
         // The space before "г." is a no break space in the platform's date data.
         assertTrue(line("ru", InsightGrain.MONTH, 2).contains(Regex("август 2026[ \\u00A0\\u202F]г\\.$")))

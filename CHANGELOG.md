@@ -9,6 +9,9 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Fixed: Insights now writes dates the way your phone's language does, so Japanese and Chinese no longer put the day or month in front of the year, and Russian names a month correctly.
+* Fixed: the Insights line for a period with no words now reads as a sentence for a week too.
+* Fixed: in French, the Insights comparison with a past week now reads as a sentence.
 * Fixed: polishing no longer refuses correct results just because it added punctuation to text written without spaces, such as Chinese or Japanese.
 * Fixed: a long note polished through a cloud connection no longer gets a line break in the middle of a sentence where two large parts meet.
 * Fixed: the "Transcript ready" notification now opens the note it announces, also when a newer take exists.

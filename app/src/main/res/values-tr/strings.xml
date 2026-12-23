@@ -1195,7 +1195,7 @@
     <string name="insx_hint_all">Kayıtlı geçmişi olan her yıl. Aşağıdan bir yıla dokunun.</string>
     <string name="insx_hint_year">Bir ayı incelemek için çubuğa dokunun.</string>
     <string name="insx_hint_day">Bir günü incelemek için çubuğa dokunun.</string>
-    <string name="insx_finding_none">%1$s içinde hiç sözcük kaydedilmedi.</string>
+    <string name="insx_finding_none">Bu dönemde hiç sözcük kaydedilmedi: %1$s.</string>
     <string name="insx_finding_calendar">%2$s içinde %1$s. En yoğun gün %3$s idi.</string>
     <string name="insx_day_with_words">%1$s, %2$s</string>
     <string name="insx_finding_busiest_year">En yoğun yıl %1$s idi, %2$s.</string>

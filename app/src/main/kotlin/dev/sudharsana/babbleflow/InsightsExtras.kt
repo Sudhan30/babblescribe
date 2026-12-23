@@ -64,7 +64,6 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
 import dev.sudharsana.babbleflow.ui.theme.tabular
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.ceil
@@ -290,8 +289,6 @@ private const val WORDS_IN_VIEW = 5
 
 // Calendar ------------------------------------------------------------------------------------------------------
 
-private fun dayLabel(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
-
 /** A calendar of the period's days shaded by words, with the current streak outlined. Month shows numbered days, Year twelve small months. */
 @Composable internal fun CalendarHeat(s: InsightStats) {
     val nonZero = remember(s.days) { s.days.map { it.words }.filter { it > 0 }.sorted() }
@@ -306,6 +303,9 @@ private fun dayLabel(date: LocalDate): String = date.format(DateTimeFormatter.of
 @Composable private fun MonthCalendar(s: InsightStats, byDate: Map<LocalDate, InsightBucket>, nonZero: List<Long>) {
     val ctx = localizedContext()
     var picked by remember(s.days) { mutableStateOf<LocalDate?>(null) }
+    val locale = Locale.getDefault()
+    // Building a date format is not free, and every cell and every recomposition would build one.
+    val dayLabels = remember(s.days, locale) { s.days.associate { it.date to localeDate(it.date, "MMMEd") } }
     val shape = MaterialTheme.shapes.small
     val cells: List<LocalDate?> = List(s.start.dayOfWeek.ordinal) { null } + s.days.map { it.date }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.testTag("insight-calendar")) {
@@ -331,7 +331,7 @@ private fun dayLabel(date: LocalDate): String = date.format(DateTimeFormatter.of
                                 .then(if (streak) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape) else Modifier)
                                 .semantics {
                                     contentDescription = listOfNotNull(
-                                        ctx.getString(R.string.insy_cal_day_words, dayLabel(date), wordsLabel(ctx, bucket.words, count(bucket.words))),
+                                        ctx.getString(R.string.insy_cal_day_words, dayLabels[date].orEmpty(), wordsLabel(ctx, bucket.words, count(bucket.words))),
                                         if (streak) ctx.getString(R.string.insy_in_streak) else null,
                                         if (bucket.upcoming) ctx.getString(R.string.insy_upcoming_lc) else null,
                                     ).joinToString(", ")
@@ -353,7 +353,7 @@ private fun dayLabel(date: LocalDate): String = date.format(DateTimeFormatter.of
         }
         picked?.let { date ->
             val words = byDate[date]?.words ?: 0
-            Text(ctx.getString(R.string.insy_cal_picked, dayLabel(date), wordsLabel(ctx, words, count(words))), Modifier.padding(top = Spacing.s8), style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurface)
+            Text(ctx.getString(R.string.insy_cal_picked, dayLabels[date].orEmpty(), wordsLabel(ctx, words, count(words))), Modifier.padding(top = Spacing.s8), style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -375,7 +375,7 @@ private fun dayLabel(date: LocalDate): String = date.format(DateTimeFormatter.of
     val days = (1..first.lengthOfMonth()).map { first.withDayOfMonth(it) }
     val active = days.count { (byDate[it]?.words ?: 0) > 0 }
     val total = days.sumOf { byDate[it]?.words ?: 0 }
-    val name = first.format(DateTimeFormatter.ofPattern("MMMM", Locale.getDefault()))
+    val name = localeDate(first, "MMMM")
     val cells: List<LocalDate?> = List(first.dayOfWeek.ordinal) { null } + days
     val ctx = localizedContext()
     val description = ctx.getString(R.string.insy_month_desc, name, ctx.resources.getQuantityString(R.plurals.insx_active_days_count, active, active), wordsLabel(ctx, total, count(total)))

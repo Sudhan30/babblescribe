@@ -43,7 +43,6 @@ import dev.sudharsana.babbleflow.ui.components.localizedContext
 import dev.sudharsana.babbleflow.ui.theme.BabbleScribe
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import dev.sudharsana.babbleflow.ui.theme.tabular
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToLong
@@ -56,8 +55,8 @@ private fun perMinute(c: android.content.Context, value: Double): String = c.get
     val ctx = localizedContext()
     val pace = s.pace
     var asList by rememberSaveable { mutableStateOf(false) }
-    val axis = remember(pace) { DateTimeFormatter.ofPattern(if (pace.monthly) "MMM yy" else "d MMM") }
-    val detail = remember(pace) { DateTimeFormatter.ofPattern(if (pace.monthly) "MMMM yyyy" else "d MMM yyyy") }
+    val axis = if (pace.monthly) "yyMMM" else "MMMd"
+    val detail = if (pace.monthly) "yMMMM" else "yMMMd"
     val unit = androidx.compose.ui.res.stringResource(if (pace.monthly) R.string.insy_noun_month else R.string.insy_noun_week)
     val weekOf = { date: String -> if (pace.monthly) date else ctx.getString(R.string.insy_week_of, date) }
     val shown = pace.points.count { it.pace != null }
@@ -82,22 +81,22 @@ private fun perMinute(c: android.content.Context, value: Double): String = c.get
                 Column(Modifier.padding(top = Spacing.s8)) {
                     pace.points.forEach { p ->
                         ValueRow(
-                            weekOf(p.date.format(detail)),
+                            weekOf(localeDate(p.date, detail)),
                             p.pace?.let { perMinute(ctx, it) } ?: ctx.getString(R.string.insy_no_recordings), supporting = takesLabel(ctx, p.takes),
                         )
                     }
                 }
             } else {
                 InsightsLine(
-                    pace.points.map { LinePoint(it.pace, it.date.format(axis)) }, selected, { selected = it },
-                    description = ctx.getString(R.string.insy_pace_chart_desc, finding, point.date.format(detail), point.pace?.let { perMinute(ctx, it) } ?: ctx.getString(R.string.insy_no_recordings_lc)),
+                    pace.points.map { LinePoint(it.pace, localeDate(it.date, axis)) }, selected, { selected = it },
+                    description = ctx.getString(R.string.insy_pace_chart_desc, finding, localeDate(point.date, detail), point.pace?.let { perMinute(ctx, it) } ?: ctx.getString(R.string.insy_no_recordings_lc)),
                     reference = pace.median, modifier = Modifier.padding(top = Spacing.s16).testTag("insight-pace-chart"),
                 )
                 Row(Modifier.fillMaxWidth().padding(top = Spacing.s8), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ selected-- }, enabled = selected > 0) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, ctx.getString(R.string.insy_prev_unit, unit)) }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            weekOf(point.date.format(detail)),
+                            weekOf(localeDate(point.date, detail)),
                             style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
                         )
                         Text(
@@ -193,7 +192,7 @@ private fun perMinute(c: android.content.Context, value: Double): String = c.get
         }
         Text(recapSentence(ctx, recap), Modifier.testTag("insight-recap-summary"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
         recap.busiest?.let {
-            MutedText(ctx.getString(R.string.insy_recap_busiest, it.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()), it.date.format(DateTimeFormatter.ofPattern("d MMM")), wordsLabel(ctx, it.words, count(it.words))))
+            MutedText(ctx.getString(R.string.insy_recap_busiest, it.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()), localeDate(it.date, "MMMd"), wordsLabel(ctx, it.words, count(it.words))))
         }
         if (recap.topWords.isNotEmpty()) MutedText(ctx.getString(R.string.insy_recap_top, recap.topWords.joinToString(", ")))
         recap.longest?.let { longest ->

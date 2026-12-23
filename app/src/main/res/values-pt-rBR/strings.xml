@@ -1195,7 +1195,7 @@
     <string name="insx_hint_all">Cada ano com histórico salvo. Toque em um ano abaixo.</string>
     <string name="insx_hint_year">Toque em uma barra para explorar um mês.</string>
     <string name="insx_hint_day">Toque em uma barra para explorar um dia.</string>
-    <string name="insx_finding_none">Nenhuma palavra foi salva em %1$s.</string>
+    <string name="insx_finding_none">Nenhuma palavra foi salva neste período: %1$s.</string>
     <string name="insx_finding_calendar">%1$s em %2$s. O dia mais movimentado foi %3$s.</string>
     <string name="insx_day_with_words">%1$s com %2$s</string>
     <string name="insx_finding_busiest_year">O ano mais movimentado foi %1$s, %2$s.</string>
