@@ -48,6 +48,8 @@ Status stays **Accepted**. M6 is built as two stacked PRs (M6a: `MeetingStatus.c
 
 * **Segment mode and estimated mode stay unwired.** `phone_segments` is never written and `estimated_parts` is always `[]`.
 
+Amendment (2026-12-23): when the note is too small for the meeting, the Meeting view says the note holds only the first part. For a plain pass it offers Export full transcript, written from the recording's stored parts; the speaker export is still M10. A resumed plain pass keeps the parts it wrote. An interrupted meeting's view offers Finish, and Continue (on the Meeting screen) for the newest one. A pass with no version counts as edited when the note's text is not the pass's own.
+
 ## Status
 Accepted (2026-11-07). The owner approved this ADR directly, without the EGM design review. Written before any code, against main at 454ced7 (0.26.1, versionCode 43, minSdk 30, targetSdk 37). Suggested path: `docs/adr/0011-meeting-notes.md`. Owner decisions are restated in Context and are not reopened here. This ADR adds a third flow beside the speech flow (ADR-002) and the polishing flow (ADR-004), and follows ADR-006 for versions. The private `babbleflow-server` repo has no local clone; server statements come from `docs/API.md` and the app's server client and are labelled.
 

@@ -617,6 +617,8 @@
     <string name="meeting_view_transcript">文字记录</string>
     <string name="meeting_view_cut">文字记录在 %1$s 处中断。录音是完整的。</string>
     <string name="meeting_view_text_cut">此处显示前 %1$s 个字符。完整文字在你的笔记中。</string>
+    <string name="meeting_view_note_cut">这场会议太长，一条笔记放不下。笔记中只有第一部分。</string>
+    <string name="meeting_view_preview_note_cut">此处显示前 %1$s 个字符。笔记中只有这场会议的第一部分。</string>
     <string name="meeting_view_plain">不含发言人的文字记录</string>
     <string name="meeting_view_charged">%1$s 可能已经为这场会议收费。</string>
     <string name="meeting_view_charged_cost">%1$s 可能已经为这场会议收费（约 %2$s）。</string>

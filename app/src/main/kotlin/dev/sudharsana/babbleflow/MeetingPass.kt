@@ -232,19 +232,30 @@ internal class MeetingPassRunner(private val d: PassDeps) {
             val key = MeetingPassFlow.forPlain(speech.steps)
             if (!flowOk(flow, meeting.pending?.flow, key, meeting.status == MeetingStatus.FINDING)) return@guarded PassResult.FlowChanged
             speech.restrictTo(MeetingPassFlow.speechNames(key))
+            // A killed plain pass keeps the parts it wrote. Any other parts are dropped before the step says `plain`, so a kill in between
+            // never leaves another mode's parts to be read back as plain ones.
+            val keep = meeting.status == MeetingStatus.FINDING && meeting.pending?.step == "plain"
+            if (!keep) cleanParts(record)
             start(meeting, epoch, MeetingPending("plain", maybeBilled = meeting.pending?.maybeBilled == true, flow = key), meeting.speakerCount)
             speech.onBilledSend = { markBilled(noteId, epoch) }
             speech.restart()
             // A plain pass has no speaker step, so this is the one place it waits for the model of a pass that was cancelled while it loaded: its first part
             // (or the fall back to This phone after a server fails) must not load a second model next to the late one. Bounded, and a Cancel ends it at once.
             speech.awaitReleased()
-            cleanParts(record)
+            val cached = if (keep) d.recordings.get(noteId).transcriptChunks else 0
             val texts = ArrayList<String>(); var language: String? = null; var producer: SpeechStepInfo? = null
             val parts = d.recordings.speechChunks(record)
             val total = ((record.durationMs + 29_999) / 30_000).toInt().coerceAtLeast(1)
             for ((i, chunk) in parts.withIndex()) {
                 currentCoroutineContext().ensureActive()
                 progress(PassProgress(PassStage.PLAIN, i + 1, total))
+                if (i < cached) {
+                    chunk.fill(0)
+                    val done = d.recordings.text(noteId, i)
+                    if (done.original.isNotBlank()) texts += done.original.trim()
+                    language = language ?: done.language
+                    continue
+                }
                 val result = if (silent(chunk)) null else speech.part(chunk, i, false, Subset.ALL)
                 chunk.fill(0)
                 when (result) {
@@ -265,7 +276,9 @@ internal class MeetingPassRunner(private val d: PassDeps) {
             progress(PassProgress(PassStage.SAVING))
             val job = currentCoroutineContext()
             val text = texts.joinToString("\n") { speech.correct(it) { job.ensureActive() } }.let(MeetingNoteText::cut)
-            val entry = noteEntry(noteId, record, text, speech, producer?.name.orEmpty(), producer?.model.orEmpty(), language, mode = if (producer?.network == EngineNetwork.NONE) "phone" else "remote",
+            // A resume that had every part already sent nothing: the flow's first step says where they were written.
+            val wrote = producer ?: speech.steps.firstOrNull()
+            val entry = noteEntry(noteId, record, text, speech, producer?.name.orEmpty(), producer?.model.orEmpty(), language, mode = if (wrote?.network == EngineNetwork.NONE) "phone" else "remote",
                 original = texts.joinToString("\n").let(MeetingNoteText::cut))
             if (!d.notes.save(entry)) return@guarded PassResult.Failed(NOT_SAVED, offerPlain = false)
             finish(noteId, epoch, MeetingStatus.READY, null)

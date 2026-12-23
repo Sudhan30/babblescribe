@@ -2,6 +2,8 @@ package dev.sudharsana.babbleflow
 
 import dev.sudharsana.babbleflow.ui.components.topBarLift
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -116,30 +118,71 @@ internal object MeetingViewModel {
     fun shown(passes: List<SpeakerPass>, activeVersionId: String?): SpeakerPass? =
         passes.lastOrNull { activeVersionId != null && it.versionId == activeVersionId } ?: passes.maxByOrNull { it.createdAt }
 
+    /** The pass's lines as segments, moves and merges applied: what the note text of this pass is built from. */
+    fun noteSegments(pass: SpeakerPass): List<SpeakerSegment> = lines(pass).mapIndexed { i, line -> pass.segments[i].copy(key = line.key) }
+
+    /** The label the note text uses for a speaker: the stored name, else the default. */
+    fun noteLabel(record: MeetingRecord?, pass: SpeakerPass): (String) -> String = { name(record, pass, it) ?: MeetingNoteText.DEFAULT_LABEL(it) }
+
+    /** True when the note is too small for every turn of the pass: it was cut at a paragraph. */
+    fun noteCut(record: MeetingRecord?, pass: SpeakerPass): Boolean = noteSegments(pass).let { MeetingNoteText.kept(it, noteLabel(record, pass)) < it.size }
+
     /**
-     * True when the note was edited, polished or switched to another version after the speakers were labelled: its active version belongs to no pass.
-     * Passes that name no version (a pass still being built) cannot be compared, so they never count as edited.
+     * True when the note was edited, polished or switched to another version after the speakers were labelled. A pass that names a version is compared by
+     * it: the note's active version belongs to no pass. A first pass names none (its note had no version yet, and the first edit made one), so the
+     * note's text is compared with the pass's own, with the stored names or the default labels.
      */
-    fun editedSince(passes: List<SpeakerPass>, activeVersionId: String?): Boolean =
-        activeVersionId != null && passes.any { it.versionId != null } && passes.none { it.versionId == activeVersionId }
+    fun editedSince(passes: List<SpeakerPass>, activeVersionId: String?, noteText: String, record: MeetingRecord? = null): Boolean {
+        if (activeVersionId == null) return false
+        val pass = shown(passes, activeVersionId) ?: return false
+        if (pass.versionId != null) return passes.none { it.versionId == activeVersionId }
+        val segments = noteSegments(pass)
+        return noteText != MeetingNoteText.build(segments, noteLabel(record, pass)) && noteText != MeetingNoteText.build(segments)
+    }
 }
 
 /** Everything the view reads for one meeting. */
-internal class MeetingViewData(val record: MeetingRecord?, val recording: VoiceRecording?, val entry: TranscriptEntry?, val passes: List<SpeakerPass>) {
+internal class MeetingViewData(
+    val record: MeetingRecord?, val recording: VoiceRecording?, val entry: TranscriptEntry?, val passes: List<SpeakerPass>,
+    /** The plain transcript was cut to fit the note, and the recording's stored parts still hold all of it. */
+    val plainCut: Boolean = false,
+    /** This is the interrupted meeting the Meeting screen offers to continue. */
+    val continuable: Boolean = false,
+) {
     val pass: SpeakerPass? get() = MeetingViewModel.shown(passes, entry?.activeVersionId)
     /** The note moved on after the speakers were labelled: the speaker turns stay, a banner says so, and Copy and Share use the note's own text. */
-    val edited: Boolean get() = entry != null && MeetingViewModel.editedSince(passes, entry.activeVersionId)
+    val edited: Boolean = entry != null && MeetingViewModel.editedSince(passes, entry.activeVersionId, entry.text, record)
+    /** The speaker note was cut to fit: it holds only the first turns. A plain note says so through [plainCut]. */
+    val speakerCut: Boolean = entry?.speechMode == "meeting_speakers" && pass?.let { MeetingViewModel.noteCut(record, it) } == true
+}
+
+/**
+ * Whether the plain transcript in the recording's stored parts is longer than a note can hold, joined as the pass joins it. The parts must start with
+ * the note's recognised words, so parts another pass wrote over since are never offered as the full transcript. The note's own length says nothing:
+ * the cut can be one short at a surrogate pair, and an edit changes it.
+ */
+internal fun plainNoteCut(recordings: VoiceRecordingStore, recording: VoiceRecording, entry: TranscriptEntry): Boolean {
+    val parts = (0 until recording.transcriptChunks).map { recordings.text(recording.id, it) }
+    fun joined(text: (StudioText) -> String) = parts.map { text(it).trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+    val original = joined { it.original }
+    return entry.original.isNotEmpty() && original.startsWith(entry.original) && maxOf(original.length, joined { it.text }.length) > MeetingNoteText.MAX
 }
 
 internal suspend fun loadMeetingView(c: Context, noteId: String): MeetingViewData = withContext(Dispatchers.IO) {
     val repo = TranscriptRepository.get(c)
     val epoch = repo.policy().epoch
     val meetings = MeetingRuntime.get(c)
+    val recordings = VoiceRecordingStore.get(c)
+    val record = runCatching { meetings.getMeeting(noteId, epoch) }.getOrNull()
+    val recording = runCatching { recordings.get(noteId) }.getOrNull()
+    val entry = runCatching { repo.entry(noteId) }.getOrNull()
     MeetingViewData(
-        record = runCatching { meetings.getMeeting(noteId, epoch) }.getOrNull(),
-        recording = runCatching { VoiceRecordingStore.get(c).get(noteId) }.getOrNull(),
-        entry = runCatching { repo.entry(noteId) }.getOrNull(),
+        record, recording, entry,
         passes = runCatching { meetings.listPasses(noteId, epoch) }.getOrDefault(emptyList()),
+        // Only a finished meeting reads every part, so a running pass does not decrypt them on each step.
+        plainCut = record?.status == MeetingStatus.READY && recording != null && entry != null && entry.speechMode != "meeting_speakers" &&
+            runCatching { plainNoteCut(recordings, recording, entry) }.getOrDefault(false),
+        continuable = record?.status == MeetingStatus.INTERRUPTED && runCatching { MeetingSweep.pending(recordings, meetings, epoch)?.id == noteId }.getOrDefault(false),
     )
 }
 
@@ -205,7 +248,7 @@ internal fun confirmCanSend(kind: ConfirmKind, hasSpeakerStep: Boolean): Boolean
 }
 
 /** What the view offers, from the stored meeting and whether a pass is running now. */
-internal enum class ViewMode { WORKING, FINISH, CONFIRM, FIND, FAILED, READY, GONE }
+internal enum class ViewMode { WORKING, FINISH, CONFIRM, FIND, FAILED, READY, INTERRUPTED, GONE }
 
 internal fun viewMode(record: MeetingRecord?, recording: VoiceRecording?, running: Boolean): ViewMode = when {
     record == null || recording == null -> ViewMode.GONE
@@ -214,6 +257,7 @@ internal fun viewMode(record: MeetingRecord?, recording: VoiceRecording?, runnin
     record.status == MeetingStatus.RECORDED -> ViewMode.FIND
     record.status == MeetingStatus.FAILED -> ViewMode.FAILED
     record.status == MeetingStatus.READY -> ViewMode.READY
+    record.status == MeetingStatus.INTERRUPTED -> ViewMode.INTERRUPTED
     else -> ViewMode.GONE
 }
 
@@ -274,6 +318,15 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
     var renaming by remember(noteId) { mutableStateOf<String?>(null) }
     var reloads by remember(noteId) { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
+    var finishing by remember(noteId) { mutableStateOf(false) }
+    // The export the recording's own page offers, for a plain transcript the note could not hold. Registered before the early return below, so a
+    // result that comes back to a recreated screen is not lost.
+    val exportText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) scope.launch {
+            val done = runCatching { withContext(Dispatchers.IO) { c.contentResolver.openOutputStream(uri)!!.use { VoiceRecordingStore.get(c).exportText(noteId, it) } } }.isSuccess
+            c.notice(c.getString(if (done) R.string.notes_audio_transcript_exported else R.string.recordings_action_failed))
+        }
+    }
     val running = run.running && run.noteId == noteId
     // Edits, polishing, version switches and deletes made in Open as note move this counter, so Back shows the note as it is now.
     val revision by remember(c) { TranscriptRepository.get(c).changes }.collectAsState()
@@ -325,6 +378,7 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
                 ViewMode.GONE -> stringResource(R.string.meeting_view_gone)
                 ViewMode.WORKING -> MeetingPassText.progress(c, run.progress)
                 ViewMode.FAILED -> stringResource(R.string.meeting_view_status_failed)
+                ViewMode.INTERRUPTED -> stringResource(R.string.meeting_stopped_early, stringResource(R.string.lo_meeting_min_kept, minutes))
                 else -> stringResource(R.string.meeting_view_status_recorded, minutes)
             }
             Text(status, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("meeting-view-status"))
@@ -343,6 +397,23 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
                     ViewMode.CONFIRM -> PrimaryButton(stringResource(R.string.meeting_find_retry, provider), { confirm = if (view.record?.pending?.step == "plain") ConfirmKind.PLAIN else ConfirmKind.RETRY }, Modifier.fillMaxWidth().testTag("meeting-view-retry"))
                     ViewMode.FIND, ViewMode.FAILED -> PrimaryButton(stringResource(R.string.meeting_find_start), { sheet = true }, Modifier.fillMaxWidth().testTag("meeting-view-find"))
                     ViewMode.READY -> SecondaryButton(stringResource(R.string.meeting_find_again), { sheet = true }, Modifier.fillMaxWidth().testTag("meeting-view-again"))
+                    ViewMode.INTERRUPTED -> {
+                        PrimaryButton(stringResource(R.string.meeting_recovery_finish), {
+                            finishing = true
+                            scope.launch {
+                                val closed = try {
+                                    withContext(Dispatchers.IO) {
+                                        runCatching { MeetingSweep.finish(VoiceRecordingStore.get(c), MeetingRuntime.get(c), TranscriptRepository.get(c).policy().epoch, noteId, System.currentTimeMillis()) }.getOrDefault(false)
+                                    }
+                                } finally { finishing = false }
+                                if (!closed) c.notice(userText(c, MeetingCapture.CANNOT_CONTINUE))
+                                // Finish changes no note, so nothing else would read the meeting again.
+                                reloads++
+                            }
+                        }, Modifier.fillMaxWidth().testTag("meeting-view-finish-interrupted"), enabled = !finishing)
+                        // Recording goes on only from the Meeting screen, where the timer lives, and that screen offers the newest one.
+                        if (view.continuable) SecondaryButton(stringResource(R.string.meeting_recovery_continue), { navigate(Routes.MEETING) }, Modifier.fillMaxWidth().testTag("meeting-view-continue"), enabled = !finishing)
+                    }
                     ViewMode.GONE -> {}
                 }
                 if (mode == ViewMode.FIND || mode == ViewMode.FAILED || mode == ViewMode.CONFIRM) SecondaryButton(stringResource(R.string.meeting_find_plain), { confirm = ConfirmKind.PLAIN }, Modifier.fillMaxWidth().testTag("meeting-view-plain"))
@@ -355,6 +426,18 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
             }
         }
         val pass = view.pass
+        // Said above the transcript, not below it: the page can be very long.
+        if (mode == ViewMode.READY && (view.plainCut || view.speakerCut)) item {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                Text(
+                    if (pass == null) stringResource(R.string.meeting_view_preview_note_cut, java.text.NumberFormat.getIntegerInstance().format(PLAIN_TEXT_LIMIT))
+                    else stringResource(R.string.meeting_view_note_cut),
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("meeting-view-note-cut"),
+                )
+                // Not offered for speakers: the stored parts carry no names or times.
+                if (view.plainCut) SecondaryButton(stringResource(R.string.notes_audio_export_transcript), { exportText.launch("BabbleScribe-$noteId.txt") }, Modifier.testTag("meeting-view-export"))
+            }
+        }
         if (mode == ViewMode.READY && pass != null) {
             val label = { key: String -> MeetingViewModel.name(view.record, pass, key) ?: defaultLabel(c, key) }
             // A note the user edited keeps their text, so its labels are not renamed from here.
@@ -386,8 +469,8 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
             // The plain transcript: no pass, just the note's words.
             item { Section(stringResource(R.string.meeting_view_plain)) {} }
             item { Text(view.entry.text.take(PLAIN_TEXT_LIMIT), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("meeting-view-plain-text")) }
-            // The cut is said, as the speaker view says its own: the note still holds every word.
-            if (plainTextCut(view.entry.text)) item {
+            // The cut is said, as the speaker view says its own. A note that was cut too says so above instead, since it does not hold every word.
+            if (!view.plainCut && plainTextCut(view.entry.text)) item {
                 Text(stringResource(R.string.meeting_view_text_cut, java.text.NumberFormat.getIntegerInstance().format(PLAIN_TEXT_LIMIT)), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("meeting-view-text-cut"))
             }
         }

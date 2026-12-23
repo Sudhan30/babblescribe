@@ -617,6 +617,8 @@
     <string name="meeting_view_transcript">Transcrição</string>
     <string name="meeting_view_cut">Transcrição cortada em %1$s. A gravação está completa.</string>
     <string name="meeting_view_text_cut">Mostrando os primeiros %1$s caracteres. O texto completo está na sua nota.</string>
+    <string name="meeting_view_note_cut">Esta reunião é longa demais para uma só nota. A nota contém apenas a primeira parte.</string>
+    <string name="meeting_view_preview_note_cut">Mostrando os primeiros %1$s caracteres. A nota contém apenas a primeira parte desta reunião.</string>
     <string name="meeting_view_plain">Transcrição sem falantes</string>
     <string name="meeting_view_charged">%1$s pode já ter cobrado por esta reunião.</string>
     <string name="meeting_view_charged_cost">%1$s pode já ter cobrado por esta reunião (cerca de %2$s).</string>

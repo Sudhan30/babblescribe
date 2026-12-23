@@ -622,6 +622,8 @@
     <string name="meeting_view_transcript">Transcript</string>
     <string name="meeting_view_cut">Transcript cut at %1$s. The recording is complete.</string>
     <string name="meeting_view_text_cut">Showing the first %1$s characters. The full text is in your note.</string>
+    <string name="meeting_view_note_cut">This meeting is too long for one note. The note holds only the first part.</string>
+    <string name="meeting_view_preview_note_cut">Showing the first %1$s characters. The note holds only the first part of this meeting.</string>
     <string name="meeting_view_plain">Transcript without speakers</string>
     <string name="meeting_view_charged">%1$s may already have charged for this meeting.</string>
     <string name="meeting_view_charged_cost">%1$s may already have charged for this meeting (about %2$s).</string>

@@ -9,6 +9,10 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Fixed: when a meeting is too long for one note, the Meeting page now says the note holds only the first part, and for a transcript without speakers you can export all of it.
+* Fixed: a transcript without speakers that was interrupted now carries on from where it stopped instead of sending the whole meeting again.
+* Fixed: an interrupted meeting opened from Notes now says it stopped early and lets you finish it, instead of saying it is no longer on this phone.
+* Fixed: after you edit a new meeting note, the Meeting page now says so, and Copy and Share use your edited text.
 * Fixed: Insights now writes dates the way your phone's language does, so Japanese and Chinese no longer put the day or month in front of the year, and Russian names a month correctly.
 * Fixed: the Insights line for a period with no words now reads as a sentence for a week too.
 * Fixed: in French, the Insights comparison with a past week now reads as a sentence.

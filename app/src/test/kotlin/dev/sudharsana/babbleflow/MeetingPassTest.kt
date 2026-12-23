@@ -418,6 +418,61 @@ class MeetingPassTest {
         assertTrue(result is PassResult.Saved)
     }
 
+    // ---- a killed plain pass ----
+
+    private class Killed : Error()
+    private fun killed(run: () -> Unit) { try { run() } catch (_: Killed) { return }; fail("the pass was not killed") }
+    /** As the screen starts it: with the flow of the line the user was shown. */
+    private fun plain(speech: MeetingSpeech) = runBlocking { runner(emptyList(), speech).runPlain("m1", flow = MeetingPassFlow.forPlain(speech.steps)) }
+    private fun echo(prefix: String, dieAt: Int = -1) = ScriptedSpeech(listOf(noTimes)) { call, chunk, _, _ ->
+        if (call == dieAt) throw Killed() else PartResult.Text("$prefix $chunk", null, "en", noTimes)
+    }
+
+    @Test fun `a resumed plain pass sends only the parts that were not written`() {
+        meeting(seconds = 150)
+        killed { plain(echo("first", dieAt = 2)) }
+        assertEquals("plain", meetings.getMeeting("m1", 0)!!.pending!!.step)
+        val resumed = echo("again")
+        assertTrue(plain(resumed) is PassResult.Saved)
+        assertEquals(listOf(2, 3, 4), resumed.calls.map { it.chunk })
+        val note = runBlocking { repo.entry("m1") }!!
+        assertEquals("first 0\nfirst 1\nagain 2\nagain 3\nagain 4", note.text)
+        assertEquals("en", note.reportedLanguage)
+    }
+
+    @Test fun `a plain pass never reads back the parts of turn mode`() {
+        meeting()
+        val turnPass = ScriptedSpeech(listOf(noTimes)) { call, _, _, _ -> if (call == 1) throw Killed() else PartResult.Text("turn", null, "en", noTimes) }
+        killed { run(runner(listOf(speaker(FixedTurns(twoTurns, 2))), turnPass)) }
+        val speech = echo("plain")
+        assertTrue(plain(speech) is PassResult.Saved)
+        assertEquals("plain 0\nplain 1", runBlocking { repo.entry("m1") }!!.text)
+    }
+
+    @Test fun `a kill after the step says plain but before the first part leaves no other mode's parts to read back`() {
+        meeting()
+        val turnPass = ScriptedSpeech(listOf(noTimes)) { call, _, _, _ -> if (call == 1) throw Killed() else PartResult.Text("turn", null, "en", noTimes) }
+        killed { run(runner(listOf(speaker(FixedTurns(twoTurns, 2))), turnPass)) }
+        val waiting = object : MeetingSpeech by echo("never") { override suspend fun awaitReleased() { throw Killed() } }
+        killed { plain(waiting) }
+        assertEquals("plain", meetings.getMeeting("m1", 0)!!.pending!!.step)
+        val speech = echo("plain")
+        assertTrue(plain(speech) is PassResult.Saved)
+        assertEquals(listOf(0, 1), speech.calls.map { it.chunk })
+    }
+
+    // ---- the note of a first pass ----
+
+    @Test fun `the note a first pass saves is not read as edited, and any other text is`() {
+        meeting(seconds = 60)
+        val result = run(runner(listOf(speaker(FixedTurns(twoTurns, 2))), ScriptedSpeech(listOf(phoneInfo)) { _, c, _, _ -> wordsFor(c, "x") })) as PassResult.Saved
+        val pass = meetings.getPass("m1", result.passId!!, 0)!!
+        assertNull(pass.versionId)
+        val note = runBlocking { repo.entry("m1") }!!
+        assertFalse(MeetingViewModel.editedSince(listOf(pass), "later", note.text))
+        assertTrue(MeetingViewModel.editedSince(listOf(pass), "later", note.text + " more"))
+    }
+
     // ---- review fixes ----
 
     @Test fun `a fresh start on a meeting that is already finding is refused, whatever the flag says`() {

@@ -74,7 +74,7 @@ class MeetingRenameTest {
         val entry = runBlocking { repo.entry("m1")!! }
         val pass = meetings.getPass("m1", "p1", runBlocking { repo.policy() }.epoch)!!
         assertEquals("the pass follows the note's new version, so the view does not call the meeting edited", entry.activeVersionId, pass.versionId)
-        assertFalse(MeetingViewModel.editedSince(listOf(pass), entry.activeVersionId))
+        assertFalse(MeetingViewModel.editedSince(listOf(pass), entry.activeVersionId, entry.text, meetings.getMeeting("m1", runBlocking { repo.policy() }.epoch)))
         assertTrue("the old text stays as a version", runBlocking { repo.versionsOf("m1") }.any { it.text == MeetingNoteText.build(segments) })
     }
 
