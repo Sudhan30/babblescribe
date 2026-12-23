@@ -30,7 +30,9 @@ data class DictationCleanupRoute(val paired:ServerConfig?=null,val profile:Provi
     /** The cloud gate was on when this route was captured (a private take, or "Phone and my server only"), so cloud steps were left out of it. */
     val gated:Boolean=false,
     /** The [FlowStep.id] of this step, kept in memory so a refused-model notice can offer one tap to fix it. */
-    val stepId:String?=null) {
+    val stepId:String?=null,
+    /** Picked for one re-run ([CleanupRouting.captureChoice]), in memory only: it is checked against its own connection, not the saved flow. */
+    val chosen:Boolean=false) {
     /** Never prints the key or the custom prompt. */
     override fun toString()="DictationCleanupRoute(model=$model, paired=${paired!=null}, profile=${profile?.id}, ownNetworkOnly=$ownNetworkOnly, style=$style, onPhone=$onPhone, phoneModel=$phoneModel, then=${then.size}, gated=$gated)"
     /** True for a reply from a cloud connection: not the phone, not the paired server, not a connection on the user's own network. */
@@ -142,16 +144,17 @@ object CleanupRouting {
      * a cloud step under "Phone and my server only" is refused, and a connection outside the polishing flow needs [consentAt].
      */
     internal fun captureChoice(c:Context,target:String,model:String,consentAt:Long?,cloudAllowed:Boolean,style:PolishStyle=PolishStyles.read(c)):DictationCleanupRoute {
-        if(style.id==PolishStyles.FILLERS)return DictationCleanupRoute(style=style,onPhone=true)
+        if(style.id==PolishStyles.FILLERS)return DictationCleanupRoute(style=style,onPhone=true,chosen=true)
         val inFlow=PolishFlows.load(c).steps.any {it.target==target && !it.held && (it.addedAt>0 || it.isPhone)}
         // This phone sends nothing anywhere, so it never needs the consent time a connection outside the flow does.
         if(!inFlow && target!=PHONE_TARGET && (consentAt==null || consentAt<=0))throw RouteRefused(RouteRefused.NEEDS_CONSENT)
-        val route=captureStep(c,target,model).copy(style=style)
+        val route=captureStep(c,target,model).copy(style=style,chosen=true)
         if(cloudBlocked(route,false,cloudAllowed))throw RouteRefused(if(PhoneOnly.isOn())RouteRefused.PHONE_ONLY else RouteRefused.CLOUD_OFF)
         return if(route.profile!=null && !cloudAllowed)route.copy(ownNetworkOnly=true) else route
     }
     /** The run's own style is captured again, not the saved one: a style is neither a destination nor a key, so changing it never ends a run. */
     fun current(c:Context,route:DictationCleanupRoute)=runCatching {
+        if(route.chosen)return@runCatching choiceCurrent(c,route)
         // The live value of Phone and my server only, so switching it on during a take stops any cloud step at once.
         val now=capture(c,privateTake=route.gated || route.ownNetworkOnly,cloudAllowed=SpeechFlows.load(c).cloudAllowed,style=route.style)?.copy(report=route.report) ?: return@runCatching false
         // A route for one chosen step (a re-run) is still current while that step is the flow's first.
@@ -159,6 +162,21 @@ object CleanupRouting {
         // [gated] only records how the route was captured: what must match is where the words go.
         now.plain()==route.plain() || (route.then.isEmpty() && now.copy(then=emptyList()).plain()==route.plain())
     }.getOrDefault(false)
+    /**
+     * [current] for a step picked for one re-run: the same connection (or this phone, or the paired server) still has the same address, model and
+     * key, and the privacy switches as they are now still let it run. The saved polishing flow has no say: the step need not be in it.
+     */
+    private fun choiceCurrent(c:Context,route:DictationCleanupRoute):Boolean {
+        // Remove fillers only sends nothing.
+        if(route.onPhone)return true
+        val target=if(route.phoneModel)PHONE_TARGET else if(route.paired!=null)PAIRED_SERVER_ID else route.profile!!.id
+        val now=captureStep(c,target,route.profile?.model.orEmpty())
+        val cloudAllowed=SpeechFlows.load(c).cloudAllowed
+        if(cloudBlocked(route,route.gated,cloudAllowed))return false
+        // The cloud switch went off after the capture: a connection that may still run has to be held to the own network, or the run stops.
+        if(!cloudAllowed && route.profile!=null && !route.ownNetworkOnly)return false
+        return now==route.copy(report=null,style=PolishStyles.DEFAULT,stepId=null,ownNetworkOnly=false,gated=false,chosen=false)
+    }
     /** The route the automatic title uses: the step that polished the text, else the first step. Never the whole chain. */
     fun titleRoute(used:DictationCleanupRoute,producer:Int?,report:CleanupReport?):DictationCleanupRoute =
         (used.steps().getOrNull(producer ?: 0) ?: used.steps().first()).copy(then=emptyList(),report=report)
@@ -316,7 +334,7 @@ Input JSON contains target and read-only before_context/after_context, language 
         return digitRuns(raw).toSet()+values.map {it.toString()}+(if(values.isNotEmpty())setOf("00") else emptySet())
     }
     /** [checkNegation] is false only for a reply from a cloud connection: the owner decided (2026-12-02) that cloud models are trusted on spoken corrections. Every other check still runs. */
-    fun validate(raw:String,output:String,checkNegation:Boolean=true):String = checkCleaned(raw,PostProcessor.sanitizeResponse(output),checkNegation)
+    fun validate(raw:String,output:String,checkNegation:Boolean=true):String = checkCleaned(raw,PostProcessor.sanitizeResponse(output,raw),checkNegation)
     private val THINK_TAG=Regex("</?think>",RegexOption.IGNORE_CASE)
     /** The checks of [validate] on text that is already cleaned: [text] is judged, and returned, exactly as it is. */
     fun checkCleaned(raw:String,text:String,checkNegation:Boolean):String {
@@ -753,7 +771,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
             val output=if(paired!=null) {
                 val j=JsonGuard.objectValue(response);echo=j.optString("style").ifEmpty {null}
                 if(j.getString("outcome")=="empty")"EMPTY" else j.getString("text")
-            } else PostProcessor.parseResponse(response,longest).let {if(it.truncated)throw TruncatedAnswer();it.text ?: throw UnusableAnswer()}
+            } else PostProcessor.parseResponse(response,longest,section.target).let {if(it.truncated)throw TruncatedAnswer();it.text ?: throw UnusableAnswer()}
             // A paired answer counts as the requested style only when the server says so. Otherwise it is Light cleanup, and holds to that check.
             val ran=if(paired==null)style.id else if(wire!=null && echo==wire.id)wire.id else PolishStyles.LIGHT
             // Every Custom answer is checked here, whatever the server did: org.json is more lenient than the server's JSON parser, so the two can disagree.
@@ -874,7 +892,7 @@ object PolishSample {
     const val TOO_BIG="Samples are limited to 1,000 characters"
     const val TOO_SLOW="The sample took too long"
     const val NOTHING_LEFT="Nothing left after polishing"
-    /** The ADR's limit for one sample request. */
+    /** The ADR's limit for one sample request. This phone polishing has a deadline of its own for each piece, so it gets the whole run's limit. */
     const val TIMEOUT_MS=20_000L
     /** Cuts to [MAX_CHARS] code points, so a surrogate pair is never split. */
     fun clip(text:String)=if(text.codePointCount(0,text.length)<=MAX_CHARS)text else text.substring(0,text.offsetByCodePoints(0,MAX_CHARS))
@@ -905,7 +923,7 @@ object PolishSample {
         return if(profile.isPrivateStep())"Sends this sample to $to. It stays on your own network."
         else "Sends this sample to $to. Their terms apply. May be charged."
     }
-    suspend fun run(c:Context,requested:PolishStyle,sample:String,privateSession:Boolean,cleaner:DictationCleaner=cleanerFor(c),timeoutMs:Long=TIMEOUT_MS):SampleResult {
+    suspend fun run(c:Context,requested:PolishStyle,sample:String,privateSession:Boolean,cleaner:DictationCleaner=cleanerFor(c),timeoutMs:Long?=null):SampleResult {
         val text=sample.trim()
         if(text.isEmpty())return SampleResult(sample,null,EMPTY_SAMPLE,false)
         if(text.codePointCount(0,text.length)>MAX_CHARS)return SampleResult(text,null,TOO_BIG,false)
@@ -919,7 +937,7 @@ object PolishSample {
         if(plan !is SamplePlan.Ready)return SampleResult(text,null,(plan as SamplePlan.Refused).reason,false)
         val route=plan.route.copy(report=CleanupReport(java.util.UUID.randomUUID().toString(),privateSession))
         val result=try {
-            kotlinx.coroutines.withTimeout(timeoutMs) {cleaner.clean(CleanupDocument({sequenceOf(text)}),route,"auto",emptyList()) {}}
+            kotlinx.coroutines.withTimeout(timeoutMs ?: if(route.phoneModel)TidyRun.MAX_RUN_MS else TIMEOUT_MS) {cleaner.clean(CleanupDocument({sequenceOf(text)}),route,"auto",emptyList()) {}}
         } catch(_:kotlinx.coroutines.TimeoutCancellationException) {return SampleResult(text,null,TOO_SLOW,false)}
         return when(result.outcome) {
             "cleaned","empty"->{

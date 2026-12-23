@@ -10,8 +10,8 @@ object PostProcessor {
 
     private class Truncated(message: String) : IllegalArgumentException(message)
 
-    /** [maxChars] refuses a longer answer before any of it is read as text. */
-    fun parseResponse(json: String, maxChars: Int = Int.MAX_VALUE): Result = try {
+    /** [maxChars] refuses a longer answer before any of it is read as text. [said] is the text that was sent for polishing, see [sanitizeResponse]. */
+    fun parseResponse(json: String, maxChars: Int = Int.MAX_VALUE, said: String? = null): Result = try {
         val obj = JsonGuard.objectValue(json)
         val text = when {
             obj.has("error") && !obj.isNull("error") -> throw IllegalArgumentException(serverSays(obj.optJSONObject("error")?.optString("message") ?: "Provider error"))
@@ -63,12 +63,15 @@ object PostProcessor {
         }.trim()
         require(text.isNotEmpty()) { "Empty text response" }
         require(text.length <= maxChars) { "Text response did not complete" }
-        Result(sanitizeResponse(text),null)
+        Result(sanitizeResponse(text, said),null)
     } catch(e:Exception) { Result(null,e.message ?: "Could not parse provider response",e is Truncated) }
 
     /** Sanitizes text model responses, removing reasoning blocks (<think>), code fences,
-     * JSON envelopes, and preambles from models like Gemini, Llama, and DeepSeek. */
-    fun sanitizeResponse(raw: String): String {
+     * JSON envelopes, and preambles from models like Gemini, Llama, and DeepSeek.
+     *
+     * A polishing caller passes [said], the words the answer was made from: an opening or outer quote marks that the speaker's own text has are
+     * theirs, not the model's, and stay. */
+    fun sanitizeResponse(raw: String, said: String? = null): String {
         var s = raw.trim()
         s = ThinkingText.withoutBlocks(s).trim()
         if (s.startsWith("```")) {
@@ -90,11 +93,30 @@ object PostProcessor {
                 if (extracted != null) s = extracted.trim()
             }
         }
-        s = s.replace(Regex("^(?i)(?:here\\s+is\\s+(?:the\\s+)?(?:cleaned\\s+)?(?:transcript|text|result)|cleaned\\s+(?:transcript|text)):\\s*"), "").trim()
-        if (s.length >= 2 && ((s.startsWith("\"") && s.endsWith("\"")) || (s.startsWith("“") && s.endsWith("”")))) {
+        PREAMBLE.find(s)?.let { if (said == null || !opensWith(said, it.value)) s = s.substring(it.range.last + 1).trim() }
+        if (s.length >= 2 && ((s.startsWith("\"") && s.endsWith("\"")) || (s.startsWith("“") && s.endsWith("”"))) && (said == null || addedQuotes(said, s))) {
             s = s.substring(1, s.length - 1).trim()
         }
         return stripTranscriptTags(s) ?: ""
+    }
+
+    private val PREAMBLE = Regex("^(?i)(?:here\\s+is\\s+(?:the\\s+)?(?:cleaned\\s+)?(?:transcript|text|result)|cleaned\\s+(?:transcript|text)):\\s*")
+    /** Sounds and words a polish may drop from the front of a take, so the words after them still open it. */
+    private val LEADING_FILLERS = setOf("um", "umm", "uh", "uhh", "ah", "er", "erm", "hmm", "so", "well", "okay", "ok", "like")
+    private const val QUOTE_MARKS = "\"“”„«»「」『』"
+
+    /** Whether the words of [said] start with the words of [phrase], whatever the case and punctuation. */
+    private fun opensWith(said: String, phrase: String): Boolean {
+        val words = AlignedSectionCheck.words(said).map { it.key }.dropWhile { it in LEADING_FILLERS }
+        val opening = AlignedSectionCheck.words(phrase).map { it.key }
+        return words.size >= opening.size && words.subList(0, opening.size) == opening
+    }
+
+    /** The outer quote marks of [answer] are the model's: [said] neither starts nor ends with one, and there is none between them. */
+    private fun addedQuotes(said: String, answer: String): Boolean {
+        val own = said.trim()
+        return own.firstOrNull()?.let { it in QUOTE_MARKS } != true && own.lastOrNull()?.let { it in QUOTE_MARKS } != true &&
+            answer.substring(1, answer.length - 1).none { it in QUOTE_MARKS }
     }
 
     /** [cleanup] Removes any <transcript> tags the model echoes back. */
@@ -125,7 +147,7 @@ object PostProcessor {
      * text shorter, never longer, so an answer longer than [raw] (the words said back and then a reply) or under a third of it (a few
      * words in place of a long take) is not a rewrite. Katakana and hiragana are the same words.
      */
-    private fun rewrittenFromKana(raw: String, cleaned: String): Boolean {
+    internal fun rewrittenFromKana(raw: String, cleaned: String): Boolean {
         val said = AlignedSectionCheck.words(raw)
         if (said.count { Character.UnicodeScript.of(it.key.codePointAt(0)) == Character.UnicodeScript.HAN } * 10 > said.size) return false
         val answered = AlignedSectionCheck.words(cleaned)

@@ -9,6 +9,10 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Fixed: Fix punctuation, Polish and Try it now give This phone polishing enough time to finish, also when its model has to load first.
+* Fixed: polishing keeps words you said such as "Here is the result:" and your own quote marks.
+* Fixed: when This phone polishing returns only part of what you said, your original words are now kept and you are told.
+* Fixed: Transcribe again and Retry polishing with a polishing step you choose now polish instead of saying the settings changed.
 * Fixed: Insights now writes dates the way your phone's language does, so Japanese and Chinese no longer put the day or month in front of the year, and Russian names a month correctly.
 * Fixed: the Insights line for a period with no words now reads as a sentence for a week too.
 * Fixed: in French, the Insights comparison with a past week now reads as a sentence.

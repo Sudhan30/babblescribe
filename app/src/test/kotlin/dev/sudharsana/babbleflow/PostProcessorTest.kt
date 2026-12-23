@@ -191,6 +191,20 @@ class PostProcessorTest {
         for ((raw, cleaned) in unspacedPolishes) assertFalse(cleaned, PostProcessor.looksGenerated(raw, cleaned))
     }
 
+    @Test
+    fun keepsAnOpeningAndQuotesThatTheSpeakerSaid() {
+        val said = "um, here is the result we won the bid"
+        assertEquals("Here is the result: we won the bid.", PostProcessor.sanitizeResponse("Here is the result: we won the bid.", said))
+        // The model's own preamble goes, and only that one.
+        assertEquals("Here is the result: we won.", PostProcessor.sanitizeResponse("Cleaned text: Here is the result: we won.", said))
+        assertEquals("We won.", PostProcessor.sanitizeResponse("Here is the text: We won.", "we won"))
+        assertEquals("We won.", PostProcessor.sanitizeResponse("\"We won.\"", "we won"))
+        for (own in listOf("\"Stop,\" he said. \"Go.\"", "“Go.”")) assertEquals(own, PostProcessor.sanitizeResponse(own, own))
+        assertEquals("\"He said \"go\" now.\"", PostProcessor.sanitizeResponse("\"He said \"go\" now.\"", "he said go now"))
+        // Without the recognised text, as for titles and drafts, both are removed as before.
+        assertEquals("we won", PostProcessor.sanitizeResponse("Here is the result: we won"))
+    }
+
     /** The model answered or wrote something else: the same language and grammar, but not these words. */
     @Test
     fun refusesGeneratedAnswerInTextWrittenWithoutSpaces() {

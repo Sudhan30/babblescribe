@@ -63,6 +63,37 @@ class LocalPhoneStepTest {
         assertThrows(IllegalArgumentException::class.java) { polish(FakeRunner(answer = { reply("Meet at 9.") }), "meet at seven") }
     }
 
+    private val long = (1..12).joinToString(" ") { "Item $it of the plan is that the team reviews the budget line by line." }
+
+    @Test fun `a reply that stops after the first sentence is refused and keeps the whole section`() {
+        val r = FakeRunner(answer = { reply(JSONObject(it.user).getString("target").substringBefore('.') + ".") })
+        assertEquals(AlignedSectionCheck.CHANGED, assertThrows(IllegalArgumentException::class.java) { polish(r, long) }.message)
+        assertEquals(long, polish(FakeRunner(), long))
+    }
+
+    @Test fun `a short take may still lose most of its words to a correction`() {
+        assertEquals("Meet Friday.", polish(FakeRunner(answer = { reply("Meet Friday.") }), "let us meet on the first day of the week, sorry, meet Friday"))
+    }
+
+    @Test fun `correct results in Chinese and Japanese are not refused`() {
+        for ((said, polished) in listOf(
+            "嗯我们明天早上十点见面请在那之前把报告发给我然后我们一起看一下预算和时间表如果有问题就打电话给我谢谢" to "我们明天早上十点见面，请在那之前把报告发给我，然后我们一起看一下预算和时间表。如果有问题就打电话给我，谢谢。",
+            "えーと明日の朝十時に会議室で集まりますのでその前に報告書を私に送ってくださいそれから予算と日程を一緒に確認しましょう" to "明日の朝十時に会議室で集まりますので、その前に報告書を私に送ってください。それから予算と日程を一緒に確認しましょう。",
+            // Recognised in kana alone and written with kanji.
+            "あしたのあさじゅうじにかいぎしつであつまりますのでそのまえにほうこくしょをわたしにおくってくださいそれからよさんとにっていをいっしょにかくにんしましょう".repeat(3) to
+                "明日の朝十時に会議室で集まりますので、その前に報告書を私に送ってください。それから予算と日程を一緒に確認しましょう。".repeat(3),
+        )) assertEquals(polished, polish(FakeRunner(answer = { reply(polished) }), said, language = "auto"))
+    }
+
+    @Test fun `a kana take whose reply stops early is refused`() {
+        val said = "あしたのあさじゅうじにかいぎしつであつまります。そのまえにほうこくしょをわたしにおくってください。それからよさんとにっていをいっしょにかくにんしましょう。さいごにらいしゅうのたんとうをきめます。"
+        assertThrows(IllegalArgumentException::class.java) { polish(FakeRunner(answer = { reply("明日の朝十時に会議室で集まります。その前に報告書を") }), said, language = "ja") }
+    }
+
+    @Test fun `an opening and quote marks the speaker said are kept on the phone`() {
+        for (said in listOf("Here is the result: we won the bid.", "\"Stop,\" he said. \"Go.\"")) assertEquals(said, polish(FakeRunner(), said))
+    }
+
     @Test fun `timings come back per request and warm is the hosts word, not a guess`() {
         var n = 0
         val r = FakeRunner(answer = {
