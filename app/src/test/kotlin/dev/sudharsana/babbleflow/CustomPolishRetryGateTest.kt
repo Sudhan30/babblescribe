@@ -52,7 +52,7 @@ class CustomPolishRetryGateTest {
         val gate = QuickTakeGate()
         assertFalse(gate.guard(studio.state.value) { true })
         compose.setContent { BabbleFlowTheme(false) { QuickTakeGateDialog(gate) {} } }
-        compose.onNodeWithText(app.getString(R.string.l10n_fin_a_polish_unavailable)).assertExists()
+        compose.onNodeWithText(app.getString(R.string.studio_new_retry_body)).assertExists()
         assertTrue(compose.onAllNodesWithText(app.getString(R.string.l10n_su_q_body)).fetchSemanticsNodes().isEmpty())
     }
 

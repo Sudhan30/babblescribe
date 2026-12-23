@@ -26,9 +26,9 @@ internal class QuickTakeGate {
     /** Returns [begin]'s result, or false after opening the question when [state] holds unsaved text. */
     fun guard(state: StudioState, begin: () -> Boolean): Boolean {
         if (state.holdsUnsavedText) {
-            // A saved take that only waits on a polishing retry loses no text, so the question says what did not work instead.
+            // A saved take that only waits on a polishing retry loses no text, so the question says what can no longer be done instead.
             val saved = state.phase == StudioPhase.READY && state.entryId != null && !state.draftDirty && !state.saving && !state.copyPending
-            body = if (saved) R.string.l10n_fin_a_polish_unavailable else R.string.l10n_su_q_body
+            body = if (saved) R.string.studio_new_retry_body else R.string.l10n_su_q_body
             asking = true
             return false
         }
