@@ -139,6 +139,74 @@ class MeetingViewCutUiTest {
         assertEquals(listOf(Routes.MEETING), sent)
     }
 
+    @Test fun `a filled note whose parts are gone can be asked for the plain transcript again`() {
+        open(plain(emptyList(), original = "x".repeat(MeetingNoteText.MAX - 1), pending = MeetingPending("words", failure = "Stopped before it finished.")))
+        assertTrue(onPage("meeting-view-plain"))
+        compose.onNodeWithTag("meeting-view-plain").performClick()
+        compose.waitUntilIdling { count("confirm-line") == 1 }
+    }
+
+    @Test fun `no second plain transcript is offered while the parts still export, or when the note has everything`() {
+        open(plain())
+        assertFalse(onPage("meeting-view-plain"))
+    }
+
+    @Test fun `a short plain note offers no second plain transcript`() {
+        open(plain(listOf("short words")))
+        assertFalse(onPage("meeting-view-plain"))
+    }
+
+    /** A meeting with a note whose newest pass did not finish. */
+    private fun unfinished(status: String, pending: MeetingPending, text: String = "Kept words", speechMode: String = "phone"): String {
+        val id = recording()
+        val repo = TranscriptRepository.get(app)
+        runBlocking { repo.save(TranscriptEntry(id = id, text = text, original = text, recordingId = id, source = "meeting", speechMode = speechMode), repo.policy()) }
+        MeetingRuntime.get(app).putMeeting(MeetingRecord(id, status, updatedAt = 5, pending = pending), epoch())
+        return id
+    }
+    private fun showsNote(action: String, text: String = "Kept words") {
+        assertTrue(onPage(action))
+        assertTrue(onPage("meeting-view-plain-text"))
+        compose.onNodeWithTag("meeting-view-plain-text").assertTextEquals(text)
+        for (tag in listOf("meeting-view-copy", "meeting-view-share", "meeting-view-open-note")) compose.onNodeWithTag(tag).assertExists()
+        compose.onNodeWithTag("meeting-view-copy").performClick()
+        assertEquals(text, (app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip!!.getItemAt(0).text.toString())
+        compose.onNodeWithTag("meeting-view-open-note").performClick()
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun `a killed rerun still shows the note beside Finish`() {
+        open(unfinished(MeetingStatus.FINDING, MeetingPending("words")))
+        showsNote("meeting-view-finish")
+    }
+
+    @Test fun `a killed rerun that may have been charged still shows the note beside Retry`() {
+        open(unfinished(MeetingStatus.FINDING, MeetingPending("words", maybeBilled = true)))
+        showsNote("meeting-view-retry")
+    }
+
+    @Test fun `a meeting stored as failed still shows its note`() {
+        open(unfinished(MeetingStatus.FAILED, MeetingPending("words", failure = "Stopped before it finished.")))
+        showsNote("meeting-view-find")
+    }
+
+    @Test fun `a pass written before the kill never stands in for the note`() {
+        val id = unfinished(MeetingStatus.FINDING, MeetingPending("words"))
+        MeetingRuntime.get(app).putPass(id, SpeakerPass("p1", 1, speakers = listOf(SpeakerInfo("A", "s0", 5_000)), segments = listOf(SpeakerSegment("A", 0, 5_000, "Unsaved words."))), epoch(), emptySet())
+        open(id)
+        showsNote("meeting-view-finish")
+        assertEquals(0, count("line"))
+    }
+
+    @Test fun `a cut speaker note shown after a kill is not said to hold everything`() {
+        val segments = List(40) { SpeakerSegment("A", it * 10_000L, it * 10_000L + 5_000, "word ".repeat(600).trim()) }
+        val id = unfinished(MeetingStatus.FINDING, MeetingPending("speakers"), MeetingNoteText.build(segments), "meeting_speakers")
+        MeetingRuntime.get(app).putPass(id, SpeakerPass("p1", 1, speakers = listOf(SpeakerInfo("A", "s0", 5_000)), segments = segments), epoch(), emptySet())
+        open(id)
+        assertFalse(onPage("meeting-view-text-cut")); assertTrue(onPage("meeting-view-note-cut"))
+        compose.onNodeWithTag("meeting-view-note-cut").assertTextEquals("Showing the first 20,000 characters. The note holds only the first part of this meeting.")
+    }
+
     @Test fun `parts that are not the note's own are never offered as its full transcript`() {
         open(plain(original = "Other words entirely"))
         assertFalse(onPage("meeting-view-export")); assertFalse(onPage("meeting-view-note-cut"))

@@ -368,9 +368,13 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
     val provider = billed?.first ?: stringResource(R.string.meeting_view_provider_unknown)
     val charged = billed?.second?.let { stringResource(R.string.meeting_view_charged_cost, provider, UsageFormat().usd(it)) } ?: stringResource(R.string.meeting_view_charged, provider)
     val listState = rememberLazyListState()
+    // A meeting that has a note always shows it. After a pass that did not finish it is the note's own words that are shown, copied and shared:
+    // a pass may have been written before its note was.
+    val unfinished = mode == ViewMode.FINISH || mode == ViewMode.CONFIRM || mode == ViewMode.FAILED
+    val showNote = view.entry != null && (mode == ViewMode.READY || unfinished)
     // Copy, Share and Open as note sit in a bottom bar like the note page's, once the transcript exists.
-    val dockActions = if (mode == ViewMode.READY && view.entry != null) {
-        val shownPass = view.pass
+    val dockActions = if (showNote && view.entry != null) {
+        val shownPass = view.pass?.takeIf { !unfinished }
         val text = shownPass?.takeIf { !view.edited }?.let { p -> MeetingViewModel.text(p) { key -> MeetingViewModel.name(view.record, p, key) ?: defaultLabel(c, key) } } ?: view.entry.text
         val title = view.entry.displayTitle.takeIf { view.entry.title.isNotBlank() }
         listOf(
@@ -430,7 +434,8 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
                     ViewMode.RECORDING -> PrimaryButton(stringResource(R.string.meeting_find_open), { navigate(Routes.MEETING) }, Modifier.fillMaxWidth().testTag("meeting-view-open-recording"))
                     ViewMode.GONE -> {}
                 }
-                if (mode == ViewMode.FIND || mode == ViewMode.FAILED || mode == ViewMode.CONFIRM) SecondaryButton(stringResource(R.string.meeting_find_plain), { confirm = ConfirmKind.PLAIN }, Modifier.fillMaxWidth().testTag("meeting-view-plain"))
+                // Also for a note that was cut and whose parts are gone: a new pass is the one way back to the whole text.
+                if (mode == ViewMode.FIND || mode == ViewMode.FAILED || mode == ViewMode.CONFIRM || (mode == ViewMode.READY && view.plainFull && !view.plainCut)) SecondaryButton(stringResource(R.string.meeting_find_plain), { confirm = ConfirmKind.PLAIN }, Modifier.fillMaxWidth().testTag("meeting-view-plain"))
             }
         }
         if (mode == ViewMode.READY && view.edited) item {
@@ -439,9 +444,9 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
                 SecondaryButton(stringResource(R.string.meeting_view_edited_open), { navigate(Routes.meetingNote(noteId)) }, Modifier.testTag("meeting-view-edited-open"))
             }
         }
-        val pass = view.pass
+        val pass = view.pass?.takeIf { !unfinished }
         // Said above the transcript, not below it: the page can be very long.
-        if (mode == ViewMode.READY && (view.plainCut || view.plainFull || view.speakerCut)) item {
+        if (showNote && (view.plainCut || view.plainFull || view.speakerCut)) item {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 Text(
                     // "Showing the first" only when the page does cut: an edit can leave a short note.
@@ -480,12 +485,12 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
                     Text(line.text, style = MaterialTheme.typography.bodyLarge)
                 }
             }
-        } else if (mode == ViewMode.READY && view.entry != null) {
-            // The plain transcript: no pass, just the note's words.
-            item { Section(stringResource(R.string.meeting_view_plain)) {} }
+        } else if (showNote && view.entry != null) {
+            // No pass to show: just the note's words. A speaker note keeps its labels in them.
+            item { Section(stringResource(if (view.entry.speechMode == "meeting_speakers") R.string.meeting_view_transcript else R.string.meeting_view_plain)) {} }
             item { Text(view.entry.text.take(PLAIN_TEXT_LIMIT), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("meeting-view-plain-text")) }
             // The cut is said, as the speaker view says its own. A note that was cut too says so above instead, since it does not hold every word.
-            if (!view.plainCut && !view.plainFull && plainTextCut(view.entry.text)) item {
+            if (!view.plainCut && !view.plainFull && !view.speakerCut && plainTextCut(view.entry.text)) item {
                 Text(stringResource(R.string.meeting_view_text_cut, java.text.NumberFormat.getIntegerInstance().format(PLAIN_TEXT_LIMIT)), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("meeting-view-text-cut"))
             }
         }
