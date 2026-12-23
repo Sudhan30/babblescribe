@@ -575,15 +575,18 @@ internal class KeyInputState(
     // Typed text that leaving would drop: what differs from what the editor opened with. The key is only compared, never stored for this.
     val openedName = remember { existing?.name ?: uniqueName(preset?.title.orEmpty(), Connections.all(c).map { it.name }) }
     val openedUrl = existing?.baseUrl ?: preset?.baseUrl.orEmpty()
-    val openedModel = remember { existing?.let { defaultModel(it, Task.SPEECH) } ?: preset?.speechModel.orEmpty() }
     val openedKey = if (restoredToOtherOrigin) "" else storedKey
     // Read at call time: a Back right after a keystroke must see that keystroke, before the form recomposes.
-    val isDirty = { name != openedName || url != openedUrl || testModel != openedModel || keyState.key != openedKey }
+    // The sample test's model is left out: Save never stores it.
+    val isDirty = { name != openedName || url != openedUrl || keyState.key != openedKey }
     // The app keeps the page under a dirty editor open when another app or a shortcut asks for a screen that would close it.
     val page = LocalViewModelStoreOwner.current as? NavBackStackEntry
     fun report(unsaved: Boolean) { page?.savedStateHandle?.set(EDITOR_UNSAVED, unsaved) }
     val dirty = isDirty()
     SideEffect { report(dirty) }
+    // The form can go without being closed, when its connection is removed. A page that is being left, or an app that is closing or turning, is no longer
+    // resumed, and keeps the flag: the form comes back with it.
+    DisposableEffect(page) { onDispose { if (page?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true) report(false) } }
     var leaving by remember { mutableStateOf(false) }
     val closeEditor = { report(false); BrowserPanel.endSession(c); close() }
     val requestClose = { if (isDirty()) leaving = true else closeEditor() }

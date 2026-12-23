@@ -392,6 +392,30 @@ class TabRootTest {
         ask(Routes.SETTINGS); on(Page.SETTINGS)
     }
 
+    @Test fun `the sample model alone does not make the editor ask, because Save never stores it`() {
+        start(); connections(); openEditor()
+        compose.onNodeWithText(app.getString(R.string.prv_sample_model)).performScrollTo().performTextReplacement("another-model"); compose.waitForIdle()
+        arrow(); editorGone()
+        assertTrue(compose.onAllNodesWithText(app.getString(R.string.note_unsaved_title)).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `an editor whose connection is removed no longer holds Settings back`() {
+        start(); connections()
+        val connection = Connections.all(app).single()
+        compose.onNodeWithContentDescription(app.getString(R.string.prv_edit_desc, connection.name)).performScrollTo().performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithText("Base URL").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(app.getString(R.string.prv_name)).performTextReplacement("another name"); compose.waitForIdle()
+        compose.runOnIdle { Connections.remove(app, connection); app.appPrefs().edit().putLong("test_bump", 1).apply() }
+        editorGone()
+        ask(Routes.SETTINGS); on(Page.SETTINGS)
+    }
+
+    @Test fun `Connections asked for over a page on a typed editor goes back to it`() {
+        start(); connections(); typeAnAddress()
+        ask(Routes.MODELS); editorGone()
+        ask(Routes.PROVIDERS); addressKept()
+    }
+
     @Test fun `a double tap on the lit tab lands on its first page and Back leaves it once`() {
         start(); settings(); typing()
         settings(); settings(); on(Page.SETTINGS)

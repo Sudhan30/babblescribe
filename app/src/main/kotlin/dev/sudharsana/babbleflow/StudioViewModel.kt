@@ -33,6 +33,8 @@ data class StudioState(val phase:StudioPhase=StudioPhase.IDLE,val level:Float=0f
     /** A quick tap on the bar's record button locked this take, so 15 seconds of silence may end it. A swipe up or a screen reader lock never sets it. */
     val lockedByTap:Boolean=false,val paused:Boolean=false,val sessionId:String="",val source:String="studio",
     val stage:StudioStage=StudioStage.TRANSCRIBING,val cleanupRetry:Boolean=false,
+    /** The polishing that waits on a retry used the Custom style, which a note's own page does not offer. */
+    val retryIsCustom:Boolean=false,
     val chunk:Int=0,val chunks:Int=0,val section:Int=0,val sections:Int=0,
     /** One line when this take ran on a different step than the last one. Names and a reason only. */
     val flowNotice:FlowNotice?=null,
@@ -74,18 +76,18 @@ data class StudioState(val phase:StudioPhase=StudioPhase.IDLE,val level:Float=0f
 
 /**
  * True when starting a new take would lose something the user can still use: a result that is not saved (and not already delivered) or is being saved, an edited draft,
- * a cleanup retry, or a failed take that can be retried. A saved, unedited result is safe.
+ * a polishing retry only the Recorder can give (see [unsavedWords]), or a failed take that can be retried. Any other saved, unedited result is safe.
  */
 val StudioState.holdsUnsavedText:Boolean get()=(text!=null && draftDirty) || unsavedWords || (phase==StudioPhase.ERROR && retry)
 
 /**
  * Words only the shared state holds: not saved and not yet delivered, being saved, waiting to be copied, or waiting on a Retry polishing that only the
- * Recorder can give. A saved note keeps its words and is polished from its own page, unless it is too long for that. An edited draft is
+ * Recorder can give. A saved note keeps its words and is polished from its own page, unless it is too long for that or the style was Custom. An edited draft is
  * [StudioState.draftDirty], kept apart.
  */
 private val StudioState.unsavedWords:Boolean get() {
     val words=text?.text ?: return false
-    val retryOnlyHere=cleanupRetry && (entryId==null || words.trim().length>TidyRun.MAX_CHARS)
+    val retryOnlyHere=cleanupRetry && (entryId==null || retryIsCustom || words.trim().length>TidyRun.MAX_CHARS)
     return (entryId==null && !delivered) || saving || copyPending || retryOnlyHere
 }
 
@@ -657,7 +659,7 @@ class StudioController(
                         saved.isFailure->context.getString(R.string.l10n_fin_a_hist_unsaved_fail)
                         saved.getOrDefault(false)->rerunMessage ?: context.getString(R.string.l10n_fin_a_saved_phone)
                         it.privateResult->if(it.ephemeral)context.getString(R.string.l10n_fin_a_private_field) else context.getString(R.string.l10n_fin_a_private_session)
-                        else->context.getString(R.string.l10n_fin_a_not_saved)},retry=false,cleanupRetry=cleanupNeedsRetry(text.cleanupOutcome),copyPending=it.quickCapture && text.text.isNotBlank())}
+                        else->context.getString(R.string.l10n_fin_a_not_saved)},retry=false,cleanupRetry=cleanupNeedsRetry(text.cleanupOutcome),retryIsCustom=selected.usesCustomStyle(),copyPending=it.quickCapture && text.text.isNotBlank())}
                 if(!rerunSession && mutable.value.source!="meeting")runCatching {flavorReviewPrompt().dictationFinished(context,text.text.isNotBlank(),mutable.value.privateResult)}
                 // The take is finished, marked complete and shown. What follows is bookkeeping: it runs in its own job off the main thread, so this job
                 // still ends at READY (failIfStuck must not see it end later, after a newer step of the same take began). The job is not cancelled with the
@@ -821,6 +823,7 @@ class StudioController(
             cleanupStyle=output.style?.takeIf {it!=PolishStyles.LIGHT && output.outcome in setOf("cleaned","partial","empty")},editStyleHint=output.editStyleHint,
             cleanupProvider=output.provider,polishSteps=output.steps,polishProducer=output.producer,polishRefusedStepId=output.refusedStepId)
     }
+    private fun StudioRoute.usesCustomStyle()=automaticCleanup?.style?.id==PolishStyles.CUSTOM
     /** Explicit retry reuses only raw text. A delivered clipboard/field is never overwritten later. */
     fun retryCleanup() {
         val text=mutable.value.text ?: return
@@ -853,12 +856,12 @@ class StudioController(
                 if(saved)suggestTitle(entry(output,selected,mutable.value.durationMs),output,selected,(policy ?: history.policy(true)).epoch)
                 // Blank output ("Only filler sounds") leaves a saved note exactly as it is.
                 mutable.update {it.copy(phase=StudioPhase.READY,text=output,entryId=if(saved)id else mutable.value.entryId.takeIf {output.text.isBlank()},
-                    cleanupRetry=cleanupNeedsRetry(output.cleanupOutcome),copyPending=false,
+                    cleanupRetry=cleanupNeedsRetry(output.cleanupOutcome),retryIsCustom=selected.usesCustomStyle(),copyPending=false,
                     message=if(saveResult.exceptionOrNull() is VersionKeepException)VersionKeepException.MESSAGE
                         else output.noticeLine().ifEmpty {null} ?: if(output.text.isBlank())context.getString(R.string.l10n_fin_a_only_filler) else context.getString(R.string.l10n_fin_a_polished_ready))}
                 if(audio?.temporary!=true && audio?.recording!=null)VoiceSyncWorker.schedule(context)
             } catch(cancelled:CancellationException) {throw cancelled}
-            catch(_:Exception) {if(ticket==generation)mutable.update {it.copy(phase=StudioPhase.READY,text=text,cleanupRetry=true,message=context.getString(R.string.l10n_fin_a_polish_unavailable))}}
+            catch(_:Exception) {if(ticket==generation)mutable.update {it.copy(phase=StudioPhase.READY,text=text,cleanupRetry=true,retryIsCustom=selected.usesCustomStyle(),message=context.getString(R.string.l10n_fin_a_polish_unavailable))}}
         }
         failIfStuck(processing,ticket)
     }

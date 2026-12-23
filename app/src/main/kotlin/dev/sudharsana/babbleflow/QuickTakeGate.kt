@@ -19,10 +19,19 @@ import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
 internal class QuickTakeGate {
     var asking by mutableStateOf(false)
         private set
+    /** What the question says would be lost. */
+    var body = R.string.l10n_su_q_body
+        private set
 
     /** Returns [begin]'s result, or false after opening the question when [state] holds unsaved text. */
     fun guard(state: StudioState, begin: () -> Boolean): Boolean {
-        if (state.holdsUnsavedText) { asking = true; return false }
+        if (state.holdsUnsavedText) {
+            // A saved take that only waits on a polishing retry loses no text, so the question says what did not work instead.
+            val saved = state.phase == StudioPhase.READY && state.entryId != null && !state.draftDirty && !state.saving && !state.copyPending
+            body = if (saved) R.string.l10n_fin_a_polish_unavailable else R.string.l10n_su_q_body
+            asking = true
+            return false
+        }
         return begin()
     }
 
@@ -30,11 +39,11 @@ internal class QuickTakeGate {
 }
 
 /** The one "Start a new recording?" question, shared by the Recorder's New recording and the bar. */
-@Composable internal fun NewRecordingConfirm(onStart: () -> Unit, onKeep: () -> Unit) {
+@Composable internal fun NewRecordingConfirm(onStart: () -> Unit, onKeep: () -> Unit, body: Int = R.string.l10n_su_q_body) {
     AdaptiveAlertDialog(
         onDismissRequest = onKeep,
         title = { Text(stringResource(R.string.l10n_su_q_title)) },
-        text = { Text(stringResource(R.string.l10n_su_q_body)) },
+        text = { Text(stringResource(body)) },
         confirmButton = { TextButton(onStart, Modifier.testTag("new-recording-start")) { Text(stringResource(R.string.l10n_su_q_start)) } },
         dismissButton = { TextButton(onKeep, Modifier.testTag("new-recording-keep")) { Text(stringResource(R.string.l10n_su_q_keep)) } },
     )
@@ -42,5 +51,5 @@ internal class QuickTakeGate {
 
 /** Shows the gate's question. Start runs [begin] (which must start and lock the take, as no finger is down any more). */
 @Composable internal fun QuickTakeGateDialog(gate: QuickTakeGate, begin: () -> Unit) {
-    if (gate.asking) NewRecordingConfirm(onStart = { gate.dismiss(); begin() }, onKeep = gate::dismiss)
+    if (gate.asking) NewRecordingConfirm(onStart = { gate.dismiss(); begin() }, onKeep = gate::dismiss, body = gate.body)
 }

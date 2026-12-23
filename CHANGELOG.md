@@ -12,7 +12,7 @@ the app, it does not belong here.
 * Fixed: words you type on the Recorder stay when you leave the screen or rotate the phone.
 * Fixed: words you type in a note opened from Home are no longer lost or hidden after you move between tabs.
 * Fixed: leaving a connection form with typed text now asks first, and a shortcut to Settings no longer closes it.
-* Fixed: after polishing fails on a take that is already saved, a new recording no longer warns about unsaved text.
+* Fixed: after polishing fails on a take that is already saved, a new recording no longer warns about unsaved text. With your Custom style it still asks, and says why.
 * Fixed: the word count on the Recorder now follows the phone's language.
 
 ## 0.35.0: Smoother dictation and notes
