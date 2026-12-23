@@ -9,6 +9,7 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Fixed: searching your notes now ignores a space before or after the words, such as the one a keyboard suggestion adds.
 * Fixed: Insights now writes dates the way your phone's language does, so Japanese and Chinese no longer put the day or month in front of the year, and Russian names a month correctly.
 * Fixed: the Insights line for a period with no words now reads as a sentence for a week too.
 * Fixed: in French, the Insights comparison with a past week now reads as a sentence.

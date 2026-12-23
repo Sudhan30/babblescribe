@@ -37,13 +37,14 @@ internal object NotesRows {
      * while the search box is empty. [chip] narrows the rows first; the chip and the search text both have to match.
      */
     fun filter(rows: List<NoteRow>, search: String, chip: NotesFilter = NotesFilter.ALL): List<NoteRow> {
+        val query = NoteSearch.query(search)
         val matching = rows.filter { row ->
             val note = row.note
             when {
                 !chip.matches(row) -> false
-                search.isBlank() -> true
+                query.isEmpty() -> true
                 note == null -> false
-                else -> note.text.contains(search, true) || note.original.contains(search, true) || note.title.contains(search, true)
+                else -> NoteSearch.find(note, query) != null
             }
         }
         return onePerMeeting(matching).sortedWith(compareByDescending<NoteRow> { it.pinned }.thenByDescending { it.sortTime }.thenBy { it.key })
