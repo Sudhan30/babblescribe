@@ -179,9 +179,11 @@ import java.util.UUID
     var title by rememberSaveable(entry.id) { mutableStateOf(entry.title) }
     // A hash of the text this editor loaded or last saved. It is saved with the page, so Save can tell that the note moved on while the page was away.
     var baseHash by rememberSaveable(entry.id) { mutableStateOf(NoteLabels.hash(entry.text)) }
+    // The hash of the text the note list last showed this page. The list can be behind the page's own save, so only a text that differs from this is news.
+    var listHash by rememberSaveable(entry.id) { mutableStateOf(NoteLabels.hash(entry.text)) }
     // A page that comes back with nothing typed shows the note as it is now, not as it was.
     remember(entry.id) {
-        val behind = text != entry.text && NoteLabels.hash(text) == baseHash
+        val behind = text != entry.text && NoteLabels.hash(text) == baseHash && NoteLabels.hash(entry.text) != listHash
         if (behind) text = entry.text
         // Text that matches the note counts as seen: a rotation during a save brings the new text back with the old hash.
         if (text == entry.text) baseHash = NoteLabels.hash(entry.text)
@@ -231,7 +233,8 @@ import java.util.UUID
     var ownBusy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     // The text as last saved, so a Save that changes it can offer the fixed words for the dictionary (ADR-010 BW-007).
-    var savedText by remember(entry.id) { mutableStateOf(entry.text) }
+    // A page that comes back with nothing typed counts its own text as saved, even while the list still shows an earlier one.
+    var savedText by remember(entry.id) { mutableStateOf(if (NoteLabels.hash(text) == baseHash) text else entry.text) }
     // The count follows the saved text, not the words as first recognised (those stay in the stored entry for the week's totals).
     val savedWords = remember(savedText) { TranscriptWords.count(savedText) }
     var offers by remember(entry.id) { mutableStateOf<List<CorrectionFinder.Correction>>(emptyList()) }
@@ -245,6 +248,19 @@ import java.util.UUID
     val tools = rememberNoteToolsState(entry.id)
     // Work in progress on this page: its own saves and switches, or a rewrite chip's claim, which lives in the state and survives a rotation.
     val busy = ownBusy || tools.tidy.held
+    // The list reloads after the page is drawn, so a change of its text only says to read the store: the store is never behind this page's own save,
+    // as the list can be. The store's words are shown only while nothing is typed here. A busy page shows its own write, so this waits for it.
+    // The store is read again when the typing is taken back, since a read made while words were typed changed nothing, and after any write to the
+    // history, since the store can go back to the text the list already shows.
+    val untouched = remember(text, baseHash) { NoteLabels.hash(text) == baseHash }
+    LaunchedEffect(entry.id, entry.text, busy, untouched, revision) {
+        listHash = NoteLabels.hash(entry.text)
+        if (busy) return@LaunchedEffect
+        val seen = baseHash
+        val now = runCatching { history.entry(entry.id)?.text }.getOrElse { if (it is CancellationException) throw it else null } ?: return@LaunchedEffect
+        if (text == now) { baseHash = NoteLabels.hash(now); savedText = now }
+        else if (NoteLabels.hash(text) == seen) shownSaved(now)
+    }
     // The tools write the editor text they would work from, so an edit made while they are closed is seen. The page owns it, not the tools.
     SideEffect { tools.editorText = if (tools.useOriginal) entry.original else text }
     ApplyToolResults(tools, { shownSaved(it) }, { message = it })

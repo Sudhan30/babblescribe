@@ -385,10 +385,11 @@ class PolishedInTabsScreenTest {
         val baseline = versions().first { it.baseline }.id
         runBlocking { repo.useVersion(note.id, baseline) }
         idle { selected("tab-original") && enabled("tab-lang-en") }
-        assertEquals("the editor still shows the version from before", answer, shown())
+        // Nothing is typed, so the editor follows the note even though this list never changes.
+        idle { shown() == source }
         tap("tab-lang-en"); compose.waitForIdle()
         compose.onNodeWithText("Switch version?").assertDoesNotExist()
-        idle { savedText() == answer && selected("tab-lang-en") }
+        idle { savedText() == answer && selected("tab-lang-en") && shown() == answer }
     }
     @Test fun `a read that fails leaves the tabs on, and the next change reads again`() {
         open()
