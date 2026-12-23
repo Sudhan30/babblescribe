@@ -30,7 +30,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -47,7 +49,9 @@ import dev.sudharsana.babbleflow.ui.components.ToneBadge
 import dev.sudharsana.babbleflow.ui.components.localizedContext
 import dev.sudharsana.babbleflow.ui.components.topBarLift
 import dev.sudharsana.babbleflow.ui.theme.Spacing
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
@@ -66,8 +70,8 @@ import java.time.ZoneId
     }
 }
 
-/** What the page shows: the periods that exist and the figures of the chosen one. */
-private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigures?)
+/** What the page shows: the periods that exist, the figures of the chosen one and the choice they were worked out for. */
+private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigures?, val asked: Pair<String, String>)
 
 /**
  * The recap of one month or year, worked out on the phone from saved notes; nothing of it is stored. It counts all the person's own saved
@@ -76,14 +80,19 @@ private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigure
 @Composable internal fun RecapScreen(
     c: Context, prefs: SharedPreferences, entries: List<TranscriptEntry>, loading: Boolean, error: String,
     now: Instant? = null, zone: ZoneId = ZoneId.systemDefault(),
+    /** Changes when the app is resumed, so the page reads the day again. */
+    revision: Int = 0, work: CoroutineDispatcher = Dispatchers.Default,
 ) {
     // Empty until the person picks: the page then follows the card's lead period.
     var kind by rememberSaveable { mutableStateOf("") }
     var picked by rememberSaveable { mutableStateOf("") }
     var page by remember { mutableStateOf<RecapPage?>(null) }
     val typing = prefs.getInt("insights_typing_wpm", DEFAULT_TYPING_WPM)
-    LaunchedEffect(entries, kind, picked, typing) {
-        page = withContext(Dispatchers.Default) {
+    val today = (now ?: Instant.now()).atZone(zone).toLocalDate()
+    // A newer choice cancels the calculation in hand: it then stops between steps and its figures are never shown.
+    LaunchedEffect(entries, kind, picked, typing, today, zone, revision) {
+        val asked = kind to picked
+        page = withContext(work) {
             val at = now ?: Instant.now()
             val periods = PeriodRecaps.periods(entries, at, zone)
             val lead = periods.lead
@@ -91,7 +100,8 @@ private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigure
                 ?: if (periods.months.isNotEmpty()) InsightGrain.MONTH else InsightGrain.YEAR
             val list = periods.of(grain).ifEmpty { periods.months.ifEmpty { periods.years } }
             val period = list.firstOrNull { it.start.toString() == picked } ?: list.firstOrNull { it == lead } ?: list.firstOrNull()
-            RecapPage(periods, period?.let { PeriodRecaps.figures(entries, it, at, zone, typing) })
+            ensureActive()
+            RecapPage(periods, period?.let { PeriodRecaps.figures(entries, it, at, zone, typing) }, asked)
         }
     }
     val scroll = rememberScrollState()
@@ -109,11 +119,14 @@ private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigure
             }
             shown == null || (loading && figures == null) -> LinearProgressIndicator(Modifier.fillMaxWidth())
             figures == null -> EmptyState(
-                stringResource(R.string.recap_empty_body, RECAP_MIN_NOTES), title = stringResource(R.string.recap_empty_title),
+                pluralStringResource(R.plurals.recap_empty_body, RECAP_MIN_NOTES, RECAP_MIN_NOTES), title = stringResource(R.string.recap_empty_title),
                 icon = Icons.Rounded.BarChart, tone = SectionTone.INSIGHTS, modifier = Modifier.testTag("recap-empty"),
             )
             else -> {
                 val period = figures.period
+                // The figures below still belong to the last choice until the new ones land.
+                val stale = shown.asked != kind to picked
+                if (stale) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("recap-loading"))
                 if (shown.periods.months.isNotEmpty() && shown.periods.years.isNotEmpty()) {
                     Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                         listOf(InsightGrain.MONTH, InsightGrain.YEAR).forEach {
@@ -122,7 +135,9 @@ private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigure
                     }
                 }
                 RecapStepper(shown.periods.of(period.grain), period) { kind = it.grain.name; picked = it.start.toString() }
-                RecapFiguresBody(figures)
+                Column(Modifier.alpha(if (stale) 0.4f else 1f), verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
+                    RecapFiguresBody(figures)
+                }
             }
         }
     }

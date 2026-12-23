@@ -25,7 +25,7 @@ milestone (all saved dictations).
 
 **Your words** shows the top five, with a button for more words and phrases.
 
-## Recap
+## Month and year recap
 
 One card under the headline figures opens a recap of a month or a year. It is
 there for the last full month and the last full year, and in December for the

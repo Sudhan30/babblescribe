@@ -1193,7 +1193,6 @@
     <string name="insx_fig_not_recorded">Not recorded</string>
     <string name="insx_filtered_note">Filtered view: %1$s. These numbers are not your whole history.</string>
     <string name="insx_compare_line">%1$s compared with %2$s.</string>
-    <string name="insx_compare_same_point">the same point last %1$s</string>
     <string name="insx_title_yearly">Your yearly rhythm</string>
     <string name="insx_title_monthly">Your monthly rhythm</string>
     <string name="insx_title_daily">Your daily rhythm</string>
@@ -1539,7 +1538,6 @@
     <string name="insy_recap_open_longest">Open the longest note, %1$s</string>
     <string name="insy_recap_include">Include top words when sharing</string>
     <string name="insy_recap_include_sup">Off by default. Words come from your notes.</string>
-    <string name="insy_recap_share">Share recap</string>
     <string name="insy_rs_title">BabbleScribe · week of %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
     <string name="insy_rs_up">Up %1$d words from the week before</string>
@@ -2761,11 +2759,13 @@
     <string name="insy_dur_m">%1$dm</string>
     <string name="insights_streak_current">Current streak: %1$s</string>
     <string name="insights_streak_current_filtered">Current streak with these filters: %1$s</string>
-    <string name="routes_title_recap">Your recap</string>
-    <string name="routes_back_recap">your recap</string>
+    <string name="routes_title_recap">Month and year recap</string>
+    <string name="routes_back_recap">month and year recap</string>
     <string name="recap_so_far">%1$s so far</string>
     <string name="recap_days">Days with dictation</string>
     <string name="recap_streak">Longest streak</string>
     <string name="recap_empty_title">No recap yet</string>
-    <string name="recap_empty_body">A recap needs a full month or year with enough saved dictations. The fewest is %1$d.</string>
+    <string name="insx_same_point_week">%1$s compared with the same point last week.</string>
+    <string name="insx_same_point_month">%1$s compared with the same point last month.</string>
+    <string name="insx_same_point_year">%1$s compared with the same point last year.</string>
 </resources>

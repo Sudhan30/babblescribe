@@ -67,7 +67,7 @@ class RecapUiTest {
     @Test fun theCardSitsUnderTheFiguresAndOpensTheRecap() {
         insights(three("2026-10-05") + note("2026-11-17T09:00:00"))
         waitTag("insight-period-recap")
-        compose.onNodeWithTag("insight-period-recap").assertTextContains("Your recap").assertTextContains("October 2026").assertHasClickAction()
+        compose.onNodeWithTag("insight-period-recap").assertTextContains("Month and year recap").assertTextContains("October 2026").assertHasClickAction()
             .assertHeightIsAtLeast(androidx.compose.ui.unit.Dp(48f))
         val figures = compose.onNodeWithTag("insight-summary").fetchSemanticsNode().boundsInRoot.bottom
         val card = compose.onNodeWithTag("insight-period-recap").fetchSemanticsNode().boundsInRoot.top
@@ -122,5 +122,53 @@ class RecapUiTest {
         waitTag("recap-empty")
         compose.onNodeWithText("No recap yet").assertExists()
         absent("recap-period")
+    }
+
+    @Test fun theNewDayAndANewTimeZoneRecalculateTheOpenPage() {
+        val at = androidx.compose.runtime.mutableStateOf(LocalDateTime.parse("2026-11-30T23:30:00").toInstant(ZoneOffset.UTC))
+        val where = androidx.compose.runtime.mutableStateOf<ZoneId>(ZoneOffset.UTC)
+        val history = three("2026-10-05") + three("2026-11-05")
+        content { RecapScreen(compose.activity, compose.activity.appPrefs(), history, false, "", now = at.value, zone = where.value) }
+        waitPeriod("October 2026")
+        // One hour east it is already December, so November is a full month.
+        where.value = ZoneOffset.ofHours(1)
+        waitPeriod("2026 so far")
+        where.value = ZoneOffset.UTC
+        waitPeriod("October 2026")
+        at.value = LocalDateTime.parse("2026-12-01T00:30:00").toInstant(ZoneOffset.UTC)
+        compose.waitUntilIdling { texts("recap-period") != listOf("October 2026") }
+    }
+
+    @Test fun theEmptyPageSaysWhatARecapNeeds() {
+        recap(emptyList())
+        waitTag("recap-empty")
+        compose.onNodeWithText("A recap needs at least 3 saved dictations in a past month or year, or this year from December.").assertExists()
+    }
+
+    @Test fun theCardAndThePageAreNamedAfterWhatTheyHold() {
+        insights(three("2026-10-05"))
+        waitTag("insight-period-recap")
+        compose.onNodeWithTag("insight-period-recap").assertTextContains("Month and year recap")
+    }
+
+    /** Holds every calculation until the test lets it run. */
+    private class Held : kotlinx.coroutines.CoroutineDispatcher() {
+        private val queue = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+        override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { queue.add(block) }
+        fun run() { while (true) (queue.poll() ?: return).run() }
+    }
+
+    @Test fun aProgressBarShowsWhileTheChosenPeriodIsStillBeingWorkedOut() {
+        val held = Held()
+        val history = three("2026-07-05") + three("2026-10-05")
+        content { RecapScreen(compose.activity, compose.activity.appPrefs(), history, false, "", now = now, zone = zone, work = held) }
+        compose.waitUntilIdling { held.run(); texts("recap-period") == listOf("October 2026") }
+        absent("recap-loading")
+        compose.onNodeWithTag("recap-previous").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("recap-loading").assertExists()
+        assertEquals(listOf("October 2026"), texts("recap-period"))
+        compose.waitUntilIdling { held.run(); texts("recap-period") == listOf("July 2026") }
+        absent("recap-loading")
     }
 }

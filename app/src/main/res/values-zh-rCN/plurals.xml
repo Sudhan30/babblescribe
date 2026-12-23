@@ -176,4 +176,8 @@
         <item quantity="one">你听写了 %1$s 个词</item>
         <item quantity="other">你听写了 %1$s 个词</item>
     </plurals>
+    <plurals name="recap_empty_body">
+        <item quantity="one">回顾需要过去的某个月或某年中至少有 %1$d 条保存的听写；从 12 月起，今年也可以。</item>
+        <item quantity="other">回顾需要过去的某个月或某年中至少有 %1$d 条保存的听写；从 12 月起，今年也可以。</item>
+    </plurals>
 </resources>

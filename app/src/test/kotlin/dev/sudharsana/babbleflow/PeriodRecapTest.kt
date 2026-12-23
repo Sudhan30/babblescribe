@@ -156,6 +156,16 @@ class PeriodRecapTest {
         assertTrue(periods(others, "2026-11-20T12:00:00").isEmpty)
     }
 
+    @Test fun `a recap skips the word lists it never shows, and no other figure changes`() {
+        val history = three("2026-10-10", words = 40)
+        val now = at("2026-11-20T12:00:00")
+        val full = Insights.calculate(history, InsightGrain.MONTH, now, utc, offset = 1)
+        val light = Insights.calculate(history, InsightGrain.MONTH, now, utc, offset = 1, wordStats = false)
+        assertTrue(full.wordLists.english.tokens > 0)
+        assertEquals(InsightWordLists.EMPTY, light.wordLists)
+        assertEquals(full.copy(wordLists = InsightWordLists.EMPTY, heatmap = light.heatmap), light)
+    }
+
     private val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
 
     @Test fun `private takes and takes made with history off are never saved, so no recap counts them`() = runBlocking {

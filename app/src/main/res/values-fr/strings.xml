@@ -1191,7 +1191,6 @@
     <string name="insx_fig_not_recorded">Non enregistré</string>
     <string name="insx_filtered_note">Vue filtrée : %1$s. Ces chiffres ne reflètent pas tout votre historique.</string>
     <string name="insx_compare_line">%1$s par rapport à %2$s.</string>
-    <string name="insx_compare_same_point">le même moment de la période précédente (%1$s)</string>
     <string name="insx_title_yearly">Votre rythme annuel</string>
     <string name="insx_title_monthly">Votre rythme mensuel</string>
     <string name="insx_title_daily">Votre rythme quotidien</string>
@@ -1537,7 +1536,6 @@
     <string name="insy_recap_open_longest">Ouvrir la note la plus longue, %1$s</string>
     <string name="insy_recap_include">Inclure les mots principaux au partage</string>
     <string name="insy_recap_include_sup">Désactivé par défaut. Les mots proviennent de vos notes.</string>
-    <string name="insy_recap_share">Partager le récapitulatif</string>
     <string name="insy_rs_title">BabbleScribe · semaine du %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
     <string name="insy_rs_up">%1$d mots de plus que la semaine précédente</string>
@@ -2758,11 +2756,13 @@
     <string name="insy_dur_m">%1$d min</string>
     <string name="insights_streak_current">Série en cours : %1$s</string>
     <string name="insights_streak_current_filtered">Série en cours avec ces filtres : %1$s</string>
-    <string name="routes_title_recap">Votre récap</string>
-    <string name="routes_back_recap">votre récap</string>
+    <string name="routes_title_recap">Récap du mois et de l’année</string>
+    <string name="routes_back_recap">récap du mois et de l’année</string>
     <string name="recap_so_far">%1$s jusqu\’ici</string>
     <string name="recap_days">Jours avec dictée</string>
     <string name="recap_streak">Plus longue série</string>
     <string name="recap_empty_title">Pas encore de récap</string>
-    <string name="recap_empty_body">Un récap demande un mois ou une année complète avec assez de dictées enregistrées. Le minimum est %1$d.</string>
+    <string name="insx_same_point_week">%1$s par rapport au même moment la semaine dernière.</string>
+    <string name="insx_same_point_month">%1$s par rapport au même moment le mois dernier.</string>
+    <string name="insx_same_point_year">%1$s par rapport au même moment l’année dernière.</string>
 </resources>

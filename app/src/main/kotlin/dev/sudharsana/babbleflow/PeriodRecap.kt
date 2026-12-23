@@ -59,7 +59,7 @@ internal object PeriodRecaps {
     }
 
     fun figures(entries: List<TranscriptEntry>, period: RecapPeriod, now: Instant, zone: ZoneId, typingWpm: Int): RecapFigures {
-        val s = Insights.calculate(entries, period.grain, now, zone, period.offset)
+        val s = Insights.calculate(entries, period.grain, now, zone, period.offset, wordStats = false)
         val days = s.days.filter { it.takes > 0 }.map { it.date }
         return RecapFigures(
             period,
@@ -81,10 +81,13 @@ internal fun recapPeriodName(c: Context, period: RecapPeriod): String {
     return if (period.soFar) c.getString(R.string.recap_so_far, name) else name
 }
 
-internal fun recapDateName(grain: InsightGrain, start: LocalDate): String {
+internal fun recapDateName(grain: InsightGrain, start: LocalDate, midSentence: Boolean = false): String {
     val format = android.icu.text.DateFormat.getInstanceForSkeleton(if (grain == InsightGrain.YEAR) "y" else "yMMMM", Locale.getDefault())
     format.timeZone = android.icu.util.TimeZone.GMT_ZONE
-    format.setContext(android.icu.text.DisplayContext.CAPITALIZATION_FOR_STANDALONE)
+    // A title starts with a capital; inside a sentence Spanish, French and others write the month in lower case.
+    format.setContext(
+        if (midSentence) android.icu.text.DisplayContext.CAPITALIZATION_FOR_MIDDLE_OF_SENTENCE else android.icu.text.DisplayContext.CAPITALIZATION_FOR_STANDALONE,
+    )
     return format.format(Date(start.atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()))
 }
 
@@ -92,10 +95,11 @@ internal fun recapDateName(grain: InsightGrain, start: LocalDate): String {
 internal fun recapChangeLine(c: Context, figures: RecapFigures): String? {
     val change = figures.change ?: return null
     val period = figures.period
-    val reference = if (period.soFar) c.getString(R.string.insx_compare_same_point, c.getString(period.grain.nounRes))
-    else recapDateName(period.grain, if (period.grain == InsightGrain.YEAR) period.start.minusYears(1) else period.start.minusMonths(1))
+    val words = (if (change > 0) "+" else "") + wordsLabel(c, change, count(change))
+    if (period.soFar) return samePointLine(c, period.grain, words)
+    val before = if (period.grain == InsightGrain.YEAR) period.start.minusYears(1) else period.start.minusMonths(1)
     // A date that ends in an abbreviation ("2026 г.") would otherwise put two full stops at the end of the sentence.
-    return c.getString(R.string.insx_compare_line, (if (change > 0) "+" else "") + wordsLabel(c, change, count(change)), reference.removeSuffix("."))
+    return c.getString(R.string.insx_compare_line, words, recapDateName(period.grain, before, midSentence = true).removeSuffix("."))
 }
 
 /** One line of a recap: what the figure is, and its value as the screen words it. */

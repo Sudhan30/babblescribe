@@ -1187,8 +1187,7 @@
     <string name="insx_fig_spoken">Parlato</string>
     <string name="insx_fig_not_recorded">Non registrato</string>
     <string name="insx_filtered_note">Vista filtrata: %1$s. Questi numeri non rappresentano tutta la tua cronologia.</string>
-    <string name="insx_compare_line">%1$s rispetto a %2$s.</string>
-    <string name="insx_compare_same_point">lo stesso momento del periodo precedente (%1$s)</string>
+    <string name="insx_compare_line">%1$s nel confronto con %2$s.</string>
     <string name="insx_title_yearly">Il tuo ritmo annuale</string>
     <string name="insx_title_monthly">Il tuo ritmo mensile</string>
     <string name="insx_title_daily">Il tuo ritmo giornaliero</string>
@@ -1534,7 +1533,6 @@
     <string name="insy_recap_open_longest">Apri la nota più lunga, %1$s</string>
     <string name="insy_recap_include">Includi le parole principali quando condividi</string>
     <string name="insy_recap_include_sup">Disattivato per impostazione predefinita. Le parole provengono dalle tue note.</string>
-    <string name="insy_recap_share">Condividi riepilogo</string>
     <string name="insy_rs_title">BabbleScribe · settimana del %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
     <string name="insy_rs_up">%1$d parole in più rispetto alla settimana precedente</string>
@@ -2755,11 +2753,13 @@
     <string name="insy_dur_m">%1$d min</string>
     <string name="insights_streak_current">Serie attuale: %1$s</string>
     <string name="insights_streak_current_filtered">Serie attuale con questi filtri: %1$s</string>
-    <string name="routes_title_recap">Il tuo riepilogo</string>
-    <string name="routes_back_recap">il tuo riepilogo</string>
+    <string name="routes_title_recap">Riepilogo di mese e anno</string>
+    <string name="routes_back_recap">riepilogo di mese e anno</string>
     <string name="recap_so_far">%1$s finora</string>
     <string name="recap_days">Giorni con dettatura</string>
     <string name="recap_streak">Serie più lunga</string>
     <string name="recap_empty_title">Ancora nessun riepilogo</string>
-    <string name="recap_empty_body">Un riepilogo richiede un mese o un anno intero con abbastanza dettature salvate. Il minimo è %1$d.</string>
+    <string name="insx_same_point_week">%1$s rispetto allo stesso momento della settimana scorsa.</string>
+    <string name="insx_same_point_month">%1$s rispetto allo stesso momento del mese scorso.</string>
+    <string name="insx_same_point_year">%1$s rispetto allo stesso momento dell’anno scorso.</string>
 </resources>

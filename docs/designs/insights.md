@@ -71,4 +71,3 @@ The copied or shared summary adds the time saved and the typing speed it assumes
 | Accuracy score | No correct text exists to score against |
 | Recap notifications | The app sends none for Insights |
 | Saving daily totals to survive deletions | New stored data, and deleting a note should remove its share |
-| Recap notifications, badges or popups | The recap is one quiet card that the person chooses to open |

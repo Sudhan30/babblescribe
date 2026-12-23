@@ -158,6 +158,8 @@ object Insights {
     fun calculate(
         entries:List<TranscriptEntry>,grain:InsightGrain,now:Instant=Instant.now(),zone:ZoneId=ZoneId.systemDefault(),
         offset:Int=0,filter:InsightFilter=InsightFilter(),hidden:Set<String> = emptySet(),c:Context?=null,
+        /** False leaves the word lists empty. Counting them reads every word of the period, and a caller with no use for them skips it. */
+        wordStats:Boolean=true,
     ):InsightStats {
         val current=now.atZone(zone);val today=current.toLocalDate()
         val valid=counted(entries,now)
@@ -206,7 +208,7 @@ object Insights {
             takes.count {it.entry.text!=it.entry.original && insightCleanup(it.entry)==InsightCleanup.NOT_CLEANED && it.entry.cleanupOutcome!="empty"},
             ran.count {it.entry.text!=it.entry.original},
         )
-        val wordLists=InsightWordCounter.build(takes.sortedBy {it.entry.createdAt}.map {it.entry.original},previousTakes?.map {it.entry.original},hidden)
+        val wordLists=if(!wordStats)InsightWordLists.EMPTY else InsightWordCounter.build(takes.sortedBy {it.entry.createdAt}.map {it.entry.original},previousTakes?.map {it.entry.original},hidden)
         fun input(t:Take)=PaceInput(t.day,t.words,t.entry.durationMs,insightSourceKey(t.entry),t.entry.id)
         val pace=InsightsPace.pace(all.map(::input),takes.map(::input),grain,start,end,today)
         val length=InsightsPace.length(takes.map(::input),zone)
