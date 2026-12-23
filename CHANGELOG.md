@@ -9,6 +9,7 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Fixed: when a voice command answer cannot replace your text because you moved on, the floating mic now says it was copied.
 * Fixed: the floating mic now also refuses a password field while the app is showing the password.
 * Fixed: after you rotate or unfold the phone, the floating mic stays on its edge at the height you chose.
 * Fixed: a floating mic kept on the right no longer jumps to the left edge after a take.

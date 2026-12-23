@@ -2331,7 +2331,7 @@ class DictationOverlayService : AccessibilityService() {
     private fun replaceFieldText(raw: String, expectedHash: ByteArray) {
         val text = sanitizeInsertedText(raw)
         if (instance !== this || !prefs().getBoolean("service_master_enabled", true) || !undoAllowed()) return
-        if(!originalTargetValid()) {copyToClipboard(text);return}
+        if(!originalTargetValid()) {copyToClipboard(text);showFeedback(getString(R.string.replace_failed_clipboard), 3000);return}
         val node = commandTargetNode()
         var replaced = false
         try {

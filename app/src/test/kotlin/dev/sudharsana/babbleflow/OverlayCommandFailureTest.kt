@@ -96,6 +96,15 @@ class OverlayCommandFailureTest {
     }
     private fun toasted() = awaitIdling("a toast") { ShadowToast.getTextOfLatestToast() != null }
 
+    @Test fun `an answer for a field that is no longer focused says it was copied`() {
+        val t = target()
+        serve(answer("Formal words"))
+        command(dictated = null); t.info.isFocused = false
+        awaitIdling("the copy") { clipText() == "Formal words" }; idle()
+        assertEquals(null, t.set)
+        assertEquals(app.getString(R.string.replace_failed_clipboard), (field("feedbackView").get(service) as android.widget.TextView).text.toString())
+    }
+
     @Test fun `a refused private command still delivers the dictated words`() {
         val t = target()
         val cloud = ProviderProfile("or", "OpenRouter", "text", "chat", "https://openrouter.ai/api/v1", "m", allowNoKey = true)
