@@ -2248,11 +2248,14 @@ class DictationOverlayService : AccessibilityService() {
     private fun currentFieldText(): String {
         val node = commandTargetNode() ?: return ""
         return try {
-            node.text?.toString().orEmpty()
+            fieldValue(node)
         } finally {
             node.recycle()
         }
     }
+
+    /** What the person has in [node]. An empty field reports its hint as its text, and a hint is the app's words, never the person's. */
+    private fun fieldValue(node: AccessibilityNodeInfo): String = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
 
     /** The field recording began in, only while it is still focused and not a password field. Commands never act on another field. */
     private fun commandTargetNode(): AccessibilityNodeInfo? {
@@ -2289,8 +2292,8 @@ class DictationOverlayService : AccessibilityService() {
     private fun tryReplaceEntireNode(node: AccessibilityNodeInfo, text: String, expectedHash: ByteArray): Boolean {
         logNode("Trying full replace on node", node) // language-neutral-ok: log line, never shown
         // Do not refocus an old field or replace text edited during a slow provider request.
-        if (!node.refresh() || !node.isFocused || node.isPassword || node.isShowingHintText ||
-            !java.security.MessageDigest.isEqual(OverlayUndoRules.sha256(node.text?.toString().orEmpty()), expectedHash)) return false
+        if (!node.refresh() || !node.isFocused || node.isPassword ||
+            !java.security.MessageDigest.isEqual(OverlayUndoRules.sha256(fieldValue(node)), expectedHash)) return false
 
         if (node.isEditable || node.className?.toString()?.contains("EditText") == true) {
             val args = Bundle().apply {
@@ -2445,9 +2448,8 @@ class DictationOverlayService : AccessibilityService() {
 
     private fun trySetText(node: AccessibilityNodeInfo, text: String): Boolean {
         if (!(node.isEditable || node.className?.toString()?.contains("EditText") == true)) return false
-        // A hint is not the field's text.
         val hint = node.isShowingHintText
-        val current = if (hint) "" else node.text?.toString().orEmpty()
+        val current = fieldValue(node)
         if (current.length >= MAX_SET_TEXT) return false   // Android trims longer text: setting it back would lose the rest
         val start = if (!hint && node.textSelectionStart >= 0) node.textSelectionStart else current.length
         val end = if (!hint && node.textSelectionEnd >= 0) node.textSelectionEnd else start

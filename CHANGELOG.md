@@ -9,6 +9,7 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Fixed: a floating mic voice command in an empty field no longer treats the grey placeholder as your text, and the answer can now go into that field.
 * Fixed: opening Settings from a floating mic error no longer discards the failed take. It stays until you dismiss it, so you can still retry.
 * Fixed: Insights now writes dates the way your phone's language does, so Japanese and Chinese no longer put the day or month in front of the year, and Russian names a month correctly.
 * Fixed: the Insights line for a period with no words now reads as a sentence for a week too.
