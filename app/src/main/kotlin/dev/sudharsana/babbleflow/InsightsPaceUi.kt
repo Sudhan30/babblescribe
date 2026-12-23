@@ -150,7 +150,7 @@ private fun perMinute(c: android.content.Context, value: Double): String = c.get
 @Composable internal fun VocabularySection(lists: InsightWordLists) {
     val ctx = localizedContext()
     val rows = listOf(
-        Triple(ctx.getString(R.string.insy_vocab_name_en), ctx.getString(R.string.insy_tab_en), lists.english),
+        Triple(ctx.getString(R.string.insy_vocab_name_en), ctx.getString(R.string.lang_latin_script), lists.english),
         Triple(ctx.getString(R.string.insy_vocab_name_other), ctx.getString(R.string.insy_tab_other), lists.tamil),
     ).filter { it.third.vocabularyReady }
     if (rows.isEmpty()) return

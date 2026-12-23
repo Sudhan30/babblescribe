@@ -236,7 +236,10 @@ class KeepTypedTextTest {
     private fun refusedAtTheLastMoment(run: () -> Unit) {
         val draft = controller.state.value.sessionId
         run()
-        compose.waitUntilIdling { compose.onAllNodesWithText("Finish the last take in BabbleScribe first").fetchSemanticsNodes().isNotEmpty() }
+        // The dock ("rerun-reason") and the audio page ("audio-held") say the same words as soon as the draft exists, before any answer is tapped. Only the
+        // line the refused run writes counts. After Save it is written once the save has landed, so what follows can read the store.
+        val refusal = hasText("Finish the last take in BabbleScribe first") and !hasTestTag("rerun-reason") and !hasTestTag("audio-held")
+        compose.waitUntilIdling { compose.onAllNodes(refusal).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
         assertEquals(0, closed); assertTrue(navigated.isEmpty()); assertEquals(draft, controller.state.value.sessionId)
     }

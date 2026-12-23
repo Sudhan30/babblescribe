@@ -5,10 +5,7 @@ package dev.sudharsana.babbleflow
 import dev.sudharsana.babbleflow.ui.components.CheckboxRow
 import androidx.compose.foundation.layout.FlowRow
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
-import android.os.PersistableBundle
 import androidx.activity.ComponentActivity
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -158,7 +155,7 @@ import java.time.format.DateTimeFormatter
             )
         }
 
-        VoiceArchiveSection(activity)
+        VoiceArchiveSection(activity, controller.keys, hasKey = state.hasKey, onCreateKey = { controller.showKey() })
 
         Column {
             Text(
@@ -242,13 +239,7 @@ internal fun restoreSettingsLabel(c: Context, preview: BackupPreview): String = 
     ) {
         KeyBlock(key, masked = !revealed)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-            TextButton({
-                val clip = ClipData.newPlainText("BabbleScribe recovery key", key).apply {
-                    description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
-                }
-                (activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
-                activity.notice(activity.getString(R.string.l10n_bk_key_copied))
-            }) { Text(stringResource(R.string.l10n_bk_copy_key)) }
+            TextButton({ SecureClipFor.copyKey(activity, key) }) { Text(stringResource(R.string.l10n_bk_copy_key)) }
             TextButton({ revealed = !revealed }) { Text(if (revealed) stringResource(R.string.l10n_bk_hide_key) else stringResource(R.string.l10n_bk_show_key)) }
         }
         DialogText(stringResource(R.string.l10n_bk_key_outside))

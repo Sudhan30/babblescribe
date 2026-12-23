@@ -113,7 +113,13 @@ class PolishedInTabsScreenTest {
         // The writing route is read off the main thread. The rule above starts the page with nothing remembered, so it holds the title row's room from the
         // first frame and the tab row stays put when the read lands (see notePageSettled); wait for the page before any tap.
         compose.awaitNotePageSettled()
+        awaitLanguageRow()
     }
+    /**
+     * A note that shows a language version draws where it was sent under the tab row only when that read lands, which moves the text and Save down. A tap
+     * worked out before then comes down where Save no longer is, so every tap waits for the page's loads first.
+     */
+    private fun awaitLanguageRow() = compose.awaitBackgroundWorkDone()
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun text(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
     /** Tapping a tab with no version opens the panel; the panel's button is what runs. */
@@ -525,6 +531,7 @@ class PolishedInTabsScreenTest {
         runBlocking { repo.useVersion(note.id, english.id); entries = listOf(repo.entry(note.id)!!) }
         tester.emulateSavedInstanceStateRestore()
         compose.awaitNotePageSettled()
+        awaitLanguageRow()
         assertEquals(typed, shown())
         tap("note-save"); idle { savedText() == typed }
         assertEquals(VersionKind.EDIT, versions().inUse(runBlocking { repo.entry(note.id)!! }).kind)

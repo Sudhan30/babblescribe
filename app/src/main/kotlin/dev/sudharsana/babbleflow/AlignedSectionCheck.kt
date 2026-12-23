@@ -138,6 +138,9 @@ internal object AlignedSectionCheck {
         return (0 until end).any { counts(backwards, found, it) }
     }
 
+    /** Whether the end of [said] is still in [answer]. */
+    fun endKept(said: String, answer: String): Boolean = endKept(words(said), words(answer)) {}
+
     /** [require] for a [section] that was sent on its own, so that a reply that lost words is refused there too. */
     fun requireAlone(section: String, answer: String, checkNegation: Boolean, checkpoint: () -> Unit = {}) {
         // An empty answer was already held to filler only text.

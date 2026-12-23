@@ -87,6 +87,17 @@ class UsageLogTest {
         assertEquals("2026-10-29",l.dailyTotals().single().period)
     }
 
+    @Test fun `a change of time zone applies to a log that is already open`() {
+        val before=java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
+            val l=UsageLog(db,{now});now=at("2026-10-30T03:00:00Z")
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Los_Angeles"))
+            l.record(call())      // still Oct 29 where the phone now is
+            val day=db.readableDatabase.rawQuery("SELECT day FROM daily",null).use {it.moveToFirst();it.getString(0)}
+            assertEquals("2026-10-29",day)
+        } finally {java.util.TimeZone.setDefault(before)}
+    }
     @Test fun `recent returns newest first and honours the limit`() {
         val l=log()
         for(i in 1..5) {now+=1000;l.record(call(latency=i.toLong()))}

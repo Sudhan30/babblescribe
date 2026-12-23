@@ -620,6 +620,9 @@
     <string name="meeting_view_transcript">Transcription</string>
     <string name="meeting_view_cut">Transcription coupée à %1$s. L\'enregistrement est complet.</string>
     <string name="meeting_view_text_cut">Affichage des %1$s premiers caractères. Le texte complet est dans votre note.</string>
+    <string name="meeting_view_note_cut">Cette réunion est trop longue pour une seule note. La note ne contient que la première partie.</string>
+    <string name="meeting_view_preview_note_cut">Affichage des %1$s premiers caractères. La note ne contient que la première partie de cette réunion.</string>
+    <string name="meeting_find_replaces_full">Un nouveau passage remplace la transcription complète. Exportez-la d\'abord si vous voulez la garder.</string>
     <string name="meeting_view_plain">Transcription sans intervenants</string>
     <string name="meeting_view_charged">%1$s a peut-être déjà facturé cette réunion.</string>
     <string name="meeting_view_charged_cost">%1$s a peut-être déjà facturé cette réunion (environ %2$s).</string>
@@ -1458,7 +1461,6 @@
     <string name="insy_your_words">Vos mots</string>
     <string name="insy_hidden_count">Mots masqués (%1$d)</string>
     <string name="insy_words_empty">Les mots apparaissent dès qu\'il y a des notes enregistrées sur cette période.</string>
-    <string name="insy_tab_en">Anglais</string>
     <string name="insy_tab_other">Autres langues, formes exactes des mots</string>
     <string name="insy_top_none">Aucun mot n\'est encore revenu deux fois. Les périodes plus longues donnent un meilleur classement.</string>
     <string name="insy_other_note">Les mots d\'autres langues sont comptés selon leur forme exacte. Un mot avec des terminaisons différentes apparaît sur des lignes séparées.</string>
@@ -1519,7 +1521,7 @@
     <string name="insy_len_3">De 200 à 999 mots</string>
     <string name="insy_len_4">1 000 mots ou plus</string>
     <string name="insy_vocab_title">Vocabulaire</string>
-    <string name="insy_vocab_name_en">Anglais</string>
+    <string name="insy_vocab_name_en">écriture latine</string>
     <string name="insy_vocab_name_other">vos autres langues</string>
     <string name="insy_vocab_summary">En %1$s, vous avez utilisé %2$s mots différents sur %3$s.</string>
     <string name="insy_vocab_row_value">%1$s mots différents</string>
@@ -1538,11 +1540,11 @@
     <string name="insy_recap_include_sup">Désactivé par défaut. Les mots proviennent de vos notes.</string>
     <string name="insy_rs_title">BabbleScribe · semaine du %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">%1$d mots de plus que la semaine précédente</string>
-    <string name="insy_rs_down">%1$d mots de moins que la semaine précédente</string>
+    <string name="insy_rs_up">%1$s de plus que la semaine précédente</string>
+    <string name="insy_rs_down">%1$s de moins que la semaine précédente</string>
     <string name="insy_rs_same">Identique à la semaine précédente</string>
-    <string name="insy_rs_busiest">Jour le plus actif : %1$s, %2$d mots</string>
-    <string name="insy_rs_longest">Note la plus longue : %1$d mots</string>
+    <string name="insy_rs_busiest">Jour le plus actif : %1$s, %2$s</string>
+    <string name="insy_rs_longest">Note la plus longue : %1$s</string>
     <string name="insy_rs_top">Mots principaux : %1$s</string>
     <string name="insy_rs_foot">Basé sur l\'historique enregistré sur ce téléphone.</string>
     <string name="sign_in_with_openrouter">Se connecter avec OpenRouter</string>
@@ -2323,6 +2325,9 @@
     <string name="l10n_fin_b_cost_both">%1$s plus environ %2$s</string>
     <string name="l10n_fin_b_about">environ %1$s</string>
     <string name="l10n_fin_b_not_reported">non communiqué</string>
+    <string name="usage_call_failed">échoué</string>
+    <string name="usage_call_cancelled">annulé</string>
+    <string name="usage_call_rejected">refusé</string>
     <string name="l10n_fin_b_no_calls">Aucun appel</string>
     <string name="l10n_fin_b_tokens">%1$s jetons</string>
     <string name="l10n_fin_b_about_credits">environ %1$s crédits</string>

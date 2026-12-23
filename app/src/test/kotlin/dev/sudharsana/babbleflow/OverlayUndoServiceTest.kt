@@ -354,7 +354,7 @@ class OverlayUndoServiceTest {
         }
         assertTrue(inject(arm = true)); assertEquals("late $words", set)
     }
-    @Test fun `a command answer, old consent, a password type and an unknown caret keep the words as they are`() {
+    @Test fun `a command answer, old consent and an unknown caret keep the words as they are`() {
         fun pasted(arm: Boolean = true, setup: android.view.accessibility.AccessibilityNodeInfo.() -> Unit = {}): String {
             val info = realField("late", 4); info.setup(); aimAt(info)
             var seen: String? = null
@@ -363,7 +363,6 @@ class OverlayUndoServiceTest {
         }
         assertEquals(" $words", pasted())
         assertEquals(words, pasted(arm = false))
-        assertEquals(words, pasted { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD })
         assertEquals(words, pasted { setTextSelection(-1, -1) })
         assertEquals(words, pasted { isShowingHintText = true })
         assertEquals("the cursor inside a word", words, pasted { setTextSelection(2, 2) })
@@ -538,6 +537,83 @@ class OverlayUndoServiceTest {
         }
     }
 
+    private val passwordTypes = listOf(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+
+    @Test fun `a shown password, known only by its input type, takes no paste, no command read and no replacement`() = withServer { server ->
+        for (type in passwordTypes) {
+            val info = realField("hunter2", 7); info.inputType = type; aimAt(info); routeTo(server, paired = false)
+            var actions = 0
+            shadowOf(info).setOnPerformActionListener { _, _ -> actions++; true }
+            assertFalse("type $type", inject(arm = true))
+            replaceCommand("Rewritten", "hunter2")
+            voiceCommand(dictated = null)
+            assertEquals("type $type", 0, actions)
+        }
+        // Each command above read nothing: whatever was sent holds no field text.
+        while (true) { val request = server.takeRequest(500, TimeUnit.MILLISECONDS) ?: break; assertFalse(request.body.readUtf8().contains("hunter2")) }
+    }
+
+    @Test fun `dictation does not start in a shown password field, and does in a visible password one`() {
+        for (type in passwordTypes + (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)) {
+            val info = realField("", 0); info.inputType = type; aimAt(info)
+            ShadowToast.reset()
+            DictationOverlayService::class.java.getDeclaredMethod("startRecording").apply { isAccessible = true }.invoke(service); idleFor(50)
+            val refused = app.getString(R.string.vk_password_blocked) == ShadowToast.getTextOfLatestToast()
+            assertEquals("type $type", type in passwordTypes, refused)
+        }
+    }
+
+    @Test fun `a command on an empty field with a hint sends the spoken content, not the hint`() {
+        for (paired in listOf(false, true)) withServer { server ->
+            consent(AccessibilityDisclosure.VERSION)
+            val info = realField("Type a message", 0); info.isShowingHintText = true; aimAt(info); routeTo(server, paired)
+            voiceCommand(dictated = null)
+            // The paired server takes no empty text, so nothing is sent to it at all.
+            val request = server.takeRequest(if (paired) 500L else 10_000L, TimeUnit.MILLISECONDS)
+            if (paired) assertNull(request) else {
+                val body = request!!.body.readUtf8()
+                assertFalse("the hint is not sent", body.contains("Type a message")); assertTrue(body.contains("make it shorter"))
+            }
+        }
+    }
+
+    @Test fun `an empty field with a hint receives the answer, and one typed in meanwhile does not`() {
+        for (typed in listOf(false, true)) {
+            val info = realField("Type a message", 0); info.isShowingHintText = !typed; aimAt(info)
+            if (typed) info.text = "Hello"
+            var replacement: String? = null
+            shadowOf(info).setOnPerformActionListener { action, args ->
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT) replacement = args!!.getCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE).toString()
+                true
+            }
+            replaceCommand("A list", "")
+            assertEquals(if (typed) null else "A list", replacement)
+        }
+    }
+
+    @Test fun `a hint flag on text that is not the field's hint keeps that text`() = withServer { server ->
+        consent(AccessibilityDisclosure.VERSION)
+        fun wrong(text: String) = realField(text, text.length).apply { hintText = "Message"; isShowingHintText = true }
+        val read = wrong("Real words"); aimAt(read); routeTo(server, paired = false)
+        voiceCommand(dictated = null)
+        assertTrue(server.takeRequest(10, TimeUnit.SECONDS)!!.body.readUtf8().contains("Real words"))
+        var set: String? = null
+        fun listen(info: android.view.accessibility.AccessibilityNodeInfo) = shadowOf(info).setOnPerformActionListener { action, args ->
+            if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT) set = args!!.getCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE).toString()
+            action != android.view.accessibility.AccessibilityNodeInfo.ACTION_PASTE
+        }
+        val replaced = wrong("Real words"); aimAt(replaced); listen(replaced)
+        replaceCommand("A list", "")
+        assertNull("real text is never replaced as if empty", set)
+        val typed = wrong("Real words"); aimAt(typed); listen(typed)
+        assertTrue(inject(arm = false))
+        assertEquals("Real words$words", set)
+        val empty = wrong("Message"); aimAt(empty); listen(empty)
+        replaceCommand("A list", "")
+        assertEquals("A list", set)
+    }
+
     @Test fun `current consent sends the field text for a command, to a writing connection or the paired server`() {
         for (paired in listOf(false, true)) withServer { server ->
             consent(AccessibilityDisclosure.VERSION)
@@ -560,7 +636,7 @@ class OverlayUndoServiceTest {
         assertTrue(body.contains("Dictated words")); assertFalse(body.contains("Secret words"))
     }
 
-    @Test fun `password and hint fields are never replaced by a command`() {
+    @Test fun `a password field is never replaced, and a hint never matches earlier field text`() {
         for (hint in listOf(false, true)) {
             val info = realField("Original words", 0); aimAt(info)
             info.isPassword = !hint; info.isShowingHintText = hint
