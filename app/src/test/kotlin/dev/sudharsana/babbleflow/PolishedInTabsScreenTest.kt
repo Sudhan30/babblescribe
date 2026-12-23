@@ -457,7 +457,8 @@ class PolishedInTabsScreenTest {
     @Test fun `a tab tap after a failed save still asks about unsaved text`() {
         openOnEnglishThenType()
         reads.failWrites = true
-        tap("note-save"); idle { enabled("transcript-text") && enabled("note-save") }
+        // The editor and Save are on before the tap too, so the wait is for the line only a refused save writes.
+        tap("note-save"); idle { compose.onAllNodesWithText(userText(app, VersionKeepException.MESSAGE)).fetchSemanticsNodes().isNotEmpty() && enabled("note-save") }
         reads.failWrites = false
         assertEquals(answer, savedText())
         assertTabAsksAndKeeps()
