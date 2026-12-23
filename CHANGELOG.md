@@ -9,6 +9,7 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Fixed: the shared weekly recap now uses the right plural for each word count and writes large numbers like the rest of Insights.
 * Fixed: in French, June and July now have different names in the Insights year calendar.
 * Fixed: in Japanese, Chinese, Thai and other text written without spaces, Your words and Vocabulary now count words instead of whole clauses.
 * Fixed: Insights now calls words in the Latin alphabet Latin script, instead of saying they are English when they may be Spanish, French or another language.

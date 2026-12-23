@@ -1534,11 +1534,11 @@
     <string name="insy_recap_include_sup">Desativado por padrão. As palavras vêm das suas notas.</string>
     <string name="insy_rs_title">BabbleScribe · semana de %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">%1$d palavras a mais que na semana anterior</string>
-    <string name="insy_rs_down">%1$d palavras a menos que na semana anterior</string>
+    <string name="insy_rs_up">%1$s a mais que na semana anterior</string>
+    <string name="insy_rs_down">%1$s a menos que na semana anterior</string>
     <string name="insy_rs_same">Igual à semana anterior</string>
-    <string name="insy_rs_busiest">Dia mais movimentado: %1$s, %2$d palavras</string>
-    <string name="insy_rs_longest">Nota mais longa: %1$d palavras</string>
+    <string name="insy_rs_busiest">Dia mais movimentado: %1$s, %2$s</string>
+    <string name="insy_rs_longest">Nota mais longa: %1$s</string>
     <string name="insy_rs_top">Palavras principais: %1$s</string>
     <string name="insy_rs_foot">Com base no histórico salvo neste celular.</string>
     <string name="sign_in_with_openrouter">Entrar com o OpenRouter</string>

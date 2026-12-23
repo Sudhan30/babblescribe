@@ -93,10 +93,10 @@ data class InsightRecap(
     fun label(c:Context):String=weekStart.let {c.getString(R.string.insy_recap_range,it.dayOfMonth,it.month.getDisplayName(TextStyle.SHORT,Locale.getDefault()),it.plusDays(6).dayOfMonth,it.plusDays(6).month.getDisplayName(TextStyle.SHORT,Locale.getDefault()))}
     fun share(c:Context,includeTopWords:Boolean):String=buildString {
         append(c.getString(R.string.insy_rs_title,label(c))+"\n")
-        append(c.getString(R.string.insy_rs_counts,wordsLabel(c,words),c.resources.getQuantityString(R.plurals.insx_takes,takes,takes))+"\n")
-        append(when {change>0->c.getString(R.string.insy_rs_up,change);change<0->c.getString(R.string.insy_rs_down,-change);else->c.getString(R.string.insy_rs_same)}+"\n")
-        busiest?.let {append(c.getString(R.string.insy_rs_busiest,it.date.dayOfWeek.getDisplayName(TextStyle.FULL,Locale.getDefault()),it.words)+"\n")}
-        longest?.let {append(c.getString(R.string.insy_rs_longest,it.words)+"\n")}
+        append(c.getString(R.string.insy_rs_counts,wordsLabel(c,words,count(words)),c.resources.getQuantityString(R.plurals.insx_takes,takes,takes))+"\n")
+        append(when {change>0->c.getString(R.string.insy_rs_up,wordsLabel(c,change,count(change)));change<0->c.getString(R.string.insy_rs_down,wordsLabel(c,-change,count(-change)));else->c.getString(R.string.insy_rs_same)}+"\n")
+        busiest?.let {append(c.getString(R.string.insy_rs_busiest,it.date.dayOfWeek.getDisplayName(TextStyle.FULL,Locale.getDefault()),wordsLabel(c,it.words,count(it.words)))+"\n")}
+        longest?.let {append(c.getString(R.string.insy_rs_longest,wordsLabel(c,it.words,count(it.words.toLong())))+"\n")}
         if(includeTopWords && topWords.isNotEmpty())append(c.getString(R.string.insy_rs_top,topWords.joinToString(", "))+"\n")
         append(c.getString(R.string.insy_rs_foot))
     }

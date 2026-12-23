@@ -1539,11 +1539,11 @@
     <string name="insy_recap_include_sup">Off by default. Words come from your notes.</string>
     <string name="insy_rs_title">BabbleScribe · week of %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">Up %1$d words from the week before</string>
-    <string name="insy_rs_down">Down %1$d words from the week before</string>
+    <string name="insy_rs_up">Up %1$s from the week before</string>
+    <string name="insy_rs_down">Down %1$s from the week before</string>
     <string name="insy_rs_same">Same as the week before</string>
-    <string name="insy_rs_busiest">Busiest day: %1$s, %2$d words</string>
-    <string name="insy_rs_longest">Longest note: %1$d words</string>
+    <string name="insy_rs_busiest">Busiest day: %1$s, %2$s</string>
+    <string name="insy_rs_longest">Longest note: %1$s</string>
     <string name="insy_rs_top">Top words: %1$s</string>
     <string name="insy_rs_foot">Based on saved history on this phone.</string>
     <string name="sign_in_with_openrouter">Sign in with OpenRouter</string>

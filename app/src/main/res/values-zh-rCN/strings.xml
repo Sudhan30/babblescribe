@@ -1534,11 +1534,11 @@
     <string name="insy_recap_include_sup">默认关闭。这些词来自你的笔记。</string>
     <string name="insy_rs_title">BabbleScribe · %1$s 当周</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">比前一周多 %1$d 词</string>
-    <string name="insy_rs_down">比前一周少 %1$d 词</string>
+    <string name="insy_rs_up">比前一周多 %1$s</string>
+    <string name="insy_rs_down">比前一周少 %1$s</string>
     <string name="insy_rs_same">与前一周相同</string>
-    <string name="insy_rs_busiest">最活跃的一天：%1$s，%2$d 词</string>
-    <string name="insy_rs_longest">最长的笔记：%1$d 词</string>
+    <string name="insy_rs_busiest">最活跃的一天：%1$s，%2$s</string>
+    <string name="insy_rs_longest">最长的笔记：%1$s</string>
     <string name="insy_rs_top">常用词：%1$s</string>
     <string name="insy_rs_foot">基于这部手机上保存的历史记录。</string>
     <string name="sign_in_with_openrouter">使用 OpenRouter 登录</string>

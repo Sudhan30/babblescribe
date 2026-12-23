@@ -1537,11 +1537,11 @@
     <string name="insy_recap_include_sup">Désactivé par défaut. Les mots proviennent de vos notes.</string>
     <string name="insy_rs_title">BabbleScribe · semaine du %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">%1$d mots de plus que la semaine précédente</string>
-    <string name="insy_rs_down">%1$d mots de moins que la semaine précédente</string>
+    <string name="insy_rs_up">%1$s de plus que la semaine précédente</string>
+    <string name="insy_rs_down">%1$s de moins que la semaine précédente</string>
     <string name="insy_rs_same">Identique à la semaine précédente</string>
-    <string name="insy_rs_busiest">Jour le plus actif : %1$s, %2$d mots</string>
-    <string name="insy_rs_longest">Note la plus longue : %1$d mots</string>
+    <string name="insy_rs_busiest">Jour le plus actif : %1$s, %2$s</string>
+    <string name="insy_rs_longest">Note la plus longue : %1$s</string>
     <string name="insy_rs_top">Mots principaux : %1$s</string>
     <string name="insy_rs_foot">Basé sur l\'historique enregistré sur ce téléphone.</string>
     <string name="sign_in_with_openrouter">Se connecter avec OpenRouter</string>

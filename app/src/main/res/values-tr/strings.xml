@@ -1534,11 +1534,11 @@
     <string name="insy_recap_include_sup">Varsayılan olarak kapalı. Sözcükler notlarınızdan gelir.</string>
     <string name="insy_rs_title">BabbleScribe · %1$s haftası</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">Bir önceki haftadan %1$d sözcük fazla</string>
-    <string name="insy_rs_down">Bir önceki haftadan %1$d sözcük az</string>
+    <string name="insy_rs_up">Bir önceki haftadan %1$s fazla</string>
+    <string name="insy_rs_down">Bir önceki haftadan %1$s az</string>
     <string name="insy_rs_same">Bir önceki haftayla aynı</string>
-    <string name="insy_rs_busiest">En yoğun gün: %1$s, %2$d sözcük</string>
-    <string name="insy_rs_longest">En uzun not: %1$d sözcük</string>
+    <string name="insy_rs_busiest">En yoğun gün: %1$s, %2$s</string>
+    <string name="insy_rs_longest">En uzun not: %1$s</string>
     <string name="insy_rs_top">En çok kullanılan sözcükler: %1$s</string>
     <string name="insy_rs_foot">Bu telefonda kayıtlı geçmişe dayanır.</string>
     <string name="sign_in_with_openrouter">OpenRouter ile oturum aç</string>
