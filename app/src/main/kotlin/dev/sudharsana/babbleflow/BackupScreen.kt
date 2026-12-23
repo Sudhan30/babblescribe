@@ -155,7 +155,7 @@ import java.time.format.DateTimeFormatter
             )
         }
 
-        VoiceArchiveSection(activity, hasKey = state.hasKey)
+        VoiceArchiveSection(activity, controller.keys, hasKey = state.hasKey, onCreateKey = { controller.showKey() })
 
         Column {
             Text(

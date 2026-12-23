@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -18,6 +19,7 @@ object SecureKeyStorage {
     private const val CLEANUP_KEY = "cleanup_api_key"
     private const val LEGACY_GROQ_KEY = "api_key"
     private const val AES_GCM_TAG_BITS = 128
+    private const val BACKUP_KEY = "backup_recovery_key"
     private val lock = Any()
 
     fun groqApiKey(context: Context): String = synchronized(lock) {
@@ -81,10 +83,42 @@ object SecureKeyStorage {
 
     fun saveServerApiKey(context: Context, value: String) = save(context, "server_api_key", value)
 
-    fun backupRecoveryKey(context:Context):String = synchronized(lock) {
-        securePrefs(context).getString("backup_recovery_key",null)?.let {decrypt(it)} ?: ""
+    fun backupRecoveryKey(context:Context):String = storedBackupKey(context).orEmpty()
+
+    /** The backup recovery key, "" when a new one may be stored, or null when a key is stored that cannot be read right now. Never throws. */
+    fun storedBackupKey(context:Context):String? = synchronized(lock) {
+        openBackupSlot(securePrefs(context).getString(BACKUP_KEY,null)) {
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (!keyStore.containsAlias(KEY_ALIAS)) null else checkNotNull(keyStore.getKey(KEY_ALIAS, null) as? SecretKey)
+        }
     }
-    fun saveBackupRecoveryKey(context:Context,value:String) = save(context,"backup_recovery_key",value)
+
+    /** Refuses, by throwing, to write over a stored key that cannot be read right now. */
+    fun saveBackupRecoveryKey(context:Context,value:String) = synchronized(lock) {
+        check(storedBackupKey(context) != null)
+        save(context,BACKUP_KEY,value)
+    }
+
+    /**
+     * What [raw] holds. "" only when there is nothing to lose: an empty slot, or a certain loss (the Keystore entry is gone, the tag does not match
+     * that entry, or the text is not one this app wrote). Any other failure is null, because the Keystore may answer next time. A Keystore that
+     * fails for good cannot encrypt either, so refusing here takes away no key that could have been written.
+     */
+    internal fun openBackupSlot(raw: String?, key: () -> SecretKey?): String? {
+        if (raw == null) return ""
+        val encoded = runCatching { Base64.decode(raw, Base64.NO_WRAP) }.getOrNull() ?: return ""
+        if (encoded.size <= 12) return ""
+        return try {
+            val secret = key() ?: return ""
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, secret, GCMParameterSpec(AES_GCM_TAG_BITS, encoded.copyOfRange(0, 12)))
+            String(cipher.doFinal(encoded.copyOfRange(12, encoded.size)), Charsets.UTF_8)
+        } catch (_: AEADBadTagException) {
+            ""
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private fun save(context: Context, preferenceKey: String, value: String) = synchronized(lock) {
         val editor = securePrefs(context).edit()

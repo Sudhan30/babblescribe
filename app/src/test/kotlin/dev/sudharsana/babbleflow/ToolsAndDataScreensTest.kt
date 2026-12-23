@@ -223,16 +223,6 @@ class ToolsAndDataScreensTest {
 
     // A stored key is never replaced by a create button
 
-    @Test fun `Create recovery key shows a key saved after the card was drawn and does not replace it`() {
-        showArchive()
-        val saved = goodKey; keys.write(saved) // the backup file card stored one; this card has not been told
-        compose.onNodeWithTag("archive-create-key").performScrollTo().performClick()
-        assertEquals(saved, keys.read())
-        compose.onNodeWithTag("archive-key-copy").performClick()
-        val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        assertEquals("the key shown is the stored one", saved, clipboard.primaryClip!!.getItemAt(0).text.toString())
-    }
-
     @Test fun `the card offers export as soon as the other card stores a key`() {
         var hasKey by androidx.compose.runtime.mutableStateOf(false)
         compose.setContent { BabbleFlowTheme(false) { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { VoiceArchiveSection(app, keys, hasKey) } } }
@@ -241,14 +231,6 @@ class ToolsAndDataScreensTest {
         compose.waitForIdle()
         compose.onNodeWithTag("archive-create-key").assertDoesNotExist()
         compose.onNodeWithText(app.getString(R.string.archive_export_button)).assertExists()
-    }
-
-    @Test fun `if the new key cannot be saved, the card says so and shows no key`() {
-        val failing = object : BackupKeyStore { override fun read() = ""; override fun write(key: String) { error("keystore") } }
-        compose.setContent { BabbleFlowTheme(false) { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { VoiceArchiveSection(app, failing) } } }
-        compose.onNodeWithTag("archive-create-key").performScrollTo().performClick()
-        compose.onNodeWithText(app.getString(R.string.recordings_action_failed)).assertExists()
-        compose.onAllNodesWithTag("archive-key-field").assertCountEquals(0)
     }
 
     // The run outlives the screen

@@ -76,7 +76,10 @@ internal class VoiceArchiveViewModel : ViewModel() {
 
     /** [work] must hold only the application context: it can outlive the screen. */
     fun perform(work: suspend () -> (Context) -> String) {
-        if (busy) return
+        if (busy) {
+            restoreKey = ""
+            return
+        }
         busy = true
         viewModelScope.launch {
             try {
@@ -86,6 +89,7 @@ internal class VoiceArchiveViewModel : ViewModel() {
             } catch (e: Exception) {
                 message = { c -> e.userProblem(c, R.string.archive_file_problem) }
             } finally {
+                restoreKey = ""
                 busy = false
             }
         }
@@ -94,8 +98,11 @@ internal class VoiceArchiveViewModel : ViewModel() {
 
 private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getString(id, *args) }
 
-/** [hasKey] is whether the backup file card above has stored a key, so this card reads it again when that changes. */
-@Composable internal fun VoiceArchiveSection(c: Context, keys: BackupKeyStore = remember { AndroidBackupKeyStore(c) }, hasKey: Boolean = false) {
+/**
+ * [hasKey] is whether the backup file card above has stored a key, so this card reads it again when that changes. A new key is made by that card:
+ * [onCreateKey] opens its dialog, where the key is stored only once the person says it is saved, and is false when the stored key cannot be read.
+ */
+@Composable internal fun VoiceArchiveSection(c: Context, keys: BackupKeyStore = remember { AndroidBackupKeyStore(c) }, hasKey: Boolean = false, onCreateKey: () -> Boolean = { true }) {
     val activity = c as? ComponentActivity
     val state: VoiceArchiveViewModel = viewModel(viewModelStoreOwner = activity ?: checkNotNull(LocalViewModelStoreOwner.current))
     ClearCopiedKeyOnReturn(c)
@@ -110,7 +117,8 @@ private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getStrin
 
     val exportArchive = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) {
-            val key = recovery
+            // Read now, not when the card was drawn: the key may have changed since.
+            val key = keys.read()
             state.perform {
                 withContext(Dispatchers.IO) { app.contentResolver.openOutputStream(uri)!!.use { VoiceArchive.export(store, it, key) } }
                 said(R.string.archive_saved)
@@ -123,15 +131,11 @@ private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getStrin
         } else {
             // The typed key is used for this restore only. The stored key is the one the notes backups use too: it changes only if the person says so below.
             val typed = state.restoreKey
-            val stored = recovery
+            val stored = keys.read()
             val model = state
             state.perform {
-                val count = try {
-                    withContext(Dispatchers.IO) {
-                        app.contentResolver.openInputStream(uri)!!.use { VoiceArchive.restore(store, it, typed.ifBlank { stored }) }
-                    }
-                } finally {
-                    model.restoreKey = ""
+                val count = withContext(Dispatchers.IO) {
+                    app.contentResolver.openInputStream(uri)!!.use { VoiceArchive.restore(store, it, typed.ifBlank { stored }) }
                 }
                 if (typed.isNotBlank() && typed != stored) { model.offerKey = typed; model.offerCount = count }
                 said(R.string.archive_restored, count)
@@ -152,12 +156,7 @@ private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getStrin
             if (recovery.isBlank()) {
                 SecondaryButton(
                     stringResource(R.string.archive_create_key),
-                    {
-                        // The store is read again first: a key saved since this card was drawn is shown, never replaced.
-                        runCatching { keys.read().ifBlank { BackupRecoveryKey.generate().also(keys::write) } }
-                            .onSuccess { recovery = it; typedKey = it; keyError = ""; confirmingKey = true }
-                            .onFailure { state.message = said(R.string.recordings_action_failed) }
-                    },
+                    { if (!onCreateKey()) state.message = said(R.string.recordings_action_failed) },
                     Modifier.fillMaxWidth().testTag("archive-create-key"),
                 )
             } else {
@@ -214,7 +213,7 @@ private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getStrin
                 }
             },
             confirmButton = {
-                TextButton({
+                TextButton(enabled = !state.busy, onClick = {
                     runCatching { BackupRecoveryKey.normalize(typedKey) }
                         .onSuccess { normalized ->
                             state.restoreKey = normalized
