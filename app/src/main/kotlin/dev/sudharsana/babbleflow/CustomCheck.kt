@@ -95,7 +95,7 @@ object CustomCheck {
     }
     fun validate(raw:String,output:String):Verdict {
         if(ECHO.containsMatchIn(output) || structuredEnvelope(output))return reject(Rejection.ASSISTANT)
-        val sanitized=PostProcessor.sanitizeResponse(output).trim()
+        val sanitized=PostProcessor.sanitizeResponse(output,raw).trim()
         emptyAnswer(raw,sanitized)?.let {return it}
         if(sanitized.contains("<think>",ignoreCase=true) || ECHO.containsMatchIn(sanitized))return reject(Rejection.ASSISTANT)
         val lead=leadForm(raw)
