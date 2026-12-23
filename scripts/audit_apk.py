@@ -54,8 +54,8 @@ def sibling(name):
 # The manifest rules this check shares with scripts/check_play_manifest.py.
 rules = sibling('check_play_manifest')
 run = rules.run_tool
-# Native libraries allowed outside lib/. There are none; add an exact zip path here only for a known file.
-PINNED_LIBRARIES_OUTSIDE_LIB = frozenset()
+# Where native code may be. Anything that starts with the ELF magic, whatever its name, must match.
+NATIVE_LIBRARY_PATH = r'lib/arm64-v8a/[^/]+\.so'
 
 
 def pinned_certificate():
@@ -65,8 +65,11 @@ def pinned_certificate():
 
 def zip_aligned(build, apk):
     """zipalign says nothing on success without -v, so ask for the verbose form and require its success line."""
-    done = subprocess.run([str(build / 'zipalign'), '-c', '-v', '-P', '16', '4', str(apk)], capture_output=True,
-                          text=True, errors='replace')
+    try:
+        done = subprocess.run([str(build / 'zipalign'), '-c', '-v', '-P', '16', '4', str(apk)], capture_output=True,
+                              text=True, errors='replace')
+    except OSError as error:
+        raise SystemExit(f'could not run zipalign: {error.strerror or error}')
     return done.returncode == 0 and 'Verification successful' in (done.stdout or '')
 
 
@@ -135,9 +138,9 @@ def inspect(apk, flavor, certificate, sdk, jdk):
     assert app is not None
     checks.update({
         'package_matches': manifest.get('package') == 'dev.sudharsana.babblescribe',
-        'not_debuggable': app.get(A + 'debuggable', 'false') == 'false',
-        'not_test_only': app.get(A + 'testOnly', 'false') == 'false',
-        'platform_backup_disabled': app.get(A + 'allowBackup') == 'false',
+        'not_debuggable': rules.is_off(app.get(A + 'debuggable')),
+        'not_test_only': rules.is_off(app.get(A + 'testOnly')),
+        'platform_backup_disabled': rules.is_off(app.get(A + 'allowBackup'), default='true'),
         'queries_pinned': queries_pinned(manifest, flavor),
     })
     allowlist = json.loads((ROOT / 'play/manifest-allowlist.json').read_text())
@@ -164,6 +167,9 @@ def inspect(apk, flavor, certificate, sdk, jdk):
         pinned.get(c['kind'] + ':' + c['name']) == (c['permission'] or '')
         for c in components if c['exported'])
     checks['file_provider_private'] = all(not c['exported'] for c in components if c['kind'] == 'provider')
+    checks['uri_grants_only_on_file_provider'] = all(
+        rules.is_off(provider.get(A + 'grantUriPermissions')) and provider.find('grant-uri-permission') is None
+        for provider in app.findall('provider') if provider.get(A + 'name') != 'androidx.core.content.FileProvider')
     if certificate is not None:
         checks['no_debug_certificate'] = 'Android Debug' not in signing
     checks['zip_alignment_16k'] = zip_aligned(build, apk)
@@ -175,13 +181,13 @@ def inspect(apk, flavor, certificate, sdk, jdk):
         checks['unique_zip_paths'] = len(names) == len(set(names))
         checks['safe_zip_paths'] = all(not n.startswith('/') and '..' not in Path(n).parts for n in names)
         checks['zip_integrity'] = archive.testzip() is None
-        checks['native_libraries_only_in_lib'] = all(
-            n.startswith('lib/') or n in PINNED_LIBRARIES_OUTSIDE_LIB
-            for n in names if re.search(r'\.so(\.\d+)*$', n, re.I))
+        stray_native_code = []
         checks['no_embedded_private_key_containers'] = not any(n.lower().endswith(('.p12', '.pfx', '.jks', '.keystore', '.key')) for n in names)
         for entry in archive.infolist():
             name = entry.filename
             data = archive.read(name)
+            if data.startswith(b'\x7fELF') and not re.fullmatch(NATIVE_LIBRARY_PATH, name):
+                stray_native_code.append(name)
             if name.endswith('.dex'):
                 classes.extend(dex_classes(data))
             if name.endswith(('.dex', '.arsc', '.xml', '.json', '.txt', '.properties', '.pem', '.key', '.p12', '.jks')):
@@ -206,6 +212,7 @@ def inspect(apk, flavor, certificate, sdk, jdk):
                     'stack_canary_symbol': '__stack_chk_fail' in symbols,
                     'dependencies': re.findall(r'\(NEEDED\).*?\[([^]]+)\]', dynamic),
                 })
+    checks['native_code_only_in_arm64_libraries'] = not stray_native_code
     checks['no_credential_pattern_matches'] = not secrets
     checks['arm64_only'] = {n['file'].split('/')[1] for n in native} == {'arm64-v8a'}
     checks['native_nx_relro_now'] = all(n['non_executable_stack'] and n['relro'] and n['immediate_binding'] for n in native)
@@ -229,6 +236,11 @@ def inspect(apk, flavor, certificate, sdk, jdk):
     checks['compiled_backup_excludes_app_domains'] = excluded(backup)
     checks['compiled_cloud_and_device_transfer_exclude_app_domains'] = extraction is not None and all(
         excluded(extraction.find(kind)) for kind in ('cloud-backup', 'device-transfer'))
+    accessibility = rules.single_xml_file(resources, 'accessibility_service_config')
+    checks['compiled_accessibility_config_single'] = all(
+        accessibility is not None and meta.get(A + 'resource') == '@ref/' + accessibility[0]
+        for service in app.findall('service') for meta in service.findall('meta-data')
+        if meta.get(A + 'name') == rules.ACCESSIBILITY_META)
     provider_references = [meta.get(A + 'resource') for provider in app.findall('provider')
                            for meta in provider.findall('meta-data')
                            if meta.get(A + 'name') == 'android.support.FILE_PROVIDER_PATHS']
@@ -239,8 +251,8 @@ def inspect(apk, flavor, certificate, sdk, jdk):
     checks['network_policy_present'] = policy is not None
     cleartext = None
     if policy is not None:
-        cleartext = any(node.get('cleartextTrafficPermitted') == 'true' for node in policy.iter())
-        checks['play_blocks_cleartext'] = flavor != 'play' or (not cleartext and app.get(A + 'usesCleartextTraffic', 'false') == 'false')
+        cleartext = not all(rules.is_off(node.get('cleartextTrafficPermitted')) for node in policy.iter())
+        checks['play_blocks_cleartext'] = flavor != 'play' or (not cleartext and rules.is_off(app.get(A + 'usesCleartextTraffic')))
         checks['no_custom_trust_anchor_override'] = not any(node.tag in ('trust-anchors', 'debug-overrides') for node in policy.iter())
     return {
         'apk': str(apk), 'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(), 'bytes': apk.stat().st_size,
@@ -273,7 +285,7 @@ def main():
     parser.add_argument('--alignment-only', action='store_true',
                         help='Only check 16 KB alignment (zip and native libraries). Works on an unsigned APK; needs no certificate or output file.')
     args = parser.parse_args()
-    if args.alignment_only and (args.certificate or args.pinned_certificate):
+    if args.alignment_only and (args.certificate is not None or args.pinned_certificate):
         parser.error('--alignment-only checks no certificate: drop it, or run the full check without --alignment-only')
     if args.alignment_only:
         checks, misaligned = alignment_checks(args.apk.resolve(), sdk_root())

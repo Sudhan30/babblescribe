@@ -231,7 +231,7 @@ class SignatureArgumentsTest(unittest.TestCase):
         self.assertEqual("69f9a85e0077e008b0c8fe420fbbf650cb7c3f289fc1d3584ba0d6a9eeebaf05", inspect.call_args[0][2].replace(":", "").lower())
 
     def test_a_certificate_flag_with_alignment_only_is_refused(self):
-        for extra in (["--certificate", "ab"], ["--pinned-certificate"]):
+        for extra in (["--certificate", "ab"], ["--certificate", ""], ["--pinned-certificate"]):
             with mock.patch.object(audit, "alignment_checks", return_value=({"a": True}, [])) as aligned:
                 code, _, err = self.main("--alignment-only", *extra)
             self.assertEqual(2, code, extra)
@@ -279,11 +279,92 @@ class StrictInspectTest(InspectHarness):
         self.add("resources.arsc", b"x AIza" + b"a" * 35)
         self.assertFalse(self.inspect(manifest("oss"))["no_credential_pattern_matches"])
 
-    def test_a_native_library_outside_lib_fails(self):
-        self.assertTrue(self.inspect(manifest("oss"))["native_libraries_only_in_lib"])
-        for name in ("assets/liby.so", "liby.SO", "assets/liby.so.1"):
-            self.add(name, b"x")
-            self.assertFalse(self.inspect(manifest("oss"))["native_libraries_only_in_lib"], name)
+    def test_native_code_is_found_by_its_content(self):
+        for name in ("assets/liby.dat", "assets/liby.so", "lib/arm64-v8a/liby.so.1", "lib/arm64-v8a/liby.SO", "lib/x86/liby.SO",
+                     "lib/arm64-v8a/sub/liby.so", "res/raw/blob"):
+            with zipfile.ZipFile(self.apk, "w") as z:
+                z.writestr(name, b"\x7fELF\x02\x01")
+            self.assertFalse(self.inspect(manifest("oss"))["native_code_only_in_arm64_libraries"], name)
+        with zipfile.ZipFile(self.apk, "w") as z:
+            z.writestr("lib/arm64-v8a/liby.so", b"\x7fELF\x02\x01")
+            z.writestr("assets/a.txt", b"not ELF")
+        self.assertTrue(self.inspect(manifest("oss"))["native_code_only_in_arm64_libraries"])
+
+
+
+class LiteralOnlyTest(InspectHarness):
+    """Android resolves a resource reference on the phone, so only the literal safe value may pass."""
+    UNSAFE = ("true", "@ref/0x7f050001", "@bool/yes", "FALSE", "")
+
+    def with_app(self, attribute, value):
+        xml = manifest("play")
+        if value is None:
+            return xml.replace(f' android:{attribute}="false"', "")
+        xml = xml.replace(f' android:{attribute}="false"', "")
+        return xml.replace("<application", f'<application android:{attribute}="{value}"')
+
+    def test_application_flags(self):
+        for attribute, check_name, absent in (("debuggable", "not_debuggable", True), ("testOnly", "not_test_only", True),
+                                              ("allowBackup", "platform_backup_disabled", False)):
+            for value in self.UNSAFE:
+                self.assertFalse(self.inspect(self.with_app(attribute, value))[check_name], (attribute, value))
+            self.assertTrue(self.inspect(self.with_app(attribute, "false"))[check_name], attribute)
+            self.assertEqual(absent, self.inspect(self.with_app(attribute, None))[check_name], attribute)
+
+    def policy(self, config, uses=None):
+        provider = ""
+        xml = manifest("play", extra=provider).replace("<application", '<application android:networkSecurityConfig="@ref/0x7f14000c"')
+        if uses is not None:
+            xml = xml.replace("<application", f'<application android:usesCleartextTraffic="{uses}"')
+        resources = "    resource 0x7f14000c xml/network_security_config\n      () (file) res/8G.xml type=XML\n"
+
+        def fake_run(args, env=None):
+            args = [str(a) for a in args]
+            if args[1:3] == ["dump", "resources"]:
+                return resources
+            return config if "--file" in args else xml
+
+        with mock.patch.object(audit, "run", side_effect=fake_run), \
+                mock.patch.object(audit.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "Verification successful\n")):
+            return audit.inspect(self.apk, "play", None, self.dir / "sdk", self.dir / "jdk")["checks"]
+
+    def config(self, value, tag="base-config"):
+        return f'<network-security-config><{tag} cleartextTrafficPermitted="{value}"/></network-security-config>'
+
+    def test_cleartext_in_the_network_config_and_the_manifest(self):
+        for value in self.UNSAFE:
+            for tag in ("base-config", "domain-config"):
+                self.assertFalse(self.policy(self.config(value, tag))["play_blocks_cleartext"], (value, tag))
+            self.assertFalse(self.policy(self.config("false"), uses=value)["play_blocks_cleartext"], value)
+        self.assertTrue(self.policy(self.config("false"), uses="false")["play_blocks_cleartext"])
+        self.assertTrue(self.policy("<network-security-config><base-config/></network-security-config>")["play_blocks_cleartext"])
+
+    def test_only_the_file_provider_grants_uri_access(self):
+        name = "uri_grants_only_on_file_provider"
+        file_provider = ('<provider android:name="androidx.core.content.FileProvider" android:exported="false" '
+                         'android:grantUriPermissions="true"/>')
+        self.assertTrue(self.inspect(manifest("oss", extra=file_provider))[name])
+        for body in ('android:grantUriPermissions="true"/>', 'android:grantUriPermissions="@bool/yes"/>', '><grant-uri-permission/></provider>'):
+            extra = f'<provider android:name="a.P" android:exported="false" {body}' if body[0] != ">" else \
+                f'<provider android:name="a.P" android:exported="false"{body}'
+            self.assertFalse(self.inspect(manifest("oss", extra=extra))[name], body)
+
+    def test_the_accessibility_config_must_be_one_default_file(self):
+        service = ('<service android:name="a.S" android:exported="false"><meta-data android:name="android.accessibilityservice" '
+                   'android:resource="@ref/0x7f140000"/></service>')
+        xml = manifest("oss", extra=service)
+        one = "    resource 0x7f140000 xml/accessibility_service_config\n      () (file) res/-N.xml type=XML\n"
+        name = "compiled_accessibility_config_single"
+        self.assertTrue(self.inspect(xml, resources=one)[name])
+        self.assertFalse(self.inspect(xml, resources=one + "      (v31) (file) res/-O.xml type=XML\n")[name])
+        self.assertFalse(self.inspect(xml.replace("0x7f140000", "0x7f140009"), resources=one)[name])
+
+
+class MissingToolTest(unittest.TestCase):
+    def test_a_missing_zipalign_gives_a_plain_message(self):
+        with self.assertRaises(SystemExit) as raised:
+            audit.zip_aligned(Path("/nonexistent"), "a.apk")
+        self.assertIn("could not run zipalign", str(raised.exception.code))
 
 
 if __name__ == "__main__":

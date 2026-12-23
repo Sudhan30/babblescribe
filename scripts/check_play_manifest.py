@@ -40,6 +40,12 @@ CREDENTIAL_PATTERNS = {
 }
 
 
+def is_off(value, default="false"):
+    """Whether a boolean security attribute is off. `default` is what Android uses for our target SDK when it is absent.
+    Only the literal "false" is off: a resource reference or any other text may mean true on a phone."""
+    return (default if value is None else value) == "false"
+
+
 def run_tool(args, env=None):
     """Output of an SDK tool. Exits with the tool's own message when it cannot run or fails, and when it succeeds but prints
     nothing: every tool used here prints something, so silence means the check behind it looked at nothing."""
@@ -98,6 +104,11 @@ def find_aapt2():
     return None
 
 
+def compiled_off(line):
+    """An aapt2 xmltree attribute line that says false, as a compiled boolean or as the literal string."""
+    return re.search(r'=(false|"false" \(Raw: "false"\))\s*$', line) is not None
+
+
 def apk_cleartext_problems(apk):
     """Read the BUILT apk with aapt2: its manifest and the network security config it really ships."""
     aapt2 = find_aapt2()
@@ -109,7 +120,7 @@ def apk_cleartext_problems(apk):
 
     problems = []
     manifest = dump("xmltree", "--file", "AndroidManifest.xml")
-    if any(not line.rstrip().endswith("=false") for line in manifest.splitlines() if "usesCleartextTraffic" in line):
+    if not all(compiled_off(line) for line in manifest.splitlines() if "usesCleartextTraffic" in line):
         problems.append("apk manifest sets usesCleartextTraffic to something other than false")
     if "networkSecurityConfig" not in manifest:
         problems.append("apk manifest names no networkSecurityConfig")
@@ -121,7 +132,7 @@ def apk_cleartext_problems(apk):
     config = dump("xmltree", "--file", found[1])
     if "cleartextTrafficPermitted" not in config:
         problems.append("apk network security config never sets cleartextTrafficPermitted")
-    if re.search(r"cleartextTrafficPermitted[^\n]*=(true|\(type 0x12\)0xffffffff)", config):
+    if not all(compiled_off(line) for line in config.splitlines() if "cleartextTrafficPermitted" in line):
         problems.append("apk network security config permits cleartext traffic")
     return problems
 COMPONENT_TAGS = ("activity", "activity-alias", "service", "receiver", "provider")
@@ -164,7 +175,7 @@ def is_exported(node):
     """Only a literal "false" is private: a resource reference or anything else may resolve to true on a phone."""
     exported = attr(node, "exported")
     if exported is not None:
-        return exported != "false"
+        return not is_off(exported)
     return node.find("intent-filter") is not None
 
 
@@ -173,21 +184,24 @@ def requested_permissions(root):
 
 
 def accessibility_facts(manifest_root, xml_dir):
-    """Resolve the config of every accessibility service named in the manifest."""
+    """Resolve the config of every accessibility service named in the manifest. `xml_dir` is one folder, or several in the
+    order Gradle gives them priority, so a flavor or build type copy of the config is the one read."""
+    xml_dirs = [Path(d) for d in (xml_dir if isinstance(xml_dir, list) else [xml_dir])]
     facts = {}
     for service in manifest_root.iter("service"):
         for meta in service.findall("meta-data"):
             if attr(meta, "name") != ACCESSIBILITY_META:
                 continue
             resource = attr(meta, "resource") or ""
-            config = Path(xml_dir) / (resource.removeprefix("@xml/") + ".xml")
-            if not config.is_file():
-                raise SystemExit(f"accessibility config {resource} not found at {config}")
+            file_name = resource.removeprefix("@xml/") + ".xml"
+            config = next((d / file_name for d in xml_dirs if (d / file_name).is_file()), None)
+            if config is None:
+                raise SystemExit(f"accessibility config {resource} not found in {', '.join(map(str, xml_dirs))}")
             node = ET.parse(config).getroot()
             capabilities = set()
             for key, value in node.attrib.items():
                 short = key.removeprefix(ANDROID)
-                if short not in ACCESSIBILITY_LISTS | ACCESSIBILITY_IGNORED and value == "true":
+                if short not in ACCESSIBILITY_LISTS | ACCESSIBILITY_IGNORED and not is_off(value):
                     capabilities.add(short)
             facts[attr(service, "name")] = {
                 "event_types": sorted(split_flags(attr(node, "accessibilityEventTypes"))),
@@ -243,7 +257,7 @@ def cleartext_problems(manifest_path, xml_dirs):
     root = ET.parse(manifest_path).getroot()
     application = root.find("application")
     problems = []
-    if attr(application, "usesCleartextTraffic") not in (None, "false"):
+    if not is_off(attr(application, "usesCleartextTraffic")):
         problems.append("application sets usesCleartextTraffic to something other than \"false\"")
     resource = attr(application, "networkSecurityConfig")
     if not resource:
@@ -257,10 +271,11 @@ def cleartext_problems(manifest_path, xml_dirs):
         return problems
     node = ET.parse(config).getroot()
     base = node.find("base-config")
+    # Stricter than the platform default: the play build must say it, not rely on it.
     if base is None or base.get("cleartextTrafficPermitted") != "false":
         problems.append(f"{config.name}: base-config must set cleartextTrafficPermitted=\"false\"")
     for element in node.iter():
-        if element.tag in ("base-config", "domain-config") and element.get("cleartextTrafficPermitted") == "true":
+        if not is_off(element.get("cleartextTrafficPermitted")):
             problems.append(f"{config.name}: <{element.tag}> permits cleartext traffic")
     return problems
 
@@ -321,7 +336,7 @@ def main(argv=None):
         print(f"manifest not found: {args.manifest}\nRun ./gradlew :app:process{args.flavor.capitalize()}ReleaseMainManifest "
               "-PallowUnsignedRelease first.", file=sys.stderr)
         return 2
-    current = collect(args.manifest, args.xml_dir)
+    current = collect(args.manifest, flavor_xml_dirs(args.flavor, args.xml_dir))
     if args.print_facts:
         print(json.dumps(current, indent=2))
         return 0

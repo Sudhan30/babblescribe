@@ -312,7 +312,7 @@ class StrictReadingTest(unittest.TestCase):
                 return resources
             if "AndroidManifest.xml" in args:
                 return manifest + "\nandroid:networkSecurityConfig(0x2)=@0x7f14000c\n"
-            return 'cleartextTrafficPermitted="false"\n'
+            return 'cleartextTrafficPermitted=false\n'
 
         with mock.patch.object(check, "find_aapt2", return_value="aapt2"), mock.patch.object(check, "run_tool", side_effect=tool):
             return check.apk_cleartext_problems("a.apk")
@@ -343,6 +343,56 @@ class StrictReadingTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised:
             check.run_tool(["/nonexistent/apkanalyzer"])
         self.assertIn("apkanalyzer", str(raised.exception.code))
+
+
+class LiteralOnlyTest(unittest.TestCase):
+    UNSAFE = ("true", "@bool/yes", "@0x7f050000", "FALSE", "")
+
+    def source_problems(self, config, application_attrs='android:networkSecurityConfig="@xml/net"'):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest, xml_dir = build(directory, application_attrs=application_attrs)
+            (xml_dir / "net.xml").write_text(f"<network-security-config>{config}</network-security-config>")
+            return check.cleartext_problems(manifest, [xml_dir])
+
+    def test_source_cleartext_flags(self):
+        base = '<base-config cleartextTrafficPermitted="false"/>'
+        self.assertEqual([], self.source_problems(base + "<domain-config/>"))
+        for value in self.UNSAFE:
+            domain = f'<domain-config cleartextTrafficPermitted="{value}"/>'
+            self.assertTrue(self.source_problems(base + domain), value)
+            self.assertTrue(self.source_problems(f'<base-config cleartextTrafficPermitted="{value}"/>'), value)
+
+    def test_built_apk_cleartext_flag_in_the_config(self):
+        def problems(line):
+            def tool(args, env=None):
+                if "resources" in args:
+                    return RESOURCES
+                if "AndroidManifest.xml" in args:
+                    return "android:networkSecurityConfig(0x2)=@0x7f14000c\n"
+                return f"  E: base-config\n      A: cleartextTrafficPermitted{line}\n"
+
+            with mock.patch.object(check, "find_aapt2", return_value="aapt2"), mock.patch.object(check, "run_tool", side_effect=tool):
+                return check.apk_cleartext_problems("a.apk")
+
+        for safe in ("=false", '="false" (Raw: "false")'):
+            self.assertEqual([], problems(safe), safe)
+        for unsafe in ("=true", "=@0x7f050000", '="@bool/yes" (Raw: "@bool/yes")', "=(type 0x12)0xffffffff"):
+            self.assertTrue(problems(unsafe), unsafe)
+
+    def test_an_accessibility_capability_behind_a_reference_counts(self):
+        for value in ("@bool/yes", "TRUE"):
+            with tempfile.TemporaryDirectory() as directory:
+                manifest, xml_dir = build(directory, a11y_extra=f'android:canPerformGestures="{value}"')
+                self.assertIn("canPerformGestures", check.collect(manifest, xml_dir)["accessibility_services"][SERVICE]["capabilities"])
+
+    def test_a_flavor_copy_of_the_accessibility_config_is_the_one_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest, xml_dir = build(directory)
+            override = Path(directory) / "flavor"
+            override.mkdir()
+            (override / "a11y.xml").write_text(A11Y.format(events="typeAllMask", flags="", extra=""))
+            facts = check.collect(manifest, [override, xml_dir])["accessibility_services"][SERVICE]
+        self.assertEqual(["typeAllMask"], facts["event_types"])
 
 
 if __name__ == "__main__":
