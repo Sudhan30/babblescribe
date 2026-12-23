@@ -1162,10 +1162,10 @@
     <string name="insx_empty_none_body">Bir düşünce kaydedin veya yüzen mikrofonu kullanın. Kaydedilen dikteler içgörülerinizi oluşturur; özel oturumlar dışarıda kalır.</string>
     <string name="insx_empty_none_title">Bir sonraki düşünceniz başlatır</string>
     <string name="insx_empty_none_action">Düşünce kaydet</string>
-    <string name="insx_empty_filter_body">%1$s içinde bu filtrelerle eşleşen kayıtlı not yok. Her şeyi yeniden görmek için filtreleri temizleyin.</string>
+    <string name="insx_empty_filter_body">Bu dönemde bu filtrelerle eşleşen kayıtlı not yok: %1$s. Her şeyi yeniden görmek için filtreleri temizleyin.</string>
     <string name="insx_empty_filter_title">Eşleşen yok</string>
     <string name="insx_clear_filters">Filtreleri temizle</string>
-    <string name="insx_empty_quiet_body">%1$s içinde hiç not kaydedilmedi. Başka zamanlara bakmak için başka bir döneme geçin.</string>
+    <string name="insx_empty_quiet_body">Bu dönemde hiç not kaydedilmedi: %1$s. Başka zamanlara bakmak için başka bir döneme geçin.</string>
     <string name="insx_empty_quiet_title">Sakin bir dönem</string>
     <string name="insx_footer">Kayıtlı notlardan bu telefonda hesaplanır; temalar yalnızca dokununca çalışır. Gizli ve kayıtsız çekimler hariçtir, silinen notlar çıkarılır.</string>
     <string name="insx_prev_period">Önceki %1$s, %2$s</string>
@@ -1187,7 +1187,7 @@
     <string name="insx_fig_spoken">Konuşulan</string>
     <string name="insx_fig_not_recorded">Kaydedilmedi</string>
     <string name="insx_filtered_note">Filtrelenmiş görünüm: %1$s. Bu sayılar tüm geçmişinizi göstermez.</string>
-    <string name="insx_compare_line">%2$s ile karşılaştırıldığında %1$s.</string>
+    <string name="insx_compare_line">%1$s, karşılaştırılan dönem: %2$s.</string>
     <string name="insx_title_yearly">Yıllık ritminiz</string>
     <string name="insx_title_monthly">Aylık ritminiz</string>
     <string name="insx_title_daily">Günlük ritminiz</string>
@@ -1478,7 +1478,7 @@
     <string name="insy_cal_picked">%1$s: %2$s</string>
     <string name="insy_month_desc">%1$s: %2$s, %3$s</string>
     <string name="insy_cleanup_title">İyileştirme ne yaptı</string>
-    <string name="insy_cleanup_none">%1$s döneminde hiçbir nota iyileştirme çalışmadı.</string>
+    <string name="insy_cleanup_none">Bu dönemde hiçbir notta iyileştirme çalışmadı: %1$s.</string>
     <string name="insy_cl_partial">Kısmen iyileştirildi</string>
     <string name="insy_cl_partial_sup">Bazı bölümler söylendiği gibi bırakıldı.</string>
     <string name="insy_cl_kept">Söylendiği gibi bırakıldı</string>
@@ -1490,9 +1490,9 @@
     <string name="insy_cl_changed">İyileştirmeden sonra değiştirildi</string>
     <string name="insy_cl_note">Kaldırılan sözcükler baştakilerden sondakiler çıkarılarak bulunur, sıfırın altına inmez. İyileştirme değişiklikleri ile sonraki elle düzeltmeler ayırt edilmez.</string>
     <string name="insy_pace_words_min">%1$s sözcük / dk</string>
-    <string name="insy_pace_none">%1$s dönemindeki hiçbir notun kayıtlı süresi yok, bu yüzden hız gösterilemiyor.</string>
-    <string name="insy_pace_with_median">%1$s dönemindeki hızınız %2$s idi; tipik bir not %3$s hızındaydı.</string>
-    <string name="insy_pace_plain">%1$s dönemindeki hızınız %2$s idi.</string>
+    <string name="insy_pace_none">Bu dönemdeki hiçbir notun kayıtlı süresi yok, bu yüzden hız gösterilemiyor: %1$s.</string>
+    <string name="insy_pace_with_median">Dönem: %1$s. Hızınız %2$s idi; tipik bir not %3$s hızındaydı.</string>
+    <string name="insy_pace_plain">Dönem: %1$s. Hızınız %2$s idi.</string>
     <string name="insy_pace_title">Hız ve uzunluk</string>
     <string name="insy_pace_chart_title">Kaydedilen dakika başına sözcük, %1$s bazında</string>
     <string name="insy_pace_note">Hız duraklamaları içerir ve yalnızca kayıtlı süresi olan notları kullanır.</string>
@@ -1506,8 +1506,8 @@
     <string name="insy_pace_source_sup">%1$s kayıtlı süreyle</string>
     <string name="insy_pace_source_note">Sesli klavye parçaları ile uygulama içindeki uzun notlar farklıdır, bu yüzden hız her kaynak için ayrı gösterilir.</string>
     <string name="insy_note_length">Not uzunluğu</string>
-    <string name="insy_length_summary">%1$s dönemindeki tipik notunuz %2$s, en uzunu ise %3$s.</string>
-    <string name="insy_length_none">%1$s döneminde henüz not yok.</string>
+    <string name="insy_length_summary">Dönem: %1$s. Tipik notunuz %2$s, en uzunu ise %3$s.</string>
+    <string name="insy_length_none">Bu dönemde henüz not yok: %1$s.</string>
     <string name="insy_longest_note">En uzun not</string>
     <string name="insy_open">Aç</string>
     <string name="insy_len_0">10 sözcükten az</string>

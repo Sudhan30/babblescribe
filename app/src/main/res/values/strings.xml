@@ -1167,10 +1167,10 @@
     <string name="insx_empty_none_body">Record a thought or use the floating mic. Saved dictations build your insights; private sessions stay out.</string>
     <string name="insx_empty_none_title">Your next thought starts it</string>
     <string name="insx_empty_none_action">Record a thought</string>
-    <string name="insx_empty_filter_body">No saved notes in %1$s match these filters. Clear them to see everything again.</string>
+    <string name="insx_empty_filter_body">No saved notes match these filters in this period: %1$s. Clear them to see everything again.</string>
     <string name="insx_empty_filter_title">Nothing matches</string>
     <string name="insx_clear_filters">Clear filters</string>
-    <string name="insx_empty_quiet_body">No notes were saved in %1$s. Step to another period to look at other times.</string>
+    <string name="insx_empty_quiet_body">No notes were saved in this period: %1$s. Step to another period to look at other times.</string>
     <string name="insx_empty_quiet_title">A quiet stretch</string>
     <string name="insx_footer">Computed on this phone from saved notes; themes run only on tap. Private and unsaved takes are excluded, and deleted notes are removed.</string>
     <string name="insx_prev_period">Previous %1$s, %2$s</string>
@@ -1483,7 +1483,7 @@
     <string name="insy_cal_picked">%1$s: %2$s</string>
     <string name="insy_month_desc">%1$s: %2$s, %3$s</string>
     <string name="insy_cleanup_title">What polishing did</string>
-    <string name="insy_cleanup_none">Polishing did not run on any notes in %1$s.</string>
+    <string name="insy_cleanup_none">Polishing did not run on any notes in this period: %1$s.</string>
     <string name="insy_cl_partial">Partly polished</string>
     <string name="insy_cl_partial_sup">Some sections were kept as spoken.</string>
     <string name="insy_cl_kept">Kept as spoken</string>
@@ -1495,9 +1495,9 @@
     <string name="insy_cl_changed">Changed after polishing</string>
     <string name="insy_cl_note">Words removed equal original minus final words, never below zero. Polishing changes and later hand edits to a note cannot be told apart.</string>
     <string name="insy_pace_words_min">%1$s words / min</string>
-    <string name="insy_pace_none">No note in %1$s has a recorded duration, so pace is not available.</string>
-    <string name="insy_pace_with_median">Your pace in %1$s was %2$s, with a typical single note at %3$s.</string>
-    <string name="insy_pace_plain">Your pace in %1$s was %2$s.</string>
+    <string name="insy_pace_none">Pace is not available, as no note has a recorded duration in this period: %1$s.</string>
+    <string name="insy_pace_with_median">Your pace was %2$s, with a typical single note at %3$s, in this period: %1$s.</string>
+    <string name="insy_pace_plain">Your pace was %2$s in this period: %1$s.</string>
     <string name="insy_pace_title">Pace and length</string>
     <string name="insy_pace_chart_title">Words per recorded minute, per %1$s</string>
     <string name="insy_pace_note">Pace includes pauses and uses only notes with a recorded duration.</string>
@@ -1511,8 +1511,8 @@
     <string name="insy_pace_source_sup">%1$s with a recorded duration</string>
     <string name="insy_pace_source_note">Voice keyboard snippets and long in-app notes differ, so pace is shown for each source.</string>
     <string name="insy_note_length">Note length</string>
-    <string name="insy_length_summary">Your typical note in %1$s is %2$s, and the longest is %3$s.</string>
-    <string name="insy_length_none">No notes in %1$s yet.</string>
+    <string name="insy_length_summary">Your typical note is %2$s, and the longest is %3$s, in this period: %1$s.</string>
+    <string name="insy_length_none">No notes yet in this period: %1$s.</string>
     <string name="insy_longest_note">Longest note</string>
     <string name="insy_open">Open</string>
     <string name="insy_len_0">Under 10 words</string>

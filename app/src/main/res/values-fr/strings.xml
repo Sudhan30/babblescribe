@@ -1165,10 +1165,10 @@
     <string name="insx_empty_none_body">Enregistrez une idée ou utilisez le micro flottant. Les dictées enregistrées nourrissent vos statistiques ; les sessions privées en sont exclues.</string>
     <string name="insx_empty_none_title">Votre prochaine idée le lance</string>
     <string name="insx_empty_none_action">Enregistrer une idée</string>
-    <string name="insx_empty_filter_body">Aucune note enregistrée en %1$s ne correspond à ces filtres. Effacez-les pour tout revoir.</string>
+    <string name="insx_empty_filter_body">Aucune note enregistrée ne correspond à ces filtres sur cette période : %1$s. Effacez-les pour tout revoir.</string>
     <string name="insx_empty_filter_title">Aucun résultat</string>
     <string name="insx_clear_filters">Effacer les filtres</string>
-    <string name="insx_empty_quiet_body">Aucune note n\'a été enregistrée en %1$s. Passez à une autre période pour voir d\'autres moments.</string>
+    <string name="insx_empty_quiet_body">Aucune note n\'a été enregistrée sur cette période : %1$s. Passez à une autre période pour voir d\'autres moments.</string>
     <string name="insx_empty_quiet_title">Une période calme</string>
     <string name="insx_footer">Calculé sur ce téléphone depuis les notes enregistrées ; les thèmes ne s’exécutent qu’au toucher. Prises privées et non enregistrées exclues ; notes supprimées retirées.</string>
     <string name="insx_prev_period">Période précédente (%1$s) : %2$s</string>
@@ -1481,7 +1481,7 @@
     <string name="insy_cal_picked">%1$s : %2$s</string>
     <string name="insy_month_desc">%1$s : %2$s, %3$s</string>
     <string name="insy_cleanup_title">Ce qu\'a fait la retouche</string>
-    <string name="insy_cleanup_none">La retouche n\'a été appliquée à aucune note sur %1$s.</string>
+    <string name="insy_cleanup_none">La retouche n\'a été appliquée à aucune note sur cette période : %1$s.</string>
     <string name="insy_cl_partial">Partiellement retouché</string>
     <string name="insy_cl_partial_sup">Certaines parties ont été gardées telles que prononcées.</string>
     <string name="insy_cl_kept">Gardé tel que prononcé</string>
@@ -1493,9 +1493,9 @@
     <string name="insy_cl_changed">Modifié après la retouche</string>
     <string name="insy_cl_note">Les mots retirés égalent les mots initiaux moins les mots finaux, jamais sous zéro. Retouches automatiques et modifications manuelles ne sont pas distinguées.</string>
     <string name="insy_pace_words_min">%1$s mots / min</string>
-    <string name="insy_pace_none">Aucune note sur %1$s n\'a de durée enregistrée, le rythme n\'est donc pas disponible.</string>
-    <string name="insy_pace_with_median">Votre rythme sur %1$s était de %2$s, avec une note typique à %3$s.</string>
-    <string name="insy_pace_plain">Votre rythme sur %1$s était de %2$s.</string>
+    <string name="insy_pace_none">Le rythme n\'est pas disponible, car aucune note n\'a de durée enregistrée sur cette période : %1$s.</string>
+    <string name="insy_pace_with_median">Votre rythme était de %2$s, avec une note typique à %3$s, sur cette période : %1$s.</string>
+    <string name="insy_pace_plain">Votre rythme était de %2$s sur cette période : %1$s.</string>
     <string name="insy_pace_title">Rythme et longueur</string>
     <string name="insy_pace_chart_title">Mots par minute enregistrée, par %1$s</string>
     <string name="insy_pace_note">Le rythme inclut les pauses et n\'utilise que les notes dont la durée est enregistrée.</string>
@@ -1509,8 +1509,8 @@
     <string name="insy_pace_source_sup">%1$s avec durée enregistrée</string>
     <string name="insy_pace_source_note">Les extraits du clavier vocal et les longues notes dans l\'app diffèrent, le rythme est donc affiché pour chaque source.</string>
     <string name="insy_note_length">Longueur des notes</string>
-    <string name="insy_length_summary">Votre note typique sur %1$s fait %2$s, et la plus longue fait %3$s.</string>
-    <string name="insy_length_none">Aucune note sur %1$s pour l\'instant.</string>
+    <string name="insy_length_summary">Votre note typique fait %2$s, et la plus longue fait %3$s, sur cette période : %1$s.</string>
+    <string name="insy_length_none">Aucune note pour l\'instant sur cette période : %1$s.</string>
     <string name="insy_longest_note">Note la plus longue</string>
     <string name="insy_open">Ouvrir</string>
     <string name="insy_len_0">Moins de 10 mots</string>
