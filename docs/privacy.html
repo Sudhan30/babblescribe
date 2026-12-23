@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="policy-sha256" content="3a7dc462f7885f30a44d0d626b6c5566f819cc16e1fc828e9b28bafd9dc1c5ba">
+<meta name="policy-sha256" content="1d87f225a40fc7a4928d0e85cb9705684e43f58648fe8ab8d4614d285f99b3c4">
 <title>BabbleScribe privacy policy</title>
 <style>
 :root{color-scheme:light dark;--bg:#fbfaf8;--fg:#1f1d1a;--muted:#5d5951;--link:#2b5fb3;--rule:#dcd8d0;--code:#efece6}
@@ -103,7 +103,7 @@ code{background:var(--code);padding:.1em .3em;border-radius:4px;font-size:.9em;o
 <h2>Microphone</h2>
 <p>The app records audio only while you dictate from the app, the floating mic or the voice keyboard, or while you record a meeting from the Meeting screen, after you grant the microphone permission. Recording from the app, the floating mic or a meeting shows a notification and runs in a foreground service. A meeting records only after you tap Start on the Meeting screen, stops when you tap End, after 4 hours of recording, or after a 2 hour pause, and is never started in a Private session. The voice keyboard records only while its panel is on screen and stops when it is hidden. There is no background listening and no wake word. Revoke the permission in Android Settings at any time.</p>
 <h2>Encrypted backups</h2>
-<p>Settings, More, Backup and restore creates an encrypted file with a separate recovery key that you store yourself. You choose where the file goes through Android's file picker. The storage provider receives only ciphertext and file metadata such as name and size. Backups hold saved transcripts and an allowlist of preferences, plus, when you use the two language setting, whether it is on and which language comes first. They exclude keys, provider settings, raw audio and private sessions. Without the recovery key, nobody, including the author, can decrypt the file. Deleting local history does not delete older backup files.</p>
+<p>Settings, More, Backup and restore creates an encrypted file with a separate recovery key that you store yourself. You choose where the file goes through Android's file picker. The storage provider receives only ciphertext and file metadata such as name and size. Backups hold saved transcripts and an allowlist of preferences, plus, when you use the two language setting, whether it is on and which language comes first. They exclude keys, provider settings, raw audio and private sessions. Without the recovery key, nobody, including the author, can decrypt the file. Deleting local history does not delete older backup files. A recovery key you copy in the app is marked sensitive on the clipboard, and the app clears it after a minute, or when you next return to the Backup screen if Android did not let it clear it in time, unless Android closed the app first.</p>
 <h2>Google account backup (optional, Google Play version)</h2>
 <p>Google account backup is present in Google enabled builds. Ordinary releases keep it disabled while phone validation is pending. The separate owner validation build can run an optional local password speed check using public fixture text. It keeps the median timing in memory only and sends no check input or result anywhere.</p>
 <p>The Google Play version of BabbleScribe can back up to your own Google account. It is off by default, and the app works fully without it. The GitHub version has no such feature. You turn it on in Settings, More, Backup and restore, Google account backup: connect your account, then create a backup password.</p>
