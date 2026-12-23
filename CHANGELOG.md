@@ -9,6 +9,8 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Fixed: restoring the same backup again no longer fails after you edit, rename or pin a restored copy. Your copy stays as it is and a failed restore says so in its window.
+* Fixed: one note that cannot be read no longer hides your other notes or stops a restore. Home and Notes say how many could not be read.
 * Fixed: Insights now writes dates the way your phone's language does, so Japanese and Chinese no longer put the day or month in front of the year, and Russian names a month correctly.
 * Fixed: the Insights line for a period with no words now reads as a sentence for a week too.
 * Fixed: in French, the Insights comparison with a past week now reads as a sentence.

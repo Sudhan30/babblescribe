@@ -215,6 +215,8 @@ class TranscriptDatabase(context:Context,name:String="babbleflow-history.db"):SQ
 class AudioUsers(val ids:List<String>,val unreadable:Int)
 /** The recording ids that readable notes name, and the plain ids of notes that could not be read. */
 class AudioIndex(val named:Set<String>,val unreadableIds:List<String>)
+/** The notes that open, newest first, and the plain ids of the notes that do not. */
+class ReadableNotes(val notes:List<TranscriptEntry>,val unreadableIds:Set<String>)
 /** Id prefix of a note copied by a restore conflict. Such a note keeps the recording id of the note it copied. */
 internal const val RESTORE_PREFIX="restore-"
 private const val PASSES=3
@@ -237,11 +239,17 @@ class TranscriptStore(private val db:TranscriptDatabase,private val cipher:Histo
         }
         return entries
     }
-    /** The newest note of the user's own voice, decrypting rows newest first only until one is found. Same order as [all]. A shared note is skipped. */
+    /** Like [all] for the screens that list notes: a row that will not open is counted, not thrown. Backup, export and the shared voice checks use [all]. */
+    fun readable():ReadableNotes {
+        val notes=mutableListOf<TranscriptEntry>();val unreadable=mutableSetOf<String>()
+        rows().forEach {row->read(row)?.let {notes+=it} ?: unreadable.add(row.id)}
+        return ReadableNotes(notes,unreadable)
+    }
+    /** The newest note of the user's own voice, decrypting rows newest first only until one is found. Same order as [all]. A shared note and a row that will not open are skipped. */
     @Synchronized fun latestOwnVoice():TranscriptEntry? {
         db.readableDatabase.query("transcripts",arrayOf("id","created_at","payload"),null,null,null,null,"created_at DESC, id DESC").use {cursor->
             while(cursor.moveToNext()) {
-                val entry=TranscriptEntry.fromJson(JsonGuard.objectValue(String(cipher.decrypt(cursor.getBlob(2),aad(cursor.getString(0),cursor.getLong(1))),Charsets.UTF_8)))
+                val entry=read(Row(cursor.getString(0),cursor.getLong(1),cursor.getBlob(2))) ?: continue
                 if(TranscriptSource.isOwnVoice(entry.source))return entry
             }
             return null
@@ -269,6 +277,11 @@ class TranscriptStore(private val db:TranscriptDatabase,private val cipher:Histo
         }
         return rows
     }
+    /** The stored row of [id], nothing decrypted: it says a note is there even when it will not open. */
+    private fun row(id:String):Row? =
+        db.readableDatabase.query("transcripts",arrayOf("id","created_at","payload"),"id=?",arrayOf(id),null,null,null).use {
+            if(it.moveToFirst())Row(it.getString(0),it.getLong(1),it.getBlob(2)) else null
+        }
     private fun read(row:Row):TranscriptEntry? =
         runCatching {TranscriptEntry.fromJson(JsonGuard.objectValue(String(cipher.decrypt(row.payload,aad(row.id,row.createdAt)),Charsets.UTF_8)))}.getOrNull()
     /**
@@ -309,7 +322,11 @@ class TranscriptStore(private val db:TranscriptDatabase,private val cipher:Histo
     }
     @Synchronized fun clear() {db.writableDatabase.delete("transcripts",null,null)}
     @Synchronized fun importBackup(entries:List<TranscriptEntry>):BackupImportResult=importBackupMapped(entries).first
-    /** The result, and for each backup note id the id it now lives under (a conflict copy is re keyed to `restore-<digest>`). */
+    /**
+     * The result, and for each backup note id the id it now lives under (a conflict copy is re keyed to `restore-<digest>`). A note on this phone is never
+     * rewritten with other words: an edited restore copy stays as it is, and a row that will not open stays too while the backup's note goes beside it.
+     * A backup note whose restore copy will not open has no target.
+     */
     @Synchronized fun importBackupMapped(entries:List<TranscriptEntry>,meetingMerges:MutableList<TranscriptEntry>?=null):Pair<BackupImportResult,Map<String,String>> {
         BackupArchive.validate(BackupSnapshot(System.currentTimeMillis(),entries))
         val database=db.writableDatabase
@@ -318,10 +335,10 @@ class TranscriptStore(private val db:TranscriptDatabase,private val cipher:Histo
         database.beginTransaction()
         try {
             entries.forEach {entry->
-                val existing=get(entry.id)
+                val stored=row(entry.id);val existing=stored?.let(::read)
                 targets[entry.id]=entry.id
-                if(existing==null) {put(entry);added++}
-                else if(existing.withoutInsights()==entry.withoutInsights()) {
+                if(stored==null) {put(entry);added++}
+                else if(existing!=null && existing.withoutInsights()==entry.withoutInsights()) {
                     val enriched=existing.withMissingInsights(entry)
                     if(enriched!=existing)put(enriched)
                     skipped++
@@ -329,15 +346,22 @@ class TranscriptStore(private val db:TranscriptDatabase,private val cipher:Histo
                 // A meeting note that differs from the one on this phone is not copied: the caller adds the backup's text as one version of the local note
                 // (see [TranscriptRepository.importBackup]). The recording id match authenticates nothing, since the file can say anything; what keeps this
                 // safe is that the LOCAL note is marked as a meeting (it is not guaranteed to come from this phone's speaker pass). The local note is never rewritten here.
-                else if(meetingMerges!=null && isMeetingOf(existing,entry)) {meetingMerges+=entry;skipped++}
+                else if(meetingMerges!=null && existing!=null && isMeetingOf(existing,entry)) {meetingMerges+=entry;skipped++}
                 else {
                     val digest=java.security.MessageDigest.getInstance("SHA-256").digest(entry.withoutInsights().json().toString().toByteArray())
                         .take(16).joinToString("") {"%02x".format(it)}
                     val conflict=entry.copy(id="$RESTORE_PREFIX$digest");targets[entry.id]=conflict.id
-                    val previous=get(conflict.id)
-                    if(previous==null) {put(conflict);added++;conflicts++}
-                    else {check(previous.withoutInsights()==conflict.withoutInsights()) {"Restore conflict requires review"}
-                        val enriched=previous.withMissingInsights(conflict);if(enriched!=previous)put(enriched);skipped++}
+                    val copy=row(conflict.id);val previous=copy?.let(::read)
+                    if(copy==null) {put(conflict);added++;conflicts++}
+                    // A copy that will not open is left alone, and nothing (no version either) is written under its id.
+                    else if(previous==null) {targets.remove(entry.id);skipped++}
+                    else {
+                        // A copy the person has since changed is theirs: only an unchanged one takes the missing details.
+                        if(previous.withoutInsights()==conflict.withoutInsights()) {
+                            val enriched=previous.withMissingInsights(conflict);if(enriched!=previous)put(enriched)
+                        }
+                        skipped++
+                    }
                 }
             }
             database.setTransactionSuccessful()
@@ -458,6 +482,8 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
     /** The source of note [id], or null when there is none. A short read on the caller's thread, for a screen that must know before it starts. */
     fun sourceOf(id:String):String? = synchronized(lock) {store.get(id)?.source}
     suspend fun entries():List<TranscriptEntry> = withContext(Dispatchers.IO) {store.all()}
+    /** The notes a list screen can show, and the ids of those it cannot (see [TranscriptStore.readable]). */
+    suspend fun readable():ReadableNotes = withContext(Dispatchers.IO) {store.readable()}
     /** The note ids, read from the plain id column: nothing is decrypted, so an unreadable note is still listed. */
     suspend fun ids():Set<String> = withContext(Dispatchers.IO) {synchronized(lock) {store.ids()}}
     /** The newest saved note only (the home screen widget reads its title). */
@@ -758,7 +784,10 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         try {
             store2.all().mapNotNull {row->
                 val label=row.label
-                val keep=label!=null && row.epoch==epoch && store.get(row.noteId)?.let {NoteLabels.hash(it.text)==label.textSha256}==true
+                val note=runCatching {store.get(row.noteId)}
+                // A note that will not open hides only its own label, which is kept: the other labels still show.
+                if(label!=null && row.epoch==epoch && note.isFailure)return@mapNotNull null
+                val keep=label!=null && row.epoch==epoch && note.getOrNull()?.let {NoteLabels.hash(it.text)==label.textSha256}==true
                 if(keep)label else {store2.delete(row.noteId);null}
             }
         } catch(e:Exception) {emptyList()}

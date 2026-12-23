@@ -4,6 +4,10 @@
         <item quantity="one">%1$d de 3 pasos de configuración completados</item>
         <item quantity="other">%1$d de 3 pasos de configuración completados</item>
     </plurals>
+    <plurals name="notes_unreadable">
+        <item quantity="one">No se pudo leer %1$d nota. Sigue guardada en este teléfono.</item>
+        <item quantity="other">No se pudieron leer %1$d notas. Siguen guardadas en este teléfono.</item>
+    </plurals>
     <plurals name="notes_match">
         <item quantity="one">%1$d nota coincide</item>
         <item quantity="other">%1$d notas coinciden</item>

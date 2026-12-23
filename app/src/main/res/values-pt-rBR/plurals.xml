@@ -4,6 +4,10 @@
         <item quantity="one">%1$d de 3 etapas de configuração concluídas</item>
         <item quantity="other">%1$d de 3 etapas de configuração concluídas</item>
     </plurals>
+    <plurals name="notes_unreadable">
+        <item quantity="one">Não foi possível ler %1$d nota. Ela continua salva neste celular.</item>
+        <item quantity="other">Não foi possível ler %1$d notas. Elas continuam salvas neste celular.</item>
+    </plurals>
     <plurals name="notes_match">
         <item quantity="one">%1$d nota corresponde</item>
         <item quantity="other">%1$d notas correspondem</item>

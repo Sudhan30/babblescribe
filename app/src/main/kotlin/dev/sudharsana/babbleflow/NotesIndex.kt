@@ -101,6 +101,11 @@ object NotesIndex {
  */
 interface NotesIndexSource {
     suspend fun notes(): List<TranscriptEntry>
+    /**
+     * The ids of notes the last [notes] call could not open. Their recordings are not listed as audio only rows: transcribing one would write a new note
+     * over the stored row.
+     */
+    fun unreadableNoteIds(): Set<String> = emptySet()
     /** Recording folder names, nothing decrypted. */
     fun recordingIds(): List<String>
     /** A cheap value that changes whenever the recording's manifest is rewritten. Reads and decrypts nothing and takes no store lock. */
@@ -230,7 +235,7 @@ class NotesIndexHolder(
         val notes = source.notes()
         val live = source.liveIds()
         val named = notes.mapNotNull { it.recordingId }.toSet()
-        val hidden = source.shareJobIds()
+        val hidden = source.shareJobIds() + source.unreadableNoteIds()
         // A recording that a note names stays (the note is its row); one that only a shared file's job names has no audio row of its own.
         val ids = source.recordingIds().filter { it in named || it !in hidden }
         val present = ids.toSet()
@@ -269,7 +274,9 @@ object NotesIndexSources {
         recording: StateFlow<Boolean>,
         shareJobs: () -> Set<String> = { emptySet() },
     ): NotesIndexSource = object : NotesIndexSource {
-        override suspend fun notes() = history.entries()
+        private var unreadable = emptySet<String>()
+        override suspend fun notes() = history.readable().also { unreadable = it.unreadableIds }.notes
+        override fun unreadableNoteIds() = unreadable
         override fun recordingIds() = recordings.ids()
         override fun stamp(id: String) = recordings.manifestStamp(id)
         override fun read(id: String) = runCatching { recordings.get(id) }.getOrNull()
