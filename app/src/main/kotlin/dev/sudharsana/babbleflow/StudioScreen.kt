@@ -224,7 +224,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     val scope = rememberCoroutineScope()
 
     // Text a new recording would wipe: a private or unsaved result, or an edited draft.
-    val unsavedText = state.text != null && (state.entryId == null || draft != state.text?.text)
+    val unsavedText = closeResultAsks(state, draft)
 
     fun startFresh() {
         controller.cancel()
@@ -643,7 +643,8 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
 private fun typedSinceText(state: StudioState): Boolean = !state.draftRewritten && (state.draftBase == null || state.draftBase == state.text?.text?.let(NoteLabels::hash))
 
 /** Whether closing drops words nothing else holds: any unsaved result, or an edited draft. Never decided by a delivered flag. */
-internal fun closeResultAsks(state: StudioState, draft: String): Boolean = state.text != null && (state.entryId == null || draft != state.text.text)
+internal fun closeResultAsks(state: StudioState, draft: String): Boolean =
+    state.text != null && (state.entryId == null || draft != state.text.text || state.draftDirty)
 
 /** Whether a finished result offers Close result: one that cannot be saved, or a saved one with typed words to drop. Not while a save runs: entryId is still null then, and a cancel would raise the generation in the middle of it. */
 internal fun showsCloseResult(state: StudioState): Boolean = state.phase == StudioPhase.READY && !state.saving && (state.entryId == null || state.draftDirty)

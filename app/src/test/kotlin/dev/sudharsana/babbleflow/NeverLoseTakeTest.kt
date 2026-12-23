@@ -27,6 +27,8 @@ class NeverLoseTakeTest {
     private val c get()=RuntimeEnvironment.getApplication()
     private lateinit var history:TranscriptRepository
     private lateinit var store:VoiceRecordingStore
+    private lateinit var notes:TranscriptDatabase
+    @Volatile private var notesWillNotOpen=false
     private val gate=Gate()
     private val route=StudioRoute(false,"whisper-large-v3","Fixture GPU",ServerConfig("https://speech.example","whisper-large-v3","auto",true,allowNoKey=true))
 
@@ -37,11 +39,14 @@ class NeverLoseTakeTest {
         @Volatile var armed=false
         val reached=java.util.concurrent.CountDownLatch(1)
         val release=java.util.concurrent.CountDownLatch(1)
+        @Volatile var writeFails=false
+        @Volatile var readFails=false
         override fun encrypt(bytes:ByteArray,aad:ByteArray):ByteArray {
+            if(writeFails)throw java.io.IOException("disk full")
             if(armed) {armed=false;reached.countDown();check(release.await(20,java.util.concurrent.TimeUnit.SECONDS))}
             return inner.encrypt(bytes,aad)
         }
-        override fun decrypt(bytes:ByteArray,aad:ByteArray)=inner.decrypt(bytes,aad)
+        override fun decrypt(bytes:ByteArray,aad:ByteArray):ByteArray {if(readFails)throw java.io.IOException("unreadable");return inner.decrypt(bytes,aad)}
     }
     private class Mic:StudioAudioSource {
         lateinit var done:(CapturedAudio)->Unit
@@ -54,15 +59,15 @@ class NeverLoseTakeTest {
         runCatching {androidx.work.WorkManager.initialize(c,androidx.work.Configuration.Builder().build())}
         c.appPrefs().edit().clear().commit()
         LiveWork.clearForTest()
-        history=TranscriptRepository(c,TranscriptStore(TranscriptDatabase(c,"nlt-${UUID.randomUUID()}.db"),gate))
+        history=TranscriptRepository(c,TranscriptStore(notesDatabase(),gate))
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
         store=VoiceRecordingStore.createForTest(File(c.cacheDir,"nlt-${UUID.randomUUID()}"),AesHistoryCipher {key})
     }
     @After fun restore() {gate.release.countDown();VoiceRecordingStore.resetForTest()}
 
     private fun historyOn(on:Boolean) {c.appPrefs().edit().putBoolean("save_history",on).commit()}
-    private fun take():CapturedAudio {
-        val id=UUID.randomUUID().toString();store.create(id,16000);store.append(id,TestPcm.speech1s())
+    private fun take(id:String=UUID.randomUUID().toString()):CapturedAudio {
+        store.create(id,16000);store.append(id,TestPcm.speech1s())
         return CapturedAudio(recording=store.modify(id) {it.copy(status="saved")},store=store)
     }
     private fun controller(mic:Mic,speech:StudioSpeechProcessor,provider:()->StudioRoute={route},cleaner:DictationCleaner?=null)=main.own(
@@ -204,5 +209,108 @@ class NeverLoseTakeTest {
         controller.retry();settle(controller)
         assertEquals(1,calls);assertFalse(controller.state.value.retry)
         assertEquals(c.getString(R.string.studio_retry_audio_deleted),controller.state.value.message)
+    }
+
+    // History switched off during a take: the Recorder holds the only copy Notes does not hide
+
+    @Test fun `a failed take marked for history is held, and keeps Retry when the settings changed`()=runTest(dispatcher) {
+        val mic=Mic();var current=route
+        val controller=controller(mic,StudioSpeechProcessor {_,_->historyOn(false);throw SpeechFailed(FailureKind.OFFLINE,Delivery.NOT_SENT,"No connection")},{current})
+        controller.start();mic.done(take());settle(controller);afterwards(controller)
+        assertEquals(StudioPhase.ERROR,controller.state.value.phase)
+        assertEquals(TakeHold.TEMPORARY_AUDIO,controller.takeHeldFor(SURFACE_OVERLAY))
+        current=route.copy(model="another-model");controller.retry();runCurrent()
+        assertTrue(controller.state.value.retry)
+        assertEquals(c.getString(R.string.studio_settings_changed_retry),controller.state.value.message)
+    }
+
+    @Test fun `closing a take lets go of the words kept for Stop`()=runTest(dispatcher) {
+        val mic=Mic();val controller=polishing(mic,DictationCleaner {doc,_,_,_,_->DictationCleanupResult(doc.preview(true),"raw_fallback","Polishing unavailable")})
+        controller.privateSession(true);controller.start();mic.done(CapturedAudio(TestPcm.speech1s(),temporary=true));settle(controller)
+        controller.retryCleanup();settle(controller)
+        fun kept()=StudioController::class.java.getDeclaredField("beforeCleanupRetry").apply {isAccessible=true}.get(controller)
+        assertNotNull(kept())
+        controller.cancel()
+        assertNull(kept())
+    }
+
+    @Test fun `a stopped polishing run reports no progress into a newer one`()=runTest(dispatcher) {
+        val mic=Mic();val reports=java.util.concurrent.CopyOnWriteArrayList<(Int)->Unit>()
+        val controller=polishing(mic,DictationCleaner {doc,_,_,_,progress->
+            reports+=progress
+            if(reports.size==1)DictationCleanupResult(doc.preview(true),"raw_fallback","Polishing unavailable") else awaitCancellation()
+        })
+        controller.start();mic.done(CapturedAudio(TestPcm.speech1s()));settle(controller)
+        controller.retryCleanup();until("first retry") {reports.size==2}
+        controller.stopTranscription()
+        controller.retryCleanup();until("second retry") {reports.size==3}
+        reports[1](7)
+        assertEquals(0,controller.state.value.section)
+        reports[2](3)
+        assertEquals(3,controller.state.value.section)
+    }
+
+    @Test fun `a take that finishes while the list is being read is not shown as not transcribed`()=runTest(dispatcher) {
+        val record=take().recording!!
+        var live=setOf(record.id)
+        val source=object:NotesIndexSource {
+            override suspend fun notes():List<TranscriptEntry> {live=emptySet();return emptyList()}
+            override fun recordingIds()=listOf(record.id)
+            override fun stamp(id:String)=1L
+            override fun read(id:String)=record
+            override fun repair(id:String):VoiceRecording? =null
+            override fun meetings():Map<String,MeetingRecord> =emptyMap()
+            override fun liveIds()=live
+            override val changes=kotlinx.coroutines.flow.emptyFlow<Long>()
+            override val recording=MutableStateFlow(false)
+        }
+        val holder=NotesIndexHolder(backgroundScope,source,io=dispatcher)
+        holder.refresh()
+        assertTrue(holder.rows.value!!.isEmpty())
+    }
+
+    @Test fun `Save as note works after the audio was deleted from Notes, and claims none`()=runTest(dispatcher) {
+        val mic=Mic();val audio=take()
+        val controller=controller(mic,StudioSpeechProcessor {_,_->StudioText("kept words")})
+        gate.writeFails=true
+        controller.start();mic.done(audio);settle(controller);afterwards(controller)
+        assertNull(controller.state.value.entryId)
+        gate.writeFails=false;store.delete(audio.recording!!.id)
+        controller.saveResult();until("not saved") {!controller.state.value.saving}
+        assertNotNull(controller.state.value.entryId)
+        assertNull(history.entries().single().recordingId)
+    }
+
+    private fun failedLookup(breakIt:()->Unit)=runTest(dispatcher) {
+        val mic=Mic()
+        val controller=controller(mic,StudioSpeechProcessor {_,_->historyOn(false);StudioText("kept words")})
+        controller.start()
+        // Audio named like its note, as a meeting's is: the one case where a note that will not open may be its user.
+        val id=controller.state.value.sessionId
+        mic.done(take(id));settle(controller);afterwards(controller)
+        historyOn(true)
+        val before=history.changes.value
+        controller.saveResult();runCurrent()
+        runBlocking {withTimeout(20_000) {history.changes.first {it>before}}}
+        breakIt()
+        controller.cancel();afterwards(controller)
+        assertTrue("its audio is still there",store.exists(id))
+        assertEquals("left for the start sweep",VoiceRecording.DISCARDED,store.get(id).status)
+    }
+    @Test fun `a lookup of the notes that throws deletes no audio`()=failedLookup {notes.close();notesWillNotOpen=true}
+    @Test fun `a note that cannot be opened deletes no audio`()=failedLookup {gate.readFails=true}
+
+    private fun notesDatabase():TranscriptDatabase {
+        val broken=object:android.content.ContextWrapper(c) {
+            override fun getDatabasePath(name:String):File {if(notesWillNotOpen)throw java.io.IOException("will not open");return super.getDatabasePath(name)}
+        }
+        return TranscriptDatabase(broken,"nlt-${UUID.randomUUID()}.db").also {notes=it}
+    }
+
+    private fun polishing(mic:Mic,cleaner:DictationCleaner):StudioController {
+        val profile=ProviderProfile("cleanup","Cleanup","text","chat","https://cleanup.local/v1","model",allowNoKey=true)
+        c.saveConnection(profile,"");PolishFlows.choose(c,true,profile.id,profile.model)
+        val polished=route.copy(automaticCleanup=CleanupRouting.capture(c))
+        return controller(mic,StudioSpeechProcessor {_,_->StudioText("um hello world")},{polished},cleaner)
     }
 }

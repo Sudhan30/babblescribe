@@ -234,8 +234,9 @@ class NotesIndexHolder(
     }
 
     private suspend fun rebuild(): List<NoteRow> {
-        val notes = source.notes()
+        // Live jobs first: a take that finishes between the two reads is then still counted as live, never shown as not transcribed.
         val live = source.liveIds()
+        val notes = source.notes()
         val named = notes.mapNotNull { it.recordingId }.toSet()
         val hidden = source.shareJobIds() + source.unreadableNoteIds()
         // A recording that a note names stays (the note is its row); one that only a shared file's job names has no audio row of its own.

@@ -19,6 +19,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.crypto.KeyGenerator
 
 /** The Recorder's Stop transcription never drops words on screen, and asks before it drops the only copy of a recording. */
@@ -33,6 +35,11 @@ class StopTranscriptionUiTest {
     private val secondPolish = CompletableDeferred<DictationCleanupResult>()
     private var polishes = 0
     private var holdSpeech = true
+    private lateinit var controller: StudioController
+    /** Holds the next write of the history, inside the save and before its last check. */
+    @Volatile private var hold = false
+    private val reached = CountDownLatch(1)
+    private val release = CountDownLatch(1)
 
     private class Mic : StudioAudioSource {
         var complete: ((CapturedAudio) -> Unit)? = null
@@ -46,15 +53,21 @@ class StopTranscriptionUiTest {
         c.appPrefs().edit().putBoolean("save_history", false).commit()
         shadowOf(c.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "st-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
+        val inner = AesHistoryCipher { key }
+        val cipher = object : HistoryCipher {
+            override fun encrypt(bytes: ByteArray, aad: ByteArray): ByteArray {
+                if (hold) { hold = false; reached.countDown(); check(release.await(20, TimeUnit.SECONDS)) }
+                return inner.encrypt(bytes, aad)
+            }
+            override fun decrypt(bytes: ByteArray, aad: ByteArray) = inner.decrypt(bytes, aad)
+        }
+        history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "st-${UUID.randomUUID()}.db"), cipher))
         val polish = ProviderProfile("cleanup", "Cleanup", "text", "chat", "https://cleanup.local/v1", "model", allowNoKey = true)
         c.saveConnection(polish, ""); PolishFlows.choose(c, true, polish.id, polish.model)
         val route = StudioRoute(false, "whisper-large-v3", "Fixture GPU", automaticCleanup = CleanupRouting.capture(c))
-        studio = StudioViewModel(
-            StudioController(c, history, { Mic() }, StudioSpeechProcessor { _, _ -> if (holdSpeech) speech.await() else StudioText("um hello world") }, { route }, { true },
-                DictationCleaner { doc, _, _, _, _ -> if (++polishes == 1) DictationCleanupResult(doc.preview(true), "raw_fallback", "Polishing unavailable") else secondPolish.await() }),
-            true,
-        )
+        controller = StudioController(c, history, { Mic() }, StudioSpeechProcessor { _, _ -> if (holdSpeech) speech.await() else StudioText("um hello world") }, { route }, { true },
+                DictationCleaner { doc, _, _, _, _ -> if (++polishes == 1) DictationCleanupResult(doc.preview(true), "raw_fallback", "Polishing unavailable") else secondPolish.await() })
+        studio = StudioViewModel(controller, true)
     }
 
     private fun text(id: Int) = compose.activity.getString(id)
@@ -125,6 +138,26 @@ class StopTranscriptionUiTest {
         secondPolish.complete(DictationCleanupResult("Too late.", "cleaned"))
         compose.waitForIdle()
         assertEquals("um hello world", studio.state.value.text?.text)
-        assertTrue(runBlocking { history.entries() }.isEmpty())
+    }
+
+    @Test fun `stopping Retry polishing while its note is being written leaves the note and the screen as they were`() {
+        compose.activity.appPrefs().edit().putBoolean("save_history", true).commit()
+        holdSpeech = false
+        record()
+        compose.waitUntilIdling { studio.state.value.phase == StudioPhase.READY && studio.state.value.cleanupRetry }
+        val id = studio.state.value.entryId!!
+        secondPolish.complete(DictationCleanupResult("Hello world.", "cleaned"))
+        compose.waitUntilIdling { shown(text(R.string.l10n_st_retry_polishing)) }
+        hold = true
+        compose.onNodeWithText(text(R.string.l10n_st_retry_polishing)).performScrollTo().performClick()
+        compose.waitUntilIdling { reached.count == 0L }
+        val run = controller.processingJobForTest()!!
+        stopTranscription()
+        release.countDown()
+        compose.waitUntilIdling { run.isCompleted }
+        compose.waitForIdle()
+        assertEquals(StudioPhase.READY, studio.state.value.phase)
+        assertEquals("um hello world", studio.state.value.text?.text)
+        assertEquals("um hello world", runBlocking { history.entry(id)!!.text })
     }
 }

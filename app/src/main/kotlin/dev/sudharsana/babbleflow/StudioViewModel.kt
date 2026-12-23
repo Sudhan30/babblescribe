@@ -946,9 +946,10 @@ class StudioController(
         if(s.phase!=StudioPhase.PROCESSING || s.text!=null)return false
         // No audio yet: the capture thread is still finishing the take, and the history rule it began with says whether it will be kept.
         val pcm=audio ?: return policy?.enabled!=true || !history.policy().enabled
-        if(pcm.temporary)return true
+        if(onlyCopyHere(pcm))return true
+        // Not marked yet: history switched off during a first pass marks it only when the take ends.
         val record=pcm.recording ?: return false
-        return doomed?.second==record.id || capturedPolicy?.let {!keeps(it,record)}==true
+        return capturedPolicy?.let {!keeps(it,record)}==true
     }
     /**
      * The Recorder's Stop transcription. While Retry polishing runs, the result that was already there comes back and nothing of the take is dropped.
@@ -1013,10 +1014,13 @@ class StudioController(
     }
     private fun entry(text:StudioText,selected:StudioRoute,duration:Long,measured:TakeTimings?=null):TranscriptEntry {
         val producer=selected.run?.producer()
+        // Audio deleted from Notes while the take was held is not claimed by the note, and is not read.
+        val recording=audio?.recording?.takeIf {audio?.store?.exists(it.id)!=false}
+        val stored=recording?.let {audio?.store?.get(it.id)}
         return TranscriptEntry(id=id,createdAt=created,text=text.text,original=text.original,
         durationMs=duration,model=producer?.model ?: selected.model,provider=producer?.name ?: selected.provider,source=mutable.value.source,
-        recordingId=audio?.recording?.id,segmentCount=audio?.recording?.let {audio?.store?.get(it.id)?.transcriptChunks} ?: 0,
-        originalWordCount=audio?.recording?.let {audio?.store?.get(it.id)?.originalWords},
+        recordingId=recording?.id,segmentCount=stored?.transcriptChunks ?: 0,
+        originalWordCount=stored?.originalWords,
         languages=TranscriptWords.languages(text.original,text.language ?: selected.requestedLanguage() ?:
             if(selected.local)MODEL_CATALOG.firstOrNull {it.archive==selected.model}?.languages?.singleOrNull() else null),
         recognitionMs=text.recognitionMs,textProcessingMs=text.textProcessingMs,speechMode=if(producer?.local ?: selected.local)"phone" else "remote",
@@ -1041,7 +1045,12 @@ class StudioController(
         return mutable.value.phase==StudioPhase.PROCESSING
     }
     /** What a take started from [asker] would replace: the one question the floating mic and the voice keyboard ask before they start. Memory only, so it is safe on the main thread. See [heldFor]. */
-    fun takeHeldFor(asker:String):TakeHold=mutable.value.heldFor(asker,audio?.temporary==true)
+    fun takeHeldFor(asker:String):TakeHold=mutable.value.heldFor(asker,onlyCopyHere(audio))
+    /**
+     * Whether the Recorder holds the only copy of [pcm] the person can still use: a temporary recording, or one marked for deletion because history
+     * was switched off during its take, which Notes does not show.
+     */
+    private fun onlyCopyHere(pcm:CapturedAudio?):Boolean = pcm!=null && (pcm.temporary || (pcm.recording!=null && doomed?.second==pcm.recording.id))
     /** Drops a finished failure for [sessionId] and its in-memory audio. A saved recording stays in Notes. Does nothing for a newer session. */
     fun dismissError(sessionId:String) {
         val s=mutable.value
@@ -1113,11 +1122,11 @@ class StudioController(
         process(generation,pcm,selected,resume=true,loadOnce=true)
     }
     /**
-     * Retry is refused because the settings no longer say where this take was going, so nothing is sent. A take kept in Notes ends here. A temporary
-     * one is the only copy of its audio: Retry stays, so the old setting can be put back, and closing it asks first.
+     * Retry is refused because the settings no longer say where this take was going, so nothing is sent. A take kept in Notes ends here. One held
+     * only here is the only copy of its audio: Retry stays, so the old setting can be put back, and closing it asks first.
      */
     private fun settingsChanged(pcm:CapturedAudio) {
-        val keep=pcm.temporary
+        val keep=onlyCopyHere(pcm)
         mutable.update {it.copy(message=context.getString(if(keep)R.string.studio_settings_changed_retry else R.string.l10n_fin_a_settings_changed),retry=keep)}
     }
     suspend fun exportText(out:java.io.OutputStream,original:Boolean=false)=withContext(Dispatchers.IO) {
@@ -1303,12 +1312,17 @@ class StudioController(
     private var noteMayName=false
     private fun resetAudio(dropping:String?=null) {
         val saveBegun=noteMayName;noteMayName=false
+        beforeCleanupRetry=null   // it holds the words of the take that ends here
         doomed?.let {(store,recordingId)->bookkeepingScope.launch {runCatching {
             // A save that was still running when the take was closed may have written the note. This read waits for it: audio a note names is kept.
             // Only asked after a save of this take began, so every other marked take is deleted in this one step.
-            val named=saveBegun && runCatching {history.audioUsers(recordingId)}.getOrNull()?.ids?.any {it!=dropping}==true
-            if(named) {store.keepAfterAll(recordingId);VoiceSyncWorker.schedule(context)}
-            else DiscardedTakes.purge(store,recordingId,enqueueServerDelete,deleteRecording)
+            if(saveBegun) {
+                // A lookup that fails, or a note that will not open and might name the audio, leaves it marked for the start sweep to decide.
+                val users=history.audioUsers(recordingId)
+                if(users.ids.any {it!=dropping}) {store.keepAfterAll(recordingId);VoiceSyncWorker.schedule(context);return@runCatching}
+                if(users.unreadable>0)return@runCatching
+            }
+            DiscardedTakes.purge(store,recordingId,enqueueServerDelete,deleteRecording)
         }}}
         doomed=null;awaitingPhoneModel=false;audio?.dispose();audio=null;capturedPolicy=null;document=null;abandonTake()
     }

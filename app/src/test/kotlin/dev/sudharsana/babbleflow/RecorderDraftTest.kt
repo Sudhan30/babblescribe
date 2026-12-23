@@ -203,6 +203,23 @@ class RecorderDraftTest {
         assertEquals(spoken, noteText())
     }
 
+    @Test fun `words put back during a save are still asked about before Close result or New recording drops them`() {
+        screen(); type("first fix")
+        tapAndHold("Save changes")
+        type(spoken)
+        for (button in listOf(R.string.l10n_st_close_result, R.string.l10n_st_new_recording)) {
+            compose.onNodeWithText(compose.activity.getString(button)).performScrollTo().performClick()
+            compose.waitForIdle()
+            val question = if (button == R.string.l10n_st_close_result) "close-result-keep" else "new-recording-keep"
+            compose.onNodeWithTag(question).performClick()
+            compose.waitForIdle()
+            assertEquals(StudioPhase.READY, studio.state.value.phase)
+        }
+        gate.letGo()
+        compose.waitUntilIdling { studio.state.value.text?.text == "first fix" }
+        assertStillUnsaved(spoken)
+    }
+
     @Test fun `words put back while a failing Save changes runs leave nothing unsaved`() {
         screen(); type("first fix")
         tapAndHold("Save changes")
