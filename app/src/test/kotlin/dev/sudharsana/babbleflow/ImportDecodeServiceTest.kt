@@ -136,15 +136,15 @@ class ImportDecodeServiceTest {
      * A connector with no process. [script] runs with the pipe's write end, as the service would: inline by default (Robolectric's pipe is backed by
      * a file, so the data must be there before the reader starts), on its own thread when [threaded].
      */
-    private class FakeConnector(val openFails: Boolean = false, val threaded: Boolean = false, val script: (ParcelFileDescriptor, ImportDecodeListener) -> Unit) : ImportDecodeConnector {
+    private class FakeConnector(val openFails: Boolean = false, val threaded: Boolean = false, val diesWhenKilled: Boolean = true, val started: Boolean = true, val script: (ParcelFileDescriptor, ImportDecodeListener) -> Unit) : ImportDecodeConnector {
         var killed = false; var closed = false
         override fun open(stagedId: String, token: Int, pcm: ParcelFileDescriptor, listener: ImportDecodeListener): ImportDecodeSession {
             if (openFails) throw IllegalStateException("no process")
-            listener.started(4242)
+            if (started) listener.started(4242)
             val run = { try { script(pcm, listener) } catch (e: Throwable) { System.err.println("SCRIPTFAIL " + e) } }
             if (threaded) Thread { run() }.apply { isDaemon = true; start() } else run()
             return object : ImportDecodeSession {
-                override fun kill() { killed = true }
+                override fun kill() { killed = true; if (diesWhenKilled) listener.died() }
                 override fun close() { closed = true; runCatching { pcm.close() } }   // ending the process closes the service's end of the pipe
             }
         }
@@ -263,6 +263,81 @@ class ImportDecodeServiceTest {
     @Test fun `an odd trailing byte is dropped, never stored`() {
         val connector = FakeConnector(script = { fd, l -> write(fd, pcm(6401)); l.result(ok(200)) })
         clientRun(connector) { result, target, _ -> assertTrue(result is DecodeResult.Ok); assertEquals(3200L, target.frames) }
+    }
+
+    // ---- one process per decode ----------------------------------------------------------------------------------------------------------------
+
+    /** Records the order of the two ways a run ends. [afterKill] says when the death of a killed process is heard. */
+    private class OrderedConnector(val order: MutableList<String>, val startedPid: Boolean = true, val afterKill: (() -> Unit) -> Unit, val script: (ParcelFileDescriptor, ImportDecodeListener) -> Unit) : ImportDecodeConnector {
+        override fun open(stagedId: String, token: Int, pcm: ParcelFileDescriptor, listener: ImportDecodeListener): ImportDecodeSession {
+            if (startedPid) listener.started(4242)
+            script(pcm, listener)
+            return object : ImportDecodeSession {
+                override fun kill() { order.add("kill"); afterKill { order.add("died"); listener.died() } }
+                override fun close() { order.add("close"); runCatching { pcm.close() } }
+            }
+        }
+    }
+    private fun later(block: () -> Unit) { Thread { Thread.sleep(200); block() }.start() }
+
+    @Test fun `the answered process is ended and seen to end before the run lets it go`() {
+        val order = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val connector = OrderedConnector(order, afterKill = ::later) { fd, l -> write(fd, pcm(64000)); l.result(ok(2000)) }
+        clientRun(connector, client = ImportDecodeClient(connector, graceMs = 0, exitWaitMs = 20_000)) { result, _, _ -> assertTrue("$result", result is DecodeResult.Ok) }
+        assertEquals(listOf("kill", "died", "close"), order)
+    }
+
+    @Test fun `a stalled process is seen to end before the run lets it go`() {
+        val order = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val ticks = AtomicLong()
+        val connector = OrderedConnector(order, afterKill = ::later) { _, _ -> }
+        val client = ImportDecodeClient(connector, graceMs = 0, clock = { ticks.addAndGet(20_000) }, exitWaitMs = 20_000, newPipe = blockingPipe())
+        clientRun(connector, client = client) { result, _, _ -> assertSame(DecodeResult.Stalled, result) }
+        assertEquals("close comes after the death", "close", order.last()); assertTrue(order.indexOf("died") in 0 until order.indexOf("close"))
+    }
+
+    @Test fun `a death that is never heard holds the run only for its bound, and an unstarted process holds it not at all`() {
+        for ((startedPid, expected) in listOf(true to listOf("kill", "close"), false to listOf("close"))) {
+            val order = java.util.Collections.synchronizedList(mutableListOf<String>())
+            val connector = OrderedConnector(order, startedPid, afterKill = {}) { fd, l -> fd.close(); l.result(ImportDecodeProtocol.resultBundle(DecodeResult.Failed, 0)) }
+            val began = System.nanoTime()
+            clientRun(connector, client = ImportDecodeClient(connector, graceMs = 0, exitWaitMs = if (startedPid) 100 else 60_000)) { result, _, _ -> assertSame(DecodeResult.Failed, result) }
+            assertTrue(System.nanoTime() - began < 30_000_000_000L)
+            assertEquals(expected, order)
+        }
+    }
+
+    @Test fun `a bad file does not fail the one decoded right after it`() {
+        // The service ends its own process a moment after it answers. A second run that reaches the same process dies with it.
+        var endingItself = false
+        var run = 0
+        val connector = object : ImportDecodeConnector {
+            override fun open(stagedId: String, token: Int, pcm: ParcelFileDescriptor, listener: ImportDecodeListener): ImportDecodeSession {
+                listener.started(4242)
+                val doomed = endingItself
+                endingItself = true
+                if (doomed) { pcm.close(); listener.died() }
+                else if (run++ == 0) { pcm.close(); listener.result(ImportDecodeProtocol.resultBundle(DecodeResult.Failed, token)) }
+                else { write(pcm, pcm(64000)); listener.result(ok(2000)) }
+                return object : ImportDecodeSession {
+                    override fun kill() { endingItself = false; listener.died() }
+                    override fun close() {}
+                }
+            }
+        }
+        val client = ImportDecodeClient(connector, graceMs = 0)
+        clientRun(connector, client = client) { result, _, _ -> assertSame(DecodeResult.Failed, result) }
+        clientRun(connector, client = client) { result, _, _ -> assertTrue("$result", result is DecodeResult.Ok) }
+    }
+
+    @Test fun `the 40 minute cut is written to the job before the recording exists`() {
+        staging.write("job9", ByteArrayInputStream(ByteArray(10)))
+        val store = library(); store.root.mkdirs()
+        val jobs = ShareJobs(File(root, "share-jobs.json"))
+        val job = ShareJob("job9", ShareDestination.FLOW, "en", 1); assertTrue(jobs.add(job))
+        val connector = FakeConnector(script = { fd, l -> write(fd, pcm(64000)); l.result(ok(2000, cut = true)) })
+        assertTrue(RealShareDecoder(jobs, store, staging, ImportDecodeClient(connector, graceMs = 0)).decode(job) { false } is DecodeResult.Ok)
+        assertTrue(jobs.get("job9")!!.cutAt40); assertEquals(2000L, jobs.get("job9")!!.durationMs); assertTrue(store.exists("job9"))
     }
 
     // ---- committing a decoded import -----------------------------------------------------------------------------------------------------------

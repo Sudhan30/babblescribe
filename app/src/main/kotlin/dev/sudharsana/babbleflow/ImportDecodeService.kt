@@ -85,7 +85,8 @@ internal object ImportDecodeHooks {
 /**
  * Decodes one staged shared file, in its own process (`android:process=":import"`, not exported). It reads a request ([ImportDecodeProtocol.MSG_DECODE]),
  * opens the staged file by id, runs the decoder and writes 16 kHz mono PCM into the pipe it was given, then answers with the run's token.
- * One decode per process: the process ends shortly after it answered, so the platform's codecs and anything a bad file left in them go with it.
+ * One decode per process: the app ends it as soon as it has the answer and waits for that before it starts another, so the platform's codecs and
+ * anything a bad file left in them go with it. The process also ends itself shortly after it answered, in case the app could not.
  *
  * What this process is, and is not. It is a separate process, so a malformed file that crashes or hangs the platform's parser costs one failed job
  * and never the app or the keyboard. It is **not** a sandbox: it runs as the app's own user (the same statement holds for the `:speaker` process),
@@ -162,10 +163,10 @@ internal class ServiceImportDecodeConnector(context: Context) : ImportDecodeConn
 
     override fun open(stagedId: String, token: Int, pcm: ParcelFileDescriptor, listener: ImportDecodeListener): ImportDecodeSession {
         val handed = AtomicBoolean(false)
-        var pid = 0
+        val pid = java.util.concurrent.atomic.AtomicInteger()
         val messenger = Messenger(Handler(Looper.getMainLooper()) { m ->
             if (ImportDecodeProtocol.tokenOf(m.data) == token) when (m.what) {
-                ImportDecodeProtocol.MSG_STARTED -> { pid = m.arg1; listener.started(m.arg1) }
+                ImportDecodeProtocol.MSG_STARTED -> { pid.set(m.arg1); listener.started(m.arg1) }
                 ImportDecodeProtocol.MSG_RESULT -> listener.result(m.data)
             }
             true
@@ -186,7 +187,7 @@ internal class ServiceImportDecodeConnector(context: Context) : ImportDecodeConn
             throw IllegalStateException("The import process could not be started")
         }
         return object : ImportDecodeSession {
-            override fun kill() { pid.takeIf { it > 0 }?.let { Process.killProcess(it) } }
+            override fun kill() { pid.get().takeIf { it > 0 }?.let { Process.killProcess(it) } }
             override fun close() { runCatching { app.unbindService(connection) }; if (handed.compareAndSet(false, true)) runCatching { pcm.close() } }
         }
     }
@@ -199,6 +200,7 @@ internal class PcmPipe(val input: java.io.InputStream, val handOver: ParcelFileD
  * Decodes one staged file into a recording being staged, from the app process. Blocking: call it off the main thread. What it guarantees:
  * a dead binder or any trouble starting is [DecodeResult.Failed]; no output for [DecodeLimits.STALL_MS] plus [graceMs] ends the `:import` process and is
  * [DecodeResult.Stalled]; it never reads more than 40 minutes of audio from the pipe, whatever the process says; the reply must carry this run's token.
+ * It returns only after the process it used is gone (waiting at most [exitWaitMs]), so the next decode cannot reach a process that is about to die.
  */
 internal class ImportDecodeClient(
     private val connector: ImportDecodeConnector,
@@ -208,6 +210,7 @@ internal class ImportDecodeClient(
     private val maxPcmBytes: Long = MAX_PCM_BYTES,
     private val answerWaitMs: Long = ANSWER_WAIT_MS,
     private val deadlineMs: Long = DEADLINE_MS,
+    private val exitWaitMs: Long = EXIT_WAIT_MS,
     private val newPipe: () -> PcmPipe = { ParcelFileDescriptor.createPipe().let { PcmPipe(ParcelFileDescriptor.AutoCloseInputStream(it[0]), it[1]) } },
 ) {
     fun decode(stagedId: String, target: ImportRecordingStaging, cancelled: () -> Boolean = { false }): DecodeResult {
@@ -218,17 +221,22 @@ internal class ImportDecodeClient(
         val progressAt = AtomicLong(clock())
         val startedAt = clock()
         val timedOut = AtomicBoolean(false)
+        val started = AtomicBoolean(false)
+        val gone = CountDownLatch(1)
         val listener = object : ImportDecodeListener {
-            override fun started(pid: Int) {}
+            override fun started(pid: Int) { started.set(true) }
             override fun result(data: Bundle) { answer.compareAndSet(null, ImportDecodeProtocol.readResult(data)); answered.countDown() }
-            override fun died() { answer.compareAndSet(null, DecodeResult.Failed); answered.countDown() }
+            override fun died() { answer.compareAndSet(null, DecodeResult.Failed); answered.countDown(); gone.countDown() }
         }
         val session = try { connector.open(stagedId, run, pipe.handOver, listener) } catch (_: Exception) { runCatching { pipe.input.close() }; return DecodeResult.Failed }
         val done = AtomicBoolean(false)
+        // A started process is only killed here: the binding stays until the end of the run, which is how its death is heard. With none started there
+        // is nothing to hear, and closing is what closes the pipe's write end.
+        fun stop() { session.kill(); if (!started.get()) session.close(); runCatching { pipe.input.close() } }
         val watchdog = Thread({
             while (!done.get()) {
-                if (clock() - progressAt.get() > DecodeLimits.STALL_MS + graceMs || clock() - startedAt > deadlineMs) { timedOut.set(true); session.kill(); session.close(); runCatching { pipe.input.close() }; return@Thread }
-                if (cancelled()) { session.kill(); session.close(); runCatching { pipe.input.close() }; return@Thread }
+                if (clock() - progressAt.get() > DecodeLimits.STALL_MS + graceMs || clock() - startedAt > deadlineMs) { timedOut.set(true); stop(); return@Thread }
+                if (cancelled()) { stop(); return@Thread }
                 try { Thread.sleep(250) } catch (_: InterruptedException) { return@Thread }
             }
         }, "babblescribe-import-watchdog").apply { isDaemon = true; start() }
@@ -251,12 +259,13 @@ internal class ImportDecodeClient(
             }
         } catch (_: Exception) { broken = true }
         finally { done.set(true); watchdog.interrupt() }
-        if (oversize) session.kill()
         val reply = if (timedOut.get()) DecodeResult.Stalled else if (oversize || broken) DecodeResult.Failed else {
             // The pipe has ended; the answer follows within moments. A dead binder answers through [ImportDecodeListener.died].
             answered.await(answerWaitMs, TimeUnit.MILLISECONDS)
             answer.get() ?: DecodeResult.Failed
         }
+        // The answer is in hand, so the process has nothing left to do. It is ended now, and seen to end, before the next run may bind.
+        if (started.get()) { session.kill(); gone.await(exitWaitMs, TimeUnit.MILLISECONDS) }
         session.close()
         if (cancelled()) return DecodeResult.Failed
         return when {
@@ -276,6 +285,8 @@ internal class ImportDecodeClient(
         /** The most audio the app will take from the pipe: 40 minutes. */
         internal const val MAX_PCM_BYTES = DecodeLimits.MAX_DECODED_MS * ImportRecordingStaging.RATE * 2 / 1000
         private const val ANSWER_WAIT_MS = 3_000L
+        /** The longest wait for a killed decode process to be reported gone. */
+        private const val EXIT_WAIT_MS = 2_000L
         /** A whole decode longer than this is stopped, however steadily it makes output. */
         internal const val DEADLINE_MS = 10L * 60 * 1000
         private const val DURATION_SLACK_MS = 1_000L

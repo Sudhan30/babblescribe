@@ -73,7 +73,7 @@ data class ShareJob(
     val language: String,
     val createdAt: Long,
     val state: ShareState = ShareState.STAGED,
-    /** Pieces whose text is saved. The next piece to send is this one. */
+    /** Pieces whose text is saved and has reached the note. A run that stopped in between has one more cached on the recording than this. */
     val piecesDone: Int = 0,
     /** Pieces in all, known once the file is decoded. */
     val piecesTotal: Int = 0,
