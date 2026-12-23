@@ -676,6 +676,7 @@
     <string name="leftover_keep">残す</string>
     <string name="leftover_delete_failed">音声を削除できませんでした。もう一度お試しください。</string>
     <string name="leftover_server_copy_stays">このスマートフォンからは削除しましたが、送信先のサーバーにコピーが残っている可能性があるため、そちらで削除してください。</string>
+    <string name="leftover_discarded_explain">履歴がオフだったため削除されるはずの音声ですが、このスマートフォンに残っています。</string>
     <string name="leftover_explain">この更新より前にノートを削除したときに残った音声か、履歴をオフにして保存した録音の可能性があります。削除する前にノートで聞いて確認してください。</string>
     <string name="leftover_confirm_body">これらの音声はこのスマートフォンから削除されます。元に戻せません。</string>
     <string name="notes_open_recording">録音を開く</string>

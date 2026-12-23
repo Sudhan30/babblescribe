@@ -56,14 +56,21 @@ import java.time.LocalDate
     var refresh by remember { mutableStateOf(0) }
     var working by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
-    val leftovers by produceState(emptyList<String>(), noteCount, refresh, busy, saveHistory) {
+    // The ids, and whether every one of them is a take that was to be deleted: Notes hides those, so the row must not send the person there.
+    val found by produceState(emptyList<String>() to false, noteCount, refresh, busy, saveHistory) {
         // A load replaced by a newer one must not write its empty fallback over the newer list.
-        value = runCatching { load() }.getOrElse { if (it is CancellationException) throw it else emptyList() }
+        val ids = runCatching { load() }.getOrElse { if (it is CancellationException) throw it else emptyList() }
+        val hidden = ids.isNotEmpty() && withContext(Dispatchers.IO) {
+            val store = VoiceRecordingStore.get(c)
+            ids.all { runCatching { store.get(it).status == VoiceRecording.DISCARDED }.getOrDefault(false) }
+        }
+        value = ids to hidden
     }
+    val (leftovers, allDiscarded) = found
     if (busy || !NoteDeletion.showLeftovers(leftovers, NoteDeletion.kept(c))) return
     ListRow(
         pluralStringResource(R.plurals.leftover_recordings, leftovers.size, leftovers.size),
-        Modifier.testTag("leftover-row"), supporting = stringResource(R.string.leftover_explain), supportingMaxLines = Int.MAX_VALUE, trailingBelow = true,
+        Modifier.testTag("leftover-row"), supporting = stringResource(if (allDiscarded) R.string.leftover_discarded_explain else R.string.leftover_explain), supportingMaxLines = Int.MAX_VALUE, trailingBelow = true,
         trailing = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 TextButton({ confirming = true }, Modifier.testTag("leftover-delete"), enabled = !working) { Text(stringResource(R.string.leftover_delete)) }

@@ -676,6 +676,7 @@
     <string name="leftover_keep">Tut</string>
     <string name="leftover_delete_failed">Bu ses silinemedi. Lütfen tekrar deneyin.</string>
     <string name="leftover_server_copy_stays">Bu telefondan silindi, ancak gönderildiği sunucuda hâlâ bir kopya kalmış olabilir ve oradan silinmesi gerekir.</string>
+    <string name="leftover_discarded_explain">Geçmiş kapalı olduğu için bu sesin silinmesi gerekiyordu, ancak hâlâ bu telefonda.</string>
     <string name="leftover_explain">Bunlar, bu güncellemeden önce notlar silindiğinde kalan sesler ya da geçmiş kapalıyken kaydedilen kayıtlar olabilir. Silmeden önce Notlar’da dinleyin.</string>
     <string name="leftover_confirm_body">Bunların sesi bu telefondan kaldırılır. Geri alınamaz.</string>
     <string name="notes_open_recording">Kaydı aç</string>
@@ -1196,7 +1197,7 @@
     <string name="insx_hint_all">Kayıtlı geçmişi olan her yıl. Aşağıdan bir yıla dokunun.</string>
     <string name="insx_hint_year">Bir ayı incelemek için çubuğa dokunun.</string>
     <string name="insx_hint_day">Bir günü incelemek için çubuğa dokunun.</string>
-    <string name="insx_finding_none">%1$s içinde hiç sözcük kaydedilmedi.</string>
+    <string name="insx_finding_none">Bu dönemde hiç sözcük kaydedilmedi: %1$s.</string>
     <string name="insx_finding_calendar">%2$s içinde %1$s. En yoğun gün %3$s idi.</string>
     <string name="insx_day_with_words">%1$s, %2$s</string>
     <string name="insx_finding_busiest_year">En yoğun yıl %1$s idi, %2$s.</string>

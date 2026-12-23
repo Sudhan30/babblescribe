@@ -153,6 +153,23 @@ class HistorySettingsLeftoversTest {
         compose.onNodeWithText(count(1)).assertExists()
     }
 
+    @Test fun `the row does not send the person to Notes for takes Notes hides`() {
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        leftover("stuck", VoiceRecording.DISCARDED)
+        show()
+        compose.waitUntilIdling { rowCount() == 1 }
+        compose.onNodeWithText(compose.activity.getString(R.string.leftover_discarded_explain)).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.leftover_explain)).assertDoesNotExist()
+    }
+
+    @Test fun `a row that also holds older audio keeps the usual explanation`() {
+        leftover("old")
+        leftover("stuck", VoiceRecording.DISCARDED)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithText(count(2)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(compose.activity.getString(R.string.leftover_explain)).assertExists()
+    }
+
     private fun deleteStuck(serverUrl: String) {
         app.appPrefs().edit().putBoolean("save_history", false).commit()
         leftover("stuck", VoiceRecording.DISCARDED)

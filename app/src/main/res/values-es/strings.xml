@@ -676,6 +676,7 @@
     <string name="leftover_keep">Conservar</string>
     <string name="leftover_delete_failed">No se pudo borrar ese audio. Inténtalo de nuevo.</string>
     <string name="leftover_server_copy_stays">Se ha borrado de este teléfono, pero puede quedar una copia en el servidor al que se envió, y hay que borrarla allí.</string>
+    <string name="leftover_discarded_explain">Este audio debía borrarse porque el historial estaba desactivado, pero sigue en este teléfono.</string>
     <string name="leftover_explain">Pueden ser audios que quedaron al borrar notas antes de esta actualización, o grabaciones guardadas con el historial desactivado. Escúchalas en Notas antes de borrar.</string>
     <string name="leftover_confirm_body">Esto elimina su audio de este teléfono. No se puede deshacer.</string>
     <string name="notes_open_recording">Abrir grabación</string>
@@ -1196,7 +1197,7 @@
     <string name="insx_hint_all">Cada año con historial guardado. Toca un año abajo.</string>
     <string name="insx_hint_year">Toca una barra para explorar un mes.</string>
     <string name="insx_hint_day">Toca una barra para explorar un día.</string>
-    <string name="insx_finding_none">No se guardó ninguna palabra en %1$s.</string>
+    <string name="insx_finding_none">No se guardó ninguna palabra en este periodo: %1$s.</string>
     <string name="insx_finding_calendar">%1$s en %2$s. El día más activo fue %3$s.</string>
     <string name="insx_day_with_words">%1$s con %2$s</string>
     <string name="insx_finding_busiest_year">El año más activo fue %1$s, %2$s.</string>

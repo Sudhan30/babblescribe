@@ -699,6 +699,7 @@ class StudioAudioWriterTest {
         assertTrue(cipher.entered.await(30, TimeUnit.SECONDS))
         audio.stop()
         awaitLeaseFree()
+        select("paired")   // the start that writes twice
         val next = AndroidStudioAudio(app).apply { configure("take-writer-test-next", true) }
         started.add(next)
         ShadowAudioRecord.setSourceProvider { opened -> recorders.add(opened); Mic(4_096) }
@@ -751,6 +752,59 @@ class StudioAudioWriterTest {
         val done = outcomes.poll(60, TimeUnit.SECONDS) as CapturedAudio
         assertEquals(VoiceRecording.DISCARDED, done.recording!!.status)
         assertEquals(VoiceRecording.DISCARDED, store.get(id).status)
+    }
+
+    // ---- the server's name on a new recording means a copy may exist, so only the paired server's is ever written ----
+    private fun select(kind: String) {
+        app.appPrefs().edit().clear().commit()
+        fun mirrored(id: String, url: String, http: Boolean) = app.appPrefs().edit().putString("selected_speech_profile", id).putString("server_url", url)
+            .putBoolean("server_allow_http", http).putBoolean("server_allow_no_key", true).putBoolean("server_enabled", true).commit()
+        when (kind) {
+            "cloud" -> mirrored("cloud", "https://api.example.com/v1", false)
+            "gpu" -> mirrored("my-gpu", "http://192.168.1.5:8000/v1", true)
+            else -> {
+                Connections.pairServer(app, "GPU", "https://speech.example", "", false, "whisper", "auto", allowNoKey = true)
+                SpeechFlows.useFirst(app, PAIRED_SERVER_ID)
+            }
+        }
+    }
+    /** One take from start to Stop; [allowed] false stands for history switched off while it ran. */
+    private fun takeWith(kind: String, allowed: Boolean, configure: (AndroidStudioAudio) -> Unit = {}): VoiceRecording {
+        select(kind)
+        val outcomes = LinkedBlockingQueue<Any>()
+        val mic = Mic(4_096)
+        ShadowAudioRecord.setSourceProvider { opened -> recorders.add(opened); mic }
+        val audio = AndroidStudioAudio(app).apply { configure(id, true, keep = { allowed }); configure(this) }
+        started.add(audio)
+        audio.start({ _, _ -> }, { outcomes.add(it) }, { outcomes.add(it) })
+        assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        audio.stop()
+        return (outcomes.poll(60, TimeUnit.SECONDS) as CapturedAudio).recording!!
+    }
+    private val unpaired: (VoiceRecording) -> Unit = { throw NotPairedException("unpaired") }
+
+    @Test fun `history off during a take with a cloud service deletes it at once`() {
+        assertEquals("", takeWith("cloud", allowed = false).serverUrl)
+        assertTrue(DiscardedTakes.purge(store, id, unpaired))
+        assertFalse(store.exists(id))
+    }
+    @Test fun `history off during a take with a speech server that is not paired deletes it at once`() {
+        assertEquals("", takeWith("gpu", allowed = false).serverUrl)
+        assertTrue(DiscardedTakes.purge(store, id, unpaired))
+        assertFalse(store.exists(id))
+    }
+    @Test fun `history off during a take with the paired server queues the server delete`() {
+        assertEquals("https://speech.example/v1", takeWith("paired", allowed = false).serverUrl)
+        val queued = mutableListOf<String>()
+        assertTrue(DiscardedTakes.purge(store, id, { queued += it.serverUrl }))
+        assertEquals(listOf("https://speech.example/v1"), queued)
+        assertFalse(store.exists(id))
+    }
+    @Test fun `continuing a meeting never rewrites the server already on the recording`() {
+        store.create(id, 16000)
+        store.modify(id) { it.copy(status = "interrupted", serverUrl = "https://library.example/v1") }
+        val done = takeWith("paired", allowed = true) { it.configure(id, true, MeetingCapture(16000)) }
+        assertEquals("https://library.example/v1", done.serverUrl)
     }
 
     @Test fun `an Error while the capture thread is started gives back the microphone, the lease and the live mark`() {

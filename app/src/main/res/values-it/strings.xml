@@ -676,6 +676,7 @@
     <string name="leftover_keep">Tieni</string>
     <string name="leftover_delete_failed">Impossibile eliminare questo audio. Riprova.</string>
     <string name="leftover_server_copy_stays">Eliminato da questo telefono, ma una copia potrebbe essere ancora sul server a cui è stato inviato e va eliminata lì.</string>
+    <string name="leftover_discarded_explain">Questo audio doveva essere eliminato perché la cronologia era disattivata, ma è ancora su questo telefono.</string>
     <string name="leftover_explain">Potrebbero essere audio rimasti quando le note sono state eliminate prima di questo aggiornamento, o registrazioni salvate con la cronologia disattivata. Ascoltale in Note prima di eliminarle.</string>
     <string name="leftover_confirm_body">Questo rimuove il loro audio da questo telefono. Non si può annullare.</string>
     <string name="notes_open_recording">Apri registrazione</string>
@@ -1196,7 +1197,7 @@
     <string name="insx_hint_all">Ogni anno con una cronologia salvata. Tocca un anno qui sotto.</string>
     <string name="insx_hint_year">Tocca una barra per esplorare un mese.</string>
     <string name="insx_hint_day">Tocca una barra per esplorare un giorno.</string>
-    <string name="insx_finding_none">Nessuna parola è stata salvata in %1$s.</string>
+    <string name="insx_finding_none">Nessuna parola è stata salvata in questo periodo: %1$s.</string>
     <string name="insx_finding_calendar">%1$s in %2$s. Il giorno più intenso è stato %3$s.</string>
     <string name="insx_day_with_words">%1$s con %2$s</string>
     <string name="insx_finding_busiest_year">L\'anno più intenso è stato %1$s, %2$s.</string>

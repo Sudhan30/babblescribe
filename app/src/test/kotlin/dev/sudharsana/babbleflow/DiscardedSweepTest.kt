@@ -99,6 +99,23 @@ class DiscardedSweepTest {
         assertEquals(1, result.deleted)
         assertFalse(store.exists(id)); assertTrue("history off leaves finished takes alone", store.exists(finished))
     }
+    /** Older versions wrote the selected speech service's address on every recording, paired or not. */
+    @Test fun anOldRecordWithACloudAddressCanStillBeDeletedByHand() {
+        val id = take("a", server = "https://api.example.com/v1", status = VoiceRecording.DISCARDED)
+        assertEquals(DiscardedTakes.Removal.COPY_MAY_REMAIN, DiscardedTakes.remove(store, id, unpaired))
+        assertFalse(store.exists(id))
+    }
+    @Test fun anOldRecordOfTheStillPairedServerQueuesItsDelete() {
+        val id = take("a", server = "https://speech.example/v1", status = VoiceRecording.DISCARDED)
+        assertEquals(DiscardedTakes.Removal.DELETED, DiscardedTakes.remove(store, id, queue))
+        assertEquals(listOf("https://speech.example/v1"), queued)
+    }
+    @Test fun anOldRecordOfAServerNoLongerPairedIsKeptByTheSweepAndDeletedByHand() {
+        val id = take("a", server = "http://192.168.1.5:8000/v1", status = VoiceRecording.DISCARDED)
+        DiscardedTakes.sweep(store, unpaired) { false }
+        assertTrue("it may have been a library server, so no silent delete", store.exists(id))
+        assertEquals(DiscardedTakes.Removal.COPY_MAY_REMAIN, DiscardedTakes.remove(store, id, unpaired))
+    }
     @Test fun theRowCountsItWithHistoryOnToo() {
         val id = take("a", status = VoiceRecording.DISCARDED)
         assertEquals(listOf(id), row())

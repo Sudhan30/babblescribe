@@ -9,7 +9,7 @@ import android.content.Context
  * |---|---|
  * | Kept | History was on as the take began, is on as it ends, and the take is not marked. Only a kept take may be synced. |
  * | Marked | Status [VoiceRecording.DISCARDED], written before anything else: by the capture thread instead of `saved`, or here. Sync refuses a marked take before every request; Notes, the sample list and the export leave it out. |
- * | Queued | A `serverUrl` that is not blank means a copy may exist (it is written before the first request). The server delete is queued before the phone copy goes. If it cannot be queued, the phone copy stays. |
+ * | Queued | A `serverUrl` that is not blank means a copy may exist (only the paired server's address is ever written: as a take starts with it selected, or by sync before its first request. Recordings stored by older versions may carry another speech service's address, which cannot be told apart from an earlier library, so it counts too). The server delete is queued before the phone copy goes. If it cannot be queued, the phone copy stays. |
  * | Deleted | Only after the mark and the queue. A record that cannot be read is kept. |
  * | Swept | Whatever is still marked is tried again at each app start ([sweep]), unless a job has it. Until then the leftover audio row counts it, also with history off. |
  * | Removed by hand | The person may delete it there ([remove]). The phone copy always goes. If a server delete was needed and could not be queued, they are told a copy may still be on that server ([Removal.COPY_MAY_REMAIN]). |

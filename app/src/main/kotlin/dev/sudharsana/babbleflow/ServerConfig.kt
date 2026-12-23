@@ -52,6 +52,13 @@ data class ServerConfig(
 
 /** Pairing is independent of the preferences that mirror the selected speech API. */
 object PairedServer {
+    /**
+     * The paired server's library address when it is the selected speech service, else blank: what a new recording is stamped with. An address
+     * on a recording means a copy may exist there, so no other service's is ever written. Reads preferences only, as a take starts on the main thread.
+     */
+    fun selectedLibrary(context:Context):String =
+        if(context.appPrefs().getString("selected_speech_profile",null)!=PAIRED_SERVER_ID)""
+        else runCatching {ServerConfig.load(context).endpoint().removeSuffix("/audio/transcriptions")}.getOrDefault("")
     /** The paired server's address and token, with the model and language of its first speech step (its default when it has none). */
     fun capture(context:Context):Pair<ServerConfig,String> {
         val connection=Connections.get(context,PAIRED_SERVER_ID)?.takeIf {it.kind==ConnectionKind.PAIRED}

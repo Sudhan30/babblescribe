@@ -207,7 +207,9 @@ class AndroidStudioAudio(private val context:Context,
             // This is the main thread, and a finished take may still be writing: these writes go first.
             val metadata=store.ahead {
                 val made=if(meet?.continueRate!=null)(store.reopen(sessionId,rate) ?: error(MeetingCapture.CANNOT_CONTINUE)).also {reopened=store} else store.create(sessionId,rate)
-                if(retain)store.update(made.copy(serverUrl=runCatching {ServerConfig.load(context).endpoint().removeSuffix("/audio/transcriptions")}.getOrDefault("")))
+                // Never over an address that is there: a meeting being continued may already have a copy on that server.
+                val library=if(retain && made.serverUrl.isBlank())PairedServer.selectedLibrary(context) else ""
+                if(library.isNotEmpty())store.update(made.copy(serverUrl=library))
                 made
             }
             capture.startRecording();check(capture.recordingState==AudioRecord.RECORDSTATE_RECORDING) {"Microphone did not start"}

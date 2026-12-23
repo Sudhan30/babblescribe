@@ -681,6 +681,7 @@
     <string name="leftover_keep">Keep</string>
     <string name="leftover_delete_failed">Could not delete that audio. Please try again.</string>
     <string name="leftover_server_copy_stays">Deleted from this phone, but a copy may still be on the server it was sent to and has to be deleted there.</string>
+    <string name="leftover_discarded_explain">This audio was to be deleted because history was off, but it is still on this phone.</string>
     <string name="leftover_explain">These may be audio left when notes were deleted before this update, or takes saved while history was off. Listen in Notes before deleting.</string>
     <string name="leftover_confirm_body">This removes their audio from this phone. It cannot be undone.</string>
     <string name="notes_open_recording">Open recording</string>
@@ -1201,7 +1202,7 @@
     <string name="insx_hint_all">Every year with saved history. Tap a year below.</string>
     <string name="insx_hint_year">Tap a bar to explore a month.</string>
     <string name="insx_hint_day">Tap a bar to explore a day.</string>
-    <string name="insx_finding_none">No words were saved in %1$s.</string>
+    <string name="insx_finding_none">No words were saved in this period: %1$s.</string>
     <string name="insx_finding_calendar">%1$s in %2$s. Busiest day was %3$s.</string>
     <string name="insx_day_with_words">%1$s with %2$s</string>
     <string name="insx_finding_busiest_year">Busiest year was %1$s, %2$s.</string>
