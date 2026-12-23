@@ -882,7 +882,7 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
             val app=c.applicationContext
             return TranscriptRepository(app,TranscriptStore(TranscriptDatabase(app),cipher),NoteLabels(NoteLabelDatabase(app),cipher),
                 NoteVersions(NoteVersionDatabase(app),cipher))
-                .also {instance=it;it.addClearListener {UsageSinks.sink(app).clearCalls()}}
+                .also {instance=it;it.addClearListener {UsageSinks.sink(app).clearCalls()};it.addClearListener {clearRecapPictures(app)}}
         }
         /** Test only: the shared repository with a cipher that works without the Android Keystore. `get` stays wired to the Keystore. */
         @VisibleForTesting internal fun createForTest(c:Context,cipher:AesHistoryCipher):TranscriptRepository=synchronized(this) {build(c,cipher)}

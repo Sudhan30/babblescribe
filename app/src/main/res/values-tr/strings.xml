@@ -2762,4 +2762,13 @@
     <string name="insx_same_point_week">Geçen haftanın aynı anına göre %1$s.</string>
     <string name="insx_same_point_month">Geçen ayın aynı dönemine göre %1$s.</string>
     <string name="insx_same_point_year">Geçen yılın aynı dönemine göre %1$s.</string>
+    <string name="recap_picture_heading">Paylaşılacak resim</string>
+    <string name="recap_picture_note">Resimde dönem, sayılar, en yoğun gününüz ve saatiniz ve her günün ya da ayın grafiği bulunur. Notlarınızdan sözcük yoktur.</string>
+    <string name="recap_share_picture">Resmi paylaş</string>
+    <string name="recap_share_failed">Resim paylaşılamadı. Yeniden deneyin.</string>
+    <string name="recap_time_saved">Kazanılan süre</string>
+    <string name="recap_chart_days">Günlere göre sözcük grafiği. En yüksek: %1$s, %2$s.</string>
+    <string name="recap_chart_months">Aylara göre sözcük grafiği. En yüksek: %1$s, %2$s.</string>
+    <string name="recap_words_per_day">Günlük sözcük</string>
+    <string name="recap_words_per_month">Aylık sözcük</string>
 </resources>

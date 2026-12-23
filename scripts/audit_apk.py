@@ -119,6 +119,12 @@ def alignment_checks(apk, sdk):
             'native_load_alignment_16k': bool(libraries) and all(libraries.values())}, [n for n, ok in libraries.items() if not ok]
 
 
+def file_provider_paths_narrow(paths):
+    """Only the two cache folders the app shares from, each once, and nothing wider. `paths` is the compiled file_paths element."""
+    return paths is not None and all(node.tag == 'cache-path' for node in paths) and sorted(
+        node.get('path') or '' for node in paths) == ['recap-pictures/', 'voice-exports/']
+
+
 def inspect(apk, flavor, certificate, sdk, jdk):
     """Every check on a built APK. With certificate None the signature is not looked at (--no-signature)."""
     env = dict(os.environ, JAVA_HOME=str(jdk), PATH=str(jdk / 'bin') + os.pathsep + os.environ.get('PATH', ''))
@@ -245,8 +251,7 @@ def inspect(apk, flavor, certificate, sdk, jdk):
                            for meta in provider.findall('meta-data')
                            if meta.get(A + 'name') == 'android.support.FILE_PROVIDER_PATHS']
     paths = compiled_xml('file_paths', provider_references[0]) if len(provider_references) == 1 else None
-    checks['compiled_file_provider_paths_narrow'] = paths is not None and len(paths) == 1 and all(
-        node.tag == 'cache-path' and node.get('path') == 'voice-exports/' for node in paths)
+    checks['compiled_file_provider_paths_narrow'] = file_provider_paths_narrow(paths)
     policy = compiled_xml('network_security_config', app.get(A + 'networkSecurityConfig'))
     checks['network_policy_present'] = policy is not None
     cleartext = None
