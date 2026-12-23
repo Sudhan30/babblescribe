@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow.ui.components
 
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -50,6 +51,11 @@ import androidx.compose.ui.unit.dp
         border = BorderStroke(1.dp, if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant),
     ) { ButtonLabel(text, icon) }
+}
+
+/** Plain teal text, 48dp. The quiet way out under a [PrimaryButton], such as the Cancel that only closes a sheet. */
+@Composable internal fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick, modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) { ButtonLabel(text, null) }
 }
 
 /**
