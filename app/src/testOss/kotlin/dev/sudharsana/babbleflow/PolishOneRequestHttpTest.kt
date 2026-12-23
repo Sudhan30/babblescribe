@@ -262,6 +262,39 @@ class PolishOneRequestHttpTest {
         store.root.deleteRecursively()
     }
 
+    /** Sections are cut at a space, so two large parts usually meet in the middle of a sentence: that join is not a new line. */
+    @Test fun `two large parts that meet inside a sentence are joined without a line break`() {
+        val service = echo(); one(service)
+        val text = (0 until 700).joinToString(" ") { "today we talked at some length about all of the new garden plans again." }
+        val (store, doc) = stored(text)
+        val result = clean(text, doc)
+        assertEquals("cleaned", result.outcome)
+        assertTrue(service.targets.size > 1)
+        assertFalse("the parts should meet inside a sentence", service.targets[0].trimEnd().endsWith("."))
+        Regex("\n").findAll(result.text).forEach { assertEquals("a break inside a sentence", '.', result.text[it.range.first - 1]) }
+        assertEquals(text, result.text.replace('\n', ' '))
+        assertEquals(result.text, doc.preview()); assertEquals(result.text, exported(store))
+        store.root.deleteRecursively()
+    }
+
+    /** Each large answer is a list: the next part must not be glued to its last item. */
+    @Test fun `large parts that are lists keep a line break between them`() {
+        val service = Service("chat") { t, _ -> Say.Text("- " + t.trim()) }; one(service)
+        val result = clean((0 until 700).joinToString(" ") { "today we talked at some length about all of the new garden plans again." })
+        assertEquals("cleaned", result.outcome)
+        assertTrue(service.targets.size > 1)
+        assertEquals(service.targets.size, result.text.lines().count { it.startsWith("- ") })
+    }
+
+    @Test fun `large Custom parts keep a line break between them`() {
+        PolishStyles.saveCustom(c, "Write it as notes.")
+        val service = echo(); one(service)
+        val result = clean((0 until 700).joinToString(" ") { "today we talked at some length about all of the new garden plans again." })
+        assertEquals("cleaned", result.outcome)
+        assertTrue(service.targets.size > 1)
+        service.targets.zipWithNext { left, right -> assertTrue(result.text.contains(left.trim().takeLast(20) + "\n" + right.trim().take(20))) }
+    }
+
     @Test fun `a key, a quota, a refused model or a broken service adds no request`() {
         for ((code, body) in listOf(400 to """{"error":{"message":"Unsupported parameter: 'max_tokens'","code":"unsupported_parameter"}}""", 401 to "{}", 429 to "{}", 404 to """{"error":{"code":"model_not_found"}}""", 500 to "{}", 402 to "{}", 400 to """{"error":{"message":"bad"}}""")) {
             c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()

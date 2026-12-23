@@ -101,7 +101,7 @@ Rules:
 
 ## Guided key setup per provider
 
-In the connection editor, **Get a key** opens the provider's own key page in a browser panel (hidden when no browser offers the panel), **Paste key** reads the clipboard when tapped, and the key check asks the provider one free question that needs a valid key. The check sends the key only to the preset's own host, in one header, with no redirects, and never runs while On this phone only is on. The source of truth is `keyPage` and `keyCheck` in `Connections.kt`; every key page was verified on 2026-11-25.
+In the connection editor, **Get a key** opens the provider's own key page in a browser panel (hidden when no browser offers the panel), **Paste key** reads the clipboard when tapped, and the key check asks the provider one free question that needs a valid key. The check sends the key only to the preset's own host, in one header, with no redirects, and never runs while On this phone only is on. The source of truth is `keyPage` and `keyCheck` in `Connections.kt`; every key page was verified on 2026-11-25, and the Anthropic page again on 2026-12-22.
 
 | Provider | Key page | Key check (GET, relative to the preset address) | Key header | Rejected means | Verified |
 | --- | --- | --- | --- | --- | --- |
@@ -114,6 +114,6 @@ In the connection editor, **Get a key** opens the provider's own key page in a b
 | Together | `https://api.together.ai/settings/api-keys` | `/models` | `Authorization: Bearer` | 401 | 2026-11-25 |
 | Deepgram | `https://console.deepgram.com/` | `/projects` | `Authorization: Token` | 401 or 403 | 2026-11-25 |
 | Google Gemini | `https://aistudio.google.com/apikey` | `/models` | `x-goog-api-key` | 400 or 403 whose body names the key | 2026-11-25 |
-| Anthropic / Claude | `https://console.anthropic.com/settings/keys` | `/models` | `x-api-key` plus `anthropic-version` | 401 | 2026-11-25 |
+| Anthropic / Claude | `https://platform.claude.com/keys/api-keys` | `/models` | `x-api-key` plus `anthropic-version` | 401 | 2026-12-22 |
 
 Any other answer is "Could not check", never "Rejected". Setup trouble is counted as the codes `PANEL_UNAVAILABLE` and `KEY_CHECK_REJECTED` in the opt in diagnostics file, with no key or address. Re-verify a key page by opening it and update the date here and in the `// Verified` comment together.

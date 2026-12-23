@@ -66,15 +66,59 @@ internal object CloudPolishPlan {
     }
 
     /**
+     * What stands between two polished parts, [left] and [right], whose words were [before] and [after]. Parts are cut at a space wherever it
+     * falls, so usually in the middle of a sentence, and that is not a new line. A new line is kept only where the words had one that ends a
+     * paragraph: a blank line, or a line break after a sentence. A transcript is also broken where one recorded chunk ends and the next begins,
+     * which can be in the middle of a sentence. A list or a heading keeps its new line, so does every [custom] part: its style may make
+     * lines of its own that the words never had. [left] is at least the last line of the part before.
+     */
+    fun join(before: String, after: String, left: String, right: String, custom: Boolean = false): String {
+        val lines = custom || LINE_MARKER.containsMatchIn(right) || LINE_MARKER.containsMatchIn(left.substringAfterLast('\n'))
+        val gap = before.takeLastWhile { it.isWhitespace() } + after.takeWhile { it.isWhitespace() }
+        val breaks = gap.count { it == '\n' }
+        if (breaks > 1) return "\n\n"
+        if (lines) return "\n"
+        if (breaks == 1 && before.trimEnd().trimEnd { it in CLOSERS }.lastOrNull()?.let { it in SENTENCE_ENDS } == true) return "\n"
+        // No space in the words: the cut was inside a word. A line break between characters of a script without spaces adds none either.
+        if (gap.isEmpty()) return ""
+        return if (breaks == 1 && left.isNotEmpty() && right.isNotEmpty() && unspaced(left.codePointBefore(left.length)) && unspaced(right.codePointAt(0))) "" else " "
+    }
+
+    /** The start of a list item, a heading, a quote or a table row. */
+    private val LINE_MARKER = Regex("^[ \\t]*(?:(?:[-*+•‣◦]|#{1,6}|[0-9]{1,2}[.)]|[A-Za-z]\\))[ \\t]|[0-9]{1,2}[、．）]|[0-9]{1,2}[.)][\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]|[・>|])")
+    private const val SENTENCE_ENDS = ".!?…。！？｡؟۔।॥။។"
+    /** Sentence ends that no space follows. */
+    private const val WIDE_ENDS = "。！？"
+    private const val CLOSERS = "\"')]}”’»」』）"
+
+    /** Chinese and Japanese, and their full width punctuation. Thai, Khmer, Lao and Burmese have no spaces inside a phrase, but put one between phrases. */
+    private fun unspaced(cp: Int) = cp == 0x30FC || cp in 0x3000..0x303F || cp in 0xFF00..0xFF65 || Character.UnicodeScript.of(cp) in CHINESE_AND_JAPANESE
+
+    private val CHINESE_AND_JAPANESE = setOf(Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA)
+
+    /** Whether [window] can be cut before [at] after a sentence: past the quotes and brackets that close it. */
+    private fun endsSentence(window: String, at: Int): Boolean {
+        if (window[at] in CLOSERS || window[at] in WIDE_ENDS) return false
+        var last = at - 1
+        while (last > 0 && window[last] in CLOSERS) last--
+        return window[last] in WIDE_ENDS || window[at] == ' ' && window[last] in ".!?"
+    }
+
+    /**
      * [text] as the parts a note is filed in, which its readers join with a new line: cut at a new line, else after a sentence, else at a space, and
-     * the character cut at becomes that new line. Text with no such place is cut at [max].
+     * the character cut at becomes that new line. A full width sentence end has no space after it, so there the new line is added. Text with no
+     * such place is cut at [max].
      */
     fun lines(text: String, max: Int = STORE_CHARS): List<String> {
         val out = mutableListOf<String>(); var from = 0
         while (text.length - from > max) {
             val window = text.substring(from, from + max + 1)
             var at = window.lastIndexOf('\n').takeIf { it > max / 2 }
-            if (at == null) at = window.indices.lastOrNull { it > max / 2 && window[it] == ' ' && window[it - 1] in ".!?" }
+            if (at == null) {
+                val sentence = window.indices.lastOrNull { it > max / 2 && endsSentence(window, it) }
+                if (sentence != null && window[sentence] != ' ') { out += text.substring(from, from + sentence); from += sentence; continue }
+                at = sentence
+            }
             if (at == null) at = window.lastIndexOf(' ').takeIf { it > max / 2 }
             if (at != null) { out += text.substring(from, from + at); from += at + 1 }
             else {

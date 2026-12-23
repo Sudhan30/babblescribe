@@ -11,12 +11,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.sudharsana.babbleflow.ui.components.QuietDialog
 
 /**
@@ -65,6 +67,9 @@ internal object AccessibilityDisclosure {
     fun needsConsent(c: Context): Boolean = DictationOverlayService.instance != null && acceptedVersion(c) < VERSION
 }
 
+/** Names this process, so a dismissal of [ExistingServiceConsent] saved with the screen does not count in a new one. */
+private var consentProcess = java.util.UUID.randomUUID().toString()
+
 /** Shows the disclosure. Decline, Back and an outside tap only call [onDismiss]: nothing is recorded and nothing starts. */
 @Composable internal fun AccessibilityDisclosureDialog(c: Context, afterAgree: () -> Unit = {}, direct: Boolean = false, onDismiss: () -> Unit) {
     DisclosureCard(c, c.getString(AccessibilityDisclosure.TITLE), c.getString(AccessibilityDisclosure.AGREE), c.getString(AccessibilityDisclosure.DECLINE), onDismiss,
@@ -73,17 +78,22 @@ internal object AccessibilityDisclosure {
 
 /**
  * One time prompt for people who updated with the floating mic already on. Agree records consent and opens nothing.
- * "Turn it off" switches the service off through the running service. Back or an outside tap changes nothing until next launch.
+ * "Turn it off" switches the service off through the running service. Back or an outside tap changes nothing until the next launch of the app.
+ * Android may connect the service after the first screen is drawn (seen right after an update), so the need is read again on every resume.
  */
 @Composable internal fun ExistingServiceConsent(c: Context) {
-    var show by rememberSaveable { mutableStateOf(AccessibilityDisclosure.needsConsent(c)) }
-    if (!show) return
-    DisclosureCard(c, c.getString(R.string.a11y_keep_title), c.getString(R.string.a11y_keep_agree), c.getString(R.string.a11y_keep_off), { show = false },
-        onConfirm = { AccessibilityDisclosure.record(c); show = false },
+    var needed by remember { mutableStateOf(AccessibilityDisclosure.needsConsent(c)) }
+    LifecycleResumeEffect(Unit) { needed = AccessibilityDisclosure.needsConsent(c); onPauseOrDispose {} }
+    // Saved with the screen, so a dismissal lasts this launch, through rotation and resume. A fresh launch has no saved state and a new process has another name.
+    var dismissedIn by rememberSaveable { mutableStateOf("") }
+    if (!needed || dismissedIn == consentProcess) return
+    DisclosureCard(c, c.getString(R.string.a11y_keep_title), c.getString(R.string.a11y_keep_agree), c.getString(R.string.a11y_keep_off), { dismissedIn = consentProcess },
+        onConfirm = { AccessibilityDisclosure.record(c); needed = false },
         onDecline = {
             DictationOverlayService.instance?.let(AccessibilityDisclosure.disableService)
             c.notice(c.getString(R.string.a11y_keep_off_notice))
-            show = false
+            // Not a dismissal: if the service is on again without agreement, the next resume asks.
+            needed = false
         })
 }
 

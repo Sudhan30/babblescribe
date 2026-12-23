@@ -463,15 +463,18 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
     /** The newest saved note only (the home screen widget reads its title). */
     suspend fun latestOwnVoice():TranscriptEntry? = withContext(Dispatchers.IO) {store.latestOwnVoice()}
     /** Edits a saved note. A text change keeps the previous text as a version first; throws [VersionKeepException] and changes nothing if that fails.
-     * [baseHash] is [NoteLabels.hash] of the text the editor loaded or last saved. When the note holds other words by now, they stay a version of their own. */
-    suspend fun update(id:String,text:String,title:String,pinned:Boolean,visit:String?=null,baseHash:String?=null)=withContext(Dispatchers.IO) {synchronized(lock) {
+     * [baseHash] is [NoteLabels.hash] of the text the editor loaded or last saved. When the note holds other words by now, they stay a version of their own.
+     * [fromNotePage] is set by the note page alone, the one editor with language tabs: with a matching [baseHash], the edit stays on the tab in use. */
+    suspend fun update(id:String,text:String,title:String,pinned:Boolean,visit:String?=null,baseHash:String?=null,fromNotePage:Boolean=false)=withContext(Dispatchers.IO) {synchronized(lock) {
         val old=store.get(id) ?: return@synchronized null
         require(text.isNotBlank() && text.length<=100_000 && title.trim().length<=200)
         // A title the user changes is typed: it stops being a suggestion (ADR-006 section 3).
         // An edit that changes the text no longer shows what the snippets made, so "Snippet used" goes.
         val next=old.copy(text=text,title=title.trim(),pinned=pinned,titleSource=if(title.trim()==old.title)old.titleSource else null,snippetsUsed=if(text==old.text)old.snippetsUsed else 0)
         val changed=old.text!=text
-        val saved=planChange(old,next,VersionKind.EDIT,epoch(),visit,coalesce=baseHash==null || NoteLabels.hash(old.text)==baseHash).entry
+        // The Recorder passes a [baseHash] too, and its words can equal a language version's, so the hash alone does not say which tab was typed on.
+        val showed=baseHash!=null && NoteLabels.hash(old.text)==baseHash
+        val saved=planChange(old,next,VersionKind.EDIT,epoch(),visit,coalesce=baseHash==null || showed,onShownText=fromNotePage && showed).entry
         store.put(saved)
         if(changed)labels?.delete(id)
         version.value++
@@ -643,7 +646,7 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
      * Plans a text change of a saved note and writes the versions it needs, before the note itself. The note is not touched here,
      * so any throw leaves it as it was. Every write protects the version that holds the note's previous text and the one in use.
      */
-    private fun planChange(old:TranscriptEntry,next:TranscriptEntry,kind:String,epoch:Long,visit:String?,coalesce:Boolean=true):Plan {
+    private fun planChange(old:TranscriptEntry,next:TranscriptEntry,kind:String,epoch:Long,visit:String?,coalesce:Boolean=true,onShownText:Boolean=false):Plan {
         val store2=versions
         // Retry polishing that returns the same text: only the cleanup fields change, and no version is written. The active version's
         // polish snapshot follows when it holds this text; that part is best effort and never fails the save.
@@ -663,6 +666,9 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         val list=listOrFail(store2,old.id,epoch)
         val active=old.activeVersionId?.let {id->list.firstOrNull {it.id==id}}
         val now=System.currentTimeMillis()
+        // An edit made on a language tab stays that tab's version (design: the tab row), so the version it was made from stays the original.
+        // Text typed over anything else (the Recorder, a page that is behind the note) is a plain edit, whatever version is in use by now.
+        val language=active?.takeIf {onShownText && kind==VersionKind.EDIT && it.kind==VersionKind.REWRITE && PolishedIn.codeOf(it.style)!=null}
         val equal=list.firstOrNull {it.text==next.text}
         if(equal!=null) {
             keepOldText(store2,old,list,epoch,setOfNotNull(active?.id,equal.id))
@@ -676,12 +682,19 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
             lastEdit=Triple(old.id,updated.id,visit)
             return Plan(next.copy(activeVersionId=updated.id),active)
         }
+        // A second save on a language tab in the same visit updates the edit it made. The version the model wrote is never overwritten.
+        if(language!=null && visit!=null && language.id==list.lastOrNull()?.id && lastEdit==Triple(old.id,language.id,visit)) {
+            val updated=language.copy(text=next.text)
+            try {store2.put(updated,epoch,setOfNotNull(updated.id,updated.parent))} catch(e:Exception) {throw VersionKeepException(e)}
+            return Plan(next.copy(activeVersionId=updated.id),language)
+        }
         val baseline=keepOldText(store2,old,list,epoch,setOfNotNull(active?.id))
         val holder=active?.takeIf {it.text==old.text} ?: list.firstOrNull {it.text==old.text} ?: baseline
         val first=list.firstOrNull {it.kind==VersionKind.TRANSCRIPTION}?.id ?: baseline?.id
         val parent=if(kind==VersionKind.POLISH)first ?: active?.id else active?.id ?: baseline?.id
-        val created=next.asVersion(newVersionId(),kind,maxOf(now,baseline?.createdAt ?: 0L),parent)
-        try {store2.put(created,epoch,setOfNotNull(created.id,holder?.id,active?.id))} catch(e:Exception) {throw VersionKeepException(e)}
+        val plain=next.asVersion(newVersionId(),kind,maxOf(now,baseline?.createdAt ?: 0L),parent)
+        val created=if(language==null)plain else plain.copy(kind=VersionKind.REWRITE,style=language.style,parent=language.parent)
+        try {store2.put(created,epoch,setOfNotNull(created.id,holder?.id,active?.id,language?.parent))} catch(e:Exception) {throw VersionKeepException(e)}
         if(kind==VersionKind.EDIT)lastEdit=Triple(old.id,created.id,visit)
         return Plan(next.copy(activeVersionId=created.id))
     }
