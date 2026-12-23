@@ -755,6 +755,7 @@
     <string name="delete_note_busy">先に現在の録音を停止または完了してください</string>
     <string name="delete_take_in_use">このノートが音声を使っているため、音声は残ります。代わりにノートを削除してください。</string>
     <string name="delete_all_includes_audio">このスマートフォンに保存されているすべての音声も削除します。サーバー上のコピーは残ります。</string>
+    <string name="delete_all_shared_busy">共有ファイルの処理が終わるまで待つか、「ノート」でキャンセルしてください。</string>
     <string name="delete_server_not_paired">サーバー上のコピーを削除するには、先にこの録音のサーバーとペアリングしてください</string>
     <string name="delete_note_title">このノートを削除しますか?</string>
     <string name="delete_note_keep">ノートを残す</string>
@@ -1846,6 +1847,8 @@
     <string name="l10n_srv_forget_confirm">サーバーを削除</string>
     <string name="l10n_srv_keep">サーバーを残す</string>
     <string name="l10n_srv_forget_body">このサーバーのペアリングトークンはこの端末から削除されます。音声の接続として使っていた場合、再びペアリングするまで音声入力は端末内の音声認識に切り替わります。</string>
+    <string name="l10n_srv_forget_pending">削除待ちのサーバー上のコピーは、このサーバーを再びペアリングしない限りサーバーに残ります。</string>
+    <string name="l10n_srv_forget_failed">サーバーを削除できませんでした。もう一度お試しください。</string>
     <string name="l10n_srv_paste_title">プライベートなセットアップコード</string>
     <string name="l10n_srv_import_code">コードをインポート</string>
     <string name="l10n_srv_paste_hidden">貼り付けたコードは非表示になります。</string>

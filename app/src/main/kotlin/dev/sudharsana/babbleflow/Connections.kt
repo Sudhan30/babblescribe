@@ -379,11 +379,19 @@ object Connections {
         }
         val now = SpeechFlows.load(c)
         runCatching { SpeechFlows.save(c, now) } // the mirrored address keys follow whatever the flow's first step says
+        // Deletes that waited for this server can go now.
+        if (runCatching { VoiceDeletionQueue.queuedIds(c).isNotEmpty() }.getOrDefault(false)) runCatching { VoiceSyncWorker.schedule(c) }
         return now.steps.firstOrNull { it.target == PAIRED_SERVER_ID }?.held ?: true
     }
 
     /** Removes the connection, its key, and every step and choice that used it. Steps of a merged away profile are not touched. */
     fun remove(c: Context, connection: Connection) {
+        if (connection.kind != ConnectionKind.PAIRED) return removeNow(c, connection)
+        // Nothing goes on talking to the server, and no waiting server delete keeps its token. A failure in the queue stops with nothing removed.
+        PairedForgets.removing { synchronized(VoiceDeletionQueue.lock) { VoiceDeletionQueue.forget(c); removeNow(c, connection) } }
+    }
+
+    private fun removeNow(c: Context, connection: Connection) {
         val prefs = c.appPrefs()
         val wasSelected = prefs.getString("selected_speech_profile", null) == connection.id
         SpeechFlows.dropTarget(c, connection.id)

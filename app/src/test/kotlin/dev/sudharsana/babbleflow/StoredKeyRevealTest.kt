@@ -21,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 
 /**
  * A key or server token read back from storage stays masked with no show control, in both editors, until the field was emptied, or replaced by Paste key, a sign in or a pairing code.
@@ -152,6 +153,26 @@ class StoredKeyRevealTest {
         assertEquals("typed-token", text("Pairing token"))
         background()
         masked("Pairing token", "typed-token")
+    }
+
+    @Test fun `a pairing code that carries the stored token keeps it hidden`() {
+        serverScreen()
+        compose.onNodeWithText("Paste setup code").performScrollTo().performClick()
+        compose.onNodeWithText("Paste complete setup JSON").performTextInput("""{"base_url":"https://gpu.example.com","api_key":"$storedToken"}""")
+        compose.onNodeWithText("Import code").performClick()
+        showButtons().assertCountEquals(0)
+        masked("Pairing token", storedToken)
+    }
+
+    @Test fun `the forget dialog speaks of waiting server copies only when there are some`() {
+        serverScreen()
+        compose.onNodeWithText("Forget this server").performScrollTo().performClick()
+        compose.onAllNodesWithText("still waiting to be deleted", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("Keep server").performClick()
+        File(app.noBackupFilesDir, "voice-deletions/waiting").mkdirs()
+        compose.onNodeWithText("Forget this server").performScrollTo().performClick()
+        compose.onNodeWithText("still waiting to be deleted", substring = true).assertExists()
+        File(app.noBackupFilesDir, "voice-deletions").deleteRecursively()
     }
 
     @Test fun `a pairing code replaces the stored token whole, so the new one can be shown`() {

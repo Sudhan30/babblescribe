@@ -755,6 +755,7 @@
     <string name="delete_note_busy">Сначала остановите или завершите текущую запись</string>
     <string name="delete_take_in_use">Теперь это аудио использует заметка, поэтому оно остаётся. Удалите заметку.</string>
     <string name="delete_all_includes_audio">Также будет удалено всё аудио, сохранённое на этом телефоне. Копии на вашем сервере останутся.</string>
+    <string name="delete_all_shared_busy">Дождитесь окончания обработки общего файла или отмените её в разделе «Заметки».</string>
     <string name="delete_server_not_paired">Сначала подключите сервер этой записи, чтобы удалить её копию на нём</string>
     <string name="delete_note_title">Удалить эту заметку?</string>
     <string name="delete_note_keep">Оставить заметку</string>
@@ -1846,6 +1847,8 @@
     <string name="l10n_srv_forget_confirm">Забыть сервер</string>
     <string name="l10n_srv_keep">Оставить сервер</string>
     <string name="l10n_srv_forget_body">Его токен сопряжения будет удалён с этого телефона. Если это было ваше подключение для аудио, диктовка переключится на распознавание речи на телефоне, пока вы не подключите сервер снова.</string>
+    <string name="l10n_srv_forget_pending">Копии на сервере, которые ещё ждут удаления, останутся на сервере, если не подключить его снова.</string>
+    <string name="l10n_srv_forget_failed">Не удалось забыть сервер. Повторите попытку.</string>
     <string name="l10n_srv_paste_title">Личный код настройки</string>
     <string name="l10n_srv_import_code">Импортировать код</string>
     <string name="l10n_srv_paste_hidden">Код скрывается при вставке.</string>

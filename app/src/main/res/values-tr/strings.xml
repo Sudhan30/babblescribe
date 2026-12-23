@@ -755,6 +755,7 @@
     <string name="delete_note_busy">Önce mevcut kaydı durdurun veya bitirin</string>
     <string name="delete_take_in_use">Artık bir not bu sesi kullanıyor, bu yüzden kalır. Bunun yerine notu silin.</string>
     <string name="delete_all_includes_audio">Bu, bu telefonda kayıtlı tüm sesi de kaldırır. Sunucunuzdaki kopyalar kalır.</string>
+    <string name="delete_all_shared_busy">Paylaşılan dosyanın bitmesini bekleyin veya Notlar’da iptal edin.</string>
     <string name="delete_server_not_paired">Oradaki kopyayı silmek için önce bu kaydın sunucusuyla eşleştirin</string>
     <string name="delete_note_title">Bu not silinsin mi?</string>
     <string name="delete_note_keep">Notu koru</string>
@@ -1846,6 +1847,8 @@
     <string name="l10n_srv_forget_confirm">Sunucuyu unut</string>
     <string name="l10n_srv_keep">Sunucuyu koru</string>
     <string name="l10n_srv_forget_body">Eşleştirme belirteci bu telefondan kaldırılır. Ses bağlantınızsa, yeniden eşleştirene kadar dikte telefondaki konuşma tanımaya geçer.</string>
+    <string name="l10n_srv_forget_pending">Silinmeyi bekleyen sunucu kopyaları, sunucuyu yeniden eşleştirmezseniz sunucuda kalır.</string>
+    <string name="l10n_srv_forget_failed">Sunucu unutulamadı. Tekrar deneyin.</string>
     <string name="l10n_srv_paste_title">Özel kurulum kodu</string>
     <string name="l10n_srv_import_code">Kodu içe aktar</string>
     <string name="l10n_srv_paste_hidden">Kod yapıştırırken gizlenir.</string>

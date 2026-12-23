@@ -50,6 +50,7 @@ import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
                 }
                 when (refusal) {
                     DeleteRefusal.Busy -> Text(stringResource(R.string.delete_note_busy), Modifier.testTag("delete-refusal"), color = MaterialTheme.colorScheme.error)
+                    DeleteRefusal.SharedFile -> Text(stringResource(R.string.delete_all_shared_busy), Modifier.testTag("delete-refusal"), color = MaterialTheme.colorScheme.error)
                     DeleteRefusal.ServerNotPaired -> Text(stringResource(R.string.delete_server_not_paired), Modifier.testTag("delete-refusal"), color = MaterialTheme.colorScheme.error)
                     DeleteRefusal.InUse -> Text(stringResource(R.string.delete_take_in_use), Modifier.testTag("delete-refusal"), color = MaterialTheme.colorScheme.error)
                     null -> {}

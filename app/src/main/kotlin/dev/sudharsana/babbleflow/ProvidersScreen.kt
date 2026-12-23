@@ -73,6 +73,9 @@ import dev.sudharsana.babbleflow.ui.components.StatusKind
 import dev.sudharsana.babbleflow.ui.components.SwitchRow
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.Dispatchers
 
 @Composable internal fun ProvidersScreen(c: Context, prefs: SharedPreferences, revision: Int, navigate: (String) -> Unit) {
     var listVersion by remember { mutableStateOf(0) }
@@ -91,6 +94,8 @@ import kotlinx.coroutines.launch
     val preset = presetTitle?.let { title -> offeredPresets.firstOrNull { it.title == title } }
     var deleting by remember { mutableStateOf<Connection?>(null) }
     var deletingUnused by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf("") }
     var messageKind by remember { mutableStateOf(StatusKind.Success) }
     SettingsColumn {
@@ -191,15 +196,33 @@ import kotlinx.coroutines.launch
     }
     deleting?.let { connection ->
         EditorialDialog(
-            c.getString(R.string.prv_delete_title, connection.name), onDismiss = { deleting = null },
+            c.getString(R.string.prv_delete_title, connection.name), onDismiss = { if (!removing) deleting = null },
             confirmText = c.getString(R.string.prv_delete_connection), dismissText = c.getString(R.string.prv_keep_connection),
-            onConfirm = {
-                Connections.remove(c, connection)
-                listVersion++
-                deleting = null
+            confirmEnabled = !removing, dismissEnabled = !removing,
+            onConfirm = onConfirm@{
+                fun done(removed: Boolean) {
+                    if (!removed) {
+                        messageKind = StatusKind.Problem
+                        message = c.getString(if (connection.kind == ConnectionKind.PAIRED) R.string.l10n_srv_forget_failed else R.string.recordings_action_failed)
+                    }
+                    listVersion++
+                    deleting = null
+                }
+                if (connection.kind != ConnectionKind.PAIRED) done(runCatching { Connections.remove(c, connection) }.isSuccess)
+                else {
+                    if (removing) return@onConfirm
+                    removing = true
+                    // As Forget does: off the screen thread, and it finishes even if the screen is recreated.
+                    scope.launch {
+                        val removed = withContext(NonCancellable + Dispatchers.IO) { runCatching { Connections.remove(c, connection) }.isSuccess }
+                        removing = false
+                        done(removed)
+                    }
+                }
             },
         ) {
             DialogText(c.getString(R.string.prv_delete_body))
+            if (connection.kind == ConnectionKind.PAIRED && remember { VoiceDeletionQueue.queuedIds(c).isNotEmpty() }) DialogText(c.getString(R.string.l10n_srv_forget_pending))
             connectionPresetFor(connection)?.takeIf { it.baseUrl.startsWith("https://") }?.let { DialogText(c.getString(R.string.delete_key_still_works, it.title)) }
         }
     }
@@ -239,7 +262,10 @@ internal class KeyInputState(
             if (value.isEmpty()) revealable = true
             if (holdsStoredKey(value)) revealable = false
         }
-    /** True while the field holds the sign in key or an edited piece of it, which may only go to OpenRouter's own address. */
+    /**
+     * True while the field holds the sign in key or an edited piece of it. The form does not send that to another address than OpenRouter's own.
+     * A person can still paste the key back by hand at another address.
+     */
     val signInKeyHeld: Boolean get() = holdsPieceOf(key, signInKey)
     private fun holdsStoredKey(value: String) = storedKey.isNotBlank() && value.contains(storedKey.trim())
     var keyCleared by mutableStateOf(restoredToOtherOrigin)

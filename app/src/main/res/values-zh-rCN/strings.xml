@@ -755,6 +755,7 @@
     <string name="delete_note_busy">请先停止或结束当前录音</string>
     <string name="delete_take_in_use">现在有笔记在使用这段音频，所以它会保留。请改为删除该笔记。</string>
     <string name="delete_all_includes_audio">这也会移除此手机上保存的所有音频。服务器上的副本会保留。</string>
+    <string name="delete_all_shared_busy">请等待共享文件处理完成，或在“笔记”中取消。</string>
     <string name="delete_server_not_paired">请先与这段录音所在的服务器配对，再删除那里的副本</string>
     <string name="delete_note_title">删除这条笔记？</string>
     <string name="delete_note_keep">保留笔记</string>
@@ -1846,6 +1847,8 @@
     <string name="l10n_srv_forget_confirm">忘记服务器</string>
     <string name="l10n_srv_keep">保留服务器</string>
     <string name="l10n_srv_forget_body">其配对令牌将从此手机中移除。如果它是你的音频连接，在重新配对之前，听写会切换为手机本地语音识别。</string>
+    <string name="l10n_srv_forget_pending">仍在等待删除的服务器副本会保留在服务器上，除非你再次配对该服务器。</string>
+    <string name="l10n_srv_forget_failed">无法忘记该服务器。请重试。</string>
     <string name="l10n_srv_paste_title">私密设置代码</string>
     <string name="l10n_srv_import_code">导入代码</string>
     <string name="l10n_srv_paste_hidden">粘贴时代码会被隐藏。</string>

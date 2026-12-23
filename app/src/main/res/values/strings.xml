@@ -760,6 +760,7 @@
     <string name="delete_note_busy">Stop or finish the current recording first</string>
     <string name="delete_take_in_use">A note now uses this audio, so it stays. Delete the note instead.</string>
     <string name="delete_all_includes_audio">This also removes all audio saved on this phone. Copies on your server stay.</string>
+    <string name="delete_all_shared_busy">Wait for the shared file to finish, or cancel it in Notes.</string>
     <string name="delete_server_not_paired">Pair with this recording\'s server first to delete its copy there</string>
     <string name="delete_note_title">Delete this note?</string>
     <string name="delete_note_keep">Keep note</string>
@@ -1852,6 +1853,8 @@
     <string name="l10n_srv_forget_confirm">Forget server</string>
     <string name="l10n_srv_keep">Keep server</string>
     <string name="l10n_srv_forget_body">Its pairing token is removed from this phone. If it was your audio connection, dictation switches to on-phone speech until you pair again.</string>
+    <string name="l10n_srv_forget_pending">Server copies still waiting to be deleted stay on the server unless you pair it again.</string>
+    <string name="l10n_srv_forget_failed">Could not forget the server. Try again.</string>
     <string name="l10n_srv_paste_title">Private setup code</string>
     <string name="l10n_srv_import_code">Import code</string>
     <string name="l10n_srv_paste_hidden">The code is hidden as you paste it.</string>
