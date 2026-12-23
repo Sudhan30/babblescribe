@@ -644,8 +644,8 @@ class DictationOverlayService : AccessibilityService() {
      * meeting) never counts. A finished result does not either: READY hides the bubble at once, as it always did. An error chip, which has no time out of its
      * own, keeps the bubble for at most [ERROR_KEEP_MS] since the error appeared ([trackOwnError]), so the bubble cannot stay over other apps for ever, and
      * for as long as its options panel is open, so the panel is not pulled away while the person reads it. The error itself stays pending (audio kept,
-     * options on the chip) and the bubble returns with the next open keyboard. What ends it: Retry, Copy text, Open, Settings or Dismiss on the chip, a new
-     * take, the time (found by the focus poll), the keyguard or a dark screen, BabbleScribe coming to the front, the voice keyboard, or the master switch.
+     * options on the chip) and the bubble returns with the next open keyboard. What ends it: Retry, Copy text, Open or Dismiss on the chip (Settings ends it
+     * only when there is no take to keep), a new take, the time (found by the focus poll), the keyguard or a dark screen, BabbleScribe coming to the front, the voice keyboard, or the master switch.
      * Cheap, memory only: it runs on the focus poll too.
      */
     private fun ownTakeNeedsBubble(): Boolean {
@@ -1682,7 +1682,10 @@ class DictationOverlayService : AccessibilityService() {
                 error.refusedStepId?.let { OpenRefusedStep.request(it, Task.SPEECH) }
                 if (error.settingsScreen != null) openApp(OverlayErrors.appTarget(error.settingsScreen, TranscriptionLanguages.saved(prefs()).firstOrNull() ?: java.util.Locale.getDefault().language), null)
                 else runCatching { startActivity(Intent(this, MicPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                finishError(sessionId)
+                // Going to fix the cause is not giving the take up: a failed take with audio stays pending, so the Recorder can offer Retry. Only
+                // Dismiss ends it. A failure with nothing captured (no microphone permission) has nothing to keep and ends here.
+                val held = controller.state.value
+                if (held.sessionId == sessionId && held.phase == StudioPhase.ERROR && (held.retry || held.durationMs > 0)) hideErrorPanel() else finishError(sessionId)
             }
             ErrorAction.DISMISS -> finishError(sessionId)
         }
