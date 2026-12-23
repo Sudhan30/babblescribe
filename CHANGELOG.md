@@ -14,6 +14,8 @@ the app, it does not belong here.
 * Fixed: leaving a connection form with typed text now asks first, and a shortcut to Settings no longer closes it.
 * Fixed: after polishing fails on a take that is already saved, a new recording no longer warns about unsaved text. With your Custom style it still asks, and says why.
 * Fixed: the word count on the Recorder now follows the phone's language.
+* Fixed: polishing no longer refuses correct results just because it added punctuation to text written without spaces, such as Chinese or Japanese.
+* Fixed: a long note polished through a cloud connection no longer gets a line break in the middle of a sentence where two large parts meet.
 * Fixed: the "Transcript ready" notification now opens the note it announces, also when a newer take exists.
 * Fixed: the question about keeping the floating mic on is no longer missed when the floating mic starts after the app, or lost when you close it and Android then stops the app.
 * Fixed: an edit you save on a language tab of a note stays on that tab, and Original keeps your words.
