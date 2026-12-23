@@ -348,7 +348,7 @@ class OverlayUndoServiceTest {
         }
         assertTrue(inject(arm = true)); assertEquals("late $words", set)
     }
-    @Test fun `a command answer, old consent, a password type and an unknown caret keep the words as they are`() {
+    @Test fun `a command answer, old consent and an unknown caret keep the words as they are`() {
         fun pasted(arm: Boolean = true, setup: android.view.accessibility.AccessibilityNodeInfo.() -> Unit = {}): String {
             val info = realField("late", 4); info.setup(); aimAt(info)
             var seen: String? = null
@@ -357,7 +357,6 @@ class OverlayUndoServiceTest {
         }
         assertEquals(" $words", pasted())
         assertEquals(words, pasted(arm = false))
-        assertEquals(words, pasted { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD })
         assertEquals(words, pasted { setTextSelection(-1, -1) })
         assertEquals(words, pasted { isShowingHintText = true })
         assertEquals("the cursor inside a word", words, pasted { setTextSelection(2, 2) })
@@ -529,6 +528,33 @@ class OverlayUndoServiceTest {
             // The call would run on a real OkHttp thread, so wait in wall clock time: a send after the toast must still be caught.
             assertNull("paired=$paired: no request", server.takeRequest(500, TimeUnit.MILLISECONDS))
             assertEquals("paired=$paired: no request counted", 0, server.requestCount)
+        }
+    }
+
+    private val passwordTypes = listOf(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+
+    @Test fun `a shown password, known only by its input type, takes no paste, no command read and no replacement`() = withServer { server ->
+        for (type in passwordTypes) {
+            val info = realField("hunter2", 7); info.inputType = type; aimAt(info); routeTo(server, paired = false)
+            var actions = 0
+            shadowOf(info).setOnPerformActionListener { _, _ -> actions++; true }
+            assertFalse("type $type", inject(arm = true))
+            replaceCommand("Rewritten", "hunter2")
+            voiceCommand(dictated = null)
+            assertEquals("type $type", 0, actions)
+        }
+        // Each command above read nothing: whatever was sent holds no field text.
+        while (true) { val request = server.takeRequest(500, TimeUnit.MILLISECONDS) ?: break; assertFalse(request.body.readUtf8().contains("hunter2")) }
+    }
+
+    @Test fun `dictation does not start in a shown password field, and does in a visible password one`() {
+        for (type in passwordTypes + (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)) {
+            val info = realField("", 0); info.inputType = type; aimAt(info)
+            ShadowToast.reset()
+            DictationOverlayService::class.java.getDeclaredMethod("startRecording").apply { isAccessible = true }.invoke(service); idleFor(50)
+            val refused = app.getString(R.string.vk_password_blocked) == ShadowToast.getTextOfLatestToast()
+            assertEquals("type $type", type in passwordTypes, refused)
         }
     }
 

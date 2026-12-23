@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="policy-sha256" content="cd11868a2c8ca27efc153bd56528d37428b0bc94395877b77ac11570bafa7aa0">
+<meta name="policy-sha256" content="dafbc51b901fafeb0d6a471c7c39b30fa64807453e1202d069398f678c8d601a">
 <title>BabbleScribe privacy policy</title>
 <style>
 :root{color-scheme:light dark;--bg:#fbfaf8;--fg:#1f1d1a;--muted:#5d5951;--link:#2b5fb3;--rule:#dcd8d0;--code:#efece6}
@@ -93,7 +93,7 @@ code{background:var(--code);padding:.1em .3em;border-radius:4px;font-size:.9em;o
 <li><strong>Pasting at the cursor:</strong> to place your dictated words at the cursor, the app reads the focused field on the phone. This happens whether or not you have agreed to the current explanation, and the text read never leaves the phone and is not kept. Once you have agreed to the current explanation, the read just before a paste is also used to put a space between your words and the text before the cursor when they would run together. To paste, the app puts your words on the clipboard, marked sensitive, and they stay there until something else replaces them.</li>
 <li><strong>Voice command replacement:</strong> after you agree to the current floating mic explanation, the app keeps a one way hash of the focused field while a voice command runs and checks the same field again immediately before replacement. If its text changed, the result is copied to the sensitive clipboard instead of overwriting your edits. The hash stays in memory only and is dropped when the request ends.</li>
 <li><strong>Your agreement:</strong> before opening Android's Accessibility settings, BabbleScribe shows a screen that explains this and asks you to agree. It stores only which version of that screen you agreed to, on the phone.</li>
-<li><strong>What it never reads:</strong> password fields. It skips fields that apps mark as passwords, so a field an app does not mark that way cannot be recognised. Dictation is refused in a marked password field, both when recording starts and at insertion.</li>
+<li><strong>What it never reads:</strong> password fields. It skips fields that apps mark as passwords or give a password input type, so a field with neither cannot be recognised (the visible password type alone is not counted, because some apps use it only to turn off suggestions). Dictation is refused in such a password field, both when recording starts and at insertion.</li>
 <li><strong>What it does with it:</strong> apart from the field text that voice commands send to your writing connection or paired server, the screen information is processed on the phone, is not saved and is not sent to any server. Only the audio you record (and text you route to a text connection) leaves the phone, as described above.</li>
 <li>If text cannot be inserted safely, it is copied to the clipboard instead, marked sensitive, with one exception: a dictation that finishes while the phone is locked or the screen is off is never inserted, and if it is already saved in Notes nothing is copied. Android decides which apps may read the clipboard.</li>
 </ul>

@@ -2132,7 +2132,7 @@ class DictationOverlayService : AccessibilityService() {
         targetGeneration++
         recordingTarget?.recycle()
         recordingTarget=focusProvider()
-        if(recordingTarget?.isPassword==true) {toast(getString(R.string.vk_password_blocked));return}
+        if(recordingTarget?.let {isPasswordField(it)}==true) {toast(getString(R.string.vk_password_blocked));return}
         val controller=RecordingRuntime.get(this)
         if(controller.state.value.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING))return
         val commands=prefs().getBoolean("voice_commands_enabled",false)
@@ -2301,13 +2301,27 @@ class DictationOverlayService : AccessibilityService() {
         }
     }
 
+    /**
+     * A password by the field's own mark or by its input type, since an app may set only one (showing the password clears the mark). The visible
+     * password type alone stays allowed (ADR 0001): some apps use it only to turn suggestions off.
+     */
+    private fun isPasswordField(node: AccessibilityNodeInfo): Boolean {
+        if (node.isPassword) return true
+        val variation = node.inputType and InputType.TYPE_MASK_VARIATION
+        return when (node.inputType and InputType.TYPE_MASK_CLASS) {
+            InputType.TYPE_CLASS_TEXT -> variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> false
+        }
+    }
+
     /** What the person has in [node]. An empty field reports its hint as its text, and a hint is the app's words, never the person's. */
     private fun fieldValue(node: AccessibilityNodeInfo): String = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
 
     /** The field recording began in, only while it is still focused and not a password field. Commands never act on another field. */
     private fun commandTargetNode(): AccessibilityNodeInfo? {
         val target = recordingTarget ?: return null
-        if (!originalTargetValid() || target.isPassword) return null
+        if (!originalTargetValid() || isPasswordField(target)) return null
         return AccessibilityNodeInfo.obtain(target)
     }
 
@@ -2339,7 +2353,7 @@ class DictationOverlayService : AccessibilityService() {
     private fun tryReplaceEntireNode(node: AccessibilityNodeInfo, text: String, expectedHash: ByteArray): Boolean {
         logNode("Trying full replace on node", node) // language-neutral-ok: log line, never shown
         // Do not refocus an old field or replace text edited during a slow provider request.
-        if (!node.refresh() || !node.isFocused || node.isPassword ||
+        if (!node.refresh() || !node.isFocused || isPasswordField(node) ||
             !java.security.MessageDigest.isEqual(OverlayUndoRules.sha256(fieldValue(node)), expectedHash)) return false
 
         if (node.isEditable || node.className?.toString()?.contains("EditText") == true) {
@@ -2385,7 +2399,7 @@ class DictationOverlayService : AccessibilityService() {
     private fun originalTargetValid():Boolean {
         val target=recordingTarget ?: return false
         val focused=focusProvider()
-        val valid=target.refresh() && target.isFocused && !target.isPassword && target==focused
+        val valid=target.refresh() && target.isFocused && !isPasswordField(target) && target==focused
         focused?.recycle();return valid
     }
     private fun injectText(
@@ -2411,7 +2425,7 @@ class DictationOverlayService : AccessibilityService() {
         // A new app/field must never receive a delayed transcription.
         val target = recordingTarget
         val focused = focusProvider()
-        val valid = target != null && target.refresh() && target.isFocused && !target.isPassword && target == focused
+        val valid = target != null && target.refresh() && target.isFocused && !isPasswordField(target) && target == focused
         focused?.recycle()
         val candidates = if (valid) listOf(AccessibilityNodeInfo.obtain(target!!)) else emptyList()
         Log.i(TAG, "Inserting into original dictation field: $valid") // language-neutral-ok: log line, never shown
