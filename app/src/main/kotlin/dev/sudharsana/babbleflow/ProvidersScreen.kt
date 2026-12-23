@@ -223,7 +223,19 @@ internal class KeyInputState(
     private val headlineOnly: Boolean,
     private val scope: kotlinx.coroutines.CoroutineScope,
 ) {
-    var key by mutableStateOf(initialKey)
+    /** False while the field still holds the key read from storage, so it is never shown. A latch: editing that key does not turn it on. */
+    var revealable by mutableStateOf(initialKey.isEmpty())
+        private set
+    /** True while the field holds a key that Sign in with OpenRouter made, which may only go to OpenRouter's own address. */
+    var signInKeyHeld = false
+        private set
+    private val keyText = mutableStateOf(initialKey)
+    var key: String
+        get() = keyText.value
+        set(value) {
+            keyText.value = value
+            if (value.isEmpty()) { revealable = true; signInKeyHeld = false }
+        }
     var keyCleared by mutableStateOf(restoredToOtherOrigin)
     var keyTouched by mutableStateOf(false)
     var pastedClipStamp by mutableStateOf<Long?>(null)
@@ -238,6 +250,8 @@ internal class KeyInputState(
     val panelAvailable: Boolean = BrowserPanel.available(c)
     val signInShown: Boolean = OpenRouterSignIn.available(c)
     val isOpenRouter: Boolean get() = keyPreset?.title == OpenRouterSignIn.PRESET_TITLE
+    /** Sign in makes a key on the user's OpenRouter account, so it is offered only while the form's address is OpenRouter's own. */
+    val signInAllowed: Boolean get() = isOpenRouter && isOpenRouterAddress(url())
 
     fun requestKey(): String? = keyForRequest(existing, storedKey, key, url())
 
@@ -302,6 +316,8 @@ internal class KeyInputState(
             return
         }
         key = cleaned
+        revealable = true
+        signInKeyHeld = false
         OpenRouterSignIn.dismissNotice()
         keyCleared = false
         keyTouched = true
@@ -337,6 +353,17 @@ internal class KeyInputState(
         }
     }
 
+    /** The key a sign in made. The address can have changed, or been restored, since the sign in started, so it is compared again here. */
+    fun applySignInKey(made: String) {
+        if (!signInAllowed) {
+            messageKind = StatusKind.Neutral
+            message = c.getString(R.string.sign_in_failed)
+            return
+        }
+        applyKeyText(made, null)
+        signInKeyHeld = true
+    }
+
     /** Reads the clipboard (only because the user tapped Paste key), cleans the text, fills the field and checks it when that is safe. */
     fun pasteKey() {
         val clipboard = c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -352,6 +379,7 @@ internal class KeyInputState(
 
     fun signIn() {
         val provider = keyPreset ?: return
+        if (!signInAllowed) return
         val activity = c.hostActivity() ?: return
         if (PhoneOnly.isOn()) { messageKind = StatusKind.Neutral; message = c.getString(R.string.key_check_phone_only); return }
         if (!OpenRouterSignIn.start(activity, id, provider, signInLauncher)) { messageKind = StatusKind.Neutral; message = c.getString(R.string.sign_in_failed) }
@@ -376,7 +404,9 @@ internal class KeyInputState(
     }
     val inboxText by GuidedKeyInbox.pending.collectAsState()
     LaunchedEffect(inboxText) {
-        if (inboxText != null && BrowserPanel.activeSession()?.editorId == id) GuidedKeyInbox.take()?.let { state.applyKeyText(it, null) }
+        if (inboxText != null && BrowserPanel.activeSession()?.editorId == id) GuidedKeyInbox.takeWaiting()?.let {
+            if (it.fromSignIn) state.applySignInKey(it.text) else state.applyKeyText(it.text, null)
+        }
     }
     val registry = androidx.activity.compose.LocalActivityResultRegistryOwner.current?.activityResultRegistry
     val signInLauncher = remember(registry) {
@@ -499,14 +529,14 @@ internal class KeyInputState(
                             if (keyState.panelAvailable) SecondaryButton(stringResource(R.string.get_key_from, keyPreset.title), keyState::openKeyPage, Modifier.fillMaxWidth())
                             SecondaryButton(stringResource(R.string.paste_key), keyState::pasteKey, Modifier.fillMaxWidth(), enabled = !keyState.loading)
                         }
-                        if (keyState.isOpenRouter && keyState.panelAvailable && keyState.signInShown) {
+                        if (keyState.signInAllowed && keyState.panelAvailable && keyState.signInShown) {
                             SecondaryButton(stringResource(R.string.sign_in_with_openrouter), keyState::signIn, Modifier.fillMaxWidth(), enabled = !keyState.loading && !phoneOnly)
                             if (phoneOnly) Text(
                                 stringResource(R.string.key_check_phone_only),
                                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (keyState.isOpenRouter && signInAgain) InlineStatus(stringResource(R.string.sign_in_again), kind = StatusKind.Neutral)
+                        if (keyState.signInAllowed && signInAgain) InlineStatus(stringResource(R.string.sign_in_again), kind = StatusKind.Neutral)
                     }
                     if (keyState.pastePreview.isNotEmpty()) Text(
                         stringResource(R.string.paste_key_pasted, keyState.pastePreview),
@@ -667,8 +697,8 @@ internal class KeyInputState(
                             CardBody(spacing = Spacing.s16) {
                                 FormField(c.getString(R.string.prv_name), name, { name = it })
                                 // A new origin must not inherit the old key: Test connection and model discovery would send it to the new host.
-                FormField(c.getString(R.string.prv_base_url), url, { url = it; if (existing != null && connectionOrigin(it) != connectionOrigin(existing.baseUrl)) { if (keyState.key.isNotEmpty()) keyState.keyCleared = true; keyState.key = ""; keyState.pastePreview = ""; keyState.offerCheckAnyway = false } }, hint = "https://api.example.com/v1", enabled = !kind.addressLocked)
-                                FormField(c.getString(R.string.prv_api_key), keyState.key, { keyState.key = it; keyState.keyTouched = true; keyState.pastePreview = ""; keyState.offerCheckAnyway = false }, secret = true)
+                FormField(c.getString(R.string.prv_base_url), url, { url = it; if ((existing != null && connectionOrigin(it) != connectionOrigin(existing.baseUrl)) || (keyState.signInKeyHeld && !isOpenRouterAddress(it))) { if (keyState.key.isNotEmpty()) keyState.keyCleared = true; keyState.key = ""; keyState.pastePreview = ""; keyState.offerCheckAnyway = false } }, hint = "https://api.example.com/v1", enabled = !kind.addressLocked)
+                                FormField(c.getString(R.string.prv_api_key), keyState.key, { keyState.key = it; keyState.keyTouched = true; keyState.pastePreview = ""; keyState.offerCheckAnyway = false }, secret = true, revealable = keyState.revealable)
                                 if (guided && keyPreset != null) {
                                     // Each button takes the full width, so at a large font or a narrow width the label wraps at word breaks inside its own button instead of being clipped.
                                     androidx.compose.foundation.layout.FlowRow(
@@ -678,14 +708,14 @@ internal class KeyInputState(
                                         if (keyState.panelAvailable) SecondaryButton(stringResource(R.string.get_key_from, keyPreset.title), keyState::openKeyPage, Modifier.fillMaxWidth())
                                         SecondaryButton(stringResource(R.string.paste_key), keyState::pasteKey, Modifier.fillMaxWidth(), enabled = !keyState.loading)
                                     }
-                                    if (keyState.isOpenRouter && keyState.panelAvailable && keyState.signInShown) {
+                                    if (keyState.signInAllowed && keyState.panelAvailable && keyState.signInShown) {
                                         SecondaryButton(stringResource(R.string.sign_in_with_openrouter), keyState::signIn, Modifier.fillMaxWidth(), enabled = !keyState.loading && !phoneOnly)
                                         if (phoneOnly) Text(
                                             stringResource(R.string.key_check_phone_only),
                                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    if (keyState.isOpenRouter && signInAgain) InlineStatus(stringResource(R.string.sign_in_again), kind = StatusKind.Neutral)
+                                    if (keyState.signInAllowed && signInAgain) InlineStatus(stringResource(R.string.sign_in_again), kind = StatusKind.Neutral)
                                 }
                                 if (keyState.pastePreview.isNotEmpty()) Text(
                                     stringResource(R.string.paste_key_pasted, keyState.pastePreview),
@@ -750,6 +780,10 @@ internal class KeyInputState(
         }
     }
 }
+
+/** True when [url] has the origin of the OpenRouter preset. */
+private fun isOpenRouterAddress(url: String): Boolean =
+    connectionOrigin(url) == connectionOrigin(CONNECTION_PRESETS.first { it.title == OpenRouterSignIn.PRESET_TITLE }.baseUrl)
 
 /**
  * The key a request from the connection editor may carry, or null when it may not. A key that came from storage ([storedKey], as opposed to one typed

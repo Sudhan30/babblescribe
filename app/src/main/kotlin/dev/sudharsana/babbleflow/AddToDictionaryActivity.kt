@@ -53,7 +53,8 @@ class AddToDictionaryActivity : ComponentActivity() {
 
     /** Reads the selection from [source]. Closes the screen with a toast when there is nothing to add. */
     private fun accept(source: Intent?): Boolean {
-        val text = source?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.trim().orEmpty()
+        // The extras come from another app: one that cannot be read counts as no text.
+        val text = runCatching { source?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.trim() }.getOrNull().orEmpty()
         if (source?.action != Intent.ACTION_PROCESS_TEXT || text.isBlank()) {
             Toast.makeText(this, R.string.dictionary_no_text, Toast.LENGTH_SHORT).show()
             finish()

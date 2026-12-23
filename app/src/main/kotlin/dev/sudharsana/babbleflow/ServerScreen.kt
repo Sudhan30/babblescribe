@@ -61,6 +61,9 @@ private data class PairedJoin(val connection: Connection, val model: String, val
     var name by remember { mutableStateOf(initialName) }
     var address by remember { mutableStateOf(initial.baseUrl) }
     var token by remember { mutableStateOf(pairing?.second.orEmpty()) }
+    // False while the field still holds the stored token, so it is never shown. It turns on once the field is emptied or a pairing code replaces it.
+    var tokenRevealable by remember { mutableStateOf(pairing?.second.isNullOrEmpty()) }
+    fun setToken(value: String) { token = value; if (value.isEmpty()) tokenRevealable = true }
     var model by remember { mutableStateOf(initial.model) }
     var language by remember { mutableStateOf(initial.language) }
     var http by remember { mutableStateOf(Distribution.allowPlainHttp && initial.allowHttp) }
@@ -148,6 +151,7 @@ private data class PairedJoin(val connection: Connection, val model: String, val
             val (cfg, key) = ServerConfig.fromJson(code)
             address = cfg.baseUrl
             token = key
+            tokenRevealable = true
             tokenAddress = cfg.baseUrl
             tokenCleared = false
             model = cfg.model
@@ -198,10 +202,10 @@ private data class PairedJoin(val connection: Connection, val model: String, val
                     address = it
                     if (tokenAddress.isNotBlank() && connectionOrigin(it.trim()) != connectionOrigin(tokenAddress)) {
                         if (token.isNotEmpty()) tokenCleared = true
-                        token = ""
+                        setToken("")
                     }
                 }, hint = "https://dictation.example.com")
-                FormField(stringResource(R.string.l10n_srv_token), token, { token = it; tokenAddress = address }, secret = true)
+                FormField(stringResource(R.string.l10n_srv_token), token, { setToken(it); tokenAddress = address }, secret = true, revealable = tokenRevealable)
                 if (tokenCleared) InlineStatus(stringResource(R.string.server_token_cleared_note), kind = StatusKind.Neutral)
                 FormField(stringResource(R.string.l10n_srv_model), model, { model = it }, hint = "whisper-large-v3")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
@@ -270,7 +274,7 @@ private data class PairedJoin(val connection: Connection, val model: String, val
                 Connections.forgetPairedServer(c)
                 name = "My GPU server"
                 address = ""
-                token = ""
+                setToken("")
                 tokenAddress = ""
                 tokenCleared = false
                 model = "whisper-large-v3"

@@ -277,7 +277,7 @@ internal object OpenRouterSignIn {
             is Exchange.Key -> {
                 // The setup may have ended while the request ran: check again before leaving the key.
                 if (BrowserPanel.activeSession()?.editorId == w.editorId) {
-                    GuidedKeyInbox.put(result.key)
+                    GuidedKeyInbox.put(result.key, fromSignIn = true)
                     SignInOutcome.Key
                 } else {
                     again.value = true

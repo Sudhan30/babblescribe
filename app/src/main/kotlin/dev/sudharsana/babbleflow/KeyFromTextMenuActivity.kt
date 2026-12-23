@@ -16,7 +16,8 @@ import android.widget.Toast
 class KeyFromTextMenuActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val sent = intent?.takeIf { it.action == Intent.ACTION_PROCESS_TEXT }?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+        // The extras come from another app: one that cannot be read counts as no text.
+        val sent = runCatching { intent?.takeIf { it.action == Intent.ACTION_PROCESS_TEXT }?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString() }.getOrNull()
         val session = BrowserPanel.activeSession()
         val opener = session?.opener
         val text = acceptedKeyText(sent, callingPackage, session)
