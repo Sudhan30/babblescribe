@@ -94,6 +94,8 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
     @Synchronized fun modifyIf(id:String,change:(VoiceRecording)->VoiceRecording?):VoiceRecording? {
         val old=get(id);return change(old)?.let {marked(old,it)}?.also(::update)
     }
+    /** A marked take whose note was then saved, so history is on again: it is kept after all. The one way the mark comes off. */
+    @Synchronized fun keepAfterAll(id:String) {val old=get(id);if(old.status==VoiceRecording.DISCARDED)update(old.copy(status="complete"))}
     /** [VoiceRecording.DISCARDED] stays once stored: no later change of status takes it off. */
     private fun marked(old:VoiceRecording,new:VoiceRecording)=if(old.status==VoiceRecording.DISCARDED)new.copy(status=VoiceRecording.DISCARDED) else new
     /** Sets the recording's language. Reads, changes and writes under the lock the capture thread's audio writes use, so neither overwrites the other. */

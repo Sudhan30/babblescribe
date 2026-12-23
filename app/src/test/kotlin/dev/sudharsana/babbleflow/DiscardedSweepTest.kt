@@ -134,6 +134,15 @@ class DiscardedSweepTest {
         store.restartPass(id)
         assertEquals(VoiceRecording.DISCARDED, store.get(id).status)
     }
+    /** A process killed between the note's save and the lifting of the mark leaves a marked recording that a note names. */
+    @Test fun theStartSweepNeverDeletesAudioAStoredNoteNames() {
+        val id = take("named", status = VoiceRecording.DISCARDED)
+        val noteKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val notes = TranscriptRepository.createForTest(app, AesHistoryCipher { noteKey })
+        runBlocking { assertTrue(notes.save(TranscriptEntry(id = "named-note", text = "words", recordingId = id), notes.policy())) }
+        DiscardedTakes.sweep(app)
+        assertTrue(store.exists(id))
+    }
     @Test fun startingTheAppSweepsWhatIsLeft() {
         val id = take("a", status = VoiceRecording.DISCARDED)
         (app as BabbleFlowApplication).onCreate()

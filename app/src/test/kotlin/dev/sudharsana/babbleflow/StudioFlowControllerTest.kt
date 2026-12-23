@@ -641,6 +641,68 @@ class StudioFlowControllerTest {
         } finally {PhoneOnly.set(c,false)}
         controller.close()
     }
+    /** Waits for [until] while running what is held on the bookkeeping thread; the closed take's audio is checked afterwards. */
+    private fun TestScope.closeAndSettle(controller:StudioController,held:Held) {controller.cancel();repeat(20) {held.runAll();runCurrent();Thread.sleep(5)}}
+    @Test fun aSaveWithHistoryOnAgainKeepsTheAudio() {
+        liveTake({switchHistory(false);SpeechOutcome.Text("part",null)},StudioPhase.READY) {controller,local,id,held->
+            switchHistory(true);forgetSync()
+            controller.saveResult();pump(held) {controller.state.value.entryId!=null}
+            closeAndSettle(controller,held)
+            assertTrue(local.exists(id));assertEquals("complete",local.get(id).status)
+            assertTrue("synced like any kept take",syncScheduled())
+        }
+    }
+    @Test fun aRetrySavedWithHistoryOnAgainKeepsTheAudio() {
+        liveTake({call->if(call==0) {switchHistory(false);throw java.io.IOException("offline")} else SpeechOutcome.Text("part",null)},StudioPhase.ERROR) {controller,local,id,held->
+            switchHistory(true)
+            controller.retry();pump(held) {controller.state.value.phase==StudioPhase.READY};held.runAll()
+            assertNotNull(controller.state.value.entryId)
+            closeAndSettle(controller,held)
+            assertTrue(local.exists(id));assertEquals("complete",local.get(id).status)
+        }
+    }
+    /** A live take that ends without ever reaching a result, with history switched off on the way there. */
+    private fun endsWithoutAResult(pair:String?,engine:SpeechEngine,refresh:()->Unit,languageFails:Boolean=false,phoneOnlyMidTake:Boolean=false,check:(StudioController,VoiceRecordingStore,String)->Unit) {
+        var ran=false
+        val uncaught=runCatching {runTest(dispatcher) {
+            val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+            val r=route(engine).copy(pairLanguage=pair)
+            var captures=0
+            val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{if(captures++>0)refresh();r},{true},
+                languageRoute={_,_->if(languageFails) {switchHistory(false);error("removed")};r},bookkeeping=held))
+            val captured=savedTake(local);val id=captured.recording!!.id
+            try {
+                controller.start();if(phoneOnlyMidTake)PhoneOnly.set(c,true);mic.done(captured);runCurrent()
+                pump(held) {controller.state.value.phase==StudioPhase.ERROR};held.runAll()
+                check(controller,local,id);ran=true
+            } finally {PhoneOnly.set(c,false)}
+            controller.close();held.runAll()
+        }}
+        assertTrue("the checks ran: "+uncaught.exceptionOrNull(),ran)
+    }
+    private fun assertDiscarded(local:VoiceRecordingStore,id:String) {assertEquals(VoiceRecording.DISCARDED,local.get(id).status)}
+    @Test fun noPhoneModelAtStopDiscardsATakeHistoryNoLongerAllows() {
+        endsWithoutAResult(null,FakeEngine {SpeechOutcome.Text("part",null)},{switchHistory(false);throw ModelUnavailable(PhoneOnly.NO_MODEL)},phoneOnlyMidTake=true) {_,local,id->assertDiscarded(local,id)}
+    }
+    @Test fun aRefusedLanguageRouteDiscardsATakeHistoryNoLongerAllows() {
+        endsWithoutAResult("fr",FakeEngine {SpeechOutcome.Text("part",null)},{},languageFails=true) {_,local,id->assertDiscarded(local,id)}
+    }
+    @Test fun aStuckTakeHistoryNoLongerAllowsIsDiscarded() {
+        endsWithoutAResult(null,FakeEngine {switchHistory(false);throw StackOverflowError("stuck")},{}) {_,local,id->assertDiscarded(local,id)}
+    }
+    /** The retry is of a take that had already ended as kept, so its Cancel deletes nothing. */
+    @Test fun retryThenCancelAfterARefusedLanguageRouteKeepsTheTake()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held();var captures=0
+        val r=route(FakeEngine {kotlinx.coroutines.awaitCancellation()}).copy(pairLanguage="fr")
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{r},{true},languageRoute={_,_->if(captures++==0)error("removed");r},bookkeeping=held))
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();mic.done(captured);runCurrent()
+        pump(held) {controller.state.value.phase==StudioPhase.ERROR};held.runAll()
+        switchHistory(false)
+        controller.retry();runCurrent();controller.cancel();held.runAll()
+        assertTrue(local.exists(id));assertEquals("saved",local.get(id).status)
+        controller.close()
+    }
     private fun held(local:VoiceRecordingStore,id:String)=DiscardedTakes.held(c,local.get(id),isMeeting={false})
     /** A stored recording is held only while a take is running, not while its result or error is on screen. */
     @Test fun aRunningTakeIsHeldAndOneThatHasEndedIsNot() {

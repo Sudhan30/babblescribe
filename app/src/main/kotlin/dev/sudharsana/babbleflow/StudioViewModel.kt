@@ -396,6 +396,7 @@ class StudioController(
     private fun noModelStop(ticket:Long,failure:Throwable) {
         if(ticket!=generation)return
         awaitingPhoneModel=true
+        markIfDisallowed()
         mutable.update {it.copy(phase=StudioPhase.ERROR,message=refreshMessage(failure),level=0f,retry=audio!=null,
             failure=StudioFailure(fault=if(failure is ModelUnavailable)StudioFault.MODEL_MISSING else StudioFault.NOT_CONFIGURED))}
     }
@@ -485,6 +486,7 @@ class StudioController(
                     catch(_:Exception) {
                         // A connection removed during the recording: the start route is never used for a different language.
                         if(ticket==generation)frozenLanguage=lang
+                        if(ticket==generation)markIfDisallowed()
                         if(ticket==generation)mutable.update {it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.l10n_fin_a_choose_speech),retry=audio!=null,level=0f,failure=StudioFailure(fault=StudioFault.NOT_CONFIGURED))}
                         return@launch
                     }
@@ -496,6 +498,7 @@ class StudioController(
                 process(ticket,pcm,final,loading=loading)
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(_:Exception) {
+                if(ticket==generation)markIfDisallowed()
                 if(ticket==generation)mutable.update {it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.studio_interrupted_kept),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED))}
             }
         }
@@ -503,6 +506,7 @@ class StudioController(
         // The stuck guard: a job that ends with the take still PROCESSING is an error. Once it has handed over to process() the new job owns that guard.
         job.invokeOnCompletion {cause->
             if(cause is CancellationException)return@invokeOnCompletion
+            if(ticket==generation && processing===job && mutable.value.phase==StudioPhase.PROCESSING)markIfDisallowed()
             mutable.update {if(ticket==generation && processing===job && it.phase==StudioPhase.PROCESSING)it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.studio_interrupted_kept),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED)) else it}
         }
         job.start()
@@ -654,6 +658,7 @@ class StudioController(
                 measured?.let {runCatching {takeTimings(it)}}
                 val entry=entry(text,selected,pcm.durationMs,measured)
                 val saved=runCatching {if(text.text.isBlank())false else history.save(entry,policy ?: history.policy(true)) {permit.get()}}
+                if(saved.getOrDefault(false))keepSaved()
                 if(saved.getOrDefault(false))suggestTitle(entry,text,selected,(policy ?: history.policy(true)).epoch)
                 // The line says what was really saved: a new version, the same text, or a switch to an older version.
                 rerunMessage=if(rerunSession && !ownsNote && saved.getOrDefault(false)) {
@@ -706,9 +711,7 @@ class StudioController(
             catch(failure:Exception) {if(ticket==generation) {
                 cancelWarmUp()
                 if(pcm.recording!=null && pcm.store!=null && !pcm.temporary) {
-                    val dropped=capturedPolicy?.let {!keeps(it,pcm.recording)}==true
-                    capturedPolicy=null
-                    if(dropped)doomed=pcm.store to pcm.recording.id
+                    val dropped=endsDisallowed(pcm.store,pcm.recording)
                     runCatching {pcm.store.modify(pcm.recording.id) {it.copy(status=if(dropped)VoiceRecording.DISCARDED else "saved",message=RecordingMessages.TRANSCRIPTION_FAILED_KEPT)};if(!dropped)VoiceSyncWorker.schedule(context)}
                 }
                 val spoke=failure as? SpeechFailed
@@ -802,6 +805,7 @@ class StudioController(
     private fun failIfStuck(job:Job?,ticket:Long) {
         job?.invokeOnCompletion {cause->
             if(cause is CancellationException)return@invokeOnCompletion
+            if(ticket==generation && mutable.value.phase==StudioPhase.PROCESSING)markIfDisallowed()
             mutable.update {if(ticket==generation && it.phase==StudioPhase.PROCESSING)it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.studio_interrupted_kept),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED)) else it}
         }
     }
@@ -888,6 +892,7 @@ class StudioController(
                 val saveResult=if(output.text.isNotBlank())runCatching {history.save(entry(output,selected,mutable.value.durationMs),policy ?: history.policy(true),
                     kind=VersionKind.POLISH) {permit.get()}} else Result.success(false)
                 val saved=saveResult.getOrDefault(false)
+                if(saved && ticket==generation)keepSaved()
                 if(saved)suggestTitle(entry(output,selected,mutable.value.durationMs),output,selected,(policy ?: history.policy(true)).epoch)
                 // Blank output ("Only filler sounds") leaves a saved note exactly as it is.
                 mutable.update {it.copy(phase=StudioPhase.READY,text=output,entryId=if(saved)id else mutable.value.entryId.takeIf {output.text.isBlank()},
@@ -1063,7 +1068,9 @@ class StudioController(
         mutable.update {it.copy(saving=true)}
         sessionScope.launch {
             runCatching {history.save(entry(text,selected,mutable.value.durationMs),history.policy(),kind=VersionKind.EDIT,visit="studio:$id") {permit.get()}}
-                .onSuccess {saved->if(ticket==generation)mutable.update {it.copy(text=text,entryId=if(saved)id else null,saving=false,draftDirty=false,message=if(saved)context.getString(R.string.l10n_fin_a_saved_phone) else context.getString(R.string.l10n_fin_a_history_off))}}
+                .onSuccess {saved->
+                    if(saved && ticket==generation)keepSaved()
+                    if(ticket==generation)mutable.update {it.copy(text=text,entryId=if(saved)id else null,saving=false,draftDirty=false,message=if(saved)context.getString(R.string.l10n_fin_a_saved_phone) else context.getString(R.string.l10n_fin_a_history_off))}}
                 .onFailure {if(ticket==generation)mutable.update {s->s.copy(saving=false,
                     message=if(it is VersionKeepException)VersionKeepException.MESSAGE else context.getString(R.string.l10n_fin_a_save_failed))}}
         }
@@ -1186,6 +1193,25 @@ class StudioController(
         // A finished recording re-transcribes in full (a deliberate choice, often with a new model). An unfinished one continues after its saved parts, so nothing is sent twice.
         // Transcribe again never resumes: it starts a fresh pass, so a later Retry continues from this pass's parts only.
         process(++generation,audio!!,shown,resume=override==null && record.status!="complete" && record.transcriptChunks>0,rerun=override!=null,loadOnce=true)
+    }
+    /** A live take ends here. True when history was switched off during it: it is then deleted once it is closed. */
+    private fun endsDisallowed(store:VoiceRecordingStore,record:VoiceRecording):Boolean {
+        val dropped=capturedPolicy?.let {!keeps(it,record)}==true
+        capturedPolicy=null
+        if(dropped)doomed=store to record.id
+        return dropped
+    }
+    /** The mark step for an ending with no result and nothing else to write: the capture thread already stored the take as kept. */
+    private fun markIfDisallowed() {
+        val pcm=audio ?: return;val record=pcm.recording ?: return;val store=pcm.store ?: return
+        if(!pcm.temporary && endsDisallowed(store,record))bookkeepingScope.launch {runCatching {store.modify(record.id) {it.copy(status=VoiceRecording.DISCARDED)}}}
+    }
+    /** The note of a take marked for history was just saved, so history is on: its audio stays and syncs like any kept take's. */
+    private suspend fun keepSaved() {
+        val (store,recordingId)=doomed ?: return
+        doomed=null
+        withContext(bookkeeping) {runCatching {store.keepAfterAll(recordingId)}}
+        VoiceSyncWorker.schedule(context)
     }
     private fun resetAudio() {
         doomed?.let {(store,recordingId)->bookkeepingScope.launch {runCatching {DiscardedTakes.purge(store,recordingId,enqueueServerDelete,deleteRecording)}}}
