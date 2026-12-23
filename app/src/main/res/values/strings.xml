@@ -1977,6 +1977,7 @@
     <string name="l10n_su_f_not_now">Not now</string>
     <string name="l10n_su_q_title">Start a new recording?</string>
     <string name="l10n_su_q_body">The current unsaved text will be cleared. Copy it or save your edits first if you want to keep it.</string>
+    <string name="studio_new_retry_body">Your words are saved. If you start a new recording, you can no longer retry polishing this one here.</string>
     <string name="l10n_su_q_start">Start new recording</string>
     <string name="l10n_su_q_keep">Keep current text</string>
     <string name="l10n_su_d_saved">Saved diagnostics. Share the file only if you want to.</string>

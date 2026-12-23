@@ -18,7 +18,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.util.UUID
 import javax.crypto.KeyGenerator
 
-/** The Recorder publishes "my draft is edited" on the controller state, and withdraws it when the screen goes away or the edit is saved. */
+/** The Recorder's draft lives on the controller state: it outlasts the screen, and a save, a cancel or a new take ends it. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -43,7 +43,9 @@ class StudioDraftDirtyTest {
         return StudioViewModel(c, history, { Mic() }, StudioSpeechProcessor { _, _ -> StudioText("Hello world.", language = "en") }, { route }, { true }) to history
     }
 
-    @Test fun `an edit sets the fact, a save clears it, and leaving the screen clears it`() {
+    private fun StudioViewModel.edit(words: String = "Typed.") = setDraft(state.value.sessionId, words)
+
+    @Test fun `an edit sets the fact, a save clears it, and leaving the screen keeps it`() {
         val (studio, history) = ready()
         var show by mutableStateOf(true)
         compose.setContent { BabbleFlowTheme(false) { if (show) StudioScreen(compose.activity, compose.activity.appPrefs(), history, studio, true, {}, {}) } }
@@ -60,7 +62,9 @@ class StudioDraftDirtyTest {
         compose.onNodeWithTag("result-text").performTextReplacement("Edited again.")
         compose.waitUntilIdling { studio.state.value.draftDirty }
         compose.runOnIdle { show = false }
-        compose.waitUntilIdling { !studio.state.value.draftDirty }
+        compose.waitForIdle()
+        assertTrue("typed words outlast the screen", studio.state.value.draftDirty)
+        assertEquals("Edited again.", studio.state.value.draft)
     }
 
     private fun takeResult(studio: StudioViewModel) {
@@ -72,10 +76,10 @@ class StudioDraftDirtyTest {
         val (studio, _) = ready()
         compose.setContent { }
         takeResult(studio)
-        studio.setDraftDirty(true); assertTrue(studio.state.value.holdsUnsavedText)
-        studio.acceptEdits("Edited."); assertFalse(studio.state.value.draftDirty)
-        studio.setDraftDirty(true)
-        studio.saveResult("Edited twice.")
+        studio.edit(); assertTrue(studio.state.value.holdsUnsavedText)
+        studio.acceptEdits("Typed."); assertFalse(studio.state.value.draftDirty)
+        studio.edit("Typed twice.")
+        studio.saveResult("Typed twice.")
         compose.waitUntilIdling { !studio.state.value.saving && !studio.state.value.draftDirty }
     }
 
@@ -83,9 +87,9 @@ class StudioDraftDirtyTest {
         val (studio, _) = ready()
         compose.setContent { }
         takeResult(studio)
-        studio.setDraftDirty(true); studio.cancel(); assertFalse(studio.state.value.draftDirty)
+        studio.edit(); studio.cancel(); assertFalse(studio.state.value.draftDirty)
         takeResult(studio)
-        studio.setDraftDirty(true); studio.start()
+        studio.edit(); studio.start()
         compose.waitUntilIdling { studio.state.value.phase == StudioPhase.RECORDING }
         assertFalse(studio.state.value.draftDirty); studio.cancel()
     }

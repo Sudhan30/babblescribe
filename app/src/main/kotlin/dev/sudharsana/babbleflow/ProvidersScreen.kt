@@ -51,6 +51,9 @@ import androidx.compose.ui.platform.testTag
 import dev.sudharsana.babbleflow.ui.components.FullScreenDialog
 import dev.sudharsana.babbleflow.ui.components.CardBody
 import dev.sudharsana.babbleflow.ui.components.AppTopBar
+import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
+import androidx.navigation.NavBackStackEntry
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.sudharsana.babbleflow.ui.components.ChoiceListDialog
 import dev.sudharsana.babbleflow.ui.components.DialogText
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
@@ -569,7 +572,24 @@ internal class KeyInputState(
     val phoneOnly by PhoneOnly.state.collectAsState()
     val signInAgain by OpenRouterSignIn.signInAgain.collectAsState()
 
-    val closeEditor = { BrowserPanel.endSession(c); close() }
+    // Typed text that leaving would drop: what differs from what the editor opened with. The key is only compared, never stored for this.
+    val openedName = remember { existing?.name ?: uniqueName(preset?.title.orEmpty(), Connections.all(c).map { it.name }) }
+    val openedUrl = existing?.baseUrl ?: preset?.baseUrl.orEmpty()
+    val openedKey = if (restoredToOtherOrigin) "" else storedKey
+    // Read at call time: a Back right after a keystroke must see that keystroke, before the form recomposes.
+    // The sample test's model is left out: Save never stores it.
+    val isDirty = { name != openedName || url != openedUrl || keyState.key != openedKey }
+    // The app keeps the page under a dirty editor open when another app or a shortcut asks for a screen that would close it.
+    val page = LocalViewModelStoreOwner.current as? NavBackStackEntry
+    fun report(unsaved: Boolean) { page?.savedStateHandle?.set(EDITOR_UNSAVED, unsaved) }
+    val dirty = isDirty()
+    SideEffect { report(dirty) }
+    // The form can go without being closed, when its connection is removed. A page that is being left, or an app that is closing or turning, is no longer
+    // resumed, and keeps the flag: the form comes back with it.
+    DisposableEffect(page) { onDispose { if (page?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true) report(false) } }
+    var leaving by remember { mutableStateOf(false) }
+    val closeEditor = { report(false); BrowserPanel.endSession(c); close() }
+    val requestClose = { if (isDirty()) leaving = true else closeEditor() }
 
     fun runTest() {
         scope.launch {
@@ -621,6 +641,7 @@ internal class KeyInputState(
             keyState.pastedClipStamp = null
             BrowserPanel.endSession(c)
             OpenRouterSignIn.dismissNotice()
+            report(false)
             save(connection, held)
         }.onFailure {
             keyState.messageKind = StatusKind.Problem
@@ -629,12 +650,12 @@ internal class KeyInputState(
     }
     fun saveConnection() = localNetworkGate(url) { runSave() }
 
-    FullScreenDialog(closeEditor) {
+    FullScreenDialog(requestClose) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 // safeDrawing includes the keyboard, so the form is padded by it exactly once.
                 contentWindowInsets = WindowInsets.safeDrawing,
-                topBar = { AppTopBar(c.getString(if (existing == null) R.string.flowscr_new_connection else R.string.prv_edit_title), onBack = closeEditor, backDescription = c.getString(R.string.prv_back)) },
+                topBar = { AppTopBar(c.getString(if (existing == null) R.string.flowscr_new_connection else R.string.prv_edit_title), onBack = requestClose, backDescription = c.getString(R.string.prv_back)) },
             ) { padding ->
                 Box(Modifier.padding(padding)) {
                     SettingsColumn {
@@ -710,6 +731,23 @@ internal class KeyInputState(
                     }
                 }
             }
+        if (leaving) {
+            // The tap that asked can be the first of a double tap, and two of the answers close the form.
+            val armed = rememberArmedAfterTap()
+            AdaptiveAlertDialog(
+                onDismissRequest = { leaving = false },
+                title = { Text(c.getString(R.string.note_unsaved_title)) },
+                confirmButton = {
+                    TextButton({ leaving = false; saveConnection() }, enabled = armed && !keyState.loading) { Text(c.getString(R.string.note_unsaved_save)) }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton({ leaving = false }) { Text(c.getString(R.string.note_unsaved_keep)) }
+                        TextButton({ leaving = false; closeEditor() }, enabled = armed) { Text(c.getString(R.string.note_unsaved_discard)) }
+                    }
+                },
+            )
+        }
     }
 }
 

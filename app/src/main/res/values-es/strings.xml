@@ -1971,6 +1971,7 @@
     <string name="l10n_su_f_not_now">Ahora no</string>
     <string name="l10n_su_q_title">¿Empezar una grabación nueva?</string>
     <string name="l10n_su_q_body">El texto actual sin guardar se borrará. Cópialo o guarda tus cambios primero si quieres conservarlo.</string>
+    <string name="studio_new_retry_body">Tus palabras están guardadas. Si empiezas una grabación nueva, ya no podrás reintentar aquí el pulido de esta.</string>
     <string name="l10n_su_q_start">Empezar grabación nueva</string>
     <string name="l10n_su_q_keep">Conservar el texto actual</string>
     <string name="l10n_su_d_saved">Diagnóstico guardado. Comparte el archivo solo si quieres.</string>

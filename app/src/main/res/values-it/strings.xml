@@ -1971,6 +1971,7 @@
     <string name="l10n_su_f_not_now">Non ora</string>
     <string name="l10n_su_q_title">Avviare una nuova registrazione?</string>
     <string name="l10n_su_q_body">Il testo attuale non salvato verrà cancellato. Copialo o salva prima le modifiche se vuoi conservarlo.</string>
+    <string name="studio_new_retry_body">Le tue parole sono salvate. Se avvii una nuova registrazione, non potrai più riprovare qui la rifinitura di questa.</string>
     <string name="l10n_su_q_start">Avvia nuova registrazione</string>
     <string name="l10n_su_q_keep">Mantieni il testo attuale</string>
     <string name="l10n_su_d_saved">Diagnostica salvata. Condividi il file solo se vuoi.</string>

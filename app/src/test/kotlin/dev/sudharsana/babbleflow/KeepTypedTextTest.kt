@@ -2,6 +2,7 @@
 
 package dev.sudharsana.babbleflow
 
+import androidx.compose.runtime.setValue
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -38,6 +39,7 @@ class KeepTypedTextTest {
     private val app get() = compose.activity
     private val cipher = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().let { key -> AesHistoryCipher { key } }
     private lateinit var repo: TranscriptRepository
+    private lateinit var versionStore: NoteVersions
     private lateinit var store: VoiceRecordingStore
     private lateinit var controller: StudioController
     private var oldCleaner: ((android.content.Context) -> DictationCleaner)? = null
@@ -61,8 +63,8 @@ class KeepTypedTextTest {
         awaitStartupStamp(app)
         app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).putString(FirstRun.KEY, "phone").commit()
         oldCleaner = PolishSample.cleanerFor
-        repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "ktt-h-${UUID.randomUUID()}.db"), cipher), null,
-            NoteVersions(NoteVersionDatabase(app, "ktt-v-${UUID.randomUUID()}.db"), cipher))
+        versionStore = NoteVersions(NoteVersionDatabase(app, "ktt-v-${UUID.randomUUID()}.db"), cipher)
+        repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "ktt-h-${UUID.randomUUID()}.db"), cipher), null, versionStore)
         store = VoiceRecordingStore.createForTest(File(app.cacheDir, "ktt-${UUID.randomUUID()}"), cipher)
         controller = StudioController(app, repo, { error("no mic") }, StudioSpeechProcessor { _, _ -> StudioText("x") }, { error("unused") }, { true })
         TitleSuggester.serviceFor = { TitleService { _, _, _ -> titleCalls.incrementAndGet(); "Friday meeting" } }
@@ -103,7 +105,7 @@ class KeepTypedTextTest {
         compose.awaitTag("transcript-text")
         compose.awaitNotePageSettled()
     }
-    private fun note(source: String = "studio") = TranscriptEntry(id = "n", text = "um hello there", original = "um hello there", title = "Mine", source = source)
+    private fun note(source: String = "studio") = TranscriptEntry(id = "n", text = "um hello there", original = "um hello there", title = "Mine", source = source, createdAt = anHourAgo())
 
     // ---- A: Keep ----
 
@@ -210,7 +212,7 @@ class KeepTypedTextTest {
         compose.runOnUiThread { controller.recover(store.get(id), RouteOverride(null, PolishChoice.Off)) }
         // It can run before any page is up, so it is not a Compose wait.
         awaitIdling("the take on the Recorder", seen = { controller.state.value.message }) { controller.state.value.phase == StudioPhase.READY }
-        controller.setDraftDirty(true)
+        controller.setDraft(controller.state.value.sessionId, "typed on the Recorder")
     }
 
     @Test fun `neither new transcription replaces an unsaved draft on the Recorder`() {
@@ -219,7 +221,7 @@ class KeepTypedTextTest {
         compose.waitUntilIdling { exists("rerun-reason") }
         assertEquals("Finish the last take in BabbleScribe first", textOf("rerun-reason"))
         assertFalse(enabled("transcribe-again")); assertFalse(enabled("shared-better"))
-        compose.runOnUiThread { controller.setDraftDirty(false) }
+        compose.runOnUiThread { controller.setDraft(controller.state.value.sessionId, controller.state.value.text!!.text) }
         compose.waitUntilIdling { enabled("transcribe-again") && enabled("shared-better") }
     }
 
@@ -287,6 +289,7 @@ class KeepTypedTextTest {
 
     @Test fun `words saved elsewhere while the person types stay as a version`() {
         app(); changedElsewhere("newer words"); compose.waitForIdle()
+        versionStore.moveBack("n", repo.policy().epoch)
         saveNow()
         assertEquals("words I typed", stored()); assertTrue(versions().toString(), "newer words" in versions())
         val kept = versions().size
@@ -317,23 +320,36 @@ class KeepTypedTextTest {
         assertFalse("nothing was typed", exists("note-save"))
     }
 
-    @Test fun `a second editor of one note cannot erase what the first one saved`() {
+    @Test fun `a page restored with the saved text and an old hash does not start a second edit`() {
+        runBlocking { repo.save(note(), repo.policy()) }
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        var current by androidx.compose.runtime.mutableStateOf(note())
+        restoration.setContent { BabbleFlowTheme(false) { NotePage(app, repo, listOf(current), "n", { navigated += it }, { closed++ }, controller = StudioViewModel(controller, false)) } }
+        compose.awaitTag("transcript-text"); compose.awaitNotePageSettled()
+        // What a rotation during a save leaves: the page's text is the note's text, its hash is the one from before.
+        type("edit one")
+        changedElsewhere("edit one")
+        compose.runOnUiThread { current = runBlocking { repo.entry("n")!! } }; compose.waitForIdle()
+        restoration.emulateSavedInstanceStateRestore(); compose.awaitTag("transcript-text"); compose.awaitNotePageSettled()
+        type("edit two"); saveNow()
+        assertEquals(listOf("um hello there", "edit two"), versions())
+    }
+
+    /** Opening the note again shows the editor that holds the typed words, and saving them keeps what was written to the note meanwhile. */
+    @Test fun `the note opened again from Notes shows its typed words, and saving them erases no other write`() {
         runBlocking { repo.save(note(), repo.policy()) }
         compose.setContent { BabbleFlowApp(compose.activity, Routes.HOME, repo, screenRequests = requests) }
         tapRow("Mine"); compose.waitUntilIdling { editor() == "um hello there" }; compose.awaitNotePageSettled()
         type("words I typed"); ask(Routes.SETTINGS)
         compose.waitUntilIdling { !exists("note-dock") }
+        changedElsewhere("written elsewhere")
         tab(R.string.routes_title_history); tapRow("Mine")
-        compose.waitUntilIdling { editor() == "um hello there" }; compose.awaitNotePageSettled()
-        type("second editor"); saveNow()
-        systemBack(); compose.waitUntilIdling { !exists("note-dock") }
-        tab(R.string.routes_title_home); backToFirst()
+        compose.waitUntilIdling { editor() == "words I typed" }; compose.awaitNotePageSettled()
         saveNow()
         assertEquals("words I typed", stored())
-        assertTrue(versions().toString(), "second editor" in versions())
+        assertTrue(versions().toString(), "written elsewhere" in versions())
     }
     private fun tab(title: Int) { compose.onAllNodes(hasText(app.getString(title)) and hasClickAction()).onLast().performClick(); compose.waitForIdle() }
-    private fun backToFirst() = compose.waitUntilIdling { editor() == "words I typed" }
 
     @Test fun `asking for a note under another one's typed words says to save first`() {
         app(); OpenNote.request("m"); ask()

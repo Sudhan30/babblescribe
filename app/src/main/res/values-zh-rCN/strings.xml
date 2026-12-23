@@ -1971,6 +1971,7 @@
     <string name="l10n_su_f_not_now">暂不开启</string>
     <string name="l10n_su_q_title">开始新的录音？</string>
     <string name="l10n_su_q_body">当前未保存的文字将被清除。如果想保留，请先复制或保存你的修改。</string>
+    <string name="studio_new_retry_body">你的文字已保存。如果开始新录音，就无法再在这里为这一条重试润色。</string>
     <string name="l10n_su_q_start">开始新录音</string>
     <string name="l10n_su_q_keep">保留当前文字</string>
     <string name="l10n_su_d_saved">诊断信息已保存。只有在你愿意时才分享该文件。</string>

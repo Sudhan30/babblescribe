@@ -1971,6 +1971,7 @@
     <string name="l10n_su_f_not_now">今はしない</string>
     <string name="l10n_su_q_title">新しい録音を始めますか?</string>
     <string name="l10n_su_q_body">保存されていない現在のテキストは消去されます。残したい場合は、先にコピーするか編集内容を保存してください。</string>
+    <string name="studio_new_retry_body">言葉は保存されています。新しい録音を始めると、この録音の整形はここでやり直せなくなります。</string>
     <string name="l10n_su_q_start">新しい録音を開始</string>
     <string name="l10n_su_q_keep">現在のテキストを残す</string>
     <string name="l10n_su_d_saved">診断情報を保存しました。ファイルは共有したい場合にだけ共有してください。</string>

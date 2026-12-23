@@ -1971,6 +1971,7 @@
     <string name="l10n_su_f_not_now">Не сейчас</string>
     <string name="l10n_su_q_title">Начать новую запись?</string>
     <string name="l10n_su_q_body">Текущий несохранённый текст будет удалён. Если хотите его сохранить, сначала скопируйте его или сохраните правки.</string>
+    <string name="studio_new_retry_body">Ваши слова сохранены. Если начать новую запись, повторить улучшение текста этой записи здесь уже не получится.</string>
     <string name="l10n_su_q_start">Начать новую запись</string>
     <string name="l10n_su_q_keep">Оставить текущий текст</string>
     <string name="l10n_su_d_saved">Диагностика сохранена. Делитесь файлом, только если сами этого хотите.</string>

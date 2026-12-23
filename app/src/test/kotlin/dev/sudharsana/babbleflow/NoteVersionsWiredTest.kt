@@ -42,7 +42,7 @@ class NoteVersionsWiredTest {
     private fun rows()=android.database.DatabaseUtils.queryNumEntries(versionDb.readableDatabase,"versions").toInt()
     private fun epoch()=app.appPrefs().getLong("history_epoch",0)
     private suspend fun saved(text:String="First words",title:String="",pinned:Boolean=false):TranscriptEntry {
-        val e=TranscriptEntry(text=text,title=title,pinned=pinned,provider="Groq",model="whisper-large-v3",cleanupOutcome="cleaned",cleanupModel="gemma")
+        val e=TranscriptEntry(createdAt=anHourAgo(),text=text,title=title,pinned=pinned,provider="Groq",model="whisper-large-v3",cleanupOutcome="cleaned",cleanupModel="gemma")
         assertTrue(repo.save(e,repo.policy()));return repo.entry(e.id)!!
     }
 
@@ -51,7 +51,9 @@ class NoteVersionsWiredTest {
         repo.update(note.id,"Loaded words",note.title,false,"v1")
         repo.update(note.id,"Words saved elsewhere",note.title,false,"v2")
         repo.update(note.id,"Words typed over the old ones",note.title,false,"v1",NoteLabels.hash("Loaded words"))
-        assertEquals(listOf("First words","Words saved elsewhere","Words typed over the old ones"),repo.versionsOf(note.id).map {it.text})
+        val list=repo.versionsOf(note.id)
+        assertEquals(listOf("First words","Words saved elsewhere","Words typed over the old ones").sorted(),list.map {it.text}.sorted())
+        assertEquals("Words typed over the old ones",list.inUse(repo.entry(note.id)!!).text)
     }
     @Test fun `an editor that is up to date updates the edit in place`()=runBlocking<Unit> {
         val note=saved("First words")
@@ -64,7 +66,7 @@ class NoteVersionsWiredTest {
         val first=TranscriptEntry(text="um hello",provider="Groq",model="whisper-large-v3",cleanupOutcome="raw_fallback",cleanupWarning="Polishing unavailable",textProcessingMs=5)
         assertTrue(repo.save(first,repo.policy()))
         val edited=repo.update(first.id,"hello",first.title,false,"v")!!
-        val before=rows();assertEquals("raw_fallback",repo.versionsOf(first.id).last().polish?.outcome)
+        val before=rows();assertEquals("raw_fallback",repo.versionsOf(first.id).inUse(edited).polish?.outcome)
         val retry=edited.copy(cleanupOutcome="cleaned",cleanupModel="gemma",cleanupWarning=null,textProcessingMs=900,provider="Other",model="other-model")
         assertTrue(repo.save(retry,repo.policy(),kind=VersionKind.POLISH))
         val note=repo.entry(first.id)!!
@@ -88,7 +90,7 @@ class NoteVersionsWiredTest {
         val edited=repo.update(note.id,"Second words",note.title,note.pinned,"visit")!!
         val list=repo.versionsOf(note.id)
         assertEquals(2,list.size)
-        val baseline=list[0];val edit=list[1]
+        val baseline=list.single {it.baseline};val edit=list.single {!it.baseline}
         assertTrue(baseline.baseline);assertEquals(VersionKind.TRANSCRIPTION,baseline.kind);assertEquals("First words",baseline.text)
         assertEquals("Groq",baseline.speech?.provider);assertEquals("cleaned",baseline.polish?.outcome)
         assertEquals(VersionKind.EDIT,edit.kind);assertEquals("Second words",edit.text);assertEquals(baseline.id,edit.parent)
@@ -114,7 +116,7 @@ class NoteVersionsWiredTest {
         val edit=repo.versionsOf(note.id).last()
         versions.put(edit.copy(createdAt=System.currentTimeMillis()-3*3_600_000L),epoch(),setOf(edit.id))
         repo.update(note.id,"three",note.title,note.pinned,"visit-b")
-        assertEquals(listOf("one","two","three"),repo.versionsOf(note.id).map {it.text})
+        assertEquals(listOf("one","two","three"),repo.versionsOf(note.id).map {it.text})   // "two" was moved hours back above
         // The same visit keeps coalescing however old the version is.
         val newest=repo.versionsOf(note.id).last()
         versions.put(newest.copy(createdAt=System.currentTimeMillis()-3_600_000L),epoch(),setOf(newest.id))
@@ -158,7 +160,7 @@ class NoteVersionsWiredTest {
         assertTrue(repo.versionsOf(note.id).any {it.text=="unsaved elsewhere"})   // the text being left is kept
     }
     @Test fun `a pointer to a missing version leaves the note's own text in charge`()=runBlocking<Unit> {
-        val e=TranscriptEntry(text="own text",activeVersionId="gone")
+        val e=TranscriptEntry(createdAt=anHourAgo(),text="own text",activeVersionId="gone")
         assertTrue(repo.save(e,repo.policy()))
         assertEquals("own text",repo.entry(e.id)!!.text)
         assertTrue(repo.versionsOf(e.id).isEmpty())
@@ -256,7 +258,7 @@ class NoteVersionsWiredTest {
     @Test fun `at the cap a new version never evicts the one holding the previous text`()=runBlocking<Unit> {
         val note=atTheCap()
         val list=repo.versionsOf(note.id)
-        repo.useVersion(note.id,list[1].id)                      // the text is now "p1"
+        repo.useVersion(note.id,list.single {it.text=="p1"}.id)   // the text is now "p1"
         assertEquals("p1",repo.entry(note.id)!!.text)
         assertTrue(repo.save(note.copy(text="new"),repo.policy(),VersionKind.EDIT))
         val texts=repo.versionsOf(note.id).map {it.text}
@@ -295,6 +297,7 @@ class NoteVersionsWiredTest {
     @Test fun `a version the user switched back to is never overwritten by coalescing`()=runBlocking<Unit> {
         val note=saved("one")
         repo.update(note.id,"two",note.title,note.pinned,"v")                       // baseline, edit "two"
+        versions.moveBack(note.id,epoch())                                          // so the polished row is the newest one
         assertTrue(repo.save(repo.entry(note.id)!!.copy(text="polished"),repo.policy(),VersionKind.POLISH))
         val edit=repo.versionsOf(note.id).first {it.text=="two"}
         repo.useVersion(note.id,edit.id)

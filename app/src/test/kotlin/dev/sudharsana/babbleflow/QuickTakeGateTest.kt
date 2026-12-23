@@ -18,7 +18,10 @@ class QuickTakeGateTest {
     @Test fun `an edited draft is unsaved`() = assertTrue(saved.copy(draftDirty = true).holdsUnsavedText)
     @Test fun `a save in flight is unsaved`() = assertTrue(saved.copy(saving = true).holdsUnsavedText)
     @Test fun `a copy still pending is unsaved`() = assertTrue(saved.copy(copyPending = true).holdsUnsavedText)
-    @Test fun `a cleanup retry is unsaved`() = assertTrue(saved.copy(cleanupRetry = true).holdsUnsavedText)
+    @Test fun `a cleanup retry on a result that is not saved is unsaved`() = assertTrue(saved.copy(entryId = null, cleanupRetry = true, deliveredText = text.text).holdsUnsavedText)
+    @Test fun `a cleanup retry on a saved take is safe`() = assertFalse(saved.copy(cleanupRetry = true).holdsUnsavedText)
+    @Test fun `a cleanup retry on a saved take too long for the note's own polishing is unsaved`() =
+        assertTrue(saved.copy(text = text.copy(text = "a".repeat(TidyRun.MAX_CHARS + 1)), cleanupRetry = true).holdsUnsavedText)
     @Test fun `a failed take that can be retried is unsaved`() = assertTrue(StudioState(phase = StudioPhase.ERROR, retry = true).holdsUnsavedText)
     @Test fun `a failed take with no retry is safe`() = assertFalse(StudioState(phase = StudioPhase.ERROR, retry = false).holdsUnsavedText)
 

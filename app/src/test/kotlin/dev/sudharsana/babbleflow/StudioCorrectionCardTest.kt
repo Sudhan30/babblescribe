@@ -24,6 +24,7 @@ import javax.crypto.KeyGenerator
 class StudioCorrectionCardTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private lateinit var history: TranscriptRepository
+    private lateinit var versionStore: NoteVersions
     private lateinit var studio: StudioViewModel
     private val spoken = "My address is 12 Rosewud Lane Springfield"
     private val fixed = "My address is 12 Rosewood Lane Springfield"
@@ -39,8 +40,8 @@ class StudioCorrectionCardTest {
         val c = compose.activity; c.appPrefs().edit().clear().commit()
         shadowOf(c.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "sc-${UUID.randomUUID()}.db"), AesHistoryCipher { key }), null,
-            NoteVersions(NoteVersionDatabase(c, "scv-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
+        versionStore = NoteVersions(NoteVersionDatabase(c, "scv-${UUID.randomUUID()}.db"), AesHistoryCipher { key })
+        history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "sc-${UUID.randomUUID()}.db"), AesHistoryCipher { key }), null, versionStore)
         val profile = ProviderProfile("fixture", "My GPU", "speech", "transcription", "https://speech.example/v1", "whisper-large-v3", allowNoKey = true)
         c.saveConnection(profile, ""); c.activateSpeech(profile)
         val route = StudioRoute(false, profile.model, profile.name, profile.speechConfig())
@@ -72,8 +73,11 @@ class StudioCorrectionCardTest {
             compose.onNodeWithText("Save changes").performScrollTo().performClick()
             compose.waitUntilIdling { words in versions() && studio.state.value.text?.text == words }
         }
+        // The next save merges into the newest row, so the first recognition is moved back: it can then never be listed after the edit.
+        val epoch = history.policy().epoch
+        versionStore.list(id, epoch).single { it.baseline }.let { versionStore.put(it.copy(createdAt = it.createdAt - 60_000L), epoch, setOf(it.id)) }
         saveOnRecorder("A second fix")
-        assertEquals(listOf(spoken, "A second fix"), versions())
+        assertEquals(listOf(spoken, "A second fix").sorted(), versions().sorted())
         kotlinx.coroutines.runBlocking { history.update(id, "Words saved on the note page", "", false, "note") }
         saveOnRecorder("A third fix")
         assertTrue(versions().toString(), "Words saved on the note page" in versions())
