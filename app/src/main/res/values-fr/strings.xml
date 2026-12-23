@@ -1458,7 +1458,6 @@
     <string name="insy_your_words">Vos mots</string>
     <string name="insy_hidden_count">Mots masqués (%1$d)</string>
     <string name="insy_words_empty">Les mots apparaissent dès qu\'il y a des notes enregistrées sur cette période.</string>
-    <string name="insy_tab_en">Anglais</string>
     <string name="insy_tab_other">Autres langues, formes exactes des mots</string>
     <string name="insy_top_none">Aucun mot n\'est encore revenu deux fois. Les périodes plus longues donnent un meilleur classement.</string>
     <string name="insy_other_note">Les mots d\'autres langues sont comptés selon leur forme exacte. Un mot avec des terminaisons différentes apparaît sur des lignes séparées.</string>
@@ -1519,7 +1518,7 @@
     <string name="insy_len_3">De 200 à 999 mots</string>
     <string name="insy_len_4">1 000 mots ou plus</string>
     <string name="insy_vocab_title">Vocabulaire</string>
-    <string name="insy_vocab_name_en">Anglais</string>
+    <string name="insy_vocab_name_en">écriture latine</string>
     <string name="insy_vocab_name_other">vos autres langues</string>
     <string name="insy_vocab_summary">En %1$s, vous avez utilisé %2$s mots différents sur %3$s.</string>
     <string name="insy_vocab_row_value">%1$s mots différents</string>

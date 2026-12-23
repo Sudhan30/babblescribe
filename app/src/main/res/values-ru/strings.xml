@@ -1455,7 +1455,6 @@
     <string name="insy_your_words">Ваши слова</string>
     <string name="insy_hidden_count">Скрытые слова (%1$d)</string>
     <string name="insy_words_empty">Слова появятся, когда за этот период будут сохранённые заметки.</string>
-    <string name="insy_tab_en">Английский</string>
     <string name="insy_tab_other">Другие языки, точные формы слов</string>
     <string name="insy_top_none">Пока ни одно слово не встретилось дважды. Чем длиннее период, тем точнее рейтинг.</string>
     <string name="insy_other_note">Слова на других языках считаются по точной форме. Одно слово с разными окончаниями показывается отдельными строками.</string>
@@ -1516,9 +1515,9 @@
     <string name="insy_len_3">От 200 до 999 слов</string>
     <string name="insy_len_4">1000 слов и более</string>
     <string name="insy_vocab_title">Словарный запас</string>
-    <string name="insy_vocab_name_en">Английский</string>
+    <string name="insy_vocab_name_en">тексте латиницей</string>
     <string name="insy_vocab_name_other">ваших других языках</string>
-    <string name="insy_vocab_summary">На языке «%1$s» вы использовали %2$s разных слов из %3$s.</string>
+    <string name="insy_vocab_summary">В %1$s вы использовали %2$s разных слов из %3$s.</string>
     <string name="insy_vocab_row_value">%1$s разных слов</string>
     <string name="insy_vocab_variety">Показатель разнообразия %1$s по %2$s</string>
     <string name="insy_vocab_note">Оценка усредняет уникальные слова на каждые 100 слов. Языки не смешиваются, и каждому нужно 300 слов для показа.</string>

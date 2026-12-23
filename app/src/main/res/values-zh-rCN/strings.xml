@@ -1455,7 +1455,6 @@
     <string name="insy_your_words">你的用词</string>
     <string name="insy_hidden_count">已隐藏的词（%1$d）</string>
     <string name="insy_words_empty">此期间有已保存的笔记后，这里会显示用词。</string>
-    <string name="insy_tab_en">英语</string>
     <string name="insy_tab_other">其他语言，精确词形</string>
     <string name="insy_top_none">还没有出现两次的词。时间段越长，排名越准确。</string>
     <string name="insy_other_note">其他语言的词按精确词形计数。同一个词的不同词尾会显示为单独的行。</string>
@@ -1516,7 +1515,7 @@
     <string name="insy_len_3">200 到 999 词</string>
     <string name="insy_len_4">1000 词或更多</string>
     <string name="insy_vocab_title">词汇量</string>
-    <string name="insy_vocab_name_en">英语</string>
+    <string name="insy_vocab_name_en">拉丁字母文本</string>
     <string name="insy_vocab_name_other">你的其他语言</string>
     <string name="insy_vocab_summary">在%1$s中，你在 %3$s 里用了 %2$s 个不同的词。</string>
     <string name="insy_vocab_row_value">%1$s 个不同的词</string>

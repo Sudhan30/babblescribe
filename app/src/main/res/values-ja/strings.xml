@@ -1455,7 +1455,6 @@
     <string name="insy_your_words">よく使う言葉</string>
     <string name="insy_hidden_count">非表示の言葉(%1$d)</string>
     <string name="insy_words_empty">この期間に保存されたノートがあると、言葉が表示されます。</string>
-    <string name="insy_tab_en">英語</string>
     <string name="insy_tab_other">その他の言語(語形そのまま)</string>
     <string name="insy_top_none">2回以上出てきた言葉はまだありません。期間を長くすると順位がより正確になります。</string>
     <string name="insy_other_note">他の言語の言葉は語形そのままで数えます。語尾が違う同じ言葉は別の行に表示されます。</string>
@@ -1516,7 +1515,7 @@
     <string name="insy_len_3">200〜999語</string>
     <string name="insy_len_4">1,000語以上</string>
     <string name="insy_vocab_title">語彙</string>
-    <string name="insy_vocab_name_en">英語</string>
+    <string name="insy_vocab_name_en">ラテン文字</string>
     <string name="insy_vocab_name_other">その他の言語</string>
     <string name="insy_vocab_summary">%1$sでは、%3$sのうち%2$s種類の言葉を使いました。</string>
     <string name="insy_vocab_row_value">%1$s種類の言葉</string>

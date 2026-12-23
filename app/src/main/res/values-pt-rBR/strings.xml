@@ -1455,7 +1455,6 @@
     <string name="insy_your_words">Suas palavras</string>
     <string name="insy_hidden_count">Palavras ocultas (%1$d)</string>
     <string name="insy_words_empty">As palavras aparecem quando há notas salvas neste período.</string>
-    <string name="insy_tab_en">Inglês</string>
     <string name="insy_tab_other">Outros idiomas, formas exatas das palavras</string>
     <string name="insy_top_none">Nenhuma palavra apareceu duas vezes ainda. Períodos mais longos classificam melhor.</string>
     <string name="insy_other_note">As palavras de outros idiomas são contadas como formas exatas. Uma palavra com terminações diferentes aparece em linhas separadas.</string>
@@ -1516,7 +1515,7 @@
     <string name="insy_len_3">De 200 a 999 palavras</string>
     <string name="insy_len_4">1000 palavras ou mais</string>
     <string name="insy_vocab_title">Vocabulário</string>
-    <string name="insy_vocab_name_en">Inglês</string>
+    <string name="insy_vocab_name_en">escrita latina</string>
     <string name="insy_vocab_name_other">seus outros idiomas</string>
     <string name="insy_vocab_summary">Em %1$s você usou %2$s palavras diferentes em %3$s.</string>
     <string name="insy_vocab_row_value">%1$s palavras diferentes</string>

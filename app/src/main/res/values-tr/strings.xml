@@ -1455,7 +1455,6 @@
     <string name="insy_your_words">Sözleriniz</string>
     <string name="insy_hidden_count">Gizli sözcükler (%1$d)</string>
     <string name="insy_words_empty">Bu dönemde kayıtlı not olduğunda sözcükler görünür.</string>
-    <string name="insy_tab_en">İngilizce</string>
     <string name="insy_tab_other">Diğer diller, tam sözcük biçimleri</string>
     <string name="insy_top_none">Henüz iki kez geçen sözcük yok. Daha uzun dönemler daha iyi sıralama verir.</string>
     <string name="insy_other_note">Diğer dillerdeki sözcükler tam biçimleriyle sayılır. Farklı eklerle gelen aynı sözcük ayrı satırlarda görünür.</string>
@@ -1516,9 +1515,9 @@
     <string name="insy_len_3">200 ile 999 sözcük</string>
     <string name="insy_len_4">1000 sözcük veya daha fazla</string>
     <string name="insy_vocab_title">Kelime dağarcığı</string>
-    <string name="insy_vocab_name_en">İngilizce</string>
+    <string name="insy_vocab_name_en">Latin alfabesi</string>
     <string name="insy_vocab_name_other">diğer dilleriniz</string>
-    <string name="insy_vocab_summary">%1$s dilinde %3$s içinde %2$s farklı sözcük kullandınız.</string>
+    <string name="insy_vocab_summary">%1$s: %3$s içinde %2$s farklı sözcük kullandınız.</string>
     <string name="insy_vocab_row_value">%1$s farklı sözcük</string>
     <string name="insy_vocab_variety">Çeşitlilik puanı %1$s, %2$s üzerinden</string>
     <string name="insy_vocab_note">Puan her 100 sözcükteki benzersiz sözcük ortalamasıdır. Diller ayrı tutulur ve her birinin görünmesi için 300 sözcük gerekir.</string>

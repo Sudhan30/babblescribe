@@ -127,7 +127,7 @@ private const val WORDS_IN_VIEW = 5
             }
             if (hasEnglish && hasTamil) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                    ChoiceChip(stringResource(R.string.insy_tab_en), !showTamil, { tab = "en" }, Modifier.testTag("insight-words-tab-en"))
+                    ChoiceChip(stringResource(R.string.lang_latin_script), !showTamil, { tab = "en" }, Modifier.testTag("insight-words-tab-en"))
                     ChoiceChip(stringResource(R.string.insy_tab_other), showTamil, { tab = "ta" }, Modifier.testTag("insight-words-tab-ta"))
                 }
             }
