@@ -184,31 +184,17 @@ class SecretUndoTest {
         everyShortcut("Pairing token", "code-token")
     }
 
-    private fun storedTokenBackAtAnotherAddress() {
+    // A server that moved keeps its token, and whoever types it has it.
+    @Test fun `the same token entered for a new address is saved there, still with no show control`() {
         serverScreen()
         field("Server address").performTextReplacement(elsewhere)
         field("Pairing token").performTextReplacement(storedToken)
         noShowButton()
-    }
-
-    private fun assertDropped() {
-        assertEquals("", text("Pairing token"))
-        compose.onNodeWithText(app.getString(R.string.server_token_cleared_note)).assertExists()
-        assertEquals("https://gpu.example.com", Connections.get(app, PAIRED_SERVER_ID)!!.baseUrl)
-    }
-
-    @Test fun `the stored token is not saved for another address`() {
-        storedTokenBackAtAnotherAddress()
         compose.onNodeWithText("Save and use my GPU server").performScrollTo().performClick()
         compose.waitForIdle()
-        assertDropped()
-    }
-
-    @Test fun `the stored token is not tested against another address`() {
-        storedTokenBackAtAnotherAddress()
-        compose.onNodeWithText("Test connection").performScrollTo().performClick()
-        compose.waitForIdle()
-        assertDropped()
+        assertEquals(elsewhere, Connections.get(app, PAIRED_SERVER_ID)!!.baseUrl)
+        assertEquals(storedToken, PairedServer.capture(app).second)
+        noShowButton()
     }
 
     @Test fun `a token is a stored one once it is saved, so it has no show control`() {
@@ -219,7 +205,7 @@ class SecretUndoTest {
         compose.onNodeWithText("Save and use my GPU server").performScrollTo().performClick()
         compose.waitForIdle()
         noShowButton()
-        // And the new one is what stays tied to its address.
+        // And the new one is now the value that stays hidden.
         field("Server address").performTextReplacement(elsewhere)
         field("Pairing token").performTextReplacement("new-token-value")
         noShowButton()
