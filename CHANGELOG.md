@@ -14,6 +14,11 @@ the app, it does not belong here.
 * Fixed: leaving a connection form with typed text now asks first, and a shortcut to Settings no longer closes it.
 * Fixed: after polishing fails on a take that is already saved, a new recording no longer warns about unsaved text. With your Custom style it still asks, and says why.
 * Fixed: the word count on the Recorder now follows the phone's language.
+* Fixed: the "Transcript ready" notification now opens the note it announces, also when a newer take exists.
+* Fixed: the question about keeping the floating mic on is no longer missed when the floating mic starts after the app, or lost when you close it and Android then stops the app.
+* Fixed: an edit you save on a language tab of a note stays on that tab, and Original keeps your words.
+* Fixed: the word count on Home, on a note and in its versions now follows your phone's language, and a note no longer says "Polished" twice.
+* Fixed: "Get a key" for Anthropic now opens its current page.
 
 ## 0.35.0: Smoother dictation and notes
 

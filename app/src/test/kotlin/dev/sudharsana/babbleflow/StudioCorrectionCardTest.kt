@@ -78,6 +78,25 @@ class StudioCorrectionCardTest {
         saveOnRecorder("A third fix")
         assertTrue(versions().toString(), "Words saved on the note page" in versions())
     }
+    @Test fun `Save changes on the Recorder never files a fix under a language tab whose text equals the original`() {
+        compose.setContent { dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme(false) { BabbleFlowApp(compose.activity, "studio", history, studio) } }
+        compose.startRecordingOnScreen(compose.activity, studio)
+        compose.onNodeWithContentDescription("Stop and transcribe").performScrollTo().performClick()
+        compose.waitUntilIdling { studio.state.value.phase == StudioPhase.READY && studio.state.value.entryId != null }
+        val id = studio.state.value.entryId!!
+        fun versions() = kotlinx.coroutines.runBlocking { history.versionsOf(id) }
+        // On the note page, the English tab answered with the same words, and it is the version in use.
+        kotlinx.coroutines.runBlocking {
+            val now = history.entry(id)!!
+            history.keepRewrite(id, now.text, "polished_in_en", "m", NoteLabels.hash(now.text), NoteLabels.hash(now.original), history.policy().epoch)!!
+        }
+        compose.onNodeWithTag("result-text").performScrollTo().performTextReplacement(fixed)
+        compose.onNodeWithText("Save changes").performScrollTo().performClick()
+        compose.waitUntilIdling { versions().any { it.text == fixed } }
+        val edit = versions().first { it.text == fixed }
+        assertEquals(VersionKind.EDIT, edit.kind); assertNull(edit.style)
+        assertEquals(listOf(spoken), versions().filter { it.style == "polished_in_en" }.map { it.text })
+    }
     @Test fun `a typed fix then Save edits shows the card`() {
         CorrectionOffers.expansionSource = { emptyList() }
         recordAndFix()
