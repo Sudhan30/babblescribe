@@ -680,6 +680,7 @@
     <string name="leftover_delete">Delete them</string>
     <string name="leftover_keep">Keep</string>
     <string name="leftover_delete_failed">Could not delete that audio. Please try again.</string>
+    <string name="leftover_server_copy_stays">Deleted from this phone, but a copy may still be on the server it was sent to and has to be deleted there.</string>
     <string name="leftover_explain">These may be audio left when notes were deleted before this update, or takes saved while history was off. Listen in Notes before deleting.</string>
     <string name="leftover_confirm_body">This removes their audio from this phone. It cannot be undone.</string>
     <string name="notes_open_recording">Open recording</string>

@@ -317,7 +317,7 @@ object NoteDeletion {
     }
 
     /** What a leftover delete did: how many folders it removed, or why it did nothing. */
-    class LeftoverDelete(val deleted: Int, val refusal: DeleteRefusal? = null)
+    class LeftoverDelete(val deleted: Int, val refusal: DeleteRefusal? = null, val copyMayRemain: Boolean = false)
 
     /**
      * Deletes the recording folders in [ids] that are still leftovers now, and nothing else: notes, meeting records and server copies stay.
@@ -331,15 +331,17 @@ object NoteDeletion {
         if ((studio != null && studio.phase in ACTIVE_PHASES) || passBusy(pass, null)) return LeftoverDelete(0, DeleteRefusal.Busy)
         val removed = withContext(Dispatchers.IO) {
             val recordings = VoiceRecordingStore.get(c)
-            DiscardedTakes.pending(recordings).filter { it in ids }.count { id -> DiscardedTakes.remove(recordings, id) { VoiceDeletionQueue.enqueue(c, it) } }
+            DiscardedTakes.pending(recordings).filter { it in ids }.map { id -> DiscardedTakes.remove(recordings, id) { VoiceDeletionQueue.enqueue(c, it) } }
         }
-        if (!c.appPrefs().getBoolean("save_history", true)) return LeftoverDelete(removed)
+        val gone = removed.count { it != DiscardedTakes.Removal.NOT_DELETED }
+        val copyMayRemain = DiscardedTakes.Removal.COPY_MAY_REMAIN in removed
+        if (!c.appPrefs().getBoolean("save_history", true)) return LeftoverDelete(gone, copyMayRemain = copyMayRemain)
         val result = deleteLeftovers(
             repo, VoiceRecordingStore.get(c), ids, studio, eligibleBefore(c), pass = pass,
             hasMeeting = { MeetingRuntime.get(c).hasMeetingRow(it) }, forgetOrigin = { ShareJobs.get(c).forgetOrigin(it) },
         )
         forgetKept(c)
-        return LeftoverDelete(removed + result.deleted, result.refusal)
+        return LeftoverDelete(gone + result.deleted, result.refusal, copyMayRemain)
     }
 
     internal suspend fun deleteLeftovers(

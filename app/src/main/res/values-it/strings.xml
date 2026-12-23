@@ -675,6 +675,7 @@
     <string name="leftover_delete">Eliminali</string>
     <string name="leftover_keep">Tieni</string>
     <string name="leftover_delete_failed">Impossibile eliminare questo audio. Riprova.</string>
+    <string name="leftover_server_copy_stays">Eliminato da questo telefono, ma una copia potrebbe essere ancora sul server a cui è stato inviato e va eliminata lì.</string>
     <string name="leftover_explain">Potrebbero essere audio rimasti quando le note sono state eliminate prima di questo aggiornamento, o registrazioni salvate con la cronologia disattivata. Ascoltale in Note prima di eliminarle.</string>
     <string name="leftover_confirm_body">Questo rimuove il loro audio da questo telefono. Non si può annullare.</string>
     <string name="notes_open_recording">Apri registrazione</string>

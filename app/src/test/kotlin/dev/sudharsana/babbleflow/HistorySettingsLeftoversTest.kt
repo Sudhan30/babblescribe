@@ -153,6 +153,29 @@ class HistorySettingsLeftoversTest {
         compose.onNodeWithText(count(1)).assertExists()
     }
 
+    private fun deleteStuck(serverUrl: String) {
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        leftover("stuck", VoiceRecording.DISCARDED)
+        audio.modify("stuck") { it.copy(serverUrl = serverUrl) }
+        show()
+        compose.waitUntilIdling { rowCount() == 1 }
+        confirmDelete()
+    }
+    private fun shown(text: String) = compose.waitUntilIdling { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    /** Nothing is paired, so the server delete cannot be queued: the audio still goes, and the person is told. */
+    @Test fun `deleting a take that may have a server copy nothing can reach says so`() {
+        deleteStuck("https://old.example")
+        shown(compose.activity.getString(R.string.leftover_server_copy_stays))
+        assertFalse(audio.exists("stuck"))
+    }
+
+    @Test fun `deleting a take that never named a server says nothing about a server`() {
+        deleteStuck("")
+        shown(compose.activity.resources.getQuantityString(R.plurals.leftover_deleted_count, 1, 1))
+        compose.onNodeWithText(compose.activity.getString(R.string.leftover_server_copy_stays)).assertDoesNotExist()
+    }
+
     @Test fun `turning Save notes in history off hides the row and turning it on shows it again`() {
         leftover("a")
         show()

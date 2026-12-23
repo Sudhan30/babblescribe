@@ -675,6 +675,7 @@
     <string name="leftover_delete">删除</string>
     <string name="leftover_keep">保留</string>
     <string name="leftover_delete_failed">无法删除这段音频，请重试。</string>
+    <string name="leftover_server_copy_stays">已从此手机删除，但发送到的服务器上可能仍有副本，需要在该服务器上删除。</string>
     <string name="leftover_explain">它们可能是本次更新前删除笔记时遗留的音频,也可能是关闭历史记录时保存的录音。删除前请先在“笔记”中试听。</string>
     <string name="leftover_confirm_body">这会从本手机上移除它们的音频,且无法撤销。</string>
     <string name="notes_open_recording">打开录音</string>

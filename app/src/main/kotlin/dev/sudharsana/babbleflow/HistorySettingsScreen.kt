@@ -80,7 +80,8 @@ import java.time.LocalDate
                 scope.launch {
                     runCatching { NoteDeletion.deleteLeftovers(c, leftovers, studio()) }
                         .onSuccess { result ->
-                            if (result.refusal != null) onResult(c.getString(R.string.delete_note_busy), true)
+                            if (result.copyMayRemain) onResult(c.getString(R.string.leftover_server_copy_stays), true)
+                            else if (result.refusal != null) onResult(c.getString(R.string.delete_note_busy), true)
                             else onResult(c.resources.getQuantityString(R.plurals.leftover_deleted_count, result.deleted, result.deleted), false)
                         }
                         .onFailure { onResult(c.getString(R.string.leftover_delete_failed), true) }
