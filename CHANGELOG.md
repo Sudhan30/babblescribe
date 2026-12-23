@@ -9,6 +9,44 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Fixed: a note page now shows the note's current words when you come back to it, and version history keeps versions in the order they were made.
+* Fixed: words you type on the Recorder stay when you leave the screen or rotate the phone.
+* Fixed: words you type in a note opened from Home are no longer lost or hidden after you move between tabs.
+* Fixed: leaving a connection form with typed text now asks first, and a shortcut to Settings no longer closes it.
+* Fixed: after polishing fails on a take that is already saved, a new recording no longer warns about unsaved text. With your Custom style it still asks, and says why.
+* Fixed: the word count on the Recorder now follows the phone's language.
+* Fixed: a voice command that finishes after the screen turns off no longer changes the text field. The answer is copied instead.
+* Fixed: when a voice command answer cannot replace your text because you moved on, the floating mic now says it was copied.
+* Fixed: the floating mic now also refuses a password field while the app is showing the password.
+* Fixed: after you rotate or unfold the phone, the floating mic stays on its edge at the height you chose.
+* Fixed: a floating mic kept on the right no longer jumps to the left edge after a take.
+* Fixed: when a floating mic voice command fails or is refused, the words you dictated before it are still inserted or copied.
+* Fixed: a floating mic voice command in an empty field no longer treats the grey placeholder as your text, and the answer can now go into that field.
+* Fixed: opening Settings from a floating mic error no longer discards the failed take. It stays until you dismiss it or start another take. Retry works unless you changed the speech connection or its key.
+* Fixed: when a meeting is too long for one note, the Meeting page now says the note holds only the first part. While the full transcript without speakers is still on the phone, you can export it there.
+* Fixed: finding speakers again now warns you first when it would replace that full transcript, and a meeting that already has a note stays usable if the new pass fails or is cancelled.
+* Fixed: a transcript without speakers that was interrupted now carries on from where it stopped instead of sending the whole meeting again.
+* Fixed: an interrupted meeting opened from Notes now says it stopped early and lets you finish it, instead of saying it is no longer on this phone.
+* Fixed: after you edit a meeting note, the Meeting page now says so, Copy and Share use your edited text, and renaming a speaker no longer overwrites it.
+* Fixed: going back to the Meeting page while a continued meeting is recording no longer says the meeting is not on this phone.
+* Fixed: a meeting whose new pass did not finish still shows its note, with Copy, Share and Open as note, and a cut note whose full text can no longer be exported offers the transcript without speakers again.
+* Fixed: restoring the same backup again no longer fails after you edit, rename or pin a restored copy. Your copy stays as it is and a failed restore says so in its window.
+* Fixed: one note that cannot be read no longer hides your other notes or stops a restore. Home and Notes say how many could not be read.
+* Fixed: a recovery key you already saved is no longer replaced by Create recovery key on the voice archive card or by closing an older key window.
+* Fixed: closing the new recovery key window before you confirm no longer makes a different key next time, unless Android closed the app in between.
+* Fixed: a copied recovery key is now cleared from the clipboard after a minute, from both buttons.
+* Fixed: a voice archive export or restore keeps its progress and result when you rotate the phone or leave the Backup screen.
+* Fixed: Fix punctuation, Polish and Try it now give This phone polishing enough time to finish, also when its model has to load first.
+* Fixed: polishing keeps words you said such as "Here is the result:" and your own quote marks.
+* Fixed: when This phone polishing returns only part of what you said, your original words are now kept and you are told.
+* Fixed: Transcribe again and Retry polishing with a polishing step you choose now polish instead of saying the settings changed.
+* Fixed: the status of a failed, cancelled or rejected call in Usage is now in your phone's language.
+* Fixed: after you change time zone, the usage figures for today follow the new time without restarting the app.
+* Fixed: the shared weekly recap now uses the right plural for each word count and writes large numbers like the rest of Insights.
+* Fixed: in French, June and July now have different names in the Insights year calendar.
+* Fixed: in Japanese, Chinese, Thai and other text written without spaces, Your words and Vocabulary now count words instead of whole clauses, and Your words leaves out common small words in Japanese and Chinese.
+* Fixed: Insights now calls words in the Latin alphabet Latin script, instead of saying they are English when they may be Spanish, French or another language.
+* Fixed: searching your notes now ignores a space before or after the words, such as the one a keyboard suggestion adds.
 * Fixed: the Recorder no longer says a Private session is never uploaded. A speech service or your server still gets the audio, unless that step skips private sessions.
 * Fixed: after Cancel or Undo, the voice keyboard and the floating mic no longer say the audio or words are in Notes when history is off or the session is private.
 * Fixed: Insights now writes dates the way your phone's language does, so Japanese and Chinese no longer put the day or month in front of the year, and Russian names a month correctly.
