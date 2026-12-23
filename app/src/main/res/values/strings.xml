@@ -2022,6 +2022,8 @@
     <string name="studio_close_failed_title">Close without retrying?</string>
     <string name="studio_close_failed_body">This recording is not saved. If you close it, its audio is gone and you cannot retry.</string>
     <string name="studio_close_failed_keep">Keep for retry</string>
+    <string name="studio_stop_discard_title">Stop and discard this recording?</string>
+    <string name="studio_stop_discard_keep">Keep transcribing</string>
     <string name="l10n_st_choose_speech_connection">Choose a speech connection</string>
     <string name="l10n_st_choose_offline_model">Choose an offline model</string>
     <string name="l10n_st_route_on_phone">On phone</string>
@@ -2293,6 +2295,8 @@
     <string name="l10n_fin_a_suffix_private">private session</string>
     <string name="l10n_fin_a_suffix_nosave">history not saved</string>
     <string name="l10n_fin_a_settings_changed">Speech connection settings changed. Record again to use your new selection.</string>
+    <string name="studio_settings_changed_retry">Speech connection settings changed. Put the old setting back to retry.</string>
+    <string name="studio_retry_audio_deleted">This recording was deleted, so it cannot be retried.</string>
     <string name="l10n_fin_a_history_off">History is off; copy or share these words</string>
     <string name="l10n_fin_a_save_failed">Could not save history. Your text is still here to copy.</string>
     <string name="l10n_fin_a_removed_history">Removed from history · this text is still here to copy</string>

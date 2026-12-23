@@ -2019,6 +2019,8 @@
     <string name="studio_close_failed_title">Fermer sans réessayer ?</string>
     <string name="studio_close_failed_body">Cet enregistrement n\'est pas sauvegardé. Si vous le fermez, son audio sera perdu et vous ne pourrez plus réessayer.</string>
     <string name="studio_close_failed_keep">Garder pour réessayer</string>
+    <string name="studio_stop_discard_title">Arrêter et supprimer cet enregistrement ?</string>
+    <string name="studio_stop_discard_keep">Continuer la transcription</string>
     <string name="l10n_st_choose_speech_connection">Choisissez une connexion vocale</string>
     <string name="l10n_st_choose_offline_model">Choisissez un modèle hors ligne</string>
     <string name="l10n_st_route_on_phone">Sur le téléphone</string>
@@ -2290,6 +2292,8 @@
     <string name="l10n_fin_a_suffix_private">session privée</string>
     <string name="l10n_fin_a_suffix_nosave">historique non enregistré</string>
     <string name="l10n_fin_a_settings_changed">Les réglages de la connexion vocale ont changé. Enregistrez à nouveau pour utiliser votre nouveau choix.</string>
+    <string name="studio_settings_changed_retry">Les réglages de la connexion vocale ont changé. Rétablissez l\'ancien réglage pour réessayer.</string>
+    <string name="studio_retry_audio_deleted">Cet enregistrement a été supprimé, impossible de réessayer.</string>
     <string name="l10n_fin_a_history_off">L\'historique est désactivé ; copiez ou partagez ce texte</string>
     <string name="l10n_fin_a_save_failed">Impossible d\'enregistrer l\'historique. Votre texte est toujours ici pour être copié.</string>
     <string name="l10n_fin_a_removed_history">Retiré de l\'historique · ce texte est toujours ici pour être copié</string>

@@ -67,6 +67,8 @@ data class StudioState(val phase:StudioPhase=StudioPhase.IDLE,val level:Float=0f
     val draftBase:String?=null,
     /** The editor's words were replaced by something other than typing (a draft applied, Show as spoken), so the next save offers no corrections. */
     val draftRewritten:Boolean=false,
+    /** The words a save of this take is writing right now, or null. Until it ends, words typed back to [text] are still an unsaved draft. */
+    val pendingSave:String?=null,
     /**
      * The words that a surface confirmed it delivered: set by [StudioController.clipboardFinished] with true and [StudioController.keyboardDelivered] with true, never by a
      * failed copy, a field that changed, or the start of a copy. It holds the text itself, so any later change of the shown text (an edit, Retry polishing, a new result)
@@ -676,6 +678,8 @@ class StudioController(
                 val measured=timing?.let {t->t.copy(readyAt=if(polishRan)now() else t.speechDoneAt)};timing=null
                 measured?.let {runCatching {takeTimings(it)}}
                 val entry=entry(text,selected,pcm.durationMs,measured)
+                // With history off the save is refused, so no note can come to name this audio.
+                if((policy ?: history.policy(true)).enabled && history.policy().enabled)noteMayName=true
                 val saved=runCatching {if(text.text.isBlank())false else history.save(entry,policy ?: history.policy(true)) {permit.get()}}
                 if(saved.getOrDefault(false))keepSaved()
                 if(saved.getOrDefault(false))suggestTitle(entry,text,selected,(policy ?: history.policy(true)).epoch)
@@ -867,7 +871,7 @@ class StudioController(
             return text.copy(cleanupOutcome=if(selected.cleanupWarning!=null)"raw_fallback" else "none")
         }
         val source=document ?: return text
-        val ticket=generation;val session=id
+        val ticket=generation;val session=id;val run=kotlinx.coroutines.currentCoroutineContext()[Job]
         val total=runCatching {FaithfulCleanup.sections(source.parts()).count()}.getOrDefault(0)
         val styleId=selectedRoute.style.id
         val opening=when(styleId) {PolishStyles.FILLERS->context.getString(R.string.l10n_fin_a_removing_filler);PolishStyles.CUSTOM->context.getString(R.string.l10n_fin_a_polishing_style);else->context.getString(R.string.l10n_fin_a_polishing_punct)}
@@ -876,7 +880,7 @@ class StudioController(
         val reported=selectedRoute.copy(report=CleanupReport(selected.run?.id ?: UUID.randomUUID().toString(),selected.privateTake,selected.run?.epoch))
         val output=cleaner.clean(source,reported,selected.requestedLanguage() ?: text.language ?: "auto",Dictionary.recognitionTerms(selected.vocabulary)) {part->
             // Part 0 is a whole note in one request: there are no part numbers to show.
-            mutable.update {if(ticket==generation && it.phase==StudioPhase.PROCESSING && it.sessionId==session)it.copy(message=if(part==0)opening else context.getString(R.string.l10n_fin_a_polishing_part,part),section=part,sections=if(part==0)0 else total) else it}
+            mutable.update {if(run?.isActive!=false && ticket==generation && it.phase==StudioPhase.PROCESSING && it.sessionId==session)it.copy(message=if(part==0)opening else context.getString(R.string.l10n_fin_a_polishing_part,part),section=part,sections=if(part==0)0 else total) else it}
         }
         return text.copy(text=output.text,warning=output.warning ?: text.warning,textProcessingMs=output.elapsedMs,cleanupOutcome=output.outcome,cleanupModel=output.model,
             cleanupStyle=output.style?.takeIf {it!=PolishStyles.LIGHT && output.outcome in setOf("cleaned","partial","empty")},editStyleHint=output.editStyleHint,
@@ -903,14 +907,20 @@ class StudioController(
         }
         val selected=previous.copy(automaticCleanup=cleanup,cleanupWarning=null,cloudAllowed=cloudNow);route=selected
         val ticket=generation;val permit=active
+        beforeCleanupRetry=mutable.value
+        noteMayName=true
         mutable.update {it.copy(phase=StudioPhase.PROCESSING,stage=StudioStage.CLEANING,copyPending=false,cleanupRetry=false,section=0,sections=0)}
         runCatching(processingStarted)
         processing=sessionScope.launch {
+            // Stop transcription cancels this job and nothing else of the take, so this run also asks whether it was stopped.
+            val run=coroutineContext[Job]!!
             try {
                 val output=withContext(Dispatchers.IO) {expandSnippets(finishCleanup(text.copy(warning=null),selected))}
                 if(ticket!=generation || !permit.get())return@launch
                 val saveResult=if(output.text.isNotBlank())runCatching {history.save(entry(output,selected,mutable.value.durationMs),policy ?: history.policy(true),
-                    kind=VersionKind.POLISH) {permit.get()}} else Result.success(false)
+                    kind=VersionKind.POLISH) {permit.get() && run.isActive}} else Result.success(false)
+                // The save waits off the main thread: a Stop or a close that came in meanwhile wins, and this run writes nothing more.
+                if(ticket!=generation || !permit.get() || !run.isActive)return@launch
                 val saved=saveResult.getOrDefault(false)
                 if(saved && ticket==generation)keepSaved()
                 if(saved)suggestTitle(entry(output,selected,mutable.value.durationMs),output,selected,(policy ?: history.policy(true)).epoch)
@@ -924,6 +934,34 @@ class StudioController(
             catch(_:Exception) {if(ticket==generation)mutable.update {it.copy(phase=StudioPhase.READY,text=text,cleanupRetry=true,retryIsCustom=selected.usesCustomStyle(),message=context.getString(R.string.l10n_fin_a_polish_unavailable))}}
         }
         failIfStuck(processing,ticket)
+    }
+    /** The result as it was when the running Retry polishing began, for [stopTranscription]. */
+    private var beforeCleanupRetry:StudioState?=null
+    /**
+     * The Recorder's Stop transcription would delete the only copy of this take's audio: it is not transcribed yet and it is temporary (a private
+     * take, history off), or history was switched off during it. The screen asks before it calls [cancel].
+     */
+    fun stopLosesAudio():Boolean {
+        val s=mutable.value
+        if(s.phase!=StudioPhase.PROCESSING || s.text!=null)return false
+        // No audio yet: the capture thread is still finishing the take, and the history rule it began with says whether it will be kept.
+        val pcm=audio ?: return policy?.enabled!=true || !history.policy().enabled
+        if(pcm.temporary)return true
+        val record=pcm.recording ?: return false
+        return doomed?.second==record.id || capturedPolicy?.let {!keeps(it,record)}==true
+    }
+    /**
+     * The Recorder's Stop transcription. While Retry polishing runs, the result that was already there comes back and nothing of the take is dropped.
+     * Otherwise it is [cancel], which the other surfaces call directly. A tap that arrives after the take finished does nothing.
+     */
+    fun stopTranscription() {
+        val s=mutable.value
+        if(s.phase!=StudioPhase.PROCESSING)return
+        if(s.text==null) {cancel();return}
+        val before=beforeCleanupRetry?.takeIf {it.sessionId==s.sessionId} ?: return
+        processing?.cancel();processing=null
+        mutable.update {it.copy(phase=StudioPhase.READY,stage=before.stage,message=before.message,copyPending=before.copyPending,cleanupRetry=true,
+            retryIsCustom=before.retryIsCustom,section=0,sections=0)}
     }
     @Volatile private var ownsNote=false
     /** The saved note's text when a Transcribe again pass began, and whether this pass produced a new version of it. */
@@ -1012,12 +1050,17 @@ class StudioController(
     fun retry() {
         val pcm=audio ?: return;val selected=route ?: return
         if(mutable.value.phase!=StudioPhase.ERROR || !mutable.value.retry)return
+        // A kept take is listed in Notes while it is held here, and can be deleted there. Then there is nothing left to send.
+        val stored=pcm.recording
+        if(!pcm.temporary && stored!=null && pcm.store?.exists(stored.id)==false) {
+            mutable.update {it.copy(message=context.getString(R.string.studio_retry_audio_deleted),retry=false)};return
+        }
         capturedPolicy=null   // the take has ended: a Cancel of this retry never deletes it
         val frozen=frozenLanguage
         if(frozen!=null && selected.pairLanguage!=frozen) {
             // The route at the end of the recording could not be captured: the start route is never used. Capture for the frozen language now, with the same privacy rules.
             val fresh=runCatching {gate(languageRoute(frozen,selected.run?.discardingSetup() ?: FlowRun()),selected.privateTake).copy(run=selected.run)}.getOrNull()?.let {it.copy(flipped=flippedFrom(mutable.value.startLanguage,frozen))}
-            if(fresh==null) {mutable.update {it.copy(message=context.getString(R.string.l10n_fin_a_settings_changed),retry=false)};return}
+            if(fresh==null) {settingsChanged(pcm);return}
             frozenLanguage=null;route=fresh;timing=null
             val ticket=generation
             mutable.update {it.copy(phase=StudioPhase.PROCESSING,message=context.getString(R.string.l10n_fin_a_turning),retry=false,failure=null)}
@@ -1064,10 +1107,18 @@ class StudioController(
                 process(generation,pcm,next,resume=true,loadOnce=true)
                 return
             }
-            mutable.update {it.copy(message=context.getString(R.string.l10n_fin_a_settings_changed),retry=false)};return
+            settingsChanged(pcm);return
         }
         timing=null // a retried take is not measured: its Stop to text time would include the wait
         process(generation,pcm,selected,resume=true,loadOnce=true)
+    }
+    /**
+     * Retry is refused because the settings no longer say where this take was going, so nothing is sent. A take kept in Notes ends here. A temporary
+     * one is the only copy of its audio: Retry stays, so the old setting can be put back, and closing it asks first.
+     */
+    private fun settingsChanged(pcm:CapturedAudio) {
+        val keep=pcm.temporary
+        mutable.update {it.copy(message=context.getString(if(keep)R.string.studio_settings_changed_retry else R.string.l10n_fin_a_settings_changed),retry=keep)}
     }
     suspend fun exportText(out:java.io.OutputStream,original:Boolean=false)=withContext(Dispatchers.IO) {
         val source=document ?: error("Open a recording first")
@@ -1081,13 +1132,16 @@ class StudioController(
     fun setDraft(sessionId:String,words:String,typed:Boolean=true) {mutable.update {state->
         val shown=state.text
         if(state.sessionId!=sessionId || shown==null)state
-        else state.copy(draft=words,draftDirty=words!=shown.text,draftBase=state.draftBase ?: NoteLabels.hash(shown.text),draftRewritten=state.draftRewritten || !typed)
+        else state.copy(draft=words,draftDirty=words!=shown.text || (state.pendingSave!=null && words!=state.pendingSave),draftBase=state.draftBase ?: NoteLabels.hash(shown.text),draftRewritten=state.draftRewritten || !typed)
     }}
     /** [words] are saved now. Anything typed since the save began is still a draft, over them. */
     private fun StudioState.savedAs(words:String):StudioState {
         val newer=draft?.takeIf {it!=words}
-        return copy(draft=newer,draftDirty=newer!=null,draftBase=newer?.let {NoteLabels.hash(words)},draftRewritten=newer!=null && draftRewritten)
+        return copy(draft=newer,draftDirty=newer!=null,draftBase=newer?.let {NoteLabels.hash(words)},draftRewritten=newer!=null && draftRewritten,pendingSave=null)
     }
+    /** A save of the take [sessionId] outside this class (Save changes) began with [words]; [saveEnded] must follow, however it ends. */
+    fun saveStarted(sessionId:String,words:String) {mutable.update {if(it.sessionId!=sessionId)it else it.copy(pendingSave=words)}}
+    fun saveEnded(sessionId:String) {mutable.update {if(it.sessionId!=sessionId)it else it.copy(pendingSave=null)}}
     fun saveResult(edited:String?=null) {
         val original=mutable.value.text ?: return
         val text=original.edited(edited ?: original.text)
@@ -1095,13 +1149,14 @@ class StudioController(
         val selected=route ?: return
         if(mutable.value.saving || mutable.value.privateResult)return
         val ticket=generation;val permit=active
-        mutable.update {it.copy(saving=true)}
+        mutable.update {it.copy(saving=true,pendingSave=text.text)}
+        noteMayName=true
         sessionScope.launch {
             runCatching {history.save(entry(text,selected,mutable.value.durationMs),history.policy(),kind=VersionKind.EDIT,visit="studio:$id") {permit.get()}}
                 .onSuccess {saved->
                     if(saved && ticket==generation)keepSaved()
                     if(ticket==generation)mutable.update {it.copy(text=text,entryId=if(saved)id else null,saving=false,message=if(saved)context.getString(R.string.l10n_fin_a_saved_phone) else context.getString(R.string.l10n_fin_a_history_off)).savedAs(text.text)}}
-                .onFailure {if(ticket==generation)mutable.update {s->s.copy(saving=false,
+                .onFailure {if(ticket==generation)mutable.update {s->s.copy(saving=false,pendingSave=null,
                     message=if(it is VersionKeepException)VersionKeepException.MESSAGE else context.getString(R.string.l10n_fin_a_save_failed))}}
         }
     }
@@ -1135,7 +1190,8 @@ class StudioController(
                 }
             }
         }
-        resetAudio();route=null;override=null;rerunSession=false;timing=null;frozenLanguage=null
+        // A note this run created is being discarded just above, so it does not count as keeping the audio.
+        resetAudio(dropping=id.takeIf {discardPending && ownsNote});route=null;override=null;rerunSession=false;timing=null;frozenLanguage=null
         // A cancel ends the take and spends the switch, except for a keyboard (ephemeral) take, which never spent it, and a take that never began.
         mutable.update {StudioState(privateSession=it.privateSession && (it.ephemeral || (it.phase==StudioPhase.ERROR && it.failure?.fault in NEVER_BEGAN))).carry(it)}
     }
@@ -1243,8 +1299,17 @@ class StudioController(
         withContext(bookkeeping) {runCatching {store.keepAfterAll(recordingId)}}
         VoiceSyncWorker.schedule(context)
     }
-    private fun resetAudio() {
-        doomed?.let {(store,recordingId)->bookkeepingScope.launch {runCatching {DiscardedTakes.purge(store,recordingId,enqueueServerDelete,deleteRecording)}}}
+    /** A save of the take that is held now began, so a note may name its audio although [keepSaved] never ran. */
+    private var noteMayName=false
+    private fun resetAudio(dropping:String?=null) {
+        val saveBegun=noteMayName;noteMayName=false
+        doomed?.let {(store,recordingId)->bookkeepingScope.launch {runCatching {
+            // A save that was still running when the take was closed may have written the note. This read waits for it: audio a note names is kept.
+            // Only asked after a save of this take began, so every other marked take is deleted in this one step.
+            val named=saveBegun && runCatching {history.audioUsers(recordingId)}.getOrNull()?.ids?.any {it!=dropping}==true
+            if(named) {store.keepAfterAll(recordingId);VoiceSyncWorker.schedule(context)}
+            else DiscardedTakes.purge(store,recordingId,enqueueServerDelete,deleteRecording)
+        }}}
         doomed=null;awaitingPhoneModel=false;audio?.dispose();audio=null;capturedPolicy=null;document=null;abandonTake()
     }
     /** A take that ends or is dropped before polishing: its speech model closes and a warm-up that is still running is stopped. */
@@ -1492,6 +1557,10 @@ class StudioViewModel internal constructor(private val controller:StudioControll
     fun acceptEdits(text:String)=controller.acceptEdits(text)
     fun setDraft(sessionId:String,words:String,typed:Boolean=true)=controller.setDraft(sessionId,words,typed)
     fun saveResult(edited:String?=null)=controller.saveResult(edited)
+    fun saveStarted(sessionId:String,words:String)=controller.saveStarted(sessionId,words)
+    fun saveEnded(sessionId:String)=controller.saveEnded(sessionId)
+    fun stopLosesAudio()=controller.stopLosesAudio()
+    fun stopTranscription()=controller.stopTranscription()
     fun onHidden()=controller.onHidden()
     override fun onCleared() {if(owned)controller.close();super.onCleared()}
     class Factory(private val context:Context,private val history:TranscriptRepository):ViewModelProvider.Factory {
@@ -1528,7 +1597,7 @@ internal class LiveTakeState(private val inner:MutableStateFlow<StudioState>):Mu
      */
     private fun settle(written:StudioState):StudioState {
         // A draft that says what the text says (typed back, or a late result that matches it) is no draft.
-        val next=if(written.draft!=null && written.draft==written.text?.text)written.copy(draft=null,draftDirty=false,draftBase=null,draftRewritten=false) else written
+        val next=if(written.draft!=null && written.draft==written.text?.text && (written.pendingSave==null || written.draft==written.pendingSave))written.copy(draft=null,draftDirty=false,draftBase=null,draftRewritten=false) else written
         if(!(next.privateSession || next.takePrivate) || next.phase!=StudioPhase.ERROR || next.retry)return next
         // A take that never began keeps the switch armed for the next try; any other error ends the take and the switch with it. An ephemeral take never spent the switch.
         val keep=next.ephemeral || next.failure?.fault in NEVER_BEGAN

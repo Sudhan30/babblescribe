@@ -57,6 +57,17 @@ object LiveWork {
     /** The ids of every live job, as one snapshot. */
     fun ids(): Set<String> = mutable.value.mapTo(HashSet()) { it.id }
 
+    /**
+     * The ids whose audio a job is working on now. A take the controller only holds (a failed take, a result on screen) is not one: its saved audio
+     * is listed in Notes like any other.
+     */
+    fun busyIds(): Set<String> = busyIds(mutable.value)
+
+    fun busyIds(jobs: Set<LiveJob>): Set<String> = jobs.filter { it.kind != LiveKind.TAKE }.mapTo(HashSet()) { it.id }
+
+    /** Whether [id] is in [busyIds]. */
+    fun isBusy(id: String): Boolean = mutable.value.any { it.id == id && it.kind != LiveKind.TAKE }
+
     /** Whether a job other than a take has [id]. A take keeps its own phase rules in [NoteDeletion]. */
     fun isLiveOutsideTake(id: String): Boolean = id.isNotBlank() && mutable.value.any { it.id == id && it.kind != LiveKind.TAKE && it.kind != LiveKind.TAKE_RUNNING }
 

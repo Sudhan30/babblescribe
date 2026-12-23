@@ -63,6 +63,7 @@ class RecorderDraftTest {
     }
     private val originalExpansions = CorrectionOffers.expansionSource
     private val spoken = "Hello world."
+    private val database = "rd-${UUID.randomUUID()}.db"
 
     private class Mic : StudioAudioSource {
         var complete: ((CapturedAudio) -> Unit)? = null
@@ -75,7 +76,7 @@ class RecorderDraftTest {
         val c = compose.activity; c.appPrefs().edit().clear().commit()
         shadowOf(c.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "rd-${UUID.randomUUID()}.db"), gate), null,
+        history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, database), gate), null,
             NoteVersions(NoteVersionDatabase(c, "rdv-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
         val profile = ProviderProfile("fixture", "My GPU", "speech", "transcription", "https://speech.example/v1", "whisper-large-v3", allowNoKey = true)
         c.saveConnection(profile, ""); c.activateSpeech(profile)
@@ -188,6 +189,51 @@ class RecorderDraftTest {
         assertStillUnsaved("first fix and more")
         assertEquals(spoken, noteText())
         assertEquals(spoken, studio.state.value.text?.text)
+    }
+
+    @Test fun `words put back while Save changes runs stay as unsaved, not replaced by what was saved`() {
+        screen(); type("first fix")
+        tapAndHold("Save changes")
+        type(spoken)
+        gate.letGo()
+        compose.waitUntilIdling { studio.state.value.text?.text == "first fix" }
+        assertStillUnsaved(spoken)
+        assertEquals("first fix", noteText())
+        saveChanges()
+        assertEquals(spoken, noteText())
+    }
+
+    @Test fun `words put back while a failing Save changes runs leave nothing unsaved`() {
+        screen(); type("first fix")
+        tapAndHold("Save changes")
+        type(spoken)
+        gate.letGoAndFail()
+        val failed = compose.activity.getString(R.string.l10n_dr_st_save_failed)
+        compose.waitUntilIdling { compose.onAllNodesWithText(failed).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        assertEquals(spoken, editor())
+        assertFalse(studio.state.value.draftDirty)
+        assertNull(studio.state.value.pendingSave)
+    }
+
+    @Test fun `words put back while Save as note runs stay as unsaved, not replaced by what was saved`() {
+        unsavedTake(); type("first fix")
+        tapAndHold("Save as note")
+        type(spoken)
+        gate.letGo()
+        compose.waitUntilIdling { !studio.state.value.saving && studio.state.value.entryId != null }
+        assertStillUnsaved(spoken)
+        assertEquals("first fix", noteText())
+    }
+
+    @Test fun `one note that cannot be read does not stop Save changes`() {
+        screen()
+        val lostKey = AesHistoryCipher(KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().let { key -> { key } })
+        TranscriptStore(TranscriptDatabase(compose.activity, database), lostKey)
+            .put(TranscriptEntry(id = UUID.randomUUID().toString(), createdAt = 1, text = "lost words", original = "lost words", provider = "Groq", model = "whisper-large-v3"))
+        type("first fix")
+        saveChanges()
+        assertEquals("first fix", noteText())
     }
 
     private fun aSaveEndsInANewTake(fail: Boolean) {

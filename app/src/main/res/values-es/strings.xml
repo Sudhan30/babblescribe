@@ -2016,6 +2016,8 @@
     <string name="studio_close_failed_title">¿Cerrar sin reintentar?</string>
     <string name="studio_close_failed_body">Esta grabación no está guardada. Si la cierras, su audio se pierde y no podrás reintentar.</string>
     <string name="studio_close_failed_keep">Conservar para reintentar</string>
+    <string name="studio_stop_discard_title">¿Detener y descartar esta grabación?</string>
+    <string name="studio_stop_discard_keep">Seguir transcribiendo</string>
     <string name="l10n_st_choose_speech_connection">Elige una conexión de voz</string>
     <string name="l10n_st_choose_offline_model">Elige un modelo sin conexión</string>
     <string name="l10n_st_route_on_phone">En el teléfono</string>
@@ -2287,6 +2289,8 @@
     <string name="l10n_fin_a_suffix_private">sesión privada</string>
     <string name="l10n_fin_a_suffix_nosave">historial no guardado</string>
     <string name="l10n_fin_a_settings_changed">Cambió la configuración de la conexión de voz. Vuelve a grabar para usar tu nueva selección.</string>
+    <string name="studio_settings_changed_retry">Cambió la configuración de la conexión de voz. Restaura el ajuste anterior para reintentar.</string>
+    <string name="studio_retry_audio_deleted">Esta grabación se borró, así que no se puede reintentar.</string>
     <string name="l10n_fin_a_history_off">El historial está desactivado; copia o comparte este texto</string>
     <string name="l10n_fin_a_save_failed">No se pudo guardar el historial. Tu texto sigue aquí para copiarlo.</string>
     <string name="l10n_fin_a_removed_history">Eliminado del historial · este texto sigue aquí para copiarlo</string>

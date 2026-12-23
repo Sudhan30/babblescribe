@@ -13,8 +13,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -285,10 +287,14 @@ object NotesIndexSources {
             val epoch = history.policy().epoch
             return meetings.noteIds(epoch).mapNotNull { id -> meetings.getMeeting(id, epoch)?.let { id to it } }.toMap()
         }
-        override fun liveIds() = LiveWork.ids()
+        override fun liveIds() = LiveWork.busyIds()
         override fun shareJobIds() = shareJobs()
         override fun isLive(id: String) = live(id)
-        override val changes: Flow<Long> = changesOnly(history.changes, recordings.changes)
+        // A job that lets go of a recording (a take that failed) changes the list although no store did.
+        override val changes: Flow<Long> = merge(
+            changesOnly(history.changes, recordings.changes),
+            LiveWork.jobs.map { LiveWork.busyIds(it) }.distinctUntilChanged().drop(1).map { 0L },
+        )
         override val recording = recording
     }
 }
