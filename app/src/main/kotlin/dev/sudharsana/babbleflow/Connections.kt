@@ -391,11 +391,34 @@ object Connections {
         if (connection.kind != ConnectionKind.PAIRED) return removeNow(c, connection)
         // Nothing goes on talking to the server, and no waiting server delete keeps its token. A failure in the queue stops with nothing removed.
         val stored = get(c, connection.id) ?: connection
-        val token = SecureKeyStorage.profileApiKey(c, stored.id)
+        // A token that cannot be read right now stops here, with nothing removed: it could not be refused afterwards.
+        val token = SecureKeyStorage.readableProfileApiKey(c, stored.id)
         val origin = connectionOrigin(stored.baseUrl)
         // Another connection the person keeps may use the same address and key: that one goes on working.
         val kept = all(c).any { it.id != stored.id && connectionOrigin(it.baseUrl) == origin && runCatching { SecureKeyStorage.profileApiKey(c, it.id) }.getOrNull() == token }
-        PairedForgets.removing(if (kept) null else stored.baseUrl to token) { synchronized(VoiceDeletionQueue.lock) { VoiceDeletionQueue.forget(c); removeNow(c, connection) } }
+        PairedForgets.removing(if (kept) null else stored.baseUrl to token) {
+            // Before the flow changes, so no waiting file is started on another step in between.
+            pauseSharedFiles(c)
+            synchronized(VoiceDeletionQueue.lock) { VoiceDeletionQueue.forget(c); removeNow(c, connection) }
+            // An older copy of the token may be left where another step was noted as the selected one.
+            if (!kept && token.isNotBlank() && SecureKeyStorage.serverApiKey(c) == token) SecureKeyStorage.saveServerApiKey(c, "")
+        }
+    }
+
+    /**
+     * A shared file that already has some of its words does not go on with another step by itself: it waits for Continue. The one that is
+     * running stops on its own, and one that has not begun takes the flow as it is then.
+     */
+    private fun pauseSharedFiles(c: Context) {
+        val jobs = ShareJobs.get(c)
+        var paused = false
+        jobs.all().forEach { job ->
+            jobs.update(job.id) {
+                if (!it.state.runnable || it.piecesDone == 0 || LiveJob(it.id, LiveKind.SHARE_IMPORT) in LiveWork.jobs.value) it
+                else it.copy(state = ShareState.PAUSED_ASK, failure = ShareFailure.ROUTE_FORGOTTEN).also { paused = true }
+            }
+        }
+        if (paused) runCatching { ShareImportService.postContinueNotice(c, ShareFailure.ROUTE_FORGOTTEN) }
     }
 
     private fun removeNow(c: Context, connection: Connection) {

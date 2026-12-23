@@ -69,7 +69,7 @@ class ForgetStopsEverythingTest : PolishStylesFixture() {
         val speech = meeting()
         onRequest = { forgetMidRequest(); ok().setSocketPolicy(SocketPolicy.NO_RESPONSE) }
         assertStopped(part(speech, 0))
-        forgotten.await()
+        assertTrue(forgotten.await(10, java.util.concurrent.TimeUnit.SECONDS))
         assertEquals(1, seen.size)
         assertEquals(emptyList<String>(), others.toList())
     }
@@ -91,7 +91,7 @@ class ForgetStopsEverythingTest : PolishStylesFixture() {
         val route = StudioRoute.capture(c, null)
         onRequest = { forgetMidRequest(); ok().setSocketPolicy(SocketPolicy.NO_RESPONSE) }
         val failure = assertThrows(Exception::class.java) { runBlocking { RoutedSpeech(c).transcribe(CapturedAudio(pcm), route) } }
-        forgotten.await()
+        assertTrue(forgotten.await(10, java.util.concurrent.TimeUnit.SECONDS))
         assertEquals(Problems.SERVER_FORGOTTEN, failure.message)
         assertEquals(1, seen.size)
         assertEquals(emptyList<String>(), others.toList())
@@ -122,7 +122,7 @@ class ForgetStopsEverythingTest : PolishStylesFixture() {
         val noCloud = NoCloudRoute(StudioRoute.capture(c, null).steps.first(), null, emptySet(), emptyList(), gate)
         onRequest = { forgetMidRequest(); ok().setSocketPolicy(SocketPolicy.NO_RESPONSE) }
         assertEquals(ShareFailure.ROUTE_FORGOTTEN, (runBlocking { flow.piece(pcm.copyOf(), 0) } as PieceResult.Failed).code)
-        forgotten.await()
+        assertTrue(forgotten.await(10, java.util.concurrent.TimeUnit.SECONDS))
         // The other route was built before Forget too, and is asked after it.
         assertEquals(ShareFailure.ROUTE_FORGOTTEN, (runBlocking { noCloud.piece(pcm.copyOf(), 1) } as PieceResult.Failed).code)
         assertEquals(1, seen.size)
@@ -135,7 +135,7 @@ class ForgetStopsEverythingTest : PolishStylesFixture() {
         val route = CleanupRouting.capture(c)!!
         onRequest = { r -> if (r.path!!.endsWith("/capabilities")) MockResponse().setBody(oldCaps) else { forgetMidRequest(); ok().setSocketPolicy(SocketPolicy.NO_RESPONSE) } }
         val result = runBlocking { AndroidDictationCleaner(c).clean(CleanupDocument({ sequenceOf("hello there") }), route, "en", emptyList()) {} }
-        forgotten.await()
+        assertTrue(forgotten.await(10, java.util.concurrent.TimeUnit.SECONDS))
         assertEquals("hello there", result.text)
         assertEquals("raw_fallback", result.outcome)
         assertEquals(emptyList<String>(), others.toList())

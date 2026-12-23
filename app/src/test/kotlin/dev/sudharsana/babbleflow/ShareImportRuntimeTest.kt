@@ -541,6 +541,7 @@ class ShareImportRuntimeTest {
         run(job.id, d)
         assertWaitsForContinue(job.id, f)
         assertEquals(1, f.server.calls); assertEquals(1, jobs.get(job.id)!!.piecesDone)
+        ShareImportRuntime.resume(app, job.id, jobs, noticeCanceller = {}, starter = {})
         run(job.id, d)
         assertEquals(ShareState.DONE, jobs.get(job.id)!!.state)
         assertEquals(1, f.server.calls); assertEquals(2, f.cloud.calls)
@@ -559,6 +560,15 @@ class ShareImportRuntimeTest {
         run(job.id, deps(route2 = { f.noCloud() }, fingerprint = { f.name() }, waitForServer = { f.forget() }))
         assertWaitsForContinue(job.id, f)
         assertEquals(1, f.server.calls)
+    }
+
+    @Test fun `a job that Forget paused just before the runner took it is not started`() {
+        val job = add(state = ShareState.PAUSED_ASK)
+        jobs.update(job.id) { it.copy(failure = ShareFailure.ROUTE_FORGOTTEN) }
+        val route = FakeRoute { i, _ -> text("word$i") }
+        assertEquals(ShareRunResult.PausedAsk, run(job.id, deps(route = route)))
+        assertTrue(route.calls.isEmpty())
+        assertEquals(ShareState.PAUSED_ASK, jobs.get(job.id)!!.state)
     }
 
     @Test fun `a job working on another step goes on when the server is forgotten`() {

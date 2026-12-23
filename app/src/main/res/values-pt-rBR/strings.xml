@@ -1846,10 +1846,11 @@
     <string name="l10n_srv_forget_title">Esquecer este servidor?</string>
     <string name="l10n_srv_forget_confirm">Esquecer servidor</string>
     <string name="l10n_srv_keep">Manter servidor</string>
-    <string name="l10n_srv_forget_body">O token de pareamento dele é removido deste telefone. Se era sua conexão de áudio, o ditado passa para a fala no telefone até você parear de novo.</string>
+    <string name="l10n_srv_forget_body">O token de pareamento dele é removido deste telefone. Se era sua conexão de áudio, o ditado usa a próxima etapa do fluxo de voz, ou para se nenhuma etapa puder funcionar.</string>
     <string name="l10n_srv_forget_pending">As cópias no servidor que ainda aguardam exclusão continuam no servidor, a menos que você o pareie de novo.</string>
     <string name="l10n_srv_forget_failed">Não foi possível esquecer o servidor. Tente de novo.</string>
     <string name="server_forgotten_stopped">Parou porque você esqueceu seu servidor. O áudio continua neste smartphone.</string>
+    <string name="studio_retry_now_uses">Você esqueceu seu servidor. Tentar de novo agora usa estas etapas de voz: %1$s. Toque em Tentar a transcrição de novo outra vez para começar.</string>
     <string name="l10n_srv_paste_title">Código de configuração privado</string>
     <string name="l10n_srv_import_code">Importar código</string>
     <string name="l10n_srv_paste_hidden">O código fica oculto ao colar.</string>

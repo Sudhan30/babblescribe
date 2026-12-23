@@ -147,6 +147,23 @@ class NeverLoseTakeTest {
         assertFalse(store.exists(audio.recording!!.id));assertTrue(history.entries().isEmpty())
     }
 
+    @Test fun `Retry polishing with history off does not count as a save that began`()=runTest(dispatcher) {
+        val profile=ProviderProfile("cleanup","Cleanup","text","chat","https://cleanup.local/v1","model",allowNoKey=true)
+        c.saveConnection(profile,"");PolishFlows.choose(c,true,profile.id,profile.model)
+        val polished=route.copy(automaticCleanup=CleanupRouting.capture(c))
+        val mic=Mic();val audio=take();var clean=0
+        // A note that names this audio and, once unreadable, holds it back: only asked after a save of the take began.
+        history.save(TranscriptEntry(id="restore-other",text="another note",recordingId=audio.recording!!.id),history.policy())
+        val controller=controller(mic,StudioSpeechProcessor {_,_->historyOn(false);StudioText("um not kept")},{polished},
+            DictationCleaner {doc,_,_,_,_->if(++clean==1)DictationCleanupResult(doc.preview(true),"raw_fallback","Polishing unavailable") else DictationCleanupResult("Not kept.","cleaned")})
+        controller.start();mic.done(audio);settle(controller);afterwards(controller)
+        controller.retryCleanup();until("polishing did not run again") {clean==2};settle(controller)
+        // A note that cannot be read might name the audio only if a save had begun.
+        gate.readFails=true
+        controller.cancel();afterwards(controller)
+        assertFalse(store.exists(audio.recording!!.id))
+    }
+
     // Item 3: what Stop transcription would lose
 
     @Test fun `Stop asks for a temporary take that is not transcribed yet, also while its audio is still being saved`()=runTest(dispatcher) {

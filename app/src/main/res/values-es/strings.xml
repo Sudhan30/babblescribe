@@ -1846,10 +1846,11 @@
     <string name="l10n_srv_forget_title">¿Olvidar este servidor?</string>
     <string name="l10n_srv_forget_confirm">Olvidar servidor</string>
     <string name="l10n_srv_keep">Conservar servidor</string>
-    <string name="l10n_srv_forget_body">Su token de emparejamiento se elimina de este teléfono. Si era tu conexión de audio, el dictado pasa a la voz en el teléfono hasta que vuelvas a emparejar.</string>
+    <string name="l10n_srv_forget_body">Su token de emparejamiento se elimina de este teléfono. Si era tu conexión de audio, el dictado usa el siguiente paso de tu flujo de voz, o se detiene si ningún paso puede funcionar.</string>
     <string name="l10n_srv_forget_pending">Las copias del servidor que aún esperan ser borradas se quedan en el servidor a menos que vuelvas a emparejarlo.</string>
     <string name="l10n_srv_forget_failed">No se pudo olvidar el servidor. Inténtalo de nuevo.</string>
     <string name="server_forgotten_stopped">Se detuvo porque olvidaste tu servidor. El audio sigue en este teléfono.</string>
+    <string name="studio_retry_now_uses">Olvidaste tu servidor. Reintentar usa ahora estos pasos de voz: %1$s. Vuelve a tocar Reintentar transcripción para empezar.</string>
     <string name="l10n_srv_paste_title">Código de configuración privado</string>
     <string name="l10n_srv_import_code">Importar código</string>
     <string name="l10n_srv_paste_hidden">El código se oculta al pegarlo.</string>

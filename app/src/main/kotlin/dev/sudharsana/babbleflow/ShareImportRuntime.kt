@@ -116,7 +116,12 @@ internal class ShareImportRunner(private val d: ShareDeps) {
             val epochNow = d.notes.epoch()
             if (waiting.historyEpoch != ShareJob.NO_EPOCH && waiting.historyEpoch != epochNow) return fail(id, ShareFailure.HISTORY_OFF)
             if (!d.notes.valid(epochNow)) return pauseAsk(id, ShareFailure.HISTORY_OFF)
-            set(id) { it.copy(state = if (d.recordings.exists(id)) ShareState.RUNNING else ShareState.DECODING, failure = "") }
+            // Forget may pause the job after it was picked to run: it waits for Continue like any other it paused.
+            val taken = set(id) {
+                if (it.state == ShareState.PAUSED_ASK && it.failure == ShareFailure.ROUTE_FORGOTTEN) it
+                else it.copy(state = if (d.recordings.exists(id)) ShareState.RUNNING else ShareState.DECODING, failure = "")
+            }
+            if (taken?.state == ShareState.PAUSED_ASK) return ShareRunResult.PausedAsk
             // 1. Decode, unless an earlier run already committed the recording (a kill between the commit and the first piece).
             if (!d.recordings.exists(id)) {
                 val job = d.jobs.get(id) ?: return ShareRunResult.Gone

@@ -1846,10 +1846,11 @@
     <string name="l10n_srv_forget_title">このサーバーを削除しますか？</string>
     <string name="l10n_srv_forget_confirm">サーバーを削除</string>
     <string name="l10n_srv_keep">サーバーを残す</string>
-    <string name="l10n_srv_forget_body">このサーバーのペアリングトークンはこの端末から削除されます。音声の接続として使っていた場合、再びペアリングするまで音声入力は端末内の音声認識に切り替わります。</string>
+    <string name="l10n_srv_forget_body">このサーバーのペアリングトークンはこの端末から削除されます。音声の接続として使っていた場合、音声入力は音声フローの次のステップを使います。実行できるステップがなければ停止します。</string>
     <string name="l10n_srv_forget_pending">削除待ちのサーバー上のコピーは、このサーバーを再びペアリングしない限りサーバーに残ります。</string>
     <string name="l10n_srv_forget_failed">サーバーを削除できませんでした。もう一度お試しください。</string>
     <string name="server_forgotten_stopped">サーバーの登録を解除したため停止しました。音声はこのスマートフォンに残っています。</string>
+    <string name="studio_retry_now_uses">サーバーの登録を解除しました。再試行では次の音声ステップを使います: %1$s。開始するには「文字起こしをやり直す」をもう一度タップしてください。</string>
     <string name="l10n_srv_paste_title">プライベートなセットアップコード</string>
     <string name="l10n_srv_import_code">コードをインポート</string>
     <string name="l10n_srv_paste_hidden">貼り付けたコードは非表示になります。</string>

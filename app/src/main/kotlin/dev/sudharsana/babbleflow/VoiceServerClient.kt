@@ -55,12 +55,18 @@ internal object PairedForgets {
     fun stale(since:Long)=since!=count.get()
     /** Hashes of the address and token of forgotten servers. In memory only, never stored or logged. */
     private val forgotten=java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String,Boolean>())
-    private fun hash(baseUrl:String,token:String)=VoiceRecordingStore.sha((connectionOrigin(baseUrl)+"\n"+token).toByteArray())
+    private fun hash(baseUrl:String,token:String)=VoiceRecordingStore.sha((connectionOrigin(baseUrl)+"\n"+token.trim()).toByteArray())
+    /** Where other services than a paired server take their key. */
+    private val OTHER_KEY_HEADERS=listOf("x-api-key","x-goog-api-key","xi-api-key","api-subscription-key")
     /** Whether [request] carries a forgotten server's token to its address. For a server without a token: any request to it that carries none. */
-    private fun refused(request:Request)=forgotten.isNotEmpty() &&
-        hash(request.url.toString(),request.header("Authorization").orEmpty().substringAfter(' ',"").trim()) in forgotten
+    private fun refused(request:Request):Boolean {
+        if(forgotten.isEmpty())return false
+        val token=request.header("Authorization").orEmpty().substringAfter(' ',"").trim()
+        if(token.isEmpty() && OTHER_KEY_HEADERS.any {request.header(it)!=null})return false
+        return hash(request.url.toString(),token) in forgotten
+    }
     /** The person paired this server again, saved a connection with this address and key, or asked to test it. */
-    fun allow(baseUrl:String,token:String) {forgotten.remove(hash(baseUrl,token.trim()))}
+    fun allow(baseUrl:String,token:String) {forgotten.remove(hash(baseUrl,token))}
     /**
      * Runs a removal of the paired server. [server] is its address and token, which are refused from here on; null when another saved connection still
      * uses both. A removal that fails refuses nothing afterwards.
