@@ -24,6 +24,8 @@ Never paste a password into a shell history, a commit, a PR, or a chat. Keep the
 
 Set these in your shell for the build. Read the password from your private secret storage at a hidden prompt, so it never appears in your history or on screen.
 
+Use a separate shell for signing, run no other build in it and close it afterwards. Every command in that shell receives the password: `make test` there would pass it to an ordinary Gradle daemon, which stays running.
+
 ```
 export BABBLESCRIBE_KEYSTORE=/path/to/release-keystore.p12
 read -rs BABBLESCRIBE_KEYSTORE_PASSWORD; export BABBLESCRIBE_KEYSTORE_PASSWORD
@@ -118,7 +120,7 @@ This choice is final once a bundle reaches any track (ADR 0007, section 7).
    * the `.aab` itself carries a valid signature (`jarsigner -verify`) from the same certificate as the play APK
    * the bundle manifest, and the resources of a universal APK built from it, pass `scripts/check_play_manifest.py --flavor play`
    * a universal APK built from the bundle has the same signing certificate digest as the play APK (bundletool signs that APK with your key, so it only proves the bundle contents build to the right app)
-3. Gradle runs with `--no-daemon`, and the bundletool classpath lookup gets no signing variables, so no Gradle daemon keeps the password. The output is `artifacts/BabbleScribe-<version>-play.aab` and a checksum line in `artifacts/BabbleScribe-<version>-play-SHA256SUMS`.
+3. Gradle runs with `--no-daemon`, and the bundletool classpath lookup gets no signing variables, so no Gradle daemon keeps the password. This does not cover the Kotlin compiler daemon. It is a separate process, shared by the builds on the machine, that inherits the environment of the build that starts it and can stay running afterwards. Run no other Gradle build during a signed build. The output is `artifacts/BabbleScribe-<version>-play.aab` and a checksum line in `artifacts/BabbleScribe-<version>-play-SHA256SUMS`.
 4. Which key signs: the build signs with whatever `BABBLESCRIBE_KEYSTORE` points at. For a Play upload, point it at the upload keystore (and set `BABBLESCRIBE_KEY_ALIAS=upload`) once the upload key is registered. The play APK in the same run uses that key too, so the digest check still compares like with like. Before the upload key exists, build with the release key: that proves the signed bundle and the GitHub APK carry the same certificate.
 5. Upload the `.aab` to the track in Play Console. When `AccessibilityDisclosure.VERSION` changed since the last Play upload (it is 5 from 0.35.0), paste the new text from `docs/PLAY-ACCESSIBILITY-DECLARATION.md` into the accessibility declaration in Play Console with this release.
 6. Add a row to the "Last Play upload" table in a PR.

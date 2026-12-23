@@ -66,7 +66,7 @@ if [ "$bundle" = 1 ]; then tasks+=(":app:bundlePlayRelease"); fi
 rm -rf app/build/generated/legalAssets
 # ./gradlew runs the committed wrapper jar with the password in its environment: check the jar first.
 scripts/check-wrapper-jar.sh
-# --no-daemon: a daemon would keep the keystore password in its environment after this script ends.
+# --no-daemon: a Gradle daemon would keep the keystore password in its environment after this script ends.
 ./gradlew --no-daemon "${tasks[@]}" --console=plain
 mkdir -p artifacts
 suffix=""

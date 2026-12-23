@@ -68,6 +68,8 @@ class WrapperJar(unittest.TestCase):
         brand = workflow.split("\n  brand:\n", 1)[1].split("\n  test-oss:\n", 1)[0]
         runs = [line.strip() for line in brand.splitlines() if line.strip().startswith("- run:")]
         self.assertEqual(runs[0], "- run: scripts/check-wrapper-jar.sh")
+        # A failed check must turn the job red.
+        self.assertNotIn("continue-on-error", brand)
 
     def test_the_release_build_stops_on_a_changed_jar_before_gradle_runs(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -97,6 +99,23 @@ class WrapperJar(unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertIn("not the expected Gradle wrapper", result.stderr)
             self.assertFalse((root / "gradlew-args").exists(), "gradlew ran")
+
+
+class SignedBuildsUseNoDaemon(unittest.TestCase):
+    """With the committed jar, each signing build reaches Gradle. The stub builds nothing, so the script stops afterwards."""
+
+    def gradle_args(self, script, *args):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = scratch(tmp, script, "check-wrapper-jar.sh")
+            (root / "app/build.gradle.kts").write_text('versionName = "1.0.0"\n')
+            run(root, f"scripts/{script}", *args)
+            return (root / "gradlew-args").read_text().split()
+
+    def test_the_release_build(self):
+        self.assertIn("--no-daemon", self.gradle_args("build-release.sh", "--play"))
+
+    def test_the_owner_validation_build(self):
+        self.assertIn("--no-daemon", self.gradle_args("build-google-backup-validation.sh"))
 
 
 class BundleClasspathLookup(unittest.TestCase):
