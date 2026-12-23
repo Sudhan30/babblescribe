@@ -2019,6 +2019,8 @@
     <string name="studio_close_failed_title">Fechar sem tentar de novo?</string>
     <string name="studio_close_failed_body">Esta gravação não foi salva. Se você fechar, o áudio será perdido e não poderá tentar de novo.</string>
     <string name="studio_close_failed_keep">Manter para tentar de novo</string>
+    <string name="studio_stop_discard_title">Parar e descartar esta gravação?</string>
+    <string name="studio_stop_discard_keep">Continuar transcrevendo</string>
     <string name="l10n_st_choose_speech_connection">Escolha uma conexão de fala</string>
     <string name="l10n_st_choose_offline_model">Escolha um modelo offline</string>
     <string name="l10n_st_route_on_phone">No celular</string>
@@ -2290,6 +2292,8 @@
     <string name="l10n_fin_a_suffix_private">sessão privada</string>
     <string name="l10n_fin_a_suffix_nosave">histórico não salvo</string>
     <string name="l10n_fin_a_settings_changed">As configurações da conexão de voz mudaram. Grave de novo para usar a nova seleção.</string>
+    <string name="studio_settings_changed_retry">As configurações da conexão de voz mudaram. Volte à configuração anterior para tentar de novo.</string>
+    <string name="studio_retry_audio_deleted">Esta gravação foi excluída, então não é possível tentar de novo.</string>
     <string name="l10n_fin_a_history_off">O histórico está desativado; copie ou compartilhe este texto</string>
     <string name="l10n_fin_a_save_failed">Não foi possível salvar o histórico. Seu texto continua aqui para copiar.</string>
     <string name="l10n_fin_a_removed_history">Removido do histórico · este texto continua aqui para copiar</string>

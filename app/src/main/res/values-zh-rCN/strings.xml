@@ -2019,6 +2019,8 @@
     <string name="studio_close_failed_title">不重试就关闭？</string>
     <string name="studio_close_failed_body">此录音尚未保存。关闭后音频将丢失，无法重试。</string>
     <string name="studio_close_failed_keep">保留以便重试</string>
+    <string name="studio_stop_discard_title">停止并丢弃此录音？</string>
+    <string name="studio_stop_discard_keep">继续转写</string>
     <string name="l10n_st_choose_speech_connection">选择语音连接</string>
     <string name="l10n_st_choose_offline_model">选择离线模型</string>
     <string name="l10n_st_route_on_phone">在手机上</string>
@@ -2290,6 +2292,8 @@
     <string name="l10n_fin_a_suffix_private">私密会话</string>
     <string name="l10n_fin_a_suffix_nosave">未保存到历史记录</string>
     <string name="l10n_fin_a_settings_changed">语音连接设置已更改。请重新录音以使用新的选择。</string>
+    <string name="studio_settings_changed_retry">语音连接设置已更改。请恢复原来的设置后重试。</string>
+    <string name="studio_retry_audio_deleted">此录音已删除，无法重试。</string>
     <string name="l10n_fin_a_history_off">历史记录已关闭；请复制或分享这段文字</string>
     <string name="l10n_fin_a_save_failed">无法保存历史记录。文字仍在此处，可以复制。</string>
     <string name="l10n_fin_a_removed_history">已从历史记录中删除 · 文字仍在此处，可以复制</string>

@@ -2019,6 +2019,8 @@
     <string name="studio_close_failed_title">やり直さずに閉じますか？</string>
     <string name="studio_close_failed_body">この録音は保存されていません。閉じると音声が失われ、やり直せなくなります。</string>
     <string name="studio_close_failed_keep">やり直し用に残す</string>
+    <string name="studio_stop_discard_title">停止してこの録音を破棄しますか？</string>
+    <string name="studio_stop_discard_keep">文字起こしを続ける</string>
     <string name="l10n_st_choose_speech_connection">音声認識の接続を選択</string>
     <string name="l10n_st_choose_offline_model">オフラインモデルを選択</string>
     <string name="l10n_st_route_on_phone">スマートフォン上</string>
@@ -2290,6 +2292,8 @@
     <string name="l10n_fin_a_suffix_private">プライベートセッション</string>
     <string name="l10n_fin_a_suffix_nosave">履歴には保存なし</string>
     <string name="l10n_fin_a_settings_changed">音声接続の設定が変わりました。新しい選択を使うには、もう一度録音してください。</string>
+    <string name="studio_settings_changed_retry">音声接続の設定が変わりました。やり直すには、以前の設定に戻してください。</string>
+    <string name="studio_retry_audio_deleted">この録音は削除されたため、やり直せません。</string>
     <string name="l10n_fin_a_history_off">履歴がオフです。この文章はコピーまたは共有してください</string>
     <string name="l10n_fin_a_save_failed">履歴を保存できませんでした。文章はここに残っているのでコピーできます。</string>
     <string name="l10n_fin_a_removed_history">履歴から削除しました · この文章はここに残っているのでコピーできます</string>

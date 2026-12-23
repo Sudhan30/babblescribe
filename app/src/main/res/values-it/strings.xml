@@ -2019,6 +2019,8 @@
     <string name="studio_close_failed_title">Chiudere senza riprovare?</string>
     <string name="studio_close_failed_body">Questa registrazione non è salvata. Se la chiudi, il suo audio andrà perso e non potrai riprovare.</string>
     <string name="studio_close_failed_keep">Tieni per riprovare</string>
+    <string name="studio_stop_discard_title">Interrompere e scartare questa registrazione?</string>
+    <string name="studio_stop_discard_keep">Continua a trascrivere</string>
     <string name="l10n_st_choose_speech_connection">Scegli una connessione vocale</string>
     <string name="l10n_st_choose_offline_model">Scegli un modello offline</string>
     <string name="l10n_st_route_on_phone">Sul telefono</string>
@@ -2290,6 +2292,8 @@
     <string name="l10n_fin_a_suffix_private">sessione privata</string>
     <string name="l10n_fin_a_suffix_nosave">cronologia non salvata</string>
     <string name="l10n_fin_a_settings_changed">Le impostazioni della connessione vocale sono cambiate. Registra di nuovo per usare la nuova scelta.</string>
+    <string name="studio_settings_changed_retry">Le impostazioni della connessione vocale sono cambiate. Ripristina l\'impostazione precedente per riprovare.</string>
+    <string name="studio_retry_audio_deleted">Questa registrazione è stata eliminata, quindi non si può riprovare.</string>
     <string name="l10n_fin_a_history_off">La cronologia è disattivata; copia o condividi questo testo</string>
     <string name="l10n_fin_a_save_failed">Impossibile salvare la cronologia. Il testo è ancora qui da copiare.</string>
     <string name="l10n_fin_a_removed_history">Rimosso dalla cronologia · questo testo è ancora qui da copiare</string>

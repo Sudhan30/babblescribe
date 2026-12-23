@@ -2019,6 +2019,8 @@
     <string name="studio_close_failed_title">Yeniden denemeden kapatılsın mı?</string>
     <string name="studio_close_failed_body">Bu kayıt kaydedilmedi. Kapatırsanız sesi kaybolur ve yeniden deneyemezsiniz.</string>
     <string name="studio_close_failed_keep">Yeniden denemek için sakla</string>
+    <string name="studio_stop_discard_title">Durdurulup bu kayıt silinsin mi?</string>
+    <string name="studio_stop_discard_keep">Metne dökmeye devam et</string>
     <string name="l10n_st_choose_speech_connection">Bir konuşma bağlantısı seçin</string>
     <string name="l10n_st_choose_offline_model">Bir çevrimdışı model seçin</string>
     <string name="l10n_st_route_on_phone">Telefonda</string>
@@ -2290,6 +2292,8 @@
     <string name="l10n_fin_a_suffix_private">özel oturum</string>
     <string name="l10n_fin_a_suffix_nosave">geçmiş kaydedilmedi</string>
     <string name="l10n_fin_a_settings_changed">Konuşma bağlantısı ayarları değişti. Yeni seçiminizi kullanmak için yeniden kaydedin.</string>
+    <string name="studio_settings_changed_retry">Konuşma bağlantısı ayarları değişti. Yeniden denemek için eski ayara dönün.</string>
+    <string name="studio_retry_audio_deleted">Bu kayıt silindi, bu yüzden yeniden denenemez.</string>
     <string name="l10n_fin_a_history_off">Geçmiş kapalı; bu metni kopyalayın veya paylaşın</string>
     <string name="l10n_fin_a_save_failed">Geçmiş kaydedilemedi. Metniniz kopyalamak için burada duruyor.</string>
     <string name="l10n_fin_a_removed_history">Geçmişten kaldırıldı · bu metin kopyalamak için burada duruyor</string>
