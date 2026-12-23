@@ -51,6 +51,9 @@ class RecapWordingTest {
         // In a title the month still starts with a capital.
         context("es")
         assertEquals("Septiembre de 2026", recapDateName(InsightGrain.MONTH, LocalDate.of(2026, 9, 1)))
+        // The platform leaves Portuguese months in lower case even at the start of a title.
+        context("pt-rBR")
+        assertEquals("Setembro de 2026", recapDateName(InsightGrain.MONTH, LocalDate.of(2026, 9, 1)))
     }
 
     @Test fun `the same point last year is one whole sentence in every language`() {

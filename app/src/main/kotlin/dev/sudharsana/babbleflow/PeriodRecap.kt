@@ -88,7 +88,9 @@ internal fun recapDateName(grain: InsightGrain, start: LocalDate, midSentence: B
     format.setContext(
         if (midSentence) android.icu.text.DisplayContext.CAPITALIZATION_FOR_MIDDLE_OF_SENTENCE else android.icu.text.DisplayContext.CAPITALIZATION_FOR_STANDALONE,
     )
-    return format.format(Date(start.atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()))
+    val name = format.format(Date(start.atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()))
+    // The platform leaves some languages' months in lower case even for a title, so the first letter is raised here.
+    return if (midSentence) name else name.replaceFirstChar { it.titlecase(Locale.getDefault()) }
 }
 
 /** "+1,200 words compared with October 2026." in the wording of the comparison on Insights. */
