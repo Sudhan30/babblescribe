@@ -143,12 +143,15 @@ class UsageDatabase(private val context: Context, name: String = NAME) : SQLiteO
 /**
  * The local usage record (ADR-006 section 4). Rows are written once and never updated, so a reported cost is never replaced by an
  * estimate. A private call adds to `daily` only and writes no row; that rule is checked before anything is built, not filtered later.
- * [clock] and [zone] are injectable so retention is testable. Callers swallow a failed write (ADR-006 section 5).
+ * [clock] and [fixedZone] are injectable so retention is testable. Callers swallow a failed write (ADR-006 section 5).
  */
 class UsageLog(
-    private val db: UsageDatabase, private val clock: () -> Long = System::currentTimeMillis, private val zone: ZoneId = ZoneId.systemDefault(),
+    private val db: UsageDatabase, private val clock: () -> Long = System::currentTimeMillis, private val fixedZone: ZoneId? = null,
     private val maxCalls: Int = MAX_CALLS,
 ) {
+    /** Read on every use: the process can outlive a change of time zone, and a day is a day on the phone's clock. */
+    private val zone: ZoneId get() = fixedZone ?: ZoneId.systemDefault()
+
     /** One transaction: the `calls` row and its `daily` upsert both land or neither does. */
     @Synchronized fun record(call: UsageCall) = record(call, withRow = true)
 

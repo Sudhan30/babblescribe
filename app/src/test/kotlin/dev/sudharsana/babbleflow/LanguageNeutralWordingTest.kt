@@ -396,7 +396,7 @@ class LanguageNeutralWordingTest {
         "HomeScreen.kt" to 0,
         "HistoryScreen.kt" to 0,
         // What is left in TranscriptHistory.kt: SQL, exception and backup failure messages, and field name fragments the scanner reads as sentences. Not note screen text.
-        "TranscriptHistory.kt" to 11,
+        "TranscriptHistory.kt" to 10,
     )
 
     @Test fun englishSentencesInTheLocalisedFilesDoNotGrow() {

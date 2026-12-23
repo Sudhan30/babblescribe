@@ -274,7 +274,10 @@ internal class VoiceKeyboardSession(
         if (cancelArmed) {
             cancelArmed = false
             controller.cancel()
-            showNotice(LocalNotice(PillKind.NOTICE, if (ephemeral) StatusId.CANCELLED else StatusId.CANCELLED_KEPT, holdMs = OverlayPill.NOTICE_MS))
+            val shown = LocalNotice(PillKind.NOTICE, StatusId.CANCELLED, holdMs = OverlayPill.NOTICE_MS)
+            showNotice(shown)
+            // History off and a Private session keep temporary audio only, so the store is asked before the notice says it is in Notes.
+            if (!ephemeral) markCancelledKept(shown, s.sessionId)
         } else {
             cancelArmed = true
             armJob?.cancel()
@@ -338,13 +341,14 @@ internal class VoiceKeyboardSession(
             UndoEvent.REMOVAL_UNCONFIRMED -> { undoWaitJob?.cancel(); showNotice(LocalNotice(PillKind.ERROR, StatusId.UNDO_UNCONFIRMED, holdMs = OverlayPill.ERROR_MS)) }
             UndoEvent.REMOVED_CONFIRMED -> {
                 undoWaitJob?.cancel()
-                showNotice(LocalNotice(PillKind.NOTICE, if (removedEphemeral) StatusId.UNDONE else StatusId.UNDONE_KEPT, holdMs = OverlayPill.NOTICE_MS))
+                showNotice(LocalNotice(PillKind.NOTICE, if (insertedSaved) StatusId.UNDONE_KEPT else StatusId.UNDONE, holdMs = OverlayPill.NOTICE_MS))
             }
             UndoEvent.NONE -> {}
         }
     }
 
-    private var removedEphemeral = false
+    /** Whether the insertion the Undo token covers has a note. */
+    private var insertedSaved = false
 
     /** The Undo button. Two checks in order: the token is live, then the words read back equal what was inserted. Otherwise nothing changes. */
     fun undo() {
@@ -354,7 +358,6 @@ internal class VoiceKeyboardSession(
         }
         val token = undo.beginRemoval() ?: run { endUndoNotice(); return }
         undoJob?.cancel()
-        removedEphemeral = token.ephemeral
         when (host.undoInsert(token.inserted)) {
             UndoOutcome.DELETED -> {
                 clearNotice()
@@ -470,6 +473,7 @@ internal class VoiceKeyboardSession(
         // insertions get no Undo.
         if (ok && armable && flow == null && pill.kind != PillKind.NOTICE) {
             undo.inserted(s.sessionId, startCaret!!.start, toCommit!!, wasEphemeral, target.generation)
+            insertedSaved = kept.entryId != null
             undoWaitJob?.cancel()
             undoWaitJob = scope.launch { delay(KeyboardUndoRules.ARM_MS + 50); undo.timedOut() }
         }
@@ -507,6 +511,15 @@ internal class VoiceKeyboardSession(
         keptJob = scope.launch {
             val kept = withContext(io) { runCatching { host.audioKept(sessionId) }.getOrDefault(false) }
             if (kept && notice === shown) { notice = shown.copy(audioKept = true); refresh() }
+        }
+    }
+
+    /** Says a cancelled take's audio is in Notes when the recording exists, unless another notice replaced [shown] meanwhile. */
+    private fun markCancelledKept(shown: LocalNotice, sessionId: String) {
+        keptJob?.cancel()
+        keptJob = scope.launch {
+            val kept = withContext(io) { runCatching { host.audioKept(sessionId) }.getOrDefault(false) }
+            if (kept && notice === shown) { notice = shown.copy(status = StatusId.CANCELLED_KEPT); refresh() }
         }
     }
 

@@ -44,6 +44,7 @@ class PolishedInTabsScreenTest {
     private var hold: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     private var answer = "Meeting at 11 on Friday."
     private lateinit var repo: TranscriptRepository
+    private lateinit var versionStore: NoteVersions
     private lateinit var reads: GatedCipher
     private lateinit var note: TranscriptEntry
 
@@ -61,8 +62,9 @@ class PolishedInTabsScreenTest {
             answer
         }
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); val cipher = GatedCipher(AesHistoryCipher { key }).also { reads = it }
-        repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "pt-${UUID.randomUUID()}.db"), cipher), null, NoteVersions(NoteVersionDatabase(app, "pv-${UUID.randomUUID()}.db"), cipher))
-        note = TranscriptEntry(id = "n", text = source, original = source, title = "Mine", reportedLanguage = "de")
+        versionStore = NoteVersions(NoteVersionDatabase(app, "pv-${UUID.randomUUID()}.db"), cipher)
+        repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "pt-${UUID.randomUUID()}.db"), cipher), null, versionStore)
+        note = TranscriptEntry(id = "n", text = source, original = source, title = "Mine", reportedLanguage = "de", createdAt = anHourAgo())
         runBlocking { assertTrue(repo.save(note, repo.policy())) }
     }
     @After fun teardown() { reads.open(); hold?.complete(Unit); RewriteRun.polishedCall = oldCall }
@@ -111,7 +113,13 @@ class PolishedInTabsScreenTest {
         // The writing route is read off the main thread. The rule above starts the page with nothing remembered, so it holds the title row's room from the
         // first frame and the tab row stays put when the read lands (see notePageSettled); wait for the page before any tap.
         compose.awaitNotePageSettled()
+        awaitLanguageRow()
     }
+    /**
+     * A note that shows a language version draws where it was sent under the tab row only when that read lands, which moves the text and Save down. A tap
+     * worked out before then comes down where Save no longer is, so every tap waits for the page's loads first.
+     */
+    private fun awaitLanguageRow() = compose.awaitBackgroundWorkDone()
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun text(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
     /** Tapping a tab with no version opens the panel; the panel's button is what runs. */
@@ -449,7 +457,8 @@ class PolishedInTabsScreenTest {
     @Test fun `a tab tap after a failed save still asks about unsaved text`() {
         openOnEnglishThenType()
         reads.failWrites = true
-        tap("note-save"); idle { enabled("transcript-text") && enabled("note-save") }
+        // The editor and Save are on before the tap too, so the wait is for the line only a refused save writes.
+        tap("note-save"); idle { compose.onAllNodesWithText(userText(app, VersionKeepException.MESSAGE)).fetchSemanticsNodes().isNotEmpty() && enabled("note-save") }
         reads.failWrites = false
         assertEquals(answer, savedText())
         assertTabAsksAndKeeps()
@@ -469,6 +478,7 @@ class PolishedInTabsScreenTest {
         open()
         generateEnglish()
         val edited = "$answer Bring the slides."
+        versionStore.moveBack(note.id, repo.policy().epoch)
         typeInEditor(edited)
         tap("note-save"); idle { savedText() == edited }; settled(again = true)
         idle { selected("tab-lang-en") }
@@ -489,7 +499,7 @@ class PolishedInTabsScreenTest {
     private fun withEnglishKept(): NoteVersion = runBlocking {
         val now = repo.entry(note.id)!!
         repo.keepRewrite(note.id, answer, "polished_in_en", "m", NoteLabels.hash(now.text), NoteLabels.hash(now.original), repo.policy().epoch)!!
-        val english = repo.versionsOf(note.id).last()
+        val english = repo.versionsOf(note.id).single { it.style == "polished_in_en" }
         repo.useVersion(note.id, repo.versionsOf(note.id).first { it.baseline }.id)
         english
     }
@@ -498,7 +508,7 @@ class PolishedInTabsScreenTest {
         repo.useVersion(note.id, english.id)
         val fixed = "Treffen um 12 Uhr am Freitag."
         assertTrue(repo.save(note.copy(text = fixed), repo.policy(), kind = VersionKind.EDIT, visit = "studio:n"))
-        val last = versions().last()
+        val last = versions().inUse(repo.entry(note.id)!!)
         assertEquals(VersionKind.EDIT, last.kind); assertNull(last.style); assertEquals(fixed, last.text)
         assertEquals(listOf(answer), versions().filter { it.style == "polished_in_en" }.map { it.text })
     }
@@ -507,7 +517,8 @@ class PolishedInTabsScreenTest {
         repo.keepRewrite(note.id, source, "polished_in_en", "m", NoteLabels.hash(now.text), NoteLabels.hash(now.original), repo.policy().epoch)!!
         val fixed = "Treffen um 12 Uhr am Freitag."
         assertNotNull(repo.update(note.id, fixed, note.title, false, "studio:n", NoteLabels.hash(source)))
-        assertEquals(VersionKind.EDIT, versions().last().kind); assertNull(versions().last().style)
+        val inUse = versions().inUse(runBlocking { repo.entry(note.id)!! })
+        assertEquals(VersionKind.EDIT, inUse.kind); assertNull(inUse.style)
         assertEquals(listOf(source), versions().filter { it.style == "polished_in_en" }.map { it.text })
     }
     @Test fun `a restored page with unsaved typing, after the note moved to English, saves no English version`() {
@@ -521,9 +532,10 @@ class PolishedInTabsScreenTest {
         runBlocking { repo.useVersion(note.id, english.id); entries = listOf(repo.entry(note.id)!!) }
         tester.emulateSavedInstanceStateRestore()
         compose.awaitNotePageSettled()
+        awaitLanguageRow()
         assertEquals(typed, shown())
         tap("note-save"); idle { savedText() == typed }
-        assertEquals(VersionKind.EDIT, versions().last().kind)
+        assertEquals(VersionKind.EDIT, versions().inUse(runBlocking { repo.entry(note.id)!! }).kind)
         assertEquals(listOf(answer), versions().filter { it.style == "polished_in_en" }.map { it.text })
     }
     @Test fun `the Original label names the version kind once the note was changed`() {

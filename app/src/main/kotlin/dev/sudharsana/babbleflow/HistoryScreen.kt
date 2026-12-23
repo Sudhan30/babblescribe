@@ -168,6 +168,8 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
     shareAudioEnabled: Boolean = c.resources.getBoolean(R.bool.share_audio_enabled),
     /** The empty state's Record a thought: starts and locks a take in place through the app's quick take gate, as Home's button does. */
     onRecord: () -> Unit = {},
+    /** How many notes are stored but will not open, so are not in [entries]. */
+    unreadable: Int = 0,
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     // Remembered for the session only: it survives rotation but is never written to storage.
@@ -216,6 +218,7 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
                     val chips = if (rows.isNotEmpty()) NotesFilter.shown(rows, chip, shareAudioEnabled) else emptyList()
                     if (chips.isNotEmpty()) NotesFilterChips(chips, chip) { chipName = it.name }
                     if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = BabbleScribe.colors.hairline)
+                    UnreadableNotesLine(unreadable, "notes-unreadable")
                     // A fixed sentence on purpose: a store error can name a file or hold text, so it is never shown or logged.
                     if (indexError != null) {
                         Text(
@@ -235,6 +238,8 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
                     when {
                         error.isNotBlank() -> EmptyState(stringResource(R.string.history_error_safe, error), icon = null)
                         loading || filtered.isNotEmpty() -> Unit
+                        // "No notes yet" would be untrue while stored notes will not open; the line above says so.
+                        rows.isEmpty() && unreadable > 0 -> Unit
                         rows.isEmpty() -> EmptyState(
                             stringResource(R.string.history_empty_body),
                             title = stringResource(R.string.quick_widget_no_notes), icon = Icons.Rounded.Mic, tone = SectionTone.CAPTURE,
@@ -284,6 +289,14 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
             }
         }
     }
+}
+
+/** How many stored notes would not open, on every screen that lists or counts notes. Nothing when all of them opened. */
+@Composable internal fun UnreadableNotesLine(count: Int, tag: String) {
+    if (count > 0) Text(
+        pluralStringResource(R.plurals.notes_unreadable, count, count), Modifier.testTag(tag),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** Quick filters under the search field: single select, wrapping at large text. FilterChip keeps the 48 dp target and exposes the selected state to TalkBack. [chips] is what [NotesFilter.shown] chose. */

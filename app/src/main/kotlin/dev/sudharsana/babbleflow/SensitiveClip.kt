@@ -24,6 +24,10 @@ internal object SensitiveClip {
     /** Labels of clips we put on the clipboard and have not seen cleared, with the time they were copied. */
     private val pending = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
+    /** The number of the newest copy under each label: only its timer clears it, so an older timer never cuts a newer copy short. */
+    private val newest = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val copies = java.util.concurrent.atomic.AtomicLong()
+
     fun copy(context: Context, label: String, text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText(label, text).apply {
@@ -31,7 +35,9 @@ internal object SensitiveClip {
         })
         pending[label] = System.currentTimeMillis()
         val app = context.applicationContext
-        Handler(Looper.getMainLooper()).postDelayed({ clearIfStillOurs(app, label) }, CLEAR_AFTER_MS)
+        val copy = copies.incrementAndGet()
+        newest[label] = copy
+        Handler(Looper.getMainLooper()).postDelayed({ if (newest[label] == copy) clearIfStillOurs(app, label) }, CLEAR_AFTER_MS)
     }
 
     /**

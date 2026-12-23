@@ -38,6 +38,7 @@ class KeepTypedTextTest {
     private val app get() = compose.activity
     private val cipher = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().let { key -> AesHistoryCipher { key } }
     private lateinit var repo: TranscriptRepository
+    private lateinit var versionStore: NoteVersions
     private lateinit var store: VoiceRecordingStore
     private lateinit var controller: StudioController
     private var oldCleaner: ((android.content.Context) -> DictationCleaner)? = null
@@ -61,8 +62,8 @@ class KeepTypedTextTest {
         awaitStartupStamp(app)
         app.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).putString(FirstRun.KEY, "phone").commit()
         oldCleaner = PolishSample.cleanerFor
-        repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "ktt-h-${UUID.randomUUID()}.db"), cipher), null,
-            NoteVersions(NoteVersionDatabase(app, "ktt-v-${UUID.randomUUID()}.db"), cipher))
+        versionStore = NoteVersions(NoteVersionDatabase(app, "ktt-v-${UUID.randomUUID()}.db"), cipher)
+        repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "ktt-h-${UUID.randomUUID()}.db"), cipher), null, versionStore)
         store = VoiceRecordingStore.createForTest(File(app.cacheDir, "ktt-${UUID.randomUUID()}"), cipher)
         controller = StudioController(app, repo, { error("no mic") }, StudioSpeechProcessor { _, _ -> StudioText("x") }, { error("unused") }, { true })
         TitleSuggester.serviceFor = { TitleService { _, _, _ -> titleCalls.incrementAndGet(); "Friday meeting" } }
@@ -103,7 +104,7 @@ class KeepTypedTextTest {
         compose.awaitTag("transcript-text")
         compose.awaitNotePageSettled()
     }
-    private fun note(source: String = "studio") = TranscriptEntry(id = "n", text = "um hello there", original = "um hello there", title = "Mine", source = source)
+    private fun note(source: String = "studio") = TranscriptEntry(id = "n", text = "um hello there", original = "um hello there", title = "Mine", source = source, createdAt = anHourAgo())
 
     // ---- A: Keep ----
 
@@ -235,7 +236,10 @@ class KeepTypedTextTest {
     private fun refusedAtTheLastMoment(run: () -> Unit) {
         val draft = controller.state.value.sessionId
         run()
-        compose.waitUntilIdling { compose.onAllNodesWithText("Finish the last take in BabbleScribe first").fetchSemanticsNodes().isNotEmpty() }
+        // The dock ("rerun-reason") and the audio page ("audio-held") say the same words as soon as the draft exists, before any answer is tapped. Only the
+        // line the refused run writes counts. After Save it is written once the save has landed, so what follows can read the store.
+        val refusal = hasText("Finish the last take in BabbleScribe first") and !hasTestTag("rerun-reason") and !hasTestTag("audio-held")
+        compose.waitUntilIdling { compose.onAllNodes(refusal).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
         assertEquals(0, closed); assertTrue(navigated.isEmpty()); assertEquals(draft, controller.state.value.sessionId)
     }
@@ -284,6 +288,7 @@ class KeepTypedTextTest {
 
     @Test fun `words saved elsewhere while the person types stay as a version`() {
         app(); changedElsewhere("newer words"); compose.waitForIdle()
+        versionStore.moveBack("n", repo.policy().epoch)
         saveNow()
         assertEquals("words I typed", stored()); assertTrue(versions().toString(), "newer words" in versions())
         val kept = versions().size

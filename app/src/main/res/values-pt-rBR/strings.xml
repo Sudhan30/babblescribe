@@ -469,7 +469,7 @@
     <string name="speech_model_out_of_memory">Memória insuficiente para este modelo. Feche outros apps ou escolha um modelo menor.</string>
     <string name="speech_model_files_unusable">Não foi possível carregar este modelo. Tente baixá-lo de novo.</string>
     <string name="speech_loading_language_model">Carregando o modelo de %1$s</string>
-    <string name="studio_private_temporary">As sessões privadas são temporárias e nunca são salvas nem enviadas.</string>
+    <string name="studio_private_temporary">As sessões privadas não são salvas no histórico nem sincronizadas. Um serviço de fala ou o seu servidor ainda recebem o áudio, a menos que essa etapa ignore as sessões privadas.</string>
     <string name="studio_retry_reuses">Tentar de novo usa a mesma gravação. O áudio salvo permanece em Notas.</string>
     <string name="studio_private_chip">Sessão privada</string>
     <string name="studio_interrupted_kept">O processamento parou inesperadamente. Seu áudio fica guardado em Notas.</string>
@@ -617,6 +617,9 @@
     <string name="meeting_view_transcript">Transcrição</string>
     <string name="meeting_view_cut">Transcrição cortada em %1$s. A gravação está completa.</string>
     <string name="meeting_view_text_cut">Mostrando os primeiros %1$s caracteres. O texto completo está na sua nota.</string>
+    <string name="meeting_view_note_cut">Esta reunião é longa demais para uma só nota. A nota contém apenas a primeira parte.</string>
+    <string name="meeting_view_preview_note_cut">Mostrando os primeiros %1$s caracteres. A nota contém apenas a primeira parte desta reunião.</string>
+    <string name="meeting_find_replaces_full">Uma nova passagem substitui a transcrição completa. Exporte antes se quiser guardá-la.</string>
     <string name="meeting_view_plain">Transcrição sem falantes</string>
     <string name="meeting_view_charged">%1$s pode já ter cobrado por esta reunião.</string>
     <string name="meeting_view_charged_cost">%1$s pode já ter cobrado por esta reunião (cerca de %2$s).</string>
@@ -1455,7 +1458,6 @@
     <string name="insy_your_words">Suas palavras</string>
     <string name="insy_hidden_count">Palavras ocultas (%1$d)</string>
     <string name="insy_words_empty">As palavras aparecem quando há notas salvas neste período.</string>
-    <string name="insy_tab_en">Inglês</string>
     <string name="insy_tab_other">Outros idiomas, formas exatas das palavras</string>
     <string name="insy_top_none">Nenhuma palavra apareceu duas vezes ainda. Períodos mais longos classificam melhor.</string>
     <string name="insy_other_note">As palavras de outros idiomas são contadas como formas exatas. Uma palavra com terminações diferentes aparece em linhas separadas.</string>
@@ -1516,7 +1518,7 @@
     <string name="insy_len_3">De 200 a 999 palavras</string>
     <string name="insy_len_4">1000 palavras ou mais</string>
     <string name="insy_vocab_title">Vocabulário</string>
-    <string name="insy_vocab_name_en">Inglês</string>
+    <string name="insy_vocab_name_en">escrita latina</string>
     <string name="insy_vocab_name_other">seus outros idiomas</string>
     <string name="insy_vocab_summary">Em %1$s você usou %2$s palavras diferentes em %3$s.</string>
     <string name="insy_vocab_row_value">%1$s palavras diferentes</string>
@@ -1535,11 +1537,11 @@
     <string name="insy_recap_include_sup">Desativado por padrão. As palavras vêm das suas notas.</string>
     <string name="insy_rs_title">BabbleScribe · semana de %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">%1$d palavras a mais que na semana anterior</string>
-    <string name="insy_rs_down">%1$d palavras a menos que na semana anterior</string>
+    <string name="insy_rs_up">%1$s a mais que na semana anterior</string>
+    <string name="insy_rs_down">%1$s a menos que na semana anterior</string>
     <string name="insy_rs_same">Igual à semana anterior</string>
-    <string name="insy_rs_busiest">Dia mais movimentado: %1$s, %2$d palavras</string>
-    <string name="insy_rs_longest">Nota mais longa: %1$d palavras</string>
+    <string name="insy_rs_busiest">Dia mais movimentado: %1$s, %2$s</string>
+    <string name="insy_rs_longest">Nota mais longa: %1$s</string>
     <string name="insy_rs_top">Palavras principais: %1$s</string>
     <string name="insy_rs_foot">Com base no histórico salvo neste celular.</string>
     <string name="sign_in_with_openrouter">Entrar com o OpenRouter</string>
@@ -2320,6 +2322,9 @@
     <string name="l10n_fin_b_cost_both">%1$s mais cerca de %2$s</string>
     <string name="l10n_fin_b_about">cerca de %1$s</string>
     <string name="l10n_fin_b_not_reported">não informado</string>
+    <string name="usage_call_failed">falhou</string>
+    <string name="usage_call_cancelled">cancelada</string>
+    <string name="usage_call_rejected">rejeitada</string>
     <string name="l10n_fin_b_no_calls">Nenhuma chamada</string>
     <string name="l10n_fin_b_tokens">%1$s tokens</string>
     <string name="l10n_fin_b_about_credits">cerca de %1$s créditos</string>

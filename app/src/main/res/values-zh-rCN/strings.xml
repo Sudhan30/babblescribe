@@ -469,7 +469,7 @@
     <string name="speech_model_out_of_memory">可用内存不足，无法加载此模型。请关闭其他应用，或选择更小的模型。</string>
     <string name="speech_model_files_unusable">无法加载此模型。请重新下载。</string>
     <string name="speech_loading_language_model">正在加载 %1$s 模型</string>
-    <string name="studio_private_temporary">私密会话是临时的，从不保存或上传。</string>
+    <string name="studio_private_temporary">私密会话不会保存到历史记录，也不会同步。除非该步骤跳过私密会话，否则语音服务或你的服务器仍会收到音频。</string>
     <string name="studio_retry_reuses">重试会使用同一段录音。已保存的音频会保留在“笔记”中。</string>
     <string name="studio_private_chip">私密会话</string>
     <string name="studio_interrupted_kept">处理意外停止。你的音频保存在“笔记”中。</string>
@@ -617,6 +617,9 @@
     <string name="meeting_view_transcript">文字记录</string>
     <string name="meeting_view_cut">文字记录在 %1$s 处中断。录音是完整的。</string>
     <string name="meeting_view_text_cut">此处显示前 %1$s 个字符。完整文字在你的笔记中。</string>
+    <string name="meeting_view_note_cut">这场会议太长，一条笔记放不下。笔记中只有第一部分。</string>
+    <string name="meeting_view_preview_note_cut">此处显示前 %1$s 个字符。笔记中只有这场会议的第一部分。</string>
+    <string name="meeting_find_replaces_full">重新处理会替换完整文字稿。如需保留，请先导出。</string>
     <string name="meeting_view_plain">不含发言人的文字记录</string>
     <string name="meeting_view_charged">%1$s 可能已经为这场会议收费。</string>
     <string name="meeting_view_charged_cost">%1$s 可能已经为这场会议收费（约 %2$s）。</string>
@@ -1455,7 +1458,6 @@
     <string name="insy_your_words">你的用词</string>
     <string name="insy_hidden_count">已隐藏的词（%1$d）</string>
     <string name="insy_words_empty">此期间有已保存的笔记后，这里会显示用词。</string>
-    <string name="insy_tab_en">英语</string>
     <string name="insy_tab_other">其他语言，精确词形</string>
     <string name="insy_top_none">还没有出现两次的词。时间段越长，排名越准确。</string>
     <string name="insy_other_note">其他语言的词按精确词形计数。同一个词的不同词尾会显示为单独的行。</string>
@@ -1516,7 +1518,7 @@
     <string name="insy_len_3">200 到 999 词</string>
     <string name="insy_len_4">1000 词或更多</string>
     <string name="insy_vocab_title">词汇量</string>
-    <string name="insy_vocab_name_en">英语</string>
+    <string name="insy_vocab_name_en">拉丁字母文本</string>
     <string name="insy_vocab_name_other">你的其他语言</string>
     <string name="insy_vocab_summary">在%1$s中，你在 %3$s 里用了 %2$s 个不同的词。</string>
     <string name="insy_vocab_row_value">%1$s 个不同的词</string>
@@ -1535,11 +1537,11 @@
     <string name="insy_recap_include_sup">默认关闭。这些词来自你的笔记。</string>
     <string name="insy_rs_title">BabbleScribe · %1$s 当周</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">比前一周多 %1$d 词</string>
-    <string name="insy_rs_down">比前一周少 %1$d 词</string>
+    <string name="insy_rs_up">比前一周多 %1$s</string>
+    <string name="insy_rs_down">比前一周少 %1$s</string>
     <string name="insy_rs_same">与前一周相同</string>
-    <string name="insy_rs_busiest">最活跃的一天：%1$s，%2$d 词</string>
-    <string name="insy_rs_longest">最长的笔记：%1$d 词</string>
+    <string name="insy_rs_busiest">最活跃的一天：%1$s，%2$s</string>
+    <string name="insy_rs_longest">最长的笔记：%1$s</string>
     <string name="insy_rs_top">常用词：%1$s</string>
     <string name="insy_rs_foot">基于这部手机上保存的历史记录。</string>
     <string name="sign_in_with_openrouter">使用 OpenRouter 登录</string>
@@ -2320,6 +2322,9 @@
     <string name="l10n_fin_b_cost_both">%1$s 加约 %2$s</string>
     <string name="l10n_fin_b_about">约 %1$s</string>
     <string name="l10n_fin_b_not_reported">未报告</string>
+    <string name="usage_call_failed">失败</string>
+    <string name="usage_call_cancelled">已取消</string>
+    <string name="usage_call_rejected">已拒绝</string>
     <string name="l10n_fin_b_no_calls">无调用</string>
     <string name="l10n_fin_b_tokens">%1$s 个 token</string>
     <string name="l10n_fin_b_about_credits">约 %1$s 点数</string>
