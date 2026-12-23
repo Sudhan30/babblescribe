@@ -76,6 +76,14 @@ class InsightsDateLocaleTest {
             RuntimeEnvironment.getApplication().getString(R.string.insx_empty_quiet_body, week()))
     }
 
+    @Test fun `the year calendar gives every month its own short name`() {
+        for (language in listOf("en-rUS", "es", "fr", "it", "ja", "pt-rBR", "ru", "tr", "zh-rCN")) {
+            RuntimeEnvironment.setQualifiers(language)
+            val names = (1..12).map { miniMonthLabel(java.time.LocalDate.of(2026, it, 1)) }
+            assertEquals("$language $names", 12, names.toSet().size)
+        }
+    }
+
     @Config(qualifiers = "es") @Test fun `spanish week`() = assertEquals("12 a 18 oct 2026", week())
 
     @Config(qualifiers = "it") @Test fun `italian week`() = assertEquals("da 12 a 18 ott 2026", week())

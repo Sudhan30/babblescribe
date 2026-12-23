@@ -617,6 +617,9 @@
     <string name="meeting_view_transcript">Расшифровка</string>
     <string name="meeting_view_cut">Расшифровка обрывается на %1$s. Запись полная.</string>
     <string name="meeting_view_text_cut">Показаны первые %1$s символов. Полный текст есть в вашей заметке.</string>
+    <string name="meeting_view_note_cut">Эта встреча слишком длинная для одной заметки. В заметке только первая часть.</string>
+    <string name="meeting_view_preview_note_cut">Показаны первые %1$s символов. В заметке только первая часть этой встречи.</string>
+    <string name="meeting_find_replaces_full">Новый проход заменит полную расшифровку. Чтобы сохранить её, сначала экспортируйте.</string>
     <string name="meeting_view_plain">Расшифровка без говорящих</string>
     <string name="meeting_view_charged">Возможно, %1$s уже взял плату за эту встречу.</string>
     <string name="meeting_view_charged_cost">Возможно, %1$s уже взял плату за эту встречу (около %2$s).</string>
@@ -1458,7 +1461,6 @@
     <string name="insy_your_words">Ваши слова</string>
     <string name="insy_hidden_count">Скрытые слова (%1$d)</string>
     <string name="insy_words_empty">Слова появятся, когда за этот период будут сохранённые заметки.</string>
-    <string name="insy_tab_en">Английский</string>
     <string name="insy_tab_other">Другие языки, точные формы слов</string>
     <string name="insy_top_none">Пока ни одно слово не встретилось дважды. Чем длиннее период, тем точнее рейтинг.</string>
     <string name="insy_other_note">Слова на других языках считаются по точной форме. Одно слово с разными окончаниями показывается отдельными строками.</string>
@@ -1519,9 +1521,9 @@
     <string name="insy_len_3">От 200 до 999 слов</string>
     <string name="insy_len_4">1000 слов и более</string>
     <string name="insy_vocab_title">Словарный запас</string>
-    <string name="insy_vocab_name_en">Английский</string>
+    <string name="insy_vocab_name_en">тексте латиницей</string>
     <string name="insy_vocab_name_other">ваших других языках</string>
-    <string name="insy_vocab_summary">На языке «%1$s» вы использовали %2$s разных слов из %3$s.</string>
+    <string name="insy_vocab_summary">В %1$s вы использовали %2$s разных слов из %3$s.</string>
     <string name="insy_vocab_row_value">%1$s разных слов</string>
     <string name="insy_vocab_variety">Показатель разнообразия %1$s по %2$s</string>
     <string name="insy_vocab_note">Оценка усредняет уникальные слова на каждые 100 слов. Языки не смешиваются, и каждому нужно 300 слов для показа.</string>
@@ -1538,11 +1540,11 @@
     <string name="insy_recap_include_sup">По умолчанию выключено. Слова берутся из ваших заметок.</string>
     <string name="insy_rs_title">BabbleScribe · неделя %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">На %1$d слов больше, чем неделей ранее</string>
-    <string name="insy_rs_down">На %1$d слов меньше, чем неделей ранее</string>
+    <string name="insy_rs_up">На %1$s больше, чем неделей ранее</string>
+    <string name="insy_rs_down">На %1$s меньше, чем неделей ранее</string>
     <string name="insy_rs_same">Столько же, сколько неделей ранее</string>
-    <string name="insy_rs_busiest">Самый активный день: %1$s, %2$d слов</string>
-    <string name="insy_rs_longest">Самая длинная заметка: %1$d слов</string>
+    <string name="insy_rs_busiest">Самый активный день: %1$s, %2$s</string>
+    <string name="insy_rs_longest">Самая длинная заметка: %1$s</string>
     <string name="insy_rs_top">Частые слова: %1$s</string>
     <string name="insy_rs_foot">На основе истории, сохранённой на этом телефоне.</string>
     <string name="sign_in_with_openrouter">Войти через OpenRouter</string>
@@ -2323,6 +2325,9 @@
     <string name="l10n_fin_b_cost_both">%1$s плюс около %2$s</string>
     <string name="l10n_fin_b_about">около %1$s</string>
     <string name="l10n_fin_b_not_reported">не сообщается</string>
+    <string name="usage_call_failed">не удалось</string>
+    <string name="usage_call_cancelled">отменено</string>
+    <string name="usage_call_rejected">отклонено</string>
     <string name="l10n_fin_b_no_calls">Нет вызовов</string>
     <string name="l10n_fin_b_tokens">%1$s токенов</string>
     <string name="l10n_fin_b_about_credits">около %1$s кредитов</string>

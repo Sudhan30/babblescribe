@@ -127,7 +127,7 @@ private const val WORDS_IN_VIEW = 5
             }
             if (hasEnglish && hasTamil) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                    ChoiceChip(stringResource(R.string.insy_tab_en), !showTamil, { tab = "en" }, Modifier.testTag("insight-words-tab-en"))
+                    ChoiceChip(stringResource(R.string.lang_latin_script), !showTamil, { tab = "en" }, Modifier.testTag("insight-words-tab-en"))
                     ChoiceChip(stringResource(R.string.insy_tab_other), showTamil, { tab = "ta" }, Modifier.testTag("insight-words-tab-ta"))
                 }
             }
@@ -368,6 +368,9 @@ private const val WORDS_IN_VIEW = 5
     }
 }
 
+/** The short month name over one month of the year calendar, as the phone's language abbreviates it. Cutting the full name made two French months alike. */
+internal fun miniMonthLabel(first: LocalDate): String = localeDate(first, "MMM")
+
 @Suppress("NonObservableLocale")
 @Composable private fun MiniMonth(
     first: LocalDate, streak: Set<LocalDate>, byDate: Map<LocalDate, InsightBucket>, nonZero: List<Long>, modifier: Modifier,
@@ -383,7 +386,7 @@ private const val WORDS_IN_VIEW = 5
         modifier.semantics(mergeDescendants = true) { contentDescription = description },
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(name.take(3), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(miniMonthLabel(first), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         cells.chunked(7).forEach { week ->
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 week.forEach { date ->

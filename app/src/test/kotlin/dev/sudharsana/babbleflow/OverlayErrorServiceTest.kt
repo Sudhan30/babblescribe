@@ -32,6 +32,11 @@ class OverlayErrorServiceTest {
     private var requests = 0
     private val audio = CapturedAudio(TestPcm.speech1s())
 
+    /** Set, the app has no microphone permission. */
+    private var noPermission = false
+    private var failureKind = FailureKind.OFFLINE
+    private var model = "whisper-large-v3"
+
     private val mic = object : StudioAudioSource {
         override fun start(onLevel: (Float, Long) -> Unit, onComplete: (CapturedAudio) -> Unit, onError: (String) -> Unit) { complete = onComplete; onLevel(.5f, 1000) }
         override fun stop() {}
@@ -46,9 +51,9 @@ class OverlayErrorServiceTest {
             StudioSpeechProcessor { _, _ ->
                 requests++
                 if (hang) kotlinx.coroutines.awaitCancellation()
-                throw SpeechFailed(FailureKind.OFFLINE, Delivery.NOT_SENT, "No connection to your server")
+                throw SpeechFailed(failureKind, Delivery.NOT_SENT, "No connection to your server")
             },
-            { StudioRoute(false, "whisper-large-v3", "Fixture", ServerConfig("https://speech.example", allowNoKey = true)) }, { true })
+            { StudioRoute(false, model, "Fixture", ServerConfig("https://speech.example", allowNoKey = true)) }, { !noPermission })
         runtimeField.set(null, controller)
         service = Robolectric.buildService(DictationOverlayService::class.java).create().get().also {
             DictationOverlayService::class.java.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(it)
@@ -129,6 +134,51 @@ class OverlayErrorServiceTest {
         controller.start(copyOnReady = true, fromOverlay = true)
         assertEquals(StudioPhase.RECORDING, controller.state.value.phase);assertNull(controller.state.value.failure)
         controller.cancel()
+    }
+
+    private fun chooseSettings() = service!!.performErrorAction(ErrorAction.SETTINGS, controller.state.value.sessionId,
+        OverlayErrors.classify(controller.state.value, ErrorFacts(), overlayTestText))
+
+    @Test fun `Settings keeps a failed private take and its audio until Dismiss`() {
+        failureKind = FailureKind.KEY_REJECTED
+        controller.privateSession(true)
+        fail()
+        overlay().performClick()
+        chooseSettings()
+        idleFor(300)
+        assertNull(panel()); assertEquals(PillKind.ERROR, service!!.pillSnapshot().kind)
+        assertEquals(StudioPhase.ERROR, controller.state.value.phase)
+        assertTrue("the take still offers Retry, so its audio is held", controller.state.value.retry)
+        // What the Recorder's Retry does once the cause has cleared with the same connection and key: the same audio is sent again.
+        val sent = requests
+        controller.retry()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (requests == sent && System.currentTimeMillis() < deadline) { idleFor(50); Thread.sleep(10) }
+        assertEquals(sent + 1, requests)
+        waitFor(StudioPhase.ERROR)
+    }
+
+    @Test fun `Settings keeps a take whose Retry was refused because the settings changed`() {
+        failureKind = FailureKind.KEY_REJECTED
+        fail()
+        model = "another-model"
+        controller.retry()
+        idleFor(100)
+        assertFalse(controller.state.value.retry)
+        chooseSettings()
+        idleFor(300)
+        assertEquals("only Dismiss ends it", StudioPhase.ERROR, controller.state.value.phase)
+        assertEquals(PillKind.ERROR, service!!.pillSnapshot().kind)
+    }
+
+    @Test fun `Settings ends a microphone permission error, which holds no take`() {
+        noPermission = true
+        controller.start(copyOnReady = true, fromOverlay = true)
+        waitFor(StudioPhase.ERROR)
+        assertEquals(StudioFault.MIC_PERMISSION, controller.state.value.failure?.fault)
+        chooseSettings()
+        idleFor(300)
+        assertEquals(StudioPhase.IDLE, controller.state.value.phase); assertEquals(PillKind.HIDDEN, service!!.pillSnapshot().kind)
     }
 
     @Test fun `a processing pill that stalls says so, and a double tap cancels it`() {

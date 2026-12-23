@@ -617,6 +617,9 @@
     <string name="meeting_view_transcript">Transcripción</string>
     <string name="meeting_view_cut">Transcripción cortada en %1$s. La grabación está completa.</string>
     <string name="meeting_view_text_cut">Se muestran los primeros %1$s caracteres. El texto completo está en tu nota.</string>
+    <string name="meeting_view_note_cut">Esta reunión es demasiado larga para una sola nota. La nota solo contiene la primera parte.</string>
+    <string name="meeting_view_preview_note_cut">Se muestran los primeros %1$s caracteres. La nota solo contiene la primera parte de esta reunión.</string>
+    <string name="meeting_find_replaces_full">Una nueva pasada reemplaza la transcripción completa. Expórtala antes si quieres conservarla.</string>
     <string name="meeting_view_plain">Transcripción sin hablantes</string>
     <string name="meeting_view_charged">Es posible que %1$s ya haya cobrado por esta reunión.</string>
     <string name="meeting_view_charged_cost">Es posible que %1$s ya haya cobrado por esta reunión (unos %2$s).</string>
@@ -1458,7 +1461,6 @@
     <string name="insy_your_words">Tus palabras</string>
     <string name="insy_hidden_count">Palabras ocultas (%1$d)</string>
     <string name="insy_words_empty">Las palabras aparecen cuando hay notas guardadas en este periodo.</string>
-    <string name="insy_tab_en">Inglés</string>
     <string name="insy_tab_other">Otros idiomas, formas exactas de palabras</string>
     <string name="insy_top_none">Ninguna palabra apareció dos veces todavía. Los periodos más largos clasifican mejor.</string>
     <string name="insy_other_note">Las palabras de otros idiomas se cuentan como formas exactas. Una palabra con distintas terminaciones aparece en filas separadas.</string>
@@ -1519,7 +1521,7 @@
     <string name="insy_len_3">De 200 a 999 palabras</string>
     <string name="insy_len_4">1000 palabras o más</string>
     <string name="insy_vocab_title">Vocabulario</string>
-    <string name="insy_vocab_name_en">Inglés</string>
+    <string name="insy_vocab_name_en">escritura latina</string>
     <string name="insy_vocab_name_other">tus otros idiomas</string>
     <string name="insy_vocab_summary">En %1$s usaste %2$s palabras distintas entre %3$s.</string>
     <string name="insy_vocab_row_value">%1$s palabras distintas</string>
@@ -1538,11 +1540,11 @@
     <string name="insy_recap_include_sup">Desactivado por defecto. Las palabras provienen de tus notas.</string>
     <string name="insy_rs_title">BabbleScribe · semana del %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">%1$d palabras más que la semana anterior</string>
-    <string name="insy_rs_down">%1$d palabras menos que la semana anterior</string>
+    <string name="insy_rs_up">%1$s más que la semana anterior</string>
+    <string name="insy_rs_down">%1$s menos que la semana anterior</string>
     <string name="insy_rs_same">Igual que la semana anterior</string>
-    <string name="insy_rs_busiest">Día más activo: %1$s, %2$d palabras</string>
-    <string name="insy_rs_longest">Nota más larga: %1$d palabras</string>
+    <string name="insy_rs_busiest">Día más activo: %1$s, %2$s</string>
+    <string name="insy_rs_longest">Nota más larga: %1$s</string>
     <string name="insy_rs_top">Palabras principales: %1$s</string>
     <string name="insy_rs_foot">Basado en el historial guardado en este teléfono.</string>
     <string name="sign_in_with_openrouter">Iniciar sesión con OpenRouter</string>
@@ -2323,6 +2325,9 @@
     <string name="l10n_fin_b_cost_both">%1$s más aprox. %2$s</string>
     <string name="l10n_fin_b_about">aprox. %1$s</string>
     <string name="l10n_fin_b_not_reported">no informado</string>
+    <string name="usage_call_failed">fallida</string>
+    <string name="usage_call_cancelled">cancelada</string>
+    <string name="usage_call_rejected">rechazada</string>
     <string name="l10n_fin_b_no_calls">Sin llamadas</string>
     <string name="l10n_fin_b_tokens">%1$s tokens</string>
     <string name="l10n_fin_b_about_credits">aprox. %1$s créditos</string>

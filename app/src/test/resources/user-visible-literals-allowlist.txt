@@ -488,7 +488,6 @@ Repeated frame
 Request to a host that is not allowed
 Response is too large
 Response was too large
-Restore conflict requires review
 Restored from encrypted voice archive
 Restored from your Google account
 Retry-After

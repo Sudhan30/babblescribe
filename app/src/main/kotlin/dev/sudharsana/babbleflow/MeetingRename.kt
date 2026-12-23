@@ -44,9 +44,9 @@ internal object MeetingRename {
         val pass = meetings.getPass(noteId, passId, epoch) ?: return false
         val live = meetings.listPasses(noteId, epoch).map { it.id }.toSet()
         val names = names(record.names, live, passId, key, name)
-        // The note text follows only while the note still is the pass's own text: an edited note is the user's, and is never rewritten. A first pass has no version yet
-        // (null on both sides: the note was never changed); any edit gives the note a version the pass does not name.
-        val entry = repo.entry(noteId)?.takeIf { it.activeVersionId == pass.versionId }
+        // The note text follows only while it still is the pass's own text: an edited note is the user's, is never rewritten, and the view says it was edited.
+        // The version id cannot tell, since an edit soon after a rename updates that version in place.
+        val entry = repo.entry(noteId)?.takeIf { MeetingViewModel.isPassText(record, pass, it.text) }
         val rewritten = entry?.let { e ->
             val segments = MeetingViewModel.lines(pass).mapIndexed { i, line -> pass.segments[i].copy(key = line.key) }
             val label = { k: String -> names[passId]?.get(k) ?: MeetingNoteText.DEFAULT_LABEL(k) }
