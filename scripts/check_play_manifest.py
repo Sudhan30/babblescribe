@@ -19,6 +19,8 @@ The default manifest is the merged release manifest of --flavor (default play), 
 """
 import argparse
 import json
+import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -28,6 +30,45 @@ ANDROID = "{http://schemas.android.com/apk/res/android}"
 DEFAULT_ALLOWLIST = ROOT / "play/manifest-allowlist.json"
 DEFAULT_XML_DIR = ROOT / "app/src/main/res/xml"
 FLAVORS = ("play", "oss")
+PERMISSION_TAGS = ("uses-permission", "uses-permission-sdk-23")
+# Credential formats. scripts/audit_apk.py searches the APK for them; a tool's error message has them blanked before it is shown.
+CREDENTIAL_PATTERNS = {
+    "private_key": rb"-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----",
+    "google_api_key": rb"AIza[0-9A-Za-z_-]{35}",
+    "provider_secret": rb"sk-(?:proj-|ant-)?[A-Za-z0-9_-]{24,}",
+    "aws_access_key": rb"AKIA[A-Z0-9]{16}",
+}
+
+
+def run_tool(args, env=None):
+    """Output of an SDK tool. Exits with the tool's own message when it cannot run or fails, and when it succeeds but prints
+    nothing: every tool used here prints something, so silence means the check behind it looked at nothing."""
+    args = [str(a) for a in args]
+    tool = Path(args[0]).name
+    try:
+        done = subprocess.run(args, capture_output=True, text=True, errors="replace", env=env)
+    except OSError as error:
+        raise SystemExit(f"could not run {tool}: {error.strerror or error}")
+    if done.returncode != 0:
+        message = (done.stderr.strip() or done.stdout.strip())
+        for pattern in CREDENTIAL_PATTERNS.values():
+            message = re.sub(pattern.decode(), "[removed]", message)
+        raise SystemExit(f"{tool} failed (exit {done.returncode}): {message[-2000:]}")
+    if not done.stdout.strip():
+        raise SystemExit(f"{tool} succeeded but printed nothing")
+    return done.stdout
+
+
+def single_xml_file(resources, name):
+    """(resource id, file path) of xml/<name> in `aapt2 dump resources` output, or None unless it has exactly one entry, for
+    the default configuration. A second variant (res/xml-v31/...) would be what some phones read instead of the checked one."""
+    blocks = re.findall(r"^\s*resource (0x[0-9a-f]+) xml/" + re.escape(name) + r"[ \t]*\n((?:[ \t]*\(.*(?:\n|$))*)",
+                        resources, re.M)
+    if len(blocks) != 1:
+        return None
+    entries = blocks[0][1].strip().splitlines()
+    match = re.fullmatch(r"\(\) \(file\) (\S+) type=XML", entries[0].strip()) if len(entries) == 1 else None
+    return (blocks[0][0], match.group(1)) if match else None
 
 
 def default_manifest(flavor):
@@ -59,28 +100,25 @@ def find_aapt2():
 
 def apk_cleartext_problems(apk):
     """Read the BUILT apk with aapt2: its manifest and the network security config it really ships."""
-    import re
-    import subprocess
     aapt2 = find_aapt2()
     if aapt2 is None:
         return ["aapt2 not found (set ANDROID_HOME)"]
 
     def dump(*args):
-        return subprocess.run([aapt2, "dump", *args, str(apk)], check=True, capture_output=True, text=True).stdout
+        return run_tool([aapt2, "dump", *args, apk])
 
     problems = []
     manifest = dump("xmltree", "--file", "AndroidManifest.xml")
-    if re.search(r"usesCleartextTraffic[^\n]*=true", manifest):
-        problems.append("apk manifest sets usesCleartextTraffic=true")
+    if any(not line.rstrip().endswith("=false") for line in manifest.splitlines() if "usesCleartextTraffic" in line):
+        problems.append("apk manifest sets usesCleartextTraffic to something other than false")
     if "networkSecurityConfig" not in manifest:
         problems.append("apk manifest names no networkSecurityConfig")
         return problems
-    resources = dump("resources")
-    match = re.search(r"xml/network_security_config.*?\(file\) (\S+) type=XML", resources, re.S)
-    if not match:
-        problems.append("apk has no network_security_config resource")
+    found = single_xml_file(dump("resources"), "network_security_config")
+    if found is None:
+        problems.append("apk must hold exactly one network_security_config file, for the default configuration")
         return problems
-    config = dump("xmltree", "--file", match.group(1))
+    config = dump("xmltree", "--file", found[1])
     if "cleartextTrafficPermitted" not in config:
         problems.append("apk network security config never sets cleartextTrafficPermitted")
     if re.search(r"cleartextTrafficPermitted[^\n]*=(true|\(type 0x12\)0xffffffff)", config):
@@ -123,10 +161,15 @@ def split_flags(value):
 
 
 def is_exported(node):
+    """Only a literal "false" is private: a resource reference or anything else may resolve to true on a phone."""
     exported = attr(node, "exported")
     if exported is not None:
-        return exported == "true"
+        return exported != "false"
     return node.find("intent-filter") is not None
+
+
+def requested_permissions(root):
+    return {attr(node, "name") for tag in PERMISSION_TAGS for node in root.findall(tag)}
 
 
 def accessibility_facts(manifest_root, xml_dir):
@@ -169,7 +212,7 @@ def query_entries(root):
 
 def collect(manifest_path, xml_dir):
     root = ET.parse(manifest_path).getroot()
-    permissions = {attr(node, "name") for node in root.findall("uses-permission")}
+    permissions = requested_permissions(root)
     services, exported, exported_permissions = {}, set(), {}
     for node in root.find("application"):
         if node.tag not in COMPONENT_TAGS:
@@ -200,8 +243,8 @@ def cleartext_problems(manifest_path, xml_dirs):
     root = ET.parse(manifest_path).getroot()
     application = root.find("application")
     problems = []
-    if attr(application, "usesCleartextTraffic") == "true":
-        problems.append("application sets usesCleartextTraffic=\"true\"")
+    if attr(application, "usesCleartextTraffic") not in (None, "false"):
+        problems.append("application sets usesCleartextTraffic to something other than \"false\"")
     resource = attr(application, "networkSecurityConfig")
     if not resource:
         # Without a config, targetSdk 28+ blocks cleartext by default, but the play build pins it explicitly.

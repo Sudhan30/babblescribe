@@ -1034,21 +1034,24 @@ class BuildReleaseArguments(unittest.TestCase):
             self.assertNotIn("PLANTED_SURVIVED", result.stderr)
             self.assertFalse(planted.exists())
 
-    def build_with_stubs(self, audit_exit):
+    def build_with_stubs(self, audit_exit, tag="v1.0.0", extra_env=None):
         """Run the whole script in a clone whose gradlew writes the APK and whose two checks are stubs that log their arguments."""
         with tempfile.TemporaryDirectory() as tmp:
             root = make_clone(tmp)
             (root / "gradlew").write_text("#!/bin/sh\nmkdir -p app/build/outputs/apk/oss/release\n"
                                           "echo apk > app/build/outputs/apk/oss/release/app-oss-release.apk\n")
             (root / "gradlew").chmod(0o755)
-            stub = "import sys\nprint('STUB', sys.argv[0].split('/')[-1], *sys.argv[1:])\nsys.exit(%d)\n"
+            stub = ("import os, sys\nprint('STUB', sys.argv[0].split('/')[-1], *sys.argv[1:])\n"
+                    "print('SEEN', sorted(k for k in os.environ if 'KEYSTORE' in k))\nsys.exit(%d)\n")
+            (root / "artifacts").mkdir()
+            (root / "artifacts/BabbleScribe-1.0.0-audit.json").write_text("an older report")
             (root / "scripts/check_apk_signer.py").write_text(stub % 0)
             (root / "scripts/audit_apk.py").write_text(stub % audit_exit)
             (root / ".gitignore").write_text("artifacts/\n__pycache__/\nbuild/\n")
             git(root, "add", "-A")
             git(root, "commit", "-q", "-m", "stubs")
             keys = {"BABBLESCRIBE_KEYSTORE": "unused.p12", "BABBLESCRIBE_KEYSTORE_PASSWORD": "unused"}
-            result = self.run_in(root, RELEASE_TAG="v1.0.0", **keys)
+            result = self.run_in(root, RELEASE_TAG=tag, **keys, **(extra_env or {}))
             made = sorted(path.name for path in (root / "artifacts").iterdir())
         return result, made
 
@@ -1060,6 +1063,17 @@ class BuildReleaseArguments(unittest.TestCase):
                                     "--output artifacts/BabbleScribe-1.0.0-audit.json")
         self.assertLess(signer, audit)
         self.assertEqual(["BabbleScribe-1.0.0-SHA256SUMS", "BabbleScribe-1.0.0.apk"], made)
+
+    def test_an_older_audit_report_is_removed_even_when_the_build_stops_early(self):
+        result, made = self.build_with_stubs(0, tag="v0.0.1")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual([], made)
+
+    def test_the_two_apk_checks_do_not_see_the_keystore_variables(self):
+        older = {f"{prefix}_KEYSTORE{suffix}": "older" for prefix in ("BABBLEFLOW", "MURMUR") for suffix in ("", "_PASSWORD")}  # brand-legacy
+        result, _ = self.build_with_stubs(0, extra_env=older)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(["SEEN []", "SEEN []"], [line for line in result.stdout.splitlines() if line.startswith("SEEN")])
 
     def test_a_failed_apk_check_stops_the_build_and_leaves_no_release_files(self):
         result, made = self.build_with_stubs(1)

@@ -43,17 +43,31 @@ def queries_pinned(manifest, flavor):
         shape(child) for block in blocks for child in block) == EXPECTED_QUERIES[flavor]
 
 
-def pinned_certificate():
-    """The public release certificate fingerprint, read the way scripts/check_apk_signer.py reads it."""
-    spec = importlib.util.spec_from_file_location('check_apk_signer', ROOT / 'scripts/check_apk_signer.py')
+def sibling(name):
+    """Another script of this folder, loaded by path: python3 -I keeps the folder off sys.path."""
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parent / (name + '.py'))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.pinned_fingerprint()
+    return module
 
 
-def run(args, env=None):
-    return subprocess.run([str(a) for a in args], check=True, capture_output=True,
-                          text=True, env=env).stdout
+# The manifest rules this check shares with scripts/check_play_manifest.py.
+rules = sibling('check_play_manifest')
+run = rules.run_tool
+# Native libraries allowed outside lib/. There are none; add an exact zip path here only for a known file.
+PINNED_LIBRARIES_OUTSIDE_LIB = frozenset()
+
+
+def pinned_certificate():
+    """The public release certificate fingerprint, read the way scripts/check_apk_signer.py reads it."""
+    return sibling('check_apk_signer').pinned_fingerprint()
+
+
+def zip_aligned(build, apk):
+    """zipalign says nothing on success without -v, so ask for the verbose form and require its success line."""
+    done = subprocess.run([str(build / 'zipalign'), '-c', '-v', '-P', '16', '4', str(apk)], capture_output=True,
+                          text=True, errors='replace')
+    return done.returncode == 0 and 'Verification successful' in (done.stdout or '')
 
 
 def dex_classes(data):
@@ -87,7 +101,7 @@ def alignment_checks(apk, sdk):
     """The 16 KB page size checks only: the zip is aligned for it and every native library has LOAD segments aligned to it.
     Needs zipalign from the SDK build-tools and readelf. Works on an unsigned APK, reads only, and uses no network."""
     build = sorted((sdk / 'build-tools').iterdir())[-1]
-    zip_ok = subprocess.run([str(build / 'zipalign'), '-c', '-P', '16', '4', str(apk)], capture_output=True).returncode == 0
+    zip_ok = zip_aligned(build, apk)
     libraries = {}
     with zipfile.ZipFile(apk) as archive, tempfile.TemporaryDirectory(prefix='babblescribe-apk-align-') as scratch:
         for name in archive.namelist():
@@ -127,7 +141,7 @@ def inspect(apk, flavor, certificate, sdk, jdk):
         'queries_pinned': queries_pinned(manifest, flavor),
     })
     allowlist = json.loads((ROOT / 'play/manifest-allowlist.json').read_text())
-    permissions = sorted(p.get(A + 'name') for p in manifest.findall('uses-permission'))
+    permissions = sorted(rules.requested_permissions(manifest))
     checks['permissions_within_allowlist'] = set(permissions) <= set(allowlist['permissions'])
     exported = []
     components = []
@@ -138,7 +152,7 @@ def inspect(apk, flavor, certificate, sdk, jdk):
         name = child.get(A + 'name', '')
         if name.startswith('.'):
             name = package + name
-        public = child.get(A + 'exported') == 'true'
+        public = rules.is_exported(child)
         permission = child.get(A + 'permission', app.get(A + 'permission'))
         components.append({'kind': child.tag, 'name': name, 'exported': public, 'permission': permission})
         if public:
@@ -152,14 +166,7 @@ def inspect(apk, flavor, certificate, sdk, jdk):
     checks['file_provider_private'] = all(not c['exported'] for c in components if c['kind'] == 'provider')
     if certificate is not None:
         checks['no_debug_certificate'] = 'Android Debug' not in signing
-    alignment = subprocess.run([str(build / 'zipalign'), '-c', '-P', '16', '4', str(apk)], capture_output=True)
-    checks['zip_alignment_16k'] = alignment.returncode == 0
-    patterns = {
-        'private_key': rb'-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----',
-        'google_api_key': rb'AIza[0-9A-Za-z_-]{35}',
-        'provider_secret': rb'sk-(?:proj-|ant-)?[A-Za-z0-9_-]{24,}',
-        'aws_access_key': rb'AKIA[A-Z0-9]{16}',
-    }
+    checks['zip_alignment_16k'] = zip_aligned(build, apk)
     secrets = []
     native = []
     classes = []
@@ -168,14 +175,17 @@ def inspect(apk, flavor, certificate, sdk, jdk):
         checks['unique_zip_paths'] = len(names) == len(set(names))
         checks['safe_zip_paths'] = all(not n.startswith('/') and '..' not in Path(n).parts for n in names)
         checks['zip_integrity'] = archive.testzip() is None
+        checks['native_libraries_only_in_lib'] = all(
+            n.startswith('lib/') or n in PINNED_LIBRARIES_OUTSIDE_LIB
+            for n in names if re.search(r'\.so(\.\d+)*$', n, re.I))
         checks['no_embedded_private_key_containers'] = not any(n.lower().endswith(('.p12', '.pfx', '.jks', '.keystore', '.key')) for n in names)
         for entry in archive.infolist():
             name = entry.filename
             data = archive.read(name)
             if name.endswith('.dex'):
                 classes.extend(dex_classes(data))
-            if name.endswith(('.dex', '.xml', '.json', '.txt', '.properties', '.pem', '.key', '.p12', '.jks')):
-                for label, pattern in patterns.items():
+            if name.endswith(('.dex', '.arsc', '.xml', '.json', '.txt', '.properties', '.pem', '.key', '.p12', '.jks')):
+                for label, pattern in rules.CREDENTIAL_PATTERNS.items():
                     count = len(re.findall(pattern, data))
                     if count:
                         secrets.append({'file': name, 'pattern': label, 'matches': count})
@@ -204,12 +214,10 @@ def inspect(apk, flavor, certificate, sdk, jdk):
     checks['no_unit_test_framework_code'] = not any(c.startswith((b'Lorg/robolectric/', b'Lorg/junit/', b'Lokhttp3/mockwebserver/', b'Landroidx/compose/ui/test/')) for c in classes)
     resources = run([build / 'aapt2', 'dump', 'resources', apk])
     def compiled_xml(name, manifest_reference):
-        match = re.search(r'resource (0x[0-9a-f]+) xml/' + re.escape(name) + r'\s+.*?\(file\) (\S+) type=XML', resources, re.S)
-        if not match:
+        found = rules.single_xml_file(resources, name)
+        if found is None or manifest_reference != '@ref/' + found[0]:
             return None
-        if manifest_reference != '@ref/' + match.group(1):
-            return None
-        return ET.fromstring(run([analyzer, 'resources', 'xml', '--file', match.group(2), apk], env))
+        return ET.fromstring(run([analyzer, 'resources', 'xml', '--file', found[1], apk], env))
 
     def excluded(element):
         domains = {'root', 'file', 'database', 'sharedpref', 'external'}
@@ -265,6 +273,8 @@ def main():
     parser.add_argument('--alignment-only', action='store_true',
                         help='Only check 16 KB alignment (zip and native libraries). Works on an unsigned APK; needs no certificate or output file.')
     args = parser.parse_args()
+    if args.alignment_only and (args.certificate or args.pinned_certificate):
+        parser.error('--alignment-only checks no certificate: drop it, or run the full check without --alignment-only')
     if args.alignment_only:
         checks, misaligned = alignment_checks(args.apk.resolve(), sdk_root())
         print(json.dumps({'apk': str(args.apk), 'checks': checks, 'misaligned_libraries': misaligned}, indent=2))

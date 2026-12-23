@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import check_play_manifest as check  # noqa: E402
@@ -271,6 +272,77 @@ class CheckPlayManifestTest(unittest.TestCase):
     def test_missing_manifest_exits_two(self):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(2, check.main(["--manifest", "/nonexistent/AndroidManifest.xml"]))
+
+
+RESOURCES = """    resource 0x7f14000c xml/network_security_config
+      () (file) res/8G.xml type=XML
+    resource 0x7f14000d xml/other
+      () (file) res/j2.xml type=XML
+"""
+VARIANT = RESOURCES.replace("res/8G.xml type=XML\n", "res/8G.xml type=XML\n      (v31) (file) res/8H.xml type=XML\n")
+
+
+class StrictReadingTest(unittest.TestCase):
+    def facts(self, **overrides):
+        with tempfile.TemporaryDirectory() as directory:
+            return check.collect(*build(directory, **overrides))
+
+    def test_only_a_literal_false_is_private(self):
+        for value in ("@ref/0x7f050001", "@bool/yes", "TRUE"):
+            facts = self.facts(extra=f'<activity android:name="a.B" android:exported="{value}"/>')
+            self.assertIn("activity:a.B", facts["exported_components"], value)
+        facts = self.facts(extra='<activity android:name="a.B" android:exported="false"><intent-filter/></activity>')
+        self.assertNotIn("activity:a.B", facts["exported_components"])
+        facts = self.facts(extra='<activity android:name="a.B"><intent-filter/></activity>')
+        self.assertIn("activity:a.B", facts["exported_components"])
+
+    def test_sdk_23_permissions_are_read(self):
+        facts = self.facts(queries='<uses-permission-sdk-23 android:name="android.permission.READ_CONTACTS"/>')
+        self.assertIn("android.permission.READ_CONTACTS", facts["permissions"])
+
+    def test_a_resource_must_have_exactly_one_default_file(self):
+        self.assertEqual(("0x7f14000c", "res/8G.xml"), check.single_xml_file(RESOURCES, "network_security_config"))
+        self.assertIsNone(check.single_xml_file(VARIANT, "network_security_config"))
+        self.assertIsNone(check.single_xml_file(RESOURCES.replace("()", "(v31)", 1), "network_security_config"))
+        self.assertIsNone(check.single_xml_file(RESOURCES, "missing"))
+
+    def apk_problems(self, resources, manifest="android:usesCleartextTraffic(0x1)=false"):
+        def tool(args, env=None):
+            if "resources" in args:
+                return resources
+            if "AndroidManifest.xml" in args:
+                return manifest + "\nandroid:networkSecurityConfig(0x2)=@0x7f14000c\n"
+            return 'cleartextTrafficPermitted="false"\n'
+
+        with mock.patch.object(check, "find_aapt2", return_value="aapt2"), mock.patch.object(check, "run_tool", side_effect=tool):
+            return check.apk_cleartext_problems("a.apk")
+
+    def test_the_apk_check_refuses_a_second_network_config(self):
+        self.assertEqual([], self.apk_problems(RESOURCES))
+        self.assertIn("exactly one", self.apk_problems(VARIANT)[0])
+
+    def test_a_cleartext_flag_that_is_not_a_literal_false_fails(self):
+        self.assertTrue(self.apk_problems(RESOURCES, "android:usesCleartextTraffic(0x1)=@0x7f050000"))
+
+    def test_a_tool_failure_shows_its_message_without_secrets(self):
+        key = "sk-" + "a" * 30
+        script = f"import sys; sys.stderr.write('bad file {key}'); sys.exit(3)"
+        with self.assertRaises(SystemExit) as raised:
+            check.run_tool([sys.executable, "-c", script])
+        message = str(raised.exception.code)
+        self.assertIn("exit 3", message)
+        self.assertIn("bad file", message)
+        self.assertNotIn(key, message)
+
+    def test_a_tool_that_succeeds_and_prints_nothing_fails(self):
+        with self.assertRaises(SystemExit) as raised:
+            check.run_tool([sys.executable, "-c", "pass"])
+        self.assertIn("printed nothing", str(raised.exception.code))
+
+    def test_a_missing_tool_fails_with_its_name(self):
+        with self.assertRaises(SystemExit) as raised:
+            check.run_tool(["/nonexistent/apkanalyzer"])
+        self.assertIn("apkanalyzer", str(raised.exception.code))
 
 
 if __name__ == "__main__":

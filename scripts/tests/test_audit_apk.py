@@ -36,11 +36,11 @@ class AlignmentChecksTest(unittest.TestCase):
         return path
 
     def check(self, libs, zip_code=0, readelf=READELF_16K):
-        with mock.patch.object(audit.subprocess, "run", return_value=subprocess.CompletedProcess([], zip_code)) as zipalign, \
+        with mock.patch.object(audit.subprocess, "run", return_value=subprocess.CompletedProcess([], zip_code, "Verification successful\n")) as zipalign, \
                 mock.patch.object(audit, "run", return_value=readelf):
             result = audit.alignment_checks(self.apk(libs), self.sdk)
         args = zipalign.call_args[0][0]
-        self.assertEqual(["-c", "-P", "16", "4"], args[1:5])
+        self.assertEqual(["-c", "-v", "-P", "16", "4"], args[1:6])
         return result
 
     def test_an_aligned_apk_with_native_libraries_passes(self):
@@ -94,7 +94,7 @@ def manifest(flavor, queries=f"<queries>{PANEL}</queries>", extra="", drop_permi
             f'{queries}<application android:allowBackup="false">{"".join(components)}{extra}</application></manifest>')
 
 
-class InspectTest(unittest.TestCase):
+class InspectHarness(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -105,16 +105,20 @@ class InspectTest(unittest.TestCase):
             z.writestr("assets/a.txt", b"x")
         self.commands = []
 
-    def inspect(self, xml, flavor="oss", certificate=None, signer_digest="ab" * 32):
+    def inspect(self, xml, flavor="oss", certificate=None, signer_digest="ab" * 32, resources="", zipalign="Verification successful\n"):
         def fake_run(args, env=None):
             args = [str(a) for a in args]
             self.commands.append(args)
             if "apksigner.jar" in " ".join(args):
                 return f"Signer #1 certificate SHA-256 digest: {signer_digest}\n"
-            return xml if args[1:3] == ["manifest", "print"] else ""
+            if args[1:3] == ["dump", "resources"]:
+                return resources
+            if "--file" in args:
+                return "<paths><cache-path path='voice-exports/'/></paths>"
+            return xml
 
         with mock.patch.object(audit, "run", side_effect=fake_run), \
-                mock.patch.object(audit.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)):
+                mock.patch.object(audit.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, zipalign)):
             return audit.inspect(self.apk, flavor, certificate, self.dir / "sdk", self.dir / "jdk")["checks"]
 
     MANIFEST_CHECKS = ("queries_pinned", "exported_component_permissions_pinned", "exported_components_within_allowlist")
@@ -123,6 +127,8 @@ class InspectTest(unittest.TestCase):
         checks = self.inspect(xml, flavor)
         return [name for name in self.MANIFEST_CHECKS if not checks[name]]
 
+
+class InspectTest(InspectHarness):
     def test_the_correct_manifest_of_each_flavor_passes(self):
         for flavor in ("oss", "play"):
             self.assertEqual([], self.failed(manifest(flavor), flavor), flavor)
@@ -224,8 +230,60 @@ class SignatureArgumentsTest(unittest.TestCase):
         self.assertEqual(0, code)
         self.assertEqual("69f9a85e0077e008b0c8fe420fbbf650cb7c3f289fc1d3584ba0d6a9eeebaf05", inspect.call_args[0][2].replace(":", "").lower())
 
+    def test_a_certificate_flag_with_alignment_only_is_refused(self):
+        for extra in (["--certificate", "ab"], ["--pinned-certificate"]):
+            with mock.patch.object(audit, "alignment_checks", return_value=({"a": True}, [])) as aligned:
+                code, _, err = self.main("--alignment-only", *extra)
+            self.assertEqual(2, code, extra)
+            aligned.assert_not_called()
+            self.assertIn("--alignment-only", err)
+
     def test_a_failed_check_exits_non_zero(self):
         self.assertEqual(1, self.main("--no-signature", checks={"a": False})[0])
+
+
+class StrictInspectTest(InspectHarness):
+    def test_a_resource_reference_in_exported_counts_as_exported(self):
+        extra = '<activity android:name="a.B" android:exported="@ref/0x7f050001"/>'
+        self.assertIn("exported_component_permissions_pinned", self.failed(manifest("oss", extra=extra), "oss"))
+        provider = '<provider android:name="a.P" android:exported="@ref/0x7f050001"/>'
+        self.assertFalse(self.inspect(manifest("oss", extra=provider))["file_provider_private"])
+
+    def test_a_missing_exported_with_an_intent_filter_counts_as_exported(self):
+        extra = '<receiver android:name="a.B"><intent-filter/></receiver>'
+        self.assertIn("exported_components_within_allowlist", self.failed(manifest("oss", extra=extra), "oss"))
+
+    def test_an_sdk_23_permission_must_be_allowed(self):
+        xml = manifest("oss", queries=f'<queries>{PANEL}</queries><uses-permission-sdk-23 android:name="android.permission.READ_CONTACTS"/>')
+        self.assertFalse(self.inspect(xml)["permissions_within_allowlist"])
+
+    def test_a_second_variant_of_a_security_xml_fails(self):
+        provider = ('<provider android:name="a.P" android:exported="false"><meta-data '
+                    'android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@ref/0x7f140003"/></provider>')
+        xml = manifest("oss", extra=provider)
+        one = "    resource 0x7f140003 xml/file_paths\n      () (file) res/8K.xml type=XML\n"
+        self.assertTrue(self.inspect(xml, resources=one)["compiled_file_provider_paths_narrow"])
+        two = one + "      (v31) (file) res/8L.xml type=XML\n"
+        self.assertFalse(self.inspect(xml, resources=two)["compiled_file_provider_paths_narrow"])
+
+    def test_zipalign_must_say_it_succeeded(self):
+        self.assertTrue(self.inspect(manifest("oss"))["zip_alignment_16k"])
+        self.assertFalse(self.inspect(manifest("oss"), zipalign="")["zip_alignment_16k"])
+
+    def add(self, name, data):
+        with zipfile.ZipFile(self.apk, "a") as z:
+            z.writestr(name, data)
+
+    def test_a_credential_in_the_resource_table_fails(self):
+        self.assertTrue(self.inspect(manifest("oss"))["no_credential_pattern_matches"])
+        self.add("resources.arsc", b"x AIza" + b"a" * 35)
+        self.assertFalse(self.inspect(manifest("oss"))["no_credential_pattern_matches"])
+
+    def test_a_native_library_outside_lib_fails(self):
+        self.assertTrue(self.inspect(manifest("oss"))["native_libraries_only_in_lib"])
+        for name in ("assets/liby.so", "liby.SO", "assets/liby.so.1"):
+            self.add(name, b"x")
+            self.assertFalse(self.inspect(manifest("oss"))["native_libraries_only_in_lib"], name)
 
 
 if __name__ == "__main__":

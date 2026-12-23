@@ -36,6 +36,10 @@ case "${1:-}" in
 esac
 if [ "$#" -gt 1 ]; then echo "usage: $0 [--play | --bundle]" >&2; exit 2; fi
 cd "$(dirname "$0")/.."
+app_version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+test -n "$app_version"
+# An older APK check report of this version must not survive a run that stops early: it describes another APK.
+if [ "$flavor" = oss ]; then rm -f "artifacts/BabbleScribe-$app_version-audit.json"; fi
 # Before any build: the CHANGELOG heading for this versionName, and the tag (it must be v<versionName>). The GitHub APK
 # requires RELEASE_TAG, and so does the Play bundle, so a forgotten version bump cannot build under the old version. The bundle
 # also needs the tag to exist and point at HEAD (--require-tag), so it cannot come from another commit than the tagged release. The Last Play upload table is checked only for
@@ -63,8 +67,6 @@ rm -rf app/build/generated/legalAssets
 # --no-daemon: a daemon would keep the keystore password in its environment after this script ends.
 ./gradlew --no-daemon "${tasks[@]}" --console=plain
 mkdir -p artifacts
-app_version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
-test -n "$app_version"
 suffix=""
 if [ "$flavor" = play ]; then suffix="-play"; fi
 # Drop an older checksum file first: it must never sit next to a different APK.
@@ -72,10 +74,14 @@ rm -f "artifacts/BabbleScribe-$app_version$suffix-SHA256SUMS"
 cp "app/build/outputs/apk/$flavor/release/app-$flavor-release.apk" "artifacts/BabbleScribe-$app_version$suffix.apk"
 # Refuse a wrong signer before any checksum file exists: a checksum would make the wrong APK look released.
 # Delete the refused APK too, so artifacts/ never looks like a release.
+# Neither check needs the keystore, so neither gets its variables.
+without_keys=(env -u BABBLESCRIBE_KEYSTORE -u BABBLESCRIBE_KEYSTORE_PASSWORD
+  -u BABBLEFLOW_KEYSTORE -u BABBLEFLOW_KEYSTORE_PASSWORD # brand-legacy
+  -u MURMUR_KEYSTORE -u MURMUR_KEYSTORE_PASSWORD) # brand-legacy
 if [ "$flavor" = oss ]; then
-  python3 -I scripts/check_apk_signer.py "artifacts/BabbleScribe-$app_version.apk" || { rm -f "artifacts/BabbleScribe-$app_version.apk"; exit 1; }
+  "${without_keys[@]}" python3 -I scripts/check_apk_signer.py "artifacts/BabbleScribe-$app_version.apk" || { rm -f "artifacts/BabbleScribe-$app_version.apk"; exit 1; }
   # The full APK check (scripts/audit_apk.py) with the pinned certificate. It needs JAVA_HOME and ANDROID_HOME.
-  python3 -I scripts/audit_apk.py --apk "artifacts/BabbleScribe-$app_version.apk" --flavor oss --pinned-certificate \
+  "${without_keys[@]}" python3 -I scripts/audit_apk.py --apk "artifacts/BabbleScribe-$app_version.apk" --flavor oss --pinned-certificate \
     --output "artifacts/BabbleScribe-$app_version-audit.json" || { rm -f "artifacts/BabbleScribe-$app_version.apk"; exit 1; }
 fi
 (cd artifacts && sha256sum "BabbleScribe-$app_version$suffix.apk") > "artifacts/BabbleScribe-$app_version$suffix-SHA256SUMS"
