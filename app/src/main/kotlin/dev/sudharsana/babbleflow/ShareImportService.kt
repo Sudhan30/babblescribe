@@ -396,6 +396,7 @@ internal object ShareText {
     /** A paused job says why when no way to transcribe exists (a fresh install with no model), else just that a tap continues it. */
     fun pausedLine(c: Context, failure: String): String = c.getString(when (failure) {
         ShareFailure.ROUTE_NONE -> R.string.share_import_failed_route
+        ShareFailure.ROUTE_FORGOTTEN -> R.string.server_forgotten_stopped
         ShareFailure.HISTORY_OFF -> R.string.share_import_failed_history
         else -> R.string.share_import_continue_text
     })

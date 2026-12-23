@@ -504,6 +504,16 @@ class ShareImportRuntimeTest {
         assertEquals(1, opens); assertEquals(1, wake.acquires); assertEquals("released with the model, once", 1, wake.releases)
     }
 
+    @Test fun `a job whose server was forgotten waits for a tap with its audio and says why`() {
+        val job = add()
+        run(job.id, deps(route = FakeRoute { _, _ -> PieceResult.Failed(ShareFailure.ROUTE_FORGOTTEN) }))
+        val after = jobs.get(job.id)!!
+        assertEquals(ShareState.PAUSED_ASK, after.state); assertEquals(ShareFailure.ROUTE_FORGOTTEN, after.failure)
+        assertTrue(store.exists(job.id))
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        assertEquals(app.getString(R.string.server_forgotten_stopped), ShareText.pausedLine(app, after.failure))
+    }
+
     // ---- stopping between two steps: the note ends with every word ---------------------------------------------------------------------------------
 
     /** The process ends here: not an Exception, so the runner writes nothing on the way out, as after a kill. */

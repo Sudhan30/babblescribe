@@ -1855,6 +1855,7 @@
     <string name="l10n_srv_forget_body">Its pairing token is removed from this phone. If it was your audio connection, dictation switches to on-phone speech until you pair again.</string>
     <string name="l10n_srv_forget_pending">Server copies still waiting to be deleted stay on the server unless you pair it again.</string>
     <string name="l10n_srv_forget_failed">Could not forget the server. Try again.</string>
+    <string name="server_forgotten_stopped">Stopped because you forgot your server. The audio is still on this phone.</string>
     <string name="l10n_srv_paste_title">Private setup code</string>
     <string name="l10n_srv_import_code">Import code</string>
     <string name="l10n_srv_paste_hidden">The code is hidden as you paste it.</string>

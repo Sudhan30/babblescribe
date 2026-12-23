@@ -1849,6 +1849,7 @@
     <string name="l10n_srv_forget_body">Eşleştirme belirteci bu telefondan kaldırılır. Ses bağlantınızsa, yeniden eşleştirene kadar dikte telefondaki konuşma tanımaya geçer.</string>
     <string name="l10n_srv_forget_pending">Silinmeyi bekleyen sunucu kopyaları, sunucuyu yeniden eşleştirmezseniz sunucuda kalır.</string>
     <string name="l10n_srv_forget_failed">Sunucu unutulamadı. Tekrar deneyin.</string>
+    <string name="server_forgotten_stopped">Sunucunuzu unuttuğunuz için durduruldu. Ses hâlâ bu telefonda.</string>
     <string name="l10n_srv_paste_title">Özel kurulum kodu</string>
     <string name="l10n_srv_import_code">Kodu içe aktar</string>
     <string name="l10n_srv_paste_hidden">Kod yapıştırırken gizlenir.</string>

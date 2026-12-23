@@ -97,6 +97,7 @@ internal object UserText {
         MeetingPassRunner.NOT_SAVED to R.string.meeting_pass_not_saved,
         MeetingPassRuntime.FLOW_CHANGED to R.string.meeting_pass_flow_changed,
         MeetingPassRuntime.NEEDS_CONFIRM to R.string.meeting_pass_needs_confirm,
+        Problems.SERVER_FORGOTTEN to R.string.server_forgotten_stopped,
         Problems.MODEL_MISSING to R.string.problem_model_missing,
         Problems.MODEL_NOT_CHOSEN to R.string.problem_model_not_chosen,
         Problems.LOW_STORAGE_START to R.string.problem_low_storage_start,

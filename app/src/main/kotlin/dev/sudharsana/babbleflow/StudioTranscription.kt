@@ -157,7 +157,8 @@ class RoutedSpeech(private val c:Context,private val executor:FlowExecutor=FlowE
         val request=SpeechRequest(audio.pcm,route.languages,route.vocabulary,recognizer=audio.recognizer,flipped=route.flipped)
         return when(val outcome=executor.execute(route,steps,route.run ?: FlowRun(),request,audio.chunkIndex+1)) {
             is SpeechOutcome.Text->Triple(outcome.text,outcome.language,outcome.engine)
-            is SpeechOutcome.Failed->if(outcome.kind==FailureKind.EMPTY)throw NoSpeechRecognized() else throw SpeechFailed(outcome.kind,outcome.delivery,outcome.note,outcome.loadFailure,outcome.modelHint,outcome.stepId)
+            // A sentence of the app's own, which the screen shows as it is. The audio stays for a retry, which the person starts.
+            is SpeechOutcome.Failed->if(outcome.serverForgotten)throw UserFacing(Problems.SERVER_FORGOTTEN) else if(outcome.kind==FailureKind.EMPTY)throw NoSpeechRecognized() else throw SpeechFailed(outcome.kind,outcome.delivery,outcome.note,outcome.loadFailure,outcome.modelHint,outcome.stepId)
         }
     }
     override suspend fun transcribe(audio:CapturedAudio,route:StudioRoute):StudioText {

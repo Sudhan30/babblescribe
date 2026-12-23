@@ -110,6 +110,8 @@ private data class PairedJoin(val connection: Connection, val model: String, val
                 loading = true
                 messageKind = StatusKind.Neutral
                 message = c.getString(R.string.l10n_srv_connecting)
+                // The person's own test of this address and token, which may be a server forgotten a moment ago.
+                PairedForgets.allow(p.baseUrl, token)
                 val ids = discoverModels(p, token.trim()).map { it.id }
                 connected = true
                 if (p.model in ids) {

@@ -1852,6 +1852,7 @@
     <string name="l10n_srv_forget_body">Son jeton d’appairage est supprimé de ce téléphone. S’il s’agissait de votre connexion audio, la dictée passe à la reconnaissance vocale sur le téléphone jusqu’à un nouvel appairage.</string>
     <string name="l10n_srv_forget_pending">Les copies sur le serveur qui attendent encore d’être supprimées y restent, sauf si vous l’appairez à nouveau.</string>
     <string name="l10n_srv_forget_failed">Impossible d’oublier le serveur. Réessayez.</string>
+    <string name="server_forgotten_stopped">Arrêté parce que vous avez oublié votre serveur. L’audio est toujours sur ce téléphone.</string>
     <string name="l10n_srv_paste_title">Code de configuration privé</string>
     <string name="l10n_srv_import_code">Importer le code</string>
     <string name="l10n_srv_paste_hidden">Le code est masqué lorsque vous le collez.</string>

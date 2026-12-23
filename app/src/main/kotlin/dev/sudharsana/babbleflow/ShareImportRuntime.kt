@@ -264,8 +264,10 @@ internal class ShareImportRunner(private val d: ShareDeps) {
                 }
                 PieceResult.Empty -> {}
                 is PieceResult.Failed -> {
-                    if (result.code != ShareFailure.ROUTE_NONE) runCatching { d.stepsFailed((box.route ?: route).trace().filter { it.outcome == SpeechStepRow.FAILED }) }
-                    return if (result.code == ShareFailure.ROUTE_NONE) pauseAsk(id, result.code) else fail(id, result.code)
+                    // The server was forgotten, or no step may take the piece: the file waits with what it holds.
+                    val waits = result.code == ShareFailure.ROUTE_NONE || result.code == ShareFailure.ROUTE_FORGOTTEN
+                    if (!waits) runCatching { d.stepsFailed((box.route ?: route).trace().filter { it.outcome == SpeechStepRow.FAILED }) }
+                    return if (waits) pauseAsk(id, result.code) else fail(id, result.code)
                 }
                 PieceResult.Paused, PieceResult.Waiting -> error("handled in pieceFor")
             }

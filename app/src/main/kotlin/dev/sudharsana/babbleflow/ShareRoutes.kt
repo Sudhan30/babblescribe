@@ -90,7 +90,8 @@ internal class NoCloudRoute(
         if (gate.takeActive()) return PieceResult.Paused
         if (server != null && clock() >= serverDownUntil) {
             when (val result = callServer(server, pcm, index)) {
-                is PieceResult.Text, PieceResult.Empty -> return result
+                // The only failure the call hands back is that the server was forgotten: the job stops and waits for a tap.
+                is PieceResult.Text, PieceResult.Empty, is PieceResult.Failed -> return result
                 else -> {}
             }
             // A dictation may have started while the server was being asked.
@@ -110,7 +111,7 @@ internal class NoCloudRoute(
         currentCoroutineContext().ensureActive()
         return when (outcome) {
             is SpeechOutcome.Text -> PieceResult.Text(outcome.text, outcome.language, step.name, step.model, onPhone = false)
-            is SpeechOutcome.Failed -> if (outcome.kind == FailureKind.EMPTY) PieceResult.Empty else {
+            is SpeechOutcome.Failed -> if (outcome.serverForgotten) PieceResult.Failed(ShareFailure.ROUTE_FORGOTTEN) else if (outcome.kind == FailureKind.EMPTY) PieceResult.Empty else {
                 // The server did not take this piece. The next try waits, so a dead server is asked once, not once per piece.
                 serverDownUntil = clock() + serverBackoffMs
                 PieceResult.Waiting
@@ -188,7 +189,7 @@ internal class StickyFlowRoute(
                 val step = route.steps[run.sticky.coerceIn(0, route.steps.lastIndex)]
                 PieceResult.Text(outcome.text, outcome.language, FlowNotice.nameOf(step), step.model, step.engine is PhoneEngine, switched)
             }
-            is SpeechOutcome.Failed -> when (outcome.kind) {
+            is SpeechOutcome.Failed -> if (outcome.serverForgotten) PieceResult.Failed(ShareFailure.ROUTE_FORGOTTEN) else when (outcome.kind) {
                 FailureKind.EMPTY -> PieceResult.Empty
                 FailureKind.CANCELLED -> if (gate.takeActive() || stopRequested()) PieceResult.Paused else PieceResult.Failed(ShareFailure.ROUTE_ALL_FAILED)
                 // No step may take the piece (a privacy switch was turned on, or no phone model covers the language): the job pauses with that reason.

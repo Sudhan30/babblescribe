@@ -50,7 +50,9 @@ object ShareFailure {
      * not a failure: no failure notice is posted and Diagnostics counts nothing for it.
      */
     const val CANCELLED = "CANCELLED"
-    internal val ALL = setOf(HISTORY_OFF, CANCELLED, NO_SPEECH, DECODE_NO_AUDIO, DECODE_HAS_VIDEO, DECODE_FAILED, DECODE_STALLED, ROUTE_NONE, ROUTE_ALL_FAILED, SERVICE_TIMEOUT,
+    /** The server the job was using was forgotten while it worked. It waits for a tap. */
+    const val ROUTE_FORGOTTEN = "ROUTE_FORGOTTEN"
+    internal val ALL = setOf(ROUTE_FORGOTTEN, HISTORY_OFF, CANCELLED, NO_SPEECH, DECODE_NO_AUDIO, DECODE_HAS_VIDEO, DECODE_FAILED, DECODE_STALLED, ROUTE_NONE, ROUTE_ALL_FAILED, SERVICE_TIMEOUT,
         ROUTE_KEY_REJECTED, ROUTE_OFFLINE, ROUTE_QUOTA, ROUTE_SERVER)
 }
 
