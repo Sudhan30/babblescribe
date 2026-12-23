@@ -1,11 +1,14 @@
-"""Tests for the 16 KB alignment mode of scripts/audit_apk.py. Run: python3 -m unittest discover -s scripts/tests"""
+"""Tests for the manifest rules, the signature flags and the 16 KB alignment mode of scripts/audit_apk.py. Run: python3 -m unittest discover -s scripts/tests"""
 import contextlib
 import io
+import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
@@ -67,6 +70,162 @@ class AlignmentChecksTest(unittest.TestCase):
             with self.assertRaises(SystemExit) as raised:
                 audit.main()
         self.assertEqual(1, raised.exception.code)
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+ALLOWLIST = json.loads((ROOT / "play/manifest-allowlist.json").read_text())
+PANEL = '<intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent>'
+GMS = "com.google.android.gms"
+
+
+def manifest(flavor, queries=f"<queries>{PANEL}</queries>", extra="", drop_permission=None, change_permission=None):
+    """A merged manifest with every exported component the allowlist records (Play services ones only for play)."""
+    components = []
+    for key, permission in ALLOWLIST["exported_component_permissions"].items():
+        tag, name = key.split(":", 1)
+        if flavor == "oss" and name.startswith(GMS):
+            continue
+        if drop_permission and name.endswith(drop_permission):
+            permission = ""
+        if change_permission and name.endswith(change_permission):
+            permission = "android.permission.INTERNET"
+        guard = f' android:permission="{permission}"' if permission else ""
+        components.append(f'<{tag} android:name="{name}" android:exported="true"{guard}/>')
+    return ('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.sudharsana.babblescribe">'
+            f'{queries}<application android:allowBackup="false">{"".join(components)}{extra}</application></manifest>')
+
+
+class InspectTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        (self.dir / "sdk/build-tools/36.0.0").mkdir(parents=True)
+        self.apk = self.dir / "a.apk"
+        with zipfile.ZipFile(self.apk, "w") as z:
+            z.writestr("assets/a.txt", b"x")
+        self.commands = []
+
+    def inspect(self, xml, flavor="oss", certificate=None, signer_digest="ab" * 32):
+        def fake_run(args, env=None):
+            args = [str(a) for a in args]
+            self.commands.append(args)
+            if "apksigner.jar" in " ".join(args):
+                return f"Signer #1 certificate SHA-256 digest: {signer_digest}\n"
+            return xml if args[1:3] == ["manifest", "print"] else ""
+
+        with mock.patch.object(audit, "run", side_effect=fake_run), \
+                mock.patch.object(audit.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)):
+            return audit.inspect(self.apk, flavor, certificate, self.dir / "sdk", self.dir / "jdk")["checks"]
+
+    MANIFEST_CHECKS = ("queries_pinned", "exported_component_permissions_pinned", "exported_components_within_allowlist")
+
+    def failed(self, xml, flavor):
+        checks = self.inspect(xml, flavor)
+        return [name for name in self.MANIFEST_CHECKS if not checks[name]]
+
+    def test_the_correct_manifest_of_each_flavor_passes(self):
+        for flavor in ("oss", "play"):
+            self.assertEqual([], self.failed(manifest(flavor), flavor), flavor)
+
+    def test_the_query_in_the_app_manifest_is_the_pinned_one(self):
+        root = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
+        for flavor in ("oss", "play"):
+            self.assertTrue(audit.queries_pinned(root, flavor), flavor)
+
+    def test_any_other_queries_shape_fails(self):
+        action = '<action android:name="android.support.customtabs.action.CustomTabsService"/>'
+        view = '<intent><action android:name="android.intent.action.VIEW"/></intent>'
+        cases = {
+            "no queries": "",
+            "extra intent": f"<queries>{PANEL}{view}</queries>",
+            "a second block": f"<queries>{PANEL}</queries><queries>{view}</queries>",
+            "the intent twice": f"<queries>{PANEL}{PANEL}</queries>",
+            "package": f'<queries>{PANEL}<package android:name="com.example"/></queries>',
+            "provider": f'<queries>{PANEL}<provider android:authorities="com.example"/></queries>',
+            "data": f'<queries><intent>{action}<data android:scheme="https"/></intent></queries>',
+            "category": f'<queries><intent>{action}<category android:name="android.intent.category.DEFAULT"/></intent></queries>',
+            "second action": f'<queries><intent>{action}<action android:name="android.intent.action.VIEW"/></intent></queries>',
+            "other action": f"<queries>{view}</queries>",
+            "extra attribute": f'<queries><intent android:priority="1">{action}</intent></queries>',
+        }
+        for flavor in ("oss", "play"):
+            for label, queries in cases.items():
+                self.assertEqual(["queries_pinned"], self.failed(manifest(flavor, queries=queries), flavor), label)
+
+    def test_a_missing_or_different_permission_fails(self):
+        for name in ("QuickRecordTileService", "VoiceKeyboardService", "SystemJobService", "ProfileInstallReceiver"):
+            for change in ("drop_permission", "change_permission"):
+                xml = manifest("oss", **{change: name})
+                self.assertEqual(["exported_component_permissions_pinned"], self.failed(xml, "oss"), (name, change))
+
+    def test_a_permission_on_the_widget_fails(self):
+        xml = manifest("oss", change_permission="QuickRecordWidgetProvider")
+        self.assertEqual(["exported_component_permissions_pinned"], self.failed(xml, "oss"))
+
+    def test_a_newly_exported_component_fails(self):
+        for tag in ("activity", "service", "receiver", "provider"):
+            extra = f'<{tag} android:name="dev.sudharsana.babbleflow.New" android:exported="true"/>'
+            self.assertEqual(["exported_component_permissions_pinned", "exported_components_within_allowlist"],
+                             sorted(self.failed(manifest("oss", extra=extra), "oss")), tag)
+
+    def test_every_exported_component_in_the_allowlist_has_a_recorded_permission(self):
+        self.assertEqual(set(ALLOWLIST["exported_components"]), set(ALLOWLIST["exported_component_permissions"]))
+
+    def test_without_a_certificate_the_signature_is_not_looked_at(self):
+        checks = self.inspect(manifest("oss"))
+        self.assertFalse([c for c in self.commands if "apksigner.jar" in " ".join(c)])
+        for name in ("signature_verified", "certificate_matches", "no_debug_certificate"):
+            self.assertNotIn(name, checks)
+
+    def test_with_a_certificate_the_signer_must_match(self):
+        self.assertTrue(self.inspect(manifest("oss"), certificate="AB:" * 31 + "AB")["certificate_matches"])
+        self.assertFalse(self.inspect(manifest("oss"), certificate="cd" * 32)["certificate_matches"])
+
+
+class SignatureArgumentsTest(unittest.TestCase):
+    def main(self, *args, checks=None):
+        report = {"version_name": "1", "sha256": "s", "certificate": "c", "checks": checks or {"a": True}}
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(audit, "inspect", return_value=report) as inspect, \
+                mock.patch.object(audit, "sdk_root", return_value=Path("sdk")), \
+                mock.patch.dict(os.environ, {"JAVA_HOME": "jdk"}), \
+                mock.patch.object(sys, "argv", ["audit_apk.py", "--apk", "a.apk", *args]), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as raised:
+                audit.main()
+        return raised.exception.code, inspect, err.getvalue()
+
+    def test_leaving_out_the_certificate_without_the_flag_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, inspect, err = self.main("--output", tmp + "/r.json")
+        self.assertEqual(2, code)
+        inspect.assert_not_called()
+        self.assertIn("--no-signature", err)
+
+    def test_the_flag_cannot_be_combined_with_a_certificate(self):
+        for extra in (["--certificate", "ab"], ["--pinned-certificate"]):
+            code, inspect, _ = self.main("--no-signature", *extra)
+            self.assertEqual(2, code)
+            inspect.assert_not_called()
+
+    def test_no_signature_needs_no_report_file_and_passes_no_certificate(self):
+        code, inspect, _ = self.main("--no-signature")
+        self.assertEqual(0, code)
+        self.assertIsNone(inspect.call_args[0][2])
+
+    def test_a_release_check_needs_a_report_file(self):
+        code, inspect, _ = self.main("--pinned-certificate")
+        self.assertEqual(2, code)
+        inspect.assert_not_called()
+
+    def test_the_pinned_certificate_is_the_public_release_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, inspect, _ = self.main("--pinned-certificate", "--output", tmp + "/r.json")
+        self.assertEqual(0, code)
+        self.assertEqual("69f9a85e0077e008b0c8fe420fbbf650cb7c3f289fc1d3584ba0d6a9eeebaf05", inspect.call_args[0][2].replace(":", "").lower())
+
+    def test_a_failed_check_exits_non_zero(self):
+        self.assertEqual(1, self.main("--no-signature", checks={"a": False})[0])
 
 
 if __name__ == "__main__":

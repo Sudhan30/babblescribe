@@ -215,6 +215,9 @@ jobs:
           # 16 KB page size: the zip and every native library (Sherpa, LiteRT LM) must be aligned for it. Offline; needs the SDK build-tools zipalign and readelf.
           python3 -I scripts/audit_apk.py --alignment-only --apk app/build/outputs/apk/oss/release/app-oss-release-unsigned.apk
           python3 -I scripts/audit_apk.py --alignment-only --apk app/build/outputs/apk/play/release/app-play-release-unsigned.apk
+          # Every release APK check that needs no signature, so the rules cannot fall behind the app. The certificate is checked by scripts/build-release.sh.
+          python3 -I scripts/audit_apk.py --no-signature --flavor oss --apk app/build/outputs/apk/oss/release/app-oss-release-unsigned.apk
+          python3 -I scripts/audit_apk.py --no-signature --flavor play --apk app/build/outputs/apk/play/release/app-play-release-unsigned.apk
       - name: Check ordinary release and owner validation backup gates
         run: |
           ./gradlew :app:testPlayReleaseUnitTest --tests '*GoogleBackupAvailabilityTest' --tests '*GoogleBackupReleaseGateTest' :app:testPlayOwnerValidationUnitTest --tests '*GoogleBackupAvailabilityTest' --tests '*GoogleBackupOwnerValidationTest' --tests '*GoogleBackupValidationUiTest' -PallowUnsignedRelease --console=plain

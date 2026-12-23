@@ -5,6 +5,8 @@ set -euo pipefail
 # Default: the GitHub APK (oss flavor), artifacts/BabbleScribe-<version>.apk. Before it writes the SHA256SUMS file, the script
 #           runs scripts/check_apk_signer.py and stops if the pinned release key did not sign the APK (needs apksigner:
 #           on PATH or under ANDROID_HOME). A refused APK is deleted, and so is any older SHA256SUMS file of that name.
+#           It then runs the full APK check, scripts/audit_apk.py with the pinned certificate (needs JAVA_HOME and the SDK
+#           cmdline-tools), writes artifacts/BabbleScribe-<version>-audit.json and stops the same way when a check fails.
 #           Only this path checks the pinned key. --play has no signer check at all. --bundle runs verify-bundle.sh, which
 #           checks that the APK, the universal APK and the .aab agree with each other and the configured key, not the pin.
 #           Before building, scripts/check_release_version.py checks that CHANGELOG.md has a heading for the versionName
@@ -72,6 +74,9 @@ cp "app/build/outputs/apk/$flavor/release/app-$flavor-release.apk" "artifacts/Ba
 # Delete the refused APK too, so artifacts/ never looks like a release.
 if [ "$flavor" = oss ]; then
   python3 -I scripts/check_apk_signer.py "artifacts/BabbleScribe-$app_version.apk" || { rm -f "artifacts/BabbleScribe-$app_version.apk"; exit 1; }
+  # The full APK check (scripts/audit_apk.py) with the pinned certificate. It needs JAVA_HOME and ANDROID_HOME.
+  python3 -I scripts/audit_apk.py --apk "artifacts/BabbleScribe-$app_version.apk" --flavor oss --pinned-certificate \
+    --output "artifacts/BabbleScribe-$app_version-audit.json" || { rm -f "artifacts/BabbleScribe-$app_version.apk"; exit 1; }
 fi
 (cd artifacts && sha256sum "BabbleScribe-$app_version$suffix.apk") > "artifacts/BabbleScribe-$app_version$suffix-SHA256SUMS"
 if [ "$bundle" = 1 ]; then

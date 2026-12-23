@@ -2,10 +2,15 @@
 """Read-only release APK inspection. This is evidence, not a malware or MASVS certification.
 
 Uses the installed Android SDK, Java and readelf. Never uploads the APK or prints
-matched credential values. Supply the expected public signing certificate fingerprint.
+matched credential values.
+
+A release needs the signing certificate: --pinned-certificate (the public release fingerprint in build_site.py)
+or --certificate FINGERPRINT. --no-signature runs every other check, for the unsigned APKs that CI builds, and
+says in its output that the certificate was not checked. One of the three must be given.
 """
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -18,6 +23,32 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 A = '{http://schemas.android.com/apk/res/android}'
+CERTIFICATE_NOT_CHECKED = 'NOT CHECKED (--no-signature): this run is not a release check'
+
+
+def shape(node):
+    """An element with every attribute and child, so an exact comparison sees any addition."""
+    return (node.tag, tuple(sorted(node.attrib.items())), tuple(shape(child) for child in node))
+
+
+# The only package visibility the app asks for: which browsers offer the browser panel (ADR 0013). It names no app.
+BROWSER_PANEL_QUERY = ('intent', (), (('action', ((A + 'name', 'android.support.customtabs.action.CustomTabsService'),), ()),))
+# Every child of <queries> in the merged manifest, per flavor. No library adds one to either flavor today.
+EXPECTED_QUERIES = {'oss': (BROWSER_PANEL_QUERY,), 'play': (BROWSER_PANEL_QUERY,)}
+
+
+def queries_pinned(manifest, flavor):
+    blocks = manifest.findall('queries')
+    return all(not block.attrib for block in blocks) and tuple(
+        shape(child) for block in blocks for child in block) == EXPECTED_QUERIES[flavor]
+
+
+def pinned_certificate():
+    """The public release certificate fingerprint, read the way scripts/check_apk_signer.py reads it."""
+    spec = importlib.util.spec_from_file_location('check_apk_signer', ROOT / 'scripts/check_apk_signer.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.pinned_fingerprint()
 
 
 def run(args, env=None):
@@ -72,15 +103,18 @@ def alignment_checks(apk, sdk):
 
 
 def inspect(apk, flavor, certificate, sdk, jdk):
+    """Every check on a built APK. With certificate None the signature is not looked at (--no-signature)."""
     env = dict(os.environ, JAVA_HOME=str(jdk), PATH=str(jdk / 'bin') + os.pathsep + os.environ.get('PATH', ''))
     build = sorted((sdk / 'build-tools').iterdir())[-1]
     analyzer = sdk / 'cmdline-tools/latest/bin/apkanalyzer'
-    signing = run([jdk / 'bin/java', '-jar', build / 'lib/apksigner.jar', 'verify',
-                   '--verbose', '--print-certs', apk], env)
-    fingerprints = set(re.findall(r'certificate SHA-256 digest: ([0-9a-f]{64})', signing))
-    actual = next(iter(fingerprints)) if len(fingerprints) == 1 else None
-    expected = certificate.replace(':', '').lower()
-    checks = {'signature_verified': True, 'certificate_matches': fingerprints == {expected}}
+    signing, actual, checks = '', None, {}
+    if certificate is not None:
+        signing = run([jdk / 'bin/java', '-jar', build / 'lib/apksigner.jar', 'verify',
+                       '--verbose', '--print-certs', apk], env)
+        fingerprints = set(re.findall(r'certificate SHA-256 digest: ([0-9a-f]{64})', signing))
+        actual = next(iter(fingerprints)) if len(fingerprints) == 1 else None
+        expected = certificate.replace(':', '').lower()
+        checks = {'signature_verified': True, 'certificate_matches': fingerprints == {expected}}
     xml = run([analyzer, 'manifest', 'print', apk], env)
     manifest = ET.fromstring(xml)
     app = manifest.find('application')
@@ -90,7 +124,7 @@ def inspect(apk, flavor, certificate, sdk, jdk):
         'not_debuggable': app.get(A + 'debuggable', 'false') == 'false',
         'not_test_only': app.get(A + 'testOnly', 'false') == 'false',
         'platform_backup_disabled': app.get(A + 'allowBackup') == 'false',
-        'no_package_queries': manifest.find('queries') is None,
+        'queries_pinned': queries_pinned(manifest, flavor),
     })
     allowlist = json.loads((ROOT / 'play/manifest-allowlist.json').read_text())
     permissions = sorted(p.get(A + 'name') for p in manifest.findall('uses-permission'))
@@ -110,18 +144,14 @@ def inspect(apk, flavor, certificate, sdk, jdk):
         if public:
             exported.append(child.tag + ':' + name)
     checks['exported_components_within_allowlist'] = set(exported) <= set(allowlist['exported_components'])
-    expected_permissions = {
-        'dev.sudharsana.babbleflow.VoiceKeyboardService': 'android.permission.BIND_INPUT_METHOD',
-        'androidx.work.impl.background.systemjob.SystemJobService': 'android.permission.BIND_JOB_SERVICE',
-        'androidx.work.impl.diagnostics.DiagnosticsReceiver': 'android.permission.DUMP',
-        'androidx.profileinstaller.ProfileInstallReceiver': 'android.permission.DUMP',
-        'com.google.android.gms.auth.api.signin.RevocationBoundService': 'com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION',
-    }
-    checks['exported_service_receiver_permissions_pinned'] = all(
-        c['permission'] == expected_permissions.get(c['name']) and c['name'] in expected_permissions
-        for c in components if c['exported'] and c['kind'] in ('service', 'receiver'))
+    # Each exported component keeps exactly the permission the allowlist records ("" for none); one it does not record fails.
+    pinned = allowlist['exported_component_permissions']
+    checks['exported_component_permissions_pinned'] = all(
+        pinned.get(c['kind'] + ':' + c['name']) == (c['permission'] or '')
+        for c in components if c['exported'])
     checks['file_provider_private'] = all(not c['exported'] for c in components if c['kind'] == 'provider')
-    checks['no_debug_certificate'] = 'Android Debug' not in signing
+    if certificate is not None:
+        checks['no_debug_certificate'] = 'Android Debug' not in signing
     alignment = subprocess.run([str(build / 'zipalign'), '-c', '-P', '16', '4', str(apk)], capture_output=True)
     checks['zip_alignment_16k'] = alignment.returncode == 0
     patterns = {
@@ -207,6 +237,7 @@ def inspect(apk, flavor, certificate, sdk, jdk):
     return {
         'apk': str(apk), 'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(), 'bytes': apk.stat().st_size,
         'flavor': flavor, 'version_name': manifest.get(A + 'versionName'), 'version_code': manifest.get(A + 'versionCode'),
+        'certificate': 'checked' if certificate is not None else CERTIFICATE_NOT_CHECKED,
         'certificate_sha256': actual, 'checks': checks,
         'permissions': permissions, 'components': components, 'native_libraries': native,
         'defined_dex_classes': len(classes), 'credential_pattern_matches': secrets,
@@ -225,7 +256,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apk', type=Path, required=True)
     parser.add_argument('--flavor', choices=('oss', 'play'), default='oss')
-    parser.add_argument('--certificate')
+    signature = parser.add_mutually_exclusive_group()
+    signature.add_argument('--certificate', help='expected signing certificate SHA-256')
+    signature.add_argument('--pinned-certificate', action='store_true', help='expect the public release certificate')
+    signature.add_argument('--no-signature', action='store_true',
+                           help='skip the certificate checks and say so. Never enough for a release.')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--alignment-only', action='store_true',
                         help='Only check 16 KB alignment (zip and native libraries). Works on an unsigned APK; needs no certificate or output file.')
@@ -234,15 +269,22 @@ def main():
         checks, misaligned = alignment_checks(args.apk.resolve(), sdk_root())
         print(json.dumps({'apk': str(args.apk), 'checks': checks, 'misaligned_libraries': misaligned}, indent=2))
         raise SystemExit(0 if all(checks.values()) else 1)
-    if not args.certificate or not args.output:
-        parser.error('--certificate and --output are required unless --alignment-only is given')
+    if not (args.certificate or args.pinned_certificate or args.no_signature):
+        parser.error('give --pinned-certificate, --certificate or --no-signature (or --alignment-only)')
+    if not args.no_signature and not args.output:
+        parser.error('--output is required for a release check')
+    if not os.environ.get('JAVA_HOME'):
+        parser.error('set JAVA_HOME')
+    certificate = pinned_certificate() if args.pinned_certificate else args.certificate
     sdk = sdk_root()
     jdk = Path(os.environ['JAVA_HOME'])
-    report = inspect(args.apk.resolve(), args.flavor, args.certificate, sdk, jdk)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2) + '\n')
+    report = inspect(args.apk.resolve(), args.flavor, certificate, sdk, jdk)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, indent=2) + '\n')
     failed = [name for name, passed in report['checks'].items() if not passed]
-    print(json.dumps({'version': report['version_name'], 'sha256': report['sha256'], 'checks': report['checks'], 'report': str(args.output)}, indent=2))
+    print(json.dumps({'version': report['version_name'], 'sha256': report['sha256'], 'certificate': report['certificate'],
+                      'checks': report['checks'], 'failed': failed, 'report': str(args.output) if args.output else None}, indent=2))
     raise SystemExit(1 if failed else 0)
 
 

@@ -1034,6 +1034,39 @@ class BuildReleaseArguments(unittest.TestCase):
             self.assertNotIn("PLANTED_SURVIVED", result.stderr)
             self.assertFalse(planted.exists())
 
+    def build_with_stubs(self, audit_exit):
+        """Run the whole script in a clone whose gradlew writes the APK and whose two checks are stubs that log their arguments."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_clone(tmp)
+            (root / "gradlew").write_text("#!/bin/sh\nmkdir -p app/build/outputs/apk/oss/release\n"
+                                          "echo apk > app/build/outputs/apk/oss/release/app-oss-release.apk\n")
+            (root / "gradlew").chmod(0o755)
+            stub = "import sys\nprint('STUB', sys.argv[0].split('/')[-1], *sys.argv[1:])\nsys.exit(%d)\n"
+            (root / "scripts/check_apk_signer.py").write_text(stub % 0)
+            (root / "scripts/audit_apk.py").write_text(stub % audit_exit)
+            (root / ".gitignore").write_text("artifacts/\n__pycache__/\nbuild/\n")
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "stubs")
+            keys = {"BABBLESCRIBE_KEYSTORE": "unused.p12", "BABBLESCRIBE_KEYSTORE_PASSWORD": "unused"}
+            result = self.run_in(root, RELEASE_TAG="v1.0.0", **keys)
+            made = sorted(path.name for path in (root / "artifacts").iterdir())
+        return result, made
+
+    def test_the_full_apk_check_runs_with_the_pinned_certificate_after_the_signer_check(self):
+        result, made = self.build_with_stubs(0)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        signer = result.stdout.index("STUB check_apk_signer.py")
+        audit = result.stdout.index("STUB audit_apk.py --apk artifacts/BabbleScribe-1.0.0.apk --flavor oss --pinned-certificate "
+                                    "--output artifacts/BabbleScribe-1.0.0-audit.json")
+        self.assertLess(signer, audit)
+        self.assertEqual(["BabbleScribe-1.0.0-SHA256SUMS", "BabbleScribe-1.0.0.apk"], made)
+
+    def test_a_failed_apk_check_stops_the_build_and_leaves_no_release_files(self):
+        result, made = self.build_with_stubs(1)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual([], made)
+        self.assertNotIn("Built commit:", result.stdout)
+
     def test_the_script_reminds_after_the_built_commit_when_a_released_section_was_edited(self):
         text = (SCRIPTS / "build-release.sh").read_text()
         built = text.index('echo "Built commit:')
