@@ -1333,7 +1333,10 @@ class DictationOverlayService : AccessibilityService() {
             }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
-                    params.x = BubbleSize.snappedX(params.x, collapsedSize, screenW, margin)
+                    // Also runs when the next take or pill cancels this animation: that one has placed its own, wider window.
+                    if (isExpanded || pillShowing) return
+                    // The saved side, not the side the window is on: the wide window was moved left to fit the screen.
+                    params.x = savedHomePosition(collapsedSize).x
                     try { wm.updateViewLayout(overlay, params) } catch (_: Exception) {}
                 }
             })

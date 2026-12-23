@@ -125,6 +125,26 @@ class OverlayDragPositionTest {
         assertEquals(100, prefs.getInt(BubbleSize.POSITION_PERCENT_KEY, -1))
     }
 
+    private fun call(name: String) { DictationOverlayService::class.java.getDeclaredMethod(name).apply { isAccessible = true }.invoke(service) }
+
+    @Test @Config(qualifiers = "w360dp-h800dp") fun `a right side bubble returns to the right after the wide window closes`() {
+        val right = screenW - ring - margin
+        assertEquals(right, params.x)
+        call("expandOverlay"); idleFor(500)
+        assertTrue("the wide window moved left", params.x < screenW / 2)
+        call("collapseOverlay"); idleFor(500)
+        assertEquals(right, params.x)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h800dp") fun `expanding again while collapsing leaves the wide window on screen`() {
+        call("expandOverlay"); idleFor(500)
+        val wideX = params.x
+        // No idle between them: the collapse animation is still running when the next HUD cancels it.
+        call("collapseOverlay")
+        call("expandOverlay"); idleFor(500)
+        assertEquals(wideX, params.x)
+    }
+
     @Test fun `a tap and a cancelled drag save nothing`() {
         drag(2f, 2f)
         assertFalse("a tap", prefs.contains(BubbleSize.ON_LEFT_KEY) || prefs.contains(BubbleSize.POSITION_PERCENT_KEY))
