@@ -309,15 +309,20 @@ class StudioController(
             takeLanguage=startLanguage,startLanguage=startLanguage).carry(it,next=false)}
         warmUpFor(selected,ticket)
         val taken=policy   // this take's own: a late callback must not read a newer take's
+        val takeId=id
         val capture=audioFactory();this@StudioController.source=capture
-        if(capture is AndroidStudioAudio)capture.configure(id,policy?.enabled==true)
+        if(capture is AndroidStudioAudio)capture.configure(id,policy?.enabled==true) {history.policy().enabled}
         runCatching {capture.start(
             {level,millis->if(ticket==generation) {mutable.update {if(it.phase==StudioPhase.RECORDING)it.copy(level=level,durationMs=millis) else it};silenceCheck(ticket,level)}},
             {pcm->sessionScope.launch {if(ticket!=generation) {noteStopped(taken,pcm);pcm.dispose();return@launch}
                 if(ticket==generation) {
                 this@StudioController.source=null
                 if(pcm.recording!=null && pcm.store!=null && !pcm.temporary) {
-                    if(!keepOrDelete(taken,pcm.store,pcm.recording.id)) {abandonTake();mutable.update {it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.l10n_fin_a_discarded),retry=false,failure=StudioFailure(fault=StudioFault.DISCARDED))};return@launch}
+                    val kept=applyHistory(taken,pcm.store,pcm.recording)
+                    if(kept!=Kept.YES) {
+                        val message=context.getString(if(kept==Kept.DELETED)R.string.l10n_fin_a_discarded else R.string.leftover_delete_failed)
+                        abandonTake();mutable.update {it.copy(phase=StudioPhase.ERROR,message=message,retry=false,failure=StudioFailure(fault=StudioFault.DISCARDED))};return@launch
+                    }
                     VoiceSyncWorker.schedule(context)
                 }
                 if(pcm.empty || pcm.peak<64) {
@@ -331,20 +336,34 @@ class StudioController(
                     } else finishPairTake(ticket,pcm,selected)
                 }
             }}},
-            {error->sessionScope.launch {if(ticket==generation) {this@StudioController.source=null;abandonTake();mutable.update {it.copy(phase=StudioPhase.ERROR,message=error,retry=false,level=0f,failure=StudioFailure(fault=if(Problems.isLowStorageMessage(error))StudioFault.LOW_STORAGE else StudioFault.MIC_UNAVAILABLE))}}}}
+            {error->sessionScope.launch {dropUnsavedTake(taken,takeId);if(ticket==generation) {this@StudioController.source=null;abandonTake();mutable.update {it.copy(phase=StudioPhase.ERROR,message=error,retry=false,level=0f,failure=StudioFailure(fault=if(Problems.isLowStorageMessage(error))StudioFault.LOW_STORAGE else StudioFault.MIC_UNAVAILABLE))}}}}
         )}.onSuccess {
             // The recording's language is stored with it from the start, so a recovery after a crash knows it. Saved recordings only; a failed write is ignored.
             if(startLanguage!=null && policy?.enabled==true)writeLanguage(recordings(),ticket,id,startLanguage)
         }.onFailure {failure->capture.cancel();this@StudioController.source=null;abandonTake();mutable.update {if(failure is ForegroundStartRefused)it.copy(phase=StudioPhase.ERROR,message=ForegroundStartRefused.MESSAGE,level=0f,retry=false,failure=StudioFailure(fault=StudioFault.START_REFUSED)) else if(failure is LowStorage)setupFailure(it,failure.message ?: Problems.LOW_STORAGE_START,StudioFault.LOW_STORAGE,source,copyOnReady) else it.copy(phase=StudioPhase.ERROR,message=failure.message ?: "Microphone unavailable",level=0f,retry=false,failure=StudioFailure(fault=StudioFault.MIC_UNAVAILABLE))}}
     }
+    /** What the history rule did with a take. */
+    private enum class Kept {YES,DELETED,DELETE_FAILED}
     /**
-     * The one rule for a take the microphone recorded into the library: it stays only when history was on as the take began ([taken]) and is
-     * still on now. Otherwise it is deleted and false is returned, and the caller must not schedule a sync, also when the delete failed.
+     * The one rule for a take the microphone recorded into the library: it stays only when history was on as the take began ([taken]), is still
+     * on now, and the capture thread did not mark it [VoiceRecording.DISCARDED]. Otherwise it is marked so (sync skips the mark, so neither a
+     * failed delete nor a death in between leads to an upload) and deleted. Only [Kept.YES] may be followed by a sync.
      */
-    private fun keepOrDelete(taken:HistoryPolicy?,store:VoiceRecordingStore,recordingId:String):Boolean {
-        if(taken?.enabled==true && history.policy().enabled)return true
-        runCatching {store.delete(recordingId)}
-        return false
+    private fun applyHistory(taken:HistoryPolicy?,store:VoiceRecordingStore,record:VoiceRecording):Kept {
+        if(record.status!=VoiceRecording.DISCARDED && taken?.enabled==true && history.policy().enabled)return Kept.YES
+        if(record.status!=VoiceRecording.DISCARDED)runCatching {store.modify(record.id) {it.copy(status=VoiceRecording.DISCARDED)}}
+        return if(runCatching {deleteRecording(store,record.id)}.isSuccess)Kept.DELETED else Kept.DELETE_FAILED
+    }
+    /**
+     * The take failed without handing over its audio. When the last save failed, the folder is still there as `recording`, which a repair turns
+     * into `interrupted` and sync uploads, so the history rule applies to it too.
+     */
+    private fun dropUnsavedTake(taken:HistoryPolicy?,recordingId:String) {
+        if(taken?.enabled!=true)return
+        bookkeepingScope.launch {runCatching {
+            val library=recordings()
+            if(library.exists(recordingId))applyHistory(taken,library,library.get(recordingId))
+        }}
     }
     /**
      * A take that arrives after Cancel on the processing screen: [cancel] found no audio yet, so the note and the sync it gives a kept take are
@@ -355,7 +374,7 @@ class StudioController(
         val store=pcm.store ?: return
         if(pcm.temporary)return
         bookkeepingScope.launch {
-            if(!keepOrDelete(taken,store,record.id))return@launch
+            if(applyHistory(taken,store,record)!=Kept.YES)return@launch
             runCatching {store.modifyIf(record.id) {if(it.status=="saved")it.copy(message=RecordingMessages.TRANSCRIPTION_STOPPED_KEPT) else null}}
             runCatching {VoiceSyncWorker.schedule(context)}
         }
@@ -1057,9 +1076,14 @@ class StudioController(
             if(ownsNote)history.discardPending(id)
             val captured=audio
             val taken=capturedPolicy
-            if(captured?.recording!=null && captured.store!=null && !captured.temporary && (taken==null || keepOrDelete(taken,captured.store,captured.recording.id)))runCatching {
-                captured.store.modify(captured.recording.id) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_STOPPED_KEPT)}
-                VoiceSyncWorker.schedule(context)
+            val record=captured?.recording
+            val store=captured?.store
+            // Off the main thread: these reads and writes take the store lock and end in an fsync.
+            if(record!=null && store!=null && !captured.temporary)bookkeepingScope.launch {
+                if(taken==null || applyHistory(taken,store,record)==Kept.YES)runCatching {
+                    store.modify(record.id) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_STOPPED_KEPT)}
+                    VoiceSyncWorker.schedule(context)
+                }
             }
         }
         resetAudio();route=null;override=null;rerunSession=false;timing=null;frozenLanguage=null
@@ -1074,6 +1098,8 @@ class StudioController(
     private val silence=SilenceStop()
     /** A monotonic clock for the silence stop and the idle cap, so a wall clock change never ends or extends a take. Tests replace it. */
     internal var elapsed:()->Long = {SystemClock.elapsedRealtime()}
+    /** Deletes a take that history does not allow. Tests make it fail. */
+    internal var deleteRecording:(VoiceRecordingStore,String)->Unit={store,recordingId->store.delete(recordingId)}
     /** Written on the main thread by [interacted], read on the microphone thread by the silence check. */
     @Volatile private var lastInteraction=0L
     /** The user touched the take (pause, resume, a panel action). Restarts the [SilenceStop.IDLE_CAP_MS] timer. */

@@ -23,6 +23,8 @@ data class VoiceRecording(val id:String,val createdAt:Long,val sampleRate:Int,va
     /** The manifest as the paired server gets it: the language stays on the phone in this version. */
     fun syncJson()=json().apply {remove("language")}
     companion object {
+        /** A take that history no longer allows and that is about to be deleted, or could not be. Sync skips it and nothing repairs it. */
+        const val DISCARDED="discarded"
         fun parse(j:JSONObject)=VoiceRecording(j.getString("id"),j.getLong("created_at"),j.getInt("sample_rate"),
             j.getInt("chunks"),j.getLong("frames"),j.getInt("peak"),j.getString("status"),j.optInt("synced_chunks"),
             j.optInt("transcript_chunks"),j.optInt("original_words"),j.optString("server_url"),j.optString("message"),j.optString("cleanup_revision"),j.optInt("cleanup_parts"),j.optString("cleanup_outcome","none"),j.optString("cleanup_model"),j.optString("language"))

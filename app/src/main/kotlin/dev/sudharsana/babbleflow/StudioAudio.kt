@@ -163,7 +163,9 @@ internal class SegmentWriter(private val store:VoiceRecordingStore,private val i
         private val END=ByteArray(0)
     }
 }
-class AndroidStudioAudio(private val context:Context):StudioAudioSource {
+class AndroidStudioAudio(private val context:Context,
+    /** How the capture thread is started. It can fail like any allocation (a test makes it): the microphone must then still be given back. */
+    private val startThread:(Thread)->Unit={it.start()}):StudioAudioSource {
     private val owner="studio-${UUID.randomUUID()}"
     @Volatile private var running=false
     /** What the take in progress can be told after its reader has stopped. Each take has its own, so a new take on this instance never undoes a cancel of the old one. */
@@ -174,14 +176,17 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
     private var sessionId=UUID.randomUUID().toString()
     private var retain=true
     private var meeting:MeetingCapture?=null
+    /** Asked once, as a take ends and before it is marked saved: false when history no longer allows the take, which is then marked [VoiceRecording.DISCARDED]. */
+    private var keep:()->Boolean={true}
     /** [meeting] is null for dictation. For a meeting it asks for 16 kHz first, the 4 hour stop, and (when continuing) the one rate of the recording. */
-    fun configure(id:String,save:Boolean,meeting:MeetingCapture?=null) {sessionId=id;retain=save;this.meeting=meeting}
+    fun configure(id:String,save:Boolean,meeting:MeetingCapture?=null,keep:()->Boolean={true}) {sessionId=id;retain=save;this.meeting=meeting;this.keep=keep}
     override fun start(onLevel:(Float,Long)->Unit,onComplete:(CapturedAudio)->Unit,onError:(String)->Unit) {
         check(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) {"Allow microphone access first"}
         // The capture thread outlives the lease (see the thread below), so a take reads its own id and setting now, never the fields a
         // new take's configure() may already have changed.
         val sessionId=this.sessionId
         val retain=this.retain
+        val keep=this.keep
         if(!Problems.hasRoom(Problems.freeBytes(if(retain)context.noBackupFilesDir else context.cacheDir)))throw LowStorage(Problems.LOW_STORAGE_START)
         check(RecordingLease.acquire(owner)) {"Another dictation is using the microphone"}
         var audio:AudioRecord?=null
@@ -209,7 +214,7 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
             val mine=Take();current=mine
             paused=false;running=true
             LiveWork.register(sessionId,LiveKind.TAKE_WRITE);marked=true
-            Thread({
+            startThread(Thread({
                 val segment=ByteArrayOutputStream(rate*2*5);var failure:String?=null
                 var writer:SegmentWriter?=null
                 var frames=metadata.frames
@@ -279,13 +284,19 @@ class AndroidStudioAudio(private val context:Context):StudioAudioSource {
                     // The plain text of a segment that could not be stored is wiped whether or not the retry works.
                     try {for(held in tail?.unsaved.orEmpty())store.append(sessionId,held)} finally {tail?.unsaved?.forEach {it.fill(0)}}
                     flush()
-                    val completed=store.modify(sessionId) {it.copy(status=if(failure==null)"saved" else "interrupted",message=if(limitHit)MeetingLimits.LIMIT_MESSAGE else failure.orEmpty())}
+                    // History switched off while the take ran: it is never written as saved, so no sync and no restart can upload it before it is deleted.
+                    val dropped=!keep()
+                    val completed=store.modify(sessionId) {it.copy(status=if(dropped)VoiceRecording.DISCARDED else if(failure==null)"saved" else "interrupted",message=if(limitHit)MeetingLimits.LIMIT_MESSAGE else failure.orEmpty())}
                     if(completed.frames==0L) {store.delete(sessionId);stored();Problems.discardPrivateCache(store.root,retain);onError(failure ?: "No audio was captured")}
                     else {stored();onComplete(CapturedAudio(recording=completed,store=store,temporary=!retain))}
-                } catch(e:Exception) {stored();Problems.discardPrivateCache(store.root,retain);onError(if(Problems.isOutOfSpace(e))Problems.lowStorageSave(retain) else context.getString(R.string.studio_save_failed))}
+                } catch(e:Exception) {
+                    // Marked while the take is still live work, so a repair cannot turn it into an uploadable one in between.
+                    if(!keep())runCatching {store.modify(sessionId) {it.copy(status=VoiceRecording.DISCARDED)}}
+                    stored();Problems.discardPrivateCache(store.root,retain);onError(if(Problems.isOutOfSpace(e))Problems.lowStorageSave(retain) else context.getString(R.string.studio_save_failed))}
                 } finally {stored();giveBack()}   // backstop only: each is a no-op once done above
-            },"babblescribe-microphone").start()
-        } catch(e:Exception) {
+            },"babblescribe-microphone"))
+        // Throwable: an Error too (no memory for the capture thread) must give back the microphone, the lease and the live mark.
+        } catch(e:Throwable) {
             running=false;audio?.release();recorder=null;RecordingLease.release(owner)
             if(marked)LiveWork.unregister(sessionId,LiveKind.TAKE_WRITE)
             // A continue that did not start: the reopened recording goes back to interrupted, so it can be continued or finished.

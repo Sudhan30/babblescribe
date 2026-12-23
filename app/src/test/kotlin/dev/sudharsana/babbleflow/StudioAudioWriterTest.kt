@@ -736,4 +736,45 @@ class StudioAudioWriterTest {
         listOf(holder, starter, append).forEach { it.join(30_000) }
         assertEquals("the write is stored once the start is done", 1, store.get(id).chunks)
     }
+
+    @Test fun `a take that history no longer allows is never written as saved`() {
+        val outcomes = LinkedBlockingQueue<Any>()
+        var allowed = true
+        val mic = Mic(4_096)
+        ShadowAudioRecord.setSourceProvider { opened -> recorders.add(opened); mic }
+        val audio = AndroidStudioAudio(app).apply { configure(id, true, keep = { allowed }) }
+        started.add(audio)
+        audio.start({ _, _ -> }, { outcomes.add(it) }, { outcomes.add(it) })
+        assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        allowed = false
+        audio.stop()
+        val done = outcomes.poll(60, TimeUnit.SECONDS) as CapturedAudio
+        assertEquals(VoiceRecording.DISCARDED, done.recording!!.status)
+        assertEquals(VoiceRecording.DISCARDED, store.get(id).status)
+    }
+
+    @Test fun `an Error while the capture thread is started gives back the microphone, the lease and the live mark`() {
+        ShadowAudioRecord.setSourceProvider { opened -> recorders.add(opened); Mic(4_096) }
+        val audio = AndroidStudioAudio(app, startThread = { throw OutOfMemoryError("no thread") }).apply { configure(id, true) }
+        started.add(audio)
+        assertTrue(runCatching { audio.start({ _, _ -> }, {}, {}) }.isFailure)
+        assertFalse("the lease is free", RecordingLease.held())
+        assertFalse("the take is not live work", LiveWork.isLive(id))
+    }
+
+    @Test fun `a take whose last save fails with history off is left marked for sync to skip`() {
+        cipher.failPart = "audio-0"; cipher.failuresLeft = -1
+        val outcomes = LinkedBlockingQueue<Any>()
+        var allowed = true
+        val mic = Mic(4_096)
+        ShadowAudioRecord.setSourceProvider { opened -> recorders.add(opened); mic }
+        val audio = AndroidStudioAudio(app).apply { configure(id, true, keep = { allowed }) }
+        started.add(audio)
+        audio.start({ _, _ -> }, { outcomes.add(it) }, { outcomes.add(it) })
+        assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        allowed = false
+        audio.stop()
+        assertTrue("the save failed", outcomes.poll(60, TimeUnit.SECONDS) is String)
+        assertEquals(VoiceRecording.DISCARDED, store.get(id).status)
+    }
 }

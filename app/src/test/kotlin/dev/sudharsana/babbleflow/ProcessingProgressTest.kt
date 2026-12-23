@@ -84,6 +84,8 @@ class ProcessingProgressTest {
         assertEquals(StudioPhase.PROCESSING,controller.state.value.phase)
         controller.cancel();pending.complete(StudioText("late"));runCurrent()
         assertEquals(StudioPhase.IDLE,controller.state.value.phase)
+        // Cancel writes its note off the caller's thread.
+        awaitTrue("the cancel's note",seen={store.get(captured.recording!!.id).message}) {store.get(captured.recording!!.id).message.isNotEmpty()}
         val kept=store.get(captured.recording!!.id)
         assertEquals("saved",kept.status);assertTrue(kept.message.contains("original audio kept"));assertEquals(2,kept.chunks)
         assertEquals(2,store.pcm(kept).count());assertTrue(history.entries().isEmpty());controller.close()
