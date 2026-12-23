@@ -11,6 +11,11 @@ the app, it does not belong here.
 
 * Fixed: polishing no longer refuses correct results just because it added punctuation to text written without spaces, such as Chinese or Japanese.
 * Fixed: a long note polished through a cloud connection no longer gets a line break in the middle of a sentence where two large parts meet.
+* Fixed: the "Transcript ready" notification now opens the note it announces, also when a newer take exists.
+* Fixed: the question about keeping the floating mic on is no longer missed when the floating mic starts after the app, or lost when you close it and Android then stops the app.
+* Fixed: an edit you save on a language tab of a note stays on that tab, and Original keeps your words.
+* Fixed: the word count on Home, on a note and in its versions now follows your phone's language, and a note no longer says "Polished" twice.
+* Fixed: "Get a key" for Anthropic now opens its current page.
 
 ## 0.35.0: Smoother dictation and notes
 

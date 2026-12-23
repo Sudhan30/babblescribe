@@ -465,6 +465,67 @@ class PolishedInTabsScreenTest {
         idle { text("tab-original") != "Original" }
         assertEquals("Your edit", text("tab-original"))
     }
+    @Test fun `an edit on a language tab stays in that tab and the original stays the original`() {
+        open()
+        generateEnglish()
+        val edited = "$answer Bring the slides."
+        typeInEditor(edited)
+        tap("note-save"); idle { savedText() == edited }; settled(again = true)
+        idle { selected("tab-lang-en") }
+        assertEquals("Original", text("tab-original"))
+        tap("tab-original"); idle { shown() == source }; idle { selected("tab-original") }
+        assertEquals(source, savedText())
+        tap("tab-lang-en"); idle { shown() == edited }; idle { selected("tab-lang-en") }; settled(again = true)
+        assertEquals("the edit cost no run", 1, calls)
+        // The model's own version is still there, and a second save in this visit updates the edit and adds no row.
+        val twice = "$edited Thanks."
+        typeInEditor(twice)
+        tap("note-save"); idle { savedText() == twice }; settled(again = true)
+        assertEquals(listOf(source, answer, twice), versions().map { it.text })
+        assertEquals(listOf("polished_in_en", "polished_in_en"), versions().drop(1).map { it.style })
+        compose.onNodeWithTag("tab-lang-en").assertIsSelected()
+    }
+    /** An English version exists, and the note shows its original words. */
+    private fun withEnglishKept(): NoteVersion = runBlocking {
+        val now = repo.entry(note.id)!!
+        repo.keepRewrite(note.id, answer, "polished_in_en", "m", NoteLabels.hash(now.text), NoteLabels.hash(now.original), repo.policy().epoch)!!
+        val english = repo.versionsOf(note.id).last()
+        repo.useVersion(note.id, repo.versionsOf(note.id).first { it.baseline }.id)
+        english
+    }
+    @Test fun `a word fixed on the Recorder while the note shows English is not filed as English`() = runBlocking {
+        val english = withEnglishKept()
+        repo.useVersion(note.id, english.id)
+        val fixed = "Treffen um 12 Uhr am Freitag."
+        assertTrue(repo.save(note.copy(text = fixed), repo.policy(), kind = VersionKind.EDIT, visit = "studio:n"))
+        val last = versions().last()
+        assertEquals(VersionKind.EDIT, last.kind); assertNull(last.style); assertEquals(fixed, last.text)
+        assertEquals(listOf(answer), versions().filter { it.style == "polished_in_en" }.map { it.text })
+    }
+    @Test fun `a matching hash alone does not file an edit under the language, when both texts are the same`() = runBlocking {
+        val now = repo.entry(note.id)!!
+        repo.keepRewrite(note.id, source, "polished_in_en", "m", NoteLabels.hash(now.text), NoteLabels.hash(now.original), repo.policy().epoch)!!
+        val fixed = "Treffen um 12 Uhr am Freitag."
+        assertNotNull(repo.update(note.id, fixed, note.title, false, "studio:n", NoteLabels.hash(source)))
+        assertEquals(VersionKind.EDIT, versions().last().kind); assertNull(versions().last().style)
+        assertEquals(listOf(source), versions().filter { it.style == "polished_in_en" }.map { it.text })
+    }
+    @Test fun `a restored page with unsaved typing, after the note moved to English, saves no English version`() {
+        val english = withEnglishKept()
+        var entries by mutableStateOf(listOf(runBlocking { repo.entry(note.id)!! }))
+        val tester = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        tester.setContent { BabbleFlowTheme(false) { NotePage(app, repo, entries, note.id, {}, {}) } }
+        compose.awaitNotePageSettled()
+        val typed = "$source Und die Folien."
+        typeInEditor(typed)
+        runBlocking { repo.useVersion(note.id, english.id); entries = listOf(repo.entry(note.id)!!) }
+        tester.emulateSavedInstanceStateRestore()
+        compose.awaitNotePageSettled()
+        assertEquals(typed, shown())
+        tap("note-save"); idle { savedText() == typed }
+        assertEquals(VersionKind.EDIT, versions().last().kind)
+        assertEquals(listOf(answer), versions().filter { it.style == "polished_in_en" }.map { it.text })
+    }
     @Test fun `the Original label names the version kind once the note was changed`() {
         val baseline = NoteVersion("b", "n", VersionKind.TRANSCRIPTION, source, source, null, baseline = true, createdAt = 1)
         assertEquals("Original", originalTabLabel(app, baseline, listOf(baseline)))

@@ -184,7 +184,7 @@ val CONNECTION_PRESETS = listOf(
         keyPage = "https://aistudio.google.com/apikey", // Verified 2026-11-25
     ),
     ConnectionPreset("Anthropic / Claude", ConnectionKind.ANTHROPIC, "https://api.anthropic.com/v1", note = "Use an Anthropic API key. Choose a model available to your account.", keyShape = Regex("^sk-ant-.+"), keyCheck = KeyCheckSpec.ANTHROPIC,
-        keyPage = "https://console.anthropic.com/settings/keys", // Verified 2026-11-25
+        keyPage = "https://platform.claude.com/keys/api-keys", // Verified 2026-12-22
     ),
     ConnectionPreset("OpenAI Responses", ConnectionKind.OPENAI_RESPONSES, "https://api.openai.com/v1",
         note = "Use an OpenAI API key and a Responses capable model. ChatGPT or Codex sign-in is separate from API key billing.",

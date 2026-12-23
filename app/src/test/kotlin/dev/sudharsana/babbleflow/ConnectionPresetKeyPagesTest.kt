@@ -15,7 +15,7 @@ class ConnectionPresetKeyPagesTest {
     /** The one registrable domain each cloud preset's key page may live on. It is not derived from baseUrl: a key page often sits on another site than the API. */
     private val providerDomains = mapOf(
         "OpenRouter" to "openrouter.ai", "Groq" to "groq.com", "OpenAI" to "openai.com", "OpenAI Responses" to "openai.com", "ElevenLabs" to "elevenlabs.io",
-        "Sarvam" to "sarvam.ai", "Together" to "together.ai", "Deepgram" to "deepgram.com", "Google Gemini" to "google.com", "Anthropic / Claude" to "anthropic.com",
+        "Sarvam" to "sarvam.ai", "Together" to "together.ai", "Deepgram" to "deepgram.com", "Google Gemini" to "google.com", "Anthropic / Claude" to "claude.com",
     )
     private val cloud = providerDomains.keys
     private val localOrCustom = listOf("Ollama / Local Llama", "Local Whisper server", "My GPU / compatible speech server", "Custom OpenAI compatible", "Custom Responses API", "Custom Anthropic Messages API")
@@ -39,6 +39,11 @@ class ConnectionPresetKeyPagesTest {
 
     @Test fun `every cloud preset has a key page`() {
         for (title in cloud) assertTrue(title, CONNECTION_PRESETS.first { it.title == title }.keyPage.isNotBlank())
+    }
+
+    /** console.anthropic.com answers with a redirect to the Claude Platform (checked 2026-12-22). */
+    @Test fun `the Anthropic key page is the page the old address leads to`() {
+        assertEquals("https://platform.claude.com/keys/api-keys", CONNECTION_PRESETS.first { it.title == "Anthropic / Claude" }.keyPage)
     }
 
     @Test fun `no key page points at babblescribe`() {
