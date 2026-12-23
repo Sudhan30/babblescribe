@@ -2174,30 +2174,33 @@ class DictationOverlayService : AccessibilityService() {
 
     /** Runs a voice command. [onPlaced] hears what became of the answer when it was placed (only for a command with dictated words). */
     private fun runVoiceCommand(instruction: String, dictated: String?, privateTake: Boolean, onPlaced: (Placement) -> Unit = {}) {
-        if(PhoneOnly.isOn()) {handler.post {toast(userText(this,PhoneOnly.COMMAND_PAUSED));goIdle()};return}
+        val commandGeneration = targetGeneration
+        // A command that cannot run never takes the words said before it with it: the reason is shown and they are delivered as a dictation.
+        fun failed(reason: String) {
+            toast(reason)
+            if (dictated != null) deliverWithoutCommand(dictated, onPlaced)
+            goIdle()
+        }
+        // A refusal known before any request. A newer take or a torn down service owns the overlay by the time it runs: it then places nothing.
+        fun refuse(reason: String) { handler.post { if (instance === this && targetGeneration == commandGeneration) failed(reason) } }
+        if(PhoneOnly.isOn()) {refuse(userText(this,PhoneOnly.COMMAND_PAUSED));return}
         val route=sessionProviders ?: return
         // Read now, not when recording started: the user may have turned Phone and my server only on since.
         val cloudAllowed = SpeechFlows.load(this).cloudAllowed
         val config = route.text
         val apiKey = route.textKey
         if (route.paired == null && apiKey.isBlank() && !config.allowNoKey) {
-            handler.post {
-                toast(getString(R.string.command_choose_writing_connection))
-                goIdle()
-            }
+            refuse(getString(R.string.command_choose_writing_connection))
             return
         }
         if (instruction.isBlank()) {
-            handler.post {
-                toast(getString(R.string.no_command_after_trigger))
-                goIdle()
-            }
+            refuse(getString(R.string.no_command_after_trigger))
             return
         }
 
         // Same cloud gate as polishing: a private command or Phone and my server only keeps the text off cloud connections.
         route.profile?.let { WritingChoices.commandRefusal(it, cloudAllowed, privateTake) }?.let { message ->
-            handler.post { toast(message); goIdle() }
+            refuse(message)
             return
         }
         // The paired server is not a cloud connection: a Private session only marks the usage private (as Rewrite does), and Phone and my server only trusts it at any address.
@@ -2205,12 +2208,11 @@ class DictationOverlayService : AccessibilityService() {
 
         // Re-reading an existing field needs agreement to the updated disclosure.
         if (dictated == null && !undoAllowed()) {
-            handler.post { toast(getString(R.string.command_consent_needed)); goIdle() }
+            refuse(getString(R.string.command_consent_needed))
             return
         }
         val fieldText = dictated ?: currentFieldText()
         val expectedHash = OverlayUndoRules.sha256(fieldText)
-        val commandGeneration = targetGeneration
         val commandTicket = commandRun.begin()
 
         // A command spoken in a Private session is private (totals only). Overlay takes are never ephemeral, and an incognito field cannot be read from AccessibilityNodeInfo, so the session flag is all there is. The default is private, so a caller that forgets to say is safe.
@@ -2221,10 +2223,14 @@ class DictationOverlayService : AccessibilityService() {
                 if (!masterEnabled()) { goIdle(); return@post }
                 val out = result.text?.trim()
                 when {
-                    out.isNullOrBlank() ->
-                        toast(getString(R.string.command_failed, localProblem(result.error ?: getString(R.string.empty_response))))
-                    out == CommandProcessor.UNSUPPORTED ->
-                        toast(getString(R.string.command_not_recognized))
+                    out.isNullOrBlank() -> {
+                        failed(getString(R.string.command_failed, localProblem(result.error ?: getString(R.string.empty_response))))
+                        return@post
+                    }
+                    out == CommandProcessor.UNSUPPORTED -> {
+                        failed(getString(R.string.command_not_recognized))
+                        return@post
+                    }
                     dictated != null -> {
                         val placed = placeText(out)
                         if (placed == Placement.INSERTED) { hapticStep(MicOrbState.INSERTED); showFeedback(getString(R.string.command_applied), 2000) }
@@ -2240,6 +2246,19 @@ class DictationOverlayService : AccessibilityService() {
             if (route.paired != null) CommandProcessor.processPaired(applicationContext, fieldText, instruction, route.paired, privateTake, onResult)
             else CommandProcessor.process(fieldText, instruction, apiKey, config, usage, ownNetworkOnly, onResult),
         )
+    }
+
+    /** The words dictated before a command that did not run, delivered as a dictation that finished now would be: never pasted unseen. */
+    private fun deliverWithoutCommand(words: String, onPlaced: (Placement) -> Unit) {
+        if (!unseen()) {
+            val placed = placeText(words)
+            if (placed == Placement.INSERTED) hapticStep(MicOrbState.INSERTED)
+            onPlaced(placed)
+        } else if (RecordingRuntime.get(this).state.value.entryId == null) {
+            // A saved take has its words in Notes. An unsaved one exists nowhere else, so it goes to the sensitive clipboard.
+            copyToClipboard(sanitizeInsertedText(words))
+            onPlaced(Placement.CLIPBOARD)
+        }
     }
 
     /** Best-effort read of whatever text is already in the focused field,
