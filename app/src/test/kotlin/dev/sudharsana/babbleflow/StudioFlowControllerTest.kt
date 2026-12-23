@@ -652,6 +652,44 @@ class StudioFlowControllerTest {
             assertTrue("synced like any kept take",syncScheduled())
         }
     }
+    /** Holds the next note write until let go, so a save is still running when the next take begins. */
+    private class HeldWrite(private val inner:HistoryCipher):HistoryCipher {
+        @Volatile var hold=false
+        val reached=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)
+        override fun encrypt(bytes:ByteArray,aad:ByteArray):ByteArray {
+            if(hold) {hold=false;reached.countDown();check(release.await(20,java.util.concurrent.TimeUnit.SECONDS))}
+            return inner.encrypt(bytes,aad)
+        }
+        override fun decrypt(bytes:ByteArray,aad:ByteArray)=inner.decrypt(bytes,aad)
+    }
+    @Test fun aSaveThatEndsInANewerTakeDoesNotKeepThatTakesDisallowedAudio() {
+        val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
+        val write=HeldWrite(AesHistoryCipher {key})
+        history=TranscriptRepository(c,TranscriptStore(TranscriptDatabase(c,"held-${UUID.randomUUID()}.db"),write))
+        runTest(dispatcher) {
+            val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held();var missing=false
+            val r=route(FakeEngine {switchHistory(false);SpeechOutcome.Text("part",null)})
+            val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{if(missing) {switchHistory(false);throw ModelUnavailable(PhoneOnly.NO_MODEL)} else r},{true},bookkeeping=held))
+            try {
+                val first=savedTake(local);controller.start();mic.done(first);runCurrent()
+                pump(held) {controller.state.value.phase==StudioPhase.READY};held.runAll()
+                switchHistory(true)
+                write.hold=true;controller.saveResult();runCurrent()
+                assertTrue(write.reached.await(20,java.util.concurrent.TimeUnit.SECONDS))
+                // A newer take ends without a result, and without reaching the history, after history was switched off: it is marked for deletion.
+                val second=savedTake(local);val id=second.recording!!.id
+                controller.start();PhoneOnly.set(c,true);missing=true;mic.done(second);runCurrent()
+                pump(held) {controller.state.value.phase==StudioPhase.ERROR};held.runAll()
+                assertEquals("marked, and deleted only when the take closes",VoiceRecording.DISCARDED,local.get(id).status)
+                switchHistory(true);write.release.countDown()
+                repeat(100) {held.runAll();runCurrent();Thread.sleep(5)}
+                assertEquals("the older save went through",1,history.entries().size)
+                closeAndSettle(controller,held)
+                assertFalse("the newer take's audio is still deleted",local.exists(id))
+            } finally {write.release.countDown();PhoneOnly.set(c,false)}
+            controller.close()
+        }
+    }
     @Test fun aRetrySavedWithHistoryOnAgainKeepsTheAudio() {
         liveTake({call->if(call==0) {switchHistory(false);throw java.io.IOException("offline")} else SpeechOutcome.Text("part",null)},StudioPhase.ERROR) {controller,local,id,held->
             switchHistory(true)
@@ -673,7 +711,7 @@ class StudioFlowControllerTest {
             val captured=savedTake(local);val id=captured.recording!!.id
             try {
                 controller.start();if(phoneOnlyMidTake)PhoneOnly.set(c,true);mic.done(captured);runCurrent()
-                pump(held) {controller.state.value.phase==StudioPhase.ERROR};held.runAll()
+            pump(held) {controller.state.value.phase==StudioPhase.ERROR};held.runAll()
                 check(controller,local,id);ran=true
             } finally {PhoneOnly.set(c,false)}
             controller.close();held.runAll()
