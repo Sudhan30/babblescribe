@@ -469,7 +469,7 @@
     <string name="speech_model_out_of_memory">Не хватает памяти для этой модели. Закройте другие приложения или выберите поменьше.</string>
     <string name="speech_model_files_unusable">Не удалось загрузить эту модель. Попробуйте скачать её ещё раз.</string>
     <string name="speech_loading_language_model">Загрузка модели для языка: %1$s</string>
-    <string name="studio_private_temporary">Приватные сеансы временные: они никогда не сохраняются и не загружаются.</string>
+    <string name="studio_private_temporary">Приватные сеансы не сохраняются в истории и не синхронизируются. Сервис распознавания речи или ваш сервер всё равно получают аудио, если этот шаг не пропускает приватные сеансы.</string>
     <string name="studio_retry_reuses">Повтор использует ту же запись. Сохранённое аудио остаётся в «Заметках».</string>
     <string name="studio_private_chip">Приватный сеанс</string>
     <string name="studio_interrupted_kept">Обработка неожиданно остановилась. Ваше аудио сохранено в «Заметках».</string>

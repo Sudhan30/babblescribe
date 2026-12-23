@@ -54,17 +54,31 @@ class ShareImportRuntimeTest {
         var next = TranscriptRepository.ProgressSave.SAVED
         /** What each note holds now. A test sets one to say a note existed before the run. */
         val current = mutableMapOf<String, String>()
+        /** The whole of each note a run saved or a test wrote. [current] is its text, which a test may change on its own, as an edit does. */
+        val entries = mutableMapOf<String, TranscriptEntry>()
+        /** A note an earlier run saved when it held [pieces] pieces. */
+        fun put(id: String, text: String, pieces: Int) { current[id] = text; entries[id] = TranscriptEntry(id = id, text = text, segmentCount = pieces) }
         /** The history epoch now; a test raises it to say Clear history ran. */
         var epoch = 0L
         var historyOn = true
         val epochsSaved = mutableListOf<Long>()
-        override suspend fun text(id: String): String? = current[id]
+        /** Runs at every save, numbered from 0, before and after it writes. A test throws from one to stop the job between two steps. */
+        var saveCalls = 0
+        var beforeSave: (Int) -> Unit = {}
+        var afterSave: (Int) -> Unit = {}
+        override suspend fun entry(id: String): TranscriptEntry? = current[id]?.let { (entries[id] ?: TranscriptEntry(id = id, text = it)).copy(text = it) }
         override suspend fun epoch(): Long = epoch
         override suspend fun valid(epoch: Long): Boolean = historyOn && epoch == this.epoch
         override suspend fun save(entry: TranscriptEntry, expectedText: String?, epoch: Long): TranscriptRepository.ProgressSave {
+            val call = saveCalls++
+            beforeSave(call)
             epochsSaved += epoch
             if (!valid(epoch)) return TranscriptRepository.ProgressSave.REFUSED
-            if (next == TranscriptRepository.ProgressSave.SAVED) { saved += entry; current[entry.id] = entry.text }
+            // As the real repository: a note that is not what the caller last wrote is not overwritten.
+            if (next != TranscriptRepository.ProgressSave.SAVED) return next
+            if (current[entry.id] != expectedText) return TranscriptRepository.ProgressSave.CHANGED
+            saved += entry; current[entry.id] = entry.text; entries[entry.id] = entry
+            afterSave(call)
             return next
         }
     }
@@ -140,7 +154,7 @@ class ShareImportRuntimeTest {
         // An earlier run saved piece 0, already corrected once. A second pass over it would turn "red sky" into "Blue Sky".
         store.text(job.id, 0, StudioText("redd sky", "red sky"))
         jobs.update(job.id) { it.copy(state = ShareState.PAUSED_ASK, piecesDone = 1, piecesTotal = 3) }
-        notes.current[job.id] = "red sky"
+        notes.put(job.id, "red sky", 1)
         val route = FakeRoute { i, _ -> text("redd $i") }.apply { vocabulary = listOf("red | redd", "Blue Sky | red sky") }
         assertTrue(run(job.id, deps(route = route)) is ShareRunResult.Done)
         assertEquals("red sky\nred 1\nred 2", notes.saved.last().text)
@@ -325,7 +339,7 @@ class ShareImportRuntimeTest {
         FakeDecoder(store, 90).decode(job) { false }
         store.text(job.id, 0, StudioText("early words"))
         jobs.update(job.id) { it.copy(state = ShareState.PAUSED_ASK, piecesDone = 1, piecesTotal = 3) }
-        notes.current[job.id] = "early words"; notes.epoch++
+        notes.put(job.id, "early words", 1); notes.epoch++
         val route = FakeRoute { i, _ -> text("word$i") }
         val result = run(job.id, deps(route = route))
         assertTrue(result is ShareRunResult.Failed && result.code == ShareFailure.HISTORY_OFF)
@@ -435,7 +449,7 @@ class ShareImportRuntimeTest {
         FakeDecoder(store, 90).decode(job) { false }
         store.text(job.id, 0, StudioText("early words"))
         jobs.update(job.id) { it.copy(state = ShareState.PAUSED_ASK, piecesDone = 1, piecesTotal = 3) }
-        notes.current[job.id] = "early words"
+        notes.put(job.id, "early words", 1)
         val decoder = FakeDecoder(store, 90); val route = FakeRoute { i, _ -> text("word$i") }
         val result = run(job.id, deps(decoder = decoder, route = route))
         assertTrue(result is ShareRunResult.Done)
@@ -455,6 +469,180 @@ class ShareImportRuntimeTest {
         runBlocking { withTimeout(WAIT_MILLIS) { sessions.forEach { it.recognizer.awaitReleased() } } }
         awaitReleases(wake, 1)
         assertEquals(1, opens); assertEquals(1, wake.acquires); assertEquals("released with the model, once", 1, wake.releases)
+    }
+
+    // ---- stopping between two steps: the note ends with every word ---------------------------------------------------------------------------------
+
+    /** The process ends here: not an Exception, so the runner writes nothing on the way out, as after a kill. */
+    private class Killed : Error()
+
+    private fun runKilled(id: String, d: ShareDeps) { assertThrows(Killed::class.java) { run(id, d) } }
+
+    private val words = "word0\nword1\nword2"
+
+    private fun assertFinished(id: String, text: String) {
+        assertEquals(ShareState.DONE, jobs.get(id)!!.state)
+        assertEquals(text, notes.current[id])
+    }
+
+    @Test fun `a note save that fails on a one piece file is made good by the tap to continue`() {
+        val job = add()
+        notes.beforeSave = { if (it == 0) throw java.io.IOException("storage full") }
+        val route = FakeRoute { i, _ -> text("word$i") }
+        assertTrue(run(job.id, deps(decoder = FakeDecoder(store, 20), route = route)) is ShareRunResult.PausedAsk)
+        assertNull(notes.current[job.id]); assertEquals(0, jobs.get(job.id)!!.piecesDone)
+        assertTrue(run(job.id, deps(route = route)) is ShareRunResult.Done)
+        assertFinished(job.id, "word0")
+        assertEquals("the piece is not sent again", listOf(0), route.calls)
+        assertEquals(1, notes.saved.last().segmentCount); assertEquals("This phone", notes.saved.last().provider)
+    }
+
+    @Test fun `a job stopped before or after any note save ends with every word in the note`() {
+        for (at in 0..2) for (afterWrite in listOf(false, true)) {
+            val job = add()
+            notes.saveCalls = 0; notes.beforeSave = {}; notes.afterSave = {}
+            val kill: (Int) -> Unit = { if (it == at) throw Killed() }
+            if (afterWrite) notes.afterSave = kill else notes.beforeSave = kill
+            val route = FakeRoute { i, _ -> text("word$i") }
+            runKilled(job.id, deps(route = route))
+            assertTrue(run(job.id, deps(route = route)) is ShareRunResult.Done)
+            assertFinished(job.id, words)
+            assertEquals("save $at, after write $afterWrite", listOf(0, 1, 2), route.calls)
+            assertEquals(3, notes.saved.last { it.id == job.id }.segmentCount)
+        }
+    }
+
+    @Test fun `a job stopped again while it brings the note up to date still ends with every word`() {
+        val job = add()
+        notes.beforeSave = { if (it == 1) throw Killed() }
+        runKilled(job.id, deps())
+        notes.saveCalls = 0; notes.beforeSave = { if (it == 0) throw Killed() }
+        runKilled(job.id, deps())
+        notes.beforeSave = {}
+        run(job.id, deps())
+        assertFinished(job.id, words)
+    }
+
+    @Test fun `a note the user edited or deleted is left alone when a cached piece never reached it`() {
+        for (change in listOf<(String) -> Unit>({ notes.current[it] = "my own words" }, { notes.current.remove(it) })) {
+            val job = add()
+            notes.saveCalls = 0; notes.beforeSave = { if (it == 1) throw Killed() }
+            runKilled(job.id, deps())
+            change(job.id); val left = notes.current[job.id]; val writes = notes.saved.size
+            notes.beforeSave = {}
+            assertTrue(run(job.id, deps()) is ShareRunResult.Done)
+            assertEquals(left, notes.current[job.id]); assertEquals("nothing was written", writes, notes.saved.size)
+        }
+    }
+
+    @Test fun `once a resume has found the note up to date, deleting it keeps it deleted`() {
+        val job = add()
+        notes.afterSave = { if (it == 0) throw Killed() }
+        runKilled(job.id, deps(decoder = FakeDecoder(store, 20)))
+        notes.afterSave = {}
+        runKilled(job.id, deps().let { d -> ShareDeps(d.jobs, d.recordings, d.decoder, d.route, d.notes, d.gate, d.noteTitle, { throw Killed() }, d.waitForServer) })
+        notes.current.remove(job.id)
+        assertTrue(run(job.id, deps()) is ShareRunResult.Done)
+        assertNull(notes.current[job.id])
+    }
+
+    @Test fun `a job stopped on its last step is not done yet and finishes on the next run`() {
+        val job = add()
+        FakeDecoder(store, 90).decode(job) { false }
+        val d = deps()
+        runKilled(job.id, ShareDeps(jobs, store, d.decoder, d.route, notes, gate, d.noteTitle, { throw Killed() }, d.waitForServer))
+        assertFalse(jobs.get(job.id)!!.state.finished)
+        run(job.id, deps())
+        assertFinished(job.id, words)
+        assertEquals("complete", store.get(job.id).status)
+    }
+
+    @Test fun `what the phone wrote is still known when the job stops before its note`() {
+        val job = add(ShareDestination.NO_CLOUD)
+        notes.beforeSave = { if (it == 0) throw Killed() }
+        runKilled(job.id, deps(decoder = FakeDecoder(store, 20)))
+        notes.beforeSave = {}
+        run(job.id, deps())
+        assertEquals("phone", notes.saved.last().speechMode); assertEquals("This phone", notes.saved.last().provider)
+    }
+
+    @Test fun `Clear history while every piece is cached and the note is not written ends the job without a note`() {
+        val job = add()
+        notes.beforeSave = { if (it == 0) throw Killed() }
+        runKilled(job.id, deps(decoder = FakeDecoder(store, 20)))
+        notes.beforeSave = {}; notes.epoch++
+        val result = run(job.id, deps())
+        assertTrue(result is ShareRunResult.Failed && result.code == ShareFailure.HISTORY_OFF)
+        assertNull(notes.current[job.id])
+    }
+
+    @Test fun `a cancel while the file is decoded ends quietly`() {
+        val job = add(); var cancelled = false
+        val decoder = object : ShareDecoder {
+            override fun decode(job: ShareJob, cancelled_: () -> Boolean): DecodeResult { cancelled = true; return DecodeResult.Failed }
+        }
+        val result = run(job.id, deps(decoder = decoder, cancelRequested = { cancelled }))
+        assertTrue(result is ShareRunResult.Gone)
+        assertEquals(ShareFailure.CANCELLED, jobs.get(job.id)!!.failure); assertTrue(dropped.contains(job.id))
+        assertTrue(changes.none { it.failure == ShareFailure.DECODE_FAILED })
+    }
+
+    @Test fun `deleting exactly the last paragraph is an edit, not an unfinished note`() {
+        val job = add()
+        notes.afterSave = { if (it == 1) throw Killed() }
+        runKilled(job.id, deps())
+        notes.afterSave = {}
+        notes.current[job.id] = "word0"   // the user took the second paragraph out; the note still says it was written with two pieces
+        run(job.id, deps())
+        assertEquals("word0", notes.current[job.id])
+    }
+
+    @Test fun `a note that exists when no piece is cached is left alone`() {
+        val job = add()
+        notes.put(job.id, "my own words", 0)
+        run(job.id, deps())
+        assertEquals("my own words", notes.current[job.id])
+    }
+
+    @Test fun `bringing a note up to date keeps what the earlier run knew about it`() {
+        val job = add()
+        FakeDecoder(store, 20).decode(job) { false }
+        store.text(job.id, 0, StudioText("word0"))
+        jobs.update(job.id) { it.copy(state = ShareState.PAUSED_ASK, piecesTotal = 1, provider = "My server") }
+        // The note as an earlier run left it, one piece behind: written before the piece was cached.
+        val row = SpeechStepRow(1, 1, "OpenAI", "gpt", SpeechStepRow.OK, "", 200, 10, 1000, false)
+        notes.put(job.id, "", 0)
+        notes.entries[job.id] = notes.entries.getValue(job.id).copy(model = "model-x", provider = "This phone", recognitionMs = 4_200, speechSteps = listOf(row))
+        run(job.id, deps())
+        val saved = notes.saved.single()
+        assertEquals("word0", saved.text); assertEquals("model-x", saved.model); assertEquals("This phone", saved.provider)
+        assertEquals(4_200L, saved.recognitionMs); assertEquals(listOf(row), saved.speechSteps)
+    }
+
+    @Test fun `pieces sent after a resume add to the time the note already had`() {
+        val job = add()
+        var now = 0L
+        notes.afterSave = { if (it == 0) throw Killed() }
+        runKilled(job.id, deps(clock = { now += 100; now }))
+        notes.afterSave = {}
+        run(job.id, deps(clock = { now += 100; now }))
+        assertEquals(300L, notes.saved.last().recognitionMs)
+    }
+
+    @Test fun `an old run that was cancelled does not fail the job when its decode returns`() {
+        val job = add()
+        runBlocking {
+            withTimeout(20_000) {
+                val inDecode = CompletableDeferred<Unit>(); val letGo = java.util.concurrent.CountDownLatch(1)
+                val decoder = object : ShareDecoder {
+                    override fun decode(job: ShareJob, cancelled: () -> Boolean): DecodeResult { inDecode.complete(Unit); letGo.await(); return DecodeResult.Failed }
+                }
+                val running = launch(Dispatchers.Default) { ShareImportRunner(deps(decoder = decoder)).run(job.id) }
+                inDecode.await(); running.cancel(); letGo.countDown(); running.join()
+            }
+        }
+        assertEquals(ShareState.PAUSED_ASK, jobs.get(job.id)!!.state); assertFalse(job.id in dropped)
+        assertTrue(changes.none { it.failure == ShareFailure.DECODE_FAILED })
     }
 
     // ---- the service's side: kill, cancel, timeout -------------------------------------------------------------------------------------------------

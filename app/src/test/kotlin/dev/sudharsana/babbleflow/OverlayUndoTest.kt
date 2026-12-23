@@ -48,12 +48,12 @@ class OverlayUndoTest {
     private val words = "Hello there"
 
     /** Prepares, pastes (optionally late), and verifies. Returns the field and the env that matches it. */
-    private fun insert(field: Field, inserted: String = words, generation: Long = 1, privateTake: Boolean = false, paste: Boolean = true): Env {
+    private fun insert(field: Field, inserted: String = words, generation: Long = 1, savedNote: Boolean = false, paste: Boolean = true): Env {
         val node = FakeNode(field)
         val expectation = OverlayUndoRules.prepare(node.view(), inserted)
         assertNotNull("armable", expectation)
         if (paste) field.paste(inserted)
-        undo.begin(expectation!!, node.copy(), field.windowId, generation, privateTake)
+        undo.begin(expectation!!, node.copy(), field.windowId, generation, savedNote)
         assertEquals(VerifyStep.ARMED, undo.verifyStep())
         return Env(field.windowId, field)
     }

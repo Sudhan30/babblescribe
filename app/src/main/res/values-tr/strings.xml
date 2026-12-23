@@ -469,7 +469,7 @@
     <string name="speech_model_out_of_memory">Bu model için yeterli bellek yok. Diğer uygulamaları kapatın veya daha küçük model seçin.</string>
     <string name="speech_model_files_unusable">Bu model yüklenemedi. Yeniden indirmeyi deneyin.</string>
     <string name="speech_loading_language_model">%1$s modeli yükleniyor</string>
-    <string name="studio_private_temporary">Özel oturumlar geçicidir; hiçbir zaman kaydedilmez veya yüklenmez.</string>
+    <string name="studio_private_temporary">Özel oturumlar geçmişe kaydedilmez ve eşitlenmez. Adım özel oturumları atlamıyorsa konuşma hizmeti veya sunucunuz sesi yine de alır.</string>
     <string name="studio_retry_reuses">Yeniden deneme aynı kaydı kullanır. Kayıtlı ses Notlar’da kalır.</string>
     <string name="studio_private_chip">Özel oturum</string>
     <string name="studio_interrupted_kept">İşlem beklenmedik şekilde durdu. Sesiniz Notlar’da tutuluyor.</string>
