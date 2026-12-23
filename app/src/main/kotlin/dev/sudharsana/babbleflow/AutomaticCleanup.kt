@@ -426,8 +426,8 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
             // The sections read ahead but not yet settled. A large part is a run of them.
             val ahead=ArrayDeque<CleanupSection>()
             fun has(n:Int):Boolean {while(ahead.size<=n && sections.hasNext())ahead.add(sections.next());return ahead.size>n}
-            // The note's parts when they are large: a part's answer may be longer than the store holds in one, and readers join parts with a new line.
-            val view=mutableListOf<String>()
+            // The note's text when its parts are large, joined as the words were ([CloudPolishPlan.join]), and the words of the last part in it.
+            val note=StringBuilder();var noteSource=""
             // Sections of a large part that are being asked again one at a time, and what already failed for that part.
             var singles=0;var before:PolishOutcome.Failed?=null
             var parts=0
@@ -526,14 +526,22 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                     if(text!!.isNotBlank())any=true
                 }
                 document.onSection?.invoke(start,text!!,failure==null,span)
-                for(piece in if(large)CloudPolishPlan.lines(text!!) else listOf(text!!)) if(piece.isNotBlank()) {
-                    if(large)view.add(piece)
-                    if(preview.isNotEmpty())preview.append('\n');preview.append(piece.take((100_000-preview.length).coerceAtLeast(0)))
+                if(text!!.isNotBlank()) {
+                    if(large) {
+                        val piece=text!!.trim()
+                        if(note.isNotEmpty())note.append(CloudPolishPlan.join(noteSource,section.target,note.substring(note.lastIndexOf("\n")+1),piece,style.id==PolishStyles.CUSTOM))
+                        note.append(piece);noteSource=section.target
+                    } else {
+                        if(preview.isNotEmpty())preview.append('\n');preview.append(text!!.take((100_000-preview.length).coerceAtLeast(0)))
+                    }
                 }
                 repeat(span) {ahead.removeFirst()}
                 if(singles>0 && --singles==0)before=null
             }
             check(document.fingerprint(route,language,dictionary,style,whole!=null,tag)==revision) {"Original transcript changed"}
+            // A large note is filed in pieces the store holds, and readers join them with a new line.
+            val view=if(large)CloudPolishPlan.lines(note.toString()).filter {it.isNotBlank()} else emptyList()
+            if(large)preview.append(view.joinToString("\n").take(100_000))
             // Text the server did not confirm is Light, so a run that has any is recorded as light and filed under its own revision. A retry
             // still finds the confirmed sections under the requested revision and asks again only for the others.
             val mixed=unconfirmed.isNotEmpty()
