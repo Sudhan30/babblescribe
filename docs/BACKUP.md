@@ -34,7 +34,8 @@ confirm **Restore notes**.
 The app keeps existing notes, skips identical IDs, and preserves conflicting edits
 as separate notes. Repeating the same restore does not create more duplicate
 copies, and a copy you have since edited, renamed or pinned stays as you left it. A note on the phone
-that cannot be read also stays, and the backup's note is added beside it as a separate copy. A meeting is the exception: when the backup holds a meeting note with the same ID
+that cannot be read also stays, and the backup's note is added beside it as a separate copy. A copy that
+can not be opened counts as skipped. A meeting is the exception: when the backup holds a meeting note with the same ID
 as a meeting note on this phone but different text, the phone keeps its note and its text, and the
 backup's text is added to that note as one version (Versions in the note), so a meeting never
 becomes two notes. At most one version is added, stamped at restore time, and the versions the file

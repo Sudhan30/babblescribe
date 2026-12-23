@@ -30,6 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class UnreadableNotesTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val freshPageRead = FreshNotePageReadMemory()
     private val app get() = compose.activity
 
     private fun cipher(): AesHistoryCipher {
@@ -144,6 +145,127 @@ class UnreadableNotesTest {
         compose.waitUntilIdling { compose.onAllNodesWithText(line).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("words of good").assertExists()
         compose.onNodeWithText(app.getString(R.string.l10n_dr_app_history_unreadable)).assertDoesNotExist()
+    }
+
+    /** A Keystore that can be told to fail: every time while [down], or for the next [failures] reads. */
+    private class Flaky(private val real: HistoryCipher) : HistoryCipher {
+        var down = false
+        var failures = 0
+        var reads = 0
+        override fun encrypt(plain: ByteArray, aad: ByteArray) = real.encrypt(plain, aad)
+        override fun decrypt(encrypted: ByteArray, aad: ByteArray): ByteArray {
+            reads++
+            if (down || failures-- > 0) error("keystore busy")
+            return real.decrypt(encrypted, aad)
+        }
+    }
+
+    @Test fun `a label is kept while neither it nor its note opens`() = runBlocking {
+        val keystore = Flaky(cipher())
+        val notes = TranscriptStore(TranscriptDatabase(app, name), keystore)
+        val labels = NoteLabels(NoteLabelDatabase(app, "l2-$name"), keystore)
+        val history = TranscriptRepository(app, notes, labels)
+        notes.put(note("a"))
+        labels.put(NoteLabel("a", NoteLabels.hash("words of a"), ok = true), 0)
+        keystore.down = true
+        assertTrue(history.sweepLabels().isEmpty())
+        keystore.down = false
+        assertEquals(listOf("a"), history.sweepLabels().map { it.noteId })
+    }
+
+    @Test fun `a row that fails to open once is not treated as unreadable by a restore`() = runBlocking {
+        val keystore = Flaky(cipher())
+        val notes = TranscriptStore(TranscriptDatabase(app, name), keystore)
+        val history = TranscriptRepository(app, notes)
+        notes.put(note("a"))
+        keystore.failures = 1
+        val same = history.importBackup(listOf(note("a")))
+        assertEquals(0, same.added); assertEquals(1, same.skipped)
+        notes.put(note("b", "edited"))
+        history.importBackup(listOf(note("b", "from the backup")))
+        val copy = notes.ids().single { it.startsWith(RESTORE_PREFIX) }
+        // The note on the phone opens, then its copy fails once.
+        keystore.reads = 0
+        val pointed = object : HistoryCipher by keystore {
+            override fun decrypt(encrypted: ByteArray, aad: ByteArray): ByteArray {
+                if (String(aad).contains(copy) && failOnCopy) { failOnCopy = false; error("keystore busy") }
+                return keystore.decrypt(encrypted, aad)
+            }
+            var failOnCopy = true
+        }
+        val second = TranscriptStore(TranscriptDatabase(app, name), pointed)
+        second.importBackupMapped(listOf(note("b", "from the backup"))).let { (result, targets) ->
+            assertEquals(0, result.added)
+            assertEquals("the copy keeps its target, so its versions still merge", copy, targets["b"])
+        }
+    }
+
+    // The open page and the other screens
+
+    private fun setUpDone() { app.appPrefs().edit().putBoolean("provider_profiles_migrated", true).putString(FirstRun.KEY, "phone").commit() }
+    private fun line(count: Int = 1) = app.resources.getQuantityString(R.plurals.notes_unreadable, count, count)
+    private fun waitFor(text: String) = compose.waitUntilIdling { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun `an open note keeps its typing when its row stops opening`() {
+        setUpDone()
+        val keystore = Flaky(cipher())
+        val notes = TranscriptStore(TranscriptDatabase(app, name), keystore)
+        val history = TranscriptRepository(app, notes)
+        notes.put(note("n", "Original words."))
+        OpenNote.request("n")
+        compose.setContent { BabbleFlowApp(app, Routes.HISTORY, history) }
+        compose.waitUntilIdling { compose.onAllNodesWithTag("transcript-text").fetchSemanticsNodes().isNotEmpty() }
+        compose.awaitNotePageSettled()
+        compose.onNodeWithTag("transcript-text").performTextReplacement("Typed and not saved.")
+        lost("n")
+        val before = keystore.reads
+        runBlocking { history.save(note("other"), history.policy()) }
+        compose.waitUntilIdling { keystore.reads > before + 1 }
+        repeat(20) { compose.waitForIdle(); Thread.sleep(25) }
+        compose.onNodeWithTag("transcript-text").assertTextContains("Typed and not saved.")
+    }
+
+    @Test fun `an open take whose note will not open is not reported as removed`() {
+        setUpDone()
+        store.put(note("good")); lost("bad")
+        val studio = androidx.lifecycle.ViewModelProvider(app, StudioViewModel.Factory(app, repo))[StudioViewModel::class.java]
+        openTake(studio, "bad")
+        compose.setContent { BabbleFlowApp(app, repository = repo, studioController = studio) }
+        waitFor(line())
+        repeat(10) { compose.waitForIdle(); Thread.sleep(25) }
+        assertEquals("bad", studio.state.value.entryId)
+    }
+
+    /** Puts a saved take on the recorder without running one. */
+    private fun openTake(studio: StudioViewModel, id: String) {
+        fun field(target: Any, name: String) = target.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(target)
+        @Suppress("UNCHECKED_CAST") val state = field(field(studio, "controller")!!, "mutable") as MutableStateFlow<StudioState>
+        state.value = state.value.copy(entryId = id)
+    }
+
+    @Test fun `Insights and Recap say how many notes could not be read`() {
+        compose.setContent { BabbleFlowTheme(false) { InsightsScreen(app, app.appPrefs(), listOf(note("a")), 0, false, "", {}, unreadable = 1) } }
+        waitFor(line())
+    }
+
+    @Test fun `the recap says how many notes could not be read`() {
+        compose.setContent { BabbleFlowTheme(false) { RecapScreen(app, app.appPrefs(), listOf(note("a")), false, "", unreadable = 1) } }
+        waitFor(line())
+    }
+
+    @Test fun `when nothing opens the app keeps the history error`() {
+        setUpDone(); lost("bad")
+        compose.setContent { BabbleFlowApp(app, repository = repo) }
+        waitFor(app.getString(R.string.l10n_dr_app_history_unreadable))
+        waitFor(line())
+    }
+
+    @Test fun `a backup says the saved history could not be read`() {
+        store.put(note("good")); lost("bad")
+        val controller = BackupViewModel(app, repo, object : BackupKeyStore { override fun read() = BackupRecoveryKey.generate(); override fun write(key: String) {} })
+        compose.runOnIdle { controller.exportFile(Uri.fromFile(File(app.cacheDir, "${UUID.randomUUID()}.babbleflow"))) }
+        compose.waitUntilIdling { controller.state.value.problem && !controller.state.value.busy }
+        assertEquals(app.getString(R.string.l10n_dr_app_history_unreadable), controller.state.value.message)
     }
 
     private val scope = CoroutineScope(Dispatchers.Unconfined)

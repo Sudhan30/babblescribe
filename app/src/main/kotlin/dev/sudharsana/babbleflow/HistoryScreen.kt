@@ -218,12 +218,7 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
                     val chips = if (rows.isNotEmpty()) NotesFilter.shown(rows, chip, shareAudioEnabled) else emptyList()
                     if (chips.isNotEmpty()) NotesFilterChips(chips, chip) { chipName = it.name }
                     if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = BabbleScribe.colors.hairline)
-                    if (unreadable > 0) {
-                        Text(
-                            pluralStringResource(R.plurals.notes_unreadable, unreadable, unreadable), Modifier.testTag("notes-unreadable"),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    UnreadableNotesLine(unreadable, "notes-unreadable")
                     // A fixed sentence on purpose: a store error can name a file or hold text, so it is never shown or logged.
                     if (indexError != null) {
                         Text(
@@ -294,6 +289,14 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
             }
         }
     }
+}
+
+/** How many stored notes would not open, on every screen that lists or counts notes. Nothing when all of them opened. */
+@Composable internal fun UnreadableNotesLine(count: Int, tag: String) {
+    if (count > 0) Text(
+        pluralStringResource(R.plurals.notes_unreadable, count, count), Modifier.testTag(tag),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** Quick filters under the search field: single select, wrapping at large text. FilterChip keeps the 48 dp target and exposes the selected state to TalkBack. [chips] is what [NotesFilter.shown] chose. */

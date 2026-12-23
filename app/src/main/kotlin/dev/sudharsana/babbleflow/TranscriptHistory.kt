@@ -239,6 +239,8 @@ class TranscriptStore(private val db:TranscriptDatabase,private val cipher:Histo
         }
         return entries
     }
+    /** [read] with a second try, so a Keystore that fails once does not make a restore copy a note that is fine. */
+    private fun readTwice(row:Row):TranscriptEntry? = read(row) ?: read(row)
     /** Like [all] for the screens that list notes: a row that will not open is counted, not thrown. Backup, export and the shared voice checks use [all]. */
     fun readable():ReadableNotes {
         val notes=mutableListOf<TranscriptEntry>();val unreadable=mutableSetOf<String>()
@@ -335,7 +337,7 @@ class TranscriptStore(private val db:TranscriptDatabase,private val cipher:Histo
         database.beginTransaction()
         try {
             entries.forEach {entry->
-                val stored=row(entry.id);val existing=stored?.let(::read)
+                val stored=row(entry.id);val existing=stored?.let(::readTwice)
                 targets[entry.id]=entry.id
                 if(stored==null) {put(entry);added++}
                 else if(existing!=null && existing.withoutInsights()==entry.withoutInsights()) {
@@ -351,7 +353,7 @@ class TranscriptStore(private val db:TranscriptDatabase,private val cipher:Histo
                     val digest=java.security.MessageDigest.getInstance("SHA-256").digest(entry.withoutInsights().json().toString().toByteArray())
                         .take(16).joinToString("") {"%02x".format(it)}
                     val conflict=entry.copy(id="$RESTORE_PREFIX$digest");targets[entry.id]=conflict.id
-                    val copy=row(conflict.id);val previous=copy?.let(::read)
+                    val copy=row(conflict.id);val previous=copy?.let(::readTwice)
                     if(copy==null) {put(conflict);added++;conflicts++}
                     // A copy that will not open is left alone, and nothing (no version either) is written under its id.
                     else if(previous==null) {targets.remove(entry.id);skipped++}
@@ -785,8 +787,8 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
             store2.all().mapNotNull {row->
                 val label=row.label
                 val note=runCatching {store.get(row.noteId)}
-                // A note that will not open hides only its own label, which is kept: the other labels still show.
-                if(label!=null && row.epoch==epoch && note.isFailure)return@mapNotNull null
+                // A note that will not open hides only its own label. The label is kept, also when it does not open either: a Keystore that fails for a moment deletes nothing.
+                if(row.epoch==epoch && note.isFailure)return@mapNotNull null
                 val keep=label!=null && row.epoch==epoch && note.getOrNull()?.let {NoteLabels.hash(it.text)==label.textSha256}==true
                 if(keep)label else {store2.delete(row.noteId);null}
             }

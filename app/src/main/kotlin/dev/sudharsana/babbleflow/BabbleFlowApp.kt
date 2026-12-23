@@ -87,7 +87,15 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
     var unreadableNotes by remember {mutableIntStateOf(0)}
     LaunchedEffect(historyRevision) {
         historyLoading=true
-        try {val epoch=recapEpoch(activity);val read=history.readable();entries=read.notes;unreadableNotes=read.unreadableIds.size;entriesEpoch=epoch;history.sweepLabels();history.sweepVersions();historyError="";studio.reconcileHistory(history.ids())}
+        try {
+            val epoch=recapEpoch(activity);val read=history.readable()
+            // A note already on screen that stops opening stays as it was loaded: its page may hold typing that is not saved.
+            val kept=entries.filter {it.id in read.unreadableIds}
+            entries=(read.notes+kept).sortedWith(compareByDescending<TranscriptEntry> {it.createdAt}.thenByDescending {it.id})
+            unreadableNotes=read.unreadableIds.size;entriesEpoch=epoch;history.sweepLabels();history.sweepVersions()
+            historyError=if(entries.isEmpty() && unreadableNotes>0)activity.getString(R.string.l10n_dr_app_history_unreadable) else ""
+            studio.reconcileHistory(history.ids())
+        }
         catch(cancelled:CancellationException) {throw cancelled}
         catch(_:Exception) {historyError=activity.getString(R.string.l10n_dr_app_history_unreadable)}
         finally {historyLoading=false}
@@ -355,8 +363,8 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
                             // A page that is closing still recomposes with its old text, so it no longer counts.
                             onUnsaved={if(!closed) {entry.savedStateHandle[NOTE_UNSAVED]=it;typed(id,it)}})
                     }
-                    composable(Routes.INSIGHTS) {InsightsScreen(activity,prefs,entries,revision,historyLoading,historyError,::navigate,onRecord=::recordInPlace)}
-                    composable(Routes.RECAP) {RecapScreen(activity,prefs,entries,historyLoading,historyError,revision=revision,loadedEpoch=entriesEpoch)}
+                    composable(Routes.INSIGHTS) {InsightsScreen(activity,prefs,entries,revision,historyLoading,historyError,::navigate,onRecord=::recordInPlace,unreadable=unreadableNotes)}
+                    composable(Routes.RECAP) {RecapScreen(activity,prefs,entries,historyLoading,historyError,revision=revision,loadedEpoch=entriesEpoch,unreadable=unreadableNotes)}
                     composable(Routes.HOME) {
                         if(firstRunShown)FirstRunFlow(activity,prefs,studio,studioState,{choice->
                             val route=FirstRun.choose(prefs,choice)

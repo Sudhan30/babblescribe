@@ -97,6 +97,7 @@ private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigure
     draw: (Context, RecapPictureText, ColorScheme) -> Bitmap = ::drawRecapPicture,
     /** The history number read together with [entries]. A picture of notes that were cleared since is never written. */
     loadedEpoch: Long? = null,
+    unreadable: Int = 0,
 ) {
     // Empty until the person picks: the page then follows the card's lead period.
     var kind by rememberSaveable { mutableStateOf("") }
@@ -130,6 +131,8 @@ private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigure
     ) {
         val shown = page
         val figures = shown?.figures
+        // The figures and the picture to share leave these notes out, so it is said above them.
+        UnreadableNotesLine(unreadable, "recap-unreadable")
         when {
             error.isNotBlank() -> {
                 Text(error, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)

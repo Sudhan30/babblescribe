@@ -337,12 +337,7 @@ internal fun homeState(
                     ListRow(note.title, titleMaxLines = 2, supporting = note.meta, supportingMaxLines = 2, onClick = { onNote(note) }, divider = index < ui.recent.lastIndex)
                 }
             }
-            if (ui.unreadable > 0) {
-                Text(
-                    pluralStringResource(R.plurals.notes_unreadable, ui.unreadable, ui.unreadable), Modifier.testTag("home-unreadable"),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            UnreadableNotesLine(ui.unreadable, "home-unreadable")
         }
 
         if (ui.week != null) {

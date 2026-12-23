@@ -115,6 +115,7 @@ private enum class InsightEdit { GOAL, TYPING }
     loading: Boolean, error: String, navigate: (String) -> Unit, now: Instant? = null, zone: ZoneId = ZoneId.systemDefault(),
     /** The empty state's Record a thought: starts and locks a take in place through the app's quick take gate, as Home's button does. */
     onRecord: () -> Unit = {},
+    unreadable: Int = 0,
 ) {
     var selection by rememberSaveable { mutableStateOf(InsightGrain.WEEK.name) }
     val grain = InsightGrain.parse(selection)
@@ -198,6 +199,7 @@ private enum class InsightEdit { GOAL, TYPING }
             }
         }
         val s = stats
+        UnreadableNotesLine(unreadable, "insights-unreadable")
         when {
             error.isNotBlank() -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 Text(error, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
