@@ -1,9 +1,11 @@
 package dev.sudharsana.babbleflow
 
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
@@ -15,6 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -23,7 +26,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * A tap that turns polishing on while the phone is still being read is remembered and decided once, when the read ends. It never turns anything on without
- * the question that would have been asked, and it is dropped by a second tap and by leaving the page.
+ * the question that would have been asked, a second tap changes nothing, and leaving the page drops it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xhdpi")
@@ -35,6 +38,8 @@ class PolishSwitchEarlyTapTest {
     private val e2b = LocalPolishModels.GEMMA_4_E2B
     private val held = CountDownLatch(1)
     @Volatile private var readFails = false
+    /** How long each read takes once [held] is open. */
+    @Volatile private var slow = 0L
     private var page by mutableStateOf(true)
 
     @Before fun setup() {
@@ -43,7 +48,7 @@ class PolishSwitchEarlyTapTest {
         PhoneOnly.set(c, false)
         val test = Thread.currentThread()
         LocalPhoneModel.deviceProvider = {
-            if (Thread.currentThread() !== test) held.await(30, TimeUnit.SECONDS)
+            if (Thread.currentThread() !== test) { held.await(30, TimeUnit.SECONDS); Thread.sleep(slow) }
             check(!readFails) { "the phone cannot be read" }
             LocalPolishDevice(listOf("arm64-v8a"), 16L * gib, 50L * gib)
         }
@@ -127,14 +132,14 @@ class PolishSwitchEarlyTapTest {
         assertTrue(laterLine()); assertFalse(on())
     }
 
-    @Test fun `a second tap before the read ends cancels the first`() {
-        seedReadyModel()
+    @Test fun `a second tap while the first waits is ignored, and the tap acts once`() {
+        missingPhoneStepUnderPhoneOnly()
         setupStage(); tapSwitch(); tapSwitch()
-        readEnds()
         assertNothingHappened()
-        // The next tap decides as usual.
-        tapSwitch()
-        assertTrue(on())
+        readEnds()
+        assertEquals(1, compose.onAllNodesWithText(downloadQuestion).fetchSemanticsNodes().size); assertFalse(on())
+        compose.onNodeWithText(c.getString(R.string.phone_model_cancel)).performClick(); compose.awaitBackgroundWorkDone()
+        assertFalse("no second question is waiting behind the first", asked(downloadQuestion)); assertFalse(on())
     }
 
     @Test fun `a page that is left drops the tap`() {
@@ -160,6 +165,50 @@ class PolishSwitchEarlyTapTest {
         Connections.save(c, Connection("g1", "Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", preset = "Groq"), "gsk_1")
         PolishFlows.save(c, PolishFlow(1, false, listOf(FlowStep("g1", addedAt = 1, model = "llama"))))
         SpeechFlows.save(c, SpeechFlows.load(c).copy(cloudAllowed = true))
+        setupStage(); tapSwitch()
+        assertTrue(on())
+    }
+
+    /**
+     * A running download gives a new progress value for every frame, with reads that take longer than a frame. Returns whether [done] came true
+     * after one tap while the values kept coming.
+     */
+    private fun tapWhileDownloading(done: () -> Boolean): Boolean {
+        slow = 60; held.countDown()
+        LocalPolishDownloads.publish(e2b.id, DownloadState.Downloading(0f))
+        compose.mainClock.autoAdvance = false
+        compose.setContent { BabbleFlowTheme(false) { SetupPolishStep(c, onContinue = {}, onBack = {}) } }
+        // Held once and invoked directly, so the tap adds no frames of its own.
+        val tap = compose.onNode(isToggleable()).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        var tick = 0
+        fun frame() {
+            LocalPolishDownloads.publish(e2b.id, DownloadState.Downloading(++tick / 10_000f))
+            shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(15); shadowOf(Looper.getMainLooper()).idle()
+            compose.mainClock.advanceTimeByFrame(); shadowOf(Looper.getMainLooper()).idle()
+        }
+        repeat(3) { frame() }
+        compose.runOnUiThread { tap() }
+        return (1..100).any { frame(); done() }
+    }
+
+    @Test fun `a tap while the step's model downloads is decided while the download runs`() {
+        PolishFlows.addPhone(c, e2b.id, enable = false)
+        assertTrue(tapWhileDownloading { on() })
+    }
+
+    @Test fun `a tap while another model than the step's downloads is decided while the download runs`() {
+        PolishFlows.addPhone(c, LocalPolishModels.GEMMA_4_E4B.id, enable = false)
+        assertTrue(tapWhileDownloading { on() })
+    }
+
+    @Test fun `a tap while a model downloads with no phone step yet is decided while the download runs`() {
+        assertTrue(tapWhileDownloading { asked(downloadQuestion) })
+        assertFalse(on())
+    }
+
+    @Test fun `a phone step whose model is downloading turns on without waiting for the phone`() {
+        PolishFlows.addPhone(c, e2b.id, enable = false)
+        LocalPolishDownloads.publish(e2b.id, DownloadState.Downloading(0.4f))
         setupStage(); tapSwitch()
         assertTrue(on())
     }

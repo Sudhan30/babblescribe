@@ -41,7 +41,10 @@ internal fun setupRecommendedModel(device: LocalPolishDevice, language: String? 
 
     // Set when the first read has ended, also when it failed: [phoneInfo] is null both then and before.
     var phoneRead by remember { mutableStateOf(false) }
-    val phoneInfo by produceState<PhoneModelInfo?>(null, version, downloads) {
+    // The phone is read again when a download changes state, not at each step of its progress: a read started per progress value can be cancelled by
+    // the next one before it ends, for as long as the download runs.
+    val downloadStates = downloads.mapValues { it.value.javaClass }
+    val phoneInfo by produceState<PhoneModelInfo?>(null, version, downloadStates) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val device = LocalPhoneModel.deviceProvider(c)

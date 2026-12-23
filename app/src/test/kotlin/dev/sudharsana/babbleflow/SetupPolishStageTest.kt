@@ -95,7 +95,7 @@ class SetupPolishStageTest {
         val groq = Connection("g1", "Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", preset = "Groq")
         Connections.save(c, groq, "gsk_1")
         SpeechFlows.useFirst(c, "g1", model = "whisper-large-v3", language = "auto")
-        compose.setContent { BabbleFlowTheme(false) { SetupPolishStep(c, onContinue = {}, onBack = {}) } }
+        showStageAndAwaitPhoneModel()
         compose.onNode(isToggleable()).performClick()
         compose.onNodeWithText("Use Groq for polishing?").assertIsDisplayed()
         compose.onNodeWithText("Not now").performClick()

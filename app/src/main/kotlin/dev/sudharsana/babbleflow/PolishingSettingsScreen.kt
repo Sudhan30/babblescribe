@@ -178,9 +178,10 @@ import kotlinx.coroutines.withContext
             if (!firstRun) onOpenFlow()
         }
     }
-    // Fillers and Custom never run on the phone's model, and a step off the phone that can run now settles it, whatever the phone holds.
-    val canDecide = selectedStyle !in setOf(PolishStyles.LIGHT, PolishStyles.POLISHED) || flow.steps.any { !it.isPhone && stepRuns(it) } ||
-        (phoneRead && choiceRead)
+    // Fillers and Custom never run on the phone's model. A step off the phone that can run now settles it whatever the phone holds, and so does a phone
+    // step while a model downloads.
+    val canDecide = selectedStyle !in setOf(PolishStyles.LIGHT, PolishStyles.POLISHED) ||
+        flow.steps.any { (!it.isPhone || activeDownload != null) && stepRuns(it) } || (phoneRead && choiceRead)
     LaunchedEffect(wanted, canDecide) {
         if (!wanted || !canDecide) return@LaunchedEffect
         wanted = false
@@ -201,12 +202,11 @@ import kotlinx.coroutines.withContext
                         writeFailed = errorNotice.isNotBlank()
                         declined = false
                         onChanged()
-                    } else if (wanted) {
-                        // The switch still shows off, so a second tap while the first waits takes it back.
-                        wanted = false
                     } else if (canDecide) {
+                        wanted = false
                         turnOn()
                     } else {
+                        // The switch still shows off while the tap waits, so another tap means on as well and changes nothing.
                         wanted = true
                     }
                 },
