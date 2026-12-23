@@ -1414,7 +1414,7 @@
     <string name="insy_noun_month">mois</string>
     <string name="insy_noun_year">année</string>
     <string name="insy_noun_all">tout le temps</string>
-    <string name="insy_all_time">Tout le temps</string>
+    <string name="insy_all_time">Tout l\'historique</string>
     <string name="insy_range">%1$s au %2$s</string>
     <string name="insy_cleanup_polished">Retouché</string>
     <string name="insy_cleanup_not">Non retouché</string>
@@ -1494,8 +1494,8 @@
     <string name="insy_cl_note">Les mots retirés égalent les mots initiaux moins les mots finaux, jamais sous zéro. Retouches automatiques et modifications manuelles ne sont pas distinguées.</string>
     <string name="insy_pace_words_min">%1$s mots / min</string>
     <string name="insy_pace_none">Le rythme n\'est pas disponible, car aucune note n\'a de durée enregistrée sur cette période : %1$s.</string>
-    <string name="insy_pace_with_median">Votre rythme était de %2$s, avec une note typique à %3$s, sur cette période : %1$s.</string>
-    <string name="insy_pace_plain">Votre rythme était de %2$s sur cette période : %1$s.</string>
+    <string name="insy_pace_with_median">Période : %1$s. Votre rythme était de %2$s, avec une note typique à %3$s.</string>
+    <string name="insy_pace_plain">Période : %1$s. Votre rythme était de %2$s.</string>
     <string name="insy_pace_title">Rythme et longueur</string>
     <string name="insy_pace_chart_title">Mots par minute enregistrée, par %1$s</string>
     <string name="insy_pace_note">Le rythme inclut les pauses et n\'utilise que les notes dont la durée est enregistrée.</string>
@@ -1509,7 +1509,7 @@
     <string name="insy_pace_source_sup">%1$s avec durée enregistrée</string>
     <string name="insy_pace_source_note">Les extraits du clavier vocal et les longues notes dans l\'app diffèrent, le rythme est donc affiché pour chaque source.</string>
     <string name="insy_note_length">Longueur des notes</string>
-    <string name="insy_length_summary">Votre note typique fait %2$s, et la plus longue fait %3$s, sur cette période : %1$s.</string>
+    <string name="insy_length_summary">Période : %1$s. Votre note typique fait %2$s, et la plus longue fait %3$s.</string>
     <string name="insy_length_none">Aucune note pour l\'instant sur cette période : %1$s.</string>
     <string name="insy_longest_note">Note la plus longue</string>
     <string name="insy_open">Ouvrir</string>

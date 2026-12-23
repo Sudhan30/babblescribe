@@ -1187,7 +1187,7 @@
     <string name="insx_fig_spoken">Falado</string>
     <string name="insx_fig_not_recorded">Não registrado</string>
     <string name="insx_filtered_note">Visualização filtrada: %1$s. Esses números não representam todo o seu histórico.</string>
-    <string name="insx_compare_line">%1$s em comparação com o período: %2$s.</string>
+    <string name="insx_compare_line">%1$s em comparação com %2$s.</string>
     <string name="insx_title_yearly">Seu ritmo anual</string>
     <string name="insx_title_monthly">Seu ritmo mensal</string>
     <string name="insx_title_daily">Seu ritmo diário</string>
@@ -1411,7 +1411,7 @@
     <string name="insy_noun_month">mês</string>
     <string name="insy_noun_year">ano</string>
     <string name="insy_noun_all">todo o período</string>
-    <string name="insy_all_time">Todo o período</string>
+    <string name="insy_all_time">Todo o histórico</string>
     <string name="insy_range">%1$s a %2$s</string>
     <string name="insy_cleanup_polished">Refinado</string>
     <string name="insy_cleanup_not">Não refinado</string>
@@ -1491,8 +1491,8 @@
     <string name="insy_cl_note">Palavras removidas são as originais menos as finais, nunca abaixo de zero. Alterações do refinamento e edições manuais depois não são diferenciadas.</string>
     <string name="insy_pace_words_min">%1$s palavras / min</string>
     <string name="insy_pace_none">O ritmo não está disponível, pois nenhuma nota tem duração gravada neste período: %1$s.</string>
-    <string name="insy_pace_with_median">Seu ritmo foi de %2$s, com uma nota típica a %3$s, neste período: %1$s.</string>
-    <string name="insy_pace_plain">Seu ritmo foi de %2$s neste período: %1$s.</string>
+    <string name="insy_pace_with_median">Período: %1$s. Seu ritmo foi de %2$s, com uma nota típica a %3$s.</string>
+    <string name="insy_pace_plain">Período: %1$s. Seu ritmo foi de %2$s.</string>
     <string name="insy_pace_title">Ritmo e tamanho</string>
     <string name="insy_pace_chart_title">Palavras por minuto gravado, por %1$s</string>
     <string name="insy_pace_note">O ritmo inclui pausas e usa apenas notas com duração gravada.</string>
@@ -1506,7 +1506,7 @@
     <string name="insy_pace_source_sup">%1$s com duração gravada</string>
     <string name="insy_pace_source_note">Trechos do teclado de voz e notas longas no app são diferentes, então o ritmo é mostrado para cada origem.</string>
     <string name="insy_note_length">Tamanho das notas</string>
-    <string name="insy_length_summary">Sua nota típica tem %2$s, e a mais longa tem %3$s, neste período: %1$s.</string>
+    <string name="insy_length_summary">Período: %1$s. Sua nota típica tem %2$s, e a mais longa tem %3$s.</string>
     <string name="insy_length_none">Ainda não há notas neste período: %1$s.</string>
     <string name="insy_longest_note">Nota mais longa</string>
     <string name="insy_open">Abrir</string>

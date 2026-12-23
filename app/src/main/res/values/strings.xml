@@ -1496,8 +1496,8 @@
     <string name="insy_cl_note">Words removed equal original minus final words, never below zero. Polishing changes and later hand edits to a note cannot be told apart.</string>
     <string name="insy_pace_words_min">%1$s words / min</string>
     <string name="insy_pace_none">Pace is not available, as no note has a recorded duration in this period: %1$s.</string>
-    <string name="insy_pace_with_median">Your pace was %2$s, with a typical single note at %3$s, in this period: %1$s.</string>
-    <string name="insy_pace_plain">Your pace was %2$s in this period: %1$s.</string>
+    <string name="insy_pace_with_median">Period: %1$s. Your pace was %2$s, with a typical single note at %3$s.</string>
+    <string name="insy_pace_plain">Period: %1$s. Your pace was %2$s.</string>
     <string name="insy_pace_title">Pace and length</string>
     <string name="insy_pace_chart_title">Words per recorded minute, per %1$s</string>
     <string name="insy_pace_note">Pace includes pauses and uses only notes with a recorded duration.</string>
@@ -1511,7 +1511,7 @@
     <string name="insy_pace_source_sup">%1$s with a recorded duration</string>
     <string name="insy_pace_source_note">Voice keyboard snippets and long in-app notes differ, so pace is shown for each source.</string>
     <string name="insy_note_length">Note length</string>
-    <string name="insy_length_summary">Your typical note is %2$s, and the longest is %3$s, in this period: %1$s.</string>
+    <string name="insy_length_summary">Period: %1$s. Your typical note is %2$s, and the longest is %3$s.</string>
     <string name="insy_length_none">No notes yet in this period: %1$s.</string>
     <string name="insy_longest_note">Longest note</string>
     <string name="insy_open">Open</string>

@@ -67,8 +67,8 @@ class InsightsDateLocaleTest {
                     val text = c.getString(id, period, "x", "y")
                     assertTrue("$language $grain: $text", text.replace(Regex("[\\u00A0\\u202F]"), " ").contains(": $period."))
                 }
-                // English reads "compared with Oct 12 to 18, 2026" as it is.
-                if (language != "en-rUS") pastPeriodLine(c, "+2", period).let { assertTrue("$language $grain: $it", it.contains(": $period")) }
+                // English, Spanish and Portuguese compare with the period without a colon.
+                if (language !in listOf("en-rUS", "es", "pt-rBR")) pastPeriodLine(c, "+2", period).let { assertTrue("$language $grain: $it", it.contains(": $period")) }
             }
         }
         RuntimeEnvironment.setQualifiers("en-rUS")

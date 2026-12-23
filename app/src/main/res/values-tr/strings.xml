@@ -1490,7 +1490,7 @@
     <string name="insy_cl_changed">İyileştirmeden sonra değiştirildi</string>
     <string name="insy_cl_note">Kaldırılan sözcükler baştakilerden sondakiler çıkarılarak bulunur, sıfırın altına inmez. İyileştirme değişiklikleri ile sonraki elle düzeltmeler ayırt edilmez.</string>
     <string name="insy_pace_words_min">%1$s sözcük / dk</string>
-    <string name="insy_pace_none">Bu dönemdeki hiçbir notun kayıtlı süresi yok, bu yüzden hız gösterilemiyor: %1$s.</string>
+    <string name="insy_pace_none">Dönem: %1$s. Hiçbir notun kayıtlı süresi yok, bu yüzden hız gösterilemiyor.</string>
     <string name="insy_pace_with_median">Dönem: %1$s. Hızınız %2$s idi; tipik bir not %3$s hızındaydı.</string>
     <string name="insy_pace_plain">Dönem: %1$s. Hızınız %2$s idi.</string>
     <string name="insy_pace_title">Hız ve uzunluk</string>
