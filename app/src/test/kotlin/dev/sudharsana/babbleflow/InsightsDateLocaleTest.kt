@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -52,6 +53,27 @@ class InsightsDateLocaleTest {
     @Config(qualifiers = "ru") @Test fun `russian names a month on its own in the nominative`() {
         assertEquals("октябрь 2026 г.", month())
         assertEquals("с 12 по 18 окт. 2026 г.", week())
+    }
+
+    @Test fun `a sentence about a period takes a week a month or a year after a colon`() {
+        val sentences = listOf(R.string.insx_empty_filter_body, R.string.insx_empty_quiet_body, R.string.insx_finding_none, R.string.insy_cleanup_none,
+            R.string.insy_pace_none, R.string.insy_pace_plain, R.string.insy_pace_with_median, R.string.insy_length_summary, R.string.insy_length_none)
+        for (language in listOf("en-rUS", "es", "fr", "it", "pt-rBR", "tr")) {
+            RuntimeEnvironment.setQualifiers(language)
+            val c = RuntimeEnvironment.getApplication()
+            for (grain in listOf(InsightGrain.WEEK, InsightGrain.MONTH, InsightGrain.YEAR)) {
+                val period = label(grain, 1)
+                for (id in sentences) {
+                    val text = c.getString(id, period, "x", "y")
+                    assertTrue("$language $grain: $text", text.replace(Regex("[\\u00A0\\u202F]"), " ").contains(": $period."))
+                }
+                // English, Spanish and Portuguese compare with the period without a colon.
+                if (language !in listOf("en-rUS", "es", "pt-rBR")) pastPeriodLine(c, "+2", period).let { assertTrue("$language $grain: $it", it.contains(": $period")) }
+            }
+        }
+        RuntimeEnvironment.setQualifiers("en-rUS")
+        assertEquals("No notes were saved in this period: Oct 12 to 18, 2026. Step to another period to look at other times.",
+            RuntimeEnvironment.getApplication().getString(R.string.insx_empty_quiet_body, week()))
     }
 
     @Config(qualifiers = "es") @Test fun `spanish week`() = assertEquals("12 a 18 oct 2026", week())

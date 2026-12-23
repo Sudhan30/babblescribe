@@ -2759,16 +2759,16 @@
     <string name="recap_days">Дни с диктовкой</string>
     <string name="recap_streak">Самая длинная серия</string>
     <string name="recap_empty_title">Итогов пока нет</string>
-    <string name="insx_same_point_week">%1$s по сравнению с тем же моментом прошлой недели.</string>
-    <string name="insx_same_point_month">%1$s по сравнению с тем же моментом прошлого месяца.</string>
-    <string name="insx_same_point_year">%1$s по сравнению с тем же моментом прошлого года.</string>
+    <string name="insx_same_point_week">%1$s по сравнению с тем же периодом прошлой недели.</string>
+    <string name="insx_same_point_month">%1$s по сравнению с тем же периодом прошлого месяца.</string>
+    <string name="insx_same_point_year">%1$s по сравнению с тем же периодом прошлого года.</string>
     <string name="recap_picture_heading">Картинка для отправки</string>
-    <string name="recap_picture_note">На картинке период, числа, самые активные день и время и график по дням или месяцам. Слов из ваших заметок на ней нет.</string>
+    <string name="recap_picture_note">На картинке показаны период, числа, самые активные день и время, а также график по дням или месяцам. Слов из ваших заметок на ней нет.</string>
     <string name="recap_share_picture">Поделиться картинкой</string>
     <string name="recap_share_failed">Не удалось поделиться картинкой. Повторите попытку.</string>
     <string name="recap_time_saved">Сэкономленное время</string>
     <string name="recap_chart_days">График слов по дням. Максимум: %1$s, %2$s.</string>
     <string name="recap_chart_months">График слов по месяцам. Максимум: %1$s, %2$s.</string>
-    <string name="recap_words_per_day">Слов в день</string>
-    <string name="recap_words_per_month">Слов в месяц</string>
+    <string name="recap_words_per_day">Число слов по дням</string>
+    <string name="recap_words_per_month">Число слов по месяцам</string>
 </resources>

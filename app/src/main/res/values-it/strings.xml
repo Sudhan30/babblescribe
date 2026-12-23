@@ -1162,10 +1162,10 @@
     <string name="insx_empty_none_body">Registra un pensiero o usa il microfono flottante. Le dettature salvate costruiscono le tue statistiche; le sessioni private ne restano fuori.</string>
     <string name="insx_empty_none_title">Il tuo prossimo pensiero lo avvia</string>
     <string name="insx_empty_none_action">Registra un pensiero</string>
-    <string name="insx_empty_filter_body">Nessuna nota salvata in %1$s corrisponde a questi filtri. Rimuovili per vedere di nuovo tutto.</string>
+    <string name="insx_empty_filter_body">Nessuna nota salvata corrisponde a questi filtri in questo periodo: %1$s. Rimuovili per vedere di nuovo tutto.</string>
     <string name="insx_empty_filter_title">Nessuna corrispondenza</string>
     <string name="insx_clear_filters">Rimuovi i filtri</string>
-    <string name="insx_empty_quiet_body">Nessuna nota è stata salvata in %1$s. Passa a un altro periodo per vedere altri momenti.</string>
+    <string name="insx_empty_quiet_body">Nessuna nota è stata salvata in questo periodo: %1$s. Passa a un altro periodo per vedere altri momenti.</string>
     <string name="insx_empty_quiet_title">Un periodo tranquillo</string>
     <string name="insx_footer">Calcolato su questo telefono dalle note salvate; i temi partono solo al tocco. Riprese private e non salvate escluse; le note eliminate vengono rimosse.</string>
     <string name="insx_prev_period">Periodo precedente (%1$s): %2$s</string>
@@ -1187,7 +1187,7 @@
     <string name="insx_fig_spoken">Parlato</string>
     <string name="insx_fig_not_recorded">Non registrato</string>
     <string name="insx_filtered_note">Vista filtrata: %1$s. Questi numeri non rappresentano tutta la tua cronologia.</string>
-    <string name="insx_compare_line">%1$s nel confronto con %2$s.</string>
+    <string name="insx_compare_line">%1$s rispetto al periodo: %2$s.</string>
     <string name="insx_title_yearly">Il tuo ritmo annuale</string>
     <string name="insx_title_monthly">Il tuo ritmo mensile</string>
     <string name="insx_title_daily">Il tuo ritmo giornaliero</string>
@@ -1411,7 +1411,7 @@
     <string name="insy_noun_month">mese</string>
     <string name="insy_noun_year">anno</string>
     <string name="insy_noun_all">sempre</string>
-    <string name="insy_all_time">Sempre</string>
+    <string name="insy_all_time">Tutta la cronologia</string>
     <string name="insy_range">da %1$s a %2$s</string>
     <string name="insy_cleanup_polished">Rifinito</string>
     <string name="insy_cleanup_not">Non rifinito</string>
@@ -1478,7 +1478,7 @@
     <string name="insy_cal_picked">%1$s: %2$s</string>
     <string name="insy_month_desc">%1$s: %2$s, %3$s</string>
     <string name="insy_cleanup_title">Cosa ha fatto la rifinitura</string>
-    <string name="insy_cleanup_none">La rifinitura non è stata eseguita su nessuna nota in %1$s.</string>
+    <string name="insy_cleanup_none">La rifinitura non è stata eseguita su nessuna nota in questo periodo: %1$s.</string>
     <string name="insy_cl_partial">Rifinito in parte</string>
     <string name="insy_cl_partial_sup">Alcune sezioni sono state mantenute come dette.</string>
     <string name="insy_cl_kept">Mantenuto come detto</string>
@@ -1490,9 +1490,9 @@
     <string name="insy_cl_changed">Modificato dopo la rifinitura</string>
     <string name="insy_cl_note">Le parole rimosse sono quelle originali meno quelle finali, mai sotto zero. Modifiche di rifinitura e modifiche manuali successive non sono distinte.</string>
     <string name="insy_pace_words_min">%1$s parole / min</string>
-    <string name="insy_pace_none">Nessuna nota in %1$s ha una durata registrata, quindi il ritmo non è disponibile.</string>
-    <string name="insy_pace_with_median">Il tuo ritmo in %1$s è stato di %2$s, con una nota tipica a %3$s.</string>
-    <string name="insy_pace_plain">Il tuo ritmo in %1$s è stato di %2$s.</string>
+    <string name="insy_pace_none">Il ritmo non è disponibile, perché nessuna nota ha una durata registrata in questo periodo: %1$s.</string>
+    <string name="insy_pace_with_median">Periodo: %1$s. Il tuo ritmo è stato di %2$s, con una nota tipica a %3$s.</string>
+    <string name="insy_pace_plain">Periodo: %1$s. Il tuo ritmo è stato di %2$s.</string>
     <string name="insy_pace_title">Ritmo e lunghezza</string>
     <string name="insy_pace_chart_title">Parole per minuto registrato, per %1$s</string>
     <string name="insy_pace_note">Il ritmo include le pause e usa solo note con durata registrata.</string>
@@ -1506,8 +1506,8 @@
     <string name="insy_pace_source_sup">%1$s con durata registrata</string>
     <string name="insy_pace_source_note">I frammenti della tastiera vocale e le note lunghe nell\'app sono diversi, quindi il ritmo è mostrato per ogni fonte.</string>
     <string name="insy_note_length">Lunghezza delle note</string>
-    <string name="insy_length_summary">La tua nota tipica in %1$s è di %2$s, e la più lunga di %3$s.</string>
-    <string name="insy_length_none">Ancora nessuna nota in %1$s.</string>
+    <string name="insy_length_summary">Periodo: %1$s. La tua nota tipica è di %2$s, e la più lunga di %3$s.</string>
+    <string name="insy_length_none">Ancora nessuna nota in questo periodo: %1$s.</string>
     <string name="insy_longest_note">Nota più lunga</string>
     <string name="insy_open">Apri</string>
     <string name="insy_len_0">Meno di 10 parole</string>
@@ -2769,6 +2769,6 @@
     <string name="recap_time_saved">Tempo risparmiato</string>
     <string name="recap_chart_days">Grafico delle parole giorno per giorno. Il massimo: %1$s, %2$s.</string>
     <string name="recap_chart_months">Grafico delle parole mese per mese. Il massimo: %1$s, %2$s.</string>
-    <string name="recap_words_per_day">Parole al giorno</string>
-    <string name="recap_words_per_month">Parole al mese</string>
+    <string name="recap_words_per_day">Parole per giorno</string>
+    <string name="recap_words_per_month">Parole per mese</string>
 </resources>

@@ -1162,10 +1162,10 @@
     <string name="insx_empty_none_body">Grave um pensamento ou use o microfone flutuante. Os ditados salvos formam suas estatísticas; as sessões privadas ficam de fora.</string>
     <string name="insx_empty_none_title">Seu próximo pensamento começa tudo</string>
     <string name="insx_empty_none_action">Gravar um pensamento</string>
-    <string name="insx_empty_filter_body">Nenhuma nota salva em %1$s corresponde a estes filtros. Limpe-os para ver tudo de novo.</string>
+    <string name="insx_empty_filter_body">Nenhuma nota salva corresponde a estes filtros neste período: %1$s. Limpe-os para ver tudo de novo.</string>
     <string name="insx_empty_filter_title">Nada corresponde</string>
     <string name="insx_clear_filters">Limpar filtros</string>
-    <string name="insx_empty_quiet_body">Nenhuma nota foi salva em %1$s. Vá para outro período para ver outros momentos.</string>
+    <string name="insx_empty_quiet_body">Nenhuma nota foi salva neste período: %1$s. Vá para outro período para ver outros momentos.</string>
     <string name="insx_empty_quiet_title">Um período tranquilo</string>
     <string name="insx_footer">Calculado neste celular com notas salvas; temas rodam só ao tocar. Gravações privadas e não salvas ficam fora, e notas excluídas são removidas.</string>
     <string name="insx_prev_period">Período anterior (%1$s): %2$s</string>
@@ -1411,7 +1411,7 @@
     <string name="insy_noun_month">mês</string>
     <string name="insy_noun_year">ano</string>
     <string name="insy_noun_all">todo o período</string>
-    <string name="insy_all_time">Todo o período</string>
+    <string name="insy_all_time">Todo o histórico</string>
     <string name="insy_range">%1$s a %2$s</string>
     <string name="insy_cleanup_polished">Refinado</string>
     <string name="insy_cleanup_not">Não refinado</string>
@@ -1478,7 +1478,7 @@
     <string name="insy_cal_picked">%1$s: %2$s</string>
     <string name="insy_month_desc">%1$s: %2$s, %3$s</string>
     <string name="insy_cleanup_title">O que o refinamento fez</string>
-    <string name="insy_cleanup_none">O refinamento não foi executado em nenhuma nota de %1$s.</string>
+    <string name="insy_cleanup_none">O refinamento não foi executado em nenhuma nota neste período: %1$s.</string>
     <string name="insy_cl_partial">Parcialmente refinado</string>
     <string name="insy_cl_partial_sup">Algumas seções foram mantidas como faladas.</string>
     <string name="insy_cl_kept">Mantido como falado</string>
@@ -1490,9 +1490,9 @@
     <string name="insy_cl_changed">Alterado após o refinamento</string>
     <string name="insy_cl_note">Palavras removidas são as originais menos as finais, nunca abaixo de zero. Alterações do refinamento e edições manuais depois não são diferenciadas.</string>
     <string name="insy_pace_words_min">%1$s palavras / min</string>
-    <string name="insy_pace_none">Nenhuma nota de %1$s tem duração gravada, então o ritmo não está disponível.</string>
-    <string name="insy_pace_with_median">Seu ritmo em %1$s foi de %2$s, com uma nota típica a %3$s.</string>
-    <string name="insy_pace_plain">Seu ritmo em %1$s foi de %2$s.</string>
+    <string name="insy_pace_none">O ritmo não está disponível, pois nenhuma nota tem duração gravada neste período: %1$s.</string>
+    <string name="insy_pace_with_median">Período: %1$s. Seu ritmo foi de %2$s, com uma nota típica a %3$s.</string>
+    <string name="insy_pace_plain">Período: %1$s. Seu ritmo foi de %2$s.</string>
     <string name="insy_pace_title">Ritmo e tamanho</string>
     <string name="insy_pace_chart_title">Palavras por minuto gravado, por %1$s</string>
     <string name="insy_pace_note">O ritmo inclui pausas e usa apenas notas com duração gravada.</string>
@@ -1506,8 +1506,8 @@
     <string name="insy_pace_source_sup">%1$s com duração gravada</string>
     <string name="insy_pace_source_note">Trechos do teclado de voz e notas longas no app são diferentes, então o ritmo é mostrado para cada origem.</string>
     <string name="insy_note_length">Tamanho das notas</string>
-    <string name="insy_length_summary">Sua nota típica em %1$s tem %2$s, e a mais longa tem %3$s.</string>
-    <string name="insy_length_none">Ainda não há notas em %1$s.</string>
+    <string name="insy_length_summary">Período: %1$s. Sua nota típica tem %2$s, e a mais longa tem %3$s.</string>
+    <string name="insy_length_none">Ainda não há notas neste período: %1$s.</string>
     <string name="insy_longest_note">Nota mais longa</string>
     <string name="insy_open">Abrir</string>
     <string name="insy_len_0">Menos de 10 palavras</string>
