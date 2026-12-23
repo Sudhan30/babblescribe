@@ -258,7 +258,10 @@ class StudioController(
     private var document:CleanupDocument?=null
     private var policy:HistoryPolicy?=null
     /** The policy of the take whose microphone audio is [audio]; null when [audio] is a recording that was saved earlier (see [recover]). */
+    /** A live take's own history policy, until the take ends. Null for a stored or retried take: once a take has ended as kept, only the person's own delete removes it. */
     private var capturedPolicy:HistoryPolicy?=null
+    /** A take history stopped allowing while it was transcribed: marked, and deleted once its result is closed ([resetAudio]). */
+    private var doomed:Pair<VoiceRecordingStore,String>?=null
     private var id=""
     private var created=0L
     /** [StudioState.commandPhrase] of the current take, taken once when it starts, so a Settings change mid take cannot make expansion and delivery disagree. */
@@ -613,7 +616,7 @@ class StudioController(
                     }
                     if(original.isBlank()) {
                         // Only a take that is kept (not private, history on) can be tried again from Notes.
-                        val kept=record!=null && store!=null && !pcm.temporary
+                        val kept=record!=null && store!=null && !pcm.temporary && history.policy().enabled
                         throw UserFacing(if(!sentToEngine)NOTHING_TO_TRANSCRIBE+(if(kept)" "+context.getString(R.string.studio_nothing_kept) else "")
                             else "No speech was recognized."+(if(kept)" "+context.getString(R.string.studio_no_speech_kept) else ""))
                     }
@@ -665,10 +668,17 @@ class StudioController(
                 // A Notes refresh that reconciled this take in the meantime (it was no longer held, still "transcribing") wrote "stopped": that heals too.
                 // A failure is swallowed on purpose: the text is saved, so READY still shows, and it can never reach the catch that marks the take failed.
                 val markComplete=pcm.recording!=null && pcm.store!=null && !pcm.temporary
+                // A live take is held to the history rule here too: switched off while it was transcribed, it is marked instead, and not synced.
+                val live=capturedPolicy;var dropped=false
                 if(markComplete)withContext(bookkeeping) {runCatching {pcm.store!!.modifyIf(pcm.recording!!.id) {r->
-                    if(ticket==generation && permit.get())r.copy(status="complete",message=if(r.message==RecordingMessages.TRANSCRIPTION_STOPPED)NO_MESSAGE else r.message) else null}}}
+                    if(ticket==generation && permit.get()) {
+                        dropped=live!=null && !keeps(live,r)
+                        r.copy(status=if(dropped)VoiceRecording.DISCARDED else "complete",message=if(r.message==RecordingMessages.TRANSCRIPTION_STOPPED)NO_MESSAGE else r.message)
+                    } else null}}}
                 // A cancel that arrived during the write ends the take as a cancel does.
                 if(ticket!=generation || !permit.get())return@launch
+                capturedPolicy=null
+                if(dropped)doomed=pcm.store!! to pcm.recording!!.id
                 // A one off choice must not change the "Back on X" notice that normal takes compare against.
                 val notice=if(rerunSession)null else FlowNotice.decide(selected.run,selected.steps.firstOrNull()?.let {FlowNotice.nameOf(it)},context.appPrefs())
                 // A private take shows its notice but never writes where audio went. Otherwise a shown notice is remembered by noticeShown.
@@ -687,7 +697,7 @@ class StudioController(
                 // The take is finished, marked complete and shown. What follows is bookkeeping: it runs in its own job off the main thread, so this job
                 // still ends at READY (failIfStuck must not see it end later, after a newer step of the same take began). The job is not cancelled with the
                 // session, because it ends with the audio wipe, and a failure in it can never reach the catch below.
-                bookkeepingScope.launch {runCatching {finishTakeBookkeeping(markComplete,pcm)}}
+                bookkeepingScope.launch {runCatching {finishTakeBookkeeping(markComplete && !dropped,pcm)}}
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(_:VersionKeepException) {
                 // Nothing was changed, so the recording, its manifest and the note stay exactly as they were.
@@ -696,7 +706,10 @@ class StudioController(
             catch(failure:Exception) {if(ticket==generation) {
                 cancelWarmUp()
                 if(pcm.recording!=null && pcm.store!=null && !pcm.temporary) {
-                    runCatching {pcm.store.modify(pcm.recording.id) {it.copy(status="saved",message=RecordingMessages.TRANSCRIPTION_FAILED_KEPT)};VoiceSyncWorker.schedule(context)}
+                    val dropped=capturedPolicy?.let {!keeps(it,pcm.recording)}==true
+                    capturedPolicy=null
+                    if(dropped)doomed=pcm.store to pcm.recording.id
+                    runCatching {pcm.store.modify(pcm.recording.id) {it.copy(status=if(dropped)VoiceRecording.DISCARDED else "saved",message=RecordingMessages.TRANSCRIPTION_FAILED_KEPT)};if(!dropped)VoiceSyncWorker.schedule(context)}
                 }
                 val spoke=failure as? SpeechFailed
                 val shown=if(spoke?.kind==FailureKind.NO_LANGUAGE_MODEL)noLanguageModelMessage(selected) else modelLoadMessage(spoke?.loadFailure) ?: Problems.speech(spoke?.kind,(failure as? UserFacing)?.message)
@@ -974,6 +987,7 @@ class StudioController(
     fun retry() {
         val pcm=audio ?: return;val selected=route ?: return
         if(mutable.value.phase!=StudioPhase.ERROR || !mutable.value.retry)return
+        capturedPolicy=null   // the take has ended: a Cancel of this retry never deletes it
         val frozen=frozenLanguage
         if(frozen!=null && selected.pairLanguage!=frozen) {
             // The route at the end of the recording could not be captured: the start route is never used. Capture for the frozen language now, with the same privacy rules.
@@ -1173,7 +1187,10 @@ class StudioController(
         // Transcribe again never resumes: it starts a fresh pass, so a later Retry continues from this pass's parts only.
         process(++generation,audio!!,shown,resume=override==null && record.status!="complete" && record.transcriptChunks>0,rerun=override!=null,loadOnce=true)
     }
-    private fun resetAudio() {awaitingPhoneModel=false;audio?.dispose();audio=null;capturedPolicy=null;document=null;abandonTake()}
+    private fun resetAudio() {
+        doomed?.let {(store,recordingId)->bookkeepingScope.launch {runCatching {DiscardedTakes.purge(store,recordingId,enqueueServerDelete,deleteRecording)}}}
+        doomed=null;awaitingPhoneModel=false;audio?.dispose();audio=null;capturedPolicy=null;document=null;abandonTake()
+    }
     /** A take that ends or is dropped before polishing: its speech model closes and a warm-up that is still running is stopped. */
     private fun abandonTake() {endTakeRecognizer();warmUp?.cancel();warmUp=null}
     @Volatile private var warmUp:Job?=null

@@ -677,13 +677,14 @@
     <string name="leftover_delete_failed">无法删除这段音频，请重试。</string>
     <string name="leftover_server_copy_stays">已从此手机删除，但发送到的服务器上可能仍有副本，需要在该服务器上删除。</string>
     <string name="leftover_discarded_explain">由于历史记录已关闭，这段音频本应被删除，但仍在此手机上。</string>
+    <string name="leftover_mixed_explain">其中一部分因历史记录已关闭本应被删除，“笔记”中不会显示。其余是较早的音频，删除前可在“笔记”中收听。</string>
     <string name="leftover_explain">它们可能是本次更新前删除笔记时遗留的音频,也可能是关闭历史记录时保存的录音。删除前请先在“笔记”中试听。</string>
     <string name="leftover_confirm_body">这会从本手机上移除它们的音频,且无法撤销。</string>
     <string name="notes_open_recording">打开录音</string>
     <string name="archive_restored">已恢复 %1$d 段录音</string>
     <string name="server_sync_title">同步已保存的录音</string>
     <string name="server_sync_section">服务器上的录音</string>
-    <string name="server_sync_needs">需要您的服务器启用录音功能。</string>
+    <string name="server_sync_needs">无论使用哪个语音服务，都会将每条已保存的录音复制到您的服务器。需要您的服务器启用录音功能。</string>
     <string name="server_sync_now">立即同步</string>
     <string name="server_restore_button">从您的服务器恢复录音</string>
     <string name="server_synced_count">已同步到你的 GPU 服务器的录音：%1$d</string>

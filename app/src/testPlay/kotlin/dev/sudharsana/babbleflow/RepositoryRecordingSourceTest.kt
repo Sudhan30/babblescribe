@@ -25,6 +25,7 @@ class RepositoryRecordingSourceTest {
         kit.add("live", FakeBackupRecording.pcm(4, 2), status = "recording")
         kit.add("returning", FakeBackupRecording.pcm(5, 2), status = "restoring")
         kit.add("generated", FakeBackupRecording.pcm(6, 2), status = "synthetic")
+        kit.add("discarded", FakeBackupRecording.pcm(7, 2), status = VoiceRecording.DISCARDED)
         kit.store.create("empty", 48000); kit.store.update(kit.store.get("empty").copy(status = "saved"))
         val listed = runBlocking { source(kit).recordings() }
         assertEquals(listOf("done", "busy", "saved"), listed.map { it.id })

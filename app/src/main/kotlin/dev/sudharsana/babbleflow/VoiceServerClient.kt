@@ -39,14 +39,16 @@ class VoiceServerError(val code:String?,message:String,val status:Int=0):Illegal
 /** The paired server is missing, or is not the one that holds this recording. */
 class NotPairedException(message:String):IllegalStateException(message)
 
-/** The take is one history no longer allows ([VoiceRecording.DISCARDED]): nothing of it is sent. Not a failure and never a retry. */
+/** Nothing of this take may be sent: it is marked [VoiceRecording.DISCARDED], or it is held while history is off. Not a failure and never a retry. */
 class DiscardedRecording:IllegalStateException()
 
 /** Uses only the explicitly paired server. Never follows redirects with a pairing credential. */
 class VoiceServerClient(private val context:Context,
     private val config:ServerConfig=PairedServer.capture(context).first,private val key:String=PairedServer.capture(context).second,
     /** Phone and my server only: every call, the capability probe included, needs the address to resolve to the user's own network. Built per client so the resolver in force is the one used. */
-    private val ownNetworkOnly:Boolean=false) {
+    private val ownNetworkOnly:Boolean=false,
+    /** Whether a recording is a meeting's. Asked only for an interrupted one while history is off. */
+    private val isMeeting:(String)->Boolean={MeetingRuntime.get(context).hasMeetingRow(it)}) {
     private val http=if(ownNetworkOnly)TextCall.client(180,ownNetworkOnly=true) else client
     private val base=config.endpoint().removeSuffix("/audio/transcriptions")
     val serverUrl:String get()=base
@@ -86,7 +88,9 @@ class VoiceServerClient(private val context:Context,
     }
     suspend fun capabilities()=json("/capabilities")
     /** The record as it is now. A mark can land at any point of an upload, so this is asked again before each part is sent. */
-    private fun uploadable(store:VoiceRecordingStore,id:String):VoiceRecording=store.get(id).also {if(it.status==VoiceRecording.DISCARDED)throw DiscardedRecording()}
+    private fun uploadable(store:VoiceRecordingStore,id:String):VoiceRecording=store.get(id).also {if(it.status==VoiceRecording.DISCARDED || heldForHistory(it))throw DiscardedRecording()}
+    /** A take cut off by a process death may have run with history switched off, so while it is off such a take waits. Nothing is deleted. */
+    private fun heldForHistory(record:VoiceRecording)=record.status=="interrupted" && !context.appPrefs().getBoolean("save_history",true) && !isMeeting(record.id)
     /** Uploads one recording. The only way audio or words reach the library on the server, so this is where [DiscardedRecording] is refused. */
     suspend fun sync(store:VoiceRecordingStore,id:String)=syncMutex.withLock {withContext(Dispatchers.IO) {
         try {
@@ -105,11 +109,13 @@ class VoiceServerClient(private val context:Context,
                 currentCoroutineContext().ensureActive()
                 if(index !in remote) {
                     uploadable(store,id)
-                    val audio=store.read(id,"audio-$index");val digest=VoiceRecordingStore.sha(audio)
+                    val audio=store.read(id,"audio-$index")
+                    try {
+                    val digest=VoiceRecordingStore.sha(audio)
                     val ack=JsonGuard.objectValue(String(bytes(request("/recordings/$id/chunks/$index").header("X-Content-SHA256",digest)
                         .put(audio.toRequestBody("application/octet-stream".toMediaType())).build()),Charsets.UTF_8))
                     check(ack.getString("sha256")==digest) {"Server did not verify the audio segment"}
-                    audio.fill(0)
+                    } finally {audio.fill(0)}
                 }
                 store.modify(id) {it.copy(syncedChunks=index+1,serverUrl=base,message=NO_MESSAGE)}
             }

@@ -52,6 +52,7 @@ class StudioAudioWriterTest {
         /** The associated data of every encrypt, so a test can tell which take and which part each write was for. */
         val written = java.util.concurrent.CopyOnWriteArrayList<String>()
         val failed = CountDownLatch(1)
+        @Volatile var failedPlaintext: ByteArray? = null
         override fun encrypt(bytes: ByteArray, aad: ByteArray): ByteArray {
             encrypts.incrementAndGet()
             written.add(aad.decodeToString())
@@ -67,6 +68,7 @@ class StudioAudioWriterTest {
             if (part != null && aad.decodeToString().endsWith(":$part") && failuresLeft != 0) {
                 if (failuresLeft > 0) failuresLeft--
                 failed.countDown()
+                failedPlaintext = bytes
                 throw failure
             }
             return inner.encrypt(bytes, aad)
@@ -699,7 +701,6 @@ class StudioAudioWriterTest {
         assertTrue(cipher.entered.await(30, TimeUnit.SECONDS))
         audio.stop()
         awaitLeaseFree()
-        select("paired")   // the start that writes twice
         val next = AndroidStudioAudio(app).apply { configure("take-writer-test-next", true) }
         started.add(next)
         ShadowAudioRecord.setSourceProvider { opened -> recorders.add(opened); Mic(4_096) }
@@ -715,11 +716,10 @@ class StudioAudioWriterTest {
         assertTrue("the new take started: ${failure.peek()}", failure.isEmpty() && !starter.isAlive)
         assertTrue(outcomes.poll(60, TimeUnit.SECONDS) is CapturedAudio)
         val order = cipher.written.map { it.substringAfter(':') }
-        // A start writes the new recording's manifest and then writes it again with the server address: both must get in first.
-        val started = order.indices.filter { order[it] == "take-writer-test-next:manifest" }.getOrNull(1) ?: -1
+        val started = order.indexOf("take-writer-test-next:manifest")
         val queued = order.indexOf("$id:audio-1")
         assertTrue("both were written: $order", started >= 0 && queued >= 0)
-        assertTrue("the new take's start writes come before the old take's next part: $order", started < queued)
+        assertTrue("the new take's start write comes before the old take's next part: $order", started < queued)
     }
 
     @Test fun `while a take is starting an audio write stands aside instead of competing for the store`() {
@@ -793,11 +793,10 @@ class StudioAudioWriterTest {
         assertTrue(DiscardedTakes.purge(store, id, unpaired))
         assertFalse(store.exists(id))
     }
-    @Test fun `history off during a take with the paired server queues the server delete`() {
-        assertEquals("https://speech.example/v1", takeWith("paired", allowed = false).serverUrl)
-        val queued = mutableListOf<String>()
-        assertTrue(DiscardedTakes.purge(store, id, { queued += it.serverUrl }))
-        assertEquals(listOf("https://speech.example/v1"), queued)
+    /** Nothing is sent before sync writes the address, so a take as it ends names no server. */
+    @Test fun `history off during a take with the paired server deletes it with nothing to queue`() {
+        assertEquals("", takeWith("paired", allowed = false).serverUrl)
+        assertTrue(DiscardedTakes.purge(store, id, { throw AssertionError("nothing was ever sent") }))
         assertFalse(store.exists(id))
     }
     @Test fun `continuing a meeting never rewrites the server already on the recording`() {
@@ -805,6 +804,32 @@ class StudioAudioWriterTest {
         store.modify(id) { it.copy(status = "interrupted", serverUrl = "https://library.example/v1") }
         val done = takeWith("paired", allowed = true) { it.configure(id, true, MeetingCapture(16000)) }
         assertEquals("https://library.example/v1", done.serverUrl)
+    }
+
+    @Test fun `a cancelled take that cannot be deleted is left marked`() {
+        val outcomes = LinkedBlockingQueue<Any>()
+        val mic = Mic(4_096)
+        ShadowAudioRecord.setSourceProvider { opened -> recorders.add(opened); mic }
+        val tried = CountDownLatch(1)
+        val audio = AndroidStudioAudio(app, deleteRecording = { _, _ -> tried.countDown(); throw IOException("locked") }).apply { configure(id, true) }
+        started.add(audio)
+        audio.start({ _, _ -> }, { outcomes.add(it) }, { outcomes.add(it) })
+        assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        audio.cancel()
+        assertTrue(tried.await(30, TimeUnit.SECONDS))
+        awaitTrue("the take to be marked", seen = { store.get(id).status }) { store.get(id).status == VoiceRecording.DISCARDED }
+    }
+
+    @Test fun `the copy of the last piece is wiped when its write fails`() {
+        cipher.failPart = "audio-0"; cipher.failuresLeft = -1
+        val outcomes = LinkedBlockingQueue<Any>()
+        val (audio, mic) = record(4_096, outcomes)
+        assertTrue(mic.exhausted.await(30, TimeUnit.SECONDS))
+        audio.stop()
+        outcomes.poll(60, TimeUnit.SECONDS)
+        val failed = cipher.failedPlaintext!!
+        assertEquals(4_096, failed.size)
+        assertTrue("wiped", failed.all { it == 0.toByte() })
     }
 
     @Test fun `an Error while the capture thread is started gives back the microphone, the lease and the live mark`() {

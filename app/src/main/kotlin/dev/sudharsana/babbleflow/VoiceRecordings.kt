@@ -87,9 +87,15 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
         write(record.id,"manifest",record.json().toString().toByteArray());changes.value++
     }
     /** Reads, changes and writes one manifest under one lock hold, so a concurrent writer of another field (the language, the audio count) is never overwritten by a stale copy. */
-    @Synchronized fun modify(id:String,change:(VoiceRecording)->VoiceRecording):VoiceRecording=change(get(id)).also(::update)
+    @Synchronized fun modify(id:String,change:(VoiceRecording)->VoiceRecording):VoiceRecording {
+        val old=get(id);return marked(old,change(old)).also(::update)
+    }
     /** Like [modify], but [change] may return null to leave the recording alone: nothing is written (no fsync, no change signal) and null is returned. */
-    @Synchronized fun modifyIf(id:String,change:(VoiceRecording)->VoiceRecording?):VoiceRecording? = change(get(id))?.also(::update)
+    @Synchronized fun modifyIf(id:String,change:(VoiceRecording)->VoiceRecording?):VoiceRecording? {
+        val old=get(id);return change(old)?.let {marked(old,it)}?.also(::update)
+    }
+    /** [VoiceRecording.DISCARDED] stays once stored: no later change of status takes it off. */
+    private fun marked(old:VoiceRecording,new:VoiceRecording)=if(old.status==VoiceRecording.DISCARDED)new.copy(status=VoiceRecording.DISCARDED) else new
     /** Sets the recording's language. Reads, changes and writes under the lock the capture thread's audio writes use, so neither overwrites the other. */
     @Synchronized fun setLanguage(id:String,code:String) {
         val old=get(id)
@@ -125,7 +131,7 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
      * Call it only after the note's current text has been kept.
      */
     @Synchronized fun restartPass(id:String):VoiceRecording =
-        get(id).copy(transcriptChunks=0,originalWords=0,status="transcribing",cleanupOutcome="none").also(::update)
+        modify(id) {it.copy(transcriptChunks=0,originalWords=0,status="transcribing",cleanupOutcome="none")}
     /** The parts joined the way the note text is: first every part's `original`, then every part's `text` (page edits included; a dictionary replacement is not an edit). */
     fun joinedPages(id:String):Pair<String,String> {
         val count=get(id).transcriptChunks

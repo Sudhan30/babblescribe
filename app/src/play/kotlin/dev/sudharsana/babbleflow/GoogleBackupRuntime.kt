@@ -64,7 +64,7 @@ internal class RepositoryBackupSource(
     }
 
     private companion object {
-        val NOT_BACKED_UP = setOf("recording", "restoring", "synthetic")
+        val NOT_BACKED_UP = setOf("recording", "restoring", "synthetic", VoiceRecording.DISCARDED)
     }
 }
 

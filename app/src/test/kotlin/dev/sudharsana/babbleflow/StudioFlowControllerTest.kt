@@ -596,6 +596,77 @@ class StudioFlowControllerTest {
         assertFalse(local.exists(id));assertEquals(StudioPhase.ERROR,controller.state.value.phase)
         controller.close()
     }
+    private fun TestScope.pump(held:Held,until:()->Boolean) {repeat(500) {if(!until()) {held.runAll();runCurrent();if(!until())Thread.sleep(10)}};assertTrue("never reached",until())}
+    /** A live take whose engine is [engine], run until the controller reaches [end]. */
+    private fun liveTake(engine:suspend TestScope.(Int)->SpeechOutcome,end:StudioPhase,after:TestScope.(StudioController,VoiceRecordingStore,String,Held)->Unit)=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held();var calls=0
+        val scope=this
+        val controller=controllerWith(local,mic,held,FakeEngine {scope.engine(calls++)})
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();mic.done(captured);runCurrent()
+        pump(held) {controller.state.value.phase==end}
+        held.runAll()
+        after(controller,local,id,held)
+        controller.close()
+    }
+    /** Once a take has ended as kept, only the person's own delete removes it. */
+    @Test fun retryThenCancelNeverDeletesATakeThatEndedAsKept() {
+        liveTake({call->if(call==0)throw java.io.IOException("offline") else kotlinx.coroutines.awaitCancellation()},StudioPhase.ERROR) {controller,local,id,held->
+            switchHistory(false)
+            controller.retry();runCurrent();controller.cancel();held.runAll()
+            assertTrue(local.exists(id));assertEquals("saved",local.get(id).status)
+        }
+    }
+    @Test fun aRetriedTakeIsKeptWhenHistoryWentOffAfterItEnded() {
+        liveTake({call->if(call==0)throw java.io.IOException("offline") else SpeechOutcome.Text("part",null)},StudioPhase.ERROR) {controller,local,id,held->
+            switchHistory(false)
+            controller.retry();pump(held) {controller.state.value.phase==StudioPhase.READY};held.runAll()
+            controller.cancel();held.runAll()
+            assertEquals("complete",local.get(id).status)
+        }
+    }
+    /** A take that never reached a transcription (no phone model yet) has ended as kept too. */
+    @Test fun aRetryAfterNoPhoneModelNeverDiscardsTheTake()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held();var missing=false
+        val r=route(FakeEngine {SpeechOutcome.Text("part",null)})
+        val controller=main.own(StudioController(c,history,{mic},RoutedSpeech(c),{if(missing)throw ModelUnavailable(PhoneOnly.NO_MODEL) else r},{true},bookkeeping=held))
+        val captured=savedTake(local);val id=captured.recording!!.id
+        try {
+            controller.start();PhoneOnly.set(c,true);missing=true;mic.done(captured);runCurrent()
+            pump(held) {controller.state.value.phase==StudioPhase.ERROR}
+            PhoneOnly.set(c,false);missing=false;switchHistory(false)
+            controller.retry();pump(held) {controller.state.value.phase==StudioPhase.READY};held.runAll()
+            controller.cancel();held.runAll()
+            assertEquals("complete",local.get(id).status)
+        } finally {PhoneOnly.set(c,false)}
+        controller.close()
+    }
+    @Test fun aTakeThatIsDiscardedIsNeverSaidToBeInNotes() {
+        liveTake({switchHistory(false);SpeechOutcome.Text("",null)},StudioPhase.ERROR) {controller,local,id,held->
+            assertEquals(VoiceRecording.DISCARDED,local.get(id).status)
+            val said=controller.state.value.message
+            assertFalse(said,said.contains(c.getString(R.string.studio_no_speech_kept)))
+            controller.cancel();held.runAll()
+        }
+    }
+    @Test fun historyOffWhileTranscribingDiscardsTheTakeAndKeepsTheWords() {
+        liveTake({switchHistory(false);forgetSync();SpeechOutcome.Text("part",null)},StudioPhase.READY) {controller,local,id,held->
+            assertEquals(VoiceRecording.DISCARDED,local.get(id).status)
+            assertFalse("nothing is scheduled",syncScheduled());assertFalse(id in uploads(local))
+            assertEquals("part",controller.state.value.text?.text)
+            assertTrue("the result is still open",local.exists(id))
+            controller.cancel();held.runAll()
+            assertFalse(local.exists(id))
+        }
+    }
+    @Test fun historyOffWhileATranscriptionFailsDiscardsTheTake() {
+        liveTake({switchHistory(false);forgetSync();throw java.io.IOException("offline")},StudioPhase.ERROR) {controller,local,id,held->
+            assertEquals(VoiceRecording.DISCARDED,local.get(id).status)
+            assertFalse(syncScheduled());assertTrue(controller.state.value.retry);assertTrue(local.exists(id))
+            controller.dismissError(controller.state.value.sessionId);held.runAll()
+            assertFalse(local.exists(id))
+        }
+    }
     /** The capture thread saw history off; switching it on again before the audio arrives does not bring the take back. */
     @Test fun aTakeThatArrivesMarkedDiscardedIsDeletedEvenWithHistoryOnAgain()=runTest(dispatcher) {
         val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()

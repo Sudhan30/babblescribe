@@ -3,16 +3,18 @@ package dev.sudharsana.babbleflow
 import android.content.Context
 
 /**
- * A take history no longer allows. The whole rule, for every caller:
+ * A take history no longer allows. The whole rule, for every caller. **Once a take has ended as kept, only the person's own delete removes it.**
  *
  * | Step | What happens |
  * |---|---|
- * | Kept | History was on as the take began, is on as it ends, and the take is not marked. Only a kept take may be synced. |
- * | Marked | Status [VoiceRecording.DISCARDED], written before anything else: by the capture thread instead of `saved`, or here. Sync refuses a marked take before every request; Notes, the sample list and the export leave it out. |
- * | Queued | A `serverUrl` that is not blank means a copy may exist (only the paired server's address is ever written: as a take starts with it selected, or by sync before its first request. Recordings stored by older versions may carry another speech service's address, which cannot be told apart from an earlier library, so it counts too). The server delete is queued before the phone copy goes. If it cannot be queued, the phone copy stays. |
- * | Deleted | Only after the mark and the queue. A record that cannot be read is kept. |
- * | Swept | Whatever is still marked is tried again at each app start ([sweep]), unless a job has it. Until then the leftover audio row counts it, also with history off. |
- * | Removed by hand | The person may delete it there ([remove]). The phone copy always goes. If a server delete was needed and could not be queued, they are told a copy may still be on that server ([Removal.COPY_MAY_REMAIN]). |
+ * | Live | A take is live from its start until it ends: transcribed, or failed to be. Only a live take can be discarded for history. A retried or stored take never is. |
+ * | Kept | History was on as the take began and is on as it ends, and it is not marked. A take that arrives after Cancel, or whose last save failed, ends there. |
+ * | Marked | Status [VoiceRecording.DISCARDED], and it stays once stored. Written by the capture thread instead of `saved`; at the end of transcription instead of `complete` or `saved`; when a cancelled take cannot be deleted; or by [purge]. Sync refuses a marked take before every request; Notes, the sample list, the archive export and the Google backup leave it out. |
+ * | Queued | A `serverUrl` that is not blank means a copy may exist. Only sync writes it, before its first request (older versions also wrote the selected speech service's address as a take started, which cannot be told apart, so it counts). The server delete is queued before the phone copy goes. If it cannot be queued, the phone copy stays. |
+ * | Deleted | Only after the mark and the queue. A record that cannot be read is kept. A take marked at the end of transcription is deleted when its result is closed, so it can still be polished again. |
+ * | Swept | Whatever is still marked is tried again at each app start ([sweep]), unless a job has it. Until then the leftover audio row counts it, also with history off; Keep never hides it. |
+ * | Removed by hand | The person may delete it there ([remove]). The phone copy goes. If a server delete was needed and could not be queued, they are told a copy may still be on that server ([Removal.COPY_MAY_REMAIN]). |
+ * | Held | Not marked: a take cut off by a process death (`interrupted`, not a meeting) is not sent while history is off, and goes once it is on. |
  *
  * If neither the mark nor the delete can be written, the take stays as it was stored.
  */

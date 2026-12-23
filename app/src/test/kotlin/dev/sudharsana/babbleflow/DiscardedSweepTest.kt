@@ -120,6 +120,20 @@ class DiscardedSweepTest {
         val id = take("a", status = VoiceRecording.DISCARDED)
         assertEquals(listOf(id), row())
     }
+    @Test fun keepNeverRemembersATakeThatWasToBeDeleted() {
+        val marked = take("a", status = VoiceRecording.DISCARDED); val old = take("b", status = "complete")
+        NoteDeletion.keep(app, listOf(marked, old))
+        assertEquals(setOf(old), NoteDeletion.kept(app))
+    }
+    @Test fun theMarkOnceStoredStays() {
+        val id = take("a", status = VoiceRecording.DISCARDED)
+        store.modify(id) { it.copy(status = "saved") }
+        assertEquals(VoiceRecording.DISCARDED, store.get(id).status)
+        store.modifyIf(id) { it.copy(status = "complete") }
+        assertEquals(VoiceRecording.DISCARDED, store.get(id).status)
+        store.restartPass(id)
+        assertEquals(VoiceRecording.DISCARDED, store.get(id).status)
+    }
     @Test fun startingTheAppSweepsWhatIsLeft() {
         val id = take("a", status = VoiceRecording.DISCARDED)
         (app as BabbleFlowApplication).onCreate()

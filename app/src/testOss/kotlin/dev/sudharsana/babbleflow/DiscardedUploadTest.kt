@@ -27,16 +27,23 @@ class DiscardedUploadTest {
     /** Runs as a request arrives, before its answer: the way a mark lands in the middle of an upload. */
     @Volatile private var onRequest: (String) -> Unit = {}
     private lateinit var store: VoiceRecordingStore
+    private val opened = java.util.concurrent.CopyOnWriteArrayList<ByteArray>()
+    @Volatile private var failChunks = false
 
     @Before fun setup() {
         app.appPrefs().edit().clear().commit()
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        store = VoiceRecordingStore(File(app.cacheDir, "discarded-${UUID.randomUUID()}"), AesHistoryCipher { key })
+        val aes = AesHistoryCipher { key }
+        store = VoiceRecordingStore(File(app.cacheDir, "discarded-${UUID.randomUUID()}"), object : HistoryCipher {
+            override fun encrypt(bytes: ByteArray, aad: ByteArray) = aes.encrypt(bytes, aad)
+            override fun decrypt(bytes: ByteArray, aad: ByteArray) = aes.decrypt(bytes, aad).also { if (String(aad).endsWith(":audio-0")) opened += it }
+        })
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val line = "${request.method} ${request.path!!.substringAfter("/v1")}"
                 requests += line
                 onRequest(line)
+                if (failChunks && "/chunks/" in line) return MockResponse().setResponseCode(500)
                 return MockResponse().setBody(when {
                     line.endsWith("/capabilities") -> "{\"recording_library\":true}"
                     line.startsWith("GET /recordings/") -> "{\"uploaded\":[]}"
@@ -49,7 +56,8 @@ class DiscardedUploadTest {
     }
     @After fun stop() { server.shutdown() }
 
-    private fun client() = VoiceServerClient(app, ServerConfig(server.url("/v1").toString().removeSuffix("/"), allowHttp = true, allowNoKey = true), "k")
+    private fun config() = ServerConfig(server.url("/v1").toString().removeSuffix("/"), allowHttp = true, allowNoKey = true)
+    private fun client() = VoiceServerClient(app, config(), "k")
     private fun recording(id: String, chunks: Int = 2, parts: Int = 2): String {
         store.create(id, 16000)
         repeat(chunks) { store.append(id, ByteArray(3200) { 1 }) }
@@ -106,6 +114,30 @@ class DiscardedUploadTest {
         markedAt("/transcript/0")
         assertEquals(1, sent("/transcript/"))
     }
+    @Test fun theAudioReadForAnUploadIsWipedWhenTheRequestFails() {
+        val id = recording("a")
+        opened.clear(); failChunks = true
+        assertTrue(runCatching { runBlocking { client().sync(store, id) } }.isFailure)
+        assertTrue(opened.isNotEmpty() && opened.all { a -> a.all { it == 0.toByte() } })
+    }
+
+    /** A take cut off by a process death can have run with history switched off, so it waits while history is off. */
+    @Test fun anInterruptedTakeWaitsWhileHistoryIsOffAndGoesWhenItIsOn() {
+        val cut = recording("cut"); val saved = recording("saved")
+        store.modify(cut) { it.copy(status = "interrupted") }
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        assertTrue(runBlocking { VoiceSyncWorker.syncRecords(store, { false }) { client().sync(store, it) } })
+        assertEquals(0, sent("/recordings/$cut")); assertEquals(2, sent("/recordings/$saved/chunks/"))
+        assertEquals("nothing is deleted", "interrupted", store.get(cut).status)
+        app.appPrefs().edit().putBoolean("save_history", true).commit()
+        runBlocking { client().sync(store, cut) }
+        assertEquals(2, sent("/recordings/$cut/chunks/"))
+        val meeting = recording("meeting"); store.modify(meeting) { it.copy(status = "interrupted") }
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        runBlocking { VoiceServerClient(app, config(), "k", isMeeting = { true }).sync(store, meeting) }
+        assertEquals(2, sent("/recordings/$meeting/chunks/"))
+    }
+
     @Test fun aMarkSetBetweenTwoCleanupPartsStopsTheUpload() {
         val id = recording("a"); val revision = "a".repeat(64)
         repeat(2) { store.clean(id, revision, it, "clean") }

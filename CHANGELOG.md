@@ -9,7 +9,7 @@ the app, it does not belong here.
 
 ## Unreleased
 
-* Fixed: a recording made with a cloud speech service can now be backed up to your paired server.
+* Changed: new recordings made with a cloud speech service now also sync to your paired server when Sync saved recordings is on (it is on by default). Turn it off in Settings, Advanced, My GPU server.
 * Improved: recordings are less likely to have tiny gaps when the phone is busy.
 * Fixed: Insights now writes dates the way your phone's language does, so Japanese and Chinese no longer put the day or month in front of the year, and Russian names a month correctly.
 * Fixed: the Insights line for a period with no words now reads as a sentence for a week too.

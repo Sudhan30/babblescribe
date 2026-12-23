@@ -677,13 +677,14 @@
     <string name="leftover_delete_failed">No se pudo borrar ese audio. Inténtalo de nuevo.</string>
     <string name="leftover_server_copy_stays">Se ha borrado de este teléfono, pero puede quedar una copia en el servidor al que se envió, y hay que borrarla allí.</string>
     <string name="leftover_discarded_explain">Este audio debía borrarse porque el historial estaba desactivado, pero sigue en este teléfono.</string>
+    <string name="leftover_mixed_explain">Algunos debían borrarse porque el historial estaba desactivado y no aparecen en Notas. Los demás son audio anterior que puedes escuchar en Notas antes de borrar.</string>
     <string name="leftover_explain">Pueden ser audios que quedaron al borrar notas antes de esta actualización, o grabaciones guardadas con el historial desactivado. Escúchalas en Notas antes de borrar.</string>
     <string name="leftover_confirm_body">Esto elimina su audio de este teléfono. No se puede deshacer.</string>
     <string name="notes_open_recording">Abrir grabación</string>
     <string name="archive_restored">Se restauraron %1$d grabaciones</string>
     <string name="server_sync_title">Sincronizar grabaciones guardadas</string>
     <string name="server_sync_section">Grabaciones en tu servidor</string>
-    <string name="server_sync_needs">Necesita la función de grabaciones en tu servidor.</string>
+    <string name="server_sync_needs">Copia cada grabación guardada en tu servidor, uses el servicio de voz que uses. Necesita la función de grabaciones en tu servidor.</string>
     <string name="server_sync_now">Sincronizar ahora</string>
     <string name="server_restore_button">Restaurar grabaciones desde tu servidor</string>
     <string name="server_synced_count">Grabaciones sincronizadas con tu servidor GPU: %1$d</string>

@@ -165,7 +165,8 @@ internal class SegmentWriter(private val store:VoiceRecordingStore,private val i
 }
 class AndroidStudioAudio(private val context:Context,
     /** How the capture thread is started. It can fail like any allocation (a test makes it): the microphone must then still be given back. */
-    private val startThread:(Thread)->Unit={it.start()}):StudioAudioSource {
+    private val startThread:(Thread)->Unit={it.start()},
+    private val deleteRecording:(VoiceRecordingStore,String)->Unit={store,recordingId->store.delete(recordingId)}):StudioAudioSource {
     private val owner="studio-${UUID.randomUUID()}"
     @Volatile private var running=false
     /** What the take in progress can be told after its reader has stopped. Each take has its own, so a new take on this instance never undoes a cancel of the old one. */
@@ -206,11 +207,8 @@ class AndroidStudioAudio(private val context:Context,
             val store=if(retain)VoiceRecordingStore.get(context) else VoiceRecordingStore(privateTakeRoot(context),AesHistoryCipher {KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()})
             // This is the main thread, and a finished take may still be writing: these writes go first.
             val metadata=store.ahead {
-                val made=if(meet?.continueRate!=null)(store.reopen(sessionId,rate) ?: error(MeetingCapture.CANNOT_CONTINUE)).also {reopened=store} else store.create(sessionId,rate)
-                // Never over an address that is there: a meeting being continued may already have a copy on that server.
-                val library=if(retain && made.serverUrl.isBlank())PairedServer.selectedLibrary(context) else ""
-                if(library.isNotEmpty())store.update(made.copy(serverUrl=library))
-                made
+                // No server's name is written here: sync writes it before its first request, so a blank one means nothing was sent.
+                if(meet?.continueRate!=null)(store.reopen(sessionId,rate) ?: error(MeetingCapture.CANNOT_CONTINUE)).also {reopened=store} else store.create(sessionId,rate)
             }
             capture.startRecording();check(capture.recordingState==AudioRecord.RECORDSTATE_RECORDING) {"Microphone did not start"}
             val mine=Take();current=mine
@@ -236,7 +234,9 @@ class AndroidStudioAudio(private val context:Context,
                 fun describe(e:Exception)=if(e is LowStorage)e.message else if(Problems.isOutOfSpace(e))Problems.lowStorageDuring(frames,retain) else e.message ?: "Microphone interrupted; the captured audio has been kept."
                 fun hand() {if(segment.size()>0) {writer?.submit(segment.toByteArray());segment.reset()}}
                 /** The take's last piece, stored on this thread once the microphone is released. */
-                fun flush() {if(segment.size()>0) {val bytes=segment.toByteArray();store.append(sessionId,bytes);bytes.fill(0);segment.reset()}}
+                /** Zeros what the segment buffer still holds. */
+                fun wipeSegment() {val held=segment.size();segment.reset();segment.write(ByteArray(held));segment.reset()}
+                fun flush() {if(segment.size()>0) {val bytes=segment.toByteArray();try {store.append(sessionId,bytes)} finally {bytes.fill(0);wipeSegment()}}}
                 try {
                 try {
                     // Finished segments go to the writer thread: this loop only reads the microphone and never waits on the store.
@@ -274,7 +274,9 @@ class AndroidStudioAudio(private val context:Context,
                 }
                 val tail=writer
                 /** A cancelled take: nothing more is written, what was handed over is wiped, and the take is deleted. */
-                fun dropTake() {tail?.abandon();runCatching {tail?.finish()};tail?.unsaved?.forEach {it.fill(0)};runCatching {store.delete(sessionId)}}
+                fun dropTake() {tail?.abandon();runCatching {tail?.finish()};tail?.unsaved?.forEach {it.fill(0)};wipeSegment()
+                    // A take that cannot be deleted is marked, so nothing sends it and the start sweep finishes the delete.
+                    runCatching {deleteRecording(store,sessionId)}.onFailure {runCatching {store.modify(sessionId) {it.copy(status=VoiceRecording.DISCARDED)}}}}
                 if(mine.discarded) {dropTake();return@Thread}
                 try {
                     // Wait for every queued segment before the status is written. A write that failed left its segment and the later ones in

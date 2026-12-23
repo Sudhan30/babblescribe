@@ -677,13 +677,14 @@
     <string name="leftover_delete_failed">音声を削除できませんでした。もう一度お試しください。</string>
     <string name="leftover_server_copy_stays">このスマートフォンからは削除しましたが、送信先のサーバーにコピーが残っている可能性があるため、そちらで削除してください。</string>
     <string name="leftover_discarded_explain">履歴がオフだったため削除されるはずの音声ですが、このスマートフォンに残っています。</string>
+    <string name="leftover_mixed_explain">一部は履歴がオフだったため削除されるはずの音声で、ノートには表示されません。それ以外は以前の音声で、削除する前にノートで聞けます。</string>
     <string name="leftover_explain">この更新より前にノートを削除したときに残った音声か、履歴をオフにして保存した録音の可能性があります。削除する前にノートで聞いて確認してください。</string>
     <string name="leftover_confirm_body">これらの音声はこのスマートフォンから削除されます。元に戻せません。</string>
     <string name="notes_open_recording">録音を開く</string>
     <string name="archive_restored">録音%1$d件を復元しました</string>
     <string name="server_sync_title">保存した録音を同期</string>
     <string name="server_sync_section">サーバー上の録音</string>
-    <string name="server_sync_needs">サーバーで録音機能が有効になっている必要があります。</string>
+    <string name="server_sync_needs">どの音声サービスを使っていても、保存したすべての録音をサーバーにコピーします。サーバーで録音機能が有効になっている必要があります。</string>
     <string name="server_sync_now">今すぐ同期</string>
     <string name="server_restore_button">サーバーから録音を復元</string>
     <string name="server_synced_count">GPUサーバーに同期した録音：%1$d件</string>
