@@ -151,7 +151,12 @@ internal interface ImportDecodeListener {
     fun died()
 }
 
-internal interface ImportDecodeSession { fun kill(); fun close() }
+internal interface ImportDecodeSession {
+    fun kill()
+    fun close()
+    /** True when the request has already gone to the process. When it has not, this makes sure it never goes. */
+    fun handedOver(): Boolean
+}
 
 internal interface ImportDecodeConnector {
     fun open(stagedId: String, token: Int, pcm: ParcelFileDescriptor, listener: ImportDecodeListener): ImportDecodeSession
@@ -162,7 +167,8 @@ internal class ServiceImportDecodeConnector(context: Context) : ImportDecodeConn
     private val app = context.applicationContext
 
     override fun open(stagedId: String, token: Int, pcm: ParcelFileDescriptor, listener: ImportDecodeListener): ImportDecodeSession {
-        val handed = AtomicBoolean(false)
+        // Where the request stands: not yet sent, sent to the process, or held back for good.
+        val request = java.util.concurrent.atomic.AtomicInteger(REQUEST_OPEN)
         val pid = java.util.concurrent.atomic.AtomicInteger()
         val messenger = Messenger(Handler(Looper.getMainLooper()) { m ->
             if (ImportDecodeProtocol.tokenOf(m.data) == token) when (m.what) {
@@ -173,7 +179,7 @@ internal class ServiceImportDecodeConnector(context: Context) : ImportDecodeConn
         })
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-                if (!handed.compareAndSet(false, true)) return   // a restarted service connects again; its pipe is long closed
+                if (!request.compareAndSet(REQUEST_OPEN, REQUEST_SENT)) return   // a restarted service connects again; its pipe is long closed
                 try {
                     Messenger(binder).send(Message.obtain(null, ImportDecodeProtocol.MSG_DECODE).apply { data = ImportDecodeProtocol.requestBundle(stagedId, token, pcm); replyTo = messenger })
                 } catch (_: Exception) { listener.died() } finally { runCatching { pcm.close() } }
@@ -186,11 +192,18 @@ internal class ServiceImportDecodeConnector(context: Context) : ImportDecodeConn
             runCatching { pcm.close() }
             throw IllegalStateException("The import process could not be started")
         }
+        fun handOver(): Boolean {
+            if (request.compareAndSet(REQUEST_OPEN, REQUEST_WITHHELD)) runCatching { pcm.close() }
+            return request.get() == REQUEST_SENT
+        }
         return object : ImportDecodeSession {
             override fun kill() { pid.get().takeIf { it > 0 }?.let { Process.killProcess(it) } }
-            override fun close() { runCatching { app.unbindService(connection) }; if (handed.compareAndSet(false, true)) runCatching { pcm.close() } }
+            override fun handedOver(): Boolean = handOver()
+            override fun close() { runCatching { app.unbindService(connection) }; handOver() }
         }
     }
+
+    private companion object { const val REQUEST_OPEN = 0; const val REQUEST_SENT = 1; const val REQUEST_WITHHELD = 2 }
 }
 
 /** The two ends of the audio pipe: [input] stays here, [handOver] goes to the service. */
@@ -223,16 +236,25 @@ internal class ImportDecodeClient(
         val timedOut = AtomicBoolean(false)
         val started = AtomicBoolean(false)
         val gone = CountDownLatch(1)
+        val heard = CountDownLatch(1)   // anything at all from the process or about it
         val listener = object : ImportDecodeListener {
-            override fun started(pid: Int) { started.set(true) }
-            override fun result(data: Bundle) { answer.compareAndSet(null, ImportDecodeProtocol.readResult(data)); answered.countDown() }
-            override fun died() { answer.compareAndSet(null, DecodeResult.Failed); answered.countDown(); gone.countDown() }
+            override fun started(pid: Int) { started.set(true); heard.countDown() }
+            override fun result(data: Bundle) { answer.compareAndSet(null, ImportDecodeProtocol.readResult(data)); answered.countDown(); heard.countDown() }
+            override fun died() { answer.compareAndSet(null, DecodeResult.Failed); answered.countDown(); heard.countDown(); gone.countDown() }
         }
         val session = try { connector.open(stagedId, run, pipe.handOver, listener) } catch (_: Exception) { runCatching { pipe.input.close() }; return DecodeResult.Failed }
         val done = AtomicBoolean(false)
+        // A request that reached the process will start a decode there, so wait to hear of it: only then can the process be ended.
+        fun awaitStart() { if (!started.get() && session.handedOver()) heard.await(exitWaitMs, TimeUnit.MILLISECONDS) }
+        fun killIfAlive() { if (started.get() && gone.count > 0) session.kill() }
         // A started process is only killed here: the binding stays until the end of the run, which is how its death is heard. With none started there
         // is nothing to hear, and closing is what closes the pipe's write end.
-        fun stop() { session.kill(); if (!started.get()) session.close(); runCatching { pipe.input.close() } }
+        fun stop() {
+            try { awaitStart() } catch (_: InterruptedException) { return }   // the pipe ended meanwhile: the run finishes it
+            killIfAlive()
+            if (!started.get()) session.close()
+            runCatching { pipe.input.close() }
+        }
         val watchdog = Thread({
             while (!done.get()) {
                 if (clock() - progressAt.get() > DecodeLimits.STALL_MS + graceMs || clock() - startedAt > deadlineMs) { timedOut.set(true); stop(); return@Thread }
@@ -265,7 +287,9 @@ internal class ImportDecodeClient(
             answer.get() ?: DecodeResult.Failed
         }
         // The answer is in hand, so the process has nothing left to do. It is ended now, and seen to end, before the next run may bind.
-        if (started.get()) { session.kill(); gone.await(exitWaitMs, TimeUnit.MILLISECONDS) }
+        awaitStart()
+        killIfAlive()
+        if (started.get()) gone.await(exitWaitMs, TimeUnit.MILLISECONDS)
         session.close()
         if (cancelled()) return DecodeResult.Failed
         return when {
