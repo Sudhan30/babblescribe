@@ -2763,10 +2763,12 @@
     <string name="insx_same_point_month">%1$s rispetto allo stesso momento del mese scorso.</string>
     <string name="insx_same_point_year">%1$s rispetto allo stesso momento dell’anno scorso.</string>
     <string name="recap_picture_heading">Immagine da condividere</string>
-    <string name="recap_picture_note">L’immagine contiene il periodo, numeri, il giorno e l’ora di maggiore attività e un grafico dell’attività. Non contiene parole delle tue note.</string>
+    <string name="recap_picture_note">L’immagine contiene il periodo, numeri, il giorno e l’ora di maggiore attività e un grafico di ogni giorno o mese. Non contiene parole delle tue note.</string>
     <string name="recap_share_picture">Condividi immagine</string>
     <string name="recap_share_failed">Impossibile condividere l\’immagine. Riprova.</string>
     <string name="recap_time_saved">Tempo risparmiato</string>
     <string name="recap_chart_days">Grafico delle parole giorno per giorno. Il massimo: %1$s, %2$s.</string>
     <string name="recap_chart_months">Grafico delle parole mese per mese. Il massimo: %1$s, %2$s.</string>
+    <string name="recap_words_per_day">Parole al giorno</string>
+    <string name="recap_words_per_month">Parole al mese</string>
 </resources>

@@ -34,6 +34,8 @@ internal data class RecapPictureText(
     val bars: List<Long>,
     /** The chart in words. Heard, never drawn. */
     val chart: String?,
+    /** What the bars count, drawn above them. */
+    val chartCaption: String? = null,
 ) {
     val lines: List<String>
         get() = listOfNotNull(period, hero?.let { "${it.label}: ${it.value}" }, hero?.note, chart) +
@@ -56,15 +58,18 @@ internal fun recapPictureText(c: Context, figures: RecapFigures): RecapPictureTe
         recapPeriodName(c, figures.period), saved ?: words?.let { RecapHero(it.value, it.label, null) },
         // The busiest time is the longest value, so it goes last, where it can have the whole width.
         rows.filter { it !== words }.sortedBy { it.tag == "busiest" },
-        recapChangeLine(c, figures), c.getString(R.string.app_name), bars,
+        // A picture someone sends shows a comparison only when the words went up. The page shows every one.
+        recapChangeLine(c, figures).takeIf { (figures.change ?: 0) > 0 }, c.getString(R.string.app_name), bars,
         if (bars.isEmpty()) null else recapChartDescription(c, figures.period, bars),
+        if (bars.isEmpty()) null else c.getString(if (figures.period.grain == InsightGrain.YEAR) R.string.recap_words_per_month else R.string.recap_words_per_day),
     )
 }
 
 /** "… The highest: October 5, 200 words." The date follows a colon, so no language has to decline it. */
 private fun recapChartDescription(c: Context, period: RecapPeriod, bars: List<Long>): String {
     val most = bars.max()
-    val index = bars.indexOf(most)
+    // The latest of equal days, as the best day on Insights.
+    val index = bars.lastIndexOf(most)
     val year = period.grain == InsightGrain.YEAR
     val date = if (year) period.start.plusMonths(index.toLong()) else period.start.plusDays(index.toLong())
     val format = DateFormat.getInstanceForSkeleton(if (year) "MMMM" else "MMMMd", c.resources.configuration.locales[0])
@@ -127,7 +132,11 @@ private class Type(private val font: Typeface, private val locale: Locale) {
 private class Placed(val text: StaticLayout, val x: Float, val y: Float)
 
 /** A part of the picture: its height, and the space above it before the spare height is shared out. */
-private class Section(val height: Float, val gap: Float, val items: List<Placed>, val bars: List<Long> = emptyList())
+private class Section(
+    val height: Float, val gap: Float, val items: List<Placed>, val bars: List<Long> = emptyList(),
+    /** Where the bars start, under their caption. */
+    val barsTop: Float = 0f,
+)
 
 /**
  * The picture, portrait and opaque, in the colours of [scheme], so it reads the same on any background it lands on. Its size is fixed and
@@ -178,7 +187,7 @@ internal fun drawRecapPicture(c: Context, text: RecapPictureText, scheme: ColorS
         var height = section.height
         if (section.bars.isNotEmpty()) {
             height += grown
-            drawBars(canvas, section.bars, y, height, scheme)
+            drawBars(canvas, section.bars, y + section.barsTop, height - section.barsTop, scheme)
         }
         y += height
     }
@@ -199,7 +208,11 @@ private fun sections(type: Type, text: RecapPictureText, scheme: ColorScheme, sc
         add(Section(y, 36f * scale, placed))
     }
 
-    if (text.bars.isNotEmpty()) add(Section(CHART_MIN * scale, 40f * scale, emptyList(), text.bars))
+    if (text.bars.isNotEmpty()) {
+        val caption = text.chartCaption?.let { type.layout(it, 28f * scale, 400, scheme.onSurfaceVariant, WIDTH) }
+        val top = caption?.let { it.height + 16f * scale } ?: 0f
+        add(Section(top + CHART_MIN * scale, 40f * scale, listOfNotNull(caption?.let { Placed(it, LEFT, 0f) }), text.bars, top))
+    }
 
     // Two columns of one value size. A last figure on its own takes the whole width.
     val cells = text.rows.chunked(2)

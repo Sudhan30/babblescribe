@@ -96,11 +96,18 @@ internal fun recapDateName(grain: InsightGrain, start: LocalDate, midSentence: B
     return if (midSentence) name else name.replaceFirstChar { it.titlecase(Locale.getDefault()) }
 }
 
+/** The words of a comparison with their sign: "+1,200 words". */
+internal fun changeWords(c: Context, change: Long): String {
+    val words = (if (change > 0) "+" else "") + wordsLabel(c, change, count(change))
+    // Straight after a Japanese or Chinese character a hyphen reads as a dash in the sentence, so these take the minus sign.
+    return if (c.resources.configuration.locales[0].language in setOf("ja", "zh")) words.replaceFirst('-', '\u2212') else words
+}
+
 /** "+1,200 words compared with October 2026." in the wording of the comparison on Insights. */
 internal fun recapChangeLine(c: Context, figures: RecapFigures): String? {
     val change = figures.change ?: return null
     val period = figures.period
-    val words = (if (change > 0) "+" else "") + wordsLabel(c, change, count(change))
+    val words = changeWords(c, change)
     if (period.soFar) return samePointLine(c, period.grain, words)
     val before = if (period.grain == InsightGrain.YEAR) period.start.minusYears(1) else period.start.minusMonths(1)
     // A date that ends in an abbreviation ("2026 г.") would otherwise put two full stops at the end of the sentence.

@@ -87,7 +87,7 @@ class RecapShareTest {
         val text = recapPictureText(app, figures())
         assertEquals(31, text.bars.size)
         assertEquals(5, text.bars.count { it > 0 })
-        assertEquals("Chart of words day by day. The highest: October 5, 16 words.", text.chart)
+        assertEquals("Chart of words day by day. The highest: October 9, 16 words.", text.chart)
         assertTrue(text.chart!! in text.description)
     }
 
@@ -99,7 +99,7 @@ class RecapShareTest {
         val year = PeriodRecaps.periods(spread, later, zone).years.single()
         val text = recapPictureText(app, PeriodRecaps.figures(spread, year, later, zone, 36))
         assertEquals(12, text.bars.size)
-        assertEquals("Chart of words month by month. The highest: March, 16 words.", text.chart)
+        assertEquals("Chart of words month by month. The highest: October, 16 words.", text.chart)
     }
 
     @Test fun aChartOfFewerThanThreeBarsIsLeftOut() {
@@ -107,6 +107,61 @@ class RecapShareTest {
         assertTrue(two.bars.isEmpty())
         assertNull(two.chart)
         assertEquals(4, recapPictureText(app, figures().copy(activity = listOf(1, 5, 0, 7))).bars.size)
+    }
+
+    @Test fun thePictureComparesOnlyWhenTheWordsWentUp() {
+        val up = recapPictureText(app, figures().copy(change = 30))
+        assertEquals("+30 words compared with September 2026.", up.change)
+        assertTrue(up.change!! in up.description)
+        for (change in listOf(-30L, 0L, null)) {
+            val text = recapPictureText(app, figures().copy(change = change))
+            assertNull("$change", text.change)
+            assertFalse("$change", "compared with September" in text.description)
+        }
+        // The page still says it.
+        assertEquals("-30 words compared with September 2026.", recapChangeLine(app, figures().copy(change = -30)))
+    }
+
+    @Test @Config(qualifiers = "zh-rCN-w412dp-h2000dp-xhdpi") fun theChineseBusiestTimeUsesAFullWidthComma() {
+        val busiest = recapPictureText(app, figures().copy(busiest = 2 to 5)).rows.single { it.tag == "busiest" }.value
+        assertTrue(busiest, "\uFF0C" in busiest)
+        assertFalse(busiest, "," in busiest)
+    }
+
+    @Test fun theChartSaysWhatItsBarsCount() {
+        val month = recapPictureText(app, figures())
+        assertEquals("Words per day", month.chartCaption)
+        assertEquals("Words per month", recapPictureText(app, figures().copy(period = RecapPeriod(InsightGrain.YEAR, java.time.LocalDate.of(2026, 1, 1), 0, true))).chartCaption)
+        assertNull(recapPictureText(app, figures().copy(activity = null)).chartCaption)
+        // Two captions of one line take the same room, so only the drawn words can tell the pictures apart.
+        assertFalse(drawRecapPicture(app, month, LightColorScheme).sameAs(drawRecapPicture(app, month.copy(chartCaption = "Words per week"), LightColorScheme)))
+    }
+
+    @Test fun onATieTheChartNamesTheLatestDayAsInsightsDoes() {
+        val text = recapPictureText(app, figures().copy(activity = listOf(5L, 9L, 0L, 9L, 1L)))
+        assertEquals("Chart of words day by day. The highest: October 4, 9 words.", text.chart)
+    }
+
+    private fun comparison(change: Long, soFar: Boolean): String = recapChangeLine(
+        compose.activity,
+        figures().copy(change = change, period = RecapPeriod(InsightGrain.YEAR, java.time.LocalDate.of(2026, 1, 1), 0, soFar)),
+    )!!
+
+    @Test @Config(qualifiers = "zh-rCN-w412dp-h2000dp-xhdpi") fun aFallInChineseUsesTheMinusSign() {
+        for (soFar in listOf(true, false)) {
+            val line = comparison(-30, soFar)
+            assertTrue(line, "\u221230" in line)
+            assertFalse(line, "-" in line)
+        }
+        assertTrue("+30" in comparison(30, true))
+    }
+
+    @Test @Config(qualifiers = "ja-w412dp-h2000dp-xhdpi") fun aFallInJapaneseUsesTheMinusSign() {
+        for (soFar in listOf(true, false)) {
+            val line = comparison(-30, soFar)
+            assertTrue(line, "\u221230" in line)
+            assertFalse(line, "-" in line)
+        }
     }
 
     /** True when some pixel in the chart's colour sits on a row that holds many separate runs of it, which only bars do. */
@@ -269,5 +324,24 @@ class RecapShareTest {
         compose.waitUntilIdling { exists("recap-picture") }
         compose.onAllNodesWithTag("recap-share-failed").assertCountEquals(0)
         assertEquals(2, calls.get())
+    }
+
+    @Test fun aPictureOfNotesClearedSinceTheyWereLoadedIsNeverWritten() {
+        val loaded = recapEpoch(app)
+        // History is cleared after the notes were read and before the picture is drawn.
+        app.appPrefs().edit().putLong("history_epoch", loaded + 1).commit()
+        val activity = compose.activity
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    RecapScreen(activity, activity.appPrefs(), entries, false, "", now = now, zone = zone, loadedEpoch = loaded)
+                }
+            }
+        }
+        compose.waitUntilIdling { exists("recap-picture") }
+        compose.onNodeWithTag("recap-share").performScrollTo().performClick()
+        compose.waitUntilIdling { exists("recap-share-failed") }
+        assertEquals(emptySet<File>(), pictures())
+        assertNull(shadowOf(activity.application).nextStartedActivity)
     }
 }

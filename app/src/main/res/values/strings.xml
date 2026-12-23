@@ -2769,10 +2769,12 @@
     <string name="insx_same_point_month">%1$s compared with the same point last month.</string>
     <string name="insx_same_point_year">%1$s compared with the same point last year.</string>
     <string name="recap_picture_heading">Picture to share</string>
-    <string name="recap_picture_note">The picture holds the period, numbers, your busiest day and time and a chart of your activity. It holds no words from your notes.</string>
+    <string name="recap_picture_note">The picture holds the period, numbers, your busiest day and time and a chart of each day or month. No words from your notes.</string>
     <string name="recap_share_picture">Share picture</string>
     <string name="recap_share_failed">The picture could not be shared. Try again.</string>
     <string name="recap_time_saved">Time saved</string>
     <string name="recap_chart_days">Chart of words day by day. The highest: %1$s, %2$s.</string>
     <string name="recap_chart_months">Chart of words month by month. The highest: %1$s, %2$s.</string>
+    <string name="recap_words_per_day">Words per day</string>
+    <string name="recap_words_per_month">Words per month</string>
 </resources>

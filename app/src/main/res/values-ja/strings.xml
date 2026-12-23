@@ -2763,10 +2763,12 @@
     <string name="insx_same_point_month">先月の同じ時点と比べて%1$s。</string>
     <string name="insx_same_point_year">昨年の同じ時点と比べて%1$s。</string>
     <string name="recap_picture_heading">共有する画像</string>
-    <string name="recap_picture_note">画像に含まれるのは、期間、数値、最もよく使う曜日と時間帯、利用状況のグラフです。ノートの言葉は含まれません。</string>
+    <string name="recap_picture_note">画像に含まれるのは、期間、数値、最もよく使う曜日と時間帯、日ごとまたは月ごとのグラフです。ノートの言葉は含まれません。</string>
     <string name="recap_share_picture">画像を共有</string>
     <string name="recap_share_failed">画像を共有できませんでした。もう一度お試しください。</string>
     <string name="recap_time_saved">節約した時間</string>
     <string name="recap_chart_days">日ごとの語数のグラフ。最多は%1$s、%2$s。</string>
     <string name="recap_chart_months">月ごとの語数のグラフ。最多は%1$s、%2$s。</string>
+    <string name="recap_words_per_day">1 日あたりの単語数</string>
+    <string name="recap_words_per_month">1 か月あたりの単語数</string>
 </resources>
