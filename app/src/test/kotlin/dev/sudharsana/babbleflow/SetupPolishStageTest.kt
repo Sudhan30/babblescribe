@@ -95,7 +95,7 @@ class SetupPolishStageTest {
         val groq = Connection("g1", "Groq", ConnectionKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", preset = "Groq")
         Connections.save(c, groq, "gsk_1")
         SpeechFlows.useFirst(c, "g1", model = "whisper-large-v3", language = "auto")
-        compose.setContent { BabbleFlowTheme(false) { SetupPolishStep(c, onContinue = {}, onBack = {}) } }
+        showStageAndAwaitPhoneModel()
         compose.onNode(isToggleable()).performClick()
         compose.onNodeWithText("Use Groq for polishing?").assertIsDisplayed()
         compose.onNodeWithText("Not now").performClick()
@@ -166,8 +166,8 @@ class SetupPolishStageTest {
         PolishFlows.addPhone(c, e2b.id, enable = false)
         PhoneOnly.set(c, true)
         try {
-            compose.setContent { BabbleFlowTheme(false) { SetupPolishStep(c, onContinue = {}, onBack = {}) } }
-            compose.waitForIdle()
+            // A tap before the phone is read is decided only when the read ends, so the read comes first.
+            showStageAndAwaitPhoneModel()
             compose.onNode(isToggleable()).performClick()
             compose.onNodeWithText(c.getString(R.string.phone_dialog_body, e2b.displayName)).assertIsDisplayed()
         } finally { PhoneOnly.set(c, false) }

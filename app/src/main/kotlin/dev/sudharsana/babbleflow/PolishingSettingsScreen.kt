@@ -19,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.sudharsana.babbleflow.ui.components.ChoiceListDialog
 import dev.sudharsana.babbleflow.ui.components.DialogText
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
@@ -45,6 +47,8 @@ import kotlinx.coroutines.withContext
     selectedStyle: String,
     phoneOnly: Boolean,
     phoneInfo: PhoneModelInfo?,
+    /** Whether the first read of the phone has ended, also when it failed: [phoneInfo] is null both then and before. */
+    phoneRead: Boolean,
     downloads: Map<String, DownloadState>,
     revision: Int,
     version: Int,
@@ -61,6 +65,10 @@ import kotlinx.coroutines.withContext
     var errorNotice by remember { mutableStateOf("") }
     var joining by remember { mutableStateOf<Pair<Connection, String>?>(null) }
     var addPhoneOpen by remember { mutableStateOf(false) }
+    // A tap that turns polishing on while the phone is still being read, to be decided when the read ends. Not saved: a page that is recreated or
+    // left drops it, and so does a pause, since a page on its way out stays composed while the next one comes in.
+    var wanted by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { wanted = false }
 
     var writeFailed by remember { mutableStateOf(false) }
     // Every write on this page goes through here: a flow that no longer validates (a connection that is gone) must show a notice, never crash or report success.
@@ -76,12 +84,13 @@ import kotlinx.coroutines.withContext
     // Two facts kept apart. What RUNS is phoneInfo: the app runs the named model if installed, else the largest installed one that fits (LocalPhoneModel.choose),
     // so a phone step can run whenever phoneInfo.ready is true. What to OFFER is phoneChoice, used only when nothing can run: the step's own model, for the
     // dialog and the download. Nothing here changes the step's model by itself.
-    val phoneChoice by produceState(
-        initialValue = phoneInfo?.takeIf { phoneStep == null || stepModel == null || it.model?.id == stepModel.id },
+    // Kept with the read it was made from: the choice follows a new read one step later, and a tap must not be decided on the old one.
+    val produced by produceState<Pair<PhoneModelInfo?, PhoneModelInfo?>?>(
+        initialValue = phoneInfo?.takeIf { phoneStep == null || stepModel == null || it.model?.id == stepModel.id }?.let { it to it },
         phoneInfo, stepModel?.id, stepDownload?.javaClass, version, revision,
     ) {
         val base = phoneInfo
-        value = if (phoneStep == null || stepModel == null || base?.model?.id == stepModel.id) base else withContext(Dispatchers.IO) {
+        value = base to if (phoneStep == null || stepModel == null || base?.model?.id == stepModel.id) base else withContext(Dispatchers.IO) {
             runCatching {
                 val downloader = LocalModelDownloader(c.filesDir, java.io.File(c.cacheDir, "litertlm"))
                 val device = base?.device ?: LocalPhoneModel.deviceProvider(c)
@@ -92,6 +101,8 @@ import kotlinx.coroutines.withContext
             }.getOrNull()
         }
     }
+    val phoneChoice = produced?.second
+    val choiceRead = produced.let { it != null && it.first === phoneInfo }
     // Only a step that can run now counts, by the rule CleanupRouting.cloudBlocked uses and the facts the Polishing flow screen shows (polishStepCanRun):
     // under On this phone only no step off the phone runs; with Phone and my server only on a public cloud connection does not; a missing key, a connection
     // that cannot polish, a profile that does not validate or a step never agreed to does not run either.
@@ -144,6 +155,39 @@ import kotlinx.coroutines.withContext
         choice != null && choice.model != null &&
         phoneModelState(choice.device, choice.model, choice.ready, choice.partialBytes, null) !is PhoneModelState.Unavailable
 
+    /** What a tap that turns polishing on does: turn it on, ask first, or say there is nowhere to run it yet. */
+    fun turnOn() {
+        if (!nowhereToRun) {
+            errorNotice = setPolishing(c, true)
+            writeFailed = errorNotice.isNotBlank()
+            declined = false
+            onChanged()
+        } else if (caseA) {
+            if (write { PolishFlows.addPhone(c, phoneInfo!!.model!!.id, enable = true) }) declined = false
+            onChanged()
+        } else if (phoneStepNeedsModel) {
+            addPhoneOpen = true
+        } else if (phoneOnly) {
+            declined = true
+        } else if (caseB != null) {
+            joining = caseB
+        } else if (caseC) {
+            addPhoneOpen = true
+        } else {
+            declined = true
+            if (!firstRun) onOpenFlow()
+        }
+    }
+    // Fillers and Custom never run on the phone's model. A step off the phone that can run now settles it whatever the phone holds, and so does a phone
+    // step while a model downloads.
+    val canDecide = selectedStyle !in setOf(PolishStyles.LIGHT, PolishStyles.POLISHED) ||
+        flow.steps.any { (!it.isPhone || activeDownload != null) && stepRuns(it) } || (phoneRead && choiceRead)
+    LaunchedEffect(wanted, canDecide) {
+        if (!wanted || !canDecide) return@LaunchedEffect
+        wanted = false
+        if (!flow.enabled && joining == null && !addPhoneOpen) turnOn()
+    }
+
     val switchBlock: @Composable () -> Unit = {
         Section(label = "", style = GroupStyle.Quiet) {
             SwitchRow(
@@ -153,29 +197,17 @@ import kotlinx.coroutines.withContext
                 { on ->
                     errorNotice = ""
                     if (!on) {
+                        wanted = false
                         errorNotice = setPolishing(c, false)
                         writeFailed = errorNotice.isNotBlank()
                         declined = false
                         onChanged()
-                    } else if (!nowhereToRun) {
-                        errorNotice = setPolishing(c, true)
-                        writeFailed = errorNotice.isNotBlank()
-                        declined = false
-                        onChanged()
-                    } else if (caseA) {
-                        if (write { PolishFlows.addPhone(c, phoneInfo!!.model!!.id, enable = true) }) declined = false
-                        onChanged()
-                    } else if (phoneStepNeedsModel) {
-                        addPhoneOpen = true
-                    } else if (phoneOnly) {
-                        declined = true
-                    } else if (caseB != null) {
-                        joining = caseB
-                    } else if (caseC) {
-                        addPhoneOpen = true
+                    } else if (canDecide) {
+                        wanted = false
+                        turnOn()
                     } else {
-                        declined = true
-                        if (!firstRun) onOpenFlow()
+                        // The switch still shows off while the tap waits, so another tap means on as well and changes nothing.
+                        wanted = true
                     }
                 },
             )
@@ -235,7 +267,7 @@ import kotlinx.coroutines.withContext
                         )
                         caseB != null -> SecondaryButton(
                             stringResource(R.string.polish_with, caseB.first.name),
-                            { joining = caseB },
+                            { wanted = false; joining = caseB },
                             Modifier.testTag("polish-action"),
                         )
                         caseC -> SecondaryButton(
@@ -315,6 +347,7 @@ import kotlinx.coroutines.withContext
     var capability by remember { mutableStateOf<CleanupCapability?>(null) }
     var phoneInfo by remember { mutableStateOf<PhoneModelInfo?>(null) }
     var phoneModel by remember { mutableStateOf<LocalPolishModel?>(null) }
+    var phoneRead by remember { mutableStateOf(false) }
     val phoneOnly by PhoneOnly.state.collectAsState()
     val downloads by LocalPolishDownloads.states.collectAsState()
 
@@ -323,6 +356,7 @@ import kotlinx.coroutines.withContext
     LaunchedEffect(revision, version, finished) {
         val info = withContext(Dispatchers.IO) { runCatching { PhoneModelInfo.read(c) }.getOrNull() }
         phoneInfo = info
+        phoneRead = true
         phoneModel = withContext(Dispatchers.IO) {
             runCatching {
                 val step = flow.steps.firstOrNull { it.enabled && !it.held }
@@ -372,7 +406,7 @@ import kotlinx.coroutines.withContext
     }
 
     PolishingSwitchControl(
-        c, flow, resolved.id, phoneOnly, phoneInfo, downloads, revision, version,
+        c, flow, resolved.id, phoneOnly, phoneInfo, phoneRead, downloads, revision, version,
         onChanged = { version++ }, onOpenFlow = openFlow,
     ) { switchBlock, hintAndAction, progressLine ->
         PolishStyleContent(

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,7 +39,12 @@ internal fun setupRecommendedModel(device: LocalPolishDevice, language: String? 
     val phoneOnly by PhoneOnly.state.collectAsState()
     val downloads by LocalPolishDownloads.states.collectAsState()
 
-    val phoneInfo by produceState<PhoneModelInfo?>(null, version, downloads) {
+    // Set when the first read has ended, also when it failed: [phoneInfo] is null both then and before.
+    var phoneRead by remember { mutableStateOf(false) }
+    // The phone is read again when a download changes state, not at each step of its progress: a read started per progress value can be cancelled by
+    // the next one before it ends, for as long as the download runs.
+    val downloadStates = downloads.mapValues { it.value.javaClass }
+    val phoneInfo by produceState<PhoneModelInfo?>(null, version, downloadStates) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val device = LocalPhoneModel.deviceProvider(c)
@@ -50,6 +56,7 @@ internal fun setupRecommendedModel(device: LocalPolishDevice, language: String? 
                 PhoneModelInfo(device, model, ready, model?.let(downloader::partialBytes) ?: 0L, storage)
             }.getOrNull()
         }
+        phoneRead = true
     }
 
     SettingsColumn {
@@ -67,6 +74,7 @@ internal fun setupRecommendedModel(device: LocalPolishDevice, language: String? 
             selectedStyle = selectedStyle,
             phoneOnly = phoneOnly,
             phoneInfo = phoneInfo,
+            phoneRead = phoneRead,
             downloads = downloads,
             revision = 0,
             version = version,
