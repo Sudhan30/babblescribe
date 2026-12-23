@@ -2319,6 +2319,9 @@
     <string name="l10n_fin_b_cost_both">%1$s плюс около %2$s</string>
     <string name="l10n_fin_b_about">около %1$s</string>
     <string name="l10n_fin_b_not_reported">не сообщается</string>
+    <string name="usage_call_failed">не удалось</string>
+    <string name="usage_call_cancelled">отменено</string>
+    <string name="usage_call_rejected">отклонено</string>
     <string name="l10n_fin_b_no_calls">Нет вызовов</string>
     <string name="l10n_fin_b_tokens">%1$s токенов</string>
     <string name="l10n_fin_b_about_credits">около %1$s кредитов</string>

@@ -2322,6 +2322,9 @@
     <string name="l10n_fin_b_cost_both">%1$s plus environ %2$s</string>
     <string name="l10n_fin_b_about">environ %1$s</string>
     <string name="l10n_fin_b_not_reported">non communiqué</string>
+    <string name="usage_call_failed">échoué</string>
+    <string name="usage_call_cancelled">annulé</string>
+    <string name="usage_call_rejected">refusé</string>
     <string name="l10n_fin_b_no_calls">Aucun appel</string>
     <string name="l10n_fin_b_tokens">%1$s jetons</string>
     <string name="l10n_fin_b_about_credits">environ %1$s crédits</string>

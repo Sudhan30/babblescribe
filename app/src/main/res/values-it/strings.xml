@@ -2319,6 +2319,9 @@
     <string name="l10n_fin_b_cost_both">%1$s più circa %2$s</string>
     <string name="l10n_fin_b_about">circa %1$s</string>
     <string name="l10n_fin_b_not_reported">non indicato</string>
+    <string name="usage_call_failed">non riuscita</string>
+    <string name="usage_call_cancelled">annullata</string>
+    <string name="usage_call_rejected">rifiutata</string>
     <string name="l10n_fin_b_no_calls">Nessuna chiamata</string>
     <string name="l10n_fin_b_tokens">%1$s token</string>
     <string name="l10n_fin_b_about_credits">circa %1$s crediti</string>

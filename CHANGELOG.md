@@ -9,6 +9,7 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Fixed: the status of a failed, cancelled or rejected call in Usage is now in your phone's language.
 * Fixed: after you change time zone, the usage figures for today follow the new time without restarting the app.
 * Fixed: the shared weekly recap now uses the right plural for each word count and writes large numbers like the rest of Insights.
 * Fixed: in French, June and July now have different names in the Insights year calendar.

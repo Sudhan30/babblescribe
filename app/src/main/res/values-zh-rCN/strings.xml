@@ -2319,6 +2319,9 @@
     <string name="l10n_fin_b_cost_both">%1$s 加约 %2$s</string>
     <string name="l10n_fin_b_about">约 %1$s</string>
     <string name="l10n_fin_b_not_reported">未报告</string>
+    <string name="usage_call_failed">失败</string>
+    <string name="usage_call_cancelled">已取消</string>
+    <string name="usage_call_rejected">已拒绝</string>
     <string name="l10n_fin_b_no_calls">无调用</string>
     <string name="l10n_fin_b_tokens">%1$s 个 token</string>
     <string name="l10n_fin_b_about_credits">约 %1$s 点数</string>

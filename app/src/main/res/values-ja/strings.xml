@@ -2319,6 +2319,9 @@
     <string name="l10n_fin_b_cost_both">%1$s と約 %2$s</string>
     <string name="l10n_fin_b_about">約 %1$s</string>
     <string name="l10n_fin_b_not_reported">報告なし</string>
+    <string name="usage_call_failed">失敗</string>
+    <string name="usage_call_cancelled">キャンセル</string>
+    <string name="usage_call_rejected">拒否</string>
     <string name="l10n_fin_b_no_calls">呼び出しなし</string>
     <string name="l10n_fin_b_tokens">%1$s トークン</string>
     <string name="l10n_fin_b_about_credits">約 %1$s クレジット</string>

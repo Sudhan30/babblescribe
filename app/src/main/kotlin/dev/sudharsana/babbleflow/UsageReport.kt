@@ -159,6 +159,14 @@ internal class UsageFormat(private val locale: Locale = Locale.getDefault()) {
         return (parts + checked).joinToString(" · ")
     }
 
+    /** The word for a stored status. The stored values stay as they are; one this build does not know is shown as stored. */
+    private fun statusLabel(c: Context, status: String): String = when (status) {
+        "failed" -> c.getString(R.string.usage_call_failed)
+        "cancelled" -> c.getString(R.string.usage_call_cancelled)
+        "rejected" -> c.getString(R.string.usage_call_rejected)
+        else -> status
+    }
+
     /** "14:02 · Speech · Groq · whisper-large-v3 · 30 s · about $0.001 · 1.2 s". Your server and this phone show time only. */
     fun recentLine(c: Context, row: RecentCall, name: String, zone: ZoneId, now: Long): String {
         val call = row.call
@@ -179,7 +187,7 @@ internal class UsageFormat(private val locale: Locale = Locale.getDefault()) {
                 else -> c.getString(R.string.l10n_fin_b_not_reported)
             }
         }
-        if (call.status != "ok") parts += call.status
+        if (call.status != "ok") parts += statusLabel(c, call.status)
         parts += latency(call.latencyMs)
         return parts.joinToString(" · ")
     }
