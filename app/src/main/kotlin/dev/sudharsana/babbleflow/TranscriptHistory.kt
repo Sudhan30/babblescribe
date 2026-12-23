@@ -614,7 +614,7 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         val active=old.activeVersionId?.let {id->list.firstOrNull {it.id==id}}
         val baseline=keepOldText(store2,old,list,epoch,setOfNotNull(active?.id))
         val holder=active?.takeIf {it.text==old.text} ?: list.firstOrNull {it.text==old.text} ?: baseline
-        val created=shown.asVersion(newVersionId(),VersionKind.REWRITE,maxOf(System.currentTimeMillis(),baseline?.createdAt ?: 0L),active?.id ?: holder?.id)
+        val created=shown.asVersion(newVersionId(),VersionKind.REWRITE,stampAfter(list,baseline),active?.id ?: holder?.id)
             .copy(style=style)
         try {store2.put(created,epoch,setOfNotNull(created.id,holder?.id,active?.id))} catch(e:Exception) {throw VersionKeepException(e)}
         // Versions do not record snippets, so the note's text no longer shows what they made.
@@ -639,7 +639,7 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         val holder=baseline ?: active?.takeIf {it.text==old.text} ?: list.firstOrNull {it.text==old.text}
         val (raw,shown)=pages ?: (null to null)
         if(raw!=null && shown!=null && shown.isNotBlank() && shown!=raw && shown!=old.text && list.none {it.text==shown} && baseline?.text!=shown) {
-            val edit=old.copy(original=raw,text=shown).asVersion(newVersionId(),VersionKind.EDIT,maxOf(System.currentTimeMillis(),baseline?.createdAt ?: 0L),
+            val edit=old.copy(original=raw,text=shown).asVersion(newVersionId(),VersionKind.EDIT,stampAfter(list,baseline),
                 active?.id ?: holder?.id).copy(fromParts=true)
             try {store2.put(edit,policy.epoch,setOfNotNull(edit.id,holder?.id,active?.id))} catch(e:Exception) {throw VersionKeepException(e)}
         }
@@ -660,8 +660,14 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
     /** The baseline version that would keep [old]'s text, or null when a version already holds it. Writes nothing. */
     private fun baselineOf(old:TranscriptEntry,list:List<NoteVersion>):NoteVersion? {
         if(list.any {it.text==old.text})return null
-        return old.asVersion(newVersionId(),VersionKind.TRANSCRIPTION,if(list.isEmpty())old.createdAt else nowMs(),baseline=true)
+        return old.asVersion(newVersionId(),VersionKind.TRANSCRIPTION,if(list.isEmpty())old.createdAt else stampAfter(list),baseline=true)
     }
+    /**
+     * The time for a new version: now, and always later than every row in [list] and the [baseline] written just before it. Versions are
+     * listed by time and then by their random id, so two with one time would be listed in either order.
+     */
+    private fun stampAfter(list:List<NoteVersion>,baseline:NoteVersion?=null):Long =
+        minOf(maxOf(nowMs(),(baseline?.createdAt ?: -1L)+1,(list.maxOfOrNull {it.createdAt} ?: -1L)+1),VersionValidator.MAX_TIME)
     private fun keepOldText(store2:NoteVersions,old:TranscriptEntry,list:List<NoteVersion>,epoch:Long,keep:Set<String>):NoteVersion? {
         val baseline=baselineOf(old,list) ?: return null
         try {store2.put(baseline,epoch,keep+baseline.id)} catch(e:Exception) {throw VersionKeepException(e)}
@@ -720,7 +726,7 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         val holder=active?.takeIf {it.text==old.text} ?: list.firstOrNull {it.text==old.text} ?: baseline
         val first=list.firstOrNull {it.kind==VersionKind.TRANSCRIPTION}?.id ?: baseline?.id
         val parent=if(kind==VersionKind.POLISH)first ?: active?.id else active?.id ?: baseline?.id
-        val plain=next.asVersion(newVersionId(),kind,maxOf(now,baseline?.createdAt ?: 0L),parent)
+        val plain=next.asVersion(newVersionId(),kind,stampAfter(list,baseline),parent)
         val created=if(language==null)plain else plain.copy(kind=VersionKind.REWRITE,style=language.style,parent=language.parent)
         try {store2.put(created,epoch,setOfNotNull(created.id,holder?.id,active?.id,language?.parent))} catch(e:Exception) {throw VersionKeepException(e)}
         if(kind==VersionKind.EDIT)lastEdit=Triple(old.id,created.id,visit)
@@ -874,7 +880,7 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
                     val baseline=baselineOf(local,list)
                     val kind=if(baseline!=null || list.any {it.kind==VersionKind.TRANSCRIPTION})VersionKind.TRANSCRIPTION else VersionKind.EDIT
                     // Strictly after every existing row (and the baseline): a tie would let eviction, which breaks ties by id, pick this text as the protected first transcription.
-                    val at=minOf(maxOf(nowMs(),(baseline?.createdAt ?: -1L)+1,(list.maxOfOrNull {it.createdAt} ?: -1L)+1),VersionValidator.MAX_TIME)
+                    val at=stampAfter(list,baseline)
                     val created=NoteVersion(newVersionId(),local.id,kind,raw=incoming.original,text=incoming.text,createdAt=at)
                     if(VersionValidator.payload(created.noteId,created.id,created.json())==null || NoteVersions.encodedSize(created)>NoteVersions.MAX_PAYLOAD)return@runCatching false
                     if(baseline!=null)try {store2.put(baseline,epoch,keep+baseline.id)} catch(e:Exception) {throw VersionKeepException(e)}
