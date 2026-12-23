@@ -176,4 +176,8 @@
         <item quantity="one">%1$s sözcük dikte ettiniz</item>
         <item quantity="other">%1$s sözcük dikte ettiniz</item>
     </plurals>
+    <plurals name="recap_empty_body">
+        <item quantity="one">Özet için geçmiş bir ayda ya da yılda veya aralıktan itibaren bu yılda en az %1$d kayıtlı dikte gerekir.</item>
+        <item quantity="other">Özet için geçmiş bir ayda ya da yılda veya aralıktan itibaren bu yılda en az %1$d kayıtlı dikte gerekir.</item>
+    </plurals>
 </resources>

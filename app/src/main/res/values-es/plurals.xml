@@ -176,4 +176,8 @@
         <item quantity="one">Dictaste %1$s palabra</item>
         <item quantity="other">Dictaste %1$s palabras</item>
     </plurals>
+    <plurals name="recap_empty_body">
+        <item quantity="one">Un resumen necesita al menos %1$d dictado guardado en un mes o un año pasado, o en este año a partir de diciembre.</item>
+        <item quantity="other">Un resumen necesita al menos %1$d dictados guardados en un mes o un año pasado, o en este año a partir de diciembre.</item>
+    </plurals>
 </resources>

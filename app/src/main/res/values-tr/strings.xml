@@ -1188,7 +1188,6 @@
     <string name="insx_fig_not_recorded">Kaydedilmedi</string>
     <string name="insx_filtered_note">Filtrelenmiş görünüm: %1$s. Bu sayılar tüm geçmişinizi göstermez.</string>
     <string name="insx_compare_line">%2$s ile karşılaştırıldığında %1$s.</string>
-    <string name="insx_compare_same_point">geçen %1$s içindeki aynı nokta</string>
     <string name="insx_title_yearly">Yıllık ritminiz</string>
     <string name="insx_title_monthly">Aylık ritminiz</string>
     <string name="insx_title_daily">Günlük ritminiz</string>
@@ -1534,7 +1533,6 @@
     <string name="insy_recap_open_longest">En uzun notu aç, %1$s</string>
     <string name="insy_recap_include">Paylaşırken en çok kullanılan sözcükleri ekle</string>
     <string name="insy_recap_include_sup">Varsayılan olarak kapalı. Sözcükler notlarınızdan gelir.</string>
-    <string name="insy_recap_share">Özeti paylaş</string>
     <string name="insy_rs_title">BabbleScribe · %1$s haftası</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
     <string name="insy_rs_up">Bir önceki haftadan %1$d sözcük fazla</string>
@@ -2755,4 +2753,13 @@
     <string name="insy_dur_m">%1$d dk</string>
     <string name="insights_streak_current">Güncel seri: %1$s</string>
     <string name="insights_streak_current_filtered">Bu filtrelerle güncel seri: %1$s</string>
+    <string name="routes_title_recap">Ay ve yıl özeti</string>
+    <string name="routes_back_recap">ay ve yıl özeti</string>
+    <string name="recap_so_far">%1$s (şu ana kadar)</string>
+    <string name="recap_days">Dikte yapılan gün</string>
+    <string name="recap_streak">En uzun seri</string>
+    <string name="recap_empty_title">Henüz özet yok</string>
+    <string name="insx_same_point_week">Geçen haftanın aynı anına göre %1$s.</string>
+    <string name="insx_same_point_month">Geçen ayın aynı dönemine göre %1$s.</string>
+    <string name="insx_same_point_year">Geçen yılın aynı dönemine göre %1$s.</string>
 </resources>

@@ -1188,7 +1188,6 @@
     <string name="insx_fig_not_recorded">未记录</string>
     <string name="insx_filtered_note">筛选视图:%1$s。这些数字不代表你的全部历史记录。</string>
     <string name="insx_compare_line">与%2$s相比 %1$s。</string>
-    <string name="insx_compare_same_point">上一个%1$s的同一时间点</string>
     <string name="insx_title_yearly">你的年度节奏</string>
     <string name="insx_title_monthly">你的月度节奏</string>
     <string name="insx_title_daily">你的每日节奏</string>
@@ -1534,7 +1533,6 @@
     <string name="insy_recap_open_longest">打开最长的笔记,%1$s</string>
     <string name="insy_recap_include">分享时包含常用词</string>
     <string name="insy_recap_include_sup">默认关闭。这些词来自你的笔记。</string>
-    <string name="insy_recap_share">分享回顾</string>
     <string name="insy_rs_title">BabbleScribe · %1$s 当周</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
     <string name="insy_rs_up">比前一周多 %1$d 词</string>
@@ -2755,4 +2753,13 @@
     <string name="insy_dur_m">%1$d 分钟</string>
     <string name="insights_streak_current">当前连续记录：%1$s</string>
     <string name="insights_streak_current_filtered">当前筛选下的连续记录：%1$s</string>
+    <string name="routes_title_recap">月度与年度回顾</string>
+    <string name="routes_back_recap">月度与年度回顾</string>
+    <string name="recap_so_far">%1$s（至今）</string>
+    <string name="recap_days">听写天数</string>
+    <string name="recap_streak">最长连续记录</string>
+    <string name="recap_empty_title">还没有回顾</string>
+    <string name="insx_same_point_week">与上周同一时间点相比%1$s。</string>
+    <string name="insx_same_point_month">与上月同期相比%1$s。</string>
+    <string name="insx_same_point_year">与去年同期相比%1$s。</string>
 </resources>
