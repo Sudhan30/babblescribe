@@ -21,12 +21,12 @@ class GlossaryPolishingWordsTest {
         "values-tr" to Regex("\\bcila|metin(i)? düzenleme|düzeltme akışı", RegexOption.IGNORE_CASE),
     )
 
-    /** The glossary word every text about polishing must carry. Japanese keeps the everyday verb and the finishing word too. */
+    /** The glossary word every text about polishing must carry. Japanese keeps the everyday verb too. */
     private val polishWord = mapOf(
         "values-es" to Regex("\\bpul(?!s)", RegexOption.IGNORE_CASE),
         "values-fr" to Regex("retouch", RegexOption.IGNORE_CASE),
         "values-it" to Regex("rifin", RegexOption.IGNORE_CASE),
-        "values-ja" to Regex("整形|整え|仕上げ"),
+        "values-ja" to Regex("整形|整え"),
         "values-pt-rBR" to Regex("refin", RegexOption.IGNORE_CASE),
         "values-ru" to Regex("улучш", RegexOption.IGNORE_CASE),
         "values-tr" to Regex("iyileştir", RegexOption.IGNORE_CASE),

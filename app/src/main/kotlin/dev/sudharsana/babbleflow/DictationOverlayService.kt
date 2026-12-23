@@ -385,7 +385,27 @@ class DictationOverlayService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        handler.post { restyleIfDue() }
+        handler.post { restyleIfDue(); repositionIfScreenChanged() }
+    }
+
+    /** The screen size the bubble was last placed for. Its window is in absolute pixels, so a rotation or an unfold needs it placed again. */
+    private var placedScreen = 0 to 0
+    /** The screen changed while the window could not be moved (a HUD, a pill, a finger on it): place it when the window is next a bubble. */
+    private var repositionDue = false
+
+    private fun repositionIfScreenChanged() {
+        val size = screenW to screenH
+        if (size == placedScreen) return
+        placedScreen = size
+        repositionDue = true
+        applyDueReposition()
+    }
+
+    /** Only while the window is the bubble itself: [refreshPosition] takes the window's width for the bubble's size. */
+    private fun applyDueReposition() {
+        if (!repositionDue || isExpanded || pillShowing || touching || overlayAnimator?.isRunning == true) return
+        repositionDue = false
+        refreshPosition()
     }
 
     /** The appearance choice rebuilds the overlay when idle. The master switch restarts the poll, whoever wrote it, so a switch turned on without a call to [refreshMasterEnabled] cannot leave it stopped. */
@@ -644,8 +664,8 @@ class DictationOverlayService : AccessibilityService() {
      * meeting) never counts. A finished result does not either: READY hides the bubble at once, as it always did. An error chip, which has no time out of its
      * own, keeps the bubble for at most [ERROR_KEEP_MS] since the error appeared ([trackOwnError]), so the bubble cannot stay over other apps for ever, and
      * for as long as its options panel is open, so the panel is not pulled away while the person reads it. The error itself stays pending (audio kept,
-     * options on the chip) and the bubble returns with the next open keyboard. What ends it: Retry, Copy text, Open, Settings or Dismiss on the chip, a new
-     * take, the time (found by the focus poll), the keyguard or a dark screen, BabbleScribe coming to the front, the voice keyboard, or the master switch.
+     * options on the chip) and the bubble returns with the next open keyboard. What ends it: Retry, Copy text, Open or Dismiss on the chip (Settings ends it
+     * only when there is no take to keep), a new take, the time (found by the focus poll), the keyguard or a dark screen, BabbleScribe coming to the front, the voice keyboard, or the master switch.
      * Cheap, memory only: it runs on the focus poll too.
      */
     private fun ownTakeNeedsBubble(): Boolean {
@@ -1093,6 +1113,8 @@ class DictationOverlayService : AccessibilityService() {
             x = home.x
             y = home.y
         }
+        placedScreen = screenW to screenH
+        repositionDue = false
 
         var startX = 0; var startY = 0
         var touchX = 0f; var touchY = 0f
@@ -1130,6 +1152,7 @@ class DictationOverlayService : AccessibilityService() {
                 MotionEvent.ACTION_CANCEL -> {
                     touching = false
                     setOpacity(state != State.IDLE)
+                    applyDueReposition()
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -1157,6 +1180,7 @@ class DictationOverlayService : AccessibilityService() {
                             wm.updateViewLayout(feedbackView, it)
                         }
                     }
+                    applyDueReposition()
                     true
                 }
                 else -> false
@@ -1333,7 +1357,12 @@ class DictationOverlayService : AccessibilityService() {
             }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
-                    params.x = BubbleSize.snappedX(params.x, collapsedSize, screenW, margin)
+                    // Also runs when the next take or pill cancels this animation: that one has placed its own, wider window.
+                    if (isExpanded || pillShowing) return
+                    // The saved side, not the side the window is on: the wide window was moved left to fit the screen.
+                    val home = savedHomePosition(collapsedSize)
+                    params.x = home.x
+                    if (repositionDue) { params.y = home.y; repositionDue = false }
                     try { wm.updateViewLayout(overlay, params) } catch (_: Exception) {}
                 }
             })
@@ -1444,7 +1473,7 @@ class DictationOverlayService : AccessibilityService() {
         lastInsertion = null
         val plain = done == PillDone.INSERTED && OverlayPill.forSession(session, pillWords, done).let { it.kind == PillKind.DONE && it.then == null }
         if (!plain || commandRunning || instance !== this || !undoAllowed()) { candidate.node.recycle(); return }
-        overlayUndo.begin(candidate.expectation, candidate.node, candidate.windowId, candidate.generation, session.privateResult)
+        overlayUndo.begin(candidate.expectation, candidate.node, candidate.windowId, candidate.generation, session.entryId != null)
         verifyIndex = 0
         handler.removeCallbacks(verifyRun)
         handler.postDelayed(verifyRun, OverlayUndoRules.VERIFY_DELAYS_MS[0])
@@ -1577,7 +1606,7 @@ class DictationOverlayService : AccessibilityService() {
 
     internal fun performUndo() {
         if (!undoAllowed()) { dropUndo(); return }
-        val private = overlayUndo.token()?.privateTake == true
+        val saved = overlayUndo.token()?.savedNote == true
         hideUndoPanel()
         handler.removeCallbacks(undoExpire)
         val result = overlayUndo.undo(undoEnv, targetGeneration)
@@ -1585,7 +1614,7 @@ class DictationOverlayService : AccessibilityService() {
         showFeedback(
             getString(
                 when (result) {
-                    OverlayUndoResult.REMOVED -> if (private) R.string.overlay_undone else R.string.overlay_undone_kept
+                    OverlayUndoResult.REMOVED -> if (saved) R.string.overlay_undone_kept else R.string.overlay_undone
                     OverlayUndoResult.UNCONFIRMED -> R.string.overlay_undo_unconfirmed
                     OverlayUndoResult.EXPIRED -> R.string.overlay_undo_expired
                     OverlayUndoResult.RICH, OverlayUndoResult.EDIT_REFUSED -> R.string.overlay_undo_unsupported
@@ -1682,7 +1711,10 @@ class DictationOverlayService : AccessibilityService() {
                 error.refusedStepId?.let { OpenRefusedStep.request(it, Task.SPEECH) }
                 if (error.settingsScreen != null) openApp(OverlayErrors.appTarget(error.settingsScreen, TranscriptionLanguages.saved(prefs()).firstOrNull() ?: java.util.Locale.getDefault().language), null)
                 else runCatching { startActivity(Intent(this, MicPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                finishError(sessionId)
+                // Going to fix the cause is not giving the take up: a failed take with audio stays pending, so the Recorder can offer Retry. Only
+                // Dismiss ends it. A failure with nothing captured (no microphone permission) has nothing to keep and ends here.
+                val held = controller.state.value
+                if (held.sessionId == sessionId && held.phase == StudioPhase.ERROR && (held.retry || held.durationMs > 0)) hideErrorPanel() else finishError(sessionId)
             }
             ErrorAction.DISMISS -> finishError(sessionId)
         }
@@ -2101,7 +2133,7 @@ class DictationOverlayService : AccessibilityService() {
         targetGeneration++
         recordingTarget?.recycle()
         recordingTarget=focusProvider()
-        if(recordingTarget?.isPassword==true) {toast(getString(R.string.vk_password_blocked));return}
+        if(recordingTarget?.let {isPasswordField(it)}==true) {toast(getString(R.string.vk_password_blocked));return}
         val controller=RecordingRuntime.get(this)
         if(controller.state.value.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING))return
         val commands=prefs().getBoolean("voice_commands_enabled",false)
@@ -2171,30 +2203,36 @@ class DictationOverlayService : AccessibilityService() {
 
     /** Runs a voice command. [onPlaced] hears what became of the answer when it was placed (only for a command with dictated words). */
     private fun runVoiceCommand(instruction: String, dictated: String?, privateTake: Boolean, onPlaced: (Placement) -> Unit = {}) {
-        if(PhoneOnly.isOn()) {handler.post {toast(userText(this,PhoneOnly.COMMAND_PAUSED));goIdle()};return}
+        val commandGeneration = targetGeneration
+        // The take and the selection as the command began: by the time it fails, the shared state may hold another take.
+        val take = RecordingRuntime.get(this).state.value
+        val selection = selectedRange()
+        // A command that cannot run never takes the words said before it with it: the reason is shown and they are delivered as a dictation.
+        fun failed(reason: String) {
+            toast(reason)
+            if (dictated != null) deliverWithoutCommand(dictated, take, selection, onPlaced)
+            goIdle()
+        }
+        // A refusal known before any request. A newer take or a torn down service owns the overlay by the time it runs: it then places nothing.
+        fun refuse(reason: String) { handler.post { if (instance === this && targetGeneration == commandGeneration) failed(reason) } }
+        if(PhoneOnly.isOn()) {refuse(userText(this,PhoneOnly.COMMAND_PAUSED));return}
         val route=sessionProviders ?: return
         // Read now, not when recording started: the user may have turned Phone and my server only on since.
         val cloudAllowed = SpeechFlows.load(this).cloudAllowed
         val config = route.text
         val apiKey = route.textKey
         if (route.paired == null && apiKey.isBlank() && !config.allowNoKey) {
-            handler.post {
-                toast(getString(R.string.command_choose_writing_connection))
-                goIdle()
-            }
+            refuse(getString(R.string.command_choose_writing_connection))
             return
         }
         if (instruction.isBlank()) {
-            handler.post {
-                toast(getString(R.string.no_command_after_trigger))
-                goIdle()
-            }
+            refuse(getString(R.string.no_command_after_trigger))
             return
         }
 
         // Same cloud gate as polishing: a private command or Phone and my server only keeps the text off cloud connections.
         route.profile?.let { WritingChoices.commandRefusal(it, cloudAllowed, privateTake) }?.let { message ->
-            handler.post { toast(message); goIdle() }
+            refuse(message)
             return
         }
         // The paired server is not a cloud connection: a Private session only marks the usage private (as Rewrite does), and Phone and my server only trusts it at any address.
@@ -2202,12 +2240,11 @@ class DictationOverlayService : AccessibilityService() {
 
         // Re-reading an existing field needs agreement to the updated disclosure.
         if (dictated == null && !undoAllowed()) {
-            handler.post { toast(getString(R.string.command_consent_needed)); goIdle() }
+            refuse(getString(R.string.command_consent_needed))
             return
         }
         val fieldText = dictated ?: currentFieldText()
         val expectedHash = OverlayUndoRules.sha256(fieldText)
-        val commandGeneration = targetGeneration
         val commandTicket = commandRun.begin()
 
         // A command spoken in a Private session is private (totals only). Overlay takes are never ephemeral, and an incognito field cannot be read from AccessibilityNodeInfo, so the session flag is all there is. The default is private, so a caller that forgets to say is safe.
@@ -2217,11 +2254,22 @@ class DictationOverlayService : AccessibilityService() {
                 if (instance !== this || targetGeneration != commandGeneration || !commandRun.accepts(commandTicket)) return@post
                 if (!masterEnabled()) { goIdle(); return@post }
                 val out = result.text?.trim()
+                // Nobody is looking: nothing is written into any field. The answer is saved nowhere else, so it goes to the sensitive clipboard.
+                if (!out.isNullOrBlank() && out != CommandProcessor.UNSUPPORTED && unseen()) {
+                    copyToClipboard(sanitizeInsertedText(out))
+                    if (dictated != null) onPlaced(Placement.CLIPBOARD)
+                    goIdle()
+                    return@post
+                }
                 when {
-                    out.isNullOrBlank() ->
-                        toast(getString(R.string.command_failed, localProblem(result.error ?: getString(R.string.empty_response))))
-                    out == CommandProcessor.UNSUPPORTED ->
-                        toast(getString(R.string.command_not_recognized))
+                    out.isNullOrBlank() -> {
+                        failed(getString(R.string.command_failed, localProblem(result.error ?: getString(R.string.empty_response))))
+                        return@post
+                    }
+                    out == CommandProcessor.UNSUPPORTED -> {
+                        failed(getString(R.string.command_not_recognized))
+                        return@post
+                    }
                     dictated != null -> {
                         val placed = placeText(out)
                         if (placed == Placement.INSERTED) { hapticStep(MicOrbState.INSERTED); showFeedback(getString(R.string.command_applied), 2000) }
@@ -2239,22 +2287,71 @@ class DictationOverlayService : AccessibilityService() {
         )
     }
 
+    /** The words dictated before a command that did not run, delivered as a dictation that finished now would be: never pasted unseen. */
+    private fun deliverWithoutCommand(words: String, take: StudioState, selectionThen: Pair<Int, Int>?, onPlaced: (Placement) -> Unit) {
+        if (unseen()) {
+            // A saved take has its words in Notes. An unsaved one exists nowhere else, so it goes to the sensitive clipboard.
+            val now = RecordingRuntime.get(this).state.value
+            if (take.entryId != null || (now.sessionId == take.sessionId && now.entryId != null)) return
+            copyToClipboard(sanitizeInsertedText(words))
+            onPlaced(Placement.CLIPBOARD)
+        } else if (selectedRange().let { it != null && it != selectionThen } && masterEnabled()) {
+            // Text selected while the command ran would be pasted over: copy the words and leave the field alone.
+            copyToClipboard(sanitizeInsertedText(words))
+            showFeedback(getString(R.string.copied_to_clipboard), 2000)
+            onPlaced(Placement.CLIPBOARD)
+        } else {
+            val placed = placeText(words, space = true)
+            if (placed == Placement.INSERTED) hapticStep(MicOrbState.INSERTED)
+            onPlaced(placed)
+        }
+    }
+
+    /** The text selected in the field the take began in, or null when only a cursor, or nothing, is there. Reads no text. */
+    private fun selectedRange(): Pair<Int, Int>? {
+        val target = recordingTarget?.takeIf { it.refresh() } ?: return null
+        val start = target.textSelectionStart
+        val end = target.textSelectionEnd
+        return if (start < 0 || end < 0 || start == end) null else minOf(start, end) to maxOf(start, end)
+    }
+
     /** Best-effort read of whatever text is already in the focused field,
      * for voice commands that operate on existing content ("summarize
      * this") rather than freshly dictated content. */
     private fun currentFieldText(): String {
         val node = commandTargetNode() ?: return ""
         return try {
-            node.text?.toString().orEmpty()
+            fieldValue(node)
         } finally {
             node.recycle()
         }
     }
 
+    /**
+     * A password by the field's own mark or by its input type, since an app may set only one (showing the password clears the mark). The visible
+     * password type alone stays allowed (ADR 0001): some apps use it only to turn suggestions off.
+     */
+    private fun isPasswordField(node: AccessibilityNodeInfo): Boolean {
+        if (node.isPassword) return true
+        val variation = node.inputType and InputType.TYPE_MASK_VARIATION
+        return when (node.inputType and InputType.TYPE_MASK_CLASS) {
+            InputType.TYPE_CLASS_TEXT -> variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> false
+        }
+    }
+
+    /** What the person has in [node]. An empty field reports its hint as its text, and a hint is the app's words, never the person's. */
+    private fun fieldValue(node: AccessibilityNodeInfo): String = if (showsHint(node)) "" else node.text?.toString().orEmpty()
+
+    /** A field can set the hint flag wrongly: when it also names its hint, only that exact text is one, so real text is never taken for empty. */
+    private fun showsHint(node: AccessibilityNodeInfo): Boolean =
+        node.isShowingHintText && node.hintText.let { it == null || it.toString() == node.text?.toString() }
+
     /** The field recording began in, only while it is still focused and not a password field. Commands never act on another field. */
     private fun commandTargetNode(): AccessibilityNodeInfo? {
         val target = recordingTarget ?: return null
-        if (!originalTargetValid() || target.isPassword) return null
+        if (!originalTargetValid() || isPasswordField(target)) return null
         return AccessibilityNodeInfo.obtain(target)
     }
 
@@ -2264,7 +2361,7 @@ class DictationOverlayService : AccessibilityService() {
     private fun replaceFieldText(raw: String, expectedHash: ByteArray) {
         val text = sanitizeInsertedText(raw)
         if (instance !== this || !prefs().getBoolean("service_master_enabled", true) || !undoAllowed()) return
-        if(!originalTargetValid()) {copyToClipboard(text);return}
+        if(!originalTargetValid()) {copyToClipboard(text);showFeedback(getString(R.string.replace_failed_clipboard), 3000);return}
         val node = commandTargetNode()
         var replaced = false
         try {
@@ -2286,8 +2383,8 @@ class DictationOverlayService : AccessibilityService() {
     private fun tryReplaceEntireNode(node: AccessibilityNodeInfo, text: String, expectedHash: ByteArray): Boolean {
         logNode("Trying full replace on node", node) // language-neutral-ok: log line, never shown
         // Do not refocus an old field or replace text edited during a slow provider request.
-        if (!node.refresh() || !node.isFocused || node.isPassword || node.isShowingHintText ||
-            !java.security.MessageDigest.isEqual(OverlayUndoRules.sha256(node.text?.toString().orEmpty()), expectedHash)) return false
+        if (!node.refresh() || !node.isFocused || isPasswordField(node) ||
+            !java.security.MessageDigest.isEqual(OverlayUndoRules.sha256(fieldValue(node)), expectedHash)) return false
 
         if (node.isEditable || node.className?.toString()?.contains("EditText") == true) {
             val args = Bundle().apply {
@@ -2332,7 +2429,7 @@ class DictationOverlayService : AccessibilityService() {
     private fun originalTargetValid():Boolean {
         val target=recordingTarget ?: return false
         val focused=focusProvider()
-        val valid=target.refresh() && target.isFocused && !target.isPassword && target==focused
+        val valid=target.refresh() && target.isFocused && !isPasswordField(target) && target==focused
         focused?.recycle();return valid
     }
     private fun injectText(
@@ -2348,6 +2445,8 @@ class DictationOverlayService : AccessibilityService() {
         feedback: String? = getString(R.string.copied_to_clipboard),
         feedbackDurationMs: Long = 2000,
         arm: Boolean = false,
+        /** Join the words to the text before the cursor. A plain dictation does; [arm] also prepares Undo. */
+        space: Boolean = arm,
     ): Placement {
         lastInsertion?.node?.recycle(); lastInsertion = null
         val text = sanitizeInsertedText(rawText)
@@ -2358,16 +2457,16 @@ class DictationOverlayService : AccessibilityService() {
         // A new app/field must never receive a delayed transcription.
         val target = recordingTarget
         val focused = focusProvider()
-        val valid = target != null && target.refresh() && target.isFocused && !target.isPassword && target == focused
+        val valid = target != null && target.refresh() && target.isFocused && !isPasswordField(target) && target == focused
         focused?.recycle()
         val candidates = if (valid) listOf(AccessibilityNodeInfo.obtain(target!!)) else emptyList()
         Log.i(TAG, "Inserting into original dictation field: $valid") // language-neutral-ok: log line, never shown
         // Undo is decided here, from the field as it is before the paste. Only a plain dictation arms it: a voice command passes arm = false.
-        val before = if (valid && arm && undoAllowed()) AccessibilityUndoNode(target!!) else null
-        // Only a plain dictation is spaced, from the same read Undo makes. The paste reads the clipboard, so it holds the spaced words until then.
+        val before = if (valid && (space || arm) && undoAllowed()) AccessibilityUndoNode(target!!) else null
+        // Only dictated words are spaced, from the same read Undo makes. The paste reads the clipboard, so it holds the spaced words until then.
         val view = before?.view()
         val spaced = if (view == null) text else spacedFor(view, text)
-        val expectation = view?.let { OverlayUndoRules.prepare(it, spaced, spaced.length - text.length) }
+        val expectation = view?.takeIf { arm }?.let { OverlayUndoRules.prepare(it, spaced, spaced.length - text.length) }
         if (spaced != text) copyToClipboard(spaced)
 
         var injected = false
@@ -2442,9 +2541,8 @@ class DictationOverlayService : AccessibilityService() {
 
     private fun trySetText(node: AccessibilityNodeInfo, text: String): Boolean {
         if (!(node.isEditable || node.className?.toString()?.contains("EditText") == true)) return false
-        // A hint is not the field's text.
-        val hint = node.isShowingHintText
-        val current = if (hint) "" else node.text?.toString().orEmpty()
+        val hint = showsHint(node)
+        val current = fieldValue(node)
         if (current.length >= MAX_SET_TEXT) return false   // Android trims longer text: setting it back would lose the rest
         val start = if (!hint && node.textSelectionStart >= 0) node.textSelectionStart else current.length
         val end = if (!hint && node.textSelectionEnd >= 0) node.textSelectionEnd else start

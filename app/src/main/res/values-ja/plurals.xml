@@ -4,6 +4,10 @@
         <item quantity="one">3 つのうち %1$d 件のセットアップが完了</item>
         <item quantity="other">3 つのうち %1$d 件のセットアップが完了</item>
     </plurals>
+    <plurals name="notes_unreadable">
+        <item quantity="one">%1$d件のノートを読み取れませんでした。ノートはこのスマートフォンに保存されたままです。</item>
+        <item quantity="other">%1$d件のノートを読み取れませんでした。ノートはこのスマートフォンに保存されたままです。</item>
+    </plurals>
     <plurals name="notes_match">
         <item quantity="one">%1$d 件のノートが一致</item>
         <item quantity="other">%1$d 件のノートが一致</item>
@@ -175,5 +179,9 @@
     <plurals name="insights_head_words_past">
         <item quantity="one">%1$s語を音声入力しました</item>
         <item quantity="other">%1$s語を音声入力しました</item>
+    </plurals>
+    <plurals name="recap_empty_body">
+        <item quantity="one">ふりかえりには、過去の月または年に保存した音声入力が%1$d件以上必要です。12月からは今年も対象になります。</item>
+        <item quantity="other">ふりかえりには、過去の月または年に保存した音声入力が%1$d件以上必要です。12月からは今年も対象になります。</item>
     </plurals>
 </resources>

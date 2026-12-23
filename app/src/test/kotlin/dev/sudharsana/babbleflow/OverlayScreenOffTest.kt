@@ -100,6 +100,41 @@ class OverlayScreenOffTest {
     }
     private fun pastes(info: AccessibilityNodeInfo) = shadowOf(info).performedActions.count { it == AccessibilityNodeInfo.ACTION_PASTE }
 
+    /** Runs a command against a writing connection that answers "Formal words", and turns the screen off before the answer is handled. */
+    private fun commandAnsweredUnseen(dictated: String?): List<Placement> {
+        org.junit.Assume.assumeTrue(Distribution.allowPlainHttp)
+        val server = okhttp3.mockwebserver.MockWebServer()
+        server.enqueue(okhttp3.mockwebserver.MockResponse().setBody("""{"choices":[{"message":{"content":"Formal words"}}]}"""))
+        server.start()
+        try {
+            val cls = Class.forName("dev.sudharsana.babbleflow.DictationOverlayService\$SessionProviders")
+            val ctor = cls.declaredConstructors.first { it.parameterCount == 6 }.apply { isAccessible = true }
+            val config = CleanupProviderConfig(CleanupProviderConfig.Provider.OPENAI_COMPATIBLE, server.url("/v1").toString(), "m", allowHttp = true, allowNoKey = true)
+            field("sessionProviders").set(service, ctor.newInstance(config, "", true, null, null, null))
+            val placed = mutableListOf<Placement>()
+            val callback: (Placement) -> Unit = { placed += it }
+            DictationOverlayService::class.java.getDeclaredMethod("runVoiceCommand", String::class.java, String::class.java, Boolean::class.javaPrimitiveType, Function1::class.java)
+                .apply { isAccessible = true }.invoke(service, "make it formal", dictated, false, callback)
+            screenOff()
+            until("the answer on the clipboard") { clipText() == "Formal words" }
+            return placed
+        } finally { server.shutdown() }
+    }
+
+    @Test fun `a command answer that arrives with the screen off does not replace the field`() {
+        val info = focusedField()
+        assertEquals(emptyList<Placement>(), commandAnsweredUnseen(dictated = null))
+        assertEquals("nothing was done to the field", 0, shadowOf(info).performedActions.size)
+        assertEquals(true, sensitive())
+    }
+
+    @Test fun `a command answer on dictated words that arrives with the screen off is copied, not pasted`() {
+        val info = focusedField()
+        assertEquals(listOf(Placement.CLIPBOARD), commandAnsweredUnseen(dictated = words))
+        assertEquals(0, shadowOf(info).performedActions.size)
+        assertEquals(true, sensitive())
+    }
+
     private fun startOverlayTake() { controller.start(copyOnReady = true, fromOverlay = true); idleFor(50) }
 
     @Test fun `the screen turning off ends a floating mic take through stop and never cancels it`() {

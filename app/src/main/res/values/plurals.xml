@@ -4,6 +4,10 @@
         <item quantity="one">%1$d of 3 setup steps complete</item>
         <item quantity="other">%1$d of 3 setup steps complete</item>
     </plurals>
+    <plurals name="notes_unreadable">
+        <item quantity="one">%1$d note could not be read. It is still stored on this phone.</item>
+        <item quantity="other">%1$d notes could not be read. They are still stored on this phone.</item>
+    </plurals>
     <plurals name="notes_match">
         <item quantity="one">%1$d note matches</item>
         <item quantity="other">%1$d notes match</item>
@@ -175,5 +179,9 @@
     <plurals name="insights_head_words_past">
         <item quantity="one">You dictated %1$s word</item>
         <item quantity="other">You dictated %1$s words</item>
+    </plurals>
+    <plurals name="recap_empty_body">
+        <item quantity="one">A recap needs at least %1$d saved dictation in a past month or year. From December, this year counts too.</item>
+        <item quantity="other">A recap needs at least %1$d saved dictations in a past month or year. From December, this year counts too.</item>
     </plurals>
 </resources>

@@ -53,7 +53,6 @@ import dev.sudharsana.babbleflow.ui.components.Section
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Everything the card shows, computed off the main thread. [previousLabel] names the period the arrows compare with, such as "September". */
@@ -167,7 +166,7 @@ internal fun pausedLabel(c:android.content.Context,state:LabelRunState):String=c
         TextButton({asList=!asList},Modifier.heightIn(min=48.dp).testTag("tone-list-toggle")) {Text(if(asList)stringResource(R.string.l10n_set_themes_hide_list) else stringResource(R.string.l10n_set_themes_show_list))}
         if(asList)model.tone.weeks.forEach {w->
             val text=w.counts.entries.joinToString(", ") {"${it.key} ${it.value}"}
-            ListRow(stringResource(R.string.l10n_set_themes_week_from, w.week, w.start.format(DateTimeFormatter.ofPattern("d MMM"))),supporting=text,supportingMaxLines=3)
+            ListRow(stringResource(R.string.l10n_set_themes_week_from, w.week, localeDate(w.start, "MMMd")),supporting=text,supportingMaxLines=3)
         }
         MutedText(stringResource(R.string.l10n_fin_c_reading_caveat),Modifier.padding(top=Spacing.s12))
         TextButton({confirm=true},Modifier.heightIn(min=48.dp).testTag("themes-forget")) {Text(stringResource(R.string.l10n_set_themes_forget))}

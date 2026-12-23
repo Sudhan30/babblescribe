@@ -43,12 +43,13 @@ class MeetingViewEditedUiTest {
         val repo = TranscriptRepository.get(app)
         val epoch = runBlocking { repo.policy() }.epoch
         VoiceRecordingStore.get(app).let { r -> r.create(id, 16000); r.append(id, ByteArray(9600)); r.modify(id) { it.copy(status = "complete") } }
-        runBlocking { repo.save(TranscriptEntry(id = id, text = "Original words", recordingId = id, source = "meeting", title = "Planning", activeVersionId = "v-first"), repo.policy()) }
+        val segments = listOf(SpeakerSegment("A", 0, 5_000, "Hello all."))
+        runBlocking { repo.save(TranscriptEntry(id = id, text = MeetingNoteText.build(segments), recordingId = id, source = "meeting", title = "Planning", activeVersionId = "v-first"), repo.policy()) }
         val versionId = "v-first"
         val meetings = MeetingRuntime.get(app)
         meetings.putMeeting(MeetingRecord(id, MeetingStatus.READY, updatedAt = 5), epoch)
         meetings.putPass(id, SpeakerPass("p1", 1, versionId = versionId, speakers = listOf(SpeakerInfo("A", "s0", 5_000)),
-            segments = listOf(SpeakerSegment("A", 0, 5_000, "Hello all."))), epoch, emptySet())
+            segments = segments), epoch, emptySet())
         return id
     }
 
@@ -92,10 +93,45 @@ class MeetingViewEditedUiTest {
     }
 
     @Test fun `editedSince is false when the active version has a pass and true when it has none`() {
-        val pass = SpeakerPass("p", 1, versionId = "v1")
-        assertFalse(MeetingViewModel.editedSince(listOf(pass), "v1"))
-        assertFalse(MeetingViewModel.editedSince(listOf(pass), null))
-        assertTrue(MeetingViewModel.editedSince(listOf(pass), "v2"))
-        assertFalse(MeetingViewModel.editedSince(listOf(SpeakerPass("q", 1)), "v2"))
+        val pass = SpeakerPass("p", 1, versionId = "v1", segments = listOf(SpeakerSegment("A", 0, 5_000, "Hello.")))
+        val own = MeetingNoteText.build(pass.segments)
+        assertFalse(MeetingViewModel.editedSince(listOf(pass), "v1", own))
+        assertFalse(MeetingViewModel.editedSince(listOf(pass), null, "anything"))
+        assertTrue(MeetingViewModel.editedSince(listOf(pass), "v2", own))
+        assertTrue("an edit saved into the pass's own version", MeetingViewModel.editedSince(listOf(pass), "v1", "anything"))
+    }
+
+    @Test fun `a pass with no version is compared by its text, with stored names or default labels`() {
+        val pass = SpeakerPass("q", 1, segments = listOf(SpeakerSegment("A", 0, 5_000, "Hello all."), SpeakerSegment("B", 6_000, 9_000, "Hi.")))
+        val plain = "Speaker A · 00:00:00\nHello all.\n\nSpeaker B · 00:00:06\nHi."
+        val record = MeetingRecord("m", MeetingStatus.READY, updatedAt = 1, names = mapOf("q" to mapOf("A" to "Priya")))
+        assertTrue(MeetingViewModel.editedSince(listOf(pass), "v2", "Edited words", record))
+        assertFalse(MeetingViewModel.editedSince(listOf(pass), "v2", plain, record))
+        assertFalse(MeetingViewModel.editedSince(listOf(pass), "v2", plain.replace("Speaker A", "Priya"), record))
+        assertFalse(MeetingViewModel.editedSince(listOf(pass), null, "Edited words", record))
+        // Moves and merges count.
+        val merged = pass.copy(merges = mapOf("B" to "A"))
+        assertFalse(MeetingViewModel.editedSince(listOf(merged), "v2", plain.replace("Speaker B", "Speaker A"), record))
+    }
+
+    @Test fun `an edit of a first pass note, which never had a version, raises the banner and Copy uses the edited text`() {
+        val app = compose.activity
+        val id = "m" + UUID.randomUUID().toString().take(8)
+        val repo = TranscriptRepository.get(app)
+        val epoch = runBlocking { repo.policy() }.epoch
+        VoiceRecordingStore.get(app).let { r -> r.create(id, 16000); r.append(id, ByteArray(9600)); r.modify(id) { it.copy(status = "complete") } }
+        val segments = listOf(SpeakerSegment("A", 0, 5_000, "Hello all."))
+        runBlocking { repo.save(TranscriptEntry(id = id, text = MeetingNoteText.build(segments), recordingId = id, source = "meeting"), repo.policy()) }
+        assertNull(runBlocking { repo.entry(id) }!!.activeVersionId)
+        val meetings = MeetingRuntime.get(app)
+        meetings.putMeeting(MeetingRecord(id, MeetingStatus.READY, updatedAt = 5), epoch)
+        meetings.putPass(id, SpeakerPass("p1", 1, versionId = null, speakers = listOf(SpeakerInfo("A", "s0", 5_000)), segments = segments), epoch, emptySet())
+        open(id)
+        compose.onAllNodesWithTag("meeting-view-edited").assertCountEquals(0)
+        edit(id, "Corrected words")
+        assertNotNull(runBlocking { repo.entry(id) }!!.activeVersionId)
+        compose.waitUntilIdling { compose.onAllNodesWithTag("meeting-view-edited").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("meeting-view-copy").performClick()
+        assertEquals("Corrected words", clip())
     }
 }

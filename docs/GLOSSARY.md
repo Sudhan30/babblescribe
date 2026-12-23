@@ -62,6 +62,7 @@ The English column is the source. The other columns are proposed words, not yet 
 | advanced | Advanced | Avanzado | Avancé | Avanzate | 詳細設定 | Avançado | Дополнительно | Gelişmiş | 高级 |
 | service | Service | Servicio | Service | Servizio | サービス | Serviço | Сервис | Hizmet | 服务 |
 | backup (of speech) | Backup | Respaldo | Secours | Riserva | 予備 | Reserva | Запасной вариант | Yedek seçenek | 备用 |
+| recap (weekly, and month and year) | Recap | Resumen | Récap | Riepilogo | ふりかえり | Resumo | Итоги | Özet | 回顾 |
 
 Polishing and Edit are never the same word in a locale. Turkish: the polishing word is "iyileştirme" or "iyileştir"; "düzenle" is only for Edit, "düzelt" is only for correcting a single word, and never "cila". Decided on 2026-12-16 (the owner delegated the decision). French: retouche or retoucher. Russian: улучшение or улучшить. Brazilian Portuguese: refinamento or refinar. Spanish: the writing connection is "conexión de redacción", never "de escritura". "Private session" is Приватный сеанс, Özel oturum and 私密会话 everywhere, and "Their terms apply" is condizioni in Italian and 利用条件 in Japanese. `GlossaryPolishingWordsTest` checks the retired words.
 
@@ -87,7 +88,7 @@ Polishing and Edit are never the same word in a locale. Turkish: the polishing w
 | voice note | A take started from the Quick Settings tile, the home screen widget or the Voice note launcher shortcut. | Same word as the `quick_tile_label` string in every locale. |
 | writing connection | The connection that Voice commands and Shape your thoughts use. | Not "text model", "text connection" or "text service". Polishing has its own connections. |
 | detect automatically | The language choice that lets the model decide. | One phrase on Home, Settings and the share sheet. The keyboard key may say "Auto" because it is a few characters wide. |
-| private session | A take that is not saved or uploaded, set on the Recorder. | Never "private take" in a label or a trace line. |
+| private session | A take that is not saved to history or synced, set on the Recorder. Its audio still reaches a speech service or server unless that speech step skips private sessions, so never write that it is not sent. | Never "private take" in a label or a trace line. |
 | shared audio | The notes made from a voice note shared in from another app, and the filter chip that lists them. | The chip is hidden when Share audio in is off. Other chips on Notes: All, Pinned, Meetings. |
 | advanced | The one Settings page that lists every expert screen: the flows, models on this phone, connections, My GPU server, usage and writing ([simple-by-default](designs/simple-by-default.md)). | One word for the row, the page title and every pointer to it, such as "Change it in Advanced". Not "Expert", "Developer" or "More options". |
 | service | A company's speech or text service that the user reaches with their own key, as the simple pages name it ("Private sessions are not sent to this service"). | The simple word for what Advanced calls a connection. Not "provider" on a simple page. "Connection" stays the word for the saved entry in Advanced. |

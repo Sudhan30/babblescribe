@@ -44,11 +44,12 @@ class MeetingViewPageUiTest {
         val repo = TranscriptRepository.get(app)
         val epoch = runBlocking { repo.policy() }.epoch
         VoiceRecordingStore.get(app).let { r -> r.create(id, 16000); r.append(id, ByteArray(9600)); r.modify(id) { it.copy(status = "complete") } }
-        runBlocking { repo.save(TranscriptEntry(id = id, text = "Plain meeting words", recordingId = id, source = "meeting", title = "Planning", activeVersionId = "v-first"), repo.policy()) }
+        val segments = List(lines) { SpeakerSegment(if (it % 2 == 0) "A" else "B", it * 6_000L, it * 6_000L + 5_000, "Line number $it.") }
+        runBlocking { repo.save(TranscriptEntry(id = id, text = if (withPass) MeetingNoteText.build(segments) else "Plain meeting words", recordingId = id, source = "meeting", title = "Planning", activeVersionId = "v-first"), repo.policy()) }
         val meetings = MeetingRuntime.get(app)
         meetings.putMeeting(MeetingRecord(id, MeetingStatus.READY, updatedAt = 5), epoch)
         if (withPass) meetings.putPass(id, SpeakerPass("p1", 1, versionId = if (edited) "v-old" else "v-first", speakers = listOf(SpeakerInfo("A", "s0", 5_000), SpeakerInfo("B", "s1", 3_000)),
-            segments = List(lines) { SpeakerSegment(if (it % 2 == 0) "A" else "B", it * 6_000L, it * 6_000L + 5_000, "Line number $it.") }), epoch, emptySet())
+            segments = segments), epoch, emptySet())
         return id
     }
 

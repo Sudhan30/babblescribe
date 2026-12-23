@@ -61,6 +61,8 @@ internal class AuditApp(
     /** The cipher of this walk's stores, so the Meeting view's own stores (it reads the shared ones) can be made on demand. */
     private var cipher: AesHistoryCipher? = null
     private var meetingStoresMade = false
+    private var history: TranscriptRepository? = null
+    private var lastMonthSeeded = false
 
     /** The name of this configuration, for the output folder. */
     val name: String get() = "${if (dark) "dark" else "light"}-${c.resources.configuration.screenWidthDp}x${c.resources.configuration.screenHeightDp}-$scale-${if (populated) "populated" else "empty"}"
@@ -79,6 +81,7 @@ internal class AuditApp(
         val cipher = AesHistoryCipher { key }
         this.cipher = cipher
         val history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "audit-${UUID.randomUUID()}.db"), cipher))
+        this.history = history
         val recordings = VoiceRecordingStore.createForTest(File(c.cacheDir, "audit-recordings-${UUID.randomUUID()}"), cipher)
         if (populated) populate(history, recordings)
         // The font scale is the activity's real configuration (`@Config(fontScale = ...)` on the test), not a fake LocalDensity: a dialog or a sheet is its
@@ -193,6 +196,21 @@ internal class AuditApp(
 
     private fun showMeetingView() { compose.runOnIdle { meetingViewShown = MEETING_VIEW_ID }; compose.awaitTag("meeting-view-dock") }
 
+    private fun seedLastMonth() {
+        if (!populated || lastMonthSeeded) return
+        lastMonthSeeded = true
+        val zone = java.time.ZoneId.systemDefault()
+        val day = java.time.LocalDate.now().withDayOfMonth(1).minusDays(15)
+        val repo = checkNotNull(history)
+        runBlocking {
+            repeat(4) { index ->
+                val text = "A synthetic sentence from last month for the recap. ".repeat(30 + index)
+                repo.save(TranscriptEntry(id = "audit-recap-$index", createdAt = day.minusDays(index.toLong()).atTime(9, 0).atZone(zone).toInstant().toEpochMilli(),
+                    text = text, original = text, durationMs = 61000, languages = setOf("en")), repo.policy())
+            }
+        }
+    }
+
     /** What a new install sees: no model, no connection, no stored speech choice, so Home opens the First Run flow. */
     private fun unconfigure() {
         // Written straight to the prefs: Connections.remove reaches for the Keystore, which a JVM test does not have.
@@ -216,6 +234,11 @@ internal class AuditApp(
         compose.onNodeWithTag("take-audit-take-only").performScrollTo().performClick()
         compose.awaitTag("audio-only-detail")
     }), Visit(MEETING_VIEW, Routes.HOME, prepare = ::seedMeetingView, then = { showMeetingView() })) else emptyList()) + listOf(
+        // The recap card needs a month or a year behind it, so last month's notes are added here, after the visits that count this week's.
+        Visit(RECAP_CARD, Routes.INSIGHTS, prepare = ::seedLastMonth, then = {
+            if (populated) { compose.awaitTag("insight-period-recap"); compose.onNodeWithTag("insight-period-recap").performScrollTo(); compose.waitForIdle() }
+        }),
+        Visit(Routes.RECAP, Routes.RECAP, prepare = ::seedLastMonth, then = { compose.awaitTag(if (populated) "recap-picture" else "recap-empty") }),
         // Last: it removes the connection and the stored choice the other visits need.
         Visit(FIRST_RUN, Routes.HOME, prepare = ::unconfigure, then = { compose.awaitTag("first-run-card-phone") }),
     )
@@ -405,6 +428,7 @@ internal class AuditApp(
         /** Pop-ups that are audited alone: the test tag of the pop-up's own root. The screen behind is audited under its own surface name. */
         private val POPUP_ROOTS = mapOf("licences-third-party-notice" to "legal-text-dialog")
         private const val AUDIO_ONLY = "audio-only-note"
+        private const val RECAP_CARD = "insights-recap-card"
         private const val FIRST_RUN = "first-run"
         private const val MEETING_VIEW = "meeting-view"
         private const val MEETING_VIEW_MORE = "meeting-view-more-menu"
@@ -416,6 +440,6 @@ internal class AuditApp(
 
         /** The newest screens. A walk that never reached one of them has silently stopped auditing it, so both tests assert these were visited. */
         fun newScreens(populated: Boolean): Set<String> =
-            setOf(Routes.ADVANCED, FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED, INSIGHTS_DETAILS, INSIGHTS_DETAILS_BOTTOM) + (if (populated) setOf(AUDIO_ONLY, MEETING_VIEW, MEETING_VIEW_MORE) else setOf("plain-key-form"))
+            setOf(Routes.ADVANCED, Routes.RECAP, RECAP_CARD, FIRST_RUN, "first-run-model", "share-sheet", "connection-editor-guided", MEETING_SAVED, MEETING_INTERRUPTED, INSIGHTS_DETAILS, INSIGHTS_DETAILS_BOTTOM) + (if (populated) setOf(AUDIO_ONLY, MEETING_VIEW, MEETING_VIEW_MORE) else setOf("plain-key-form"))
     }
 }

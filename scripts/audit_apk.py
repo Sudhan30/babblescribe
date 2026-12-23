@@ -2,10 +2,15 @@
 """Read-only release APK inspection. This is evidence, not a malware or MASVS certification.
 
 Uses the installed Android SDK, Java and readelf. Never uploads the APK or prints
-matched credential values. Supply the expected public signing certificate fingerprint.
+matched credential values.
+
+A release needs the signing certificate: --pinned-certificate (the public release fingerprint in build_site.py)
+or --certificate FINGERPRINT. --no-signature runs every other check, for the unsigned APKs that CI builds, and
+says in its output that the certificate was not checked. One of the three must be given.
 """
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -18,11 +23,54 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 A = '{http://schemas.android.com/apk/res/android}'
+CERTIFICATE_NOT_CHECKED = 'NOT CHECKED (--no-signature): this run is not a release check'
 
 
-def run(args, env=None):
-    return subprocess.run([str(a) for a in args], check=True, capture_output=True,
-                          text=True, env=env).stdout
+def shape(node):
+    """An element with every attribute and child, so an exact comparison sees any addition."""
+    return (node.tag, tuple(sorted(node.attrib.items())), tuple(shape(child) for child in node))
+
+
+# The only package visibility the app asks for: which browsers offer the browser panel (ADR 0013). It names no app.
+BROWSER_PANEL_QUERY = ('intent', (), (('action', ((A + 'name', 'android.support.customtabs.action.CustomTabsService'),), ()),))
+# Every child of <queries> in the merged manifest, per flavor. No library adds one to either flavor today.
+EXPECTED_QUERIES = {'oss': (BROWSER_PANEL_QUERY,), 'play': (BROWSER_PANEL_QUERY,)}
+
+
+def queries_pinned(manifest, flavor):
+    blocks = manifest.findall('queries')
+    return all(not block.attrib for block in blocks) and tuple(
+        shape(child) for block in blocks for child in block) == EXPECTED_QUERIES[flavor]
+
+
+def sibling(name):
+    """Another script of this folder, loaded by path: python3 -I keeps the folder off sys.path."""
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parent / (name + '.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# The manifest rules this check shares with scripts/check_play_manifest.py.
+rules = sibling('check_play_manifest')
+run = rules.run_tool
+# Where native code may be. Anything that starts with the ELF magic, whatever its name, must match.
+NATIVE_LIBRARY_PATH = r'lib/arm64-v8a/[^/]+\.so'
+
+
+def pinned_certificate():
+    """The public release certificate fingerprint, read the way scripts/check_apk_signer.py reads it."""
+    return sibling('check_apk_signer').pinned_fingerprint()
+
+
+def zip_aligned(build, apk):
+    """zipalign says nothing on success without -v, so ask for the verbose form and require its success line."""
+    try:
+        done = subprocess.run([str(build / 'zipalign'), '-c', '-v', '-P', '16', '4', str(apk)], capture_output=True,
+                              text=True, errors='replace')
+    except OSError as error:
+        raise SystemExit(f'could not run zipalign: {error.strerror or error}')
+    return done.returncode == 0 and 'Verification successful' in (done.stdout or '')
 
 
 def dex_classes(data):
@@ -56,7 +104,7 @@ def alignment_checks(apk, sdk):
     """The 16 KB page size checks only: the zip is aligned for it and every native library has LOAD segments aligned to it.
     Needs zipalign from the SDK build-tools and readelf. Works on an unsigned APK, reads only, and uses no network."""
     build = sorted((sdk / 'build-tools').iterdir())[-1]
-    zip_ok = subprocess.run([str(build / 'zipalign'), '-c', '-P', '16', '4', str(apk)], capture_output=True).returncode == 0
+    zip_ok = zip_aligned(build, apk)
     libraries = {}
     with zipfile.ZipFile(apk) as archive, tempfile.TemporaryDirectory(prefix='babblescribe-apk-align-') as scratch:
         for name in archive.namelist():
@@ -71,29 +119,38 @@ def alignment_checks(apk, sdk):
             'native_load_alignment_16k': bool(libraries) and all(libraries.values())}, [n for n, ok in libraries.items() if not ok]
 
 
+def file_provider_paths_narrow(paths):
+    """Only the two cache folders the app shares from, each once, and nothing wider. `paths` is the compiled file_paths element."""
+    return paths is not None and all(node.tag == 'cache-path' for node in paths) and sorted(
+        node.get('path') or '' for node in paths) == ['recap-pictures/', 'voice-exports/']
+
+
 def inspect(apk, flavor, certificate, sdk, jdk):
+    """Every check on a built APK. With certificate None the signature is not looked at (--no-signature)."""
     env = dict(os.environ, JAVA_HOME=str(jdk), PATH=str(jdk / 'bin') + os.pathsep + os.environ.get('PATH', ''))
     build = sorted((sdk / 'build-tools').iterdir())[-1]
     analyzer = sdk / 'cmdline-tools/latest/bin/apkanalyzer'
-    signing = run([jdk / 'bin/java', '-jar', build / 'lib/apksigner.jar', 'verify',
-                   '--verbose', '--print-certs', apk], env)
-    fingerprints = set(re.findall(r'certificate SHA-256 digest: ([0-9a-f]{64})', signing))
-    actual = next(iter(fingerprints)) if len(fingerprints) == 1 else None
-    expected = certificate.replace(':', '').lower()
-    checks = {'signature_verified': True, 'certificate_matches': fingerprints == {expected}}
+    signing, actual, checks = '', None, {}
+    if certificate is not None:
+        signing = run([jdk / 'bin/java', '-jar', build / 'lib/apksigner.jar', 'verify',
+                       '--verbose', '--print-certs', apk], env)
+        fingerprints = set(re.findall(r'certificate SHA-256 digest: ([0-9a-f]{64})', signing))
+        actual = next(iter(fingerprints)) if len(fingerprints) == 1 else None
+        expected = certificate.replace(':', '').lower()
+        checks = {'signature_verified': True, 'certificate_matches': fingerprints == {expected}}
     xml = run([analyzer, 'manifest', 'print', apk], env)
     manifest = ET.fromstring(xml)
     app = manifest.find('application')
     assert app is not None
     checks.update({
         'package_matches': manifest.get('package') == 'dev.sudharsana.babblescribe',
-        'not_debuggable': app.get(A + 'debuggable', 'false') == 'false',
-        'not_test_only': app.get(A + 'testOnly', 'false') == 'false',
-        'platform_backup_disabled': app.get(A + 'allowBackup') == 'false',
-        'no_package_queries': manifest.find('queries') is None,
+        'not_debuggable': rules.is_off(app.get(A + 'debuggable')),
+        'not_test_only': rules.is_off(app.get(A + 'testOnly')),
+        'platform_backup_disabled': rules.is_off(app.get(A + 'allowBackup'), default='true'),
+        'queries_pinned': queries_pinned(manifest, flavor),
     })
     allowlist = json.loads((ROOT / 'play/manifest-allowlist.json').read_text())
-    permissions = sorted(p.get(A + 'name') for p in manifest.findall('uses-permission'))
+    permissions = sorted(rules.requested_permissions(manifest))
     checks['permissions_within_allowlist'] = set(permissions) <= set(allowlist['permissions'])
     exported = []
     components = []
@@ -104,32 +161,24 @@ def inspect(apk, flavor, certificate, sdk, jdk):
         name = child.get(A + 'name', '')
         if name.startswith('.'):
             name = package + name
-        public = child.get(A + 'exported') == 'true'
+        public = rules.is_exported(child)
         permission = child.get(A + 'permission', app.get(A + 'permission'))
         components.append({'kind': child.tag, 'name': name, 'exported': public, 'permission': permission})
         if public:
             exported.append(child.tag + ':' + name)
     checks['exported_components_within_allowlist'] = set(exported) <= set(allowlist['exported_components'])
-    expected_permissions = {
-        'dev.sudharsana.babbleflow.VoiceKeyboardService': 'android.permission.BIND_INPUT_METHOD',
-        'androidx.work.impl.background.systemjob.SystemJobService': 'android.permission.BIND_JOB_SERVICE',
-        'androidx.work.impl.diagnostics.DiagnosticsReceiver': 'android.permission.DUMP',
-        'androidx.profileinstaller.ProfileInstallReceiver': 'android.permission.DUMP',
-        'com.google.android.gms.auth.api.signin.RevocationBoundService': 'com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION',
-    }
-    checks['exported_service_receiver_permissions_pinned'] = all(
-        c['permission'] == expected_permissions.get(c['name']) and c['name'] in expected_permissions
-        for c in components if c['exported'] and c['kind'] in ('service', 'receiver'))
+    # Each exported component keeps exactly the permission the allowlist records ("" for none); one it does not record fails.
+    pinned = allowlist['exported_component_permissions']
+    checks['exported_component_permissions_pinned'] = all(
+        pinned.get(c['kind'] + ':' + c['name']) == (c['permission'] or '')
+        for c in components if c['exported'])
     checks['file_provider_private'] = all(not c['exported'] for c in components if c['kind'] == 'provider')
-    checks['no_debug_certificate'] = 'Android Debug' not in signing
-    alignment = subprocess.run([str(build / 'zipalign'), '-c', '-P', '16', '4', str(apk)], capture_output=True)
-    checks['zip_alignment_16k'] = alignment.returncode == 0
-    patterns = {
-        'private_key': rb'-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----',
-        'google_api_key': rb'AIza[0-9A-Za-z_-]{35}',
-        'provider_secret': rb'sk-(?:proj-|ant-)?[A-Za-z0-9_-]{24,}',
-        'aws_access_key': rb'AKIA[A-Z0-9]{16}',
-    }
+    checks['uri_grants_only_on_file_provider'] = all(
+        rules.is_off(provider.get(A + 'grantUriPermissions')) and provider.find('grant-uri-permission') is None
+        for provider in app.findall('provider') if provider.get(A + 'name') != 'androidx.core.content.FileProvider')
+    if certificate is not None:
+        checks['no_debug_certificate'] = 'Android Debug' not in signing
+    checks['zip_alignment_16k'] = zip_aligned(build, apk)
     secrets = []
     native = []
     classes = []
@@ -138,14 +187,17 @@ def inspect(apk, flavor, certificate, sdk, jdk):
         checks['unique_zip_paths'] = len(names) == len(set(names))
         checks['safe_zip_paths'] = all(not n.startswith('/') and '..' not in Path(n).parts for n in names)
         checks['zip_integrity'] = archive.testzip() is None
+        stray_native_code = []
         checks['no_embedded_private_key_containers'] = not any(n.lower().endswith(('.p12', '.pfx', '.jks', '.keystore', '.key')) for n in names)
         for entry in archive.infolist():
             name = entry.filename
             data = archive.read(name)
+            if data.startswith(b'\x7fELF') and not re.fullmatch(NATIVE_LIBRARY_PATH, name):
+                stray_native_code.append(name)
             if name.endswith('.dex'):
                 classes.extend(dex_classes(data))
-            if name.endswith(('.dex', '.xml', '.json', '.txt', '.properties', '.pem', '.key', '.p12', '.jks')):
-                for label, pattern in patterns.items():
+            if name.endswith(('.dex', '.arsc', '.xml', '.json', '.txt', '.properties', '.pem', '.key', '.p12', '.jks')):
+                for label, pattern in rules.CREDENTIAL_PATTERNS.items():
                     count = len(re.findall(pattern, data))
                     if count:
                         secrets.append({'file': name, 'pattern': label, 'matches': count})
@@ -166,6 +218,7 @@ def inspect(apk, flavor, certificate, sdk, jdk):
                     'stack_canary_symbol': '__stack_chk_fail' in symbols,
                     'dependencies': re.findall(r'\(NEEDED\).*?\[([^]]+)\]', dynamic),
                 })
+    checks['native_code_only_in_arm64_libraries'] = not stray_native_code
     checks['no_credential_pattern_matches'] = not secrets
     checks['arm64_only'] = {n['file'].split('/')[1] for n in native} == {'arm64-v8a'}
     checks['native_nx_relro_now'] = all(n['non_executable_stack'] and n['relro'] and n['immediate_binding'] for n in native)
@@ -174,12 +227,10 @@ def inspect(apk, flavor, certificate, sdk, jdk):
     checks['no_unit_test_framework_code'] = not any(c.startswith((b'Lorg/robolectric/', b'Lorg/junit/', b'Lokhttp3/mockwebserver/', b'Landroidx/compose/ui/test/')) for c in classes)
     resources = run([build / 'aapt2', 'dump', 'resources', apk])
     def compiled_xml(name, manifest_reference):
-        match = re.search(r'resource (0x[0-9a-f]+) xml/' + re.escape(name) + r'\s+.*?\(file\) (\S+) type=XML', resources, re.S)
-        if not match:
+        found = rules.single_xml_file(resources, name)
+        if found is None or manifest_reference != '@ref/' + found[0]:
             return None
-        if manifest_reference != '@ref/' + match.group(1):
-            return None
-        return ET.fromstring(run([analyzer, 'resources', 'xml', '--file', match.group(2), apk], env))
+        return ET.fromstring(run([analyzer, 'resources', 'xml', '--file', found[1], apk], env))
 
     def excluded(element):
         domains = {'root', 'file', 'database', 'sharedpref', 'external'}
@@ -191,22 +242,27 @@ def inspect(apk, flavor, certificate, sdk, jdk):
     checks['compiled_backup_excludes_app_domains'] = excluded(backup)
     checks['compiled_cloud_and_device_transfer_exclude_app_domains'] = extraction is not None and all(
         excluded(extraction.find(kind)) for kind in ('cloud-backup', 'device-transfer'))
+    accessibility = rules.single_xml_file(resources, 'accessibility_service_config')
+    checks['compiled_accessibility_config_single'] = all(
+        accessibility is not None and meta.get(A + 'resource') == '@ref/' + accessibility[0]
+        for service in app.findall('service') for meta in service.findall('meta-data')
+        if meta.get(A + 'name') == rules.ACCESSIBILITY_META)
     provider_references = [meta.get(A + 'resource') for provider in app.findall('provider')
                            for meta in provider.findall('meta-data')
                            if meta.get(A + 'name') == 'android.support.FILE_PROVIDER_PATHS']
     paths = compiled_xml('file_paths', provider_references[0]) if len(provider_references) == 1 else None
-    checks['compiled_file_provider_paths_narrow'] = paths is not None and len(paths) == 1 and all(
-        node.tag == 'cache-path' and node.get('path') == 'voice-exports/' for node in paths)
+    checks['compiled_file_provider_paths_narrow'] = file_provider_paths_narrow(paths)
     policy = compiled_xml('network_security_config', app.get(A + 'networkSecurityConfig'))
     checks['network_policy_present'] = policy is not None
     cleartext = None
     if policy is not None:
-        cleartext = any(node.get('cleartextTrafficPermitted') == 'true' for node in policy.iter())
-        checks['play_blocks_cleartext'] = flavor != 'play' or (not cleartext and app.get(A + 'usesCleartextTraffic', 'false') == 'false')
+        cleartext = not all(rules.is_off(node.get('cleartextTrafficPermitted')) for node in policy.iter())
+        checks['play_blocks_cleartext'] = flavor != 'play' or (not cleartext and rules.is_off(app.get(A + 'usesCleartextTraffic')))
         checks['no_custom_trust_anchor_override'] = not any(node.tag in ('trust-anchors', 'debug-overrides') for node in policy.iter())
     return {
         'apk': str(apk), 'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(), 'bytes': apk.stat().st_size,
         'flavor': flavor, 'version_name': manifest.get(A + 'versionName'), 'version_code': manifest.get(A + 'versionCode'),
+        'certificate': 'checked' if certificate is not None else CERTIFICATE_NOT_CHECKED,
         'certificate_sha256': actual, 'checks': checks,
         'permissions': permissions, 'components': components, 'native_libraries': native,
         'defined_dex_classes': len(classes), 'credential_pattern_matches': secrets,
@@ -225,24 +281,37 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apk', type=Path, required=True)
     parser.add_argument('--flavor', choices=('oss', 'play'), default='oss')
-    parser.add_argument('--certificate')
+    signature = parser.add_mutually_exclusive_group()
+    signature.add_argument('--certificate', help='expected signing certificate SHA-256')
+    signature.add_argument('--pinned-certificate', action='store_true', help='expect the public release certificate')
+    signature.add_argument('--no-signature', action='store_true',
+                           help='skip the certificate checks and say so. Never enough for a release.')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--alignment-only', action='store_true',
                         help='Only check 16 KB alignment (zip and native libraries). Works on an unsigned APK; needs no certificate or output file.')
     args = parser.parse_args()
+    if args.alignment_only and (args.certificate is not None or args.pinned_certificate):
+        parser.error('--alignment-only checks no certificate: drop it, or run the full check without --alignment-only')
     if args.alignment_only:
         checks, misaligned = alignment_checks(args.apk.resolve(), sdk_root())
         print(json.dumps({'apk': str(args.apk), 'checks': checks, 'misaligned_libraries': misaligned}, indent=2))
         raise SystemExit(0 if all(checks.values()) else 1)
-    if not args.certificate or not args.output:
-        parser.error('--certificate and --output are required unless --alignment-only is given')
+    if not (args.certificate or args.pinned_certificate or args.no_signature):
+        parser.error('give --pinned-certificate, --certificate or --no-signature (or --alignment-only)')
+    if not args.no_signature and not args.output:
+        parser.error('--output is required for a release check')
+    if not os.environ.get('JAVA_HOME'):
+        parser.error('set JAVA_HOME')
+    certificate = pinned_certificate() if args.pinned_certificate else args.certificate
     sdk = sdk_root()
     jdk = Path(os.environ['JAVA_HOME'])
-    report = inspect(args.apk.resolve(), args.flavor, args.certificate, sdk, jdk)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2) + '\n')
+    report = inspect(args.apk.resolve(), args.flavor, certificate, sdk, jdk)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, indent=2) + '\n')
     failed = [name for name, passed in report['checks'].items() if not passed]
-    print(json.dumps({'version': report['version_name'], 'sha256': report['sha256'], 'checks': report['checks'], 'report': str(args.output)}, indent=2))
+    print(json.dumps({'version': report['version_name'], 'sha256': report['sha256'], 'certificate': report['certificate'],
+                      'checks': report['checks'], 'failed': failed, 'report': str(args.output) if args.output else None}, indent=2))
     raise SystemExit(1 if failed else 0)
 
 

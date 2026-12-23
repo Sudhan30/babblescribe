@@ -3,6 +3,9 @@ package dev.sudharsana.babbleflow
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.getOrNull
@@ -216,6 +219,146 @@ class ToolsAndDataScreensTest {
         compose.onNodeWithText(app.getString(R.string.archive_use_key_yes)).performClick()
         shown(app.getString(R.string.archive_restored_key_failed, 0))
         assertEquals(stored, failing.read())
+    }
+
+    // A stored key is never replaced by a create button
+
+    @Test fun `the card offers export as soon as the other card stores a key`() {
+        var hasKey by androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent { BabbleFlowTheme(false) { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { VoiceArchiveSection(app, keys, hasKey) } } }
+        compose.onNodeWithTag("archive-create-key").assertExists()
+        keys.write(goodKey); hasKey = true
+        compose.waitForIdle()
+        compose.onNodeWithTag("archive-create-key").assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.archive_export_button)).assertExists()
+    }
+
+    // The run outlives the screen
+
+    /** Holds the chosen file back until the test lets the restore read it. */
+    private class HeldResolver(private val gate: java.util.concurrent.CountDownLatch, private val bytes: ByteArray) : java.io.InputStream() {
+        private val source = bytes.inputStream()
+        override fun read(): Int { gate.await(); return source.read() }
+        override fun read(b: ByteArray, off: Int, len: Int): Int { gate.await(); return source.read(b, off, len) }
+    }
+
+    @Test fun `a restore running while the screen is left still reports and still asks about its key`() {
+        val stored = goodKey; keys.write(stored); val other = goodKey
+        val bytes = java.io.ByteArrayOutputStream().also { VoiceArchive.export(archiveStore, it, other) }.toByteArray()
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val uri = android.net.Uri.parse("content://held.test/archive")
+        org.robolectric.Shadows.shadowOf(app.contentResolver).registerInputStream(uri, HeldResolver(gate, bytes))
+        var onScreen by androidx.compose.runtime.mutableStateOf(true)
+        showLeavable(uri) { onScreen }
+        typeKeyAndRestore(other)
+        onScreen = false; compose.waitForIdle()
+        onScreen = true; compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.archive_export_button)).assertIsNotEnabled()
+        gate.countDown()
+        shown(app.getString(R.string.archive_use_key_body))
+        shown(app.getString(R.string.archive_restored, 0))
+        assertEquals(stored, keys.read())
+    }
+
+    @Test fun `leaving the screen with no run in progress forgets the typed key and the result`() {
+        val stored = goodKey; keys.write(stored); val other = goodKey
+        var onScreen by androidx.compose.runtime.mutableStateOf(true)
+        showLeavable(archiveFile(stored)) { onScreen }
+        typeKeyAndRestore(stored)
+        shown(app.getString(R.string.archive_restored, 0))
+        val model = androidx.lifecycle.ViewModelProvider(app)[VoiceArchiveViewModel::class.java]
+        model.offerKey = other
+        onScreen = false; compose.waitForIdle()
+        assertEquals("", model.offerKey)
+        assertEquals("", model.restoreKey)
+        assertNull(model.message)
+    }
+
+    private fun showLeavable(picked: android.net.Uri?, onScreen: () -> Boolean) {
+        val owner = object : androidx.activity.result.ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : androidx.activity.result.ActivityResultRegistry() {
+                override fun <I, O> onLaunch(requestCode: Int, contract: androidx.activity.result.contract.ActivityResultContract<I, O>, input: I, options: androidx.core.app.ActivityOptionsCompat?) {
+                    @Suppress("UNCHECKED_CAST") dispatchResult(requestCode, picked as O)
+                }
+            }
+        }
+        // Like the Backup destination: it has a ViewModel store of its own, which is cleared when the person leaves it.
+        val destination = object : androidx.lifecycle.ViewModelStoreOwner { override val viewModelStore = androidx.lifecycle.ViewModelStore() }
+        compose.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.activity.compose.LocalActivityResultRegistryOwner provides owner,
+                androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides destination,
+            ) {
+                BabbleFlowTheme(false) {
+                    if (onScreen()) {
+                        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { VoiceArchiveSection(app, keys) }
+                        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { destination.viewModelStore.clear() } }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun `cancelling the file picker forgets the typed key`() {
+        keys.write(goodKey)
+        val owner = object : androidx.activity.result.ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : androidx.activity.result.ActivityResultRegistry() {
+                override fun <I, O> onLaunch(requestCode: Int, contract: androidx.activity.result.contract.ActivityResultContract<I, O>, input: I, options: androidx.core.app.ActivityOptionsCompat?) {
+                    dispatchResult(requestCode, android.app.Activity.RESULT_CANCELED, null)
+                }
+            }
+        }
+        compose.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) {
+                BabbleFlowTheme(false) { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { VoiceArchiveSection(app, keys) } }
+            }
+        }
+        compose.waitForIdle()
+        typeKeyAndRestore(goodKey)
+        compose.waitForIdle()
+        assertEquals("", androidx.lifecycle.ViewModelProvider(app)[VoiceArchiveViewModel::class.java].restoreKey)
+    }
+
+    // The Backup screen
+
+    private fun showBackup(): BackupViewModel {
+        val history = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "backup-screen-${java.util.UUID.randomUUID()}.db"), cipher))
+        val controller = BackupViewModel(app, history, keys)
+        compose.setContent { BabbleFlowTheme(false) { BackupScreen(app, controller, cloud = null) } }
+        compose.waitForIdle()
+        return controller
+    }
+
+    @Test fun `a key saved on the backup file card turns the voice card to export at once`() {
+        // The voice card on the screen reads the phone's store, so both cards use it here.
+        val stored = mutableListOf<String>()
+        val phone = object : BackupKeyStore { override fun read() = stored.lastOrNull().orEmpty(); override fun write(key: String) { stored += key } }
+        val history = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "backup-screen-${java.util.UUID.randomUUID()}.db"), cipher))
+        val controller = BackupViewModel(app, history, phone)
+        compose.setContent {
+            val state by controller.state.collectAsState()
+            BabbleFlowTheme(false) { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { VoiceArchiveSection(app, phone, state.hasKey) } }
+        }
+        compose.onNodeWithTag("archive-create-key").assertExists()
+        compose.runOnIdle { controller.showKey(); controller.confirmKey() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("archive-create-key").assertDoesNotExist()
+        assertEquals(1, stored.size)
+    }
+
+    @Test fun `Copy key on the Backup screen is taken off the clipboard after a minute`() {
+        val stored = goodKey; keys.write(stored)
+        showBackup()
+        compose.onNodeWithText(app.getString(R.string.l10n_bk_recovery_key)).performScrollTo().performClick()
+        compose.onNodeWithText(app.getString(R.string.l10n_bk_copy_key)).performClick()
+        val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = clipboard.primaryClip!!
+        assertEquals(stored, clip.getItemAt(0).text.toString())
+        assertEquals(SecureClipFor.ARCHIVE_KEY_LABEL, clip.description.label.toString())
+        assertTrue(clip.description.extras!!.getBoolean("android.content.extra.IS_SENSITIVE"))
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(SensitiveClip.CLEAR_AFTER_MS))
+        assertNull(clipboard.primaryClip)
     }
 
     // Personal voice

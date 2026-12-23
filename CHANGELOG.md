@@ -9,11 +9,11 @@ the app, it does not belong here.
 
 ## Unreleased
 
-* Fixed: words you type on the Recorder stay when you leave the screen or rotate the phone.
-* Fixed: words you type in a note opened from Home are no longer lost or hidden after you move between tabs.
-* Fixed: leaving a connection form with typed text now asks first, and a shortcut to Settings no longer closes it.
-* Fixed: after polishing fails on a take that is already saved, a new recording no longer warns about unsaved text. With your Custom style it still asks, and says why.
-* Fixed: the word count on the Recorder now follows the phone's language.
+* Fixed: the Recorder no longer says a Private session is never uploaded. A speech service or your server still gets the audio, unless that step skips private sessions.
+* Fixed: after Cancel or Undo, the voice keyboard and the floating mic no longer say the audio or words are in Notes when history is off or the session is private.
+* Fixed: Insights now writes dates the way your phone's language does, so Japanese and Chinese no longer put the day or month in front of the year, and Russian names a month correctly.
+* Fixed: the Insights line for a period with no words now reads as a sentence for a week too.
+* Fixed: in French, the Insights comparison with a past week now reads as a sentence.
 * Fixed: polishing no longer refuses correct results just because it added punctuation to text written without spaces, such as Chinese or Japanese.
 * Fixed: a long note polished through a cloud connection no longer gets a line break in the middle of a sentence where two large parts meet.
 * Fixed: the "Transcript ready" notification now opens the note it announces, also when a newer take exists.
@@ -21,6 +21,14 @@ the app, it does not belong here.
 * Fixed: an edit you save on a language tab of a note stays on that tab, and Original keeps your words.
 * Fixed: the word count on Home, on a note and in its versions now follows your phone's language, and a note no longer says "Polished" twice.
 * Fixed: "Get a key" for Anthropic now opens its current page.
+* Fixed: in Chinese, the day and time of your busiest hours now use the Chinese comma.
+* New: Insights has a Month and year recap of your last full month and year, with your words, time saved, days, longest streak, busiest time and longest note.
+* New: you can share the recap as a picture. It holds numbers, a chart of each day or month and the period, never your words.
+* Fixed: in Japanese, polishing now has one name everywhere, 整形, including the two style names.
+* Fixed: in Chinese, the app now uses Chinese punctuation and 你 throughout, and calls a count of words 词数.
+* Fixed: in Italian, the Insights comparison with a past week now reads as a sentence.
+* Fixed: Insights sentences that name a week, month or year now read correctly in English, Spanish, French, Italian, Portuguese and Turkish.
+* Fixed: in Turkish, the Back button to Insights no longer shows a stray dot on its first letter.
 
 ## 0.35.0: Smoother dictation and notes
 
