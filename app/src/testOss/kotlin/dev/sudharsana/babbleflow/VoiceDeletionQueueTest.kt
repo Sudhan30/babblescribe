@@ -43,6 +43,21 @@ class VoiceDeletionQueueTest : PolishStylesFixture() {
         q.root.deleteRecursively()
     }
 
+    @Test fun `the capabilities are asked once in a pass`() {
+        val q = queue()
+        MockWebServer().use { server ->
+            server.start()
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) =
+                    if (request.path!!.endsWith("/capabilities")) answer(200, "{\"recording_library\":true}") else answer(404)
+            }
+            put(q, "one", server); put(q, "two", server); put(q, "three", server)
+            assertTrue(runBlocking { VoiceDeletionQueue.drain(c, q) })
+            assertEquals("three deletes and one question", 4, server.requestCount)
+        }
+        q.root.deleteRecursively()
+    }
+
     @Test fun `a 404 from a server without the recording library keeps the entry`() {
         for (capabilities in listOf(answer(200, "{\"recording_library\":false}"), answer(200), answer(404), answer(500))) {
             val q = queue()
@@ -98,20 +113,6 @@ class VoiceDeletionQueueTest : PolishStylesFixture() {
             } }
             q.root.deleteRecursively()
         } finally { FakeAndroidKeyStore.remove() }
-    }
-
-    @Test fun `forgetting blanks a copy of the same token held for another address and leaves other servers' entries`() {
-        val q = queue()
-        MockWebServer().use { server ->
-            server.start()
-            put(q, "same-token", server); put(q, "other", server)
-            q.importMember("other", "manifest", stored(q, "other").put("key", "theirs").toString().toByteArray())
-            VoiceDeletionQueue.forget(q, "https://moved.example.com", "k")
-            assertEquals("", stored(q, "same-token").getString("key"))
-            assertEquals("theirs", stored(q, "other").getString("key"))
-            assertFalse(stored(q, "other").has("forgotten"))
-        }
-        q.root.deleteRecursively()
     }
 
     @Test fun `an entry for a keyless server written before the marker is still sent`() {

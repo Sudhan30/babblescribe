@@ -155,6 +155,19 @@ class DiscardedSweepTest {
         DiscardedTakes.sweep(app)
         assertEquals("complete", store.get(id).status)
     }
+    @Test fun theStartSweepKeepsTheMarkOfAMeetingWhoseNoteIsStored() {
+        val id = take("met", status = VoiceRecording.DISCARDED)
+        val noteKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val notes = TranscriptRepository.createForTest(app, AesHistoryCipher { noteKey })
+        runBlocking { assertTrue(notes.save(TranscriptEntry(id = "met-note", text = "words", recordingId = id), notes.policy())) }
+        FakeAndroidKeyStore.install()
+        try {
+            MeetingRuntime.get(app).putMeeting(MeetingRecord(id, MeetingStatus.RECORDING, updatedAt = 5), 0)
+            DiscardedTakes.sweep(app)
+        } finally { FakeAndroidKeyStore.remove() }
+        assertTrue(store.exists(id))
+        assertEquals(VoiceRecording.DISCARDED, store.get(id).status)
+    }
     @Test fun startingTheAppSweepsWhatIsLeft() {
         val id = take("a", status = VoiceRecording.DISCARDED)
         (app as BabbleFlowApplication).onCreate()

@@ -12,6 +12,8 @@ enum class DeleteRefusal {
     Busy,
     /** The user asked to delete the server copy, but the paired server is missing or is a different one. */
     ServerNotPaired,
+    /** Delete all only: a shared file is being worked on. */
+    SharedFile,
     /** A take without words was about to be deleted, but a note now names its audio (or a note that cannot be read might). Nothing was deleted. */
     InUse,
 }
@@ -36,7 +38,7 @@ object NoteDeletion {
     /**
      * Whether the dialog offers "Also delete from my server". A manifest that names a server is offered unless a different server is paired
      * (with none paired it is still offered, so the pair first message can show). A manifest with no server yet is offered when a server is
-     * paired and sync is on: a first upload may be under way. A copy that is not there is harmless: the server answers 404 or 410 and the queue counts that as done.
+     * paired and sync is on: a first upload may be under way. A copy that is not there is harmless: the queue counts that as done when the server answers 410, or 404 and says it has the recording library.
      */
     internal fun offerServer(record: VoiceRecording?, pairedEndpoint: String?, syncOn: Boolean): Boolean = when {
         record == null -> false
@@ -106,16 +108,19 @@ object NoteDeletion {
         c: Context, noteId: String, alsoServer: Boolean, studio: StudioState? = RecordingRuntime.peek()?.state?.value,
         repo: TranscriptRepository = TranscriptRepository.get(c),
     ): DeleteRefusal? =
-        delete(
-            repo, VoiceRecordingStore.get(c), MeetingRuntime.get(c), noteId, alsoServer, studio,
-            enqueue = { VoiceDeletionQueue.enqueue(c, it) },
-            pass = MeetingPassRuntime.state.value, forgetReminder = { forgetPassReminder(c, it) }, forgetOrigin = { ShareJobs.get(c).forgetOrigin(it) },
-            shares = ShareCleanup.get(c),
-        ).also { if (it == null) forgetContinueNotice(c) }
+        // As Delete all: a screen that is recreated does not stop it half way.
+        withContext(NonCancellable) {
+            delete(
+                repo, VoiceRecordingStore.get(c), MeetingRuntime.get(c), noteId, alsoServer, studio,
+                enqueue = { VoiceDeletionQueue.enqueue(c, it) },
+                pass = MeetingPassRuntime.state.value, forgetReminder = { forgetPassReminder(c, it) }, forgetOrigin = { ShareJobs.get(c).forgetOrigin(it) },
+                shares = ShareCleanup.get(c),
+            ).also { if (it == null) forgetContinueNotice(c) }
+        }
 
-    /** The "Tap to continue" notice goes once no shared file is left waiting for that tap. */
+    /** The "Tap to continue" notice goes once every shared file is finished: one that is queued with no service still needs that tap. */
     private fun forgetContinueNotice(c: Context) {
-        runCatching { if (ShareJobs.get(c).all().none { it.state == ShareState.PAUSED_ASK }) ShareImportService.cancelContinueNotice(c) }
+        runCatching { if (ShareJobs.get(c).all().all { it.state.finished }) ShareImportService.cancelContinueNotice(c) }
     }
 
     /**
@@ -236,13 +241,14 @@ object NoteDeletion {
 
     /**
      * Deletes every note, every meeting record, every recording in `voice-library` and every shared file that is not done. Refuses while any take
-     * is recording or transcribing, or a shared file is being worked on. Once it has started it finishes, whatever happens to the caller.
+     * is recording or transcribing, or a shared file is being worked on. A caller that is cancelled does not stop it.
      * Copies on the user's server are not touched. The caller asks about Google backups afterwards. Runs on the IO dispatcher.
      */
     suspend fun deleteAll(
         c: Context, studio: () -> StudioState? = { RecordingRuntime.peek()?.state?.value }, repo: TranscriptRepository = TranscriptRepository.get(c),
     ): DeleteRefusal? =
-        // Once confirmed it runs to the end: a screen that is recreated (rotation, dark mode) must not leave the notes behind with their audio gone.
+        // A screen that is recreated (rotation, dark mode) does not stop it, so the notes are not left behind with their audio gone. A process that
+        // Android ends still stops it part way: the unfinished shared files go first, so Continue can not bring anything back after that.
         withContext(NonCancellable) {
             deleteAll(
                 repo, VoiceRecordingStore.get(c), MeetingRuntime.get(c), { MeetingPassRuntime.state.value }, { forgetPassReminder(c, it) }, studio = studio,
@@ -265,23 +271,27 @@ object NoteDeletion {
             // Read before the wipe: only a recording that was never synced loses its origin. A synced one can come back from the server with no note.
             var forgettable: Set<String> = emptySet()
             // The job list's lock too: a shared file that starts now is either seen as live here or finds its job gone.
-            val busy = synchronized(recordings) {
-                synchronized(shares?.jobs ?: recordings) {
+            val refusal = synchronized(recordings) {
+                // The job list is locked only until the unfinished files are gone, not during the audio wipe: the screen thread reads that list.
+                // A runner registers as live before it reads its job, so it is either seen here or finds its job gone, and Continue finds none.
+                val refused = synchronized(shares?.jobs ?: recordings) {
                     val state = studio()
-                    if ((state != null && state.phase in ACTIVE_PHASES) || recordings.readableEntries().any { recordingBusy(it, state) } || ids.any(live) ||
-                        (shares != null && sharing())) true
+                    if ((state != null && state.phase in ACTIVE_PHASES) || recordings.readableEntries().any { recordingBusy(it, state) }) DeleteRefusal.Busy
+                    else if (shares != null && sharing()) DeleteRefusal.SharedFile
+                    else if (ids.any(live)) DeleteRefusal.Busy
                     else {
                         val unfinished = shares?.jobs?.all().orEmpty().filter { it.state != ShareState.DONE }
                         // A file that never reached decoding never had a recording, so no copy of it can come back.
                         val neverDecoded = unfinished.filter { it.piecesTotal == 0 && it.durationMs == 0L && !recordings.exists(it.id) }.map { it.id }
                         forgettable = recordings.readableEntries().filter { canForgetOrigin(it, false, ServerCopyMarks.has(recordings, it.id)) }.map { it.id }.toSet() + neverDecoded
-                        recordings.clearAll()
                         unfinished.forEach { shares?.jobs?.remove(it.id); shares?.dropStaged(it.id) }
-                        false
+                        null
                     }
                 }
+                if (refused == null) recordings.clearAll()
+                refused
             }
-            if (busy) return@withContext DeleteRefusal.Busy
+            if (refusal != null) return@withContext refusal
             if (passBusy(pass(), null)) return@withContext DeleteRefusal.Busy
             ids.forEach(forgetReminder)
             forgetOrigins(forgettable)

@@ -72,7 +72,8 @@ internal object ShareImportRuntime {
         starter: (Context) -> Unit = ::startService,
     ): String? {
         jobs.all().filter { it.state == ShareState.PAUSED_ASK && (id == null || it.id == id) }.forEach { paused ->
-            jobs.update(paused.id) { it.copy(state = ShareState.QUEUED, failure = "") }
+            // Checked inside the update: a delete may have taken the job since the list was read.
+            jobs.update(paused.id) { if (it.state == ShareState.PAUSED_ASK) it.copy(state = ShareState.QUEUED, failure = "") else it }
         }
         // Android ignores auto cancel for a notice that starts a service, so the paused notice goes here once nothing is left waiting for a tap.
         if (jobs.all().none { it.state == ShareState.PAUSED_ASK }) runCatching { noticeCanceller(c) }
@@ -81,9 +82,9 @@ internal object ShareImportRuntime {
 
     /** The user tapped Retry on a failed job whose audio is decoded: it is queued again and the service runs it. Returns the sentence to show when Android refused, or null. */
     fun retry(c: Context, id: String, jobs: ShareJobs = ShareJobs.get(c), starter: (Context) -> Unit = ::startService): String? {
-        val job = jobs.get(id)?.takeIf { ShareText.canRetry(it) } ?: return null
-        jobs.update(job.id) { it.copy(state = ShareState.QUEUED, failure = "") }
-        return start(c, starter)
+        var queued = false
+        jobs.update(id) { if (ShareText.canRetry(it)) { queued = true; it.copy(state = ShareState.QUEUED, failure = "") } else it }
+        return if (queued) start(c, starter) else null
     }
 
     /** True when the recording is gone, or a note owns it (then the note is its row). Busy, or an error, is false: the audio is still there. */
@@ -393,8 +394,11 @@ internal object ShareText {
     }
 
     /** A paused job says why when no way to transcribe exists (a fresh install with no model), else just that a tap continues it. */
-    fun pausedLine(c: Context, failure: String): String =
-        c.getString(if (failure == ShareFailure.ROUTE_NONE) R.string.share_import_failed_route else R.string.share_import_continue_text)
+    fun pausedLine(c: Context, failure: String): String = c.getString(when (failure) {
+        ShareFailure.ROUTE_NONE -> R.string.share_import_failed_route
+        ShareFailure.HISTORY_OFF -> R.string.share_import_failed_history
+        else -> R.string.share_import_continue_text
+    })
 
     /** Retry helps when the audio is already decoded and only the way to words failed. A file that could not be read is read the same way again. */
     fun canRetry(job: ShareJob): Boolean = job.state == ShareState.FAILED && job.failure in RETRYABLE

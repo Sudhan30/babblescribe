@@ -755,6 +755,7 @@
     <string name="delete_note_busy">Detén o termina primero la grabación actual</string>
     <string name="delete_take_in_use">Ahora una nota usa este audio, así que se queda. Elimina la nota en su lugar.</string>
     <string name="delete_all_includes_audio">Esto también quita todo el audio guardado en este teléfono. Las copias en tu servidor se quedan.</string>
+    <string name="delete_all_shared_busy">Espera a que termine el archivo compartido o cancélalo en Notas.</string>
     <string name="delete_server_not_paired">Vincula primero el servidor de esta grabación para eliminar allí su copia</string>
     <string name="delete_note_title">¿Eliminar esta nota?</string>
     <string name="delete_note_keep">Conservar nota</string>

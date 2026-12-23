@@ -755,6 +755,7 @@
     <string name="delete_note_busy">请先停止或结束当前录音</string>
     <string name="delete_take_in_use">现在有笔记在使用这段音频，所以它会保留。请改为删除该笔记。</string>
     <string name="delete_all_includes_audio">这也会移除此手机上保存的所有音频。服务器上的副本会保留。</string>
+    <string name="delete_all_shared_busy">请等待共享文件处理完成，或在“笔记”中取消。</string>
     <string name="delete_server_not_paired">请先与这段录音所在的服务器配对，再删除那里的副本</string>
     <string name="delete_note_title">删除这条笔记？</string>
     <string name="delete_note_keep">保留笔记</string>

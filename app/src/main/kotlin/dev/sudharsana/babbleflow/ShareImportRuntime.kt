@@ -110,13 +110,16 @@ internal class ShareImportRunner(private val d: ShareDeps) {
         val box = RouteBox()
         try {
             // A job that is gone, or finished (done, or failed and so cancelled and waiting for its audio to be deleted), is never started or brought back.
-            if (d.jobs.get(id)?.state?.finished != false) return ShareRunResult.Gone
+            val waiting = d.jobs.get(id)?.takeIf { !it.state.finished } ?: return ShareRunResult.Gone
+            // Cleared history since the file was shared ends it, and nothing of it is decoded onto the phone again. History that is only off
+            // pauses it: the file waits with what it holds.
+            val epochNow = d.notes.epoch()
+            if (waiting.historyEpoch != ShareJob.NO_EPOCH && waiting.historyEpoch != epochNow) return fail(id, ShareFailure.HISTORY_OFF)
+            if (!d.notes.valid(epochNow)) return pauseAsk(id, ShareFailure.HISTORY_OFF)
             set(id) { it.copy(state = if (d.recordings.exists(id)) ShareState.RUNNING else ShareState.DECODING, failure = "") }
             // 1. Decode, unless an earlier run already committed the recording (a kill between the commit and the first piece).
             if (!d.recordings.exists(id)) {
                 val job = d.jobs.get(id) ?: return ShareRunResult.Gone
-                // Cleared history since the file was shared: nothing of it is decoded onto the phone again.
-                if (job.historyEpoch != ShareJob.NO_EPOCH && !d.notes.valid(job.historyEpoch)) return fail(id, ShareFailure.HISTORY_OFF)
                 val decoded = d.decoder.decode(job) { d.abandoned() || d.cancelRequested(id) }
                 // A cancel makes the decoder answer as if it failed. It is the user's own choice, so it ends quietly: no failure notice, nothing counted.
                 if (d.cancelRequested(id)) { cancelledJob(id); return ShareRunResult.Gone }
@@ -247,7 +250,7 @@ internal class ShareImportRunner(private val d: ShareDeps) {
             if (!d.notes.valid(epoch)) return fail(id, ShareFailure.HISTORY_OFF)
             val route = freshRoute(d.jobs.get(id) ?: start, box) ?: return pauseAsk(id, ShareFailure.ROUTE_NONE)
             val startedAt = d.clock()
-            val result = pieceFor(id, route, pcm, index) ?: return pauseAsk(id, ShareFailure.SERVICE_TIMEOUT)
+            val result = pieceFor(id, box, route, pcm, index) ?: return pauseAsk(id, ShareFailure.SERVICE_TIMEOUT)
             recognitionMs += (d.clock() - startedAt).coerceAtLeast(0)
             var spoken = ""
             when (result) {
@@ -261,20 +264,22 @@ internal class ShareImportRunner(private val d: ShareDeps) {
                 }
                 PieceResult.Empty -> {}
                 is PieceResult.Failed -> {
-                    if (result.code != ShareFailure.ROUTE_NONE) runCatching { d.stepsFailed(route.trace().filter { it.outcome == SpeechStepRow.FAILED }) }
+                    if (result.code != ShareFailure.ROUTE_NONE) runCatching { d.stepsFailed((box.route ?: route).trace().filter { it.outcome == SpeechStepRow.FAILED }) }
                     return if (result.code == ShareFailure.ROUTE_NONE) pauseAsk(id, result.code) else fail(id, result.code)
                 }
                 PieceResult.Paused, PieceResult.Waiting -> error("handled in pieceFor")
             }
+            // The route that answered: a wait for the server may have replaced the one this piece began with.
+            val used = box.route ?: return pauseAsk(id, ShareFailure.ROUTE_NONE)
             val deduplicated = if (spoken.isBlank()) "" else removeSpeechOverlap(previous, spoken)
             previous = spoken
             val job = currentCoroutineContext()
-            val corrected = route.correct(deduplicated) { job.ensureActive() }
+            val corrected = used.correct(deduplicated) { job.ensureActive() }
             // Kept before the piece is cached: a later run does not send the piece again, so it could not learn these again.
             set(id) { it.copy(provider = provider, phoneProduced = phoneProduced, state = ShareState.RUNNING) }
             d.recordings.text(id, index, StudioText(deduplicated, language = language).corrected(corrected))
             parts += deduplicated; shown += corrected
-            if (!noteLocked && joined(parts).isNotBlank() && !writeNote(route, index + 1)) return fail(id, ShareFailure.HISTORY_OFF)
+            if (!noteLocked && joined(parts).isNotBlank() && !writeNote(used, index + 1)) return fail(id, ShareFailure.HISTORY_OFF)
             // Counted only after the note has the piece, so a run that stops in between brings the note up to date next time.
             set(id) { it.copy(piecesDone = index + 1) }
         }
@@ -291,9 +296,11 @@ internal class ShareImportRunner(private val d: ShareDeps) {
     /**
      * One piece through the route: waits out a dictation first, waits for the server when no route can take the piece yet, and gives the piece's audio
      * back to zeros however it ends. Null means Android ended the service's time while waiting. A route that answers [PieceResult.Paused] is asked again
-     * at the same piece once the take has ended.
+     * at the same piece once the take has ended. After a wait for the server the route is taken from the settings again: the server may have been
+     * forgotten or changed meanwhile.
      */
-    private suspend fun pieceFor(id: String, route: ShareRoute, pcm: ByteArray, index: Int): PieceResult? {
+    private suspend fun pieceFor(id: String, box: RouteBox, first: ShareRoute, pcm: ByteArray, index: Int): PieceResult? {
+        var route = first
         try {
             while (true) {
                 currentCoroutineContext().ensureActive()
@@ -306,6 +313,7 @@ internal class ShareImportRunner(private val d: ShareDeps) {
                         set(id) { it.copy(state = ShareState.WAITING_FOR_SERVER) }
                         d.waitForServer()
                         set(id) { it.copy(state = ShareState.RUNNING) }
+                        route = freshRoute(d.jobs.get(id) ?: return null, box) ?: return PieceResult.Failed(ShareFailure.ROUTE_NONE)
                     }
                     else -> return result
                 }

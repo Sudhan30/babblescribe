@@ -89,6 +89,18 @@ class HistoryDeleteAllUiTest {
         assertEquals(emptySet<String>(), runBlocking { repo.ids() })
     }
 
+    @Test fun `delete all while a shared file is being worked on says to wait or cancel it`() {
+        LiveWork.register("shared-now", LiveKind.SHARE_IMPORT)
+        try {
+            show { null }
+            compose.onNodeWithText("Delete all notes").performClick()
+            confirm()
+            val said = compose.activity.getString(R.string.delete_all_shared_busy)
+            compose.waitUntilIdling { compose.onAllNodesWithText(said).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(1, runBlocking { repo.entries() }.size)
+        } finally { LiveWork.clearForTest() }
+    }
+
     @Test fun `delete all while a take runs closes the dialog and shows why nothing was deleted`() {
         show { StudioState(phase = StudioPhase.PROCESSING) }
         compose.onNodeWithText("Delete all notes").performClick()

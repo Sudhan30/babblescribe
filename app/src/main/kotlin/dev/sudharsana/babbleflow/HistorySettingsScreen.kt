@@ -190,7 +190,7 @@ object HistoryExport {
                     runCatching { NoteDeletion.deleteAll(c, studio, repo) }
                         .onSuccess { refusal ->
                             // The dialog closes first, so the message is not hidden behind it.
-                            if (refusal != null) { failed = true; message = c.getString(R.string.delete_note_busy); clearing = false; busy = false; return@onSuccess }
+                            if (refusal != null) { failed = true; message = c.getString(if (refusal == DeleteRefusal.SharedFile) R.string.delete_all_shared_busy else R.string.delete_note_busy); clearing = false; busy = false; return@onSuccess }
                             failed = false; message = c.getString(R.string.notes_cleared); clearing = false
                             // The user asked for the Google backups to go too: the outcome is shown, never skipped silently.
                             if (alsoGoogle && offered != null) {

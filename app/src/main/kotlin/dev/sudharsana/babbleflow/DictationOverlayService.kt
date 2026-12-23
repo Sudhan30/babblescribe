@@ -334,7 +334,10 @@ class DictationOverlayService : AccessibilityService() {
     internal fun undoAllowed() = AccessibilityDisclosure.acceptedVersion(this) >= AccessibilityDisclosure.VERSION
     private data class SessionProviders(val text:CleanupProviderConfig,val textKey:String,val commands:Boolean,val usage:UsageIdentity?=null,val profile:ProviderProfile?=null,
         /** The paired server and its token, when no writing connection is chosen and a server is paired. Voice commands go there. */
-        val paired:Pair<ServerConfig,String>?=null)
+        val paired:Pair<ServerConfig,String>?=null) {
+        /** [PairedForgets.mark] as it was before [paired] was read. */
+        var since:Long=PairedForgets.mark()
+    }
     private var sessionProviders:SessionProviders?=null
     private val handler = Handler(Looper.getMainLooper())
     private val hideFeedback = Runnable {
@@ -2138,10 +2141,12 @@ class DictationOverlayService : AccessibilityService() {
         if(controller.state.value.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING))return
         val commands=prefs().getBoolean("voice_commands_enabled",false)
         // One read: the address and the key come from the same choice. No connection chosen means the paired server, as for drafts and Rewrite.
+        // Read before the paired server is: a Forget after this stops the command's request.
+        val pairedSince=PairedForgets.mark()
         sessionProviders=when(val writing=WritingChoices.resolveForCommand(this)) {
             is WritingChoices.Target.Connection->SessionProviders(writing.profile.cleanupConfig(),writing.key,commands,
                 runCatching {TextUsage.identity(this,writing.profile)}.getOrNull(),writing.profile)
-            is WritingChoices.Target.Paired->SessionProviders(CleanupProviderConfig.load(this),"",commands,paired=writing.config to writing.key)
+            is WritingChoices.Target.Paired->SessionProviders(CleanupProviderConfig.load(this),"",commands,paired=writing.config to writing.key).also {it.since=pairedSince}
             null->SessionProviders(CleanupProviderConfig.load(this),"",commands)
         }
         // A new attempt is a new error if it fails: a take that never began (no microphone permission, no speech engine, low storage) has no session id, so
@@ -2282,7 +2287,7 @@ class DictationOverlayService : AccessibilityService() {
             Unit
         }
         commandRun.track(
-            if (route.paired != null) CommandProcessor.processPaired(applicationContext, fieldText, instruction, route.paired, privateTake, onResult)
+            if (route.paired != null) CommandProcessor.processPaired(applicationContext, fieldText, instruction, route.paired, privateTake, since = route.since, callback = onResult)
             else CommandProcessor.process(fieldText, instruction, apiKey, config, usage, ownNetworkOnly, onResult),
         )
     }

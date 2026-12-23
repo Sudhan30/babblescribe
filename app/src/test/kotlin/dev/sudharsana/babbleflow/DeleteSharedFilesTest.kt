@@ -1,7 +1,9 @@
 package dev.sudharsana.babbleflow
 
 import android.app.NotificationManager
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -80,7 +82,7 @@ class DeleteSharedFilesTest {
         val running = job("running", ShareState.DECODING); val file = staged(running)
         record("other"); note("other")
         LiveWork.register(running, LiveKind.SHARE_IMPORT)
-        assertEquals(DeleteRefusal.Busy, runBlocking { NoteDeletion.deleteAll(app, { null }, repo) })
+        assertEquals(DeleteRefusal.SharedFile, runBlocking { NoteDeletion.deleteAll(app, { null }, repo) })
         assertTrue(file.exists()); assertNotNull(jobs.get(running)); assertTrue(audio.exists("other")); assertNotNull(runBlocking { repo.entry("other") })
     }
 
@@ -93,6 +95,54 @@ class DeleteSharedFilesTest {
         assertEquals(listOf(other), jobs.all().map { it.id })
         assertFalse(gone.exists()); assertTrue(stays.exists())
         assertTrue("another file still waits for its tap", noticeShown())
+    }
+
+    @Test fun `the continue notice stays while another file is queued with no service`() {
+        val mine = job("mine", ShareState.PAUSED_ASK); job("queued", ShareState.QUEUED)
+        note(mine)
+        ShareImportService.postContinueNotice(app)
+        assertNull(runBlocking { NoteDeletion.delete(app, mine, false, null, repo) })
+        assertTrue(noticeShown())
+    }
+
+    @Test fun `delete all takes the shared files away before it wipes the audio`() {
+        val partial = job("partial", ShareState.PAUSED_ASK, 3); record(partial)
+        var audioThereWhenGone: Boolean? = null
+        runBlocking {
+            val watch = launch(Dispatchers.Unconfined) { jobs.changes.collect { if (audioThereWhenGone == null && jobs.all().isEmpty()) audioThereWhenGone = audio.exists(partial) } }
+            assertNull(NoteDeletion.deleteAll(app, { null }, repo))
+            watch.cancel()
+        }
+        assertEquals("a kill during the wipe leaves nothing to continue", true, audioThereWhenGone)
+    }
+
+    /** The screen is recreated: the work it started is cancelled as soon as the shared file has been taken in hand. */
+    @Test fun `deleting one note finishes when its screen goes away part way`() {
+        val id = job("mine", ShareState.PAUSED_ASK, 2); record(id); note(id)
+        runBlocking {
+            var caller: Job? = null
+            val before = jobs.changes.value
+            val watch = launch(Dispatchers.Unconfined) { jobs.changes.collect { if (it > before) caller?.cancel() } }
+            caller = launch(start = CoroutineStart.LAZY) { NoteDeletion.delete(app, id, false, null, repo) }
+            caller!!.start(); caller!!.join()
+            watch.cancel()
+        }
+        assertNull(runBlocking { repo.entry(id) })
+        assertFalse(audio.exists(id)); assertNull(jobs.get(id))
+    }
+
+    @Test fun `continue does not queue a file a delete took while the list was being read`() {
+        job("first", ShareState.PAUSED_ASK); job("second", ShareState.PAUSED_ASK)
+        runBlocking {
+            val before = jobs.changes.value
+            // As the first one is queued, a delete takes the second in hand.
+            val watch = launch(Dispatchers.Unconfined) {
+                jobs.changes.collect { if (it == before + 1) jobs.update("second") { job -> job.copy(state = ShareState.FAILED, failure = ShareFailure.CANCELLED) } }
+            }
+            ShareImportRuntime.resume(app, starter = {})
+            watch.cancel()
+        }
+        assertEquals(ShareState.FAILED, jobs.get("second")?.state)
     }
 
     @Test fun `deleting a copy of a note leaves the original note's shared file`() {

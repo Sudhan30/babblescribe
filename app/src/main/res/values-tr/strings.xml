@@ -755,6 +755,7 @@
     <string name="delete_note_busy">Önce mevcut kaydı durdurun veya bitirin</string>
     <string name="delete_take_in_use">Artık bir not bu sesi kullanıyor, bu yüzden kalır. Bunun yerine notu silin.</string>
     <string name="delete_all_includes_audio">Bu, bu telefonda kayıtlı tüm sesi de kaldırır. Sunucunuzdaki kopyalar kalır.</string>
+    <string name="delete_all_shared_busy">Paylaşılan dosyanın bitmesini bekleyin veya Notlar’da iptal edin.</string>
     <string name="delete_server_not_paired">Oradaki kopyayı silmek için önce bu kaydın sunucusuyla eşleştirin</string>
     <string name="delete_note_title">Bu not silinsin mi?</string>
     <string name="delete_note_keep">Notu koru</string>
