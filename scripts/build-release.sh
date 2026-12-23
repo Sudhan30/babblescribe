@@ -64,6 +64,8 @@ if [ "$bundle" = 1 ]; then tasks+=(":app:bundlePlayRelease"); fi
 # app/build/generated/legalAssets is an assets folder the Copy task never cleans, and git ignores it: a file left there would be
 # packed into the signed APK. The checks above cannot see it, so remove the folder; Gradle writes it again.
 rm -rf app/build/generated/legalAssets
+# ./gradlew runs the committed wrapper jar with the password in its environment: check the jar first.
+scripts/check-wrapper-jar.sh
 # --no-daemon: a daemon would keep the keystore password in its environment after this script ends.
 ./gradlew --no-daemon "${tasks[@]}" --console=plain
 mkdir -p artifacts

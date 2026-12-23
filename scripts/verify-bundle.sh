@@ -12,7 +12,11 @@ cd "$(dirname "$0")/.."
 : "${BABBLESCRIBE_KEYSTORE:?}" "${BABBLESCRIBE_KEYSTORE_PASSWORD:?}"
 alias_name="${BABBLESCRIBE_KEY_ALIAS:-${BABBLEFLOW_KEY_ALIAS:-murmur}}" # brand-legacy: alias inside the existing release keystore, BABBLEFLOW_KEY_ALIAS as Gradle honours it
 # bundletool 1.18.3 and its dependencies come from Gradle, so every jar is checked against gradle/verification-metadata.xml.
-cp=$(./gradlew -q :app:printBundletoolClasspath | sed -n 's/^BUNDLETOOL_CLASSPATH=//p')
+# The lookup needs no key, so Gradle gets none. --no-daemon: a daemon started here would outlive this script.
+cp=$(env -u BABBLESCRIBE_KEYSTORE -u BABBLESCRIBE_KEYSTORE_PASSWORD \
+  -u BABBLEFLOW_KEYSTORE -u BABBLEFLOW_KEYSTORE_PASSWORD `# brand-legacy` \
+  -u MURMUR_KEYSTORE -u MURMUR_KEYSTORE_PASSWORD `# brand-legacy` \
+  ./gradlew --no-daemon -q :app:printBundletoolClasspath | sed -n 's/^BUNDLETOOL_CLASSPATH=//p')
 test -n "$cp" || { echo "could not resolve the bundletool classpath through Gradle" >&2; exit 1; }
 bundletool() { java -cp "$cp" com.android.tools.build.bundletool.BundleToolMain "$@"; }
 apksigner=$(command -v apksigner || ls "${ANDROID_HOME:-/nonexistent}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
