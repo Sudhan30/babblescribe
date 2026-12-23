@@ -617,6 +617,9 @@
     <string name="meeting_view_transcript">Расшифровка</string>
     <string name="meeting_view_cut">Расшифровка обрывается на %1$s. Запись полная.</string>
     <string name="meeting_view_text_cut">Показаны первые %1$s символов. Полный текст есть в вашей заметке.</string>
+    <string name="meeting_view_note_cut">Эта встреча слишком длинная для одной заметки. В заметке только первая часть.</string>
+    <string name="meeting_view_preview_note_cut">Показаны первые %1$s символов. В заметке только первая часть этой встречи.</string>
+    <string name="meeting_find_replaces_full">Новый проход заменит полную расшифровку. Чтобы сохранить её, сначала экспортируйте.</string>
     <string name="meeting_view_plain">Расшифровка без говорящих</string>
     <string name="meeting_view_charged">Возможно, %1$s уже взял плату за эту встречу.</string>
     <string name="meeting_view_charged_cost">Возможно, %1$s уже взял плату за эту встречу (около %2$s).</string>

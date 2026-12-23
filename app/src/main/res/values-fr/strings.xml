@@ -620,6 +620,9 @@
     <string name="meeting_view_transcript">Transcription</string>
     <string name="meeting_view_cut">Transcription coupée à %1$s. L\'enregistrement est complet.</string>
     <string name="meeting_view_text_cut">Affichage des %1$s premiers caractères. Le texte complet est dans votre note.</string>
+    <string name="meeting_view_note_cut">Cette réunion est trop longue pour une seule note. La note ne contient que la première partie.</string>
+    <string name="meeting_view_preview_note_cut">Affichage des %1$s premiers caractères. La note ne contient que la première partie de cette réunion.</string>
+    <string name="meeting_find_replaces_full">Un nouveau passage remplace la transcription complète. Exportez-la d\'abord si vous voulez la garder.</string>
     <string name="meeting_view_plain">Transcription sans intervenants</string>
     <string name="meeting_view_charged">%1$s a peut-être déjà facturé cette réunion.</string>
     <string name="meeting_view_charged_cost">%1$s a peut-être déjà facturé cette réunion (environ %2$s).</string>
