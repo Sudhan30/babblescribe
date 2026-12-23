@@ -385,7 +385,27 @@ class DictationOverlayService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        handler.post { restyleIfDue() }
+        handler.post { restyleIfDue(); repositionIfScreenChanged() }
+    }
+
+    /** The screen size the bubble was last placed for. Its window is in absolute pixels, so a rotation or an unfold needs it placed again. */
+    private var placedScreen = 0 to 0
+    /** The screen changed while the window could not be moved (a HUD, a pill, a finger on it): place it when the window is next a bubble. */
+    private var repositionDue = false
+
+    private fun repositionIfScreenChanged() {
+        val size = screenW to screenH
+        if (size == placedScreen) return
+        placedScreen = size
+        repositionDue = true
+        applyDueReposition()
+    }
+
+    /** Only while the window is the bubble itself: [refreshPosition] takes the window's width for the bubble's size. */
+    private fun applyDueReposition() {
+        if (!repositionDue || isExpanded || pillShowing || touching || overlayAnimator?.isRunning == true) return
+        repositionDue = false
+        refreshPosition()
     }
 
     /** The appearance choice rebuilds the overlay when idle. The master switch restarts the poll, whoever wrote it, so a switch turned on without a call to [refreshMasterEnabled] cannot leave it stopped. */
@@ -1093,6 +1113,8 @@ class DictationOverlayService : AccessibilityService() {
             x = home.x
             y = home.y
         }
+        placedScreen = screenW to screenH
+        repositionDue = false
 
         var startX = 0; var startY = 0
         var touchX = 0f; var touchY = 0f
@@ -1130,6 +1152,7 @@ class DictationOverlayService : AccessibilityService() {
                 MotionEvent.ACTION_CANCEL -> {
                     touching = false
                     setOpacity(state != State.IDLE)
+                    applyDueReposition()
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -1336,7 +1359,9 @@ class DictationOverlayService : AccessibilityService() {
                     // Also runs when the next take or pill cancels this animation: that one has placed its own, wider window.
                     if (isExpanded || pillShowing) return
                     // The saved side, not the side the window is on: the wide window was moved left to fit the screen.
-                    params.x = savedHomePosition(collapsedSize).x
+                    val home = savedHomePosition(collapsedSize)
+                    params.x = home.x
+                    if (repositionDue) { params.y = home.y; repositionDue = false }
                     try { wm.updateViewLayout(overlay, params) } catch (_: Exception) {}
                 }
             })

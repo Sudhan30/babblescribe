@@ -145,6 +145,26 @@ class OverlayDragPositionTest {
         assertEquals(wideX, params.x)
     }
 
+    private fun rotate() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w800dp-h360dp")
+        service.onConfigurationChanged(app.resources.configuration); idleFor(50)
+    }
+    private val savedHome get() = BubbleSize.positionFor(prefs.getInt(BubbleSize.POSITION_PERCENT_KEY, BubbleSize.DEFAULT_POSITION_PERCENT), prefs.getBoolean(BubbleSize.ON_LEFT_KEY, false), screenW, screenH, ring, margin)
+
+    @Test @Config(qualifiers = "w360dp-h800dp") fun `after a rotation the bubble is on its saved edge and height`() {
+        rotate()
+        assertEquals(screenW - ring - margin, params.x); assertEquals(savedHome.y, params.y)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h800dp") fun `a rotation during a take is applied when the window is a bubble again`() {
+        call("expandOverlay"); idleFor(500)
+        val wide = params.width
+        rotate()
+        assertEquals("the wide window is left alone", wide, params.width)
+        call("collapseOverlay"); idleFor(500)
+        assertEquals(screenW - ring - margin, params.x); assertEquals(savedHome.y, params.y)
+    }
+
     @Test fun `a tap and a cancelled drag save nothing`() {
         drag(2f, 2f)
         assertFalse("a tap", prefs.contains(BubbleSize.ON_LEFT_KEY) || prefs.contains(BubbleSize.POSITION_PERCENT_KEY))
