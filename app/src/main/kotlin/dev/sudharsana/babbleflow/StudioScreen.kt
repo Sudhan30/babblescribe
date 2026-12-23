@@ -155,13 +155,19 @@ internal fun studioHeadline(c: Context, state: StudioState, microphone: Boolean)
 })
 
 /**
- * The Recorder headline: a polite live region on the words themselves, so starting, pausing and failing are announced and the headline is one stop.
- * It speaks every step of the counter too: a live box around it, meant to keep the counter quiet, made TalkBack repeat the phase at every step.
+ * The Recorder headline: the one stop a screen reader makes on it, and a polite live region when the phase changes (start, pause, processing,
+ * done, failed). It stops being one while it shows a later step of the same phase, so a long take does not speak every step; touching it still
+ * reads the step. An announcement sent outright would not do: TalkBack keeps those quiet while the microphone is recording. A live box around
+ * the words repeated the phase at every step, and a second live node would be a second stop.
  */
 @Composable
 internal fun StudioHeadline(state: StudioState, microphone: Boolean, modifier: Modifier = Modifier) {
+    val c = localizedContext()
+    val words = studioHeadline(c, state, microphone)
+    // The first words of this phase are spoken; what follows within it is a step counter.
+    val spoken = remember(studioHeadline(c, state.copy(chunk = 0, section = 0), microphone)) { words }
     Text(
-        studioHeadline(localizedContext(), state, microphone), modifier.testTag("studio-headline").semantics { liveRegion = LiveRegionMode.Polite },
+        words, modifier.testTag("studio-headline").then(if (words == spoken) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
         style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface,
     )
 }

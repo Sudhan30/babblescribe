@@ -39,7 +39,7 @@ import javax.crypto.KeyGenerator
  * A screen reader hears a change to the Recorder or Home headline, a Recorder error and the Recorder's message line without exploring the screen again.
  * Polite on purpose: it waits for the reader to finish speaking and never interrupts.
  *
- * The Recorder headline announces its own words, step counter included. Home announces the phase alone and no tick.
+ * The Recorder headline is live when the phase changes and not at a later step of the same phase. Home announces the phase alone and no tick.
  *
  * Some tests record the accessibility events Compose sends and check that the node named as the source of a content change is the live region:
  * a screen reader takes the live region from the source of the event, so a flag on a node that is never a source would stay silent.
@@ -145,32 +145,34 @@ class RecorderLiveRegionTest {
         compose.onNodeWithTag("studio-headline").assertTextEquals(studioHeadline(compose.activity, studio.state.value, true))
     }
 
-    /**
-     * The live region is the visible text itself, as on the meeting screen. A live box around it, meant to keep the step counter quiet, made TalkBack
-     * repeat the phase at every step, so every step is read with its number instead.
-     */
-    @Test fun `the Recorder headline is one stop that announces itself at each change, step counter included`() {
+    @Test fun `the Recorder headline is one stop that is live at each change of phase and quiet at a later step`() {
         var state by mutableStateOf(StudioState(phase = StudioPhase.READY))
         val log = showRecorded { StudioHeadline(state, true) }
         compose.waitUntilIdling { hasTag("studio-headline") }
         val id = node("studio-headline").id
-        fun change(next: StudioState, words: String) {
+        fun show(next: StudioState, words: String, live: Boolean) {
             log.events.clear()
             compose.runOnUiThread { state = next }
-            // Compose names a changed text with no change type of its own, so any content change from the live node counts.
             compose.waitUntilIdling { compose.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() && log.from(id) > 0 }
             // The same node is still the headline, and what a reader is handed is the visible line itself.
             assertEquals(id, node("studio-headline").id)
-            assertEquals(LiveRegionMode.Polite, liveRegion("studio-headline"))
-            assertEquals(words, log.info(id).text.toString())
+            assertEquals("the words are read in full on touch", words, log.info(id).text.toString())
             assertTrue("the headline is a stop", log.info(id).isScreenReaderFocusable)
+            assertEquals(words, if (live) LiveRegionMode.Polite else null, liveRegion("studio-headline"))
+            assertEquals("what the reader is handed", if (live) View.ACCESSIBILITY_LIVE_REGION_POLITE else View.ACCESSIBILITY_LIVE_REGION_NONE, log.info(id).liveRegion)
             assertEquals("no second wording is put on it", null, spoken("studio-headline"))
         }
-        change(StudioState(phase = StudioPhase.RECORDING), "Listening…")
-        change(StudioState(phase = StudioPhase.RECORDING, paused = true), "Paused.")
-        change(StudioState(phase = StudioPhase.PROCESSING, chunk = 1, chunks = 5), "Transcribing 1 of 5")
-        change(StudioState(phase = StudioPhase.PROCESSING, chunk = 2, chunks = 5), "Transcribing 2 of 5")
-        change(StudioState(phase = StudioPhase.ERROR), studioHeadline(compose.activity, StudioState(phase = StudioPhase.ERROR), true))
+        show(StudioState(phase = StudioPhase.RECORDING), "Listening…", live = true)
+        show(StudioState(phase = StudioPhase.RECORDING, paused = true), "Paused.", live = true)
+        show(StudioState(phase = StudioPhase.RECORDING), "Listening…", live = true)
+        show(StudioState(phase = StudioPhase.PROCESSING), "Transcribing…", live = true)
+        show(StudioState(phase = StudioPhase.PROCESSING, chunk = 1, chunks = 5), "Transcribing 1 of 5", live = false)
+        show(StudioState(phase = StudioPhase.PROCESSING, chunk = 2, chunks = 5), "Transcribing 2 of 5", live = false)
+        // A phase whose first words already carry a step is still spoken once.
+        show(StudioState(phase = StudioPhase.PROCESSING, stage = StudioStage.CLEANING, section = 1, sections = 3), "Polishing 1 of 3", live = true)
+        show(StudioState(phase = StudioPhase.PROCESSING, stage = StudioStage.CLEANING, section = 2, sections = 3), "Polishing 2 of 3", live = false)
+        val failed = StudioState(phase = StudioPhase.ERROR)
+        show(failed, studioHeadline(compose.activity, failed, true), live = true)
     }
 
     @Test fun `a Recorder error is announced as one polite message and it is the source of its change event`() {
