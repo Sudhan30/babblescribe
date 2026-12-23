@@ -210,6 +210,8 @@ import java.time.format.DateTimeFormatter
             if (preview.snippets > 0) DialogText(
                 pluralStringResource(R.plurals.l10n_bk_includes_snippets, preview.snippets, preview.snippets))
             CheckboxRow(restoreSettingsLabel(activity, preview), restoreSettings, { restoreSettings = it }, enabled = !state.busy)
+            // A restore that failed is said here, in front of the person: the screen behind cannot be seen.
+            InlineStatus(state.message, kind = StatusKind.Problem)
         }
     }
 }

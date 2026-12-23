@@ -4,6 +4,10 @@
         <item quantity="one">已完成 %1$d/3 个设置步骤</item>
         <item quantity="other">已完成 %1$d/3 个设置步骤</item>
     </plurals>
+    <plurals name="notes_unreadable">
+        <item quantity="one">有 %1$d 条笔记无法读取。它们仍保存在此手机上。</item>
+        <item quantity="other">有 %1$d 条笔记无法读取。它们仍保存在此手机上。</item>
+    </plurals>
     <plurals name="notes_match">
         <item quantity="one">%1$d 条笔记匹配</item>
         <item quantity="other">%1$d 条笔记匹配</item>
