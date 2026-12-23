@@ -9,6 +9,7 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Fixed: in Japanese, Chinese, Thai and other text written without spaces, Your words and Vocabulary now count words instead of whole clauses.
 * Fixed: Insights now calls words in the Latin alphabet Latin script, instead of saying they are English when they may be Spanish, French or another language.
 * Fixed: searching your notes now ignores a space before or after the words, such as the one a keyboard suggestion adds.
 * Fixed: Insights now writes dates the way your phone's language does, so Japanese and Chinese no longer put the day or month in front of the year, and Russian names a month correctly.

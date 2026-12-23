@@ -96,6 +96,30 @@ class InsightWordsTest {
         assertEquals(5000,stats.takes);assertEquals(15,stats.wordLists.english.words.size)
         assertTrue("took $median ms of CPU",median<5000)
     }
+    @Test fun `japanese clauses are split into words`() {
+        val list=InsightWordCounter.build(listOf("今日は会議があります。明日も会議があります。"),null).tamil
+        assertEquals(2,list.words.single {it.text=="会議"}.count)
+        assertTrue(list.words.toString(),list.words.none {it.text.length>4})
+        assertTrue(list.tokens>6);assertTrue(list.phrases.isEmpty())
+    }
+    @Test fun `chinese and thai clauses are split into words`() {
+        val chinese=InsightWordCounter.build(listOf("我们讨论预算。我们讨论预算。我们讨论预算。"),null).tamil
+        assertEquals(3,chinese.words.single {it.text=="讨论"}.count);assertEquals(3,chinese.words.single {it.text=="预算"}.count)
+        assertTrue(chinese.phrases.isEmpty())
+        val thai=InsightWordCounter.build(listOf("ภาษาไทยภาษาไทย"),null).tamil
+        assertEquals(2,thai.words.single {it.text=="ภาษา"}.count)
+    }
+    @Test fun `a latin name written against japanese counts as a latin word`() {
+        val lists=InsightWordCounter.build(listOf("iPhoneを買う。iPhoneを買う。"),null)
+        assertEquals(listOf("iphone" to 2),lists.english.words.map {it.text to it.count})
+    }
+    @Test fun `five thousand japanese notes are split quickly`() {
+        val texts=(0 until 5000).map {"今日は会議があります。明日も予算の話をします。資料を$it 件確認しました。"}
+        val (lists,median)=cpuMillisOf(warmUps=1,runs=3) {InsightWordCounter.build(texts,null)}
+        assertTrue(lists.tamil.words.any {it.text=="会議" && it.count==5000})
+        println("japanese notes: $median ms of CPU")
+        assertTrue("took $median ms of CPU",median<8000)
+    }
     @Test fun `tamil stopword list is a small curated set`() {
         assertTrue(InsightStopwords.tamil.size in 120..200)
     }
