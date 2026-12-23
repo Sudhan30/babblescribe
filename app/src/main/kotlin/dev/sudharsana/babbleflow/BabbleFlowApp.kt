@@ -193,7 +193,8 @@ private fun NavBackStackEntry?.holdsTyping()=holdsNoteTyping() || this?.savedSta
             bringBackHome()
             // A second Connections page would cover the editor and what is typed in it, so the app goes back to the one that holds it.
             val editor=if(route==Routes.PROVIDERS)pageOf(route)?.takeIf {it.holdsTyping()} else null
-            if(editor!=null)closeDownTo {it.id==editor.id} else nav.navigate(route) {launchSingleTop=true}
+            if(editor==null)nav.navigate(route) {launchSingleTop=true}
+            else {closeDownTo {it.id==editor.id};if(nav.currentBackStackEntry?.id!=editor.id)activity.notice(activity.getString(R.string.na_save_first))}
         }
     }
     /** Opens one note over History. Back returns to where the tap came from; a repeat tap reuses the destination. */
@@ -368,6 +369,16 @@ private fun NavBackStackEntry?.holdsTyping()=holdsNoteTyping() || this?.savedSta
                         val pageRoute=if(noteRoute==Routes.MEETING_NOTE)Routes.meetingNote(id) else Routes.note(id)
                         val index=rememberNotesIndex(activity,history,studio)
                         val indexRows by index.rows.collectAsState()
+                        // A page opened before the typing, left behind under Home for one, must not show the saved text in its place: it gives way to
+                        // the page that holds the typing. It is closed first, so Back from there does not come here again.
+                        LaunchedEffect(backEntry?.id,typedPages) {
+                            if(closed || nav.currentBackStackEntry?.id!=entry.id)return@LaunchedEffect
+                            val holders=typedPages.filter {it.substringAfter(' ') in listOf(Routes.note(id),Routes.meetingNote(id))}
+                            if(holders.isEmpty() || holders.any {it.substringBefore(' ')==entry.id})return@LaunchedEffect
+                            closed=true
+                            nav.popBackStack()
+                            openPage(pageRoute)
+                        }
                         LaunchedEffect(id,historyLoading,entries,indexRows) {
                             if(closed || historyLoading) return@LaunchedEffect
                             // exists() reads the disk, so the check runs on the IO dispatcher.

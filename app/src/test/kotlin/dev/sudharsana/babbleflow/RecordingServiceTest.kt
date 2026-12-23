@@ -490,6 +490,20 @@ class RecordingServiceTest {
         runtimeField.set(null,controller)
     }
 
+    @Test fun `a take with typed edits on the Recorder leads there, whether or not the notice asks for a retry`() {
+        val saved=StudioState(phase=StudioPhase.READY,entryId="n1",text=StudioText("a"))
+        recorderHolds(saved);postResultNotification(app,saved)
+        assertEquals("nothing typed","note n1",tap("n1"))
+        recorderHolds(saved.copy(draft="edited",draftDirty=true))
+        assertEquals("recorder",tap("n1"))
+        recorderHolds(saved.copy(entryId="n2",draft="edited",draftDirty=true))
+        assertEquals("another take's edits","note n1",tap("n1"))
+        val failed=saved.copy(cleanupRetry=true)
+        recorderHolds(failed);postResultNotification(app,failed)
+        recorderHolds(failed.copy(cleanupRetry=false,draft="edited",draftDirty=true))
+        assertEquals("edits after a retry","recorder",tap("n1"))
+    }
+
     @Test fun `an unsaved take and a failed take still open the Recorder`() {
         assertEquals("studio",resultScreen(StudioState(phase=StudioPhase.READY,source="studio",entryId=null)))
         assertEquals("studio",resultScreen(StudioState(phase=StudioPhase.ERROR,source="studio",entryId="n1")))

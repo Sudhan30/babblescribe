@@ -56,7 +56,8 @@ class TypedNoteWalkTest {
         val repo = TranscriptRepository.get(app)
         runBlocking {
             // A polishing trace puts this note on the Polishing flow page's recent list, whose breakdown opens it.
-            repo.save(TranscriptEntry(id = "n", text = "um hello there", title = "Mine", polishSteps = listOf(PolishStepRow("My GPU", "model", "ok", null, 1))), repo.policy())
+            repo.save(TranscriptEntry(id = "n", text = "um hello there", title = "Mine", polishSteps = listOf(PolishStepRow("My GPU", "model", "ok", null, 1)),
+                speechSteps = listOf(SpeechStepRow(1, 1, "My GPU", "model", SpeechStepRow.OK, null, null, 100, 1000, false))), repo.policy())
             repo.save(TranscriptEntry(id = "m", text = "the other note", title = "Other"), repo.policy())
         }
         VoiceRecordingStore.get(app).let { r -> r.create("mt1", 16000); r.append("mt1", ByteArray(9600)); r.modify("mt1") { it.copy(status = "complete") } }
@@ -65,6 +66,9 @@ class TypedNoteWalkTest {
         shadowOf(app.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         val profile = ProviderProfile("fixture", "My GPU", "speech", "transcription", "https://speech.example/v1", "whisper-large-v3", allowNoKey = true)
         app.saveConnection(profile, ""); app.activateSpeech(profile)
+        // A second step that was never agreed to, so the Speech page shows the row that leads to the flow page.
+        app.saveConnection(ProviderProfile("held", "Waiting", "speech", "transcription", "https://held.example.com/v1", "whisper-1", allowNoKey = true), "")
+        SpeechFlows.save(app, SpeechFlows.load(app).let { it.copy(steps = it.steps + FlowStep("held", addedAt = 1, model = "whisper-1")) })
         val route = StudioRoute(false, profile.model, profile.name, profile.speechConfig())
         val studio = StudioViewModel(app, repo, { Mic() }, StudioSpeechProcessor { _, _ -> StudioText("Hello world.", language = "en") }, { route }, { true })
         compose.setContent { BabbleFlowApp(compose.activity, Routes.HOME, repo, studio, screenRequests = requests) }
@@ -117,6 +121,12 @@ class TypedNoteWalkTest {
         compose.onNodeWithTag("breakdown-row-0").performScrollTo().performClick(); settle()
         compose.onNodeWithText(app.getString(R.string.l10n_st_bd_open_note)).performClick(); settle()
     }
+    /** The Speech page's one row for a flow of two steps. */
+    private fun openSpeechFlow() {
+        val row = { compose.onAllNodesWithText("then Waiting", substring = true) }
+        compose.waitUntilIdling { row().fetchSemanticsNodes().isNotEmpty() }
+        row().onFirst().performScrollTo().performClick(); settle()
+    }
     private fun type(words: String) {
         compose.waitUntilIdling { exists("transcript-text") }; compose.awaitNotePageSettled()
         compose.onNodeWithTag("transcript-text").performTextReplacement(words); compose.waitUntilIdling { exists("note-save") }
@@ -165,6 +175,34 @@ class TypedNoteWalkTest {
 
     @Test fun `words typed on a flow page note show when the note is opened from Home`() {
         typedUnderSettings(); row("Mine")
+        shows("words I typed")
+    }
+
+    /** A page of the note opened before any typing stays behind under Home. It must not come back showing the saved text. */
+    @Test fun `an untouched page of a note gives way to the one that holds its typing, and Back does not loop`() {
+        row("Mine"); ask(Routes.STUDIO)
+        tab(R.string.bar_notes); row("Mine"); type("words I typed"); ask(Routes.STUDIO)
+        tab(R.string.bar_home); back()
+        shows("words I typed")
+        // Leaving the typed page for good ends on the list, not on the untouched page again.
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; settle()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText(app.getString(R.string.note_unsaved_discard)).performClick(); settle()
+        assertEquals(null, editor())
+    }
+
+    @Test fun `Connections asked for under a typed note above a typed connection form says to save first`() {
+        tab(R.string.bar_settings); ask(Routes.PROVIDERS)
+        tapRow(R.string.flowscr_add_connection)
+        compose.onNodeWithText("My GPU / compatible speech server").performScrollTo().performClick()
+        compose.onNodeWithText("Base URL").performTextInput("https://gpu.example.com/v1"); settle()
+        ask(Routes.SPEECH); openSpeechFlow()
+        compose.waitUntilIdling { exists("breakdown-row-0") }
+        compose.onNodeWithTag("breakdown-row-0").performScrollTo().performClick(); settle()
+        compose.onNodeWithText(app.getString(R.string.l10n_st_bd_open_note)).performClick(); settle()
+        type("words I typed")
+        ask(Routes.PROVIDERS)
+        compose.waitUntilIdling { hasText(app.getString(R.string.na_save_first)) }
         shows("words I typed")
     }
 
