@@ -755,6 +755,7 @@
     <string name="delete_note_busy">Interrompi o termina prima la registrazione in corso</string>
     <string name="delete_take_in_use">Ora una nota usa questo audio, quindi resta. Elimina invece la nota.</string>
     <string name="delete_all_includes_audio">Questo rimuove anche tutto l\'audio salvato su questo telefono. Le copie sul tuo server restano.</string>
+    <string name="delete_all_shared_busy">Attendi la fine del file condiviso o annullalo in Note.</string>
     <string name="delete_server_not_paired">Associa prima il server di questa registrazione per eliminarne lì la copia</string>
     <string name="delete_note_title">Eliminare questa nota?</string>
     <string name="delete_note_keep">Tieni la nota</string>
@@ -1846,6 +1847,8 @@
     <string name="l10n_srv_forget_confirm">Dimentica server</string>
     <string name="l10n_srv_keep">Mantieni server</string>
     <string name="l10n_srv_forget_body">Il suo token di abbinamento viene rimosso da questo telefono. Se era la tua connessione audio, la dettatura passa al riconoscimento vocale sul telefono finché non abbini di nuovo.</string>
+    <string name="l10n_srv_forget_pending">Le copie sul server ancora in attesa di essere eliminate restano sul server, a meno che non lo abbini di nuovo.</string>
+    <string name="l10n_srv_forget_failed">Impossibile dimenticare il server. Riprova.</string>
     <string name="l10n_srv_paste_title">Codice di configurazione privato</string>
     <string name="l10n_srv_import_code">Importa codice</string>
     <string name="l10n_srv_paste_hidden">Il codice viene nascosto mentre lo incolli.</string>

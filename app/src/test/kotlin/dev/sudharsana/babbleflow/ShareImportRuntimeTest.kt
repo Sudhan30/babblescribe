@@ -133,6 +133,39 @@ class ShareImportRuntimeTest {
 
     private fun run(id: String, d: ShareDeps) = runBlocking { withTimeout(20_000) { ShareImportRunner(d).run(id) } }
 
+    @Test fun `a job that waited for the server takes its route from the settings as they are then`() {
+        val job = add(ShareDestination.NO_CLOUD)
+        var server = "fp-1"
+        val old = FakeRoute { _, _ -> PieceResult.Waiting }
+        val new = FakeRoute { i, _ -> text("word$i") }.also { it.fingerprint = "fp-2" }
+        val result = run(job.id, deps(
+            decoder = FakeDecoder(store, 30), route2 = { if (server == "fp-1") old else new }, fingerprint = { server },
+            // The server is forgotten while the job waits for it.
+            waitForServer = { server = "fp-2" },
+        ))
+        assertTrue(result is ShareRunResult.Done)
+        assertEquals("the forgotten server's route is not asked again", listOf(0), old.calls)
+        assertEquals(listOf(0), new.calls)
+        assertEquals(1, old.closed)
+    }
+
+    @Test fun `a queued file that runs while history is off pauses and keeps its staged copy`() {
+        val job = add(state = ShareState.QUEUED); val decoder = FakeDecoder(store, 30)
+        notes.historyOn = false
+        assertTrue(run(job.id, deps(decoder = decoder)) is ShareRunResult.PausedAsk)
+        assertEquals(ShareState.PAUSED_ASK, jobs.get(job.id)?.state)
+        assertEquals(0, decoder.calls); assertEquals(emptyList<String>(), dropped)
+    }
+
+    @Test fun `a file shared before history was cleared is never decoded`() {
+        val job = add(state = ShareState.QUEUED); val decoder = FakeDecoder(store, 30)
+        notes.epoch = 1
+        val result = run(job.id, deps(decoder = decoder))
+        assertEquals(ShareFailure.HISTORY_OFF, (result as ShareRunResult.Failed).code)
+        assertEquals(0, decoder.calls)
+        assertFalse(store.exists(job.id))
+    }
+
     // ---- the whole path --------------------------------------------------------------------------------------------------------------------------
 
     @Test fun `a file is decoded, transcribed piece by piece, saved as a note and marked done`() {

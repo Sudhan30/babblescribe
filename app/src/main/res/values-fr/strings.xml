@@ -758,6 +758,7 @@
     <string name="delete_note_busy">Arrêtez ou terminez d\'abord l\'enregistrement en cours</string>
     <string name="delete_take_in_use">Une note utilise désormais cet audio, il est donc conservé. Supprimez plutôt la note.</string>
     <string name="delete_all_includes_audio">Cela retire aussi tout l\'audio enregistré sur ce téléphone. Les copies sur votre serveur restent.</string>
+    <string name="delete_all_shared_busy">Attendez la fin du fichier partagé ou annulez-le dans Notes.</string>
     <string name="delete_server_not_paired">Associez d\'abord le serveur de cet enregistrement pour y supprimer sa copie</string>
     <string name="delete_note_title">Supprimer cette note ?</string>
     <string name="delete_note_keep">Garder la note</string>
@@ -1849,6 +1850,8 @@
     <string name="l10n_srv_forget_confirm">Oublier le serveur</string>
     <string name="l10n_srv_keep">Garder le serveur</string>
     <string name="l10n_srv_forget_body">Son jeton d’appairage est supprimé de ce téléphone. S’il s’agissait de votre connexion audio, la dictée passe à la reconnaissance vocale sur le téléphone jusqu’à un nouvel appairage.</string>
+    <string name="l10n_srv_forget_pending">Les copies sur le serveur qui attendent encore d’être supprimées y restent, sauf si vous l’appairez à nouveau.</string>
+    <string name="l10n_srv_forget_failed">Impossible d’oublier le serveur. Réessayez.</string>
     <string name="l10n_srv_paste_title">Code de configuration privé</string>
     <string name="l10n_srv_import_code">Importer le code</string>
     <string name="l10n_srv_paste_hidden">Le code est masqué lorsque vous le collez.</string>

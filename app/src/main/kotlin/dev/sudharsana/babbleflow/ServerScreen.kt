@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.sudharsana.babbleflow.ui.components.CardBody
 import dev.sudharsana.babbleflow.ui.components.DialogText
@@ -39,7 +41,10 @@ import dev.sudharsana.babbleflow.ui.components.StatusLine
 import dev.sudharsana.babbleflow.ui.components.StatusSegment
 import dev.sudharsana.babbleflow.ui.components.SwitchRow
 import dev.sudharsana.babbleflow.ui.theme.Spacing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The facts under the "Your server is paired." headline, so "Paired" is not repeated; "Connected" appears after a successful test. */
 internal fun serverStatusSegments(c: Context, paired: Boolean, connected: Boolean, model: String, polishing: Boolean): List<String> {
@@ -91,6 +96,7 @@ private data class PairedJoin(val connection: Connection, val model: String, val
     var saved by remember { mutableStateOf(pairing != null) }
     var forgetting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var removing by remember { mutableStateOf(false) }
     var saveVersion by remember { mutableStateOf(0) }
     val polishing = remember(revision, saveVersion) { PolishFlows.load(c).let { it.enabled && it.steps.firstOrNull { step -> step.enabled }?.target == PAIRED_SERVER_ID } }
 
@@ -162,7 +168,8 @@ private data class PairedJoin(val connection: Connection, val model: String, val
             val (cfg, key) = ServerConfig.fromJson(code)
             address = cfg.baseUrl
             token = key
-            tokenRevealable = true
+            // A code that carries the token already stored does not uncover it.
+            tokenRevealable = storedToken.isEmpty() || !key.contains(storedToken)
             tokenAddress = cfg.baseUrl
             tokenCleared = false
             model = cfg.model
@@ -279,28 +286,43 @@ private data class PairedJoin(val connection: Connection, val model: String, val
 
     if (forgetting) {
         EditorialDialog(
-            stringResource(R.string.l10n_srv_forget_title), onDismiss = { forgetting = false },
+            stringResource(R.string.l10n_srv_forget_title), onDismiss = { if (!removing) forgetting = false },
             confirmText = stringResource(R.string.l10n_srv_forget_confirm), dismissText = stringResource(R.string.l10n_srv_keep),
-            onConfirm = {
-                Connections.forgetPairedServer(c)
-                name = "My GPU server"
-                address = ""
-                setToken("")
-                storedToken = ""
-                tokenAddress = ""
-                tokenCleared = false
-                model = "whisper-large-v3"
-                language = "auto"
-                http = false
-                advanced = false
-                connected = false
-                saved = false
-                messageKind = StatusKind.Neutral
-                message = NO_MESSAGE
-                forgetting = false
+            confirmEnabled = !removing, dismissEnabled = !removing,
+            onConfirm = onConfirm@{
+                if (removing) return@onConfirm
+                removing = true
+                scope.launch {
+                    // Off the screen thread, and it finishes even if the screen is recreated.
+                    val forgotten = withContext(NonCancellable + Dispatchers.IO) { runCatching { Connections.forgetPairedServer(c) }.isSuccess }
+                    removing = false
+                    if (!forgotten) {
+                        messageKind = StatusKind.Problem
+                        message = c.getString(R.string.l10n_srv_forget_failed)
+                        forgetting = false
+                        return@launch
+                    }
+                    name = "My GPU server"
+                    address = ""
+                    setToken("")
+                    storedToken = ""
+                    tokenAddress = ""
+                    tokenCleared = false
+                    model = "whisper-large-v3"
+                    language = "auto"
+                    http = false
+                    advanced = false
+                    connected = false
+                    saved = false
+                    messageKind = StatusKind.Neutral
+                    message = NO_MESSAGE
+                    forgetting = false
+                }
             },
         ) {
             DialogText(stringResource(R.string.l10n_srv_forget_body))
+            if (remember { VoiceDeletionQueue.queuedIds(c).isNotEmpty() }) DialogText(stringResource(R.string.l10n_srv_forget_pending))
+            if (removing) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("forget-progress"))
         }
     }
 

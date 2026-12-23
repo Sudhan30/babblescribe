@@ -55,6 +55,8 @@ open class BabbleFlowApplication:Application() {
             runCatching { PrivateTakeRoots.sweepStale(cacheDir) }
             // A take history no longer allows that could not be deleted when it ended.
             runCatching { DiscardedTakes.sweep(this) }
+            // Server deletes left by a server that was forgotten keep no token.
+            runCatching { VoiceDeletionQueue.forgetIfUnpaired(this) }
             runCatching { listOf("voice-exports",RECAP_PICTURE_DIR).flatMap {File(cacheDir,it).listFiles().orEmpty().asList()}.filter {System.currentTimeMillis()-it.lastModified()>3_600_000}.forEach {it.delete()} }
             runCatching { NoteDeletion.stampNewest(this) }
         })

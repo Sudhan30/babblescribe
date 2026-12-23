@@ -144,6 +144,9 @@ object HistoryExport {
     var message by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
     var alsoGoogle by remember { mutableStateOf(false) }
+    // Counted from the ids, so a note that cannot be read is counted too: Delete all removes it with the rest.
+    val changes by repo.changes.collectAsState()
+    val noteCount by produceState(entries.size, changes, entries) { value = withContext(Dispatchers.IO) { repo.ids().size } }
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -171,7 +174,7 @@ object HistoryExport {
         { saveHistory = it; prefs.edit().putBoolean("save_history", it).apply() },
     )
     NavRow(stringResource(R.string.settings_more_history_export_title), stringResource(R.string.settings_more_history_export_summary), { if (!busy) export.launch("BabbleScribe-transcripts-${LocalDate.now()}.json") })
-    NavRow(stringResource(R.string.notes_delete_all), stringResource(R.string.notes_delete_all_summary, entries.size), { if (!busy) clearing = true })
+    NavRow(stringResource(R.string.notes_delete_all), stringResource(R.string.notes_delete_all_summary, noteCount), { if (!busy) clearing = true })
     LeftoverAudioRow(c, entries.size, studio, busy, saveHistory) { text, problem -> message = text; failed = problem }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (message.isNotBlank()) InlineStatus(message, Modifier.padding(top = Spacing.s12), if (failed) StatusKind.Problem else StatusKind.Success)
@@ -187,7 +190,7 @@ object HistoryExport {
                     runCatching { NoteDeletion.deleteAll(c, studio, repo) }
                         .onSuccess { refusal ->
                             // The dialog closes first, so the message is not hidden behind it.
-                            if (refusal != null) { failed = true; message = c.getString(R.string.delete_note_busy); clearing = false; busy = false; return@onSuccess }
+                            if (refusal != null) { failed = true; message = c.getString(if (refusal == DeleteRefusal.SharedFile) R.string.delete_all_shared_busy else R.string.delete_note_busy); clearing = false; busy = false; return@onSuccess }
                             failed = false; message = c.getString(R.string.notes_cleared); clearing = false
                             // The user asked for the Google backups to go too: the outcome is shown, never skipped silently.
                             if (alsoGoogle && offered != null) {
