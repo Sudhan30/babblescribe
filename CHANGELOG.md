@@ -10,7 +10,7 @@ the app, it does not belong here.
 ## Unreleased
 
 * Fixed: a recovery key you already saved is no longer replaced by Create recovery key on the voice archive card or by closing an older key window.
-* Fixed: a new recovery key stays the same until you confirm you saved it, on both cards.
+* Fixed: closing the new recovery key window before you confirm no longer makes a different key next time, unless Android closed the app in between.
 * Fixed: a copied recovery key is now cleared from the clipboard after a minute, from both buttons.
 * Fixed: a voice archive export or restore keeps its progress and result when you rotate the phone or leave the Backup screen.
 * Fixed: Insights now writes dates the way your phone's language does, so Japanese and Chinese no longer put the day or month in front of the year, and Russian names a month correctly.

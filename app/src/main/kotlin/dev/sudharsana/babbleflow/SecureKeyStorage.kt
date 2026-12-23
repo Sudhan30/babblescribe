@@ -88,8 +88,8 @@ object SecureKeyStorage {
     /** The backup recovery key, "" when a new one may be stored, or null when a key is stored that cannot be read right now. Never throws. */
     fun storedBackupKey(context:Context):String? = synchronized(lock) {
         openBackupSlot(securePrefs(context).getString(BACKUP_KEY,null)) {
-            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            if (!keyStore.containsAlias(KEY_ALIAS)) null else checkNotNull(keyStore.getKey(KEY_ALIAS, null) as? SecretKey)
+            // getKey answers null only when there is no entry and throws for anything else; containsAlias also says false when the lookup fails.
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(KEY_ALIAS, null) as? SecretKey
         }
     }
 

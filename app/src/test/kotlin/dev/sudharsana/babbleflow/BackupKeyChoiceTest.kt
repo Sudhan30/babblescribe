@@ -147,6 +147,47 @@ class BackupKeyChoiceTest {
         assertTrue(vm.state.value.message.contains(app.getString(R.string.l10n_bk_key_not_protected)))
     }
 
+    /** An "AndroidKeyStore" whose lookup answers with [entry]. Like the framework's, [KeyStore.containsAlias] says false also when the lookup fails. */
+    private fun withKeystore(entry: () -> SecretKey?, test: () -> Unit) {
+        val spi = object : java.security.KeyStoreSpi() {
+            override fun engineGetKey(alias: String?, password: CharArray?): java.security.Key? = entry()
+            override fun engineContainsAlias(alias: String?) = runCatching { entry() != null }.getOrDefault(false)
+            override fun engineLoad(stream: java.io.InputStream?, password: CharArray?) {}
+            override fun engineStore(stream: java.io.OutputStream?, password: CharArray?) {}
+            override fun engineGetCertificateChain(alias: String?) = null
+            override fun engineGetCertificate(alias: String?) = null
+            override fun engineGetCreationDate(alias: String?) = null
+            override fun engineSetKeyEntry(alias: String?, key: java.security.Key?, password: CharArray?, chain: Array<out java.security.cert.Certificate>?) {}
+            override fun engineSetKeyEntry(alias: String?, key: ByteArray?, chain: Array<out java.security.cert.Certificate>?) {}
+            override fun engineSetCertificateEntry(alias: String?, cert: java.security.cert.Certificate?) {}
+            override fun engineDeleteEntry(alias: String?) {}
+            override fun engineAliases() = java.util.Collections.emptyEnumeration<String>()
+            override fun engineSize() = 0
+            override fun engineIsKeyEntry(alias: String?) = false
+            override fun engineIsCertificateEntry(alias: String?) = false
+            override fun engineGetCertificateAlias(cert: java.security.cert.Certificate?) = null
+        }
+        val provider = object : java.security.Provider("AndroidKeyStore", 1.0, "test") {
+            init {
+                putService(object : java.security.Provider.Service(this, "KeyStore", "AndroidKeyStore", spi.javaClass.name, null, null) {
+                    override fun newInstance(constructorParameter: Any?): Any = spi
+                })
+            }
+        }
+        java.security.Security.addProvider(provider)
+        try { test() } finally { java.security.Security.removeProvider(provider.name) }
+    }
+
+    @Test fun `only a Keystore entry that is not found counts as gone`() {
+        val prefs = app.getSharedPreferences("babbleflow_secure", Context.MODE_PRIVATE)
+        val key = aes()
+        prefs.edit().putString("backup_recovery_key", sealed("the key", key)).commit()
+        val store = AndroidBackupKeyStore(app)
+        withKeystore({ key }) { assertEquals("the key", store.stored()) }
+        withKeystore({ null }) { assertEquals("not found: nothing left to lose", "", store.stored()) }
+        withKeystore({ throw java.security.UnrecoverableKeyException("busy") }) { assertNull("the lookup failed this time", store.stored()) }
+    }
+
     // The two cards on the Backup screen, one key store
 
     private fun screen(vm: BackupViewModel) {
