@@ -52,6 +52,33 @@ class CloudPolishPlanTest {
         assertEquals("\n", CloudPolishPlan.join("晴れです。\n", "明日は", "です。", "明日は"))
     }
 
+    @Test fun `lists, headings and Custom parts keep their new line`() {
+        fun join(left: String, right: String, custom: Boolean = false) = CloudPolishPlan.join("and then we ", "buy it", left, right, custom)
+        assertEquals("\n", join("Shopping:", "- Bread"))
+        assertEquals("\n", join("Shopping:", "2. Eggs"))
+        assertEquals("\n", join("Notes so far", "# Hiring"))
+        assertEquals("\n", join("• Milk", "and the rest"))
+        assertEquals("\n", join("## Budget", "It is fine"))
+        assertEquals("\n", join("We went to the", "shop today", custom = true))
+        assertEquals(" ", join("We went to the", "shop today"))
+        // A number or a dash inside a sentence is not a list.
+        assertEquals(" ", join("We met in", "2024 again"))
+        assertEquals(" ", join("It was 5", "-3 outside"))
+    }
+
+    @Test fun `only Chinese and Japanese join without a space`() {
+        assertEquals(" ", CloudPolishPlan.join("สวัสดี\n", "ครับ", "สวัสดี", "ครับ"))
+        assertEquals(" ", CloudPolishPlan.join("ខ្ញុំ\n", "ទៅ", "ខ្ញុំ", "ទៅ"))
+        assertEquals("\n", CloudPolishPlan.join("ខ្ញុំទៅផ្ទះ។\n", "ថ្ងៃស្អែក", "ផ្ទះ។", "ថ្ងៃ"))
+        assertEquals("", CloudPolishPlan.join("今天\n", "下雨", "今天", "下雨"))
+    }
+
+    @Test fun `a cut moves past the quotes and brackets that close a sentence`() {
+        assertEquals(listOf("あああ「行きます。」", "と言った"), CloudPolishPlan.lines("あああ「行きます。」と言った", 11))
+        assertEquals(listOf("あああああ。。。", "いいいい"), CloudPolishPlan.lines("あああああ。。。いいいい", 9))
+        assertEquals(listOf("He said \"go.\"", "Then left"), CloudPolishPlan.lines("He said \"go.\" Then left", 16))
+    }
+
     @Test fun `half the words gone is lost text`() {
         assertTrue(CloudPolishPlan.lostText("one two three four five six", "one two"))
         assertTrue(!CloudPolishPlan.lostText("um one two three", "One two three."))

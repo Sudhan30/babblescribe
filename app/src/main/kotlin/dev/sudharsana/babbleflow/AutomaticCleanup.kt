@@ -529,7 +529,7 @@ class AndroidDictationCleaner internal constructor(private val context:Context,
                 if(text!!.isNotBlank()) {
                     if(large) {
                         val piece=text!!.trim()
-                        if(note.isNotEmpty())note.append(CloudPolishPlan.join(noteSource,section.target,note.takeLast(2).toString(),piece))
+                        if(note.isNotEmpty())note.append(CloudPolishPlan.join(noteSource,section.target,note.substring(note.lastIndexOf("\n")+1),piece,style.id==PolishStyles.CUSTOM))
                         note.append(piece);noteSource=section.target
                     } else {
                         if(preview.isNotEmpty())preview.append('\n');preview.append(text!!.take((100_000-preview.length).coerceAtLeast(0)))

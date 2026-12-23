@@ -215,6 +215,51 @@ class PostProcessorTest {
     }
 
     @Test
+    fun kanaExceptionNeedsAnAnswerAboutAsLongAsTheTake() {
+        // The take said back in kana with a reply full of kanji after it: longer than what was said.
+        val asked = "かいぎしつをよやくしてください"
+        assertTrue(PostProcessor.looksGenerated(asked, "かいぎしつをよやくしてください。予約完了、第二会議室十四時、担当佐藤、変更不可。"))
+        // A long take replaced by a few words: under a third of what was said.
+        val long = "きょうはあさからずっとかいぎがつづいていてひるごはんをたべるじかんもありませんでしたこのあともよていがはいっているのでしりょうのかくにんはあしたでもいいですか"
+        assertTrue(PostProcessor.looksGenerated(long, "大丈夫、午前中で構いません。"))
+        // A correct rewrite that is mostly kanji stays well above a third.
+        assertFalse(PostProcessor.looksGenerated("ぶちょうにほうこくしょをていしゅつしてください", "部長に報告書を提出してください。"))
+    }
+
+    /** Both limits of the exception: the recognised text already had kanji, or the answer has hardly any kana. */
+    @Test
+    fun kanaExceptionNeedsKanaSpeechAndAnAnswerWithKana() {
+        // The same kana in the same order, but the recognised text had kanji and the answer has other words in their place.
+        assertTrue(PostProcessor.looksGenerated("先週の報告書は部長に渡しましたので確認をお願いします", "来月の旅行券は家族に送りましたので感想をお待ちします。"))
+        // One particle of the speaker's among kanji is not enough to tell.
+        assertTrue(PostProcessor.looksGenerated("てんきをおしえてください", "東京晴天高温注意報を発令。"))
+    }
+
+    @Test
+    fun acceptsKatakanaSpeechRewritten() {
+        assertFalse(PostProcessor.looksGenerated("アシタハアメラシイカラカサヲモッテイッテネ", "明日は雨らしいから傘を持って行ってね。"))
+        assertFalse(PostProcessor.looksGenerated("カイギノジカンガサンジニカワリマシタ", "会議の時間が三時に変わりました。"))
+    }
+
+    /** Fractions, superscripts, circled and Roman numerals are words, as they were before pairs: nothing changes for spaced text. */
+    @Test
+    fun spacedTextIsSplitAsBefore() {
+        fun before(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        val unspaced = { cp: Int -> cp == 0x30FC || cp == 0xFF70 || Character.UnicodeScript.of(cp) in AlignedSectionCheck.SOLO }
+        for (cp in 0..0x1FFFF) {
+            if (!Character.isDefined(cp) || cp in 0xD800..0xDFFF) continue
+            val c = String(Character.toChars(cp))
+            if (java.text.Normalizer.normalize(c.lowercase(), java.text.Normalizer.Form.NFD).codePoints().anyMatch { unspaced(it) }) continue
+            assertEquals("U+%04X".format(cp), before("a${c}b $c"), PostProcessor.words("a${c}b $c"))
+        }
+        val words = listOf("hello", "Straße", "ёлка", "회의는", "हिन्दी", "مرحبا", "don't", "re-do", "12", "3.5", "½", "m²", "Ⅳ", "①", "x₂", "e\u0301t", "—", "!", "१२")
+        val random = java.util.Random(11)
+        fun text() = (0 until random.nextInt(14)).joinToString(if (random.nextBoolean()) " " else ", ") { words[random.nextInt(words.size)] }
+        for (text in listOf("", " ", "—") + List(5_000) { text() }) assertEquals(text, before(text), PostProcessor.words(text))
+    }
+
+    @Test
     fun faithfulCleanupAcceptsPunctuatedJapaneseAndChinese() {
         for ((raw, cleaned) in unspacedPolishes) assertEquals(cleaned, FaithfulCleanup.validate(raw, cleaned))
     }
