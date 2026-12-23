@@ -371,6 +371,7 @@ private enum class InsightEdit { GOAL, TYPING }
 }
 
 /** Moves between periods of the chosen grain. Arrows name the period they lead to, so a screen reader hears "Previous month, September 2026". */
+@Suppress("NonObservableLocale")
 @Composable private fun PeriodStepper(s: InsightStats, grain: InsightGrain, onEarlier: () -> Unit, onLater: () -> Unit) {
     val noun = stringResource(grain.nounRes)
     val previousText = stringResource(R.string.insx_prev_period, noun, s.previousLabel.orEmpty())
