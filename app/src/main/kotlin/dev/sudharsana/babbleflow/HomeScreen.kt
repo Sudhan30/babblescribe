@@ -351,7 +351,7 @@ internal fun homeState(
 @Composable private fun WeekRow(week: HomeWeek, onClick: () -> Unit) {
     val format = remember { NumberFormat.getIntegerInstance() }
     val goalState = stringResource(R.string.insx_goal_percent, ((week.words.toFloat() / week.goal.coerceAtLeast(1)).coerceIn(0f, 1f) * 100).toInt())
-    val summary = "${wordsLabel(week.words, format.format(week.words))} · ${pluralStringResource(R.plurals.notes_week_count, week.notes, week.notes)}"
+    val summary = "${wordsLabel(localizedContext(), week.words, format.format(week.words))} · ${pluralStringResource(R.plurals.notes_week_count, week.notes, week.notes)}"
     Column(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(R.string.home_week_open), onClick = onClick).padding(vertical = Spacing.s16).testTag("home-week-card"),
         verticalArrangement = Arrangement.spacedBy(Spacing.s12),

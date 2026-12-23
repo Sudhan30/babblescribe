@@ -31,10 +31,12 @@ internal fun postResultNotification(c:Context,state:StudioState,title:String?=nu
     runCatching {
         val manager=c.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(channel,c.getString(R.string.recording_channel_name),NotificationManager.IMPORTANCE_LOW).apply {setShowBadge(false)})
-        val target=Intent(c,MainActivity::class.java)
-        if(state.source=="meeting")target.putExtra("screen",Routes.MEETING) else target.putExtra("screen","studio")
-        val open=PendingIntent.getActivity(c,40,target
-            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        // A saved take opens its own note: the Recorder shows whatever take is newest. The data keeps one note's intent apart from another's.
+        val note=state.entryId?.takeIf {state.phase==StudioPhase.READY && state.source!="meeting"}
+        val target=if(note!=null)Intent(c,OpenNoteActivity::class.java).setData(android.net.Uri.fromParts("note",note,null)).putExtra(OpenNoteActivity.EXTRA_NOTE,note).putExtra(OpenNoteActivity.EXTRA_RETRY,state.cleanupRetry)
+            else Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        if(note==null) {if(state.source=="meeting")target.putExtra("screen",Routes.MEETING) else target.putExtra("screen","studio")}
+        val open=PendingIntent.getActivity(c,40,target,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         // Tagged with the note, so deleting that note takes its notice away (StaleNotices).
         manager.notify(state.entryId,StaleNotices.RECORDING_RESULT,NotificationCompat.Builder(c,channel).setSmallIcon(R.drawable.ic_mic)
             .setContentTitle(title ?: c.getString(if(state.phase==StudioPhase.READY)R.string.recording_notify_ready_title else R.string.recording_notify_attention_title))

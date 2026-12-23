@@ -3,6 +3,9 @@ package dev.sudharsana.babbleflow
 import android.provider.Settings
 import android.view.MotionEvent
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.view.KeyEvent
 import android.view.View
 import androidx.activity.ComponentActivity
@@ -154,6 +157,72 @@ class AccessibilityDisclosureTest {
         assertEquals(5, prefs.getInt(Prefs.A11Y_DISCLOSURE_VERSION, 0))
         assertEquals(before, others())
         assertFalse(AccessibilityDisclosure.needsConsent(compose.activity))
+    }
+
+    private fun keepTitle() = compose.onNodeWithText("Keep the floating mic on?")
+    private fun back() {
+        val dialog = dialogWindowView()
+        dialog.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
+        dialog.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
+        compose.waitForIdle()
+    }
+    private fun leaveAndReturn() {
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+    }
+
+    /** A new process has another name than the one a dismissal was saved under. The field is private to the app, so the test reaches it by name. */
+    private fun newProcess() {
+        val field = Class.forName("dev.sudharsana.babbleflow.AccessibilityDisclosureKt").getDeclaredField("consentProcess").apply { isAccessible = true }
+        field.set(null, java.util.UUID.randomUUID().toString())
+    }
+
+    @Test fun `a dismissal lasts one launch, and a fresh launch or a new process asks again`() = withServiceOn {
+        val tester = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        var open by mutableStateOf(true)
+        tester.setContent { if (open) ExistingServiceConsent(compose.activity) }
+        back(); keepTitle().assertDoesNotExist()
+        tester.emulateSavedInstanceStateRestore()
+        keepTitle().assertDoesNotExist()
+        leaveAndReturn()
+        keepTitle().assertDoesNotExist()
+        // The app is swiped away and opened again: a fresh screen with no saved state, even while the process lives.
+        open = false; compose.waitForIdle(); open = true; compose.waitForIdle()
+        keepTitle().assertExists()
+        back(); keepTitle().assertDoesNotExist()
+        // The process is killed: saved state comes back, but it names the old process.
+        newProcess()
+        tester.emulateSavedInstanceStateRestore()
+        keepTitle().assertExists()
+        assertFalse(prefs.contains(Prefs.A11Y_DISCLOSURE_VERSION))
+    }
+
+    @Test fun `after Turn it off, a service that is on again without agreement is asked about on the next resume`() = withServiceOn {
+        compose.setContent { ExistingServiceConsent(compose.activity) }
+        compose.onNodeWithText("Turn it off").performClick()
+        compose.waitForIdle()
+        keepTitle().assertDoesNotExist()
+        // The stand in for disableService leaves the service connected, which is what switching it on again looks like.
+        leaveAndReturn()
+        keepTitle().assertExists()
+        assertFalse(prefs.contains(Prefs.A11Y_DISCLOSURE_VERSION))
+    }
+
+    @Test fun `a service that connects after the screen opened is asked about on the next resume`() {
+        compose.setContent { ExistingServiceConsent(compose.activity) }
+        keepTitle().assertDoesNotExist()
+        withServiceOn {
+            leaveAndReturn()
+            keepTitle().assertExists()
+        }
+    }
+
+    @Test fun `a dismissed question stays dismissed when the app resumes`() = withServiceOn {
+        compose.setContent { ExistingServiceConsent(compose.activity) }
+        back()
+        leaveAndReturn()
+        keepTitle().assertDoesNotExist()
     }
 
     @Test fun `current version consent needs no prompt`() = withServiceOn {

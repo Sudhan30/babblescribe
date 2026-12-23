@@ -107,19 +107,92 @@ object PostProcessor {
      * and adds punctuation, capitals and the odd line break, so it never
      * (a) grows the text by much, or (b) leaves most of the words new.
      * Words are compared lowercase, accent- and punctuation-free, so fixed
-     * accents, capitals and a few ASR corrections don't count as new. */
+     * accents, capitals and a few ASR corrections don't count as new. Chinese,
+     * Japanese, Thai and the like are compared by pairs of characters (see [words]). */
     fun looksGenerated(raw: String, cleaned: String): Boolean {
         if (cleaned.length > raw.length * 1.4 + 40) return true
         val rawWords = words(raw).toSet()
         val cleanedWords = words(cleaned)
         if (cleanedWords.size < 8) return false
         val newWords = cleanedWords.count { it !in rawWords }
-        return newWords > cleanedWords.size / 2
+        return newWords > cleanedWords.size / 2 && !rewrittenFromKana(raw, cleaned)
     }
 
-    private fun words(s: String): List<String> =
-        java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}+"), "")
-            .split(Regex("[^\\p{L}\\p{N}]+"))
-            .filter { it.isNotEmpty() }
+    /**
+     * Japanese that was recognised in kana alone and rewritten with kanji has mostly new pairs, but the kana that remain are the
+     * speaker's, in the speaker's order. An answer the model wrote itself shares fewer of them. Only when [raw] has next to no
+     * kanji, and [cleaned] still has enough kana to tell (Japanese prose is rarely under a quarter kana). Writing with kanji makes
+     * text shorter, never longer, so an answer longer than [raw] (the words said back and then a reply) or under a third of it (a few
+     * words in place of a long take) is not a rewrite. Katakana and hiragana are the same words.
+     */
+    private fun rewrittenFromKana(raw: String, cleaned: String): Boolean {
+        val said = AlignedSectionCheck.words(raw)
+        if (said.count { Character.UnicodeScript.of(it.key.codePointAt(0)) == Character.UnicodeScript.HAN } * 10 > said.size) return false
+        val answered = AlignedSectionCheck.words(cleaned)
+        if (answered.size > said.size || answered.size * 3 < said.size) return false
+        val kana = kanaOf(answered)
+        if (kana.isEmpty() || kana.size * 4 < answered.size) return false
+        val found = AlignedSectionCheck.match(kana, kanaOf(said), {})
+        return found.count { it >= 0 } * 5 >= kana.size * 4
+    }
+
+    /** The kana words of [words], katakana read as hiragana. */
+    private fun kanaOf(words: List<AlignedSectionCheck.Word>) = words.filter { it.key.codePointAt(0) in KANA }.map { word ->
+        val key = String(CharArray(word.key.length) { i -> word.key[i].let { if (it in '\u30A1'..'\u30F6') it - 0x60 else it } })
+        AlignedSectionCheck.Word(key, word.start, word.end, word.solo)
+    }
+
+    private val KANA = 0x3041..0x30FF
+
+    /**
+     * The words of [s]. A script written without spaces has no words to split at, and punctuation that polishing adds would make every
+     * phrase look new, so there each pair of neighbouring characters counts as one word, read across punctuation and spaces. A pair,
+     * not a single character: two unrelated sentences of one such language share many of their characters.
+     */
+    internal fun words(s: String): List<String> {
+        val text = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        val out = mutableListOf<String>()
+        val word = StringBuilder()
+        var previous: String? = null // the character before, while a run without spaces lasts
+        var paired = false
+        fun endWord() {
+            if (word.isNotEmpty()) out += word.toString()
+            word.clear()
+        }
+        fun endRun() {
+            if (!paired) previous?.let { out += it }
+            previous = null
+            paired = false
+        }
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            i += Character.charCount(cp)
+            if (!inWord(cp)) {
+                endWord() // punctuation and spaces do not end a run without spaces
+            } else if (withoutSpaces(cp)) {
+                endWord()
+                val here = String(Character.toChars(cp))
+                previous?.let {
+                    out += it + here
+                    paired = true
+                }
+                previous = here
+            } else {
+                endRun()
+                word.appendCodePoint(cp)
+            }
+        }
+        endWord()
+        endRun()
+        return out
+    }
+
+    /** Letters and every kind of number, fractions, superscripts and Roman numerals included. */
+    private fun inWord(cp: Int) = Character.isLetterOrDigit(cp) ||
+        Character.getType(cp).toByte().let { it == Character.LETTER_NUMBER || it == Character.OTHER_NUMBER }
+
+    /** The long vowel marks of Japanese belong to no one script, but are part of the words around them. */
+    private fun withoutSpaces(cp: Int) =
+        cp == 0x30FC || cp == 0xFF70 || Character.UnicodeScript.of(cp) in AlignedSectionCheck.SOLO
 }
