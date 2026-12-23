@@ -74,8 +74,8 @@ class InsightsPeriodsTest {
         val notes=listOf(at("a","2026-10-12T00:00:00Z"),at("b","2026-10-18T23:59:00Z"),at("c","2026-10-05T10:00:00Z"),at("d","2026-10-11T23:00:00Z"),at("e","2026-10-19T00:00:00Z"))
         val stats=calc(notes,InsightGrain.WEEK,offset=1)
         assertEquals(7,stats.chart.size);assertEquals(LocalDate.of(2026,10,12),stats.chart.first().date);assertEquals(4L,stats.words)
-        assertTrue(stats.chart.none {it.upcoming});assertEquals(4L,stats.previousWords);assertEquals("Oct 12 to Oct 18, 2026",stats.label)
-        assertEquals("Oct 19 to Oct 25, 2026",stats.nextLabel)
+        assertTrue(stats.chart.none {it.upcoming});assertEquals(4L,stats.previousWords);assertEquals("Oct 12 to 18, 2026",stats.label)
+        assertEquals("Oct 19 to 25, 2026",stats.nextLabel)
     }
     @Test fun `week crossing a month boundary is labelled with both months`() {
         val stats=calc(listOf(at("a","2026-09-29T10:00:00Z"),at("b","2026-10-01T10:00:00Z")),InsightGrain.WEEK,at=Instant.parse("2026-10-01T12:00:00Z"))

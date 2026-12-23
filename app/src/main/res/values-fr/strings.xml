@@ -1198,7 +1198,7 @@
     <string name="insx_hint_all">Chaque année avec un historique enregistré. Touchez une année ci-dessous.</string>
     <string name="insx_hint_year">Touchez une barre pour explorer un mois.</string>
     <string name="insx_hint_day">Touchez une barre pour explorer un jour.</string>
-    <string name="insx_finding_none">Aucun mot n\'a été enregistré en %1$s.</string>
+    <string name="insx_finding_none">Aucun mot n\'a été enregistré sur cette période : %1$s.</string>
     <string name="insx_finding_calendar">%1$s en %2$s. Le jour le plus actif était %3$s.</string>
     <string name="insx_day_with_words">%1$s avec %2$s</string>
     <string name="insx_finding_busiest_year">L\'année la plus active était %1$s, %2$s.</string>

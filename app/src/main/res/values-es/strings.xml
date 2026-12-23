@@ -1195,7 +1195,7 @@
     <string name="insx_hint_all">Cada año con historial guardado. Toca un año abajo.</string>
     <string name="insx_hint_year">Toca una barra para explorar un mes.</string>
     <string name="insx_hint_day">Toca una barra para explorar un día.</string>
-    <string name="insx_finding_none">No se guardó ninguna palabra en %1$s.</string>
+    <string name="insx_finding_none">No se guardó ninguna palabra en este periodo: %1$s.</string>
     <string name="insx_finding_calendar">%1$s en %2$s. El día más activo fue %3$s.</string>
     <string name="insx_day_with_words">%1$s con %2$s</string>
     <string name="insx_finding_busiest_year">El año más activo fue %1$s, %2$s.</string>

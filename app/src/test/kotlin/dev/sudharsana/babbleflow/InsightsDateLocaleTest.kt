@@ -26,8 +26,10 @@ class InsightsDateLocaleTest {
 
     @Config(qualifiers = "en-rUS") @Test fun `american english puts the month first`() {
         assertEquals("October 2026", month())
-        assertEquals("Oct 12 to Oct 18, 2026", week())
+        assertEquals("Oct 12 to 18, 2026", week())
+        // Two months or two years are both named in full.
         assertEquals("Sep 28 to Oct 4, 2026", crossingMonths())
+        assertEquals("Dec 28, 2026 to Jan 3, 2027", crossingYears())
     }
 
     @Config(qualifiers = "en-rGB") @Test fun `british english puts the day first`() {
@@ -51,6 +53,14 @@ class InsightsDateLocaleTest {
         assertEquals("октябрь 2026 г.", month())
         assertEquals("с 12 по 18 окт. 2026 г.", week())
     }
+
+    @Config(qualifiers = "es") @Test fun `spanish week`() = assertEquals("12 a 18 oct 2026", week())
+
+    @Config(qualifiers = "it") @Test fun `italian week`() = assertEquals("da 12 a 18 ott 2026", week())
+
+    @Config(qualifiers = "pt-rBR") @Test fun `brazilian portuguese week`() = assertEquals("12 a 18 de out. de 2026", week())
+
+    @Config(qualifiers = "tr") @Test fun `turkish week`() = assertEquals("12 ile 18 Eki 2026 arası", week())
 
     @Config(qualifiers = "fr") @Test fun `french compares a past week in a sentence that takes a range`() {
         assertEquals("12 au 18 oct. 2026", week())

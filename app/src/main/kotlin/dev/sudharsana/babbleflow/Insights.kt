@@ -139,6 +139,8 @@ object Insights {
                     localePattern("yMMMd").startsWith("y")->range(full(p.start),short(last))
                     // "12 to 18 Oct 2026" only reads right where the day comes before the month.
                     p.start.month==last.month && localePattern("MMMd").startsWith("d")->range(p.start.dayOfMonth.toString(),full(last))
+                    // Where the month comes first it is said once too: "Oct 12 to 18, 2026".
+                    p.start.month==last.month && localePattern("yMMMd").startsWith("M")->range(short(p.start),full(last).removePrefix(localeDate(last,"MMM")).trim())
                     else->range(short(p.start),full(last))
                 }
             }
