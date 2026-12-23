@@ -1971,6 +1971,7 @@
     <string name="l10n_su_f_not_now">Pas maintenant</string>
     <string name="l10n_su_q_title">Démarrer un nouvel enregistrement ?</string>
     <string name="l10n_su_q_body">Le texte actuel non enregistré sera effacé. Copiez-le ou enregistrez vos modifications d\'abord si vous voulez le garder.</string>
+    <string name="studio_new_retry_body">Vos mots sont enregistrés. Si vous démarrez un nouvel enregistrement, vous ne pourrez plus réessayer ici la retouche de celui-ci.</string>
     <string name="l10n_su_q_start">Démarrer un nouvel enregistrement</string>
     <string name="l10n_su_q_keep">Garder le texte actuel</string>
     <string name="l10n_su_d_saved">Diagnostic enregistré. Ne partagez le fichier que si vous le souhaitez.</string>

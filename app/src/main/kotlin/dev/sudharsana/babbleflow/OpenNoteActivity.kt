@@ -13,17 +13,20 @@ class OpenNoteActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val note = runCatching { intent.getStringExtra(EXTRA_NOTE) }.getOrNull()?.takeIf { ID.matches(it) }
-        val recorder = note != null && runCatching { intent.getBooleanExtra(EXTRA_RETRY, false) }.getOrDefault(false) && recorderHolds(note)
+        val recorder = note != null && recorderHolds(note, runCatching { intent.getBooleanExtra(EXTRA_RETRY, false) }.getOrDefault(false))
         if (!recorder) note?.let { OpenNote.request(it) }
         if (runCatching { intent.getBooleanExtra(EXTRA_LIST, false) }.getOrDefault(false)) OpenNote.requestList()
         startActivity(Intent(this, MainActivity::class.java).putExtra("screen", if (recorder) Routes.STUDIO else Routes.HISTORY).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         finish()
     }
 
-    /** Retry polishing exists only on the Recorder, so a notice that asked for it goes there while the Recorder still holds that take. Read at the tap. */
-    private fun recorderHolds(note: String): Boolean {
+    /**
+     * Whether the notice leads to the Recorder while it still holds that take: for edits typed there and not saved, which the note page would not
+     * show, and, for a notice that asked for Retry polishing ([retry]), for that retry, which exists only there. Read at the tap.
+     */
+    private fun recorderHolds(note: String, retry: Boolean): Boolean {
         val state = RecordingRuntime.peek()?.state?.value ?: return false
-        return state.entryId == note && (state.cleanupRetry || state.phase == StudioPhase.PROCESSING)
+        return state.entryId == note && (state.draftDirty || retry && (state.cleanupRetry || state.phase == StudioPhase.PROCESSING))
     }
 
     companion object {
