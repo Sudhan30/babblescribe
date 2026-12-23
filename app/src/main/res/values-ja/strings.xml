@@ -91,7 +91,7 @@
     <string name="po_settings_off">声と言葉をこのスマートフォンにとどめる</string>
     <string name="po_help">オンの間は、あなたが話したり書いたりした内容は、ご自身のサーバーを含め、どのサーバーやクラウド接続にも送られません。音声認識はこのスマートフォンのモデルを使い、「このスマートフォン」での整形は引き続き使えますが、それ以外の整形、書き換え、タイトル、音声コマンドは一時停止します。同期も一時停止し、何も削除されません。オンにしたバックアップは、パスワードで暗号化されたまま引き続きGoogleアカウントに送られます。これは「このスマートフォンと自分のサーバーのみ」より厳しく、オンの間はそちらより優先されます。いつでもオフにできます。</string>
     <string name="settings_board_title">声から文章まで</string>
-    <string name="settings_board_advanced_helper">音声と仕上げの順序、サービス、モデル、文章作成</string>
+    <string name="settings_board_advanced_helper">音声と整形の順序、サービス、モデル、文章作成</string>
     <string name="settings_polishing_off">整形はオフです</string>
     <string name="settings_floating_mic_off">オフ · Androidの設定でオンにします</string>
     <string name="settings_polishing_paused">「このスマートフォンのみ」がオンの間は停止中</string>
@@ -469,7 +469,7 @@
     <string name="speech_model_out_of_memory">このモデルに必要な空きメモリが足りません。ほかのアプリを閉じるか、より小さいモデルを選んでください。</string>
     <string name="speech_model_files_unusable">このモデルを読み込めませんでした。もう一度ダウンロードしてください。</string>
     <string name="speech_loading_language_model">%1$s のモデルを読み込み中</string>
-    <string name="studio_private_temporary">プライベートセッションは一時的なもので、保存もアップロードもされません。</string>
+    <string name="studio_private_temporary">プライベートセッションは履歴に保存されず、同期もされません。そのステップがプライベートセッションをスキップしない限り、音声サービスやご自身のサーバーには音声は送られます。</string>
     <string name="studio_retry_reuses">再試行では同じ録音を使います。保存した音声はノートに残ります。</string>
     <string name="studio_private_chip">プライベートセッション</string>
     <string name="studio_interrupted_kept">処理が予期せず停止しました。音声はノートに保存されています。</string>
@@ -617,6 +617,9 @@
     <string name="meeting_view_transcript">文字起こし</string>
     <string name="meeting_view_cut">文字起こしは%1$sで途切れています。録音は完全です。</string>
     <string name="meeting_view_text_cut">最初の%1$s文字を表示しています。全文はノートにあります。</string>
+    <string name="meeting_view_note_cut">この会議は1つのノートには長すぎます。ノートには最初の部分だけが入っています。</string>
+    <string name="meeting_view_preview_note_cut">最初の%1$s文字を表示しています。ノートにはこの会議の最初の部分だけが入っています。</string>
+    <string name="meeting_find_replaces_full">もう一度実行すると全文の文字起こしは置き換えられます。残すには先に書き出してください。</string>
     <string name="meeting_view_plain">話者なしの文字起こし</string>
     <string name="meeting_view_charged">この会議について、%1$sはすでに料金を請求した可能性があります。</string>
     <string name="meeting_view_charged_cost">この会議について、%1$sはすでに料金を請求した可能性があります（約%2$s）。</string>
@@ -1455,7 +1458,6 @@
     <string name="insy_your_words">よく使う言葉</string>
     <string name="insy_hidden_count">非表示の言葉(%1$d)</string>
     <string name="insy_words_empty">この期間に保存されたノートがあると、言葉が表示されます。</string>
-    <string name="insy_tab_en">英語</string>
     <string name="insy_tab_other">その他の言語(語形そのまま)</string>
     <string name="insy_top_none">2回以上出てきた言葉はまだありません。期間を長くすると順位がより正確になります。</string>
     <string name="insy_other_note">他の言語の言葉は語形そのままで数えます。語尾が違う同じ言葉は別の行に表示されます。</string>
@@ -1516,7 +1518,7 @@
     <string name="insy_len_3">200〜999語</string>
     <string name="insy_len_4">1,000語以上</string>
     <string name="insy_vocab_title">語彙</string>
-    <string name="insy_vocab_name_en">英語</string>
+    <string name="insy_vocab_name_en">ラテン文字</string>
     <string name="insy_vocab_name_other">その他の言語</string>
     <string name="insy_vocab_summary">%1$sでは、%3$sのうち%2$s種類の言葉を使いました。</string>
     <string name="insy_vocab_row_value">%1$s種類の言葉</string>
@@ -1535,11 +1537,11 @@
     <string name="insy_recap_include_sup">初期設定ではオフです。言葉はあなたのノートから取り出されます。</string>
     <string name="insy_rs_title">BabbleScribe · %1$sの週</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">前の週より%1$d語増加</string>
-    <string name="insy_rs_down">前の週より%1$d語減少</string>
+    <string name="insy_rs_up">前の週より%1$s増加</string>
+    <string name="insy_rs_down">前の週より%1$s減少</string>
     <string name="insy_rs_same">前の週と同じ</string>
-    <string name="insy_rs_busiest">最も多かった日: %1$s、%2$d語</string>
-    <string name="insy_rs_longest">最長のノート: %1$d語</string>
+    <string name="insy_rs_busiest">最も多かった日: %1$s、%2$s</string>
+    <string name="insy_rs_longest">最長のノート: %1$s</string>
     <string name="insy_rs_top">上位の言葉: %1$s</string>
     <string name="insy_rs_foot">このスマートフォンに保存された履歴に基づきます。</string>
     <string name="sign_in_with_openrouter">OpenRouter でサインイン</string>
@@ -2015,7 +2017,7 @@
     <string name="l10n_st_route_cloud">クラウド</string>
     <string name="l10n_st_route_your_server">自分のサーバー</string>
     <string name="l10n_st_route_goes_to">この録音の送信先: %1$s</string>
-    <string name="l10n_st_polished_original_kept">仕上げました。元のテキストは残してあります。</string>
+    <string name="l10n_st_polished_original_kept">整形しました。元のテキストは残してあります。</string>
     <string name="l10n_st_show_as_spoken">話した内容のまま表示</string>
     <string name="l10n_st_your_words">あなたの言葉</string>
     <string name="l10n_st_copy_text">テキストをコピー</string>
@@ -2023,8 +2025,8 @@
     <string name="l10n_st_save_changes">変更を保存</string>
     <string name="l10n_st_more">その他</string>
     <string name="l10n_st_export_full_text">全文を書き出す</string>
-    <string name="l10n_st_retry_polishing">仕上げをやり直す</string>
-    <string name="l10n_st_edit_polish_style">仕上げスタイルを編集</string>
+    <string name="l10n_st_retry_polishing">整形をやり直す</string>
+    <string name="l10n_st_edit_polish_style">整形スタイルを編集</string>
     <string name="l10n_st_new_recording">新しい録音</string>
     <string name="l10n_st_open_saved_notes">保存したメモを開く</string>
     <string name="l10n_st_pv_pick_clip">聞き取りやすいクリップを選び、再生して、あなたの声だけであることを確認してください。</string>
@@ -2150,7 +2152,7 @@
     <string name="l10n_set_sample_before">変更前</string>
     <string name="l10n_set_sample_after">変更後</string>
     <string name="l10n_set_sample_not_saved">サンプルの内容は何も保存されません。</string>
-    <string name="l10n_set_style_title">仕上げスタイル</string>
+    <string name="l10n_set_style_title">整形スタイル</string>
     <string name="l10n_set_style_default">既定</string>
     <string name="l10n_set_style_selected">選択中</string>
     <string name="l10n_set_style_custom_title">カスタムスタイル</string>
@@ -2185,7 +2187,7 @@
     <string name="l10n_set_lang_learn">複数選択は認識のヒントであり、自動検出を制限するものではありません。音声接続で言語を固定している場合はそちらが優先されます。ここでの選択を使うには、そのプロファイルを自動に設定してください。モデルがその言語に対応している必要があります。</string>
     <string name="l10n_set_lang_search">言語を検索</string>
     <string name="l10n_set_lang_detect_auto">自動で検出</string>
-    <string name="l10n_set_models_intro">スマートフォン内で動くモデル：音声、話者ラベル、仕上げ。アカウント、API キー、サーバーは不要です。</string>
+    <string name="l10n_set_models_intro">スマートフォン内で動くモデル：音声、話者ラベル、整形。アカウント、API キー、サーバーは不要です。</string>
     <string name="l10n_set_models_downloaded">%1$d 件ダウンロード済み</string>
     <string name="l10n_set_models_used">モデルが %1$s を使用</string>
     <string name="l10n_set_models_free">空き %1$s</string>
@@ -2212,12 +2214,12 @@
     <string name="l10n_set_models_downloading">ダウンロード中 %1$d%% · 約 %2$d / %3$d MB</string>
     <string name="l10n_set_polish_title">整形</string>
     <string name="l10n_set_polish_desc">話した後に言葉を整形します。これらのモデルはこのスマートフォン上で動くため、テキストはどこにも送信されません。</string>
-    <string name="l10n_set_polish_models">仕上げモデル</string>
-    <string name="l10n_set_polish_use_it">仕上げに使う</string>
-    <string name="l10n_set_polish_use_it_desc">このスマートフォンを仕上げのフローに追加してください。ダウンロードだけでは追加されません。</string>
+    <string name="l10n_set_polish_models">整形モデル</string>
+    <string name="l10n_set_polish_use_it">整形に使う</string>
+    <string name="l10n_set_polish_use_it_desc">このスマートフォンを整形のフローに追加してください。ダウンロードだけでは追加されません。</string>
     <string name="l10n_set_polish_recommended">おすすめ</string>
     <string name="l10n_set_polish_details">詳細</string>
-    <string name="l10n_set_model_licences_empty">このスマートフォンには仕上げモデルがありません。ダウンロードすると、そのライセンスがここに表示されます。</string>
+    <string name="l10n_set_model_licences_empty">このスマートフォンには整形モデルがありません。ダウンロードすると、そのライセンスがここに表示されます。</string>
     <string name="l10n_set_licences_libraries">ライブラリ</string>
     <string name="l10n_set_licences_doc_of">%1$s のライセンス</string>
     <string name="l10n_set_licences_font_of">%1$s フォントのライセンス</string>
@@ -2320,6 +2322,9 @@
     <string name="l10n_fin_b_cost_both">%1$s と約 %2$s</string>
     <string name="l10n_fin_b_about">約 %1$s</string>
     <string name="l10n_fin_b_not_reported">報告なし</string>
+    <string name="usage_call_failed">失敗</string>
+    <string name="usage_call_cancelled">キャンセル</string>
+    <string name="usage_call_rejected">拒否</string>
     <string name="l10n_fin_b_no_calls">呼び出しなし</string>
     <string name="l10n_fin_b_tokens">%1$s トークン</string>
     <string name="l10n_fin_b_about_credits">約 %1$s クレジット</string>
@@ -2345,9 +2350,9 @@
     <string name="l10n_fin_c_speed_slow">やや低速</string>
     <string name="l10n_fin_c_speed_slowest">最も低速</string>
     <string name="l10n_fin_c_style_fillers">フィラーのみ削除</string>
-    <string name="l10n_fin_c_style_light">軽い仕上げ</string>
+    <string name="l10n_fin_c_style_light">軽く整形</string>
     <string name="l10n_fin_c_style_custom">カスタム</string>
-    <string name="l10n_fin_c_style_polished">仕上げ</string>
+    <string name="l10n_fin_c_style_polished">しっかり整形</string>
     <string name="l10n_fin_c_all_languages">すべての言語</string>
     <string name="l10n_fin_c_fact_size">サイズ</string>
     <string name="l10n_fin_c_fact_speed">速度</string>
@@ -2429,7 +2434,7 @@
     <string name="l10n_fin_c_bk_paused_suffix">もう一度試すまで、バックアップは一時停止されます。</string>
     <string name="l10n_fin_c_bk_settings_restored">設定を復元しました。</string>
     <string name="l10n_fin_c_bk_settings_not_restored">設定を復元できませんでした。</string>
-    <string name="l10n_fin_c_bk_polish_not_restored">このバックアップの仕上げスタイルを復元できませんでした。</string>
+    <string name="l10n_fin_c_bk_polish_not_restored">このバックアップの整形スタイルを復元できませんでした。</string>
     <string name="l10n_fin_c_bk_pair_skipped">2 言語の設定はスキップしました(無効)。</string>
     <string name="l10n_fin_c_bk_too_large">バックアップが大きすぎます(32 MB 超)。</string>
     <string name="l10n_fin_c_bk_too_large_versions">「以前のバージョンを含める」をオフにして、もう一度お試しください。</string>
@@ -2447,7 +2452,7 @@
     <string name="l10n_fin_c_bk_stop_other">問題が発生しました</string>
     <string name="l10n_fin_c_bk_left_out_key">アドレスにキーが含まれているように見えるため、バックアップから除外されました: %1$s。キーはキー欄に入力してください。</string>
     <string name="l10n_fin_c_bk_left_out_http">アドレスが通常の https アドレスではないため、バックアップから除外されました: %1$s。</string>
-    <string name="lo_paired_no_polished">お使いのGPUサーバーはまだ「仕上げ」に対応していません。更新されるまで「軽い仕上げ」を使います。</string>
+    <string name="lo_paired_no_polished">お使いのGPUサーバーはまだ「しっかり整形」に対応していません。更新されるまで「軽く整形」を使います。</string>
     <string name="lo_paired_no_custom">お使いのGPUサーバーはまだカスタムスタイルに対応していません。更新されるまで、元の言葉はそのまま残ります。</string>
     <string name="lo_custom_attention">カスタムスタイルの確認が必要です</string>
     <string name="lo_custom_unsaved">カスタムは保存するまで使われません。</string>
@@ -2762,4 +2767,13 @@
     <string name="insx_same_point_week">先週の同じ時点と比べて%1$s。</string>
     <string name="insx_same_point_month">先月の同じ時点と比べて%1$s。</string>
     <string name="insx_same_point_year">昨年の同じ時点と比べて%1$s。</string>
+    <string name="recap_picture_heading">共有する画像</string>
+    <string name="recap_picture_note">画像に含まれるのは、期間、数値、最もよく使う曜日と時間帯、日ごとまたは月ごとのグラフです。ノートの言葉は含まれません。</string>
+    <string name="recap_share_picture">画像を共有</string>
+    <string name="recap_share_failed">画像を共有できませんでした。もう一度お試しください。</string>
+    <string name="recap_time_saved">節約した時間</string>
+    <string name="recap_chart_days">日ごとの単語数のグラフ。最多は%1$s、%2$s。</string>
+    <string name="recap_chart_months">月ごとの単語数のグラフ。最多は%1$s、%2$s。</string>
+    <string name="recap_words_per_day">日ごとの単語数</string>
+    <string name="recap_words_per_month">月ごとの単語数</string>
 </resources>

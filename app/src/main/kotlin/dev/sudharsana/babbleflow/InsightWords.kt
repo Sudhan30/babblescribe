@@ -11,7 +11,7 @@ data class InsightWordList(
     /** Too few words make the ratio swing wildly, so it is only shown from this many words. */
     val vocabularyReady:Boolean get()=tokens>=InsightWordCounter.MIN_VOCABULARY_TOKENS
 }
-/** Latin script words and words in any other script are ranked apart: other scripts can attach endings, so their forms are exact surface forms and not comparable with English. The second list keeps the Tamil stopwords. */
+/** Latin script words and words in any other script are ranked apart: other scripts can attach endings, so their forms are exact surface forms and not comparable with Latin script ones. The first list is named [InsightWordLists.english] but holds every Latin script language, so the screen never calls it English. The second list skips the Tamil, Japanese and Chinese stopwords when ranking; its counts keep every word. */
 data class InsightWordLists(val english:InsightWordList,val tamil:InsightWordList) {
     companion object {
         val EMPTY=InsightWordLists(InsightWordList(0,emptyList(),emptyList()),InsightWordList(0,emptyList(),emptyList()))
@@ -31,7 +31,7 @@ object InsightWordCounter {
     const val MATTR_WINDOW=100
     private const val EN=0
     private const val TA=1
-    private val stops=arrayOf(InsightStopwords.english,InsightStopwords.tamil)
+    private val stops=arrayOf(InsightStopwords.english,InsightStopwords.tamil+InsightStopwords.japaneseAndChinese)
 
     private class Tally {
         val words=HashMap<String,Int>();val phrases=HashMap<String,Int>();var tokens=0
@@ -56,10 +56,31 @@ object InsightWordCounter {
         }
     }
 
+    /** Scripts written without spaces between words. Their runs of letters are split by the phone's word breaker, as the headline count is. */
+    private val unspaced=setOf(
+        Character.UnicodeScript.HAN,Character.UnicodeScript.HIRAGANA,Character.UnicodeScript.KATAKANA,
+        Character.UnicodeScript.THAI,Character.UnicodeScript.LAO,Character.UnicodeScript.KHMER,Character.UnicodeScript.MYANMAR,
+    )
+    private fun isUnspaced(token:String)=token.any {it>='\u0E00'} && token.codePoints().anyMatch {Character.isLetter(it) && Character.UnicodeScript.of(it) in unspaced}
+
+    /** One word breaker for one [build], made only when a text needs it. It is not safe to share between threads. */
+    private class WordSplitter {
+        private val breaker by lazy {android.icu.text.BreakIterator.getWordInstance(Locale.ROOT)}
+        fun split(token:String,piece:(String)->Unit) {
+            breaker.setText(token)
+            var start=breaker.first();var end=breaker.next()
+            while(end!=android.icu.text.BreakIterator.DONE) {
+                piece(token.substring(start,end))
+                start=end;end=breaker.next()
+            }
+        }
+    }
+
     /** Ranks both languages for [current] texts. [previous] texts, when given, decide which words are new. [hidden] words never appear. */
     fun build(current:List<String>,previous:List<String>?,hidden:Set<String> = emptySet()):InsightWordLists {
-        val now=arrayOf(Tally(),Tally());current.forEach {scan(it,now,true)}
-        val before=previous?.let {texts->arrayOf(Tally(),Tally()).also {t->texts.forEach {scan(it,t,false)}}}
+        val splitter=WordSplitter()
+        val now=arrayOf(Tally(),Tally());current.forEach {scan(it,now,true,splitter)}
+        val before=previous?.let {texts->arrayOf(Tally(),Tally()).also {t->texts.forEach {scan(it,t,false,splitter)}}}
         val hide=hidden.map {it.lowercase(Locale.ROOT)}.toSet()
         fun list(lang:Int):InsightWordList {
             val tally=now[lang];val old=before?.get(lang)?.words
@@ -82,30 +103,38 @@ object InsightWordCounter {
     private fun isWordChar(cp:Int)=Character.isLetterOrDigit(cp) ||
         Character.getType(cp).let {it==Character.NON_SPACING_MARK.toInt() || it==Character.COMBINING_SPACING_MARK.toInt()}
 
-    /** Splits [text] into runs of one script. Punctuation other than spaces ends a run, so phrases never span a sentence or comma. */
-    private fun scan(text:String,tallies:Array<Tally>,phrases:Boolean) {
+    /**
+     * Splits [text] into runs of one script. Punctuation other than spaces ends a run, so phrases never span a sentence or comma.
+     * Words written without spaces are counted one by one and never form phrases, which are joined with a space.
+     */
+    private fun scan(text:String,tallies:Array<Tally>,phrases:Boolean,splitter:WordSplitter) {
         val run=ArrayList<String>();var runScript=-1
         val word=StringBuilder()
         fun endRun() {
             if(runScript>=0 && phrases)phrases(run,runScript,tallies[runScript])
             run.clear();runScript=-1
         }
-        fun endWord() {
-            if(word.isEmpty())return
-            var token=word.toString().trimEnd('\'');word.setLength(0)
-            if(token.isEmpty())return
+        fun add(raw:String,inRun:Boolean) {
             val script=when {
-                token.codePoints().anyMatch {isOtherScriptLetter(it)}->TA
-                token.any {Character.UnicodeScript.of(it.code)==Character.UnicodeScript.LATIN}->EN
+                raw.codePoints().anyMatch {isOtherScriptLetter(it)}->TA
+                raw.any {Character.UnicodeScript.of(it.code)==Character.UnicodeScript.LATIN}->EN
                 else->-1
             }
             if(script<0) {endRun();return}
-            token=token.lowercase(Locale.ROOT)
-            if(script!=runScript)endRun()
-            runScript=script;run+=token
+            val token=raw.lowercase(Locale.ROOT)
+            if(inRun) {
+                if(script!=runScript)endRun()
+                runScript=script;run+=token
+            }
             val tally=tallies[script];tally.tokens++
             if(phrases)tally.note(token)
             if(token.length>=2 && token !in stops[script])tally.words.merge(token,1,Int::plus)
+        }
+        fun endWord() {
+            if(word.isEmpty())return
+            val token=word.toString().trimEnd('\'');word.setLength(0)
+            if(token.isEmpty())return
+            if(isUnspaced(token)) {endRun();splitter.split(token) {add(it,false)}} else add(token,true)
         }
         var i=0
         while(i<text.length) {

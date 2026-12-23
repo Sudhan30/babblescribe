@@ -4,6 +4,10 @@
         <item quantity="one">%1$d de 3 etapas de configuração concluídas</item>
         <item quantity="other">%1$d de 3 etapas de configuração concluídas</item>
     </plurals>
+    <plurals name="notes_unreadable">
+        <item quantity="one">Não foi possível ler %1$d nota. Ela continua salva neste celular.</item>
+        <item quantity="other">Não foi possível ler %1$d notas. Elas continuam salvas neste celular.</item>
+    </plurals>
     <plurals name="notes_match">
         <item quantity="one">%1$d nota corresponde</item>
         <item quantity="other">%1$d notas correspondem</item>
@@ -177,7 +181,7 @@
         <item quantity="other">Você ditou %1$s palavras</item>
     </plurals>
     <plurals name="recap_empty_body">
-        <item quantity="one">Um resumo precisa de pelo menos %1$d ditado salvo em um mês ou ano anterior, ou neste ano a partir de dezembro.</item>
-        <item quantity="other">Um resumo precisa de pelo menos %1$d ditados salvos em um mês ou ano anterior, ou neste ano a partir de dezembro.</item>
+        <item quantity="one">Um resumo precisa de pelo menos %1$d ditado salvo em um mês ou ano anterior. A partir de dezembro, este ano também conta.</item>
+        <item quantity="other">Um resumo precisa de pelo menos %1$d ditados salvos em um mês ou ano anterior. A partir de dezembro, este ano também conta.</item>
     </plurals>
 </resources>

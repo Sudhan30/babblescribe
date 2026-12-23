@@ -97,6 +97,8 @@ internal data class HomeUiState(
     val recent: List<HomeNote> = emptyList(),
     val week: HomeWeek? = null,
     val error: String = "",
+    /** How many notes are stored but will not open, so are not in [recent]. */
+    val unreadable: Int = 0,
     /** Label for reopening a take (open recorder, resume recording, open recording, open transcript), or null. */
     @StringRes val takeLabel: Int? = null,
     /** What the recorder is doing, so the heading can follow a take. */
@@ -157,7 +159,7 @@ internal fun noteMeta(c: Context, entry: TranscriptEntry, now: Instant = Instant
 
 internal fun homeState(
     c: Context, prefs: SharedPreferences, score: WeeklyScorecard, studio: StudioState, historyError: String,
-    entries: List<TranscriptEntry>, microphone: Boolean,
+    entries: List<TranscriptEntry>, microphone: Boolean, unreadableNotes: Int = 0,
 ): HomeUiState {
     // One function says where speech runs. With the language toggle on, "ready" means both pair languages have a step that can run, and the
     // model shown is the one for the last used language.
@@ -196,6 +198,7 @@ internal fun homeState(
         recent = entries.take(5).map { HomeNote(it.id, it.displayTitle.ifBlank { c.getString(R.string.untitled_dictation) }, noteMeta(c, it, now)) },
         week = if (score.words > 0 || score.sessions > 0 || entries.isNotEmpty()) HomeWeek(score.words, score.sessions, goal) else null,
         error = historyError,
+        unreadable = unreadableNotes,
         takeLabel = takeLabel(studio, hasTake),
         studio = studio,
         otherApps = step == null && DictationOverlayService.instance == null && !prefs.getBoolean("other_apps_offer_dismissed", false) &&
@@ -209,6 +212,7 @@ internal fun homeState(
     openNote: (String) -> Unit = { navigate("history") },
     /** Starts a take on the app's one recorder session, the same entry the bottom mic uses. */
     onRecord: () -> Unit = {},
+    unreadableNotes: Int = 0,
 ) {
     val microphone = remember(revision) { micGranted(c) }
     val phoneOnly by PhoneOnly.state.collectAsState()
@@ -218,8 +222,8 @@ internal fun homeState(
     // The kind of each state, not the percentage: Home says only that a download runs, stopped or finished, so progress never recomposes it.
     val downloadKinds by remember { ModelDownloader.states.map { states -> states.mapValues { it.value.javaClass } }.distinctUntilChanged() }
         .collectAsState(remember { ModelDownloader.states.value.mapValues { it.value.javaClass } })
-    val ui = remember(revision, score, studio.phase, studio.retry, historyError, entries, microphone, phoneOnly, language, downloadKinds) {
-        homeState(c, prefs, score, studio, historyError, entries, microphone)
+    val ui = remember(revision, score, studio.phase, studio.retry, historyError, entries, microphone, phoneOnly, language, downloadKinds, unreadableNotes) {
+        homeState(c, prefs, score, studio, historyError, entries, microphone, unreadableNotes)
     }
     // Shared files that are running, waiting or failed, so progress is visible even when notifications are off.
     val shareRows = rememberShareJobRows(c)
@@ -340,6 +344,8 @@ internal fun homeState(
         }) {
             when {
                 ui.error.isNotBlank() -> EmptyState(ui.error, icon = null)
+                // "No notes yet" would be untrue while stored notes will not open; the line below says so.
+                ui.recent.isEmpty() && ui.unreadable > 0 -> Unit
                 ui.recent.isEmpty() -> EmptyState(stringResource(
                     // Record cannot work until the model is here, so the line does not offer it.
                     if (ui.step == HomeStep.MODEL_DOWNLOADING || ui.step == HomeStep.MODEL_STOPPED) R.string.home_recent_empty_wait else R.string.home_recent_empty,
@@ -349,6 +355,7 @@ internal fun homeState(
                     ListRow(note.title, titleMaxLines = 2, supporting = note.meta, supportingMaxLines = 2, onClick = { onNote(note) }, divider = index < ui.recent.lastIndex)
                 }
             }
+            UnreadableNotesLine(ui.unreadable, "home-unreadable")
         }
 
         if (ui.week != null) {

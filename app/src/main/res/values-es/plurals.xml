@@ -4,6 +4,10 @@
         <item quantity="one">%1$d de 3 pasos de configuración completados</item>
         <item quantity="other">%1$d de 3 pasos de configuración completados</item>
     </plurals>
+    <plurals name="notes_unreadable">
+        <item quantity="one">No se pudo leer %1$d nota. Sigue guardada en este teléfono.</item>
+        <item quantity="other">No se pudieron leer %1$d notas. Siguen guardadas en este teléfono.</item>
+    </plurals>
     <plurals name="notes_match">
         <item quantity="one">%1$d nota coincide</item>
         <item quantity="other">%1$d notas coinciden</item>
@@ -177,7 +181,7 @@
         <item quantity="other">Dictaste %1$s palabras</item>
     </plurals>
     <plurals name="recap_empty_body">
-        <item quantity="one">Un resumen necesita al menos %1$d dictado guardado en un mes o un año pasado, o en este año a partir de diciembre.</item>
-        <item quantity="other">Un resumen necesita al menos %1$d dictados guardados en un mes o un año pasado, o en este año a partir de diciembre.</item>
+        <item quantity="one">Un resumen necesita al menos %1$d dictado guardado en un mes o año anterior. A partir de diciembre también cuenta este año.</item>
+        <item quantity="other">Un resumen necesita al menos %1$d dictados guardados en un mes o año anterior. A partir de diciembre también cuenta este año.</item>
     </plurals>
 </resources>

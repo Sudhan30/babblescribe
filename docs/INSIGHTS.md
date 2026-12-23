@@ -41,6 +41,21 @@ dictations, so the card is hidden while Insights is filtered. It is worked out
 when you open it: nothing is stored or sent. With Save notes in history off, new
 dictations are not saved, so it covers only the notes still saved.
 
+**Share picture** draws a portrait picture in the app's current light or dark
+colours and the phone's language: the period, one large figure (the time
+saved, or the words when there is none), the other figures in two columns, a
+bar for each day of the month or month of the year, and the app name. The
+chart is captioned "Words per day" or "Words per month", has no numbers and is
+left out with fewer than 3 bars to show. The preview on the page is the
+picture that is sent, and its description says the chart in words. The
+comparison with the period before is on the picture only when the words went
+up; the page always shows it. It holds figures and the period, never note
+words, titles or names. It is written to the app cache under a random name and
+shared through the system share sheet with read permission for that file; no
+storage permission is used. A new share removes pictures older than ten
+minutes, Delete all notes removes them all, and the app removes those older
+than an hour when it starts.
+
 ## Language, setup and source views
 
 - **Language hints** combine recognizer reports and writing scripts. A mixed take

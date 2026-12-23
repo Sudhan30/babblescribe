@@ -4,6 +4,10 @@
         <item quantity="one">已完成 %1$d/3 个设置步骤</item>
         <item quantity="other">已完成 %1$d/3 个设置步骤</item>
     </plurals>
+    <plurals name="notes_unreadable">
+        <item quantity="one">有 %1$d 条笔记无法读取。它们仍保存在此手机上。</item>
+        <item quantity="other">有 %1$d 条笔记无法读取。它们仍保存在此手机上。</item>
+    </plurals>
     <plurals name="notes_match">
         <item quantity="one">%1$d 条笔记匹配</item>
         <item quantity="other">%1$d 条笔记匹配</item>
@@ -17,8 +21,8 @@
         <item quantity="other">有 %1$d 段录音没有笔记</item>
     </plurals>
     <plurals name="leftover_confirm_title">
-        <item quantity="one">删除 %1$d 段录音?</item>
-        <item quantity="other">删除 %1$d 段录音?</item>
+        <item quantity="one">删除 %1$d 段录音？</item>
+        <item quantity="other">删除 %1$d 段录音？</item>
     </plurals>
     <plurals name="leftover_deleted_count">
         <item quantity="one">已删除 %1$d 段没有笔记的录音。</item>
@@ -61,24 +65,24 @@
         <item quantity="other">%1$s 个原始词</item>
     </plurals>
     <plurals name="insy_filters_applied">
-        <item quantity="one">已筛选视图:应用了 %1$d 个筛选条件,因此这不是你的全部历史记录。</item>
-        <item quantity="other">已筛选视图:应用了 %1$d 个筛选条件,因此这不是你的全部历史记录。</item>
+        <item quantity="one">已筛选视图：应用了 %1$d 个筛选条件，因此这不是你的全部历史记录。</item>
+        <item quantity="other">已筛选视图：应用了 %1$d 个筛选条件，因此这不是你的全部历史记录。</item>
     </plurals>
     <plurals name="insy_top_word">
-        <item quantity="one">“%1$s”出现最多,共 %2$d 次。</item>
-        <item quantity="other">“%1$s”出现最多,共 %2$d 次。</item>
+        <item quantity="one">“%1$s”出现最多，共 %2$d 次。</item>
+        <item quantity="other">“%1$s”出现最多，共 %2$d 次。</item>
     </plurals>
     <plurals name="insy_word_spoken">
-        <item quantity="one">%1$s,%2$d 次</item>
-        <item quantity="other">%1$s,%2$d 次</item>
+        <item quantity="one">%1$s，%2$d 次</item>
+        <item quantity="other">%1$s，%2$d 次</item>
     </plurals>
     <plurals name="insy_word_spoken_new">
-        <item quantity="one">%1$s,%2$d 次,本期新出现</item>
-        <item quantity="other">%1$s,%2$d 次,本期新出现</item>
+        <item quantity="one">%1$s，%2$d 次，本期新出现</item>
+        <item quantity="other">%1$s，%2$d 次，本期新出现</item>
     </plurals>
     <plurals name="insy_cleanup_ran">
-        <item quantity="one">%2$d 条笔记中有 %1$d 条运行了润色,共删除 %3$s。</item>
-        <item quantity="other">%2$d 条笔记中有 %1$d 条运行了润色,共删除 %3$s。</item>
+        <item quantity="one">%2$d 条笔记中有 %1$d 条运行了润色，共删除 %3$s。</item>
+        <item quantity="other">%2$d 条笔记中有 %1$d 条运行了润色，共删除 %3$s。</item>
     </plurals>
     <plurals name="l10n_bk_restore_title">
         <item quantity="one">恢复 %1$d 条笔记？</item>

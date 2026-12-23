@@ -469,7 +469,7 @@
     <string name="speech_model_out_of_memory">No hay memoria suficiente para este modelo. Cierra otras apps o elige uno más pequeño.</string>
     <string name="speech_model_files_unusable">No se pudo cargar este modelo. Prueba a descargarlo de nuevo.</string>
     <string name="speech_loading_language_model">Cargando el modelo de %1$s</string>
-    <string name="studio_private_temporary">Las sesiones privadas son temporales y nunca se guardan ni se suben.</string>
+    <string name="studio_private_temporary">Las sesiones privadas no se guardan en el historial ni se sincronizan. Un servicio de voz o tu servidor siguen recibiendo el audio, salvo que ese paso omita las sesiones privadas.</string>
     <string name="studio_retry_reuses">Reintentar usa la misma grabación. El audio guardado permanece en Notas.</string>
     <string name="studio_private_chip">Sesión privada</string>
     <string name="studio_interrupted_kept">El procesamiento se detuvo de forma inesperada. Tu audio se guarda en Notas.</string>
@@ -617,6 +617,9 @@
     <string name="meeting_view_transcript">Transcripción</string>
     <string name="meeting_view_cut">Transcripción cortada en %1$s. La grabación está completa.</string>
     <string name="meeting_view_text_cut">Se muestran los primeros %1$s caracteres. El texto completo está en tu nota.</string>
+    <string name="meeting_view_note_cut">Esta reunión es demasiado larga para una sola nota. La nota solo contiene la primera parte.</string>
+    <string name="meeting_view_preview_note_cut">Se muestran los primeros %1$s caracteres. La nota solo contiene la primera parte de esta reunión.</string>
+    <string name="meeting_find_replaces_full">Una nueva pasada reemplaza la transcripción completa. Expórtala antes si quieres conservarla.</string>
     <string name="meeting_view_plain">Transcripción sin hablantes</string>
     <string name="meeting_view_charged">Es posible que %1$s ya haya cobrado por esta reunión.</string>
     <string name="meeting_view_charged_cost">Es posible que %1$s ya haya cobrado por esta reunión (unos %2$s).</string>
@@ -1162,10 +1165,10 @@
     <string name="insx_empty_none_body">Graba una idea o usa el micrófono flotante. Los dictados guardados forman tus estadísticas; las sesiones privadas quedan fuera.</string>
     <string name="insx_empty_none_title">Tu próxima idea lo empieza</string>
     <string name="insx_empty_none_action">Grabar una idea</string>
-    <string name="insx_empty_filter_body">Ninguna nota guardada en %1$s coincide con estos filtros. Bórralos para volver a verlo todo.</string>
+    <string name="insx_empty_filter_body">Ninguna nota guardada coincide con estos filtros en este periodo: %1$s. Bórralos para volver a verlo todo.</string>
     <string name="insx_empty_filter_title">Nada coincide</string>
     <string name="insx_clear_filters">Borrar filtros</string>
-    <string name="insx_empty_quiet_body">No se guardó ninguna nota en %1$s. Pasa a otro periodo para ver otros momentos.</string>
+    <string name="insx_empty_quiet_body">No se guardó ninguna nota en este periodo: %1$s. Pasa a otro periodo para ver otros momentos.</string>
     <string name="insx_empty_quiet_title">Un tramo tranquilo</string>
     <string name="insx_footer">Calculado en este teléfono con notas guardadas; los temas solo se ejecutan al tocar. Se excluyen tomas privadas y sin guardar; las notas borradas se quitan.</string>
     <string name="insx_prev_period">Periodo anterior (%1$s): %2$s</string>
@@ -1195,7 +1198,7 @@
     <string name="insx_hint_all">Cada año con historial guardado. Toca un año abajo.</string>
     <string name="insx_hint_year">Toca una barra para explorar un mes.</string>
     <string name="insx_hint_day">Toca una barra para explorar un día.</string>
-    <string name="insx_finding_none">No se guardó ninguna palabra en %1$s.</string>
+    <string name="insx_finding_none">No se guardó ninguna palabra en este periodo: %1$s.</string>
     <string name="insx_finding_calendar">%1$s en %2$s. El día más activo fue %3$s.</string>
     <string name="insx_day_with_words">%1$s con %2$s</string>
     <string name="insx_finding_busiest_year">El año más activo fue %1$s, %2$s.</string>
@@ -1411,7 +1414,7 @@
     <string name="insy_noun_month">mes</string>
     <string name="insy_noun_year">año</string>
     <string name="insy_noun_all">todo el tiempo</string>
-    <string name="insy_all_time">Todo el tiempo</string>
+    <string name="insy_all_time">Todo el historial</string>
     <string name="insy_range">%1$s a %2$s</string>
     <string name="insy_cleanup_polished">Pulido</string>
     <string name="insy_cleanup_not">Sin pulir</string>
@@ -1455,7 +1458,6 @@
     <string name="insy_your_words">Tus palabras</string>
     <string name="insy_hidden_count">Palabras ocultas (%1$d)</string>
     <string name="insy_words_empty">Las palabras aparecen cuando hay notas guardadas en este periodo.</string>
-    <string name="insy_tab_en">Inglés</string>
     <string name="insy_tab_other">Otros idiomas, formas exactas de palabras</string>
     <string name="insy_top_none">Ninguna palabra apareció dos veces todavía. Los periodos más largos clasifican mejor.</string>
     <string name="insy_other_note">Las palabras de otros idiomas se cuentan como formas exactas. Una palabra con distintas terminaciones aparece en filas separadas.</string>
@@ -1478,7 +1480,7 @@
     <string name="insy_cal_picked">%1$s: %2$s</string>
     <string name="insy_month_desc">%1$s: %2$s, %3$s</string>
     <string name="insy_cleanup_title">Qué hizo el pulido</string>
-    <string name="insy_cleanup_none">El pulido no se ejecutó en ninguna nota de %1$s.</string>
+    <string name="insy_cleanup_none">El pulido no se ejecutó en ninguna nota de este periodo: %1$s.</string>
     <string name="insy_cl_partial">Pulido en parte</string>
     <string name="insy_cl_partial_sup">Algunas secciones se conservaron tal como se dijeron.</string>
     <string name="insy_cl_kept">Conservado tal como se dijo</string>
@@ -1490,9 +1492,9 @@
     <string name="insy_cl_changed">Cambiado tras el pulido</string>
     <string name="insy_cl_note">Las palabras quitadas son las originales menos las finales, nunca menos de cero. No se distinguen los cambios de pulido de las ediciones manuales.</string>
     <string name="insy_pace_words_min">%1$s palabras / min</string>
-    <string name="insy_pace_none">Ninguna nota de %1$s tiene duración grabada, así que no hay ritmo disponible.</string>
-    <string name="insy_pace_with_median">Tu ritmo en %1$s fue de %2$s, con una nota típica de %3$s.</string>
-    <string name="insy_pace_plain">Tu ritmo en %1$s fue de %2$s.</string>
+    <string name="insy_pace_none">No hay ritmo disponible, porque ninguna nota tiene duración grabada en este periodo: %1$s.</string>
+    <string name="insy_pace_with_median">Periodo: %1$s. Tu ritmo fue de %2$s, con una nota típica de %3$s.</string>
+    <string name="insy_pace_plain">Periodo: %1$s. Tu ritmo fue de %2$s.</string>
     <string name="insy_pace_title">Ritmo y longitud</string>
     <string name="insy_pace_chart_title">Palabras por minuto grabado, por %1$s</string>
     <string name="insy_pace_note">El ritmo incluye las pausas y usa solo notas con duración grabada.</string>
@@ -1506,8 +1508,8 @@
     <string name="insy_pace_source_sup">%1$s con duración grabada</string>
     <string name="insy_pace_source_note">Los fragmentos del teclado de voz y las notas largas dentro de la app son distintos, por eso el ritmo se muestra por fuente.</string>
     <string name="insy_note_length">Longitud de las notas</string>
-    <string name="insy_length_summary">Tu nota típica en %1$s tiene %2$s, y la más larga tiene %3$s.</string>
-    <string name="insy_length_none">Aún no hay notas en %1$s.</string>
+    <string name="insy_length_summary">Periodo: %1$s. Tu nota típica tiene %2$s, y la más larga tiene %3$s.</string>
+    <string name="insy_length_none">Aún no hay notas en este periodo: %1$s.</string>
     <string name="insy_longest_note">Nota más larga</string>
     <string name="insy_open">Abrir</string>
     <string name="insy_len_0">Menos de 10 palabras</string>
@@ -1516,7 +1518,7 @@
     <string name="insy_len_3">De 200 a 999 palabras</string>
     <string name="insy_len_4">1000 palabras o más</string>
     <string name="insy_vocab_title">Vocabulario</string>
-    <string name="insy_vocab_name_en">Inglés</string>
+    <string name="insy_vocab_name_en">escritura latina</string>
     <string name="insy_vocab_name_other">tus otros idiomas</string>
     <string name="insy_vocab_summary">En %1$s usaste %2$s palabras distintas entre %3$s.</string>
     <string name="insy_vocab_row_value">%1$s palabras distintas</string>
@@ -1535,11 +1537,11 @@
     <string name="insy_recap_include_sup">Desactivado por defecto. Las palabras provienen de tus notas.</string>
     <string name="insy_rs_title">BabbleScribe · semana del %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">%1$d palabras más que la semana anterior</string>
-    <string name="insy_rs_down">%1$d palabras menos que la semana anterior</string>
+    <string name="insy_rs_up">%1$s más que la semana anterior</string>
+    <string name="insy_rs_down">%1$s menos que la semana anterior</string>
     <string name="insy_rs_same">Igual que la semana anterior</string>
-    <string name="insy_rs_busiest">Día más activo: %1$s, %2$d palabras</string>
-    <string name="insy_rs_longest">Nota más larga: %1$d palabras</string>
+    <string name="insy_rs_busiest">Día más activo: %1$s, %2$s</string>
+    <string name="insy_rs_longest">Nota más larga: %1$s</string>
     <string name="insy_rs_top">Palabras principales: %1$s</string>
     <string name="insy_rs_foot">Basado en el historial guardado en este teléfono.</string>
     <string name="sign_in_with_openrouter">Iniciar sesión con OpenRouter</string>
@@ -2320,6 +2322,9 @@
     <string name="l10n_fin_b_cost_both">%1$s más aprox. %2$s</string>
     <string name="l10n_fin_b_about">aprox. %1$s</string>
     <string name="l10n_fin_b_not_reported">no informado</string>
+    <string name="usage_call_failed">fallida</string>
+    <string name="usage_call_cancelled">cancelada</string>
+    <string name="usage_call_rejected">rechazada</string>
     <string name="l10n_fin_b_no_calls">Sin llamadas</string>
     <string name="l10n_fin_b_tokens">%1$s tokens</string>
     <string name="l10n_fin_b_about_credits">aprox. %1$s créditos</string>
@@ -2762,4 +2767,13 @@
     <string name="insx_same_point_week">%1$s en comparación con el mismo momento de la semana pasada.</string>
     <string name="insx_same_point_month">%1$s en comparación con el mismo momento del mes pasado.</string>
     <string name="insx_same_point_year">%1$s en comparación con el mismo momento del año pasado.</string>
+    <string name="recap_picture_heading">Imagen para compartir</string>
+    <string name="recap_picture_note">La imagen incluye el periodo, cifras, tu día y hora de más actividad y un gráfico de cada día o mes. No incluye palabras de tus notas.</string>
+    <string name="recap_share_picture">Compartir imagen</string>
+    <string name="recap_share_failed">No se pudo compartir la imagen. Inténtalo de nuevo.</string>
+    <string name="recap_time_saved">Tiempo ahorrado</string>
+    <string name="recap_chart_days">Gráfico de las palabras de cada día. El máximo: %1$s, %2$s.</string>
+    <string name="recap_chart_months">Gráfico de las palabras de cada mes. El máximo: %1$s, %2$s.</string>
+    <string name="recap_words_per_day">Palabras por día</string>
+    <string name="recap_words_per_month">Palabras por mes</string>
 </resources>

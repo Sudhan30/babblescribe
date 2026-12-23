@@ -4,6 +4,10 @@
         <item quantity="one">%1$d di 3 passaggi di configurazione completati</item>
         <item quantity="other">%1$d di 3 passaggi di configurazione completati</item>
     </plurals>
+    <plurals name="notes_unreadable">
+        <item quantity="one">Non è stato possibile leggere %1$d nota. È ancora salvata su questo telefono.</item>
+        <item quantity="other">Non è stato possibile leggere %1$d note. Sono ancora salvate su questo telefono.</item>
+    </plurals>
     <plurals name="notes_match">
         <item quantity="one">%1$d nota corrisponde</item>
         <item quantity="other">%1$d note corrispondono</item>
@@ -177,7 +181,7 @@
         <item quantity="other">Hai dettato %1$s parole</item>
     </plurals>
     <plurals name="recap_empty_body">
-        <item quantity="one">Un riepilogo richiede almeno %1$d dettatura salvata in un mese o un anno passato, oppure quest’anno da dicembre.</item>
-        <item quantity="other">Un riepilogo richiede almeno %1$d dettature salvate in un mese o un anno passato, oppure quest’anno da dicembre.</item>
+        <item quantity="one">Un riepilogo richiede almeno %1$d dettatura salvata in un mese o un anno passato. Da dicembre vale anche l’anno in corso.</item>
+        <item quantity="other">Un riepilogo richiede almeno %1$d dettature salvate in un mese o un anno passato. Da dicembre vale anche l’anno in corso.</item>
     </plurals>
 </resources>

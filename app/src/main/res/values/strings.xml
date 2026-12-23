@@ -474,7 +474,7 @@
     <string name="speech_model_out_of_memory">Not enough free memory for this model. Close other apps or pick a smaller model.</string>
     <string name="speech_model_files_unusable">Could not load this model. Try downloading it again.</string>
     <string name="speech_loading_language_model">Loading the %1$s model</string>
-    <string name="studio_private_temporary">Private sessions are temporary and never saved or uploaded.</string>
+    <string name="studio_private_temporary">Private sessions are not saved to history or synced. A speech service or your server still gets the audio, unless that step skips private sessions.</string>
     <string name="studio_retry_reuses">Retry reuses the same recording. Saved audio stays in Notes.</string>
     <string name="studio_private_chip">Private session</string>
     <string name="studio_interrupted_kept">Processing stopped unexpectedly. Your audio is kept in Notes.</string>
@@ -622,6 +622,9 @@
     <string name="meeting_view_transcript">Transcript</string>
     <string name="meeting_view_cut">Transcript cut at %1$s. The recording is complete.</string>
     <string name="meeting_view_text_cut">Showing the first %1$s characters. The full text is in your note.</string>
+    <string name="meeting_view_note_cut">This meeting is too long for one note. The note holds only the first part.</string>
+    <string name="meeting_view_preview_note_cut">Showing the first %1$s characters. The note holds only the first part of this meeting.</string>
+    <string name="meeting_find_replaces_full">A new pass replaces the full transcript. Export it first if you want to keep it.</string>
     <string name="meeting_view_plain">Transcript without speakers</string>
     <string name="meeting_view_charged">%1$s may already have charged for this meeting.</string>
     <string name="meeting_view_charged_cost">%1$s may already have charged for this meeting (about %2$s).</string>
@@ -1167,10 +1170,10 @@
     <string name="insx_empty_none_body">Record a thought or use the floating mic. Saved dictations build your insights; private sessions stay out.</string>
     <string name="insx_empty_none_title">Your next thought starts it</string>
     <string name="insx_empty_none_action">Record a thought</string>
-    <string name="insx_empty_filter_body">No saved notes in %1$s match these filters. Clear them to see everything again.</string>
+    <string name="insx_empty_filter_body">No saved notes match these filters in this period: %1$s. Clear them to see everything again.</string>
     <string name="insx_empty_filter_title">Nothing matches</string>
     <string name="insx_clear_filters">Clear filters</string>
-    <string name="insx_empty_quiet_body">No notes were saved in %1$s. Step to another period to look at other times.</string>
+    <string name="insx_empty_quiet_body">No notes were saved in this period: %1$s. Step to another period to look at other times.</string>
     <string name="insx_empty_quiet_title">A quiet stretch</string>
     <string name="insx_footer">Computed on this phone from saved notes; themes run only on tap. Private and unsaved takes are excluded, and deleted notes are removed.</string>
     <string name="insx_prev_period">Previous %1$s, %2$s</string>
@@ -1200,7 +1203,7 @@
     <string name="insx_hint_all">Every year with saved history. Tap a year below.</string>
     <string name="insx_hint_year">Tap a bar to explore a month.</string>
     <string name="insx_hint_day">Tap a bar to explore a day.</string>
-    <string name="insx_finding_none">No words were saved in %1$s.</string>
+    <string name="insx_finding_none">No words were saved in this period: %1$s.</string>
     <string name="insx_finding_calendar">%1$s in %2$s. Busiest day was %3$s.</string>
     <string name="insx_day_with_words">%1$s with %2$s</string>
     <string name="insx_finding_busiest_year">Busiest year was %1$s, %2$s.</string>
@@ -1460,7 +1463,6 @@
     <string name="insy_your_words">Your words</string>
     <string name="insy_hidden_count">Hidden words (%1$d)</string>
     <string name="insy_words_empty">Words appear once there are saved notes in this period.</string>
-    <string name="insy_tab_en">English</string>
     <string name="insy_tab_other">Other languages, exact word forms</string>
     <string name="insy_top_none">No word came up twice yet. Longer periods rank better.</string>
     <string name="insy_other_note">Words in other languages are counted as exact word forms. One word with different endings shows as separate rows.</string>
@@ -1483,7 +1485,7 @@
     <string name="insy_cal_picked">%1$s: %2$s</string>
     <string name="insy_month_desc">%1$s: %2$s, %3$s</string>
     <string name="insy_cleanup_title">What polishing did</string>
-    <string name="insy_cleanup_none">Polishing did not run on any notes in %1$s.</string>
+    <string name="insy_cleanup_none">Polishing did not run on any notes in this period: %1$s.</string>
     <string name="insy_cl_partial">Partly polished</string>
     <string name="insy_cl_partial_sup">Some sections were kept as spoken.</string>
     <string name="insy_cl_kept">Kept as spoken</string>
@@ -1495,9 +1497,9 @@
     <string name="insy_cl_changed">Changed after polishing</string>
     <string name="insy_cl_note">Words removed equal original minus final words, never below zero. Polishing changes and later hand edits to a note cannot be told apart.</string>
     <string name="insy_pace_words_min">%1$s words / min</string>
-    <string name="insy_pace_none">No note in %1$s has a recorded duration, so pace is not available.</string>
-    <string name="insy_pace_with_median">Your pace in %1$s was %2$s, with a typical single note at %3$s.</string>
-    <string name="insy_pace_plain">Your pace in %1$s was %2$s.</string>
+    <string name="insy_pace_none">Pace is not available, as no note has a recorded duration in this period: %1$s.</string>
+    <string name="insy_pace_with_median">Period: %1$s. Your pace was %2$s, with a typical single note at %3$s.</string>
+    <string name="insy_pace_plain">Period: %1$s. Your pace was %2$s.</string>
     <string name="insy_pace_title">Pace and length</string>
     <string name="insy_pace_chart_title">Words per recorded minute, per %1$s</string>
     <string name="insy_pace_note">Pace includes pauses and uses only notes with a recorded duration.</string>
@@ -1511,8 +1513,8 @@
     <string name="insy_pace_source_sup">%1$s with a recorded duration</string>
     <string name="insy_pace_source_note">Voice keyboard snippets and long in-app notes differ, so pace is shown for each source.</string>
     <string name="insy_note_length">Note length</string>
-    <string name="insy_length_summary">Your typical note in %1$s is %2$s, and the longest is %3$s.</string>
-    <string name="insy_length_none">No notes in %1$s yet.</string>
+    <string name="insy_length_summary">Period: %1$s. Your typical note is %2$s, and the longest is %3$s.</string>
+    <string name="insy_length_none">No notes yet in this period: %1$s.</string>
     <string name="insy_longest_note">Longest note</string>
     <string name="insy_open">Open</string>
     <string name="insy_len_0">Under 10 words</string>
@@ -1521,7 +1523,7 @@
     <string name="insy_len_3">200 to 999 words</string>
     <string name="insy_len_4">1,000 words or more</string>
     <string name="insy_vocab_title">Vocabulary</string>
-    <string name="insy_vocab_name_en">English</string>
+    <string name="insy_vocab_name_en">Latin script</string>
     <string name="insy_vocab_name_other">your other languages</string>
     <string name="insy_vocab_summary">In %1$s you used %2$s different words across %3$s.</string>
     <string name="insy_vocab_row_value">%1$s different words</string>
@@ -1540,11 +1542,11 @@
     <string name="insy_recap_include_sup">Off by default. Words come from your notes.</string>
     <string name="insy_rs_title">BabbleScribe · week of %1$s</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">Up %1$d words from the week before</string>
-    <string name="insy_rs_down">Down %1$d words from the week before</string>
+    <string name="insy_rs_up">Up %1$s from the week before</string>
+    <string name="insy_rs_down">Down %1$s from the week before</string>
     <string name="insy_rs_same">Same as the week before</string>
-    <string name="insy_rs_busiest">Busiest day: %1$s, %2$d words</string>
-    <string name="insy_rs_longest">Longest note: %1$d words</string>
+    <string name="insy_rs_busiest">Busiest day: %1$s, %2$s</string>
+    <string name="insy_rs_longest">Longest note: %1$s</string>
     <string name="insy_rs_top">Top words: %1$s</string>
     <string name="insy_rs_foot">Based on saved history on this phone.</string>
     <string name="sign_in_with_openrouter">Sign in with OpenRouter</string>
@@ -2326,6 +2328,9 @@
     <string name="l10n_fin_b_cost_both">%1$s plus about %2$s</string>
     <string name="l10n_fin_b_about">about %1$s</string>
     <string name="l10n_fin_b_not_reported">not reported</string>
+    <string name="usage_call_failed">failed</string>
+    <string name="usage_call_cancelled">cancelled</string>
+    <string name="usage_call_rejected">rejected</string>
     <string name="l10n_fin_b_no_calls">No calls</string>
     <string name="l10n_fin_b_tokens">%1$s tokens</string>
     <string name="l10n_fin_b_about_credits">about %1$s credits</string>
@@ -2768,4 +2773,13 @@
     <string name="insx_same_point_week">%1$s compared with the same point last week.</string>
     <string name="insx_same_point_month">%1$s compared with the same point last month.</string>
     <string name="insx_same_point_year">%1$s compared with the same point last year.</string>
+    <string name="recap_picture_heading">Picture to share</string>
+    <string name="recap_picture_note">The picture holds the period, numbers, your busiest day and time and a chart of each day or month. No words from your notes.</string>
+    <string name="recap_share_picture">Share picture</string>
+    <string name="recap_share_failed">The picture could not be shared. Try again.</string>
+    <string name="recap_time_saved">Time saved</string>
+    <string name="recap_chart_days">Chart of words day by day. The highest: %1$s, %2$s.</string>
+    <string name="recap_chart_months">Chart of words month by month. The highest: %1$s, %2$s.</string>
+    <string name="recap_words_per_day">Words per day</string>
+    <string name="recap_words_per_month">Words per month</string>
 </resources>

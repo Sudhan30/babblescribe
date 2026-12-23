@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -160,6 +161,25 @@ class TidyRunTest : PolishStylesFixture() {
         val capability = CleanupCapability(true, CleanupBudget(startupS = 40.0, baseS = 8.0, perKcharS = 6.0, maxS = 30.0), emptySet(), null)
         val each = capability.budget.callSeconds(FaithfulCleanup.SECTION_CHARS, false) * 1000
         assertEquals(each * 2 + 40_000L, TidyRun.timeoutMs(2, capability))
+    }
+    private fun phone() {
+        LocalPhoneModel.deviceProvider = { LocalPolishDevice(listOf("arm64-v8a"), 12L shl 30, 50L shl 30) }
+        PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep(PHONE_TARGET, addedAt = 0, id = "phone-polish"))))
+    }
+    /** Answers after [ms] of the test's own clock. */
+    private fun after(ms: Long) = DictationCleaner { _, _, _, _, _ -> kotlinx.coroutines.delay(ms); DictationCleanupResult("Hello there.", "cleaned") }
+    @After fun phoneReset() { LocalPhoneModel.deviceProvider = LocalPhoneModel::device }
+
+    @Test fun `This phone gets the time its pieces need, on a note and on a sample`() = kotlinx.coroutines.test.runTest {
+        phone()
+        val note = TidyRun.run(c, PolishStyles.LIGHT, "hello there", false, cleaner = after(200_000))
+        assertTrue(note.line, note.keepable)
+        assertTrue(PolishSample.run(c, PolishStyle(PolishStyles.LIGHT), "hello there", false, after(100_000)).accepted)
+    }
+    @Test fun `a connection keeps the short limits`() = kotlinx.coroutines.test.runTest {
+        c.saveConnection(own, ""); PolishFlows.choose(c, true, "nas", "m")
+        assertEquals(TidyRun.TOO_SLOW, TidyRun.run(c, PolishStyles.LIGHT, "hello there", false, cleaner = after(30_000)).line)
+        assertEquals(PolishSample.TOO_SLOW, PolishSample.run(c, PolishStyle(PolishStyles.LIGHT), "hello there", false, after(25_000)).verdict)
     }
     @Test fun `parts that finished before the time ran out are kept as a partial result`() {
         useHosted(); gate(true)

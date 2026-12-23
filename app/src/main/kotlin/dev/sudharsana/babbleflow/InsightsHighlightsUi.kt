@@ -18,8 +18,6 @@ import dev.sudharsana.babbleflow.ui.components.SectionTone
 import dev.sudharsana.babbleflow.ui.components.localizedContext
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import dev.sudharsana.babbleflow.ui.theme.tabular
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 internal const val BUSIEST_MIN_NOTES = 3
 
@@ -30,7 +28,7 @@ internal const val BUSIEST_MIN_NOTES = 3
     val largeText = LocalDensity.current.fontScale > 1.3f
     fun days(n: Int) = ctx.resources.getQuantityString(R.plurals.insx_days, n, n)
     fun words(n: Long) = wordsLabel(ctx, n, count(n))
-    fun date(day: java.time.LocalDate) = day.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
+    fun date(day: java.time.LocalDate) = localeDate(day, "yMMMd")
     Section(stringResource(R.string.insights_highlights), tone = SectionTone.INSIGHTS, style = GroupStyle.Primary) {
         // The headline has the current streak. Both of these read the whole history, whatever period is on screen.
         ValueRow(

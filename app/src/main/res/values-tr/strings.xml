@@ -469,7 +469,7 @@
     <string name="speech_model_out_of_memory">Bu model için yeterli bellek yok. Diğer uygulamaları kapatın veya daha küçük model seçin.</string>
     <string name="speech_model_files_unusable">Bu model yüklenemedi. Yeniden indirmeyi deneyin.</string>
     <string name="speech_loading_language_model">%1$s modeli yükleniyor</string>
-    <string name="studio_private_temporary">Özel oturumlar geçicidir; hiçbir zaman kaydedilmez veya yüklenmez.</string>
+    <string name="studio_private_temporary">Özel oturumlar geçmişe kaydedilmez ve eşitlenmez. Adım özel oturumları atlamıyorsa konuşma hizmeti veya sunucunuz sesi yine de alır.</string>
     <string name="studio_retry_reuses">Yeniden deneme aynı kaydı kullanır. Kayıtlı ses Notlar’da kalır.</string>
     <string name="studio_private_chip">Özel oturum</string>
     <string name="studio_interrupted_kept">İşlem beklenmedik şekilde durdu. Sesiniz Notlar’da tutuluyor.</string>
@@ -529,7 +529,7 @@
     <string name="routes_back_setup">kurulum</string>
     <string name="routes_back_studio">kaydedici</string>
     <string name="routes_back_meeting">toplantı</string>
-    <string name="routes_back_insights">i̇çgörüler</string>
+    <string name="routes_back_insights">içgörüler</string>
     <string name="routes_back_licences">lisanslar</string>
     <string name="routes_back_model_licences">model lisansları</string>
     <string name="routes_back_usage">kullanım</string>
@@ -617,6 +617,9 @@
     <string name="meeting_view_transcript">Döküm</string>
     <string name="meeting_view_cut">Döküm %1$s noktasında kesildi. Kayıt eksiksiz.</string>
     <string name="meeting_view_text_cut">İlk %1$s karakter gösteriliyor. Metnin tamamı notunuzda.</string>
+    <string name="meeting_view_note_cut">Bu toplantı tek bir not için çok uzun. Notta yalnızca ilk bölüm var.</string>
+    <string name="meeting_view_preview_note_cut">İlk %1$s karakter gösteriliyor. Notta bu toplantının yalnızca ilk bölümü var.</string>
+    <string name="meeting_find_replaces_full">Yeni bir işlem tam dökümün yerini alır. Saklamak istiyorsanız önce dışa aktarın.</string>
     <string name="meeting_view_plain">Konuşmacısız döküm</string>
     <string name="meeting_view_charged">%1$s bu toplantı için zaten ücret almış olabilir.</string>
     <string name="meeting_view_charged_cost">%1$s bu toplantı için zaten ücret almış olabilir (yaklaşık %2$s).</string>
@@ -1162,10 +1165,10 @@
     <string name="insx_empty_none_body">Bir düşünce kaydedin veya yüzen mikrofonu kullanın. Kaydedilen dikteler içgörülerinizi oluşturur; özel oturumlar dışarıda kalır.</string>
     <string name="insx_empty_none_title">Bir sonraki düşünceniz başlatır</string>
     <string name="insx_empty_none_action">Düşünce kaydet</string>
-    <string name="insx_empty_filter_body">%1$s içinde bu filtrelerle eşleşen kayıtlı not yok. Her şeyi yeniden görmek için filtreleri temizleyin.</string>
+    <string name="insx_empty_filter_body">Bu dönemde bu filtrelerle eşleşen kayıtlı not yok: %1$s. Her şeyi yeniden görmek için filtreleri temizleyin.</string>
     <string name="insx_empty_filter_title">Eşleşen yok</string>
     <string name="insx_clear_filters">Filtreleri temizle</string>
-    <string name="insx_empty_quiet_body">%1$s içinde hiç not kaydedilmedi. Başka zamanlara bakmak için başka bir döneme geçin.</string>
+    <string name="insx_empty_quiet_body">Bu dönemde hiç not kaydedilmedi: %1$s. Başka zamanlara bakmak için başka bir döneme geçin.</string>
     <string name="insx_empty_quiet_title">Sakin bir dönem</string>
     <string name="insx_footer">Kayıtlı notlardan bu telefonda hesaplanır; temalar yalnızca dokununca çalışır. Gizli ve kayıtsız çekimler hariçtir, silinen notlar çıkarılır.</string>
     <string name="insx_prev_period">Önceki %1$s, %2$s</string>
@@ -1187,7 +1190,7 @@
     <string name="insx_fig_spoken">Konuşulan</string>
     <string name="insx_fig_not_recorded">Kaydedilmedi</string>
     <string name="insx_filtered_note">Filtrelenmiş görünüm: %1$s. Bu sayılar tüm geçmişinizi göstermez.</string>
-    <string name="insx_compare_line">%2$s ile karşılaştırıldığında %1$s.</string>
+    <string name="insx_compare_line">%1$s, karşılaştırılan dönem: %2$s.</string>
     <string name="insx_title_yearly">Yıllık ritminiz</string>
     <string name="insx_title_monthly">Aylık ritminiz</string>
     <string name="insx_title_daily">Günlük ritminiz</string>
@@ -1195,7 +1198,7 @@
     <string name="insx_hint_all">Kayıtlı geçmişi olan her yıl. Aşağıdan bir yıla dokunun.</string>
     <string name="insx_hint_year">Bir ayı incelemek için çubuğa dokunun.</string>
     <string name="insx_hint_day">Bir günü incelemek için çubuğa dokunun.</string>
-    <string name="insx_finding_none">%1$s içinde hiç sözcük kaydedilmedi.</string>
+    <string name="insx_finding_none">Bu dönemde hiç sözcük kaydedilmedi: %1$s.</string>
     <string name="insx_finding_calendar">%2$s içinde %1$s. En yoğun gün %3$s idi.</string>
     <string name="insx_day_with_words">%1$s, %2$s</string>
     <string name="insx_finding_busiest_year">En yoğun yıl %1$s idi, %2$s.</string>
@@ -1455,7 +1458,6 @@
     <string name="insy_your_words">Sözleriniz</string>
     <string name="insy_hidden_count">Gizli sözcükler (%1$d)</string>
     <string name="insy_words_empty">Bu dönemde kayıtlı not olduğunda sözcükler görünür.</string>
-    <string name="insy_tab_en">İngilizce</string>
     <string name="insy_tab_other">Diğer diller, tam sözcük biçimleri</string>
     <string name="insy_top_none">Henüz iki kez geçen sözcük yok. Daha uzun dönemler daha iyi sıralama verir.</string>
     <string name="insy_other_note">Diğer dillerdeki sözcükler tam biçimleriyle sayılır. Farklı eklerle gelen aynı sözcük ayrı satırlarda görünür.</string>
@@ -1478,7 +1480,7 @@
     <string name="insy_cal_picked">%1$s: %2$s</string>
     <string name="insy_month_desc">%1$s: %2$s, %3$s</string>
     <string name="insy_cleanup_title">İyileştirme ne yaptı</string>
-    <string name="insy_cleanup_none">%1$s döneminde hiçbir nota iyileştirme çalışmadı.</string>
+    <string name="insy_cleanup_none">Bu dönemde hiçbir notta iyileştirme çalışmadı: %1$s.</string>
     <string name="insy_cl_partial">Kısmen iyileştirildi</string>
     <string name="insy_cl_partial_sup">Bazı bölümler söylendiği gibi bırakıldı.</string>
     <string name="insy_cl_kept">Söylendiği gibi bırakıldı</string>
@@ -1490,9 +1492,9 @@
     <string name="insy_cl_changed">İyileştirmeden sonra değiştirildi</string>
     <string name="insy_cl_note">Kaldırılan sözcükler baştakilerden sondakiler çıkarılarak bulunur, sıfırın altına inmez. İyileştirme değişiklikleri ile sonraki elle düzeltmeler ayırt edilmez.</string>
     <string name="insy_pace_words_min">%1$s sözcük / dk</string>
-    <string name="insy_pace_none">%1$s dönemindeki hiçbir notun kayıtlı süresi yok, bu yüzden hız gösterilemiyor.</string>
-    <string name="insy_pace_with_median">%1$s dönemindeki hızınız %2$s idi; tipik bir not %3$s hızındaydı.</string>
-    <string name="insy_pace_plain">%1$s dönemindeki hızınız %2$s idi.</string>
+    <string name="insy_pace_none">Dönem: %1$s. Hiçbir notun kayıtlı süresi yok, bu yüzden hız gösterilemiyor.</string>
+    <string name="insy_pace_with_median">Dönem: %1$s. Hızınız %2$s idi; tipik bir not %3$s hızındaydı.</string>
+    <string name="insy_pace_plain">Dönem: %1$s. Hızınız %2$s idi.</string>
     <string name="insy_pace_title">Hız ve uzunluk</string>
     <string name="insy_pace_chart_title">Kaydedilen dakika başına sözcük, %1$s bazında</string>
     <string name="insy_pace_note">Hız duraklamaları içerir ve yalnızca kayıtlı süresi olan notları kullanır.</string>
@@ -1506,8 +1508,8 @@
     <string name="insy_pace_source_sup">%1$s kayıtlı süreyle</string>
     <string name="insy_pace_source_note">Sesli klavye parçaları ile uygulama içindeki uzun notlar farklıdır, bu yüzden hız her kaynak için ayrı gösterilir.</string>
     <string name="insy_note_length">Not uzunluğu</string>
-    <string name="insy_length_summary">%1$s dönemindeki tipik notunuz %2$s, en uzunu ise %3$s.</string>
-    <string name="insy_length_none">%1$s döneminde henüz not yok.</string>
+    <string name="insy_length_summary">Dönem: %1$s. Tipik notunuz %2$s, en uzunu ise %3$s.</string>
+    <string name="insy_length_none">Bu dönemde henüz not yok: %1$s.</string>
     <string name="insy_longest_note">En uzun not</string>
     <string name="insy_open">Aç</string>
     <string name="insy_len_0">10 sözcükten az</string>
@@ -1516,9 +1518,9 @@
     <string name="insy_len_3">200 ile 999 sözcük</string>
     <string name="insy_len_4">1000 sözcük veya daha fazla</string>
     <string name="insy_vocab_title">Kelime dağarcığı</string>
-    <string name="insy_vocab_name_en">İngilizce</string>
+    <string name="insy_vocab_name_en">Latin alfabesi</string>
     <string name="insy_vocab_name_other">diğer dilleriniz</string>
-    <string name="insy_vocab_summary">%1$s dilinde %3$s içinde %2$s farklı sözcük kullandınız.</string>
+    <string name="insy_vocab_summary">%1$s: %3$s içinde %2$s farklı sözcük kullandınız.</string>
     <string name="insy_vocab_row_value">%1$s farklı sözcük</string>
     <string name="insy_vocab_variety">Çeşitlilik puanı %1$s, %2$s üzerinden</string>
     <string name="insy_vocab_note">Puan her 100 sözcükteki benzersiz sözcük ortalamasıdır. Diller ayrı tutulur ve her birinin görünmesi için 300 sözcük gerekir.</string>
@@ -1535,11 +1537,11 @@
     <string name="insy_recap_include_sup">Varsayılan olarak kapalı. Sözcükler notlarınızdan gelir.</string>
     <string name="insy_rs_title">BabbleScribe · %1$s haftası</string>
     <string name="insy_rs_counts">%1$s · %2$s</string>
-    <string name="insy_rs_up">Bir önceki haftadan %1$d sözcük fazla</string>
-    <string name="insy_rs_down">Bir önceki haftadan %1$d sözcük az</string>
+    <string name="insy_rs_up">Bir önceki haftadan %1$s fazla</string>
+    <string name="insy_rs_down">Bir önceki haftadan %1$s az</string>
     <string name="insy_rs_same">Bir önceki haftayla aynı</string>
-    <string name="insy_rs_busiest">En yoğun gün: %1$s, %2$d sözcük</string>
-    <string name="insy_rs_longest">En uzun not: %1$d sözcük</string>
+    <string name="insy_rs_busiest">En yoğun gün: %1$s, %2$s</string>
+    <string name="insy_rs_longest">En uzun not: %1$s</string>
     <string name="insy_rs_top">En çok kullanılan sözcükler: %1$s</string>
     <string name="insy_rs_foot">Bu telefonda kayıtlı geçmişe dayanır.</string>
     <string name="sign_in_with_openrouter">OpenRouter ile oturum aç</string>
@@ -2320,6 +2322,9 @@
     <string name="l10n_fin_b_cost_both">%1$s artı yaklaşık %2$s</string>
     <string name="l10n_fin_b_about">yaklaşık %1$s</string>
     <string name="l10n_fin_b_not_reported">bildirilmedi</string>
+    <string name="usage_call_failed">başarısız</string>
+    <string name="usage_call_cancelled">iptal edildi</string>
+    <string name="usage_call_rejected">reddedildi</string>
     <string name="l10n_fin_b_no_calls">Çağrı yok</string>
     <string name="l10n_fin_b_tokens">%1$s jeton</string>
     <string name="l10n_fin_b_about_credits">yaklaşık %1$s kredi</string>
@@ -2759,7 +2764,16 @@
     <string name="recap_days">Dikte yapılan gün</string>
     <string name="recap_streak">En uzun seri</string>
     <string name="recap_empty_title">Henüz özet yok</string>
-    <string name="insx_same_point_week">Geçen haftanın aynı anına göre %1$s.</string>
+    <string name="insx_same_point_week">Geçen haftanın aynı dönemine göre %1$s.</string>
     <string name="insx_same_point_month">Geçen ayın aynı dönemine göre %1$s.</string>
     <string name="insx_same_point_year">Geçen yılın aynı dönemine göre %1$s.</string>
+    <string name="recap_picture_heading">Paylaşılacak resim</string>
+    <string name="recap_picture_note">Resimde dönem, sayılar, en yoğun gününüz ve saatiniz ve her günün ya da ayın grafiği bulunur. Notlarınızdaki sözcükler yer almaz.</string>
+    <string name="recap_share_picture">Resmi paylaş</string>
+    <string name="recap_share_failed">Resim paylaşılamadı. Yeniden deneyin.</string>
+    <string name="recap_time_saved">Kazanılan süre</string>
+    <string name="recap_chart_days">Günlere göre sözcük grafiği. En yüksek: %1$s, %2$s.</string>
+    <string name="recap_chart_months">Aylara göre sözcük grafiği. En yüksek: %1$s, %2$s.</string>
+    <string name="recap_words_per_day">Günlere göre sözcük</string>
+    <string name="recap_words_per_month">Aylara göre sözcük</string>
 </resources>

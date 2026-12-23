@@ -94,7 +94,6 @@ import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlin.math.roundToLong
 
 // Rounded mobile typing average from https://userinterfaces.aalto.fi/typing37k/.
@@ -116,6 +115,7 @@ private enum class InsightEdit { GOAL, TYPING }
     loading: Boolean, error: String, navigate: (String) -> Unit, now: Instant? = null, zone: ZoneId = ZoneId.systemDefault(),
     /** The empty state's Record a thought: starts and locks a take in place through the app's quick take gate, as Home's button does. */
     onRecord: () -> Unit = {},
+    unreadable: Int = 0,
 ) {
     var selection by rememberSaveable { mutableStateOf(InsightGrain.WEEK.name) }
     val grain = InsightGrain.parse(selection)
@@ -199,6 +199,7 @@ private enum class InsightEdit { GOAL, TYPING }
             }
         }
         val s = stats
+        UnreadableNotesLine(unreadable, "insights-unreadable")
         when {
             error.isNotBlank() -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 Text(error, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
@@ -372,6 +373,7 @@ private enum class InsightEdit { GOAL, TYPING }
 }
 
 /** Moves between periods of the chosen grain. Arrows name the period they lead to, so a screen reader hears "Previous month, September 2026". */
+@Suppress("NonObservableLocale")
 @Composable private fun PeriodStepper(s: InsightStats, grain: InsightGrain, onEarlier: () -> Unit, onLater: () -> Unit) {
     val noun = stringResource(grain.nounRes)
     val previousText = stringResource(R.string.insx_prev_period, noun, s.previousLabel.orEmpty())
@@ -381,7 +383,8 @@ private enum class InsightEdit { GOAL, TYPING }
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, previousText)
         }
         Text(
-            s.label, Modifier.weight(1f).testTag("insight-period-label").semantics { liveRegion = LiveRegionMode.Polite },
+            if (s.grain == InsightGrain.MONTH) s.label.replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) } else s.label,
+            Modifier.weight(1f).testTag("insight-period-label").semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
         )
         IconButton(onLater, Modifier.size(48.dp).testTag("insight-period-next"), enabled = s.nextLabel != null) {
@@ -523,13 +526,16 @@ private val InsightFilterSaver = listSaver<InsightFilter, Any>(
     }
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
         Icon(icon, null, Modifier.padding(top = 2.dp).size(18.dp), tint = MaterialTheme.colorScheme.primary)
-        val change = (if (difference > 0) "+" else "") + wordsLabel(ctx, difference, count(difference))
+        val change = changeWords(ctx, difference)
         MutedText(
-            if (s.offset > 0) stringResource(R.string.insx_compare_line, change, s.previousLabel.orEmpty()) else samePointLine(ctx, s.grain, change),
+            if (s.offset > 0) pastPeriodLine(ctx, change, s.previousLabel.orEmpty()) else samePointLine(ctx, s.grain, change),
             Modifier.weight(1f),
         )
     }
 }
+
+/** "… compared with 5 to 11 Oct 2026." A date that ends in an abbreviation ("2026 г.") would otherwise put two full stops at the end. */
+internal fun pastPeriodLine(c: Context, change: String, period: String): String = c.getString(R.string.insx_compare_line, change, period.removeSuffix("."))
 
 /** "… compared with the same point last week", each a whole sentence so no language has to fit a noun into another one's grammar. */
 internal fun samePointLine(c: Context, grain: InsightGrain, change: String): String = c.getString(
@@ -554,10 +560,10 @@ internal fun samePointLine(c: Context, grain: InsightGrain, change: String): Str
     var calendar by rememberSaveable { mutableStateOf(false) }
     var asList by rememberSaveable { mutableStateOf(false) }
     val showCalendar = calendar && calendarAvailable
-    val axisPattern = when (stats.grain) {
-        InsightGrain.ALL -> "yyyy"
+    val axisSkeleton = when (stats.grain) {
+        InsightGrain.ALL -> "y"
         InsightGrain.YEAR -> "MMM"
-        InsightGrain.MONTH -> "d MMM"
+        InsightGrain.MONTH -> "MMMd"
         InsightGrain.WEEK -> "EEE"
     }
     val title = stringResource(when (stats.grain) {
@@ -571,14 +577,13 @@ internal fun samePointLine(c: Context, grain: InsightGrain, change: String): Str
         stats.grain == InsightGrain.YEAR -> R.string.insx_hint_year
         else -> R.string.insx_hint_day
     })
-    val detailPattern = when (stats.grain) {
-        InsightGrain.ALL -> "yyyy"
-        InsightGrain.YEAR -> "MMMM yyyy"
-        else -> "EEE, d MMM"
+    val detailSkeleton = when (stats.grain) {
+        InsightGrain.ALL -> "y"
+        InsightGrain.YEAR -> "yMMMM"
+        else -> "MMMEd"
     }
     val bars = remember(points) {
-        val axis = DateTimeFormatter.ofPattern(axisPattern)
-        points.map { ChartBar(it.words, it.date.format(axis), it.upcoming) }
+        points.map { ChartBar(it.words, localeDate(it.date, axisSkeleton), it.upcoming) }
     }
     val finding = remember(points, showCalendar) {
         val peak = points.filter { it.words > 0 }.maxWithOrNull(compareBy<InsightBucket> { it.words }.thenBy { it.date })
@@ -590,7 +595,7 @@ internal fun samePointLine(c: Context, grain: InsightGrain, change: String): Str
             )
             else -> ctx.getString(
                 if (stats.grain == InsightGrain.ALL) R.string.insx_finding_busiest_year else if (stats.grain == InsightGrain.YEAR) R.string.insx_finding_busiest_month else R.string.insx_finding_busiest_day,
-                peak.date.format(DateTimeFormatter.ofPattern(detailPattern)), wordsLabel(ctx, peak.words, count(peak.words)),
+                localeDate(peak.date, detailSkeleton), wordsLabel(ctx, peak.words, count(peak.words)),
             )
         }
     }
@@ -611,10 +616,10 @@ internal fun samePointLine(c: Context, grain: InsightGrain, change: String): Str
         when {
             asList -> Column(Modifier.padding(top = Spacing.s8)) {
                 val rows = if (showCalendar) stats.days.filter { it.words > 0 || it.takes > 0 } else points
-                val pattern = if (showCalendar) "EEE d MMM" else detailPattern
+                val skeleton = if (showCalendar) "MMMEd" else detailSkeleton
                 rows.forEach { row ->
                     ValueRow(
-                        row.date.format(DateTimeFormatter.ofPattern(pattern)),
+                        localeDate(row.date, skeleton),
                         if (row.upcoming) stringResource(R.string.insx_upcoming) else wordsLabel(ctx, row.words, count(row.words)),
                         supporting = if (row.upcoming) null else takesLabel(ctx, row.takes),
                     )
@@ -632,7 +637,7 @@ internal fun samePointLine(c: Context, grain: InsightGrain, change: String): Str
                     IconButton({ selected-- }, enabled = selected > 0) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.insx_prev_activity)) }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            point.date.format(DateTimeFormatter.ofPattern(detailPattern)),
+                            localeDate(point.date, detailSkeleton),
                             style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
                         )
                         Text(
@@ -648,7 +653,7 @@ internal fun samePointLine(c: Context, grain: InsightGrain, change: String): Str
 }
 
 private fun dayLabelFor(c: Context, day: InsightBucket): String =
-    c.getString(R.string.insx_day_with_words, day.date.format(DateTimeFormatter.ofPattern("d MMM")), wordsLabel(c, day.words, count(day.words)))
+    c.getString(R.string.insx_day_with_words, localeDate(day.date, "MMMd"), wordsLabel(c, day.words, count(day.words)))
 
 @Composable internal fun GoalSection(s: InsightStats, goal: Int, onEdit: () -> Unit) {
     val ctx = localizedContext()
