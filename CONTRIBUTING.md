@@ -109,6 +109,7 @@ Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). By contr
   2. Regenerate the verification metadata from a fresh cache with no mirror or init script: `GRADLE_USER_HOME="$(mktemp -d)" ./gradlew --refresh-dependencies --write-verification-metadata sha256 :app:testOssDebugUnitTest :app:testPlayDebugUnitTest :app:lintOssDebug :app:lintPlayDebug :app:assembleOssDebug :app:assemblePlayDebug :app:assembleOssRelease :app:assemblePlayRelease :app:lintOssRelease :app:lintPlayRelease -PallowUnsignedRelease`. A warm cache hides missing `.pom` checksums.
   3. Review the diff of `gradle/verification-metadata.xml`. Expect new entries for the new version. A changed checksum for an existing artifact needs an explanation.
   4. Open a PR.
+* **Upgrading the Gradle wrapper:** CI and the scripts that sign stop when `gradle/wrapper/gradle-wrapper.jar` changes. In the same pull request, replace the value in `scripts/check-wrapper-jar.sh` with the wrapper JAR checksum that Gradle publishes for the new version at https://gradle.org/release-checksums/. Take it from that page, not from the file in your tree.
 * A release build fails without a signing key. Use `scripts/build-release.sh` (the GitHub oss APK) or `scripts/build-release.sh --play` (the Play flavor APK, `-play` in its name), or pass `-PallowUnsignedRelease` to build an unsigned APK on purpose.
 
 ## Flavor classpath check

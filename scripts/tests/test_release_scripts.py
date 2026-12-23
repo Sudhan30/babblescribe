@@ -65,8 +65,10 @@ def make_clone(tmp, doc_rows="", changelog=CHANGELOG, old_changelog=OLD_CHANGELO
     (root / "scripts").mkdir(parents=True)
     (root / "app").mkdir()
     (root / "docs").mkdir()
-    for name in ("build-release.sh", "check_release_version.py", "changelog_section.py"):
+    for name in ("build-release.sh", "check-wrapper-jar.sh", "check_release_version.py", "changelog_section.py"):
         shutil.copy(SCRIPTS / name, root / "scripts" / name)
+    (root / "gradle/wrapper").mkdir(parents=True)
+    shutil.copy(SCRIPTS.parent / "gradle/wrapper/gradle-wrapper.jar", root / "gradle/wrapper/gradle-wrapper.jar")
     git(root, "init", "-q")
     if old_changelog is None:  # the previous tag holds no CHANGELOG.md at all
         (root / "README.md").write_text("no changelog yet")
