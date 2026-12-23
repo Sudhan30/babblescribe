@@ -469,7 +469,7 @@
     <string name="speech_model_out_of_memory">Memória insuficiente para este modelo. Feche outros apps ou escolha um modelo menor.</string>
     <string name="speech_model_files_unusable">Não foi possível carregar este modelo. Tente baixá-lo de novo.</string>
     <string name="speech_loading_language_model">Carregando o modelo de %1$s</string>
-    <string name="studio_private_temporary">As sessões privadas são temporárias e nunca são salvas nem enviadas.</string>
+    <string name="studio_private_temporary">As sessões privadas não são salvas no histórico nem sincronizadas. Um serviço de fala ou o seu servidor ainda recebem o áudio, a menos que essa etapa ignore as sessões privadas.</string>
     <string name="studio_retry_reuses">Tentar de novo usa a mesma gravação. O áudio salvo permanece em Notas.</string>
     <string name="studio_private_chip">Sessão privada</string>
     <string name="studio_interrupted_kept">O processamento parou inesperadamente. Seu áudio fica guardado em Notas.</string>
