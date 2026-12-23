@@ -85,7 +85,11 @@ class BackupViewModel(private val context:Context,private val history:Transcript
         snippetsLeftOut=false
         val include=mutable.value.includeVersions
         return try {
-            val (notes,versions)=history.backupData(include)
+            val (notes,versions)=try {history.backupData(include)}
+                catch(cancelled:CancellationException) {throw cancelled}
+                catch(known:BackupFailure) {throw known}
+                // A backup never leaves a note out without saying so: it says what is wrong instead.
+                catch(_:Exception) {throw BackupFailure(context.getString(R.string.l10n_dr_app_history_unreadable))}
             // Snippets that cannot be read, or that fail the export check, are left out and the user is told; they never fail the notes backup.
             val loaded=withContext(Dispatchers.IO) {runCatching {snippetStore().load()}.getOrNull()}
             val wanted=loaded?.takeUnless {it.unreadable}?.let {BackupArchive.snippets(it.set)}

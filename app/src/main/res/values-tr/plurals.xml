@@ -4,6 +4,10 @@
         <item quantity="one">3 kurulum adımından %1$d tanesi tamamlandı</item>
         <item quantity="other">3 kurulum adımından %1$d tanesi tamamlandı</item>
     </plurals>
+    <plurals name="notes_unreadable">
+        <item quantity="one">%1$d not okunamadı. Hâlâ bu telefonda kayıtlı.</item>
+        <item quantity="other">%1$d not okunamadı. Hâlâ bu telefonda kayıtlılar.</item>
+    </plurals>
     <plurals name="notes_match">
         <item quantity="one">%1$d not eşleşiyor</item>
         <item quantity="other">%1$d not eşleşiyor</item>

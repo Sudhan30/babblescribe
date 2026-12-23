@@ -52,6 +52,19 @@ class NotesRowsTest {
         val rows = NotesRows.overlay(listOf(n), null)
         assertEquals(1, NotesRows.filter(rows, "roadmap").size);assertEquals(1, NotesRows.filter(rows, "spoken").size)
     }
+    @Test fun `spaces around the search do not change what it finds`() {
+        val rows = NotesRows.overlay(listOf(note("end", text = "We moved the meeting."), note("other", text = "dentist")), null)
+        for (search in listOf("meeting ", " meeting", "  meeting \n")) assertEquals(search, listOf("end"), NotesRows.filter(rows, search).map { it.note!!.id })
+        assertEquals("a search of only spaces shows everything", 2, NotesRows.filter(rows, "   ").size)
+        assertEquals("a space between words is part of the search", 0, NotesRows.filter(rows, "moved  the").size)
+    }
+    @Test fun `a match says which field holds it and where`() {
+        val n = TranscriptEntry(id = "t", text = "the polished words", original = "raw spoken words", title = "Roadmap")
+        assertEquals(NoteMatch(NoteMatch.Field.TITLE, 0, 4), NoteSearch.find(n, "road "))
+        assertEquals(NoteMatch(NoteMatch.Field.TEXT, 13, 18), NoteSearch.find(n, "WORDS"))
+        assertEquals(NoteMatch(NoteMatch.Field.ORIGINAL, 4, 10), NoteSearch.find(n, " spoken"))
+        assertNull(NoteSearch.find(n, "nothing"));assertNull(NoteSearch.find(n, "  "))
+    }
     @Test fun `pinned notes come first then newest`() {
         val rows = NotesRows.overlay(listOf(note("old", 1_000), note("new", 3_000), note("pin", 2_000, pinned = true)), null)
         assertEquals(listOf("pin", "new", "old"), NotesRows.filter(rows, "").map { it.note!!.id })

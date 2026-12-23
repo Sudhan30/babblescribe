@@ -58,6 +58,7 @@ The copied or shared summary adds the time saved and the typing speed it assumes
 ## Limits
 
 * Words are split by the phone's word breaker. For scripts written without spaces, the count and so the estimate are rougher.
+* Your words and Vocabulary use the same breaker for those scripts and list no phrases for them.
 * An accurate comparison would need the person's own typing speed, which the app does not measure.
 
 ## Rejected

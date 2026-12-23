@@ -29,7 +29,11 @@ object TidyRun {
     const val PLAN_FAILED="Could not check where this goes. Open the note again."
     /** The time one section may take when the server does not say: its own request limit (20 s) plus a margin. */
     private const val SECTION_MS=25_000L
-    private const val MAX_RUN_MS=600_000L
+    /**
+     * The most any run gets. A run on this phone gets all of it: each of its pieces has its own deadline and watchdog ([LocalPolishPlan.deadlineMs]),
+     * with the engine start on the first, and the speed they follow is only known inside the step.
+     */
+    internal const val MAX_RUN_MS=600_000L
     /** The whole run's limit for [sections] parts: each part's time, plus the server's startup time once for a paired server. */
     internal fun timeoutMs(sections:Int,capability:CleanupCapability?=null):Long {
         val each=capability?.budget?.callSeconds(FaithfulCleanup.SECTION_CHARS,false)?.times(1000) ?: SECTION_MS
@@ -102,7 +106,7 @@ object TidyRun {
         val document=CleanupDocument({sequenceOf(text)},onSection={index,tidiedText,ok,span->if(ok) {spans[index]=span;tidied[index]=tidiedText}})
         // A connection takes the note in large parts, each with a longer limit, and may then be asked again section by section.
         val whole=largePartMs(route,text)
-        val limit=timeoutMs ?: minOf(MAX_RUN_MS,timeoutMs(originals.size,if(route.paired!=null && cleaner is AndroidDictationCleaner)cleaner.knownCapability(route) else null)+whole)
+        val limit=timeoutMs ?: if(route.phoneModel)MAX_RUN_MS else minOf(MAX_RUN_MS,timeoutMs(originals.size,if(route.paired!=null && cleaner is AndroidDictationCleaner)cleaner.knownCapability(route) else null)+whole)
         var stoppedEarly=false
         val result=try {
             withTimeout(limit) {cleaner.clean(document,route,language,emptyList()) {}}

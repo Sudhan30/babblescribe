@@ -169,7 +169,7 @@ internal fun meetingUi(state: StudioState, microphone: Boolean, spaceLine: Strin
     val recording = ui.phase == StudioPhase.RECORDING
     // A finished meeting that is fully saved: its note is stored, its meeting details were written and it ended normally (RECORDED). The one main action is then Open meeting.
     // Only the intro and the button layout follow this flag. The headline still says "Meeting saved" for every finished result that has a note id, as it always did, because the audio is kept as a note in all of those.
-    // Every other finished result keeps the intro, Start and Open Notes. Open meeting is removed from a refused or interrupted meeting and from a note whose meeting details were not written, because it would only open the page that says the meeting is no longer on this phone.
+    // Every other finished result keeps the intro, Start and Open Notes. Open meeting is removed from a refused or interrupted meeting and from a note whose meeting details were not written: an interrupted meeting is offered on this screen, and the others have no meeting to open.
     val saved = !recording && ui.finished?.let { it.noteId != null && it.detailsSaved && it.status == MeetingStatus.RECORDED } == true
     val c = androidx.compose.ui.platform.LocalContext.current
     NotesPage(lifts = true) {

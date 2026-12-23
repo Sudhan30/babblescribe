@@ -84,9 +84,18 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
     var historyLoading by remember {mutableStateOf(true)}
     var entriesEpoch by remember {mutableStateOf<Long?>(null)}
     var historyError by remember {mutableStateOf("")}
+    var unreadableNotes by remember {mutableIntStateOf(0)}
     LaunchedEffect(historyRevision) {
         historyLoading=true
-        try {val epoch=recapEpoch(activity);entries=history.entries();entriesEpoch=epoch;history.sweepLabels();history.sweepVersions();historyError="";studio.reconcileHistory(entries.map {it.id}.toSet())}
+        try {
+            val epoch=recapEpoch(activity);val read=history.readable()
+            // A note already on screen that stops opening stays as it was loaded: its page may hold typing that is not saved.
+            val kept=entries.filter {it.id in read.unreadableIds}
+            entries=(read.notes+kept).sortedWith(compareByDescending<TranscriptEntry> {it.createdAt}.thenByDescending {it.id})
+            unreadableNotes=read.unreadableIds.size;entriesEpoch=epoch;history.sweepLabels();history.sweepVersions()
+            historyError=if(entries.isEmpty() && unreadableNotes>0)activity.getString(R.string.l10n_dr_app_history_unreadable) else ""
+            studio.reconcileHistory(history.ids())
+        }
         catch(cancelled:CancellationException) {throw cancelled}
         catch(_:Exception) {historyError=activity.getString(R.string.l10n_dr_app_history_unreadable)}
         finally {historyLoading=false}
@@ -324,7 +333,7 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
                     composable(Routes.PERSONAL_VOICE) {PersonalVoiceScreen(activity)}
                     composable(Routes.HISTORY) {
                         val index=rememberNotesIndex(activity,history,studio)
-                        HistoryScreen(activity,prefs,history,entries,score,historyLoading,historyError,::navigate,index=index,onRecord=::recordInPlace)
+                        HistoryScreen(activity,prefs,history,entries,score,historyLoading,historyError,::navigate,index=index,onRecord=::recordInPlace,unreadable=unreadableNotes)
                     }
                     for(noteRoute in listOf(Routes.NOTE,Routes.MEETING_NOTE)) composable(noteRoute,arguments=listOf(navArgument(Routes.NOTE_ARG) {type=NavType.StringType})) {entry->
                         val id=entry.arguments?.getString(Routes.NOTE_ARG).orEmpty()
@@ -354,14 +363,14 @@ private fun NavBackStackEntry?.holdsTyping()=this?.savedStateHandle?.get<Boolean
                             // A page that is closing still recomposes with its old text, so it no longer counts.
                             onUnsaved={if(!closed) {entry.savedStateHandle[NOTE_UNSAVED]=it;typed(id,it)}})
                     }
-                    composable(Routes.INSIGHTS) {InsightsScreen(activity,prefs,entries,revision,historyLoading,historyError,::navigate,onRecord=::recordInPlace)}
-                    composable(Routes.RECAP) {RecapScreen(activity,prefs,entries,historyLoading,historyError,revision=revision,loadedEpoch=entriesEpoch)}
+                    composable(Routes.INSIGHTS) {InsightsScreen(activity,prefs,entries,revision,historyLoading,historyError,::navigate,onRecord=::recordInPlace,unreadable=unreadableNotes)}
+                    composable(Routes.RECAP) {RecapScreen(activity,prefs,entries,historyLoading,historyError,revision=revision,loadedEpoch=entriesEpoch,unreadable=unreadableNotes)}
                     composable(Routes.HOME) {
                         if(firstRunShown)FirstRunFlow(activity,prefs,studio,studioState,{choice->
                             val route=FirstRun.choose(prefs,choice)
                             if(choice==FirstRunChoice.PHONE)firstRun=false else leftForRoute=true
                             navigate(route)
-                        },{firstRun=false},viaProvider=viaProvider,onRestart={prefs.edit().remove(FirstRun.KEY).apply();leftForRoute=false}) else HomeScreen(activity,prefs,revision,score,studioState,historyError,entries,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate,::openNote,::recordInPlace)}
+                        },{firstRun=false},viaProvider=viaProvider,onRestart={prefs.edit().remove(FirstRun.KEY).apply();leftForRoute=false}) else HomeScreen(activity,prefs,revision,score,studioState,historyError,entries,{mic.launch(Manifest.permission.RECORD_AUDIO)},::navigate,::openNote,::recordInPlace,unreadableNotes=unreadableNotes)}
                 }
                 }
             }

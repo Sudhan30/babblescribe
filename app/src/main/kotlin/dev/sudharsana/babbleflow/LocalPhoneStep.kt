@@ -143,8 +143,9 @@ internal class LocalPhoneStep(private val runner: LocalPhoneRunner, private val 
             warm = true
             // A speed from a short reply says nothing (a few steps at a startup burst), and a wild one would make the next deadlines absurdly tight or loose.
             reply.tokensPerSecond?.takeIf { (reply.decodeTokens ?: 0) >= MIN_TOKENS_FOR_SPEED }?.let { tokensPerSecond = it.coerceIn(MIN_TOKENS_PER_SECOND, MAX_TOKENS_PER_SECOND) }
-            // Checked like any answer: script guard, negation, numbers. A refusal keeps the whole section's original words (an IllegalArgumentException is "rejected").
+            // Checked like any answer: script guard, negation, numbers, lost words. A refusal keeps the whole section's original words (an IllegalArgumentException is "rejected").
             val polished = FaithfulCleanup.validate(piece.target, reply.text)
+            requireWords(piece.target, polished)
             // The cut kept the whitespace it fell on at the edges of the pieces; the model trims its answer, so the edges are put back as they were.
             out.append(piece.target.takeWhile { it.isWhitespace() }).append(polished.trim()).append(piece.target.takeLastWhile { it.isWhitespace() })
         }
@@ -154,6 +155,16 @@ internal class LocalPhoneStep(private val runner: LocalPhoneRunner, private val 
         for (k in lead.length downTo 0) if (out.startsWith(lead.substring(lead.length - k))) { out.insert(0, lead.substring(0, lead.length - k)); break }
         for (k in trail.length downTo 0) if (out.endsWith(trail.substring(0, k))) { out.append(trail.substring(k)); break }
         return LocalPhoneAnswer(out.toString(), timings)
+    }
+
+    /** The lost words check of a section sent on its own, as for a connection: the small model can end a reply early and say nothing about it. */
+    private suspend fun requireWords(said: String, polished: String) {
+        // A take recognised in kana and written with kanji keeps too few characters to be matched. It is excused only when the reply still has at
+        // least half as many characters and the end of the take, so one that left out much of the middle is not.
+        if (PostProcessor.rewrittenFromKana(said, polished) && polished.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN } &&
+            2 * AlignedSectionCheck.words(polished).size >= AlignedSectionCheck.words(said).size && AlignedSectionCheck.endKept(said, polished)) return
+        val run = currentCoroutineContext()
+        AlignedSectionCheck.requireAlone(said, polished, checkNegation = true) { run.ensureActive() }
     }
 
     private fun userMessage(s: CleanupSection, language: String, dictionary: List<String>): String =

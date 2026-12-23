@@ -17,8 +17,8 @@ internal interface ShareDecoder {
 
 /** The note a job writes, through the history rules (Clear history, history off, edits the user made meanwhile). */
 internal interface ShareNotes {
-    /** The text the note holds now, or null when there is no such note. */
-    suspend fun text(id: String): String?
+    /** The note as it is now, or null when there is no such note. */
+    suspend fun entry(id: String): TranscriptEntry?
     /** [epoch] is the job's own history epoch, never a fresh one: a Clear history after the job began makes every save refuse. */
     suspend fun save(entry: TranscriptEntry, expectedText: String?, epoch: Long): TranscriptRepository.ProgressSave
     /** The history epoch now. */
@@ -29,7 +29,7 @@ internal interface ShareNotes {
 
 /** The real [ShareNotes], on the history repository. */
 internal class RepositoryShareNotes(private val repo: TranscriptRepository) : ShareNotes {
-    override suspend fun text(id: String): String? = repo.entry(id)?.text
+    override suspend fun entry(id: String): TranscriptEntry? = repo.entry(id)
     override suspend fun save(entry: TranscriptEntry, expectedText: String?, epoch: Long) = repo.saveProgress(entry, HistoryPolicy(true, epoch), expectedText)
     override suspend fun epoch(): Long = repo.policy().epoch
     override suspend fun valid(epoch: Long): Boolean = repo.policy().let { it.enabled && it.epoch == epoch }
@@ -115,12 +115,19 @@ internal class ShareImportRunner(private val d: ShareDeps) {
             // 1. Decode, unless an earlier run already committed the recording (a kill between the commit and the first piece).
             if (!d.recordings.exists(id)) {
                 val job = d.jobs.get(id) ?: return ShareRunResult.Gone
-                when (val decoded = d.decoder.decode(job) { d.abandoned() || d.cancelRequested(id) }) {
+                val decoded = d.decoder.decode(job) { d.abandoned() || d.cancelRequested(id) }
+                // A cancel makes the decoder answer as if it failed. It is the user's own choice, so it ends quietly: no failure notice, nothing counted.
+                if (d.cancelRequested(id)) { cancelledJob(id); return ShareRunResult.Gone }
+                when (decoded) {
                     is DecodeResult.Ok -> set(id) { it.copy(cutAt40 = decoded.cutAt40, durationMs = decoded.durationMs) }
                     DecodeResult.NoAudio -> return fail(id, ShareFailure.DECODE_NO_AUDIO)
                     DecodeResult.HasVideo -> return fail(id, ShareFailure.DECODE_HAS_VIDEO)
                     DecodeResult.Stalled -> return fail(id, ShareFailure.DECODE_STALLED)
-                    DecodeResult.Failed -> return if (d.abandoned()) pauseAsk(id, ShareFailure.SERVICE_TIMEOUT) else fail(id, ShareFailure.DECODE_FAILED)
+                    DecodeResult.Failed -> {
+                        // A run that was cancelled may answer late, after the person has continued the job: it must not fail it.
+                        currentCoroutineContext().ensureActive()
+                        return if (d.abandoned()) pauseAsk(id, ShareFailure.SERVICE_TIMEOUT) else fail(id, ShareFailure.DECODE_FAILED)
+                    }
                 }
                 d.dropStaged(id)
             }
@@ -185,28 +192,55 @@ internal class ShareImportRunner(private val d: ShareDeps) {
         val parts = mutableListOf<String>()      // the original text of every piece, in order; "" for a piece without speech
         val shown = mutableListOf<String>()      // the same pieces as the note reads them: the dictionary's spellings replaced
         var previous = ""
-        var recognitionMs = 0L
+        // The note an earlier run left, if any. What it knows about the pieces it holds is carried into the next save.
+        val existing = d.notes.entry(id)
+        var recognitionMs = existing?.recognitionMs ?: 0L
         var language: String? = null
-        var provider = start.provider
-        var model = ""
+        var provider = existing?.provider?.takeIf { it.isNotBlank() } ?: start.provider
+        var model = existing?.model.orEmpty()
         var phoneProduced = start.phoneProduced
         // The text the note holds, as this job last wrote it. Null before the first write. A note the user edited meanwhile is never overwritten.
-        var written: String? = d.notes.text(id)
+        var written: String? = existing?.text
         var noteLocked = false
+
+        /** Writes the note with every piece in [shown]; [count] is how many that is. False when history no longer allows it. */
+        suspend fun writeNote(route: ShareRoute, count: Int): Boolean {
+            val text = joined(shown)
+            // A save that sends no piece has no steps of its own to list: the note keeps the ones it had.
+            val steps = route.trace().ifEmpty { existing?.speechSteps.orEmpty() }
+            val entry = noteEntry(d.jobs.get(id) ?: start, record, text, joined(parts), steps, recognitionMs, language, provider, model, count)
+            when (d.notes.save(entry, written, epoch)) {
+                TranscriptRepository.ProgressSave.SAVED -> written = text
+                TranscriptRepository.ProgressSave.REFUSED -> return false
+                TranscriptRepository.ProgressSave.CHANGED -> noteLocked = true
+            }
+            return true
+        }
+
+        // Pieces an earlier run cached: their text is kept, and they are not sent again.
         val resumeFrom = record.transcriptChunks
+        for (index in 0 until resumeFrom) {
+            val cached = d.recordings.text(id, index)
+            parts += cached.original; shown += cached.text; previous = cached.original; language = language ?: cached.language
+        }
+        if (resumeFrom > 0 || existing != null) {
+            if (!d.notes.valid(epoch)) return fail(id, ShareFailure.HISTORY_OFF)
+            // The note is this job's when it reads as the job wrote it: the first pieces, as many as the note itself says it was written with. Any other
+            // text is the user's, also a text that equals fewer pieces. A note that is gone although the pieces counted in [ShareJob.piecesDone] had
+            // words was deleted. Both are left alone.
+            val ours = if (existing == null) joined(parts.take(start.piecesDone.coerceAtMost(resumeFrom))).isBlank()
+                else existing.segmentCount in 0..resumeFrom && existing.text == joined(shown.take(existing.segmentCount))
+            if (!ours) noteLocked = true
+            // The note is caught up here, before anything else: with every piece cached there is no later save.
+            else if (joined(parts).isNotBlank() && written != joined(shown)) {
+                val route = box.route ?: return pauseAsk(id, ShareFailure.ROUTE_NONE)
+                if (!writeNote(route, resumeFrom)) return fail(id, ShareFailure.HISTORY_OFF)
+            }
+            set(id) { it.copy(piecesDone = resumeFrom) }
+        }
         for ((index, pcm) in d.recordings.speechChunks(record).withIndex()) {
             currentCoroutineContext().ensureActive()
-            if (index < resumeFrom) {
-                // Cached by an earlier run: its text is kept, and the piece is not sent again.
-                val cached = d.recordings.text(id, index)
-                parts += cached.original; shown += cached.text; previous = cached.original; language = language ?: cached.language
-                continue
-            }
-            if (index == resumeFrom) {
-                // The note must be the one this job wrote. An edited note stays the user's; a note that is gone (deleted while paused) is never recreated.
-                if (written != null && written != joined(shown)) noteLocked = true
-                if (written == null && joined(parts).isNotBlank()) noteLocked = true
-            }
+            if (index < resumeFrom) continue
             // Clear history or turning history off ends the job before any more audio is sent.
             if (!d.notes.valid(epoch)) return fail(id, ShareFailure.HISTORY_OFF)
             val route = freshRoute(d.jobs.get(id) ?: start, box) ?: return pauseAsk(id, ShareFailure.ROUTE_NONE)
@@ -234,25 +268,21 @@ internal class ShareImportRunner(private val d: ShareDeps) {
             previous = spoken
             val job = currentCoroutineContext()
             val corrected = route.correct(deduplicated) { job.ensureActive() }
+            // Kept before the piece is cached: a later run does not send the piece again, so it could not learn these again.
+            set(id) { it.copy(provider = provider, phoneProduced = phoneProduced, state = ShareState.RUNNING) }
             d.recordings.text(id, index, StudioText(deduplicated, language = language).corrected(corrected))
             parts += deduplicated; shown += corrected
-            set(id) { it.copy(piecesDone = index + 1, provider = provider, phoneProduced = phoneProduced, state = ShareState.RUNNING) }
-            if (!noteLocked && joined(parts).isNotBlank()) {
-                val text = joined(shown)
-                val entry = noteEntry(d.jobs.get(id) ?: start, record, text, joined(parts), route, recognitionMs, language, provider, model)
-                when (d.notes.save(entry, written, epoch)) {
-                    TranscriptRepository.ProgressSave.SAVED -> written = text
-                    TranscriptRepository.ProgressSave.REFUSED -> return fail(id, ShareFailure.HISTORY_OFF)
-                    TranscriptRepository.ProgressSave.CHANGED -> noteLocked = true
-                }
-            }
+            if (!noteLocked && joined(parts).isNotBlank() && !writeNote(route, index + 1)) return fail(id, ShareFailure.HISTORY_OFF)
+            // Counted only after the note has the piece, so a run that stops in between brings the note up to date next time.
+            set(id) { it.copy(piecesDone = index + 1) }
         }
         box.route?.releasePhone()
         if (joined(parts).isBlank()) return fail(id, ShareFailure.NO_SPEECH)
-        set(id) { it.copy(state = ShareState.DONE, failure = "", piecesDone = it.piecesTotal) }
         // A kill between the commit and the first piece can leave the staged bytes behind; every terminal state gives them back.
         d.dropStaged(id)
         d.recordings.modify(id) { it.copy(status = "complete") }
+        // DONE is written last: a run that stops before it is picked up again.
+        set(id) { it.copy(state = ShareState.DONE, failure = "", piecesDone = it.piecesTotal) }
         return ShareRunResult.Done
     }
 
@@ -297,7 +327,7 @@ internal class ShareImportRunner(private val d: ShareDeps) {
 
     /** The note as it reads after piece N. The "own voice" rules are applied here: fixed title, polishing off, no snippets, no voice commands. */
     private fun noteEntry(
-        job: ShareJob, record: VoiceRecording, text: String, original: String, route: ShareRoute, recognitionMs: Long, language: String?, provider: String, model: String,
+        job: ShareJob, record: VoiceRecording, text: String, original: String, steps: List<SpeechStepRow>, recognitionMs: Long, language: String?, provider: String, model: String, pieces: Int,
     ): TranscriptEntry = TranscriptEntry(
         id = job.noteId, createdAt = job.createdAt, text = text, original = original,
         title = d.noteTitle(record.durationMs),
@@ -306,8 +336,8 @@ internal class ShareImportRunner(private val d: ShareDeps) {
         // "phone" once this phone wrote at least one piece: the note then offers a better transcript from the paired server (Q9).
         speechMode = if (job.phoneProduced) "phone" else "remote",
         recognitionMs = recognitionMs.coerceIn(0, MAX_RECOGNITION_MS), requestedLanguage = job.language.takeIf { it.isNotBlank() }, reportedLanguage = language,
-        recordingId = job.recordingId, segmentCount = job.piecesDone, cleanupOutcome = "none", snippetsUsed = 0,
-        speechSteps = route.trace(), usageRunId = null,
+        recordingId = job.recordingId, segmentCount = pieces, cleanupOutcome = "none", snippetsUsed = 0,
+        speechSteps = steps, usageRunId = null,
     )
 
     companion object {
@@ -330,7 +360,7 @@ internal object ShareImportDeps {
         val client = ImportDecodeClient(ServiceImportDecodeConnector(app))
         return ShareDeps(
             jobs = ShareJobs.get(app), recordings = recordings,
-            decoder = RealShareDecoder(recordings, staging, client),
+            decoder = RealShareDecoder(ShareJobs.get(app), recordings, staging, client),
             route = { job -> ShareRoutes.create(app, job, gate) }, currentFingerprint = { job -> ShareRoutes.fingerprint(app, job) },
             notes = RepositoryShareNotes(TranscriptRepository.get(app)), gate = gate,
             noteTitle = { ms -> ShareTitles.title(app, ms) },
@@ -348,7 +378,7 @@ internal object ShareImportDeps {
 
 /** The real [ShareDecoder]: the staged file goes through [ImportDecodeClient] into [ImportRecordingStaging], which commits it in one move. */
 internal class RealShareDecoder(
-    private val recordings: VoiceRecordingStore, private val staging: ImportStaging, private val client: ImportDecodeClient,
+    private val jobs: ShareJobs, private val recordings: VoiceRecordingStore, private val staging: ImportStaging, private val client: ImportDecodeClient,
 ) : ShareDecoder {
     override fun decode(job: ShareJob, cancelled: () -> Boolean): DecodeResult {
         if (!staging.exists(job.id)) return DecodeResult.Failed
@@ -357,7 +387,11 @@ internal class RealShareDecoder(
             val result = client.decode(job.id, target, cancelled)
             if (result is DecodeResult.Ok) {
                 // The commit moves the whole recording into the library in one rename; a failure here leaves nothing behind.
-                try { target.commit() } catch (_: Exception) { return DecodeResult.Failed }
+                try {
+                    // Written before the commit: once the recording exists no run decodes again, so "only the first 40 minutes" would be lost.
+                    jobs.update(job.id) { it.copy(cutAt40 = result.cutAt40, durationMs = result.durationMs) }
+                    target.commit()
+                } catch (_: Exception) { return DecodeResult.Failed }
             }
             return result
         } finally { target.close() }
