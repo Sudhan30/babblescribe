@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * A key or server token read back from storage stays masked with no show control, in both editors, until the field was emptied or replaced whole.
+ * A key or server token read back from storage stays masked with no show control, in both editors, until the field was emptied, or replaced by Paste key, a sign in or a pairing code.
  * A value that was revealed is masked again when the app goes to the background.
  */
 @RunWith(RobolectricTestRunner::class)

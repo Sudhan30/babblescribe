@@ -61,9 +61,12 @@ private data class PairedJoin(val connection: Connection, val model: String, val
     var name by remember { mutableStateOf(initialName) }
     var address by remember { mutableStateOf(initial.baseUrl) }
     var token by remember { mutableStateOf(pairing?.second.orEmpty()) }
-    // False while the field still holds the stored token, so it is never shown. It turns on once the field is emptied or a pairing code replaces it.
+    // The token in storage and the address it was stored for.
+    var storedToken by remember { mutableStateOf(pairing?.second.orEmpty()) }
+    var storedAddress by remember { mutableStateOf(initial.baseUrl) }
+    // False while the field holds the stored token, so it is never shown. It turns on once the field is emptied or a pairing code replaces it. The
+    // system's own paste over the token does not turn it on.
     var tokenRevealable by remember { mutableStateOf(pairing?.second.isNullOrEmpty()) }
-    fun setToken(value: String) { token = value; if (value.isEmpty()) tokenRevealable = true }
     var model by remember { mutableStateOf(initial.model) }
     var language by remember { mutableStateOf(initial.language) }
     var http by remember { mutableStateOf(Distribution.allowPlainHttp && initial.allowHttp) }
@@ -73,6 +76,12 @@ private data class PairedJoin(val connection: Connection, val model: String, val
     // The address the token in the field belongs to. A new origin must not inherit the token: Test connection would send it to the new host.
     var tokenAddress by remember { mutableStateOf(initial.baseUrl) }
     var tokenCleared by remember { mutableStateOf(false) }
+    fun setToken(value: String) {
+        token = value
+        if (value.isEmpty()) tokenRevealable = true
+        // The stored token back in the field, however it got there, stays hidden and stays tied to its own address.
+        if (storedToken.isNotEmpty() && value.contains(storedToken)) { tokenRevealable = false; tokenAddress = storedAddress }
+    }
     // Shown inside the paste dialog. A fixed line only: the code holds the key, so neither it nor the parser's message is ever echoed.
     var importError by remember { mutableStateOf("") }
     val refusedHttp = remember { Distribution.needsHttps(initial.baseUrl) }
@@ -88,7 +97,18 @@ private data class PairedJoin(val connection: Connection, val model: String, val
 
     fun profile() = ProviderProfile(PAIRED_SERVER_ID, name.trim(), "speech", "transcription", address.trim(), model.trim(), language.trim(), http)
 
+    // A token tied to another address is never sent to this one.
+    fun dropTokenOfAnotherAddress(): Boolean {
+        if (token.isBlank() || tokenAddress.isBlank() || connectionOrigin(address.trim()) == connectionOrigin(tokenAddress.trim())) return false
+        setToken("")
+        tokenCleared = true
+        connected = false
+        message = NO_MESSAGE
+        return true
+    }
+
     fun runTest() {
+        if (dropTokenOfAnotherAddress()) return
         scope.launch {
             runCatching {
                 val p = profile()
@@ -118,6 +138,7 @@ private data class PairedJoin(val connection: Connection, val model: String, val
     joining?.let { join -> AddToFlowDialog(c, join.connection, join.model, join.language) { joining = null } }
 
     fun runSave() {
+        if (dropTokenOfAnotherAddress()) return
         runCatching {
             val p = profile()
             p.validate(token.trim())
@@ -129,6 +150,10 @@ private data class PairedJoin(val connection: Connection, val model: String, val
             saved = true
             tokenAddress = address
             tokenCleared = false
+            // What was typed is now a stored token.
+            storedToken = token.trim()
+            storedAddress = address.trim()
+            tokenRevealable = token.isEmpty()
             saveVersion++
             messageKind = StatusKind.Success
             message = if (offer) c.getString(R.string.l10n_srv_saved_offer) else c.getString(R.string.l10n_srv_saved)
@@ -205,7 +230,7 @@ private data class PairedJoin(val connection: Connection, val model: String, val
                         setToken("")
                     }
                 }, hint = "https://dictation.example.com")
-                FormField(stringResource(R.string.l10n_srv_token), token, { setToken(it); tokenAddress = address }, secret = true, revealable = tokenRevealable)
+                FormField(stringResource(R.string.l10n_srv_token), token, { tokenAddress = address; setToken(it) }, secret = true, revealable = tokenRevealable)
                 if (tokenCleared) InlineStatus(stringResource(R.string.server_token_cleared_note), kind = StatusKind.Neutral)
                 FormField(stringResource(R.string.l10n_srv_model), model, { model = it }, hint = "whisper-large-v3")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
@@ -275,6 +300,8 @@ private data class PairedJoin(val connection: Connection, val model: String, val
                 name = "My GPU server"
                 address = ""
                 setToken("")
+                storedToken = ""
+                storedAddress = ""
                 tokenAddress = ""
                 tokenCleared = false
                 model = "whisper-large-v3"

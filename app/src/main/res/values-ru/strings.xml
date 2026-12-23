@@ -1547,6 +1547,7 @@
     <string name="sign_in_with_openrouter">Войти через OpenRouter</string>
     <string name="sign_in_again">Войдите ещё раз. Android закрыл BabbleScribe, пока вы были в другом месте, а данные входа в таком случае не сохраняются.</string>
     <string name="sign_in_failed">Вход не завершён. Вместо этого можно вставить ключ.</string>
+    <string name="sign_in_key_not_kept">Адрес изменился, поэтому ключ, созданный в OpenRouter, не сохранён. Удалите его там, если он не нужен.</string>
     <string name="text_menu_key_label">Использовать как ключ подключения</string>
     <string name="text_menu_key_no_setup">Сначала откройте подключение в BabbleScribe</string>
     <string name="text_menu_key_refused">Выделите только ключ на странице, которую открыл BabbleScribe, и повторите попытку</string>

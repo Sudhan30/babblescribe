@@ -223,19 +223,25 @@ internal class KeyInputState(
     private val headlineOnly: Boolean,
     private val scope: kotlinx.coroutines.CoroutineScope,
 ) {
-    /** False while the field still holds the key read from storage, so it is never shown. A latch: editing that key does not turn it on. */
+    /**
+     * False while the field still holds the key read from storage, so it is never shown. A latch: editing that key does not turn it on. Emptying the field
+     * does, and so does a key that arrives through Paste key, a sign in or the text menu. The system's own paste over the key does not.
+     */
     var revealable by mutableStateOf(initialKey.isEmpty())
         private set
-    /** True while the field holds a key that Sign in with OpenRouter made, which may only go to OpenRouter's own address. */
-    var signInKeyHeld = false
-        private set
+    /** The key the last sign in put in the field. Memory only, like [key]: never saved state, never logged. */
+    private var signInKey = ""
     private val keyText = mutableStateOf(initialKey)
     var key: String
         get() = keyText.value
         set(value) {
             keyText.value = value
-            if (value.isEmpty()) { revealable = true; signInKeyHeld = false }
+            if (value.isEmpty()) revealable = true
+            if (holdsStoredKey(value)) revealable = false
         }
+    /** True while the field holds the sign in key or an edited piece of it, which may only go to OpenRouter's own address. */
+    val signInKeyHeld: Boolean get() = holdsPieceOf(key, signInKey)
+    private fun holdsStoredKey(value: String) = storedKey.isNotBlank() && value.contains(storedKey.trim())
     var keyCleared by mutableStateOf(restoredToOtherOrigin)
     var keyTouched by mutableStateOf(false)
     var pastedClipStamp by mutableStateOf<Long?>(null)
@@ -308,22 +314,21 @@ internal class KeyInputState(
      * The one path for a key that arrives as text: Paste key (with the clip's timestamp, for the clean up after Save) and the text menu (no clip, so
      * [clipStamp] is null). Cleans the text, fills the masked field, shows the preview and shape verdict, and checks the key only when that is safe.
      */
-    fun applyKeyText(raw: String, clipStamp: Long?) {
+    fun applyKeyText(raw: String, clipStamp: Long?): Boolean {
         val cleaned = if (raw.length > MAX_PASTED_KEY) "" else KeyCleaner.clean(raw)
         if (cleaned.isEmpty() || cleaned.length > MAX_PASTED_KEY) {
             messageKind = StatusKind.Neutral
             message = c.getString(R.string.paste_key_empty)
-            return
+            return false
         }
         key = cleaned
-        revealable = true
-        signInKeyHeld = false
+        revealable = !holdsStoredKey(cleaned)
         OpenRouterSignIn.dismissNotice()
         keyCleared = false
         keyTouched = true
         pastedClipStamp = clipStamp
         pastePreview = KeyCleaner.maskedPreview(cleaned)
-        val provider = keyPreset ?: return
+        val provider = keyPreset ?: return true
         val verdict = KeyCleaner.shapeVerdict(provider, cleaned)
         val ownAddress = connectionOrigin(url()) == connectionOrigin(provider.baseUrl)
         offerCheckAnyway = false
@@ -351,17 +356,17 @@ internal class KeyInputState(
                 offerCheckAnyway = true
             }
         }
+        return true
     }
 
     /** The key a sign in made. The address can have changed, or been restored, since the sign in started, so it is compared again here. */
     fun applySignInKey(made: String) {
         if (!signInAllowed) {
             messageKind = StatusKind.Neutral
-            message = c.getString(R.string.sign_in_failed)
+            message = c.getString(R.string.sign_in_key_not_kept)
             return
         }
-        applyKeyText(made, null)
-        signInKeyHeld = true
+        if (applyKeyText(made, null)) signInKey = key
     }
 
     /** Reads the clipboard (only because the user tapped Paste key), cleans the text, fills the field and checks it when that is safe. */
@@ -779,6 +784,16 @@ internal class KeyInputState(
             )
         }
     }
+}
+
+/** A run of the sign in key this long, or half of a short key, means a text still holds it. Longer than the start every OpenRouter key shares. */
+private const val SIGN_IN_PIECE = 16
+
+/** True when [text] holds [made] or an edited piece of it: one changed, added or removed character always leaves such a run. */
+private fun holdsPieceOf(text: String, made: String): Boolean {
+    if (made.isEmpty()) return false
+    val run = minOf(SIGN_IN_PIECE, made.length / 2).coerceAtLeast(1)
+    return (0..made.length - run).any { text.contains(made.substring(it, it + run)) }
 }
 
 /** True when [url] has the origin of the OpenRouter preset. */

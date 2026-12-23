@@ -1547,6 +1547,7 @@
     <string name="sign_in_with_openrouter">OpenRouter でサインイン</string>
     <string name="sign_in_again">もう一度サインインしてください。離れている間に Android が BabbleScribe を終了しました。サインインの情報はこのような場合のために保存されることはありません。</string>
     <string name="sign_in_failed">サインインが完了しませんでした。代わりにキーを貼り付けられます。</string>
+    <string name="sign_in_key_not_kept">アドレスが変わったため、OpenRouter で作成されたキーは保持されませんでした。不要な場合は OpenRouter で削除してください。</string>
     <string name="text_menu_key_label">接続キーとして使う</string>
     <string name="text_menu_key_no_setup">まず BabbleScribe で接続を開いてください</string>
     <string name="text_menu_key_refused">BabbleScribe が開いたページでキーだけを選択して、もう一度お試しください</string>

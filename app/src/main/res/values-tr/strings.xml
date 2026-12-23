@@ -1547,6 +1547,7 @@
     <string name="sign_in_with_openrouter">OpenRouter ile oturum aç</string>
     <string name="sign_in_again">Yeniden oturum açın. Siz uzaktayken Android BabbleScribe’ı kapattı ve oturum açmaya ait hiçbir şey bu durum için saklanmaz.</string>
     <string name="sign_in_failed">Oturum açma tamamlanmadı. Bunun yerine bir anahtar yapıştırabilirsiniz.</string>
+    <string name="sign_in_key_not_kept">Adres değişti, bu yüzden OpenRouter’da oluşturulan anahtar tutulmadı. İhtiyacınız yoksa orada silin.</string>
     <string name="text_menu_key_label">Bağlantı anahtarı olarak kullan</string>
     <string name="text_menu_key_no_setup">Önce BabbleScribe\'de bir bağlantı açın</string>
     <string name="text_menu_key_refused">BabbleScribe\'in açtığı sayfada yalnızca anahtarı seçin ve yeniden deneyin</string>

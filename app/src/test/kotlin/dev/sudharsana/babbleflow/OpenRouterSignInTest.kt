@@ -627,7 +627,7 @@ class OpenRouterSignInTest {
         compose.waitUntilIdling { GuidedKeyInbox.pending.value == null }
         compose.waitForIdle()
         assertEquals("", keyText())
-        compose.onNodeWithText(app.getString(R.string.sign_in_failed)).assertExists()
+        compose.onNodeWithText(app.getString(R.string.sign_in_key_not_kept)).assertExists()
         assertTrue("the key is sent nowhere", asked.isEmpty())
     }
 
@@ -641,5 +641,43 @@ class OpenRouterSignInTest {
         address(proxy)
         assertEquals("", keyText())
         compose.onNodeWithText(app.getString(R.string.connection_key_cleared_note)).assertExists()
+    }
+
+    private fun signedIn() {
+        show(openRouter)
+        tapSignIn()
+        assertEquals(SignInOutcome.Key, finish(callback()))
+        compose.waitUntilIdling { asked.isNotEmpty() }
+    }
+
+    /** The system's own paste or typing: the whole field changes without Paste key. */
+    private fun enter(value: String) = compose.onNodeWithText("API key").performTextReplacement(value)
+
+    @Test fun `a sign in key with one character changed is still cleared when the address leaves OpenRouter`() {
+        signedIn()
+        enter(madeKey.replaceRange(madeKey.length / 2, madeKey.length / 2 + 1, "Z"))
+        address(proxy)
+        assertEquals("", keyText())
+    }
+
+    @Test fun `a person's own key put over a sign in key stays when the address changes`() {
+        signedIn()
+        val own = "sk-or-v1-ZYXWVUTSRQPONMLKJIHGFEDCBA9876"
+        enter(own)
+        address(proxy)
+        assertEquals(own.length, keyText().length)
+    }
+
+    @Test fun `text that was refused is not remembered as a sign in key`() {
+        compose.runOnUiThread {
+            val state = KeyInputState(
+                app, "editor-1", null, "", "", false, { "OpenRouter" }, { openRouter.baseUrl },
+                { Connection("editor-1", "OpenRouter", ConnectionKind.OPENAI_COMPATIBLE, openRouter.baseUrl, false, false, "OpenRouter") },
+                false, kotlinx.coroutines.MainScope(),
+            )
+            state.key = "a-key-the-person-typed-themselves"
+            state.applySignInKey("x".repeat(MAX_PASTED_KEY + 1))
+            assertFalse(state.signInKeyHeld)
+        }
     }
 }

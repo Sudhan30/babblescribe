@@ -1550,6 +1550,7 @@
     <string name="sign_in_with_openrouter">Se connecter avec OpenRouter</string>
     <string name="sign_in_again">Reconnectez-vous. Android a fermé BabbleScribe pendant votre absence, et rien de la connexion n’est conservé dans ce cas.</string>
     <string name="sign_in_failed">La connexion n’a pas abouti. Vous pouvez coller une clé à la place.</string>
+    <string name="sign_in_key_not_kept">L’adresse a changé, donc la clé créée chez OpenRouter n’a pas été conservée. Supprimez-la là-bas si vous n’en avez pas besoin.</string>
     <string name="text_menu_key_label">Utiliser comme clé de connexion</string>
     <string name="text_menu_key_no_setup">Ouvrez d\'abord une connexion dans BabbleScribe</string>
     <string name="text_menu_key_refused">Sélectionnez uniquement la clé sur la page ouverte par BabbleScribe, puis réessayez</string>

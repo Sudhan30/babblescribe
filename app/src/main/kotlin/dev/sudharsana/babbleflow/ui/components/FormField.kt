@@ -23,6 +23,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -32,6 +38,7 @@ import androidx.compose.ui.text.input.VisualTransformation
  * One labelled text input in the editorial style: hairline outline, accent focus ring, no tinted container.
  * [secret] masks the value and adds a show/hide control; [monospace] is for codes and keys. A revealed value is masked again when the screen stops.
  * With [revealable] false a secret stays masked and has no show control: for a value read back from storage.
+ * A secret field has no undo or redo, which would bring back a value the field no longer holds.
  */
 @Composable internal fun FormField(
     label: String,
@@ -71,7 +78,7 @@ import androidx.compose.ui.text.input.VisualTransformation
     val textStyle = MaterialTheme.typography.bodyLarge.let { if (monospace) it.copy(fontFamily = FontFamily.Monospace) else it }
     OutlinedTextField(
         value, onValueChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(if (secret) Modifier.onPreviewKeyEvent(::isUndoOrRedo) else Modifier),
         enabled = enabled,
         isError = isError || error != null,
         leadingIcon = leadingIcon,
@@ -105,3 +112,6 @@ import androidx.compose.ui.text.input.VisualTransformation
         ),
     )
 }
+
+/** The undo and redo shortcuts: Ctrl or Meta with Z or Y, with or without Shift. */
+private fun isUndoOrRedo(event: KeyEvent): Boolean = (event.isCtrlPressed || event.isMetaPressed) && (event.key == Key.Z || event.key == Key.Y)
