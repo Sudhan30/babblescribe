@@ -176,4 +176,8 @@
         <item quantity="one">You dictated %1$s word</item>
         <item quantity="other">You dictated %1$s words</item>
     </plurals>
+    <plurals name="recap_empty_body">
+        <item quantity="one">A recap needs at least %1$d saved dictation in a past month or year, or this year from December.</item>
+        <item quantity="other">A recap needs at least %1$d saved dictations in a past month or year, or this year from December.</item>
+    </plurals>
 </resources>

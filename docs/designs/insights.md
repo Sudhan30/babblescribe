@@ -31,6 +31,10 @@ Decided 2026-12-21: the owner delegated the decision. The page opens with one pl
 * **No words:** a view whose notes hold no words has no headline.
 * **Durations:** seconds are dropped from ten minutes up.
 
+## Month and year recap
+
+Added after the first build. Where the card sits, which periods it offers and what it shows are in [INSIGHTS.md](../INSIGHTS.md), under Month and year recap. Every figure comes from the same calculation as the rest of the page, over one month or year.
+
 ## Definitions
 
 | Figure | Definition |
@@ -67,4 +71,3 @@ The copied or shared summary adds the time saved and the typing speed it assumes
 | Accuracy score | No correct text exists to score against |
 | Recap notifications | The app sends none for Insights |
 | Saving daily totals to survive deletions | New stored data, and deleting a note should remove its share |
-| Image cards, month and year recaps | Possible later. They need their own design |

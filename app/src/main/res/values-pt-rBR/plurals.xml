@@ -176,4 +176,8 @@
         <item quantity="one">Você ditou %1$s palavra</item>
         <item quantity="other">Você ditou %1$s palavras</item>
     </plurals>
+    <plurals name="recap_empty_body">
+        <item quantity="one">Um resumo precisa de pelo menos %1$d ditado salvo em um mês ou ano anterior, ou neste ano a partir de dezembro.</item>
+        <item quantity="other">Um resumo precisa de pelo menos %1$d ditados salvos em um mês ou ano anterior, ou neste ano a partir de dezembro.</item>
+    </plurals>
 </resources>

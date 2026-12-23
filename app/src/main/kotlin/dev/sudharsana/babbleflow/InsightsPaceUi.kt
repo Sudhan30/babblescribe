@@ -206,7 +206,7 @@ private fun perMinute(c: android.content.Context, value: Double): String = c.get
             SwitchRow(ctx.getString(R.string.insy_recap_include), ctx.getString(R.string.insy_recap_include_sup), includeWords, { includeWords = it }, divider = false)
         }
         TextButton({ onShare(recap.share(ctx, includeWords)) }, Modifier.heightIn(min = 48.dp).testTag("insight-recap-share"), contentPadding = PaddingValues(0.dp)) {
-            Text(ctx.getString(R.string.insy_recap_share), style = MaterialTheme.typography.labelLarge)
+            Text(ctx.getString(R.string.insx_share_recap), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

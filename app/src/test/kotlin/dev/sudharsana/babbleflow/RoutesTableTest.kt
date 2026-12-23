@@ -19,7 +19,7 @@ class RoutesTableTest {
     private val everyOldName = mapOf(
         "home" to "home", "history" to "history", "settings" to "settings",
         "providers" to "providers", "server" to "server", "backup" to "backup", "setup" to "setup",
-        "studio" to "studio", "meeting" to "meeting", "insights" to "insights", "licences" to "licences",
+        "studio" to "studio", "meeting" to "meeting", "insights" to "insights", "recap" to "recap", "licences" to "licences",
         "model-licences" to "model-licences", "usage" to "usage",
         "playground" to "studio", "provider-editor" to "providers",
         // The Settings steps, and the old names that now land on the step that holds them.
@@ -144,6 +144,7 @@ class RoutesTableTest {
         for (r in underSettings) assertEquals(r, listOf(Routes.SETTINGS), Routes.parents(r))
         assertEquals(listOf(Routes.SETTINGS), Routes.parents("models?language=ta"))
         assertEquals(listOf(Routes.HISTORY), Routes.parents(Routes.NOTE))
+        assertEquals(listOf(Routes.INSIGHTS), Routes.parents(Routes.RECAP))
         for (r in listOf("home", "history", "settings", "studio", "meeting", "insights")) assertEquals(r, emptyList<String>(), Routes.parents(r))
         assertEquals(emptyList<String>(), Routes.parents("nonsense"))
     }
@@ -152,9 +153,9 @@ class RoutesTableTest {
         assertEquals(listOf("home", "history", "settings"), Routes.tabs)
         // The bar has three destinations and the record button: four slots.
         assertEquals(listOf(BarItem.HOME, BarItem.NOTES, BarItem.SETTINGS), BarItem.entries.toList())
-        assertEquals(setOf("home", "history", "settings", "models", "studio", "meeting", "insights", "speech", "polishing", "writing", "typing", "more", "advanced"), Routes.withBottomBar)
+        assertEquals(setOf("home", "history", "settings", "models", "studio", "meeting", "insights", "recap", "speech", "polishing", "writing", "typing", "more", "advanced"), Routes.withBottomBar)
         val lit = mapOf(
-            "home" to BarItem.HOME, "history" to BarItem.NOTES, Routes.NOTE to BarItem.NOTES, "insights" to BarItem.NOTES,
+            "home" to BarItem.HOME, "history" to BarItem.NOTES, Routes.NOTE to BarItem.NOTES, "insights" to BarItem.NOTES, "recap" to BarItem.NOTES,
             "personal-voice" to null, "settings" to BarItem.SETTINGS, "advanced" to BarItem.SETTINGS, "models" to BarItem.SETTINGS, "models?language=ta" to BarItem.SETTINGS,
             "studio" to null, "meeting" to null, "providers" to null, "snippets" to null)
         for ((route, item) in lit) assertEquals(route, item, Routes.barItem(route))
