@@ -45,7 +45,7 @@ class RecapWordingTest {
     @Test fun `a month inside a sentence is written as that language writes it mid sentence`() {
         assertEquals("+2 palabras en comparación con agosto de 2026.", line("es", InsightGrain.MONTH, 2))
         assertTrue(line("fr", InsightGrain.MONTH, 2).endsWith("à la période : août 2026."))
-        assertTrue(line("it", InsightGrain.MONTH, 2).endsWith("confronto con agosto 2026."))
+        assertTrue(line("it", InsightGrain.MONTH, 2).endsWith("rispetto al periodo: agosto 2026."))
         // The space before "г." is a no break space in the platform's date data.
         assertTrue(line("ru", InsightGrain.MONTH, 2).contains(Regex("август 2026[ \\u00A0\\u202F]г\\.$")))
         // In a title the month still starts with a capital.
@@ -64,7 +64,7 @@ class RecapWordingTest {
             "it" to "+2 parole rispetto allo stesso momento dell’anno scorso.",
             "ja" to "昨年の同じ時点と比べて+2語。",
             "pt-rBR" to "+2 palavras em comparação com o mesmo momento do ano passado.",
-            "ru" to "+2 слова по сравнению с тем же моментом прошлого года.",
+            "ru" to "+2 слова по сравнению с тем же периодом прошлого года.",
             "tr" to "Geçen yılın aynı dönemine göre +2 sözcük.",
             "zh-rCN" to "与去年同期相比+2 词。",
         )

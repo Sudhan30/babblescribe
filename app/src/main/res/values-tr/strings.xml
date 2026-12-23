@@ -529,7 +529,7 @@
     <string name="routes_back_setup">kurulum</string>
     <string name="routes_back_studio">kaydedici</string>
     <string name="routes_back_meeting">toplantı</string>
-    <string name="routes_back_insights">i̇çgörüler</string>
+    <string name="routes_back_insights">içgörüler</string>
     <string name="routes_back_licences">lisanslar</string>
     <string name="routes_back_model_licences">model lisansları</string>
     <string name="routes_back_usage">kullanım</string>
@@ -2759,16 +2759,16 @@
     <string name="recap_days">Dikte yapılan gün</string>
     <string name="recap_streak">En uzun seri</string>
     <string name="recap_empty_title">Henüz özet yok</string>
-    <string name="insx_same_point_week">Geçen haftanın aynı anına göre %1$s.</string>
+    <string name="insx_same_point_week">Geçen haftanın aynı dönemine göre %1$s.</string>
     <string name="insx_same_point_month">Geçen ayın aynı dönemine göre %1$s.</string>
     <string name="insx_same_point_year">Geçen yılın aynı dönemine göre %1$s.</string>
     <string name="recap_picture_heading">Paylaşılacak resim</string>
-    <string name="recap_picture_note">Resimde dönem, sayılar, en yoğun gününüz ve saatiniz ve her günün ya da ayın grafiği bulunur. Notlarınızdan sözcük yoktur.</string>
+    <string name="recap_picture_note">Resimde dönem, sayılar, en yoğun gününüz ve saatiniz ve her günün ya da ayın grafiği bulunur. Notlarınızdaki sözcükler yer almaz.</string>
     <string name="recap_share_picture">Resmi paylaş</string>
     <string name="recap_share_failed">Resim paylaşılamadı. Yeniden deneyin.</string>
     <string name="recap_time_saved">Kazanılan süre</string>
     <string name="recap_chart_days">Günlere göre sözcük grafiği. En yüksek: %1$s, %2$s.</string>
     <string name="recap_chart_months">Aylara göre sözcük grafiği. En yüksek: %1$s, %2$s.</string>
-    <string name="recap_words_per_day">Günlük sözcük</string>
-    <string name="recap_words_per_month">Aylık sözcük</string>
+    <string name="recap_words_per_day">Günlere göre sözcük</string>
+    <string name="recap_words_per_month">Aylara göre sözcük</string>
 </resources>

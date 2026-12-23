@@ -1187,7 +1187,7 @@
     <string name="insx_fig_spoken">Parlato</string>
     <string name="insx_fig_not_recorded">Non registrato</string>
     <string name="insx_filtered_note">Vista filtrata: %1$s. Questi numeri non rappresentano tutta la tua cronologia.</string>
-    <string name="insx_compare_line">%1$s nel confronto con %2$s.</string>
+    <string name="insx_compare_line">%1$s rispetto al periodo: %2$s.</string>
     <string name="insx_title_yearly">Il tuo ritmo annuale</string>
     <string name="insx_title_monthly">Il tuo ritmo mensile</string>
     <string name="insx_title_daily">Il tuo ritmo giornaliero</string>
@@ -2769,6 +2769,6 @@
     <string name="recap_time_saved">Tempo risparmiato</string>
     <string name="recap_chart_days">Grafico delle parole giorno per giorno. Il massimo: %1$s, %2$s.</string>
     <string name="recap_chart_months">Grafico delle parole mese per mese. Il massimo: %1$s, %2$s.</string>
-    <string name="recap_words_per_day">Parole al giorno</string>
-    <string name="recap_words_per_month">Parole al mese</string>
+    <string name="recap_words_per_day">Parole per giorno</string>
+    <string name="recap_words_per_month">Parole per mese</string>
 </resources>

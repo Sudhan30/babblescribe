@@ -177,7 +177,7 @@
         <item quantity="other">Vous avez dicté %1$s mots</item>
     </plurals>
     <plurals name="recap_empty_body">
-        <item quantity="one">Un récap demande au moins %1$d dictée enregistrée sur un mois ou une année passés, ou cette année à partir de décembre.</item>
-        <item quantity="other">Un récap demande au moins %1$d dictées enregistrées sur un mois ou une année passés, ou cette année à partir de décembre.</item>
+        <item quantity="one">Un récap demande au moins %1$d dictée enregistrée sur un mois ou une année passés. À partir de décembre, l’année en cours compte aussi.</item>
+        <item quantity="other">Un récap demande au moins %1$d dictées enregistrées sur un mois ou une année passés. À partir de décembre, l’année en cours compte aussi.</item>
     </plurals>
 </resources>
