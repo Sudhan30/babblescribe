@@ -9,14 +9,6 @@ the app, it does not belong here.
 
 ## Unreleased
 
-* Fixed: a voice command that finishes after the screen turns off no longer changes the text field. The answer is copied instead.
-* Fixed: when a voice command answer cannot replace your text because you moved on, the floating mic now says it was copied.
-* Fixed: the floating mic now also refuses a password field while the app is showing the password.
-* Fixed: after you rotate or unfold the phone, the floating mic stays on its edge at the height you chose.
-* Fixed: a floating mic kept on the right no longer jumps to the left edge after a take.
-* Fixed: when a floating mic voice command fails or is refused, the words you dictated before it are still inserted or copied.
-* Fixed: a floating mic voice command in an empty field no longer treats the grey placeholder as your text, and the answer can now go into that field.
-* Fixed: opening Settings from a floating mic error no longer discards the failed take. It stays until you dismiss it or start another take. Retry works unless you changed the speech connection or its key.
 * Fixed: Insights now writes dates the way your phone's language does, so Japanese and Chinese no longer put the day or month in front of the year, and Russian names a month correctly.
 * Fixed: the Insights line for a period with no words now reads as a sentence for a week too.
 * Fixed: in French, the Insights comparison with a past week now reads as a sentence.
