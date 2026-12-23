@@ -9,6 +9,8 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Fixed: the Recorder no longer says a Private session is never uploaded. A speech service or your server still gets the audio, unless that step skips private sessions.
+* Fixed: after Cancel or Undo, the voice keyboard and the floating mic no longer say the audio or words are in Notes when history is off or the session is private.
 * Fixed: Insights now writes dates the way your phone's language does, so Japanese and Chinese no longer put the day or month in front of the year, and Russian names a month correctly.
 * Fixed: the Insights line for a period with no words now reads as a sentence for a week too.
 * Fixed: in French, the Insights comparison with a past week now reads as a sentence.

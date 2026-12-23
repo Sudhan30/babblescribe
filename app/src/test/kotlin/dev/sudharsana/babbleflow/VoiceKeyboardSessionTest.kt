@@ -426,6 +426,7 @@ class VoiceKeyboardSessionTest {
         spoken = { gate.await() }
         focus(); holdTake(); mic.finish(audio); runCurrent()
         assertEquals(PanelMode.WORKING, session.ui.value.mode)
+        host.kept = true
         session.statusTap(); runCurrent()
         assertEquals(StatusId.CONFIRM_CANCEL, session.ui.value.status)
         session.statusTap(); runCurrent()
@@ -434,6 +435,27 @@ class VoiceKeyboardSessionTest {
         gate.complete(StudioText("late"))
         runCurrent()
         assertTrue(host.committed.isEmpty())
+    }
+
+    /** Cancels a take that is still being transcribed; [host] says whether its recording is in Notes. */
+    private fun TestScope.cancelWhileWorking() {
+        spoken = { CompletableDeferred<StudioText>().await() }
+        focus(); holdTake(); mic.finish(audio); runCurrent()
+        session.statusTap(); runCurrent()
+        session.statusTap(); runCurrent()
+        assertEquals(StudioPhase.IDLE, controller.state.value.phase)
+    }
+
+    @Test fun `cancel with history off does not claim the audio is kept`() = runTest(dispatcher) {
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        cancelWhileWorking()
+        assertEquals(StatusId.CANCELLED, session.ui.value.status)
+    }
+
+    @Test fun `cancel in a private session does not claim the audio is kept`() = runTest(dispatcher) {
+        controller.privateSession(true)
+        cancelWhileWorking()
+        assertEquals(StatusId.CANCELLED, session.ui.value.status)
     }
 
     @Test fun `an armed cancel disarms after three seconds`() = runTest(dispatcher) {
@@ -904,6 +926,23 @@ class VoiceKeyboardSessionTest {
         assertEquals(StatusId.UNDONE_KEPT, session.ui.value.status); assertFalse(session.ui.value.undo)
         session.undo(); runCurrent()
         assertEquals("the token is spent", 1, host.undoRequests.size)
+    }
+    private fun TestScope.undoInserted() {
+        insert()
+        session.undo(); runCurrent()
+        session.onSelection(5, 5, -1, -1); runCurrent()
+    }
+
+    @Test fun `Undo with history off does not claim the words are in Notes`() = runTest(dispatcher) {
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        undoInserted()
+        assertEquals(StatusId.UNDONE, session.ui.value.status)
+    }
+
+    @Test fun `Undo in a private session does not claim the words are in Notes`() = runTest(dispatcher) {
+        controller.privateSession(true)
+        undoInserted()
+        assertEquals(StatusId.UNDONE, session.ui.value.status)
     }
     @Test fun `an incognito field is allowed, stays private and says so`() = runTest(dispatcher) {
         val private = undoInfo(ime = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)

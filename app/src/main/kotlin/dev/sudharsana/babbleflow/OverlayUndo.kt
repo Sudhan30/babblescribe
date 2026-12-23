@@ -51,7 +51,7 @@ internal class Expectation(val start: Int, val inserted: String, val hash: ByteA
 }
 
 internal class OverlayToken(
-    val expectation: Expectation, val windowId: Int, val generation: Long, val privateTake: Boolean, val expiresAt: Long, val node: UndoNode,
+    val expectation: Expectation, val windowId: Int, val generation: Long, val savedNote: Boolean, val expiresAt: Long, val node: UndoNode,
 ) {
     val start get() = expectation.start
     val inserted get() = expectation.inserted
@@ -95,7 +95,7 @@ internal object OverlayUndoRules {
 
 /** One token at a time. A new take, the next insertion, any window or focus change, screen off and expiry drop it. */
 internal class OverlayUndo(private val clock: () -> Long) {
-    private class Pending(val expectation: Expectation, val windowId: Int, val generation: Long, val privateTake: Boolean, val node: UndoNode) { var attempts = 0 }
+    private class Pending(val expectation: Expectation, val windowId: Int, val generation: Long, val savedNote: Boolean, val node: UndoNode) { var attempts = 0 }
     private var pending: Pending? = null
     private var armed: OverlayToken? = null
 
@@ -106,9 +106,9 @@ internal class OverlayUndo(private val clock: () -> Long) {
     fun token(): OverlayToken? = armed?.takeUnless { clock() >= it.expiresAt }
 
     /** Takes ownership of [node] (a copy of the target). Any earlier token is dropped first: a second insertion replaces it. */
-    fun begin(expectation: Expectation, node: UndoNode, windowId: Int, generation: Long, privateTake: Boolean) {
+    fun begin(expectation: Expectation, node: UndoNode, windowId: Int, generation: Long, savedNote: Boolean) {
         drop()
-        pending = Pending(expectation, windowId, generation, privateTake, node)
+        pending = Pending(expectation, windowId, generation, savedNote, node)
     }
 
     /** One refresh of the field after the paste. The caller waits [OverlayUndoRules.VERIFY_DELAYS_MS] between calls. */
@@ -117,7 +117,7 @@ internal class OverlayUndo(private val clock: () -> Long) {
         val ok = p.node.refresh() && OverlayUndoRules.confirms(p.expectation, p.node.view())
         if (ok) {
             pending = null
-            armed = OverlayToken(p.expectation, p.windowId, p.generation, p.privateTake, clock() + OverlayUndoRules.UNDO_MS, p.node)
+            armed = OverlayToken(p.expectation, p.windowId, p.generation, p.savedNote, clock() + OverlayUndoRules.UNDO_MS, p.node)
             return VerifyStep.ARMED
         }
         p.attempts++
