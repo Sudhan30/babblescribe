@@ -250,7 +250,10 @@ import java.util.UUID
     val busy = ownBusy || tools.tidy.held
     // The list reloads after the page is drawn, so a change of its text only says to read the store: the store is never behind this page's own save,
     // as the list can be. The store's words are shown only while nothing is typed here. A busy page shows its own write, so this waits for it.
-    LaunchedEffect(entry.id, entry.text, busy) {
+    // The store is read again when the typing is taken back, since a read made while words were typed changed nothing, and after any write to the
+    // history, since the store can go back to the text the list already shows.
+    val untouched = remember(text, baseHash) { NoteLabels.hash(text) == baseHash }
+    LaunchedEffect(entry.id, entry.text, busy, untouched, revision) {
         listHash = NoteLabels.hash(entry.text)
         if (busy) return@LaunchedEffect
         val seen = baseHash

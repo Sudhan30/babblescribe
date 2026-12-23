@@ -132,5 +132,29 @@ class NotePageBehindTest {
         assertTrue(runBlocking { repo.versionsOf("n") }.any { it.text == NEW })
     }
 
+    @Test fun `typing the old words back after the note changed elsewhere shows the new ones`() {
+        page()
+        type("words I typed")
+        changedElsewhere(NEW); list = listOf(entry()); compose.awaitBackgroundWorkDone()
+        assertEquals("words I typed", editor())
+        type(OLD)
+        compose.waitUntilIdling { editor() == NEW }
+        compose.awaitBackgroundWorkDone()
+        assertFalse("nothing is typed", saveDrawn())
+    }
+
+    @Test fun `a page ahead of its list follows the store back to what the list shows`() {
+        val behind = entry()
+        changedElsewhere(NEW)
+        list = listOf(behind)
+        page()
+        compose.waitUntilIdling { editor() == NEW }
+        // The note goes back before the list ever showed the newer words, so the list's text never changes.
+        changedElsewhere(OLD)
+        compose.waitUntilIdling { editor() == OLD }
+        compose.awaitBackgroundWorkDone()
+        assertFalse(saveDrawn())
+    }
+
     private companion object { const val OLD = "um hello there"; const val NEW = "newer words" }
 }

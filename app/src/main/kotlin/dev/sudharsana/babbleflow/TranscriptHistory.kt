@@ -663,8 +663,9 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         return old.asVersion(newVersionId(),VersionKind.TRANSCRIPTION,if(list.isEmpty())old.createdAt else stampAfter(list),baseline=true)
     }
     /**
-     * The time for a new version: now, and always later than every row in [list] and the [baseline] written just before it. Versions are
-     * listed by time and then by their random id, so two with one time would be listed in either order.
+     * The time for a new version: now, or else just after the latest row in [list] and the [baseline] written just before it. Versions are
+     * listed by time and then by their random id, so two with one time would be listed in either order. At [VersionValidator.MAX_TIME], the
+     * latest time a version can have, the result stays there and can tie.
      */
     private fun stampAfter(list:List<NoteVersion>,baseline:NoteVersion?=null):Long =
         minOf(maxOf(nowMs(),(baseline?.createdAt ?: -1L)+1,(list.maxOfOrNull {it.createdAt} ?: -1L)+1),VersionValidator.MAX_TIME)
