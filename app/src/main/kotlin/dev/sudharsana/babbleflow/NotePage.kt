@@ -2,6 +2,7 @@
 
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppDropdownMenu
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.FlowRow
@@ -46,7 +47,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.Icon
@@ -437,7 +437,7 @@ import java.util.UUID
                                 IconButton({ moreOpen = true }, Modifier.testTag("note-more")) {
                                     Icon(Icons.Rounded.MoreVert, stringResource(R.string.note_more_options))
                                 }
-                                DropdownMenu(moreOpen, { moreOpen = false }) {
+                                AppDropdownMenu(moreOpen, { moreOpen = false }) {
                                     if (versions.isNotEmpty()) {
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.note_versions)) },

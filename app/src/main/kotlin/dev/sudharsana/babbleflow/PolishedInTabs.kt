@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -17,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -284,7 +284,7 @@ import kotlinx.coroutines.withContext
             }
         }
         if (running != null) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().testTag("polish-progress"))
+            AppProgress(Modifier.fillMaxWidth().testTag("polish-progress"))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(status, Modifier.weight(1f).testTag("polish-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextAction({ job?.cancel() }, Modifier.testTag("polish-cancel")) { Text(stringResource(R.string.cancel)) }

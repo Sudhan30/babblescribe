@@ -2,6 +2,7 @@
 
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import dev.sudharsana.babbleflow.ui.components.GroupStyle
 import dev.sudharsana.babbleflow.ui.components.SectionTone
 import androidx.compose.material.icons.rounded.TextSnippet
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -291,7 +291,7 @@ internal fun snippetCommandPhrase(c: Context): String? {
     LaunchedEffect(Unit) { load = withContext(Dispatchers.IO) { store.load() } }
     val current = load ?: run {
         // The list is read off the main thread: say so, instead of a blank screen.
-        SettingsColumn { LinearProgressIndicator(Modifier.fillMaxWidth().testTag("snippets-loading")) }
+        SettingsColumn { AppProgress(Modifier.fillMaxWidth().testTag("snippets-loading")) }
         return
     }
     // A file that could not be read stays untouched until the user saves; the first save then replaces it.

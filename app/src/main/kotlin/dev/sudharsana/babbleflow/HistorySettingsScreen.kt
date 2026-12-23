@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import dev.sudharsana.babbleflow.ui.components.CheckboxRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -11,7 +12,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.produceState
@@ -152,7 +152,7 @@ object HistoryExport {
     NavRow(stringResource(R.string.settings_more_history_export_title), stringResource(R.string.settings_more_history_export_summary), { if (!busy) export.launch("BabbleScribe-transcripts-${LocalDate.now()}.json") })
     NavRow(stringResource(R.string.notes_delete_all), stringResource(R.string.notes_delete_all_summary, entries.size), { if (!busy) clearing = true })
     LeftoverAudioRow(c, entries.size, studio, busy, saveHistory) { text, problem -> message = text; failed = problem }
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (busy) AppProgress(Modifier.fillMaxWidth())
     if (message.isNotBlank()) InlineStatus(message, Modifier.padding(top = Spacing.s12), if (failed) StatusKind.Problem else StatusKind.Success)
     LearnMoreSettings(stringResource(R.string.settings_more_history_learn))
 
@@ -186,7 +186,7 @@ object HistoryExport {
             DialogText(stringResource(R.string.delete_all_includes_audio))
             // The page indicator sits behind the dialog, so the dialog says it itself while the delete runs.
             if (busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().testTag("delete-all-progress"))
+                AppProgress(Modifier.fillMaxWidth().testTag("delete-all-progress"))
                 DialogText(stringResource(R.string.notes_deleting))
             }
             if (offered != null) {

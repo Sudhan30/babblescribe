@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
@@ -30,7 +31,6 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -138,7 +138,7 @@ private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigure
                 Text(error, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
                 MutedText(stringResource(R.string.insx_error_history))
             }
-            shown == null || (loading && figures == null) -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            shown == null || (loading && figures == null) -> AppProgress(Modifier.fillMaxWidth())
             figures == null -> EmptyState(
                 pluralStringResource(R.plurals.recap_empty_body, RECAP_MIN_NOTES, RECAP_MIN_NOTES), title = stringResource(R.string.recap_empty_title),
                 icon = Icons.Rounded.BarChart, tone = SectionTone.INSIGHTS, modifier = Modifier.testTag("recap-empty"),
@@ -147,7 +147,7 @@ private data class RecapPage(val periods: RecapPeriods, val figures: RecapFigure
                 val period = figures.period
                 // The figures below still belong to the last choice until the new ones land.
                 val stale = shown.asked != kind to picked
-                if (stale) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("recap-loading"))
+                if (stale) AppProgress(Modifier.fillMaxWidth().testTag("recap-loading"))
                 if (shown.periods.months.isNotEmpty() && shown.periods.years.isNotEmpty()) {
                     Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                         listOf(InsightGrain.MONTH, InsightGrain.YEAR).forEach {

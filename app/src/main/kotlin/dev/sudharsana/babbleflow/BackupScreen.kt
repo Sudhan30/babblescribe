@@ -2,6 +2,7 @@
 
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import dev.sudharsana.babbleflow.ui.components.CheckboxRow
 import androidx.compose.foundation.layout.FlowRow
 
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -109,7 +109,7 @@ import java.time.format.DateTimeFormatter
                 stringResource(R.string.l10n_bk_intro),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Spacing.s8))
+            if (state.busy) AppProgress(Modifier.fillMaxWidth().padding(top = Spacing.s8))
             InlineStatus(state.message, Modifier.padding(top = Spacing.s8), kind = if (state.problem) StatusKind.Problem else StatusKind.Neutral)
         }
 
@@ -188,7 +188,7 @@ import java.time.format.DateTimeFormatter
                 TextButton({ recoveryInput = controller.existingKey() }, enabled = !state.busy) { Text(stringResource(R.string.l10n_bk_use_phone_key)) }
             }
             InlineStatus(state.message, kind = StatusKind.Problem)
-            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (state.busy) AppProgress(Modifier.fillMaxWidth())
         }
     }
 

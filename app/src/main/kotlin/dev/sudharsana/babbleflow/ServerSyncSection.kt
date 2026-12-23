@@ -2,12 +2,12 @@
 
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +24,6 @@ import dev.sudharsana.babbleflow.ui.components.NoteSwitchRow
 import dev.sudharsana.babbleflow.ui.components.SecondaryButton
 import dev.sudharsana.babbleflow.ui.components.Section
 import dev.sudharsana.babbleflow.ui.components.TextAction
-import dev.sudharsana.babbleflow.ui.theme.BabbleScribe
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -68,10 +67,7 @@ import kotlinx.coroutines.launch
                 supporting = stringResource(R.string.server_sync_needs),
             )
             if (busy) {
-                LinearProgressIndicator(
-                    Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary,
-                    trackColor = BabbleScribe.colors.hairline,
-                )
+                AppProgress(Modifier.fillMaxWidth())
             }
             if (message.isNotBlank()) {
                 Text(

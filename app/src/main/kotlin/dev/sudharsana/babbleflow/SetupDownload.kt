@@ -1,12 +1,12 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,8 +71,8 @@ internal fun setupDownloadShows(phase: ModelPhase, viaProvider: Boolean): Boolea
                 },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (progress != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-            else LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (progress != null) AppProgress({ progress }, Modifier.fillMaxWidth())
+            else AppProgress(Modifier.fillMaxWidth())
             TextButton(onCancel, Modifier.heightIn(min = 48.dp).testTag("setup-download-cancel"), contentPadding = PaddingValues(0.dp)) {
                 Text(stringResource(R.string.l10n_su_g_cancel_download), style = MaterialTheme.typography.labelLarge)
             }

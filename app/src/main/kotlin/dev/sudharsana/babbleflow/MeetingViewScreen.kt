@@ -1,5 +1,7 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppDropdownMenu
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import dev.sudharsana.babbleflow.ui.components.topBarLift
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -17,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,7 +59,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -241,8 +241,8 @@ internal fun confirmCanSend(kind: ConfirmKind, hasSpeakerStep: Boolean): Boolean
                         },
                         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                    if (percent != null && percent > 0f) LinearProgressIndicator(progress = { percent }, modifier = Modifier.fillMaxWidth())
-                    else LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (percent != null && percent > 0f) AppProgress({ percent }, Modifier.fillMaxWidth())
+                    else AppProgress(Modifier.fillMaxWidth())
                 }
             } else {
                 if (ui.pack is DownloadState.Error) Text(stringResource(R.string.meeting_find_pack_failed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("find-pack-error"))
@@ -354,7 +354,7 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
     val view = data ?: run {
         // Until the first read lands there is nothing to show: a bar says the screen is working, where an empty page looks broken.
         MeetingViewFrame(onBack, backDescription, onDelete = null, actions = null) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.s16).testTag("meeting-view-loading"), color = MaterialTheme.colorScheme.primary, trackColor = BabbleScribe.colors.hairline)
+            AppProgress(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.s16).testTag("meeting-view-loading"))
         }
         return
     }
@@ -538,7 +538,7 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
                         IconButton({ moreOpen = true }, Modifier.testTag("meeting-view-more")) {
                             Icon(Icons.Rounded.MoreVert, stringResource(R.string.note_more_options))
                         }
-                        DropdownMenu(moreOpen, { moreOpen = false }) {
+                        AppDropdownMenu(moreOpen, { moreOpen = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.meeting_view_delete), color = MaterialTheme.colorScheme.error) },
                                 // Only opens the confirmation; nothing is deleted from the menu.

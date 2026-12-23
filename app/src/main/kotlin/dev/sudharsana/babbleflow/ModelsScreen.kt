@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,7 +23,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -341,8 +341,8 @@ internal fun fallbackSpeechModel(installed: List<Model>, deleted: Model, chosen:
             val percent = (state as? DownloadState.Downloading)?.progress
             val label = if (state is DownloadState.Paused) stringResource(R.string.l10n_set_models_paused) else if (state is DownloadState.Extracting) stringResource(R.string.l10n_set_models_verifying) else stringResource(R.string.l10n_set_models_downloading, ((percent ?: 0f) * 100).toInt(), (((percent ?: 0f) * model.sizeMb).toInt()), model.sizeMb)
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-            if (percent != null && percent > 0) LinearProgressIndicator(progress = { percent }, modifier = Modifier.fillMaxWidth())
-            else LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (percent != null && percent > 0) AppProgress({ percent }, Modifier.fillMaxWidth())
+            else AppProgress(Modifier.fillMaxWidth())
             SecondaryButton(stringResource(R.string.l10n_set_models_cancel_download), { ModelDownloader.cancel(model, ctx) }, Modifier.fillMaxWidth())
         } else if (!has && state is DownloadState.Error) {
             Text(DownloadMessages.text(ctx, state), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)

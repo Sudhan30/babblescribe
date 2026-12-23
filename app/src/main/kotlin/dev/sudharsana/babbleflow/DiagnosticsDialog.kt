@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,7 +62,7 @@ import java.time.LocalDate
         onConfirm = { save.launch("BabbleScribe-diagnostics-${LocalDate.now()}.txt") },
     ) {
         if (built == null || saving) {
-            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().testTag("diagnostics-progress"))
+            AppProgress(Modifier.fillMaxWidth().testTag("diagnostics-progress"))
             Text(androidx.compose.ui.res.stringResource(if (saving) R.string.diagnostics_saving else R.string.diagnostics_preparing), style = MaterialTheme.typography.bodyMedium)
         }
         Text(stringResource(R.string.l10n_su_d_body), style = MaterialTheme.typography.bodyMedium)
