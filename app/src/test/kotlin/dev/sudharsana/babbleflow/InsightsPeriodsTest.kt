@@ -74,17 +74,17 @@ class InsightsPeriodsTest {
         val notes=listOf(at("a","2026-10-12T00:00:00Z"),at("b","2026-10-18T23:59:00Z"),at("c","2026-10-05T10:00:00Z"),at("d","2026-10-11T23:00:00Z"),at("e","2026-10-19T00:00:00Z"))
         val stats=calc(notes,InsightGrain.WEEK,offset=1)
         assertEquals(7,stats.chart.size);assertEquals(LocalDate.of(2026,10,12),stats.chart.first().date);assertEquals(4L,stats.words)
-        assertTrue(stats.chart.none {it.upcoming});assertEquals(4L,stats.previousWords);assertEquals("12 to 18 Oct 2026",stats.label)
-        assertEquals("19 to 25 Oct 2026",stats.nextLabel)
+        assertTrue(stats.chart.none {it.upcoming});assertEquals(4L,stats.previousWords);assertEquals("Oct 12 to Oct 18, 2026",stats.label)
+        assertEquals("Oct 19 to Oct 25, 2026",stats.nextLabel)
     }
     @Test fun `week crossing a month boundary is labelled with both months`() {
         val stats=calc(listOf(at("a","2026-09-29T10:00:00Z"),at("b","2026-10-01T10:00:00Z")),InsightGrain.WEEK,at=Instant.parse("2026-10-01T12:00:00Z"))
-        assertEquals(LocalDate.of(2026,9,28),stats.start);assertEquals(4L,stats.words);assertEquals("28 Sep to 4 Oct 2026",stats.label)
+        assertEquals(LocalDate.of(2026,9,28),stats.start);assertEquals(4L,stats.words);assertEquals("Sep 28 to Oct 4, 2026",stats.label)
     }
     @Test fun `week crossing a year boundary keeps both ends`() {
         val stats=calc(listOf(at("a","2026-12-31T10:00:00Z"),at("b","2027-01-01T10:00:00Z")),InsightGrain.WEEK,at=Instant.parse("2027-01-01T12:00:00Z"))
         assertEquals(LocalDate.of(2026,12,28),stats.start);assertEquals(LocalDate.of(2027,1,3),stats.end);assertEquals(4L,stats.words)
-        assertEquals("28 Dec 2026 to 3 Jan 2027",stats.label)
+        assertEquals("Dec 28, 2026 to Jan 3, 2027",stats.label)
     }
     @Test fun `week stays correct across the autumn clock change`() {
         val ny=ZoneId.of("America/New_York");val monday=Instant.parse("2026-11-02T12:00:00Z")

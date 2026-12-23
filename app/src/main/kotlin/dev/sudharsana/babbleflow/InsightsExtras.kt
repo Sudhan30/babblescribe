@@ -64,7 +64,6 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
 import dev.sudharsana.babbleflow.ui.theme.tabular
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.ceil
@@ -290,7 +289,7 @@ private const val WORDS_IN_VIEW = 5
 
 // Calendar ------------------------------------------------------------------------------------------------------
 
-private fun dayLabel(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
+private fun dayLabel(date: LocalDate): String = localeDate(date, "MMMEd")
 
 /** A calendar of the period's days shaded by words, with the current streak outlined. Month shows numbered days, Year twelve small months. */
 @Composable internal fun CalendarHeat(s: InsightStats) {
@@ -375,7 +374,7 @@ private fun dayLabel(date: LocalDate): String = date.format(DateTimeFormatter.of
     val days = (1..first.lengthOfMonth()).map { first.withDayOfMonth(it) }
     val active = days.count { (byDate[it]?.words ?: 0) > 0 }
     val total = days.sumOf { byDate[it]?.words ?: 0 }
-    val name = first.format(DateTimeFormatter.ofPattern("MMMM", Locale.getDefault()))
+    val name = localeDate(first, "MMMM")
     val cells: List<LocalDate?> = List(first.dayOfWeek.ordinal) { null } + days
     val ctx = localizedContext()
     val description = ctx.getString(R.string.insy_month_desc, name, ctx.resources.getQuantityString(R.plurals.insx_active_days_count, active, active), wordsLabel(ctx, total, count(total)))

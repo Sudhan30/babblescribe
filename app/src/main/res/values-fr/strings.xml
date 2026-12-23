@@ -1190,7 +1190,7 @@
     <string name="insx_fig_spoken">Parlé</string>
     <string name="insx_fig_not_recorded">Non enregistré</string>
     <string name="insx_filtered_note">Vue filtrée : %1$s. Ces chiffres ne reflètent pas tout votre historique.</string>
-    <string name="insx_compare_line">%1$s par rapport à %2$s.</string>
+    <string name="insx_compare_line">%1$s par rapport à la période : %2$s.</string>
     <string name="insx_title_yearly">Votre rythme annuel</string>
     <string name="insx_title_monthly">Votre rythme mensuel</string>
     <string name="insx_title_daily">Votre rythme quotidien</string>

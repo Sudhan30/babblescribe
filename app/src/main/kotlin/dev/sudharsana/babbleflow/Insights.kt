@@ -5,7 +5,6 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
@@ -103,6 +102,20 @@ data class InsightStats(
     }
 }
 
+private fun skeletonFormat(skeleton:String)=android.icu.text.DateFormat.getInstanceForSkeleton(skeleton,Locale.getDefault()).apply {
+    timeZone=android.icu.util.TimeZone.GMT_ZONE
+}
+
+/** A date in the phone's language: its own order of year, month and day, and a month named on its own where no day goes with it. */
+internal fun localeDate(day:LocalDate,skeleton:String,context:android.icu.text.DisplayContext?=null):String {
+    val format=skeletonFormat(skeleton)
+    context?.let(format::setContext)
+    return format.format(java.util.Date(day.atTime(12,0).toInstant(java.time.ZoneOffset.UTC).toEpochMilli()))
+}
+
+/** The pattern the phone's language uses for [skeleton], to tell which part of a date it writes first. */
+private fun localePattern(skeleton:String)=(skeletonFormat(skeleton) as android.icu.text.SimpleDateFormat).toPattern()
+
 /** Deterministic on-device aggregates. No transcript text enters the share summary. */
 object Insights {
     private data class Take(val entry:TranscriptEntry,val day:LocalDate,val words:Long,val hour:Int)
@@ -114,17 +127,22 @@ object Insights {
         InsightGrain.ALL->Period(LocalDate.of(firstYear,1,1),LocalDate.of(today.year+1,1,1))
     }
     private fun label(grain:InsightGrain,p:Period,c:Context?):String {
-        val locale=Locale.getDefault();val last=p.endExclusive.minusDays(1)
-        fun fmt(pattern:String,date:LocalDate)=date.format(DateTimeFormatter.ofPattern(pattern,locale))
+        val last=p.endExclusive.minusDays(1)
         // A null context is the JVM tests and keeps the English joiner; the screen always passes one.
         fun range(a:String,b:String)=c?.getString(R.string.insy_range,a,b) ?: "$a to $b"
         return when(grain) {
-            InsightGrain.WEEK->when {
-                p.start.year!=last.year->range(fmt("d MMM yyyy",p.start),fmt("d MMM yyyy",last))
-                p.start.month!=last.month->range(fmt("d MMM",p.start),fmt("d MMM yyyy",last))
-                else->range(p.start.dayOfMonth.toString(),fmt("d MMM yyyy",last))
+            InsightGrain.WEEK->{
+                val full={day:LocalDate->localeDate(day,"yMMMd")};val short={day:LocalDate->localeDate(day,"MMMd")}
+                when {
+                    p.start.year!=last.year->range(full(p.start),full(last))
+                    // A language that writes the year first says it once, on the first day.
+                    localePattern("yMMMd").startsWith("y")->range(full(p.start),short(last))
+                    // "12 to 18 Oct 2026" only reads right where the day comes before the month.
+                    p.start.month==last.month && localePattern("MMMd").startsWith("d")->range(p.start.dayOfMonth.toString(),full(last))
+                    else->range(short(p.start),full(last))
+                }
             }
-            InsightGrain.MONTH->fmt("MMMM yyyy",p.start)
+            InsightGrain.MONTH->localeDate(p.start,"yMMMM")
             InsightGrain.YEAR->p.start.year.toString()
             InsightGrain.ALL->c?.getString(R.string.insy_all_time) ?: "All time"
         }
