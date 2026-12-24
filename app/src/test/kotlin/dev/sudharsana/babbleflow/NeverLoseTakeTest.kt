@@ -249,6 +249,17 @@ class NeverLoseTakeTest {
         assertFalse(store.exists(id))
     }
 
+    @Test fun `no speech on a marked take does not say it is in Notes, with history on again`()=runTest(dispatcher) {
+        val mic=Mic();val pending=CompletableDeferred<StudioText>()
+        val controller=controller(mic,StudioSpeechProcessor {_,_->pending.await()})
+        controller.start();historyOn(false)
+        val audio=take();val id=audio.recording!!.id
+        mic.done(audio);until("not transcribing") {store.get(id).status==VoiceRecording.DISCARDED && controller.stopLosesAudio()}
+        historyOn(true);pending.complete(StudioText(""));settle(controller)
+        val said=controller.state.value.message
+        assertFalse(said,said.contains(c.getString(R.string.studio_no_speech_kept)) || said.contains(c.getString(R.string.studio_nothing_kept)))
+    }
+
     @Test fun `a take started with history off is as before`()=runTest(dispatcher) {
         historyOn(false)
         val mic=Mic();val controller=controller(mic,StudioSpeechProcessor {_,_->StudioText("off words")})

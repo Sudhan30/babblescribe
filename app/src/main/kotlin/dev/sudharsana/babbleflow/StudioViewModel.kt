@@ -660,7 +660,7 @@ class StudioController(
                     }
                     if(original.isBlank()) {
                         // Only a take that is kept (not private, history on) can be tried again from Notes.
-                        val kept=record!=null && store!=null && !pcm.temporary && history.policy().enabled
+                        val kept=record!=null && store!=null && !pcm.temporary && !onlyCopyHere(pcm) && history.policy().enabled
                         throw UserFacing(if(!sentToEngine)NOTHING_TO_TRANSCRIBE+(if(kept)" "+context.getString(R.string.studio_nothing_kept) else "")
                             else "No speech was recognized."+(if(kept)" "+context.getString(R.string.studio_no_speech_kept) else ""))
                     }

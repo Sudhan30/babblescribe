@@ -474,6 +474,7 @@
     <string name="speech_loading_language_model">Chargement du modèle %1$s</string>
     <string name="studio_private_temporary">Les sessions privées ne sont ni enregistrées dans l\'historique ni synchronisées. Un service vocal ou votre serveur reçoivent quand même l\'audio, sauf si cette étape ignore les sessions privées.</string>
     <string name="studio_retry_reuses">Réessayer réutilise le même enregistrement. L’audio enregistré reste dans Notes.</string>
+    <string name="studio_retry_same">Réessayer réutilise le même enregistrement.</string>
     <string name="studio_private_chip">Session privée</string>
     <string name="studio_interrupted_kept">Le traitement s’est arrêté de façon inattendue. Votre audio est conservé dans Notes.</string>
     <string name="studio_nothing_kept">L’audio est conservé dans Notes, où Transcrire à nouveau l’essaiera quand même.</string>
@@ -690,11 +691,11 @@
     <string name="archive_restored">%1$d enregistrements restaurés</string>
     <string name="server_sync_title">Synchroniser les enregistrements sauvegardés</string>
     <string name="server_sync_section">Enregistrements sur votre serveur</string>
-    <string name="server_sync_needs">Copie les enregistrements sur votre serveur. Ceux d’un autre serveur et les anciens faits avec un service cloud restent sur ce téléphone. Nécessite la fonction d’enregistrements sur votre serveur.</string>
+    <string name="server_sync_needs">Copie les enregistrements sur votre serveur. Ceux d’une autre adresse de serveur et les anciens faits avec un service cloud restent sur ce téléphone. Nécessite la fonction d’enregistrements sur votre serveur.</string>
     <string name="server_sync_now">Synchroniser maintenant</string>
     <string name="server_restore_button">Restaurer les enregistrements depuis votre serveur</string>
     <string name="server_synced_count">Enregistrements synchronisés avec votre serveur GPU : %1$d</string>
-    <string name="server_synced_some_skipped">Enregistrements synchronisés avec votre serveur GPU : %1$d. Restés sur ce téléphone, faits pour un autre serveur ou service : %2$d</string>
+    <string name="server_synced_some_skipped">Enregistrements synchronisés avec votre serveur GPU : %1$d. Restés sur ce téléphone, faits pour une autre adresse de serveur ou un autre service : %2$d</string>
     <string name="server_restored">%1$d enregistrements restaurés depuis votre serveur GPU</string>
     <string name="archive_summary">Gardez une copie chiffrée de vos enregistrements où vous voulez.</string>
     <string name="archive_section">Archive vocale</string>

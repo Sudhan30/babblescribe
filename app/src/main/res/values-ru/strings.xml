@@ -471,6 +471,7 @@
     <string name="speech_loading_language_model">Загрузка модели для языка: %1$s</string>
     <string name="studio_private_temporary">Приватные сеансы не сохраняются в истории и не синхронизируются. Сервис распознавания речи или ваш сервер всё равно получают аудио, если этот шаг не пропускает приватные сеансы.</string>
     <string name="studio_retry_reuses">Повтор использует ту же запись. Сохранённое аудио остаётся в «Заметках».</string>
+    <string name="studio_retry_same">Повтор использует ту же запись.</string>
     <string name="studio_private_chip">Приватный сеанс</string>
     <string name="studio_interrupted_kept">Обработка неожиданно остановилась. Ваше аудио сохранено в «Заметках».</string>
     <string name="studio_nothing_kept">Аудио сохранено в «Заметках», где «Расшифровать снова» всё равно его обработает.</string>
@@ -687,11 +688,11 @@
     <string name="archive_restored">Восстановлено записей: %1$d</string>
     <string name="server_sync_title">Синхронизировать сохранённые записи</string>
     <string name="server_sync_section">Записи на вашем сервере</string>
-    <string name="server_sync_needs">Копирует записи на ваш сервер. Записи для другого сервера и старые записи, сделанные через облачный сервис, остаются на этом телефоне. Нужна функция записей на вашем сервере.</string>
+    <string name="server_sync_needs">Копирует записи на ваш сервер. Записи для другого адреса сервера и старые записи, сделанные через облачный сервис, остаются на этом телефоне. Нужна функция записей на вашем сервере.</string>
     <string name="server_sync_now">Синхронизировать сейчас</string>
     <string name="server_restore_button">Восстановить записи с вашего сервера</string>
     <string name="server_synced_count">Записей синхронизировано с вашим сервером GPU: %1$d</string>
-    <string name="server_synced_some_skipped">Записей синхронизировано с вашим сервером GPU: %1$d. Осталось на этом телефоне, так как они сделаны для другого сервера или сервиса: %2$d</string>
+    <string name="server_synced_some_skipped">Записей синхронизировано с вашим сервером GPU: %1$d. Осталось на этом телефоне, так как они сделаны для другого адреса сервера или сервиса: %2$d</string>
     <string name="server_restored">Восстановлено записей с вашего сервера GPU: %1$d</string>
     <string name="archive_summary">Сохраните зашифрованную копию своих записей где угодно.</string>
     <string name="archive_section">Голосовой архив</string>

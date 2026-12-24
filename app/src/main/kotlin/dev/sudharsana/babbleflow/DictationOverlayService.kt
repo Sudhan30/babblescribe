@@ -1401,7 +1401,7 @@ class DictationOverlayService : AccessibilityService() {
     /** Read fresh each time the panel opens or an action is taken: a field or a saved recording can change after the error. */
     private fun errorFacts(s: StudioState): ErrorFacts {
         val private = s.privateResult
-        val kept = !private && s.sessionId.isNotBlank() && VoiceRecordingStore.get(this).exists(s.sessionId)
+        val kept = !private && s.sessionId.isNotBlank() && VoiceRecordingStore.get(this).listed(s.sessionId)
         return ErrorFacts(
             targetValid = originalTargetValid(), hasText = s.text?.text?.isNotBlank() == true,
             textSaved = s.entryId != null && !private, audioKept = kept, privateTake = private,
@@ -2014,8 +2014,10 @@ class DictationOverlayService : AccessibilityService() {
         handler.removeCallbacks(disarmCancel)
         val controller = RecordingRuntime.get(this)
         val id = controller.state.value.sessionId
+        // Asked first: a take history no longer allows is deleted in the background, so the store can still have it after the cancel.
+        val loses = controller.stopLosesAudio()
         controller.cancel()
-        val kept = runCatching { VoiceRecordingStore.get(this).get(id) }.isSuccess
+        val kept = !loses && VoiceRecordingStore.get(this).listed(id)
         applyPill(PillState())
         showFeedback(getString(if (kept) R.string.vk_cancelled_kept else R.string.vk_cancelled), 2500)
     }

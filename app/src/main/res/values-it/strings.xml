@@ -471,6 +471,7 @@
     <string name="speech_loading_language_model">Caricamento del modello %1$s</string>
     <string name="studio_private_temporary">Le sessioni private non vengono salvate nella cronologia né sincronizzate. Un servizio vocale o il tuo server ricevono comunque l\'audio, a meno che quel passaggio non salti le sessioni private.</string>
     <string name="studio_retry_reuses">Riprova usa la stessa registrazione. L’audio salvato resta in Note.</string>
+    <string name="studio_retry_same">Riprova usa la stessa registrazione.</string>
     <string name="studio_private_chip">Sessione privata</string>
     <string name="studio_interrupted_kept">L’elaborazione si è interrotta in modo imprevisto. Il tuo audio è conservato in Note.</string>
     <string name="studio_nothing_kept">L’audio è salvato in Note, dove Trascrivi di nuovo lo proverà comunque.</string>
@@ -687,11 +688,11 @@
     <string name="archive_restored">%1$d registrazioni ripristinate</string>
     <string name="server_sync_title">Sincronizza le registrazioni salvate</string>
     <string name="server_sync_section">Registrazioni sul tuo server</string>
-    <string name="server_sync_needs">Copia le registrazioni sul tuo server. Quelle di un altro server e quelle vecchie fatte con un servizio cloud restano su questo telefono. Richiede la funzione registrazioni sul tuo server.</string>
+    <string name="server_sync_needs">Copia le registrazioni sul tuo server. Quelle di un altro indirizzo del server e quelle vecchie fatte con un servizio cloud restano su questo telefono. Richiede la funzione registrazioni sul tuo server.</string>
     <string name="server_sync_now">Sincronizza ora</string>
     <string name="server_restore_button">Ripristina le registrazioni dal tuo server</string>
     <string name="server_synced_count">Registrazioni sincronizzate con il tuo server GPU: %1$d</string>
-    <string name="server_synced_some_skipped">Registrazioni sincronizzate con il tuo server GPU: %1$d. Rimaste su questo telefono, fatte per un altro server o servizio: %2$d</string>
+    <string name="server_synced_some_skipped">Registrazioni sincronizzate con il tuo server GPU: %1$d. Rimaste su questo telefono, fatte per un altro indirizzo del server o un altro servizio: %2$d</string>
     <string name="server_restored">%1$d registrazioni ripristinate dal tuo server GPU</string>
     <string name="archive_summary">Salva ovunque una copia cifrata delle tue registrazioni.</string>
     <string name="archive_section">Archivio vocale</string>

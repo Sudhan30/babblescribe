@@ -471,6 +471,7 @@
     <string name="speech_loading_language_model">正在加载 %1$s 模型</string>
     <string name="studio_private_temporary">私密会话不会保存到历史记录，也不会同步。除非该步骤跳过私密会话，否则语音服务或你的服务器仍会收到音频。</string>
     <string name="studio_retry_reuses">重试会使用同一段录音。已保存的音频会保留在“笔记”中。</string>
+    <string name="studio_retry_same">重试会使用同一段录音。</string>
     <string name="studio_private_chip">私密会话</string>
     <string name="studio_interrupted_kept">处理意外停止。你的音频保存在“笔记”中。</string>
     <string name="studio_nothing_kept">音频已保存在“笔记”中，“重新转写”仍会尝试处理它。</string>
@@ -687,11 +688,11 @@
     <string name="archive_restored">已恢复 %1$d 段录音</string>
     <string name="server_sync_title">同步已保存的录音</string>
     <string name="server_sync_section">服务器上的录音</string>
-    <string name="server_sync_needs">将录音复制到你的服务器。属于其他服务器的录音，以及以前使用云服务生成的录音，会留在此手机上。需要你的服务器启用录音功能。</string>
+    <string name="server_sync_needs">将录音复制到你的服务器。属于其他服务器地址的录音，以及以前使用云服务生成的录音，会留在此手机上。需要你的服务器启用录音功能。</string>
     <string name="server_sync_now">立即同步</string>
     <string name="server_restore_button">从你的服务器恢复录音</string>
     <string name="server_synced_count">已同步到你的 GPU 服务器的录音：%1$d</string>
-    <string name="server_synced_some_skipped">已同步到你的 GPU 服务器的录音：%1$d。为其他服务器或服务生成、留在此手机上的录音：%2$d</string>
+    <string name="server_synced_some_skipped">已同步到你的 GPU 服务器的录音：%1$d。为其他服务器地址或服务生成、留在此手机上的录音：%2$d</string>
     <string name="server_restored">已从你的 GPU 服务器恢复 %1$d 段录音</string>
     <string name="archive_summary">把录音的加密副本保存到任何地方。</string>
     <string name="archive_section">语音归档</string>

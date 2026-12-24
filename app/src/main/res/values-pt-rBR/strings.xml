@@ -471,6 +471,7 @@
     <string name="speech_loading_language_model">Carregando o modelo de %1$s</string>
     <string name="studio_private_temporary">As sessões privadas não são salvas no histórico nem sincronizadas. Um serviço de fala ou o seu servidor ainda recebem o áudio, a menos que essa etapa ignore as sessões privadas.</string>
     <string name="studio_retry_reuses">Tentar de novo usa a mesma gravação. O áudio salvo permanece em Notas.</string>
+    <string name="studio_retry_same">Tentar de novo usa a mesma gravação.</string>
     <string name="studio_private_chip">Sessão privada</string>
     <string name="studio_interrupted_kept">O processamento parou inesperadamente. Seu áudio fica guardado em Notas.</string>
     <string name="studio_nothing_kept">O áudio está salvo em Notas, onde Transcrever de novo vai tentar mesmo assim.</string>
@@ -687,11 +688,11 @@
     <string name="archive_restored">%1$d gravações restauradas</string>
     <string name="server_sync_title">Sincronizar gravações salvas</string>
     <string name="server_sync_section">Gravações no seu servidor</string>
-    <string name="server_sync_needs">Copia as gravações para o seu servidor. As de outro servidor e as antigas feitas com um serviço na nuvem ficam neste telefone. Precisa do recurso de gravações no seu servidor.</string>
+    <string name="server_sync_needs">Copia as gravações para o seu servidor. As de outro endereço de servidor e as antigas feitas com um serviço na nuvem ficam neste telefone. Precisa do recurso de gravações no seu servidor.</string>
     <string name="server_sync_now">Sincronizar agora</string>
     <string name="server_restore_button">Restaurar gravações do seu servidor</string>
     <string name="server_synced_count">Gravações sincronizadas com seu servidor GPU: %1$d</string>
-    <string name="server_synced_some_skipped">Gravações sincronizadas com seu servidor GPU: %1$d. Ficaram neste telefone, feitas para outro servidor ou serviço: %2$d</string>
+    <string name="server_synced_some_skipped">Gravações sincronizadas com seu servidor GPU: %1$d. Ficaram neste telefone, feitas para outro endereço de servidor ou serviço: %2$d</string>
     <string name="server_restored">%1$d gravações restauradas do seu servidor GPU</string>
     <string name="archive_summary">Salve uma cópia criptografada das suas gravações em qualquer lugar.</string>
     <string name="archive_section">Arquivo de voz</string>
