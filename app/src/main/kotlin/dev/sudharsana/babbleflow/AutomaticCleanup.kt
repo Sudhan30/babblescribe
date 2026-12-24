@@ -10,6 +10,11 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
+/** [PairedForgets.mark] from before a paired server's token was read. It is not part of which route this is, so any two are equal. */
+class ForgetSince(val mark:Long=PairedForgets.mark()) {
+    override fun equals(other:Any?)=other is ForgetSince
+    override fun hashCode()=0
+}
 /** A capture-time route. Credentials never enter transcripts, fingerprints or archives. */
 data class DictationCleanupRoute(val paired:ServerConfig?=null,val profile:ProviderProfile?=null,val key:String="",
     /** The cloud gate was on when this route was captured: the request may only reach an address on the user's own network. */
@@ -32,7 +37,8 @@ data class DictationCleanupRoute(val paired:ServerConfig?=null,val profile:Provi
     /** The [FlowStep.id] of this step, kept in memory so a refused-model notice can offer one tap to fix it. */
     val stepId:String?=null,
     /** Picked for one re-run ([CleanupRouting.captureChoice]), in memory only: it is checked against its own connection, not the saved flow. */
-    val chosen:Boolean=false) {
+    val chosen:Boolean=false,
+    val since:ForgetSince=ForgetSince()) {
     /** Never prints the key or the custom prompt. */
     override fun toString()="DictationCleanupRoute(model=$model, paired=${paired!=null}, profile=${profile?.id}, ownNetworkOnly=$ownNetworkOnly, style=$style, onPhone=$onPhone, phoneModel=$phoneModel, then=${then.size}, gated=$gated)"
     /** True for a reply from a cloud connection: not the phone, not the paired server, not a connection on the user's own network. */
@@ -130,9 +136,10 @@ object CleanupRouting {
             return DictationCleanupRoute(phoneModel=true,phoneModelId=id)
         }
         if(target==PAIRED_SERVER_ID) {
+            val since=ForgetSince()
             val (server,key)=PairedServer.capture(c)
             // Cleanup only needs the address and token. The speech model belongs to a speech step, so editing it must not change this route.
-            return DictationCleanupRoute(paired=server.copy(model=PAIRED_DEFAULT_MODEL,language="auto"),key=key)
+            return DictationCleanupRoute(paired=server.copy(model=PAIRED_DEFAULT_MODEL,language="auto"),key=key,since=since)
         }
         val connection=Connections.all(c).firstOrNull {it.id==target && it.supports(Task.POLISH)} ?: error(PolishNotices.CHOOSE_MODEL)
         val profile=connection.asProfile(Task.POLISH,model)

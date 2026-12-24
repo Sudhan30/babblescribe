@@ -86,7 +86,8 @@ class ForgetReviewTest : PolishStylesFixture() {
     private fun controller(
         provider: () -> StudioRoute = { StudioRoute.capture(c) },
         language: (String, FlowRun?) -> StudioRoute = { l, run -> StudioRoute.capture(c, language = l, run = run) },
-    ) = main.own(StudioController(c, history, { mic }, RoutedSpeech(c), provider, { true }, languageRoute = language, bookkeeping = Dispatchers.Unconfined))
+        speech: StudioSpeechProcessor = RoutedSpeech(c),
+    ) = main.own(StudioController(c, history, { mic }, speech, provider, { true }, languageRoute = language, bookkeeping = Dispatchers.Unconfined))
 
     /** Forget in the middle of the next read of a key, which has already taken the stored text. */
     private fun forgetAtNextKeyRead() {
@@ -292,6 +293,93 @@ class ForgetReviewTest : PolishStylesFixture() {
         assertNull(Connections.get(c, PAIRED_SERVER_ID))
         pair("old-token")
         assertNotEquals(true, runBlocking { LabelsClient(route).available() })
+        assertEquals(emptyList<String>(), seen.toList())
+    }
+
+    @Test fun `an address changed under the same name is named again before anything is sent`() = runTest(dispatcher) {
+        second(); flow(paired, next)
+        val controller = controller(); stopped(controller)
+        toldFirst(controller, "Conn b")
+        val moved = MockWebServer()
+        val there = Collections.synchronizedList(mutableListOf<String>())
+        moved.dispatcher = answers(there) { ok() }; moved.start()
+        try {
+            Connections.save(c, Connection("b", "Conn b", ConnectionKind.OPENAI_COMPATIBLE, moved.url("/v1").toString(), allowHttp = true), "other-key")
+            flow(next)
+            toldFirst(controller, "Conn b")
+            assertEquals(emptyList<String>(), there.toList())
+            controller.retry(); settle(controller)
+            assertEquals("ok", controller.state.value.text?.text)
+            assertEquals(1, there.size)
+        } finally { moved.shutdown() }
+    }
+
+    @Test fun `Transcribe again on the server, stopped by Forget, goes on with the flow after naming it`() = runTest(dispatcher) {
+        second(); flow(paired, next)
+        VoiceRecordingStore.resetForTest()
+        val controller = controller()
+        onRequest = { forgetMidRequest(); ok().setSocketPolicy(SocketPolicy.NO_RESPONSE) }
+        controller.recover(savedRecording(), RouteOverride(SpeechChoice(PAIRED_SERVER_ID, "m", null), PolishChoice.Off))
+        until("never stopped") { controller.state.value.phase == StudioPhase.ERROR }
+        // The request is cancelled before the connection is gone: wait for the whole of Forget.
+        assertTrue(forgotten.await(10, TimeUnit.SECONDS))
+        onRequest = { ok() }
+        toldFirst(controller, "Conn b")
+        controller.retry(); settle(controller)
+        assertEquals("ok", controller.state.value.text?.text)
+        VoiceRecordingStore.resetForTest()
+    }
+
+    /** After a take that ended on "choose a speech step", the next take says the same words for a reason that has nothing to do with Forget. */
+    private fun TestScope.saysTheSameWords(begin: (StudioController) -> Unit) {
+        flow(paired)
+        var fail = false
+        val routed = RoutedSpeech(c)
+        val controller = controller(speech = StudioSpeechProcessor { audio, route ->
+            if (fail) { fail = false; throw UserFacing(c.getString(R.string.l10n_fin_a_choose_speech)) }
+            routed.transcribe(audio, route)
+        })
+        stopped(controller)
+        controller.retry(); settle(controller)
+        assertEquals(c.getString(R.string.l10n_fin_a_choose_speech), controller.state.value.message)
+        controller.cancel(); controller.privateSession(false)
+        second(); flow(next)
+        fail = true
+        begin(controller); settle(controller)
+        assertEquals(c.getString(R.string.l10n_fin_a_choose_speech), controller.state.value.message)
+        controller.retry(); settle(controller)
+        assertEquals("ok", controller.state.value.text?.text)
+    }
+
+    @Test fun `a new take forgets what an earlier one was told`() = runTest(dispatcher) {
+        saysTheSameWords { it.start(); mic.done(take()) }
+    }
+
+    @Test fun `a recording from Notes forgets what an earlier take was told`() = runTest(dispatcher) {
+        VoiceRecordingStore.resetForTest()
+        saysTheSameWords { it.recover(savedRecording()) }
+        VoiceRecordingStore.resetForTest()
+    }
+
+    private val longNote = "Some words about the garden and the fence that we want to paint before the rain comes back next week"
+    private fun serverPolishes() = PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep(PAIRED_SERVER_ID, addedAt = 1, id = "c-p"))))
+    private fun suggested(route: DictationCleanupRoute) = runBlocking { TitleSuggester(c).suggest(route, longNote, "en") }
+
+    @Test fun `a title route from before Forget sends nothing after the address and token are tested again`() {
+        serverPolishes()
+        val route = CleanupRouting.capture(c)!!
+        forget()
+        PairedForgets.allow(address, "old-token")
+        suggested(route)
+        assertEquals(emptyList<String>(), seen.toList())
+    }
+
+    @Test fun `Forget while the title button reads the token leaves its route stopped`() {
+        forgetAtNextKeyRead()
+        val route = (TitleButtonRoute.capture(c) as TitleButtonRoute.Ready).route
+        assertNull(Connections.get(c, PAIRED_SERVER_ID))
+        PairedForgets.allow(address, "old-token")
+        suggested(route)
         assertEquals(emptyList<String>(), seen.toList())
     }
 
