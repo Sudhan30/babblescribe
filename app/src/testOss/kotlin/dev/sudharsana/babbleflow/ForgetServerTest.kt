@@ -22,6 +22,7 @@ class ForgetServerTest : PolishStylesFixture() {
     private val queueRoot get() = File(c.noBackupFilesDir, "voice-deletions")
 
     @Before fun start() {
+        PairedForgets.resetForTest()
         FakeAndroidKeyStore.install()
         queueRoot.deleteRecursively()
         server = MockWebServer()
@@ -31,7 +32,7 @@ class ForgetServerTest : PolishStylesFixture() {
         server.start()
         Connections.pairServer(c, "GPU", server.url("/").toString(), "old-token", true, "m", "auto")
     }
-    @After fun stop() { server.shutdown(); queueRoot.deleteRecursively(); PhoneOnly.reset(); bindPhoneOnlyOff(); FakeAndroidKeyStore.remove() }
+    @After fun stop() { server.shutdown(); queueRoot.deleteRecursively(); PhoneOnly.reset(); bindPhoneOnlyOff(); FakeAndroidKeyStore.remove(); PairedForgets.resetForTest() }
 
     private fun ok(body: String = "{}") = MockResponse().setBody(body)
     private fun queue(cipher: HistoryCipher = AesHistoryCipher.android()) = VoiceRecordingStore(queueRoot, cipher)

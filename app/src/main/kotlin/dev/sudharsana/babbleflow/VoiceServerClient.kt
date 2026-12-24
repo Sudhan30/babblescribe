@@ -67,6 +67,8 @@ internal object PairedForgets {
     }
     /** The person paired this server again, saved a connection with this address and key, or asked to test it. */
     fun allow(baseUrl:String,token:String) {forgotten.remove(hash(baseUrl,token))}
+    /** Test only: tests share one process and a later mock server can get an earlier one's port. Never called in the app. */
+    @androidx.annotation.VisibleForTesting internal fun resetForTest() {forgotten.clear()}
     /**
      * Runs a removal of the paired server. [server] is its address and token, which are refused from here on; null when another saved connection still
      * uses both. A removal that fails refuses nothing afterwards.

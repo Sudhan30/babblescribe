@@ -54,6 +54,7 @@ class ForgetReviewTest : PolishStylesFixture() {
     }
 
     @Before fun start() {
+        PairedForgets.resetForTest()
         FakeAndroidKeyStore.install()
         runCatching { androidx.work.WorkManager.initialize(c, androidx.work.Configuration.Builder().build()) }
         LiveWork.clearForTest(); ShareJobs.resetForTest()
@@ -65,7 +66,7 @@ class ForgetReviewTest : PolishStylesFixture() {
         history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "fr-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
     }
     @After fun stop() {
-        server.shutdown(); other.shutdown(); PhoneOnly.reset(); bindPhoneOnlyOff(); FakeAndroidKeyStore.remove(); LiveWork.clearForTest(); ShareJobs.resetForTest()
+        server.shutdown(); other.shutdown(); PhoneOnly.reset(); bindPhoneOnlyOff(); FakeAndroidKeyStore.remove(); LiveWork.clearForTest(); ShareJobs.resetForTest(); PairedForgets.resetForTest()
     }
 
     private fun pair(token: String) = Connections.pairServer(c, "GPU", address, token, true, "m", "auto", allowNoKey = token.isEmpty())

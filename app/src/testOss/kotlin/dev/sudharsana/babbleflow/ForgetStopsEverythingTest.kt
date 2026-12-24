@@ -30,12 +30,13 @@ class ForgetStopsEverythingTest : PolishStylesFixture() {
     private val address get() = server.url("/").toString()
 
     @Before fun start() {
+        PairedForgets.resetForTest()
         FakeAndroidKeyStore.install()
         server.dispatcher = answers(seen) { onRequest(it) }; other.dispatcher = answers(others) { ok() }
         server.start(); other.start()
         pair("old-token")
     }
-    @After fun stop() { server.shutdown(); other.shutdown(); PhoneOnly.reset(); bindPhoneOnlyOff(); FakeAndroidKeyStore.remove() }
+    @After fun stop() { server.shutdown(); other.shutdown(); PhoneOnly.reset(); bindPhoneOnlyOff(); FakeAndroidKeyStore.remove(); PairedForgets.resetForTest() }
 
     private fun pair(token: String) = Connections.pairServer(c, "GPU", address, token, true, "m", "auto", allowNoKey = token.isEmpty())
     private fun connection(id: String, url: String, key: String) =
@@ -144,19 +145,28 @@ class ForgetStopsEverythingTest : PolishStylesFixture() {
         assertEquals("raw_fallback", result.outcome)
     }
 
+    /** Why the last [send] that did not work failed, for the assertion that names it. */
+    private var failure = ""
     private fun send(url: String, token: String?) = runBlocking {
         val request = Request.Builder().url(url).apply { token?.let { header("Authorization", "Bearer $it") } }.build()
-        TextCall.send(TextCall.client(10), request) is TextResult.Ok
+        val result = TextCall.send(TextCall.client(10), request)
+        failure = when (result) {
+            is TextResult.Ok -> ""
+            is TextResult.Failed -> result.error.stackTraceToString()
+            is TextResult.Http -> "status ${result.status}"
+            is TextResult.TooLarge -> "answer too large"
+        }
+        result is TextResult.Ok
     }
 
     @Test fun `no request carries the forgotten token, whoever built it, until the server is paired again`() {
         forget()
         assertFalse(send("${address}v1/anything", "old-token"))
         assertEquals(emptyList<String>(), seen.toList())
-        assertTrue("another token at the same address", send("${address}v1/anything", "new-token"))
-        assertTrue("the same token at another address", send(other.url("/v1").toString(), "old-token"))
+        send("${address}v1/anything", "new-token").let { assertTrue("another token at the same address: $failure", it) }
+        send(other.url("/v1").toString(), "old-token").let { assertTrue("the same token at another address: $failure", it) }
         pair("old-token")
-        assertTrue(send("${address}v1/anything", "old-token"))
+        send("${address}v1/anything", "old-token").let { assertTrue("after pairing again: $failure", it) }
     }
 
     @Test fun `a request in the air that no one marked is cancelled`() {
@@ -175,19 +185,19 @@ class ForgetStopsEverythingTest : PolishStylesFixture() {
     @Test fun `another saved connection with the same address and key keeps working`() {
         connection("twin", "${address}v1", "old-token")
         forget()
-        assertTrue(send("${address}v1/anything", "old-token"))
+        send("${address}v1/anything", "old-token").let { assertTrue(failure, it) }
     }
 
     @Test fun `a connection saved afterwards with that address and key works`() {
         forget()
         connection("twin", "${address}v1", "old-token")
-        assertTrue(send("${address}v1/anything", "old-token"))
+        send("${address}v1/anything", "old-token").let { assertTrue(failure, it) }
     }
 
     @Test fun `a server without a key is refused only at its own address`() {
         forget(); pair(""); forget()
         assertFalse(send("${address}v1/anything", null))
-        assertTrue(send(other.url("/v1").toString(), null))
+        send(other.url("/v1").toString(), null).let { assertTrue(failure, it) }
         assertEquals(emptyList<String>(), seen.toList())
     }
 

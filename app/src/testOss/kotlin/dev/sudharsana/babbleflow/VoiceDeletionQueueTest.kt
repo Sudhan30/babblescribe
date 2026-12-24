@@ -17,7 +17,7 @@ import javax.crypto.KeyGenerator
 
 /** The server delete queue: a 404 is done, a drain never overlaps an upload, and enqueue reports an unpaired server as such. */
 class VoiceDeletionQueueTest : PolishStylesFixture() {
-    @After fun switchOff() { PhoneOnly.reset(); bindPhoneOnlyOff() }
+    @After fun switchOff() { PhoneOnly.reset(); bindPhoneOnlyOff(); PairedForgets.resetForTest() }
 
     private fun queue(): VoiceRecordingStore {
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()

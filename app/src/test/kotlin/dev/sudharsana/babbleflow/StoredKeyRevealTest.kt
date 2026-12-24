@@ -54,6 +54,7 @@ class StoredKeyRevealTest {
         GuidedKeyChecks.run = { connection, key -> KeyCheck.checkKey(connection, key) }
         BrowserPanel.endSession(app)
         BrowserPanel.resetForTest()
+        PairedForgets.resetForTest()
     }
 
     private fun editStored() {
