@@ -471,6 +471,7 @@
     <string name="speech_loading_language_model">%1$s のモデルを読み込み中</string>
     <string name="studio_private_temporary">プライベートセッションは履歴に保存されず、同期もされません。そのステップがプライベートセッションをスキップしない限り、音声サービスやご自身のサーバーには音声は送られます。</string>
     <string name="studio_retry_reuses">再試行では同じ録音を使います。保存した音声はノートに残ります。</string>
+    <string name="studio_retry_same">再試行では同じ録音を使います。</string>
     <string name="studio_private_chip">プライベートセッション</string>
     <string name="studio_interrupted_kept">処理が予期せず停止しました。音声はノートに保存されています。</string>
     <string name="studio_nothing_kept">音声はノートに保存されています。「もう一度文字起こし」で、それでも試すことができます。</string>
@@ -687,10 +688,11 @@
     <string name="archive_restored">録音%1$d件を復元しました</string>
     <string name="server_sync_title">保存した録音を同期</string>
     <string name="server_sync_section">サーバー上の録音</string>
-    <string name="server_sync_needs">どの音声サービスを使っていても、保存したすべての録音をサーバーにコピーします。サーバーで録音機能が有効になっている必要があります。</string>
+    <string name="server_sync_needs">録音をサーバーにコピーします。別のサーバーアドレス向けの録音と、以前クラウドサービスで作成した録音は、この端末に残ります。サーバーで録音機能が有効になっている必要があります。</string>
     <string name="server_sync_now">今すぐ同期</string>
     <string name="server_restore_button">サーバーから録音を復元</string>
     <string name="server_synced_count">GPUサーバーに同期した録音：%1$d件</string>
+    <string name="server_synced_some_skipped">GPUサーバーに同期した録音：%1$d件。別のサーバーアドレスまたはサービス向けのためこの端末に残した録音：%2$d件</string>
     <string name="server_restored">GPUサーバーから録音%1$d件を復元しました</string>
     <string name="archive_summary">録音の暗号化コピーを好きな場所に保存します。</string>
     <string name="archive_section">音声アーカイブ</string>

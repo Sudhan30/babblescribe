@@ -82,6 +82,8 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
     fun lastAudioWriteAt(id:String):Long=runCatching {dir(id).listFiles().orEmpty().filter {it.name.startsWith("audio-") && !it.name.endsWith(".tmp")}.maxOfOrNull {it.lastModified()}}.getOrNull() ?: 0L
     /** Whether a recording is on disk. Reads no bytes and decrypts nothing, so it is cheap on the main thread. */
     fun exists(id:String):Boolean=runCatching {File(dir(id),"manifest").isFile}.getOrDefault(false)
+    /** Whether Notes lists the recording: it can be read and is not marked for deletion. Ask this, not [exists], before saying the audio is kept there. */
+    fun listed(id:String):Boolean=runCatching {get(id).status!=VoiceRecording.DISCARDED}.getOrDefault(false)
     @Synchronized fun get(id:String):VoiceRecording=VoiceRecording.parse(JsonGuard.objectValue(String(read(id,"manifest"),Charsets.UTF_8)))
     @Synchronized fun update(record:VoiceRecording) {
         write(record.id,"manifest",record.json().toString().toByteArray());changes.value++

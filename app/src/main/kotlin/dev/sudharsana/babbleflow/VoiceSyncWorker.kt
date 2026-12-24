@@ -38,6 +38,7 @@ class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,param
                 try {upload(record.id)}
                 catch(cancelled:CancellationException) {throw cancelled}
                 catch(_:DiscardedRecording) {}   // marked after the snapshot: skipped, never retried
+                catch(_:OtherServerRecording) {}   // stays on this phone: the rest still sync
                 catch(e:Exception) {if(store.exists(record.id))throw e}
             }
             return true

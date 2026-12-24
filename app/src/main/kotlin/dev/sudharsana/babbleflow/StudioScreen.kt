@@ -311,6 +311,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 onDiscard = { askDiscard = state.sessionId },
                 onCancel = ::stopTranscription,
                 onCloseFailed = ::closeFailedTake,
+                audioListed = controller.takeHeldFor(SURFACE_OVERLAY) != TakeHold.TEMPORARY_AUDIO,
                 onRetry = { if (state.retry) controller.retry() else startFresh() },
                 compact = landscape,
             )
@@ -498,6 +499,8 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     compact: Boolean = false,
     /** Close result on a failed take. The screen asks first when closing would drop audio that still offers Retry. */
     onCloseFailed: () -> Unit = onCancel,
+    /** False while the Recorder holds the only copy of a failed take's audio: Notes does not list it. */
+    audioListed: Boolean = true,
 ) {
     val c = androidx.compose.ui.platform.LocalContext.current
     var stepRevision by remember { mutableIntStateOf(0) }
@@ -620,7 +623,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 )
                 if (state.retry) {
                     Text(
-                        stringResource(R.string.studio_retry_reuses),
+                        stringResource(if (audioListed) R.string.studio_retry_reuses else R.string.studio_retry_same),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

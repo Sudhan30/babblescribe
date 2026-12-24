@@ -50,6 +50,20 @@ class VoiceKeyboardServiceTest {
         service.onDestroy()
     }
 
+    @Test fun `a recording marked for deletion is not reported as kept`() {
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val store = VoiceRecordingStore.createForTest(java.io.File(app.cacheDir, "kb-${java.util.UUID.randomUUID()}"), AesHistoryCipher { key })
+        val service = Robolectric.buildService(VoiceKeyboardService::class.java).create().get()
+        try {
+            val host = VoiceKeyboardService::class.java.getDeclaredField("host").apply { isAccessible = true }.get(service) as KeyboardHost
+            store.create("a", 16000); store.modify("a") { it.copy(status = "saved") }
+            assertTrue(host.audioKept("a"))
+            store.modify("a") { it.copy(status = VoiceRecording.DISCARDED) }
+            assertFalse(host.audioKept("a"))
+            assertFalse(host.audioKept("missing"))
+        } finally { service.onDestroy(); VoiceRecordingStore.resetForTest() }
+    }
+
     @Test fun `showing the panel hides the floating bubble flag and destroying clears it`() {
         val service = Robolectric.buildService(VoiceKeyboardService::class.java).create().get()
         service.onCreateInputView()

@@ -181,6 +181,89 @@ class OverlayErrorServiceTest {
         assertEquals(StudioPhase.IDLE, controller.state.value.phase); assertEquals(PillKind.HIDDEN, service!!.pillSnapshot().kind)
     }
 
+    /** Bookkeeping that runs only when the test says, so a delete cannot win the race with what a surface says. */
+    private class Held : kotlinx.coroutines.CoroutineDispatcher() {
+        private val queue = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
+        override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { queue.add(block) }
+        fun runAll() { while (true) (queue.poll() ?: return).run() }
+    }
+
+    private fun historyOn(on: Boolean) { app.appPrefs().edit().putBoolean("save_history", on).commit() }
+
+    /** A real take in the library behind a new controller and service, whose bookkeeping the test holds. */
+    private fun libraryService(held: Held): VoiceRecordingStore {
+        service!!.onDestroy(); controller.close()
+        runCatching { androidx.work.WorkManager.initialize(app, androidx.work.Configuration.Builder().build()) }
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val store = VoiceRecordingStore.createForTest(java.io.File(app.cacheDir, "overlay-${UUID.randomUUID()}"), AesHistoryCipher { key })
+        val repo = TranscriptRepository(app, TranscriptStore(TranscriptDatabase(app, "overlay-marked-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
+        controller = StudioController(app, repo, { mic },
+            StudioSpeechProcessor { _, _ ->
+                requests++
+                if (hang) kotlinx.coroutines.awaitCancellation()
+                throw SpeechFailed(failureKind, Delivery.NOT_SENT, "No connection to your server")
+            },
+            { StudioRoute(false, model, "Fixture", ServerConfig("https://speech.example", allowNoKey = true)) }, { true }, bookkeeping = held)
+        runtimeField.set(null, controller)
+        service = Robolectric.buildService(DictationOverlayService::class.java).create().get().also {
+            DictationOverlayService::class.java.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(it)
+        }
+        return store
+    }
+
+    /** The take under the session's id, as the real recorder stores it: the surfaces look the recording up by that id. */
+    private fun take(store: VoiceRecordingStore): CapturedAudio {
+        val id = controller.state.value.sessionId
+        store.create(id, 16000); store.append(id, TestPcm.speech1s())
+        return CapturedAudio(recording = store.modify(id) { it.copy(status = "saved") }, store = store)
+    }
+
+    private fun until(held: Held, done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!done() && System.currentTimeMillis() < deadline) { held.runAll(); idleFor(50); Thread.sleep(10) }
+        assertTrue(done())
+    }
+
+    @Test fun `a failed take switched off while recording offers no kept line and no Open, and Dismiss deletes it`() {
+        val held = Held(); val store = libraryService(held)
+        try {
+            controller.start(copyOnReady = true, fromOverlay = true); historyOn(false); controller.stop()
+            val take = take(store); val id = take.recording!!.id
+            complete!!(take)
+            until(held) { controller.state.value.phase == StudioPhase.ERROR }
+            idleFor(100)
+            overlay().performClick()
+            val shown = labels(panel()).map { it.text.toString() }
+            assertFalse(shown.toString(), shown.any { app.getString(R.string.notes_audio_kept) in it })
+            assertNull(row(app.getString(R.string.notes_open_recording)))
+            assertTrue("held until it is dismissed", store.exists(id))
+            row("Dismiss")!!.performClick()
+            until(held) { !store.exists(id) }
+        } finally { VoiceRecordingStore.resetForTest() }
+    }
+
+    private fun feedback() = (DictationOverlayService::class.java.getDeclaredField("feedbackView").apply { isAccessible = true }.get(service) as TextView).text.toString()
+
+    /** Cancel from the pill while the delete still waits: nothing may say the audio is in Notes. */
+    private fun cancelFromPill(whileRecording: Boolean) {
+        hang = true
+        val held = Held(); val store = libraryService(held)
+        try {
+            controller.start(copyOnReady = true, fromOverlay = true)
+            if (whileRecording) historyOn(false)
+            val take = take(store); val id = take.recording!!.id
+            controller.stop(); complete!!(take)
+            until(held) { controller.state.value.phase == StudioPhase.PROCESSING && service!!.pillSnapshot().kind == PillKind.PROGRESS && requests == 1 && (!whileRecording || store.get(id).status == VoiceRecording.DISCARDED) }
+            historyOn(false)
+            overlay().performClick(); idleFor(50)
+            overlay().performClick(); idleFor(50)
+            assertTrue("the delete has not run yet", store.exists(id))
+            assertEquals(app.getString(R.string.vk_cancelled), feedback())
+        } finally { held.runAll(); VoiceRecordingStore.resetForTest() }
+    }
+    @Test fun `cancel of a take switched off while recording does not say it is in Notes`() = cancelFromPill(whileRecording = true)
+    @Test fun `cancel of a take switched off while transcribing does not say it is in Notes`() = cancelFromPill(whileRecording = false)
+
     @Test fun `a processing pill that stalls says so, and a double tap cancels it`() {
         hang = true
         controller.start(copyOnReady = true, fromOverlay = true)
