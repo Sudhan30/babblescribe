@@ -17,13 +17,22 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.net.ConnectException
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.SocketAddress
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import javax.net.SocketFactory
 
 /**
  * A server name with two addresses of which one works. The speech client must still reach it after a broken request, and must never send a
- * body twice. The addresses come from a fixed [Dns], so the machine's hosts file plays no part: the server listens on 127.0.0.1 only and
- * nothing listens on 127.0.0.2 or 127.0.0.3.
+ * body twice, and must not spend a whole step on addresses that never answer. The addresses come from a fixed [Dns] and the sockets from
+ * [Network], so neither the machine's hosts file nor what it does with other loopback addresses plays a part.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -31,7 +40,40 @@ class SpeechOtherAddressTest {
     private val live = address(1)
     private val dead = address(2)
     private val otherDead = address(3)
+    private val silent = (4..11).map(::address)
     private val server = MockWebServer()
+    private val network = Network()
+
+    /**
+     * Only 127.0.0.1 really connects. 127.0.0.2 and 127.0.0.3 refuse at once. The addresses from 127.0.0.4 up never answer: they time out after
+     * the connect timeout they are given, or never when [timesOut] is false.
+     */
+    private class Network : SocketFactory() {
+        val attempts = AtomicInteger()
+        var timesOut = true
+
+        override fun createSocket(): Socket = object : Socket() {
+            private val closed = CountDownLatch(1)
+            override fun connect(endpoint: SocketAddress, timeout: Int) {
+                attempts.incrementAndGet()
+                val last = (endpoint as InetSocketAddress).address.address.last().toInt()
+                if (last == 1) return super.connect(endpoint, timeout)
+                if (last < 4) throw ConnectException("Connection refused")
+                if (closed.await(if (timesOut) timeout.toLong() else 60_000L, TimeUnit.MILLISECONDS)) throw SocketException("Socket closed")
+                throw SocketTimeoutException("connect timed out")
+            }
+
+            override fun close() {
+                closed.countDown()
+                super.close()
+            }
+        }.apply { sendBufferSize = 64 * 1024 }
+
+        override fun createSocket(host: String?, port: Int): Socket = throw UnsupportedOperationException()
+        override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket = throw UnsupportedOperationException()
+        override fun createSocket(host: InetAddress?, port: Int): Socket = throw UnsupportedOperationException()
+        override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket = throw UnsupportedOperationException()
+    }
     private val request = SpeechRequest(ByteArray(32_000) { if (it % 2 == 0) 0 else 8 }, setOf("en"), emptyList())
     private val quick = StepDeadline(connectMs = 2_000, callMs = 10_000)
 
@@ -45,7 +87,7 @@ class SpeechOtherAddressTest {
         val fixed = object : Dns {
             override fun lookup(hostname: String) = addresses.toList()
         }
-        return SpeechHttp.SHARED_CLIENT.newBuilder().dns(fixed).build()
+        return SpeechHttp.SHARED_CLIENT.newBuilder().dns(fixed).socketFactory(network).build()
     }
 
     private fun engine(client: OkHttpClient) = OpenAiTranscriptionEngine(
@@ -110,9 +152,9 @@ class SpeechOtherAddressTest {
     }
 
     @Test fun `an upload cut off while the body arrives is received once`() {
-        val large = SpeechRequest(ByteArray(8_000_000) { if (it % 2 == 0) 0 else 8 }, setOf("en"), emptyList())
-        val out = receivedOnce(SocketPolicy.DISCONNECT_DURING_REQUEST_BODY, large)
-        assertEquals(out.toString(), true, out is SpeechOutcome.Failed)
+        val large = SpeechRequest(ByteArray(16_000_000) { if (it % 2 == 0) 0 else 8 }, setOf("en"), emptyList())
+        // The body did not all leave the phone, so it counts as not sent: the server cannot act on half an upload.
+        assertFailed(receivedOnce(SocketPolicy.DISCONNECT_DURING_REQUEST_BODY, large), FailureKind.OFFLINE, Delivery.NOT_SENT)
     }
 
     @Test fun `an upload cut off after the body is received once and may have been processed`() =
@@ -154,9 +196,69 @@ class SpeechOtherAddressTest {
         }
         val strict = OpenAiTranscriptionEngine(
             ServerConfig("http://speech.local:${server.port}/v1", "whisper-large-v3", "auto", true, true, true), "k",
-            network = EngineNetwork.PRIVATE, verifyPrivate = true, dns = fixed,
+            client = SpeechHttp.SHARED_CLIENT.newBuilder().socketFactory(network).build(), network = EngineNetwork.PRIVATE, verifyPrivate = true, dns = fixed,
         )
         assertText(runBlocking { strict.transcribe(request.privateOnly(), quick) })
         assertEquals(1, server.requestCount)
+    }
+
+    /** The real engine under a short deadline, as one step of a flow. */
+    private inner class Quick(private val client: OkHttpClient, private val connectMs: Long) : SpeechEngine {
+        override val caps = engine(client).caps
+        override suspend fun transcribe(req: SpeechRequest, deadline: StepDeadline) =
+            engine(client).transcribe(req, StepDeadline(connectMs = connectMs, callMs = 30_000))
+    }
+
+    private fun flow(vararg engines: SpeechEngine): SpeechOutcome {
+        val steps = engines.mapIndexed { i, e -> RouteStep(FlowStep("$i", addedAt = 1), "$i", "m", e) }
+        val route = StudioRoute(false, "m", "p", steps = steps, run = FlowRun(), privateTake = false, cloudAllowed = true, onEmpty = OnEmpty.STOP)
+        return runBlocking { FlowExecutor().execute(route, steps, route.run!!, request, 1) }
+    }
+
+    /** Eight silent addresses at [CONNECT] each would take eight times that; the limit is twice. */
+    private fun assertGaveUpEarly(run: () -> Unit) {
+        val start = System.nanoTime()
+        run()
+        val ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)
+        assertEquals("took $ms ms after ${network.attempts.get()} attempts", true, network.attempts.get() in 2..3 && ms < 5 * CONNECT)
+    }
+
+    @Test fun `many silent addresses with one step stop at twice the connect timeout`() = assertGaveUpEarly {
+        val out = flow(Quick(client(*silent.toTypedArray()), CONNECT)) as SpeechOutcome.Failed
+        assertFailed(out, FailureKind.OFFLINE, Delivery.NOT_SENT)
+        assertEquals("connect timed out", out.note)
+    }
+
+    @Test fun `many silent addresses with a later step leave the take to that step`() = assertGaveUpEarly {
+        val next = FakeEngine()
+        val out = flow(Quick(client(*silent.toTypedArray()), CONNECT), next)
+        assertEquals(out.toString(), "ok", (out as? SpeechOutcome.Text)?.text)
+        assertEquals(1, next.calls)
+    }
+
+    @Test fun `one silent address listed first leaves time for the second`() {
+        server.enqueue(answer())
+        assertText(runBlocking { engine(client(silent.first(), live)).transcribe(request, StepDeadline(connectMs = CONNECT, callMs = 30_000)) })
+    }
+
+    @Test fun `a connection that is never ready ends at the limit as unreachable`() {
+        network.timesOut = false
+        val start = System.nanoTime()
+        val out = runBlocking { engine(client(silent.first())).transcribe(request, StepDeadline(connectMs = 300, callMs = 30_000)) } as SpeechOutcome.Failed
+        assertEquals(true, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 10_000)
+        assertFailed(out, FailureKind.OFFLINE, Delivery.NOT_SENT)
+        assertEquals("Connect timed out", out.note)
+    }
+
+    @Test fun `an answer slower than the connect limit still arrives, on a new and on a reused connection`() {
+        repeat(2) { server.enqueue(answer().setHeadersDelay(1_500, TimeUnit.MILLISECONDS)) }
+        val client = client(live)
+        repeat(2) { assertText(runBlocking { engine(client).transcribe(request, StepDeadline(connectMs = 300, callMs = 30_000)) }) }
+        server.takeRequest()
+        assertEquals("the second went out on the pooled connection", 1, server.takeRequest().sequenceNumber)
+    }
+
+    private companion object {
+        const val CONNECT = 1_000L
     }
 }

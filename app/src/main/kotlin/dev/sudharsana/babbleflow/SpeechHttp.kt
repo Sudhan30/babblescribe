@@ -4,14 +4,19 @@ import dev.sudharsana.babbleflow.SpeechOutcome.Failed
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Connection
 import okhttp3.EventListener
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
+import okio.AsyncTimeout
 import okio.BufferedSink
 import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
@@ -21,6 +26,7 @@ internal object SpeechHttp {
     const val RESPONSE_CAP = 2_000_000L
     private const val ERROR_SNIPPET_BYTES = 4096L
     private const val INTERRUPTED = "Connection interrupted. Retry transcription or record again."
+    private const val CONNECT_TIMED_OUT = "Connect timed out"
     const val TOO_LARGE = "Transcription response is too large"
 
     /**
@@ -54,11 +60,53 @@ internal object SpeechHttp {
         override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
     }
 
-    /** Marks the moment the whole request body left the phone. Failures after it may have been billed. */
-    private class UploadTracker : EventListener() {
+    /**
+     * Follows one call. [bodySent] marks the moment the whole request body left the phone: failures after it may have been billed.
+     *
+     * It also bounds the time spent getting a connection. OkHttp's connect timeout counts per address, so a name with many addresses that never
+     * answer would use up the whole step. From the first connect attempt (the name lookup is not counted) until a connection is ready, at most
+     * [connectLimitMs] passes, then the call is cancelled and [gaveUp] is set. A ready or pooled connection ends the limit, so it never cuts an
+     * upload or a slow answer. The timer is okio's, on the same thread as OkHttp's call timeout.
+     */
+    private class UploadTracker(private val connectLimitMs: Long) : EventListener() {
         @Volatile var bodySent = false
+
+        /** Set when the limit, and nobody else, cancelled the call. Nothing was sent then. */
+        @Volatile var gaveUp = false
+            private set
+
+        /** What the first address that failed said, which is what OkHttp reports when every address fails. */
+        @Volatile var connectFailure: String? = null
+            private set
+
+        private val lock = Any()
+        private var connecting: AsyncTimeout? = null
+
         override fun requestBodyEnd(call: Call, byteCount: Long) {
             bodySent = true
+        }
+
+        override fun connectStart(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy) = synchronized(lock) {
+            if (connecting != null) return
+            connecting = object : AsyncTimeout() {
+                override fun timedOut() = synchronized(lock) {
+                    // Not ours any more once a connection is ready, even if the timer had already fired.
+                    if (connecting !== this) return
+                    gaveUp = true
+                    call.cancel()
+                }
+            }.also { it.timeout(connectLimitMs, TimeUnit.MILLISECONDS); it.enter() }
+        }
+
+        override fun connectFailed(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy, protocol: Protocol?, ioe: IOException) {
+            if (!gaveUp && connectFailure == null) connectFailure = ioe.message
+        }
+
+        override fun connectionAcquired(call: Call, connection: Connection) = stopTimer()
+
+        fun stopTimer() = synchronized(lock) {
+            connecting?.exit()
+            connecting = null
         }
     }
 
@@ -67,7 +115,7 @@ internal object SpeechHttp {
         client: OkHttpClient, http: Request, deadline: StepDeadline,
         tweak: OkHttpClient.Builder.() -> Unit = {}, readMs: Long = READ_TIMEOUT_MS, read: (Response) -> SpeechOutcome,
     ): SpeechOutcome = suspendCancellableCoroutine { continuation ->
-        val tracker = UploadTracker()
+        val tracker = UploadTracker(connectLimitMs = 2 * deadline.connectMs)
         // OkHttp's call timeout calls cancel() too, so Call.isCanceled() is true after a timeout. Only this flag says the caller gave up.
         val userCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
         val call = client.newBuilder()
@@ -80,10 +128,15 @@ internal object SpeechHttp {
             .newCall(http)
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                if (continuation.isActive) continuation.resume(OpenAiTranscriptionEngine.classifyFailure(e, tracker.bodySent, userCancelled.get(), phoneOnlyCancel = call.isCanceled()))
+                tracker.stopTimer()
+                // Giving up on the connection cancels the call too. That is not the person's Cancel or a Phone only one: it is an unreachable server.
+                val gaveUp = tracker.gaveUp
+                val cause = if (gaveUp) IOException(tracker.connectFailure ?: CONNECT_TIMED_OUT) else e
+                if (continuation.isActive) continuation.resume(OpenAiTranscriptionEngine.classifyFailure(cause, tracker.bodySent, userCancelled.get(), phoneOnlyCancel = !gaveUp && call.isCanceled()))
             }
 
             override fun onResponse(call: Call, response: Response) {
+                tracker.stopTimer()
                 val outcome = try {
                     response.use { read(it) }
                 } catch (_: IOException) {
