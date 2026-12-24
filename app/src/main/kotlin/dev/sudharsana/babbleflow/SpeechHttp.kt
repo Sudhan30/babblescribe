@@ -64,9 +64,11 @@ internal object SpeechHttp {
      * Follows one call. [bodySent] marks the moment the whole request body left the phone: failures after it may have been billed.
      *
      * It also bounds the time spent getting a connection. OkHttp's connect timeout counts per address, so a name with many addresses that never
-     * answer would use up the whole step. From the first connect attempt (the name lookup is not counted) until a connection is ready, at most
-     * [connectLimitMs] passes, then the call is cancelled and [gaveUp] is set. A ready or pooled connection ends the limit, so it never cuts an
-     * upload or a slow answer. The timer is okio's, on the same thread as OkHttp's call timeout.
+     * answer would use up the whole step. From the first connect attempt (the name lookup is not counted) until an address answers, at most
+     * [connectLimitMs] passes, then the call is cancelled and [gaveUp] is set. The limit ends when TLS starts, or without TLS when the connection
+     * is ready, so it never cuts a slow handshake, an upload or a slow answer: the call deadline bounds those. If that handshake fails and OkHttp
+     * tries another address, the limit starts afresh. A pooled connection never starts it. The timer is okio's, on the same thread as OkHttp's
+     * call timeout.
      */
     private class UploadTracker(private val connectLimitMs: Long) : EventListener() {
         @Volatile var bodySent = false
@@ -90,8 +92,9 @@ internal object SpeechHttp {
             if (connecting != null) return
             connecting = object : AsyncTimeout() {
                 override fun timedOut() = synchronized(lock) {
-                    // Not ours any more once a connection is ready, even if the timer had already fired.
-                    if (connecting !== this) return
+                    // Not ours any more once the address has answered, even if the timer had already fired.
+                    // A call someone else cancelled keeps their reason, such as Phone only.
+                    if (connecting !== this || call.isCanceled()) return
                     gaveUp = true
                     call.cancel()
                 }
@@ -101,6 +104,8 @@ internal object SpeechHttp {
         override fun connectFailed(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy, protocol: Protocol?, ioe: IOException) {
             if (!gaveUp && connectFailure == null) connectFailure = ioe.message
         }
+
+        override fun secureConnectStart(call: Call) = stopTimer()
 
         override fun connectionAcquired(call: Call, connection: Connection) = stopTimer()
 

@@ -1,14 +1,19 @@
 package dev.sudharsana.babbleflow
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -28,6 +33,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.net.SocketFactory
+import javax.net.ssl.SSLSocketFactory
 
 /**
  * A server name with two addresses of which one works. The speech client must still reach it after a broken request, and must never send a
@@ -52,6 +58,9 @@ class SpeechOtherAddressTest {
         val attempts = AtomicInteger()
         var timesOut = true
 
+        /** How long the first close of a socket takes. */
+        @Volatile var slowCloseMs = 0L
+
         override fun createSocket(): Socket = object : Socket() {
             private val closed = CountDownLatch(1)
             override fun connect(endpoint: SocketAddress, timeout: Int) {
@@ -64,6 +73,8 @@ class SpeechOtherAddressTest {
             }
 
             override fun close() {
+                val wait = slowCloseMs.also { slowCloseMs = 0 }
+                if (wait > 0) Thread.sleep(wait)
                 closed.countDown()
                 super.close()
             }
@@ -81,7 +92,11 @@ class SpeechOtherAddressTest {
 
     @Before fun start() = server.start(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), 0)
 
-    @After fun stop() = server.shutdown()
+    @After fun stop() {
+        server.shutdown()
+        PhoneOnly.reset()
+        bindPhoneOnlyOff()
+    }
 
     private fun client(vararg addresses: InetAddress): OkHttpClient {
         val fixed = object : Dns {
@@ -256,6 +271,46 @@ class SpeechOtherAddressTest {
         repeat(2) { assertText(runBlocking { engine(client).transcribe(request, StepDeadline(connectMs = 300, callMs = 30_000)) }) }
         server.takeRequest()
         assertEquals("the second went out on the pooled connection", 1, server.takeRequest().sequenceNumber)
+    }
+
+    /** A server side TLS factory that waits before it takes up the handshake on a connection it has already accepted. */
+    private class SlowTls(private val real: SSLSocketFactory, private val delayMs: Long) : SSLSocketFactory() {
+        override fun createSocket(s: Socket?, host: String?, port: Int, autoClose: Boolean): Socket {
+            Thread.sleep(delayMs)
+            return real.createSocket(s, host, port, autoClose)
+        }
+
+        override fun getDefaultCipherSuites(): Array<String> = real.defaultCipherSuites
+        override fun getSupportedCipherSuites(): Array<String> = real.supportedCipherSuites
+        override fun createSocket(host: String?, port: Int): Socket = throw UnsupportedOperationException()
+        override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket = throw UnsupportedOperationException()
+        override fun createSocket(host: InetAddress?, port: Int): Socket = throw UnsupportedOperationException()
+        override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket = throw UnsupportedOperationException()
+    }
+
+    @Test fun `a TLS handshake slower than the connect limit still succeeds`() {
+        val held = HeldCertificate.Builder().addSubjectAlternativeName("speech.local").build()
+        val serverTls = HandshakeCertificates.Builder().heldCertificate(held).build()
+        val clientTls = HandshakeCertificates.Builder().addTrustedCertificate(held.certificate).build()
+        server.useHttps(SlowTls(serverTls.sslSocketFactory(), 1_200), false)
+        server.enqueue(answer())
+        val client = client(live).newBuilder().sslSocketFactory(clientTls.sslSocketFactory(), clientTls.trustManager).build()
+        val engine = OpenAiTranscriptionEngine(ServerConfig("https://speech.local:${server.port}/v1", "whisper-large-v3", "auto", true, true, true), "k", client = client)
+        assertText(runBlocking { engine.transcribe(request, StepDeadline(connectMs = 300, callMs = 30_000)) })
+    }
+
+    @Test fun `On this phone only turned on while connecting keeps its own message when the connect limit passes meanwhile`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        network.timesOut = false
+        network.slowCloseMs = 2_000 // the limit of 1.5 s passes while Phone only is still closing the socket
+        val out = runBlocking {
+            val call = async(Dispatchers.IO) { engine(client(silent.first())).transcribe(request, StepDeadline(connectMs = 750, callMs = 30_000)) }
+            while (network.attempts.get() == 0) delay(5)
+            PhoneOnly.set(context, true)
+            call.await()
+        } as SpeechOutcome.Failed
+        assertEquals(PhoneOnly.REFUSED, out.note)
+        assertFailed(out, FailureKind.OFFLINE, Delivery.NOT_SENT)
     }
 
     private companion object {
