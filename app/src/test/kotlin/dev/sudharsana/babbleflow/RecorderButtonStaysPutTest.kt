@@ -122,9 +122,12 @@ class RecorderButtonStaysPutTest {
     @Test fun `with no route the row is gone once loaded and the screen is the one it always was`() {
         hold(result = null); open()
         val waiting = button()
+        // The shared start helper waits for this stand in to go before it taps (RecorderTaps.kt).
+        compose.onNodeWithTag("route-badge-room").assertExists()
         release(); compose.waitUntilIdling { readDone.count == 0L }
         compose.waitForIdle()
         assertFalse(badgeShown())
+        compose.onNodeWithTag("route-badge-room").assertDoesNotExist()
         // No badge row at all once the read says there is nothing to show: the same layout as before, so the button rises by the row it never had.
         assertTrue("a null read must not leave the reserved row behind", button().top < waiting.top)
     }
