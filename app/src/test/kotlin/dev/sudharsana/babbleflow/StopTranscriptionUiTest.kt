@@ -94,6 +94,20 @@ class StopTranscriptionUiTest {
         compose.waitUntilIdling { studio.state.value.phase == StudioPhase.IDLE }
     }
 
+    @Test fun `Retry of a take that is not in Notes does not say its audio stays there`() {
+        record()
+        compose.waitUntilIdling { studio.state.value.phase == StudioPhase.PROCESSING }
+        speech.completeExceptionally(SpeechFailed(FailureKind.OFFLINE, Delivery.NOT_SENT, "No connection"))
+        compose.waitUntilIdling { studio.state.value.phase == StudioPhase.ERROR && shown(text(R.string.studio_retry_same)) }
+        assertFalse(shown(text(R.string.studio_retry_reuses)))
+    }
+
+    @Test fun `Retry of a take that is kept says its audio stays in Notes`() {
+        val failed = StudioState(StudioPhase.ERROR, retry = true)
+        compose.setContent { BabbleFlowTheme(false) { RecorderControl(failed, true, {}, {}, {}, {}, {}, {}) } }
+        assertTrue(shown(text(R.string.studio_retry_reuses)))
+    }
+
     @Test fun `a take that finishes behind the question is not wiped`() {
         record(); stopTranscription()
         compose.onNodeWithTag("close-failed-confirm").assertExists()

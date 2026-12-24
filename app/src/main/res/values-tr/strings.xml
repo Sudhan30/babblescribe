@@ -471,6 +471,7 @@
     <string name="speech_loading_language_model">%1$s modeli yükleniyor</string>
     <string name="studio_private_temporary">Özel oturumlar geçmişe kaydedilmez ve eşitlenmez. Adım özel oturumları atlamıyorsa konuşma hizmeti veya sunucunuz sesi yine de alır.</string>
     <string name="studio_retry_reuses">Yeniden deneme aynı kaydı kullanır. Kayıtlı ses Notlar’da kalır.</string>
+    <string name="studio_retry_same">Yeniden deneme aynı kaydı kullanır.</string>
     <string name="studio_private_chip">Özel oturum</string>
     <string name="studio_interrupted_kept">İşlem beklenmedik şekilde durdu. Sesiniz Notlar’da tutuluyor.</string>
     <string name="studio_nothing_kept">Ses Notlar’da kayıtlı; Yeniden yazıya dök yine de onu deneyecek.</string>
@@ -687,10 +688,11 @@
     <string name="archive_restored">%1$d kayıt geri yüklendi</string>
     <string name="server_sync_title">Kayıtlı ses kayıtlarını eşitle</string>
     <string name="server_sync_section">Sunucunuzdaki kayıtlar</string>
-    <string name="server_sync_needs">Hangi konuşma hizmetini kullanırsanız kullanın, kayıtlı her sesi sunucunuza kopyalar. Sunucunuzda kayıtlar özelliğinin açık olması gerekir.</string>
+    <string name="server_sync_needs">Kayıtları sunucunuza kopyalar. Başka bir sunucu adresine ait olanlar ve bulut hizmetiyle yapılmış eski kayıtlar bu telefonda kalır. Sunucunuzda kayıtlar özelliğinin açık olması gerekir.</string>
     <string name="server_sync_now">Şimdi eşitle</string>
     <string name="server_restore_button">Kayıtları sunucunuzdan geri yükle</string>
     <string name="server_synced_count">GPU sunucunuzla eşitlenen kayıtlar: %1$d</string>
+    <string name="server_synced_some_skipped">GPU sunucunuzla eşitlenen kayıtlar: %1$d. Başka bir sunucu adresi veya hizmet için yapıldığından bu telefonda kalanlar: %2$d</string>
     <string name="server_restored">%1$d kayıt GPU sunucunuzdan geri yüklendi</string>
     <string name="archive_summary">Ses kayıtlarınızın şifreli bir kopyasını istediğiniz yere kaydedin.</string>
     <string name="archive_section">Ses arşivi</string>

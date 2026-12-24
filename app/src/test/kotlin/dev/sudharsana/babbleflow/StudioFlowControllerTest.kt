@@ -49,7 +49,9 @@ class StudioFlowControllerTest {
         val completeAttempts=java.util.concurrent.CopyOnWriteArrayList<Boolean>()
         /** The name of the thread of each such write. */
         val completeThreads=java.util.concurrent.CopyOnWriteArrayList<String>()
+        @Volatile var failMark=false
         override fun encrypt(bytes:ByteArray,aad:ByteArray):ByteArray {
+            if(failMark && String(aad).endsWith(":manifest") && String(bytes).contains("\"status\":\"discarded\""))throw java.io.IOException("disk full")
             if(String(aad).endsWith(":manifest") && String(bytes).contains("\"status\":\"complete\"")) {
                 completeAttempts+=(android.os.Looper.getMainLooper().thread===Thread.currentThread())
                 completeThreads+=Thread.currentThread().name
@@ -534,9 +536,9 @@ class StudioFlowControllerTest {
         controller.deleteRecording={_,_->throw java.io.IOException("locked")}
         val captured=savedTake(local);val id=captured.recording!!.id
         controller.start();forgetSync();switchHistory(false)
-        mic.done(captured);runCurrent();held.runAll();runCurrent()
-        assertEquals(StudioPhase.ERROR,controller.state.value.phase)
-        assertEquals(c.getString(R.string.leftover_delete_failed),controller.state.value.message)
+        mic.done(captured);runCurrent()
+        pump(held) {controller.state.value.phase==StudioPhase.READY};held.runAll()
+        controller.cancel();held.runAll()
         assertTrue(local.exists(id))
         assertEquals(VoiceRecording.DISCARDED,local.get(id).status)
         assertFalse(id in uploads(local))
@@ -563,7 +565,10 @@ class StudioFlowControllerTest {
         val captured=savedTake(local);val id=captured.recording!!.id
         local.modify(id) {it.copy(serverUrl="http://server",syncedChunks=synced)}
         controller.start();forgetSync();switchHistory(false)
-        mic.done(captured);runCurrent();held.runAll();runCurrent()
+        mic.done(captured);runCurrent()
+        pump(held) {controller.state.value.phase==StudioPhase.READY};held.runAll()
+        assertTrue("nothing is deleted or queued while the result is open",local.exists(id))
+        controller.cancel();held.runAll()
         after(local,id,controller)
         controller.close()
     }
@@ -574,15 +579,14 @@ class StudioFlowControllerTest {
         }
     }
     @Test fun aServerCopyThatCannotBeQueuedKeepsTheMarkedTake() {
-        discardWithAServer(1,{_,_->throw NotPairedException("unpaired")}) {local,id,controller->
+        discardWithAServer(1,{_,_->throw NotPairedException("unpaired")}) {local,id,_->
             assertEquals(VoiceRecording.DISCARDED,local.get(id).status);assertEquals("http://server",local.get(id).serverUrl)
-            assertEquals(c.getString(R.string.leftover_delete_failed),controller.state.value.message)
         }
     }
     /** The server's name is written before the first request, so no synced count means nothing: a part may be there already. */
     @Test fun aServerNameAloneMeansACopyMayExist() {
-        discardWithAServer(0,{_,_->throw NotPairedException("unpaired")}) {local,id,controller->
-            assertEquals(VoiceRecording.DISCARDED,local.get(id).status);assertEquals(c.getString(R.string.leftover_delete_failed),controller.state.value.message)
+        discardWithAServer(0,{_,_->throw NotPairedException("unpaired")}) {local,id,_->
+            assertEquals(VoiceRecording.DISCARDED,local.get(id).status)
         }
     }
     @Test fun aLiveTakeHistoryNoLongerAllowsIsDeletedOffTheMainThread()=runTest(dispatcher) {
@@ -591,9 +595,12 @@ class StudioFlowControllerTest {
         val captured=savedTake(local);val id=captured.recording!!.id
         controller.start();switchHistory(false)
         mic.done(captured);runCurrent()
+        assertEquals("nothing is written until the bookkeeping thread runs","saved",local.get(id).status)
+        pump(held) {controller.state.value.phase==StudioPhase.READY};held.runAll()
+        controller.cancel()
         assertTrue("nothing is deleted until the bookkeeping thread runs",local.exists(id))
-        held.runAll();runCurrent()
-        assertFalse(local.exists(id));assertEquals(StudioPhase.ERROR,controller.state.value.phase)
+        held.runAll()
+        assertFalse(local.exists(id))
         controller.close()
     }
     private fun TestScope.pump(held:Held,until:()->Boolean) {repeat(500) {if(!until()) {held.runAll();runCurrent();if(!until())Thread.sleep(10)}};assertTrue("never reached",until())}
@@ -728,6 +735,25 @@ class StudioFlowControllerTest {
     @Test fun aStuckTakeHistoryNoLongerAllowsIsDiscarded() {
         endsWithoutAResult(null,FakeEngine {switchHistory(false);throw StackOverflowError("stuck")},{}) {_,local,id->assertDiscarded(local,id)}
     }
+    private fun said(message:Int,check:String) {
+        endsWithoutAResult(null,FakeEngine {if(check=="off")switchHistory(false);throw StackOverflowError("stuck")},{}) {controller,_,_->
+            assertEquals(c.getString(message),controller.state.value.message)
+        }
+    }
+    @Test fun aStuckTakeThatIsNotInNotesDoesNotSayItIs() {said(R.string.overlay_err_interrupted,"off")}
+    @Test fun aStuckTakeThatIsKeptSaysItIsInNotes() {said(R.string.studio_interrupted_kept,"on")}
+    @Test fun aStuckTemporaryTakeDoesNotSayItIsInNotes() {
+        var ran=false
+        runCatching {runTest(dispatcher) {
+            val mic=Mic();val held=Held()
+            val controller=controllerWith(probeStore(failComplete=false).first,mic,held,FakeEngine {throw StackOverflowError("stuck")})
+            controller.privateSession(true);controller.start();mic.done(CapturedAudio(TestPcm.speech1s(),temporary=true));runCurrent()
+            pump(held) {controller.state.value.phase==StudioPhase.ERROR};held.runAll()
+            assertEquals(c.getString(R.string.overlay_err_interrupted),controller.state.value.message);ran=true
+            controller.close();held.runAll()
+        }}
+        assertTrue("the check ran and passed",ran)
+    }
     /** The retry is of a take that had already ended as kept, so its Cancel deletes nothing. */
     @Test fun retryThenCancelAfterARefusedLanguageRouteKeepsTheTake()=runTest(dispatcher) {
         val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held();var captures=0
@@ -793,9 +819,35 @@ class StudioFlowControllerTest {
         val taken=savedTake(local);val id=taken.recording!!.id
         val captured=taken.copy(recording=local.modify(id) {it.copy(status=VoiceRecording.DISCARDED)})
         controller.start();forgetSync()
-        mic.done(captured);runCurrent();held.runAll();runCurrent()
+        mic.done(captured);runCurrent()
+        pump(held) {controller.state.value.phase==StudioPhase.READY};held.runAll()
+        assertNull(controller.state.value.entryId);assertFalse(id in uploads(local))
+        controller.cancel();held.runAll()
         assertFalse(local.exists(id))
         assertFalse(syncScheduled())
+        controller.close()
+    }
+    @Test fun aCancelWhileASwitchedOffTakeIsBeingMarkedDeletesIt()=runTest(dispatcher) {
+        val (local,_)=probeStore(failComplete=false);val mic=Mic();val held=Held()
+        val controller=controllerWith(local,mic,held)
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();switchHistory(false)
+        mic.done(captured);runCurrent()
+        controller.cancel();switchHistory(true)
+        repeat(20) {held.runAll();runCurrent()}
+        assertFalse(local.exists(id))
+        controller.close()
+    }
+    /** A take that cannot be marked is never processed: it is deleted at once, as before. */
+    @Test fun aTakeSwitchedOffThatCannotBeMarkedIsDeletedAndNeverSent()=runTest(dispatcher) {
+        val (local,cipher)=probeStore(failComplete=false);val mic=Mic();val held=Held();var sent=0
+        val controller=controllerWith(local,mic,held,FakeEngine {sent++;SpeechOutcome.Text("part",null)})
+        val captured=savedTake(local);val id=captured.recording!!.id
+        controller.start();switchHistory(false);cipher.failMark=true
+        mic.done(captured);runCurrent()
+        pump(held) {controller.state.value.phase==StudioPhase.ERROR};held.runAll()
+        assertEquals(0,sent);assertEquals(c.getString(R.string.l10n_fin_a_discarded),controller.state.value.message)
+        assertFalse(local.exists(id))
         controller.close()
     }
     @Test fun cancelLeavesItsStoreWorkToTheBookkeepingThread()=runTest(dispatcher) {

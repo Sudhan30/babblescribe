@@ -471,6 +471,7 @@
     <string name="speech_loading_language_model">Cargando el modelo de %1$s</string>
     <string name="studio_private_temporary">Las sesiones privadas no se guardan en el historial ni se sincronizan. Un servicio de voz o tu servidor siguen recibiendo el audio, salvo que ese paso omita las sesiones privadas.</string>
     <string name="studio_retry_reuses">Reintentar usa la misma grabación. El audio guardado permanece en Notas.</string>
+    <string name="studio_retry_same">Reintentar usa la misma grabación.</string>
     <string name="studio_private_chip">Sesión privada</string>
     <string name="studio_interrupted_kept">El procesamiento se detuvo de forma inesperada. Tu audio se guarda en Notas.</string>
     <string name="studio_nothing_kept">El audio se guarda en Notas, donde Transcribir de nuevo lo intentará igualmente.</string>
@@ -687,10 +688,11 @@
     <string name="archive_restored">Se restauraron %1$d grabaciones</string>
     <string name="server_sync_title">Sincronizar grabaciones guardadas</string>
     <string name="server_sync_section">Grabaciones en tu servidor</string>
-    <string name="server_sync_needs">Copia cada grabación guardada en tu servidor, uses el servicio de voz que uses. Necesita la función de grabaciones en tu servidor.</string>
+    <string name="server_sync_needs">Copia las grabaciones a tu servidor. Las de otra dirección de servidor y las antiguas hechas con un servicio en la nube se quedan en este teléfono. Necesita la función de grabaciones en tu servidor.</string>
     <string name="server_sync_now">Sincronizar ahora</string>
     <string name="server_restore_button">Restaurar grabaciones desde tu servidor</string>
     <string name="server_synced_count">Grabaciones sincronizadas con tu servidor GPU: %1$d</string>
+    <string name="server_synced_some_skipped">Grabaciones sincronizadas con tu servidor GPU: %1$d. Se quedan en este teléfono, hechas para otra dirección de servidor u otro servicio: %2$d</string>
     <string name="server_restored">Se restauraron %1$d grabaciones desde tu servidor GPU</string>
     <string name="archive_summary">Guarda una copia cifrada de tus grabaciones en cualquier lugar.</string>
     <string name="archive_section">Archivo de voz</string>

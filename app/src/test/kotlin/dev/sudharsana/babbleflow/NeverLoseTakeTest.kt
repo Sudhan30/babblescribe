@@ -164,6 +164,112 @@ class NeverLoseTakeTest {
         assertFalse(store.exists(audio.recording!!.id))
     }
 
+    // History switched off WHILE recording: the take is handled like one started with history off
+
+    private fun uploads()=ArrayList<String>().also {up->runBlocking {VoiceSyncWorker.syncRecords(store,{false}) {up+=it}}}
+    private fun assertNotKept(controller:StudioController,id:String) {
+        assertTrue("nothing is saved to Notes",runBlocking {history.entries()}.isEmpty())
+        assertNull(controller.state.value.entryId)
+        assertFalse("nothing is synced",id in uploads())
+        if(store.exists(id))assertEquals(VoiceRecording.DISCARDED,store.get(id).status)
+    }
+    private fun switchedOffWhileRecording(alreadyMarked:Boolean)=runTest(dispatcher) {
+        val mic=Mic();var calls=0
+        val controller=controller(mic,StudioSpeechProcessor {_,_->calls++;StudioText("spoken words")})
+        controller.start();historyOn(false);controller.stop()
+        var audio=take();val id=audio.recording!!.id
+        // What the capture thread writes when it sees history off as the take ends.
+        if(alreadyMarked)audio=audio.copy(recording=store.modify(id) {it.copy(status=VoiceRecording.DISCARDED)})
+        mic.done(audio);settle(controller);afterwards(controller)
+        assertEquals(1,calls);assertEquals(StudioPhase.READY,controller.state.value.phase)
+        assertEquals("spoken words",controller.state.value.text?.text)
+        assertEquals(c.getString(R.string.l10n_fin_a_not_saved),controller.state.value.message)
+        assertNotKept(controller,id)
+        controller.cancel();afterwards(controller)
+        assertFalse("the audio goes when the result is closed",store.exists(id))
+    }
+    @Test fun `history switched off while recording still gives the words and keeps nothing`()=switchedOffWhileRecording(alreadyMarked=false)
+    @Test fun `a take the capture thread marked is transcribed too`()=switchedOffWhileRecording(alreadyMarked=true)
+
+    @Test fun `a take switched off while recording keeps Retry on failure and stays out of Notes with history on again`()=runTest(dispatcher) {
+        val mic=Mic();var calls=0
+        val controller=controller(mic,StudioSpeechProcessor {_,_->if(calls++==0)throw SpeechFailed(FailureKind.OFFLINE,Delivery.NOT_SENT,"No connection");StudioText("second time")})
+        controller.start();historyOn(false)
+        val audio=take();val id=audio.recording!!.id
+        mic.done(audio);settle(controller);afterwards(controller)
+        assertEquals(StudioPhase.ERROR,controller.state.value.phase);assertTrue(controller.state.value.retry)
+        assertTrue(store.exists(id));assertNotKept(controller,id)
+        assertEquals(TakeHold.TEMPORARY_AUDIO,controller.takeHeldFor(SURFACE_KEYBOARD))
+        historyOn(true)
+        controller.retry();settle(controller);afterwards(controller)
+        assertEquals("second time",controller.state.value.text?.text)
+        assertNotKept(controller,id)
+        controller.cancel();afterwards(controller)
+        assertFalse(store.exists(id));assertTrue(history.entries().isEmpty())
+    }
+
+    @Test fun `history switched on again before the words arrive saves nothing`()=runTest(dispatcher) {
+        val mic=Mic();val pending=CompletableDeferred<StudioText>()
+        val controller=controller(mic,StudioSpeechProcessor {_,_->pending.await()})
+        controller.start();historyOn(false)
+        val audio=take();val id=audio.recording!!.id
+        mic.done(audio);until("not transcribing") {store.get(id).status==VoiceRecording.DISCARDED}
+        assertTrue("Stop transcription asks first",controller.stopLosesAudio())
+        historyOn(true);pending.complete(StudioText("late words"));settle(controller);afterwards(controller)
+        assertEquals("late words",controller.state.value.text?.text)
+        assertNotKept(controller,id)
+    }
+
+    @Test fun `a close during the transcription of a take switched off while recording deletes it`()=runTest(dispatcher) {
+        val mic=Mic();val controller=controller(mic,StudioSpeechProcessor {_,_->awaitCancellation()})
+        controller.start();historyOn(false)
+        val audio=take();val id=audio.recording!!.id
+        mic.done(audio);until("not transcribing") {controller.stopLosesAudio() && store.get(id).status==VoiceRecording.DISCARDED}
+        historyOn(true);controller.cancel();afterwards(controller)
+        assertFalse(store.exists(id));assertTrue(history.entries().isEmpty())
+    }
+
+    @Test fun `audio left by a stopped app is deleted at the next start`()=runTest(dispatcher) {
+        val mic=Mic();val controller=controller(mic,StudioSpeechProcessor {_,_->StudioText("words")})
+        controller.start();historyOn(false)
+        val audio=take();val id=audio.recording!!.id
+        mic.done(audio);settle(controller);afterwards(controller)
+        assertTrue("the result is still open",store.exists(id))
+        // Android stops the app: nothing closes the take, and the next start has no job for it, with history on again.
+        historyOn(true);LiveWork.clearForTest();DiscardedTakes.sweep(c)
+        assertFalse(store.exists(id));assertTrue(history.entries().isEmpty())
+    }
+
+    @Test fun `an empty take switched off while recording is deleted at once`()=runTest(dispatcher) {
+        val mic=Mic();val controller=controller(mic,StudioSpeechProcessor {_,_->StudioText("words")})
+        controller.start();historyOn(false)
+        val id=UUID.randomUUID().toString();store.create(id,16000)
+        mic.done(CapturedAudio(recording=store.modify(id) {it.copy(status="saved")},store=store));runCurrent();afterwards(controller)
+        assertEquals(StudioFault.NO_SPEECH,controller.state.value.failure?.fault)
+        assertFalse(store.exists(id))
+    }
+
+    @Test fun `no speech on a marked take does not say it is in Notes, with history on again`()=runTest(dispatcher) {
+        val mic=Mic();val pending=CompletableDeferred<StudioText>()
+        val controller=controller(mic,StudioSpeechProcessor {_,_->pending.await()})
+        controller.start();historyOn(false)
+        val audio=take();val id=audio.recording!!.id
+        mic.done(audio);until("not transcribing") {store.get(id).status==VoiceRecording.DISCARDED && controller.stopLosesAudio()}
+        historyOn(true);pending.complete(StudioText(""));settle(controller)
+        val said=controller.state.value.message
+        assertFalse(said,said.contains(c.getString(R.string.studio_no_speech_kept)) || said.contains(c.getString(R.string.studio_nothing_kept)))
+    }
+
+    @Test fun `a take started with history off is as before`()=runTest(dispatcher) {
+        historyOn(false)
+        val mic=Mic();val controller=controller(mic,StudioSpeechProcessor {_,_->StudioText("off words")})
+        controller.start();historyOn(true)
+        mic.done(CapturedAudio(TestPcm.speech1s(),temporary=true));settle(controller)
+        assertEquals("off words",controller.state.value.text?.text)
+        assertEquals(c.getString(R.string.l10n_fin_a_not_saved),controller.state.value.message)
+        assertTrue(history.entries().isEmpty())
+    }
+
     // Item 3: what Stop transcription would lose
 
     @Test fun `Stop asks for a temporary take that is not transcribed yet, also while its audio is still being saved`()=runTest(dispatcher) {
