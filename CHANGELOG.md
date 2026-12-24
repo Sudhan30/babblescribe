@@ -22,7 +22,7 @@ the app, it does not belong here.
 * Fixed: Delete all, and deleting a note, now also remove shared files that are waiting, paused or failed, so Continue cannot bring them back.
 * Fixed: Delete all now finishes even if you rotate the phone while it runs.
 * Fixed: forgetting your server now stops syncing with it and removes its token from deletions that are still waiting. They are sent only if you pair that address again.
-* Fixed: a shared file now waits while Save notes in history is off, and Delete all says when a shared file is in the way.
+* Fixed: a shared file that has not started yet now waits while Save notes in history is off, and Delete all says when a shared file is in the way.
 * Fixed: a server copy you asked to delete is no longer given up on when the server answers that it cannot find the page.
 * Fixed: the Delete all count now includes notes that cannot be read.
 * Fixed: audio of a saved note that could stay hidden after Android closed the app now returns to the note.
@@ -32,7 +32,11 @@ the app, it does not belong here.
 * Fixed: words you put back while a save is running are no longer replaced by the saved text.
 * Fixed: closing a result while it is being saved no longer brings it back or deletes audio that its note uses.
 * Fixed: one note that cannot be read no longer stops Save changes on the Recorder.
-* Fixed: if you turn history off during a recording, BabbleScribe now asks before it drops that recording, and keeps Retry.
+* Fixed: turning Save notes in history off while you are recording no longer throws the take away. You still get the words and can retry, and it is not saved to Notes or synced.
+* Fixed: turning history off while a take is being transcribed now asks before the take is dropped, and keeps Retry.
+* Fixed: recording sync no longer stops at a recording marked for another server or a cloud service. Such recordings stay on this phone, the rest sync, and Sync now says how many stayed.
+* Fixed: after processing stops unexpectedly, the app says your audio is in Notes only when it is there.
+* Fixed: the floating mic and the voice keyboard no longer say your audio is kept in Notes, or offer to open it, when Notes does not list it.
 * Fixed: Save as note works after the recording's audio was deleted from Notes.
 * Fixed: speech keeps working with a server name that has two addresses when one of them does not answer, without restarting the app.
 * Fixed: a very quick tap on Polish my dictation, before your phone has been checked, no longer turns polishing on without asking or tells you to set it up later when your phone is ready.
