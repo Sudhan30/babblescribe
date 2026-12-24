@@ -26,7 +26,6 @@ internal object SpeechHttp {
     const val RESPONSE_CAP = 2_000_000L
     private const val ERROR_SNIPPET_BYTES = 4096L
     private const val INTERRUPTED = "Connection interrupted. Retry transcription or record again."
-    private const val CONNECT_TIMED_OUT = "Connect timed out"
     const val TOO_LARGE = "Transcription response is too large"
 
     /**
@@ -136,7 +135,7 @@ internal object SpeechHttp {
                 tracker.stopTimer()
                 // Giving up on the connection cancels the call too. That is not the person's Cancel or a Phone only one: it is an unreachable server.
                 val gaveUp = tracker.gaveUp
-                val cause = if (gaveUp) IOException(tracker.connectFailure ?: CONNECT_TIMED_OUT) else e
+                val cause = if (gaveUp) IOException(tracker.connectFailure) else e
                 if (continuation.isActive) continuation.resume(OpenAiTranscriptionEngine.classifyFailure(cause, tracker.bodySent, userCancelled.get(), phoneOnlyCancel = !gaveUp && call.isCanceled()))
             }
 

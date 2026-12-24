@@ -262,7 +262,7 @@ class SpeechOtherAddressTest {
         val out = runBlocking { engine(client(silent.first())).transcribe(request, StepDeadline(connectMs = 300, callMs = 30_000)) } as SpeechOutcome.Failed
         assertEquals(true, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 10_000)
         assertFailed(out, FailureKind.OFFLINE, Delivery.NOT_SENT)
-        assertEquals("Connect timed out", out.note)
+        assertEquals("Connection failed", out.note)
     }
 
     @Test fun `an answer slower than the connect limit still arrives, on a new and on a reused connection`() {
