@@ -691,7 +691,7 @@ internal data class PreviewRead(val preview: SpeechPreview?)
 @Composable private fun RouteBadge(preview: SpeechPreview?) {
     val text = stringResource(routeBadgeText(preview?.route ?: PreviewRoute.PHONE))
     val goesTo = stringResource(R.string.l10n_st_route_goes_to, text)
-    val identity = if (preview != null) Modifier.testTag("route-badge") else Modifier.alpha(0f)
+    val identity = if (preview != null) Modifier.testTag("route-badge") else Modifier.testTag("route-badge-room").alpha(0f)
     val semantics = if (preview != null) Modifier.semantics(mergeDescendants = true) { contentDescription = goesTo } else Modifier.clearAndSetSemantics {}
     StatusBadge(
         text, identity.then(semantics),
