@@ -687,10 +687,11 @@
     <string name="archive_restored">已恢复 %1$d 段录音</string>
     <string name="server_sync_title">同步已保存的录音</string>
     <string name="server_sync_section">服务器上的录音</string>
-    <string name="server_sync_needs">无论使用哪个语音服务，都会将每条已保存的录音复制到你的服务器。需要你的服务器启用录音功能。</string>
+    <string name="server_sync_needs">将录音复制到你的服务器。属于其他服务器的录音，以及以前使用云服务生成的录音，会留在此手机上。需要你的服务器启用录音功能。</string>
     <string name="server_sync_now">立即同步</string>
     <string name="server_restore_button">从你的服务器恢复录音</string>
     <string name="server_synced_count">已同步到你的 GPU 服务器的录音：%1$d</string>
+    <string name="server_synced_some_skipped">已同步到你的 GPU 服务器的录音：%1$d。为其他服务器或服务生成、留在此手机上的录音：%2$d</string>
     <string name="server_restored">已从你的 GPU 服务器恢复 %1$d 段录音</string>
     <string name="archive_summary">把录音的加密副本保存到任何地方。</string>
     <string name="archive_section">语音归档</string>

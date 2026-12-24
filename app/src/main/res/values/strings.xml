@@ -692,10 +692,11 @@
     <string name="archive_restored">Restored %1$d recordings</string>
     <string name="server_sync_title">Sync saved recordings</string>
     <string name="server_sync_section">Recordings on your server</string>
-    <string name="server_sync_needs">Copies every saved recording to your server, whichever speech service you use. Needs the recordings feature on your server.</string>
+    <string name="server_sync_needs">Copies recordings to your server. Those for another server, and older cloud service ones, stay on this phone. Needs your server’s recordings feature.</string>
     <string name="server_sync_now">Sync now</string>
     <string name="server_restore_button">Restore recordings from your server</string>
     <string name="server_synced_count">Recordings synced to your GPU server: %1$d</string>
+    <string name="server_synced_some_skipped">Recordings synced to your GPU server: %1$d. Left on this phone, made for another server or service: %2$d</string>
     <string name="server_restored">Restored %1$d recordings from your GPU server</string>
     <string name="archive_summary">Save an encrypted copy of your recordings anywhere.</string>
     <string name="archive_section">Voice archive</string>

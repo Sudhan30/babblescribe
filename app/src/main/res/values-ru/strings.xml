@@ -687,10 +687,11 @@
     <string name="archive_restored">Восстановлено записей: %1$d</string>
     <string name="server_sync_title">Синхронизировать сохранённые записи</string>
     <string name="server_sync_section">Записи на вашем сервере</string>
-    <string name="server_sync_needs">Копирует каждую сохранённую запись на ваш сервер, какой бы речевой сервис вы ни использовали. Нужна функция записей на вашем сервере.</string>
+    <string name="server_sync_needs">Копирует записи на ваш сервер. Записи для другого сервера и старые записи, сделанные через облачный сервис, остаются на этом телефоне. Нужна функция записей на вашем сервере.</string>
     <string name="server_sync_now">Синхронизировать сейчас</string>
     <string name="server_restore_button">Восстановить записи с вашего сервера</string>
     <string name="server_synced_count">Записей синхронизировано с вашим сервером GPU: %1$d</string>
+    <string name="server_synced_some_skipped">Записей синхронизировано с вашим сервером GPU: %1$d. Осталось на этом телефоне, так как они сделаны для другого сервера или сервиса: %2$d</string>
     <string name="server_restored">Восстановлено записей с вашего сервера GPU: %1$d</string>
     <string name="archive_summary">Сохраните зашифрованную копию своих записей где угодно.</string>
     <string name="archive_section">Голосовой архив</string>

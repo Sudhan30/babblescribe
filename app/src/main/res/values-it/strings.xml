@@ -687,10 +687,11 @@
     <string name="archive_restored">%1$d registrazioni ripristinate</string>
     <string name="server_sync_title">Sincronizza le registrazioni salvate</string>
     <string name="server_sync_section">Registrazioni sul tuo server</string>
-    <string name="server_sync_needs">Copia ogni registrazione salvata sul tuo server, qualunque servizio vocale usi. Richiede la funzione registrazioni sul tuo server.</string>
+    <string name="server_sync_needs">Copia le registrazioni sul tuo server. Quelle di un altro server e quelle vecchie fatte con un servizio cloud restano su questo telefono. Richiede la funzione registrazioni sul tuo server.</string>
     <string name="server_sync_now">Sincronizza ora</string>
     <string name="server_restore_button">Ripristina le registrazioni dal tuo server</string>
     <string name="server_synced_count">Registrazioni sincronizzate con il tuo server GPU: %1$d</string>
+    <string name="server_synced_some_skipped">Registrazioni sincronizzate con il tuo server GPU: %1$d. Rimaste su questo telefono, fatte per un altro server o servizio: %2$d</string>
     <string name="server_restored">%1$d registrazioni ripristinate dal tuo server GPU</string>
     <string name="archive_summary">Salva ovunque una copia cifrata delle tue registrazioni.</string>
     <string name="archive_section">Archivio vocale</string>

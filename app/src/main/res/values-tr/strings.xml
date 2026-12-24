@@ -687,10 +687,11 @@
     <string name="archive_restored">%1$d kayıt geri yüklendi</string>
     <string name="server_sync_title">Kayıtlı ses kayıtlarını eşitle</string>
     <string name="server_sync_section">Sunucunuzdaki kayıtlar</string>
-    <string name="server_sync_needs">Hangi konuşma hizmetini kullanırsanız kullanın, kayıtlı her sesi sunucunuza kopyalar. Sunucunuzda kayıtlar özelliğinin açık olması gerekir.</string>
+    <string name="server_sync_needs">Kayıtları sunucunuza kopyalar. Başka bir sunucuya ait olanlar ve bulut hizmetiyle yapılmış eski kayıtlar bu telefonda kalır. Sunucunuzda kayıtlar özelliğinin açık olması gerekir.</string>
     <string name="server_sync_now">Şimdi eşitle</string>
     <string name="server_restore_button">Kayıtları sunucunuzdan geri yükle</string>
     <string name="server_synced_count">GPU sunucunuzla eşitlenen kayıtlar: %1$d</string>
+    <string name="server_synced_some_skipped">GPU sunucunuzla eşitlenen kayıtlar: %1$d. Başka bir sunucu veya hizmet için yapıldığından bu telefonda kalanlar: %2$d</string>
     <string name="server_restored">%1$d kayıt GPU sunucunuzdan geri yüklendi</string>
     <string name="archive_summary">Ses kayıtlarınızın şifreli bir kopyasını istediğiniz yere kaydedin.</string>
     <string name="archive_section">Ses arşivi</string>

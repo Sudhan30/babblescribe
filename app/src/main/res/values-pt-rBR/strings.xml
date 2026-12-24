@@ -687,10 +687,11 @@
     <string name="archive_restored">%1$d gravações restauradas</string>
     <string name="server_sync_title">Sincronizar gravações salvas</string>
     <string name="server_sync_section">Gravações no seu servidor</string>
-    <string name="server_sync_needs">Copia todas as gravações salvas para o seu servidor, seja qual for o serviço de fala usado. Precisa do recurso de gravações no seu servidor.</string>
+    <string name="server_sync_needs">Copia as gravações para o seu servidor. As de outro servidor e as antigas feitas com um serviço na nuvem ficam neste telefone. Precisa do recurso de gravações no seu servidor.</string>
     <string name="server_sync_now">Sincronizar agora</string>
     <string name="server_restore_button">Restaurar gravações do seu servidor</string>
     <string name="server_synced_count">Gravações sincronizadas com seu servidor GPU: %1$d</string>
+    <string name="server_synced_some_skipped">Gravações sincronizadas com seu servidor GPU: %1$d. Ficaram neste telefone, feitas para outro servidor ou serviço: %2$d</string>
     <string name="server_restored">%1$d gravações restauradas do seu servidor GPU</string>
     <string name="archive_summary">Salve uma cópia criptografada das suas gravações em qualquer lugar.</string>
     <string name="archive_section">Arquivo de voz</string>

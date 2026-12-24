@@ -343,25 +343,36 @@ class StudioController(
             {pcm->sessionScope.launch {if(ticket!=generation) {noteStopped(taken,pcm);pcm.dispose();return@launch}
                 if(ticket==generation) {
                 this@StudioController.source=null
+                var heard=pcm
+                var switchedOff=false
                 if(pcm.recording!=null && pcm.store!=null && !pcm.temporary) {
-                    // Deleting writes, decrypts the pairing and deletes files, so it runs on the bookkeeping thread.
-                    val kept=if(keeps(taken,pcm.recording))Kept.YES else withContext(bookkeeping) {applyHistory(taken,pcm.store,pcm.recording)}
-                    if(ticket!=generation) {pcm.dispose();return@launch}
-                    if(kept!=Kept.YES) {
-                        val message=context.getString(if(kept==Kept.DELETED)R.string.l10n_fin_a_discarded else R.string.leftover_delete_failed)
-                        abandonTake();mutable.update {it.copy(phase=StudioPhase.ERROR,message=message,retry=false,failure=StudioFailure(fault=StudioFault.DISCARDED))};return@launch
+                    if(keeps(taken,pcm.recording))VoiceSyncWorker.schedule(context)
+                    else {
+                        // History was switched off while recording. The take goes on like one started with it off: the policy saves nothing, and
+                        // the mark keeps it out of Notes and sync until its result is closed (or the next start) deletes it.
+                        val marked=withContext(bookkeeping) {runCatching {pcm.store.modify(pcm.recording.id) {it.copy(status=VoiceRecording.DISCARDED)}}.getOrNull()}
+                        if(marked==null) {
+                            // A take that cannot be marked is never processed: it is deleted now.
+                            val gone=withContext(bookkeeping) {DiscardedTakes.purge(pcm.store,pcm.recording.id,enqueueServerDelete,deleteRecording)}
+                            if(ticket!=generation) {pcm.dispose();return@launch}
+                            val message=context.getString(if(gone)R.string.l10n_fin_a_discarded else R.string.leftover_delete_failed)
+                            abandonTake();mutable.update {it.copy(phase=StudioPhase.ERROR,message=message,retry=false,failure=StudioFailure(fault=StudioFault.DISCARDED))};return@launch
+                        }
+                        heard=pcm.copy(recording=marked)
+                        if(ticket!=generation) {noteStopped(taken,heard);pcm.dispose();return@launch}
+                        switchedOff=true;doomed=pcm.store to marked.id;policy=HistoryPolicy(false,taken?.epoch ?: 0)
                     }
-                    VoiceSyncWorker.schedule(context)
                 }
-                if(pcm.empty || pcm.peak<64) {
+                if(heard.empty || heard.peak<64) {
+                    if(switchedOff)resetAudio()
                     abandonTake();pcm.dispose();mutable.update {it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.l10n_fin_a_no_speech),level=0f,retry=false,failure=StudioFailure(fault=StudioFault.NO_SPEECH))}
                 } else {
-                    audio=pcm;capturedPolicy=taken
+                    audio=heard;capturedPolicy=taken
                     // The take's audio exists: the switch is spent (an ephemeral take never spends it). The take stays private through [StudioState.takePrivate].
                     if(!mutable.value.ephemeral)mutable.update {if(it.sessionId==id)it.copy(privateSession=false) else it}
                     if(selected.pairLanguage==null) {
-                        runCatching {phoneOnlyRefresh(selected)}.onSuccess {process(ticket,pcm,it)}.onFailure {noModelStop(ticket,it)}
-                    } else finishPairTake(ticket,pcm,selected)
+                        runCatching {phoneOnlyRefresh(selected)}.onSuccess {process(ticket,heard,it)}.onFailure {noModelStop(ticket,it)}
+                    } else finishPairTake(ticket,heard,selected)
                 }
             }}},
             {error->sessionScope.launch {dropUnsavedTake(taken,takeId);if(ticket==generation) {this@StudioController.source=null;abandonTake();mutable.update {it.copy(phase=StudioPhase.ERROR,message=error,retry=false,level=0f,failure=StudioFailure(fault=if(Problems.isLowStorageMessage(error))StudioFault.LOW_STORAGE else StudioFault.MIC_UNAVAILABLE))}}}}
@@ -528,7 +539,7 @@ class StudioController(
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(_:Exception) {
                 if(ticket==generation)markIfDisallowed()
-                if(ticket==generation)mutable.update {it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.studio_interrupted_kept),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED))}
+                if(ticket==generation)mutable.update {it.copy(phase=StudioPhase.ERROR,message=interruptedMessage(),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED))}
             }
         }
         processing=job
@@ -536,7 +547,7 @@ class StudioController(
         job.invokeOnCompletion {cause->
             if(cause is CancellationException)return@invokeOnCompletion
             if(ticket==generation && processing===job && mutable.value.phase==StudioPhase.PROCESSING)markIfDisallowed()
-            mutable.update {if(ticket==generation && processing===job && it.phase==StudioPhase.PROCESSING)it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.studio_interrupted_kept),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED)) else it}
+            mutable.update {if(ticket==generation && processing===job && it.phase==StudioPhase.PROCESSING)it.copy(phase=StudioPhase.ERROR,message=interruptedMessage(),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED)) else it}
         }
         job.start()
     }
@@ -837,7 +848,7 @@ class StudioController(
         job?.invokeOnCompletion {cause->
             if(cause is CancellationException)return@invokeOnCompletion
             if(ticket==generation && mutable.value.phase==StudioPhase.PROCESSING)markIfDisallowed()
-            mutable.update {if(ticket==generation && it.phase==StudioPhase.PROCESSING)it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.studio_interrupted_kept),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED)) else it}
+            mutable.update {if(ticket==generation && it.phase==StudioPhase.PROCESSING)it.copy(phase=StudioPhase.ERROR,message=interruptedMessage(),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED)) else it}
         }
     }
     /** The voice command trigger phrase while voice commands are on. A take that holds it is a command, so no snippet touches it. */
@@ -1060,6 +1071,11 @@ class StudioController(
      * was switched off during its take, which Notes does not show.
      */
     private fun onlyCopyHere(pcm:CapturedAudio?):Boolean = pcm!=null && (pcm.temporary || (pcm.recording!=null && doomed?.second==pcm.recording.id))
+    /** Says the audio is in Notes only for a take that is listed there. */
+    private fun interruptedMessage():String {
+        val pcm=audio
+        return context.getString(if(pcm?.recording!=null && !onlyCopyHere(pcm))R.string.studio_interrupted_kept else R.string.overlay_err_interrupted)
+    }
     /** Drops a finished failure for [sessionId] and its in-memory audio. A saved recording stays in Notes. Does nothing for a newer session. */
     fun dismissError(sessionId:String) {
         val s=mutable.value
@@ -1126,13 +1142,13 @@ class StudioController(
                     process(ticket,pcm,fresh,resume=true,loading=loading,loadOnce=true)
                 } catch(cancelled:CancellationException) {throw cancelled}
                 catch(_:Exception) {
-                    if(ticket==generation)mutable.update {it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.studio_interrupted_kept),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED))}
+                    if(ticket==generation)mutable.update {it.copy(phase=StudioPhase.ERROR,message=interruptedMessage(),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED))}
                 }
             }
             processing=job
             job.invokeOnCompletion {cause->
                 if(cause is CancellationException)return@invokeOnCompletion
-                mutable.update {if(ticket==generation && processing===job && it.phase==StudioPhase.PROCESSING)it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.studio_interrupted_kept),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED)) else it}
+                mutable.update {if(ticket==generation && processing===job && it.phase==StudioPhase.PROCESSING)it.copy(phase=StudioPhase.ERROR,message=interruptedMessage(),retry=audio!=null,failure=StudioFailure(fault=StudioFault.INTERRUPTED)) else it}
             }
             job.start();return
         }

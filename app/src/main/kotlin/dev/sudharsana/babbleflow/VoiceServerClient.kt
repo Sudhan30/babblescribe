@@ -42,6 +42,9 @@ class NotPairedException(message:String):IllegalStateException(message)
 /** Nothing of this take may be sent: it is marked [VoiceRecording.DISCARDED], or it is held while history is off. Not a failure and never a retry. */
 class DiscardedRecording:IllegalStateException()
 
+/** The recording is stamped with another address: another server's, or (up to 0.35.0) a speech service's. It is never sent here and nothing about it changes. */
+class OtherServerRecording:IllegalStateException("This recording belongs to a different paired server")
+
 /**
  * Counts removals of the paired server (Forget, or deleting its connection), so nothing goes on talking to it with an address and token read
  * before. A client reads [mark] BEFORE it captures them, and every request it makes carries that number: a removal that started since stops the
@@ -155,11 +158,11 @@ class VoiceServerClient(private val context:Context,
     suspend fun sync(store:VoiceRecordingStore,id:String)=syncMutex.withLock {withContext(Dispatchers.IO) {
         try {
             if(!context.appPrefs().getBoolean("voice_server_sync",true))return@withContext
-            uploadable(store,id)
+            // Before the first request, so a recording that stays on the phone asks the server nothing.
+            uploadable(store,id).let {if(it.serverUrl.isNotBlank() && it.serverUrl!=base)throw OtherServerRecording()}
             val caps=capabilities();check(caps.optBoolean("recording_library")) {"Recording library is not activated on your server"}
             val record=uploadable(store,id)
             check(record.status!="recording") {"Stop recording before syncing"}
-            check(record.serverUrl.isBlank() || record.serverUrl==base) {"This recording belongs to a different paired server"}
             // Marked as this server's before the first request: a delete that reads the record while the upload is in flight must see a copy may exist.
             if(record.serverUrl.isBlank())store.modify(id) {it.copy(serverUrl=base)}
             // Read again after the server's name is on it: a mark that came first stops here, a later one sees a copy may exist.
@@ -195,6 +198,8 @@ class VoiceServerClient(private val context:Context,
             store.modify(id) {it.copy(serverUrl=base,message=context.getString(R.string.l10n_srv_vs_synced))}
         } catch(refused:DiscardedRecording) {
             throw refused
+        } catch(elsewhere:OtherServerRecording) {
+            throw elsewhere
         } catch(e:Exception) {
             if(!PairedForgets.stale(since))runCatching {store.modify(id) {it.copy(message=e.message ?: context.getString(R.string.l10n_srv_vs_sync_pending))}}
             throw e
