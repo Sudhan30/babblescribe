@@ -134,11 +134,14 @@ class ForgetStopsEverythingTest : PolishStylesFixture() {
         PolishFlows.save(c, PolishFlow(1, true, listOf(FlowStep(PAIRED_SERVER_ID, addedAt = 1, id = "c-p"), FlowStep("b", addedAt = 1, id = "c-b", model = "model-b"))))
         val route = CleanupRouting.capture(c)!!
         onRequest = { r -> if (r.path!!.endsWith("/capabilities")) MockResponse().setBody(oldCaps) else { forgetMidRequest(); ok().setSocketPolicy(SocketPolicy.NO_RESPONSE) } }
-        val result = runBlocking { AndroidDictationCleaner(c).clean(CleanupDocument({ sequenceOf("hello there") }), route, "en", emptyList()) {} }
+        // Held here, so Forget has cancelled the request and cannot yet remove the server until polishing has ended.
+        val result = synchronized(VoiceDeletionQueue.lock) {
+            runBlocking { AndroidDictationCleaner(c).clean(CleanupDocument({ sequenceOf("hello there") }), route, "en", emptyList()) {} }
+        }
         assertTrue(forgotten.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(emptyList<String>(), others.toList())
         assertEquals("hello there", result.text)
         assertEquals("raw_fallback", result.outcome)
-        assertEquals(emptyList<String>(), others.toList())
     }
 
     private fun send(url: String, token: String?) = runBlocking {

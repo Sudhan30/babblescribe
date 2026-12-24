@@ -107,16 +107,24 @@ class ForgetReviewTest : PolishStylesFixture() {
         onRequest = { forgetMidRequest(); ok().setSocketPolicy(SocketPolicy.NO_RESPONSE) }
         it.privateSession(true); it.start(); mic.done(take()); settle(it)
         assertTrue(forgotten.await(10, TimeUnit.SECONDS))
-        assertEquals(Problems.SERVER_FORGOTTEN, it.state.value.message)
-        assertTrue(it.state.value.retry)
+        assertEquals(standing(it), Problems.SERVER_FORGOTTEN, it.state.value.message)
+        assertTrue(standing(it), it.state.value.retry)
+        // The stopped run is over, so it cannot write over the run that Retry starts.
+        assertTrue(standing(it), it.processingJobForTest()?.isCompleted == true)
         onRequest = { ok() }
+    }
+    /** The take became words; if not, the failure says where it stands. */
+    private fun assertWords(it: StudioController) = assertEquals(standing(it), "ok", it.state.value.text?.text)
+    private fun standing(it: StudioController) = it.state.value.let { s ->
+        "phase=${s.phase} message=${s.message} retry=${s.retry} failure=${s.failure} seen=${seen.toList()} others=${others.toList()} " +
+            "read=${server.requestCount} forgetMark=${PairedForgets.mark()} gateHeld=${LabelGate.holding()} job=${it.processingJobForTest()}"
     }
     private fun notice(vararg steps: String) = c.getString(R.string.studio_retry_now_uses, steps.joinToString(", "))
     private fun TestScope.toldFirst(it: StudioController, vararg steps: String) {
         it.retry(); settle(it)
-        assertEquals(notice(*steps), it.state.value.message)
-        assertEquals(StudioPhase.ERROR, it.state.value.phase)
-        assertTrue(it.state.value.retry)
+        assertEquals(standing(it), notice(*steps), it.state.value.message)
+        assertEquals(standing(it), StudioPhase.ERROR, it.state.value.phase)
+        assertTrue(standing(it), it.state.value.retry)
     }
 
     @Test fun `a private take stopped by Forget names the next service, and the second Retry turns it into words`() = runTest(dispatcher) {
@@ -125,7 +133,7 @@ class ForgetReviewTest : PolishStylesFixture() {
         toldFirst(controller, "Conn b")
         assertEquals("nothing is sent by the first tap", emptyList<String>(), others.toList())
         controller.retry(); settle(controller)
-        assertEquals("ok", controller.state.value.text?.text)
+        assertWords(controller)
         assertEquals(1, others.size); assertEquals(1, seen.size)
         assertTrue(controller.state.value.privateResult)
     }
@@ -137,7 +145,7 @@ class ForgetReviewTest : PolishStylesFixture() {
         toldFirst(controller, "GPU")
         assertEquals(1, seen.size)
         controller.retry(); settle(controller)
-        assertEquals("ok", controller.state.value.text?.text)
+        assertWords(controller)
         assertEquals(2, seen.size)
     }
 
@@ -150,7 +158,7 @@ class ForgetReviewTest : PolishStylesFixture() {
         second(); flow(next)
         toldFirst(controller, "Conn b")
         controller.retry(); settle(controller)
-        assertEquals("ok", controller.state.value.text?.text)
+        assertWords(controller)
     }
 
     @Test fun `a step that sits out private takes is never given the take`() = runTest(dispatcher) {
@@ -175,7 +183,7 @@ class ForgetReviewTest : PolishStylesFixture() {
         second(); flow(next); cloudPolishingBehind()
         val controller = controller()
         flippedTake(controller) { forget() }
-        assertEquals("ok", controller.state.value.text?.text)
+        assertWords(controller)
         assertEquals("none", controller.state.value.text?.cleanupOutcome)
         assertEquals(emptyList<String>(), polishRequests())
     }
@@ -190,7 +198,7 @@ class ForgetReviewTest : PolishStylesFixture() {
         toldFirst(controller, "Conn b")
         assertEquals(emptyList<String>(), others.toList())
         controller.retry(); settle(controller)
-        assertEquals("ok", controller.state.value.text?.text)
+        assertWords(controller)
         assertEquals(emptyList<String>(), polishRequests())
     }
 
@@ -208,10 +216,12 @@ class ForgetReviewTest : PolishStylesFixture() {
         }
         controller.recover(record)
         until("never stopped") { controller.state.value.phase == StudioPhase.ERROR }
+        // The request is cancelled before the connection is gone: wait for the whole of Forget.
+        assertTrue(forgotten.await(10, TimeUnit.SECONDS))
         assertEquals(Problems.SERVER_FORGOTTEN, controller.state.value.message)
         toldFirst(controller, "Conn b")
         controller.retry(); settle(controller)
-        assertEquals("ok", controller.state.value.text?.text)
+        assertWords(controller)
         assertEquals(emptyList<String>(), polishRequests())
         VoiceRecordingStore.resetForTest()
     }
@@ -235,7 +245,7 @@ class ForgetReviewTest : PolishStylesFixture() {
         until("never stopped") { controller.state.value.phase == StudioPhase.ERROR }
         toldFirst(controller, "Conn b")
         controller.retry(); settle(controller)
-        assertEquals("ok", controller.state.value.text?.text)
+        assertWords(controller)
         assertEquals(emptyList<String>(), polishRequests())
         VoiceRecordingStore.resetForTest()
     }
@@ -248,7 +258,7 @@ class ForgetReviewTest : PolishStylesFixture() {
         flippedTake(controller) { forget() }
         assertEquals(StudioPhase.ERROR, controller.state.value.phase)
         controller.retry(); settle(controller)
-        assertEquals("ok", controller.state.value.text?.text)
+        assertWords(controller)
         assertEquals(emptyList<String>(), polishRequests())
     }
 
@@ -260,7 +270,7 @@ class ForgetReviewTest : PolishStylesFixture() {
         assertEquals(StudioPhase.ERROR, controller.state.value.phase)
         forget(); PhoneOnly.set(c, false)
         controller.retry(); settle(controller)
-        assertEquals("ok", controller.state.value.text?.text)
+        assertWords(controller)
         assertEquals(emptyList<String>(), polishRequests())
     }
 
@@ -309,7 +319,7 @@ class ForgetReviewTest : PolishStylesFixture() {
             toldFirst(controller, "Conn b")
             assertEquals(emptyList<String>(), there.toList())
             controller.retry(); settle(controller)
-            assertEquals("ok", controller.state.value.text?.text)
+            assertWords(controller)
             assertEquals(1, there.size)
         } finally { moved.shutdown() }
     }
@@ -326,7 +336,7 @@ class ForgetReviewTest : PolishStylesFixture() {
         onRequest = { ok() }
         toldFirst(controller, "Conn b")
         controller.retry(); settle(controller)
-        assertEquals("ok", controller.state.value.text?.text)
+        assertWords(controller)
         VoiceRecordingStore.resetForTest()
     }
 
@@ -348,7 +358,7 @@ class ForgetReviewTest : PolishStylesFixture() {
         begin(controller); settle(controller)
         assertEquals(c.getString(R.string.l10n_fin_a_choose_speech), controller.state.value.message)
         controller.retry(); settle(controller)
-        assertEquals("ok", controller.state.value.text?.text)
+        assertWords(controller)
     }
 
     @Test fun `a new take forgets what an earlier one was told`() = runTest(dispatcher) {

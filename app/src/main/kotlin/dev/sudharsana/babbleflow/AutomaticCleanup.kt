@@ -161,6 +161,8 @@ object CleanupRouting {
     }
     /** The run's own style is captured again, not the saved one: a style is neither a destination nor a key, so changing it never ends a run. */
     fun current(c:Context,route:DictationCleanupRoute)=runCatching {
+        // A Forget cancels the paired server's request before the connection is gone. The settings still read as before then, so they cannot be asked.
+        if(route.steps().any {it.paired!=null && PairedForgets.stale(it.since.mark)})return@runCatching false
         if(route.chosen)return@runCatching choiceCurrent(c,route)
         // The live value of Phone and my server only, so switching it on during a take stops any cloud step at once.
         val now=capture(c,privateTake=route.gated || route.ownNetworkOnly,cloudAllowed=SpeechFlows.load(c).cloudAllowed,style=route.style)?.copy(report=route.report) ?: return@runCatching false
