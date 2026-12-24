@@ -345,6 +345,8 @@ object Connections {
         edit.putString(KEY, Connection.encode(list.filterNot { it.id == connection.id } + connection))
         if (!edit.commit()) throw ConnectionProblem(ConnectionNote.NOT_SAVED, "Could not save the connection. Nothing was changed.")
         SecureKeyStorage.saveProfileApiKey(c, connection.id, key)
+        // Paired again, or another connection with a forgotten server's address and key: those are wanted now.
+        PairedForgets.allow(connection.baseUrl, key)
         // Best effort: the legacy mirror follows the flow's first usable step. A failure here cannot undo or skip a hold.
         if (removed && mirroredHere) runCatching { SecureKeyStorage.saveServerApiKey(c, "") }
         runCatching { if (removed || SpeechFlows.load(c).steps.any { it.target == connection.id }) SpeechFlows.save(c, SpeechFlows.load(c)) }
@@ -388,7 +390,35 @@ object Connections {
     fun remove(c: Context, connection: Connection) {
         if (connection.kind != ConnectionKind.PAIRED) return removeNow(c, connection)
         // Nothing goes on talking to the server, and no waiting server delete keeps its token. A failure in the queue stops with nothing removed.
-        PairedForgets.removing { synchronized(VoiceDeletionQueue.lock) { VoiceDeletionQueue.forget(c); removeNow(c, connection) } }
+        val stored = get(c, connection.id) ?: connection
+        // A token that cannot be read right now stops here, with nothing removed: it could not be refused afterwards.
+        val token = SecureKeyStorage.readableProfileApiKey(c, stored.id)
+        val origin = connectionOrigin(stored.baseUrl)
+        // Another connection the person keeps may use the same address and key: that one goes on working.
+        val kept = all(c).any { it.id != stored.id && connectionOrigin(it.baseUrl) == origin && runCatching { SecureKeyStorage.profileApiKey(c, it.id) }.getOrNull() == token }
+        PairedForgets.removing(if (kept) null else stored.baseUrl to token) {
+            // Before the flow changes, so no waiting file is started on another step in between.
+            pauseSharedFiles(c)
+            synchronized(VoiceDeletionQueue.lock) { VoiceDeletionQueue.forget(c); removeNow(c, connection) }
+            // An older copy of the token may be left where another step was noted as the selected one.
+            if (!kept && token.isNotBlank() && SecureKeyStorage.serverApiKey(c) == token) SecureKeyStorage.saveServerApiKey(c, "")
+        }
+    }
+
+    /**
+     * A shared file that already has some of its words does not go on with another step by itself: it waits for Continue. The one that is
+     * running stops on its own, and one that has not begun takes the flow as it is then.
+     */
+    private fun pauseSharedFiles(c: Context) {
+        val jobs = ShareJobs.get(c)
+        var paused = false
+        jobs.all().forEach { job ->
+            jobs.update(job.id) {
+                if (!it.state.runnable || it.piecesDone == 0 || LiveJob(it.id, LiveKind.SHARE_IMPORT) in LiveWork.jobs.value) it
+                else it.copy(state = ShareState.PAUSED_ASK, failure = ShareFailure.ROUTE_FORGOTTEN).also { paused = true }
+            }
+        }
+        if (paused) runCatching { ShareImportService.postContinueNotice(c, ShareFailure.ROUTE_FORGOTTEN) }
     }
 
     private fun removeNow(c: Context, connection: Connection) {
@@ -404,12 +434,13 @@ object Connections {
         SpeakerFlows.dropTarget(c, connection.id)
         if (WritingChoices.load(c)?.target == connection.id) WritingChoices.save(c, null)
         val removedKey = SecureKeyStorage.profileApiKey(c, connection.id)
-        write(c, all(c).filterNot { it.id == connection.id })
-        SecureKeyStorage.saveProfileApiKey(c, connection.id, "")
+        // The keys go while the connection is still listed, so a clear that fails can be tried again. The slot goes last: it says which copies to clear.
         if (removedKey.isNotBlank()) {
             if (SecureKeyStorage.groqApiKey(c) == removedKey) SecureKeyStorage.saveGroqApiKey(c, "")
             if (SecureKeyStorage.cleanupApiKey(c) == removedKey) SecureKeyStorage.saveCleanupApiKey(c, "")
         }
+        SecureKeyStorage.saveProfileApiKey(c, connection.id, "")
+        write(c, all(c).filterNot { it.id == connection.id })
     }
 
     /**

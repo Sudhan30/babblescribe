@@ -658,6 +658,8 @@ internal class KeyInputState(
                 val connection = draft()
                 val sendKey = requestKeyOrThrow()
                 connection.validate(sendKey)
+                // The person asked for this request, so it goes out even with a forgotten server's address and token.
+                PairedForgets.allow(connection.baseUrl, sendKey)
                 keyState.loading = true
                 keyState.messageKind = StatusKind.Neutral
                 keyState.message = c.getString(R.string.prv_connecting)

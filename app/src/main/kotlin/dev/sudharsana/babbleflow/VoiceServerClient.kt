@@ -53,19 +53,47 @@ internal object PairedForgets {
     /** The number to read before the credentials. While a removal runs it matches nothing. */
     fun mark():Long {val now=count.get();return if(running.get()>0)-1 else now}
     fun stale(since:Long)=since!=count.get()
-    fun <T> removing(block:()->T):T {
+    /** Hashes of the address and token of forgotten servers. In memory only, never stored or logged. */
+    private val forgotten=java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String,Boolean>())
+    private fun hash(baseUrl:String,token:String)=VoiceRecordingStore.sha((connectionOrigin(baseUrl)+"\n"+token.trim()).toByteArray())
+    /** Where other services than a paired server take their key. */
+    private val OTHER_KEY_HEADERS=listOf("x-api-key","x-goog-api-key","xi-api-key","api-subscription-key")
+    /** Whether [request] carries a forgotten server's token to its address. For a server without a token: any request to it that carries none. */
+    private fun refused(request:Request):Boolean {
+        if(forgotten.isEmpty())return false
+        val token=request.header("Authorization").orEmpty().substringAfter(' ',"").trim()
+        if(token.isEmpty() && OTHER_KEY_HEADERS.any {request.header(it)!=null})return false
+        return hash(request.url.toString(),token) in forgotten
+    }
+    /** The person paired this server again, saved a connection with this address and key, or asked to test it. */
+    fun allow(baseUrl:String,token:String) {forgotten.remove(hash(baseUrl,token))}
+    /** Test only: tests share one process and a later mock server can get an earlier one's port. Never called in the app. */
+    @androidx.annotation.VisibleForTesting internal fun resetForTest() {forgotten.clear()}
+    /**
+     * Runs a removal of the paired server. [server] is its address and token, which are refused from here on; null when another saved connection still
+     * uses both. A removal that fails refuses nothing afterwards.
+     */
+    fun <T> removing(server:Pair<String,String>?,block:()->T):T {
         running.incrementAndGet();count.incrementAndGet()
+        val added=server?.let {hash(it.first,it.second)}?.takeIf {forgotten.add(it)}
+        var done=false
         try {
-            (PhoneOnly.dispatcher.runningCalls()+PhoneOnly.dispatcher.queuedCalls()).filter {it.request().tag(Mark::class.java)!=null}.forEach {it.cancel()}
-            return block()
-        } finally {count.incrementAndGet();running.decrementAndGet()}
+            (PhoneOnly.dispatcher.runningCalls()+PhoneOnly.dispatcher.queuedCalls()).filter {it.request().tag(Mark::class.java)!=null || refused(it.request())}.forEach {it.cancel()}
+            return block().also {done=true}
+        } finally {
+            if(!done && added!=null)forgotten.remove(added)
+            count.incrementAndGet();running.decrementAndGet()
+        }
     }
     /** On a request: the number its client read. */
     class Mark(val since:Long)
-    /** Refuses a marked request whose server was removed since. Asked by [PhoneOnly.interceptor]: before a connection is opened and again before anything is written. */
+    /**
+     * Refuses a marked request whose server was removed since, and any request that carries a forgotten server's token to it. Asked by
+     * [PhoneOnly.interceptor]: before a connection is opened and again before anything is written.
+     */
     fun check(request:Request) {
         val mark=request.tag(Mark::class.java)
-        if(mark!=null && stale(mark.since))throw java.io.IOException()
+        if((mark!=null && stale(mark.since)) || refused(request))throw java.io.IOException()
     }
 }
 
@@ -336,9 +364,13 @@ object VoiceDeletionQueue {
      * folder. Throws when an entry cannot be rewritten.
      */
     fun forget(c:Context)=forget(store(c))
-    internal fun forget(queue:VoiceRecordingStore):Unit = synchronized(lock) {
+    private fun entry(queue:VoiceRecordingStore,id:String)=runCatching {JsonGuard.objectValue(String(queue.read(id,"manifest")))}.getOrNull()
+    /** [overwriteUnreadable] is only for a Forget the person asked for: elsewhere an entry that cannot be read now waits for a later pass. */
+    internal fun forget(queue:VoiceRecordingStore,overwriteUnreadable:Boolean=true):Unit = synchronized(lock) {
         for(id in queuedIds(queue)) {
-            val j=runCatching {JsonGuard.objectValue(String(queue.read(id,"manifest")))}.getOrNull()
+            // Read twice: a read can fail once, and what is overwritten loses its address.
+            val j=entry(queue,id) ?: entry(queue,id)
+            if(j==null && !overwriteUnreadable)continue
             if(j==null || !j.optBoolean("forgotten") || j.optString("key").isNotEmpty()) {
                 val entry=j ?: JSONObject().put("id",id).put("server","").put("http",false)
                 queue.importMember(id,"manifest",entry.put("key","").put("forgotten",true).toString().toByteArray())
@@ -348,7 +380,7 @@ object VoiceDeletionQueue {
     }
     /** Entries of a server removed before removal cleaned them: with no server paired, none keeps its token. */
     fun forgetIfUnpaired(c:Context) = synchronized(lock) {
-        if(queuedIds(c).isNotEmpty() && Connections.get(c,PAIRED_SERVER_ID)==null)forget(c)
+        if(queuedIds(c).isNotEmpty() && Connections.get(c,PAIRED_SERVER_ID)==null)forget(store(c),overwriteUnreadable=false)
     }
     /**
      * Runs while no upload runs. A 410 means the server has no copy left. A 404 means that only from a server that says it has the recording library:
@@ -356,7 +388,10 @@ object VoiceDeletionQueue {
      */
     suspend fun drain(c:Context):Boolean=withContext(Dispatchers.IO) {
         // Before anything else: if this cannot be done, nothing is sent.
-        if(runCatching {forgetIfUnpaired(c)}.isFailure)false else drain(c,store(c))
+        if(runCatching {forgetIfUnpaired(c)}.isFailure)false
+        // With no server paired nothing is sent. An entry that could not be read is cleaned on a later pass.
+        else if(Connections.get(c,PAIRED_SERVER_ID)==null)queuedIds(c).all {entry(store(c),it)?.optBoolean("forgotten")==true}
+        else drain(c,store(c))
     }
     internal suspend fun drain(c:Context,queue:VoiceRecordingStore):Boolean {
         // Paused, not dropped: the queue stays as it is and runs when the switch goes off.

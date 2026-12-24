@@ -72,6 +72,15 @@ class DeleteSharedFilesTest {
         assertNull(jobs.origin(first)); assertNull(jobs.origin(partial))
     }
 
+    @Test fun `delete all finishes once the audio is gone, even when a speaker pass starts meanwhile`() {
+        record("a"); note("a")
+        var asked = 0
+        val refusal = runBlocking { NoteDeletion.deleteAll(repo, audio, MeetingRuntime.get(app), pass = { PassUi(running = asked++ > 0) }) { null } }
+        assertNull(refusal)
+        assertFalse(audio.exists("a"))
+        assertTrue("the notes stay after their audio is gone", runBlocking { repo.ids() }.isEmpty())
+    }
+
     @Test fun `delete all keeps the shared origin of audio a server may hold`() {
         val synced = job("synced", ShareState.PAUSED_ASK, 2); record(synced, server = "https://speech.example/v1")
         assertNull(runBlocking { NoteDeletion.deleteAll(app, { null }, repo) })

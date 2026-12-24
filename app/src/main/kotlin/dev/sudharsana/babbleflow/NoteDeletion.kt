@@ -291,8 +291,8 @@ object NoteDeletion {
                 if (refused == null) recordings.clearAll()
                 refused
             }
+            // Nothing refuses from here on: audio and jobs are gone, so the rest goes too.
             if (refusal != null) return@withContext refusal
-            if (passBusy(pass(), null)) return@withContext DeleteRefusal.Busy
             ids.forEach(forgetReminder)
             forgetOrigins(forgettable)
             meetings.wipe()

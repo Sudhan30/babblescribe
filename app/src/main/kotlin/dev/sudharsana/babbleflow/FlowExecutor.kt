@@ -19,6 +19,13 @@ class RouteStep(
     val usage: UsageIdentity? = null,
 ) {
     val local get() = step.isPhone
+    /**
+     * [PairedForgets.mark] from before the step's connection and key were read, so a Forget during that read or during the work is seen, also after
+     * the server is paired again. A step built from saved settings gets it from [SpeechFlows.routeStep]; a sample with a typed key reads it here.
+     */
+    internal var since = PairedForgets.mark()
+    /** This step holds the token of a server that has been forgotten since. */
+    internal val forgotten get() = step.target == PAIRED_SERVER_ID && PairedForgets.stale(since)
 }
 
 /** One merged line of "How this was transcribed". Holds no key, URL, provider body or transcript text. */
@@ -65,6 +72,8 @@ class FlowRun(
     /** Index of the step that last succeeded. Later chunks start there. */
     @Volatile var sticky = 0
         internal set
+    /** The paired server's step when the take's first route began with it. It outlives a route captured again for the same take. */
+    @Volatile internal var startedOn: RouteStep? = null
     private val rows = mutableListOf<SpeechStepRow>()
     private val audio = LinkedHashMap<Triple<String, String, Boolean>, Long>()
 
@@ -169,6 +178,11 @@ class FlowExecutor(
             // A shared file asks again before every step: the privacy switch may have been turned on since the piece began.
             val liveRoute = sticky?.live(route) ?: route
             val skip = if (sticky != null) skipReason(step, liveRoute, req, seconds) else skips[index]
+            if (step.forgotten) {
+                // The step that was doing the work: the work stops here. A fallback that was never needed is passed over.
+                if (index == run.sticky) return stopped(anyMaybeProcessed)
+                continue
+            }
             if (sticky != null && sticky.stop()) return SpeechOutcome.Failed(FailureKind.CANCELLED, if (anyMaybeProcessed) Delivery.MAYBE_PROCESSED else Delivery.NOT_SENT, note = "")
             if (skip != null) {
                 if (!route.privateTake) run.record(SpeechStepRow(chunk, chunk, step.name, step.model, SpeechStepRow.SKIPPED, skip, null, 0, 0, false))
@@ -185,7 +199,7 @@ class FlowExecutor(
                     waitForLabelRun(liveRoute, run, step, req, chunk, audioMs, deadline, first.outcome)
                 } else first.outcome.also { record(liveRoute, run, step, it, chunk, audioMs, first.ms) }
             } else outcome = attempt(liveRoute, run, step, req, chunk, audioMs, deadline)
-            if (sticky != null && outcome is SpeechOutcome.Failed && sticky.retryable(outcome.kind)) {
+            if (sticky != null && outcome is SpeechOutcome.Failed && sticky.retryable(outcome.kind) && !step.forgotten) {
                 outcome = retrySameStep(sticky, route, run, step, req, chunk, audioMs, seconds, deadline, outcome)
             }
             if (sticky == null && outcome is SpeechOutcome.Failed && outcome.kind == FailureKind.RATE_LIMITED && !later &&
@@ -194,6 +208,8 @@ class FlowExecutor(
                 wait(outcome.retryAfterMs) // the only time one step is asked twice for the same chunk
                 outcome = attempt(route, run, step, req, chunk, audioMs, deadline)
             }
+            // A Forget while this step worked ends the take's work: the next step is not asked in its place.
+            if (outcome is SpeechOutcome.Failed && step.forgotten) return stopped(anyMaybeProcessed || outcome.delivery == Delivery.MAYBE_PROCESSED)
             // Before any early return: a step that may have been billed must taint whatever failure is reported last.
             if (outcome is SpeechOutcome.Failed && outcome.delivery == Delivery.MAYBE_PROCESSED) anyMaybeProcessed = true
             when (outcome) {
@@ -232,6 +248,10 @@ class FlowExecutor(
         return SpeechOutcome.Failed(FailureKind.BAD_REQUEST, Delivery.NOT_SENT, note = noStepNote(skips))
     }
 
+    private fun stopped(maybeProcessed: Boolean) = SpeechOutcome.Failed(
+        FailureKind.BAD_REQUEST, if (maybeProcessed) Delivery.MAYBE_PROCESSED else Delivery.NOT_SENT, note = Problems.SERVER_FORGOTTEN, serverForgotten = true,
+    )
+
     /**
      * The sticky rule: asks [step] again after a failure that a retry can cure, up to [StickyPolicy.maxRetries] times and never past the budget. A
      * Retry-After longer than what is left of the budget ends the retries at once, so the flow moves on instead of waiting past the limit. Returns the
@@ -250,6 +270,7 @@ class FlowExecutor(
             val pause = failure.retryAfterMs ?: sticky.backoffMs(tries + 1)
             if (sticky.clock() - startedAt + pause > sticky.budgetMs) break
             wait(pause)
+            if (step.forgotten) break
             if (sticky.stop()) return SpeechOutcome.Failed(FailureKind.CANCELLED, if (failure.delivery == Delivery.MAYBE_PROCESSED) Delivery.MAYBE_PROCESSED else Delivery.NOT_SENT, note = "")
             // The settings as they are now: a step the live privacy switch no longer allows is not called again, and the flow moves on (and stops there too).
             val skip = skipReason(step, sticky.live(route), req, seconds)
@@ -280,7 +301,7 @@ class FlowExecutor(
         // Free: the server said so. Unknown (an older server, a redirect, an error): after a short fixed wait, assume it has let go.
         var free = false
         var unknown = false
-        while (probe != null && !free && LabelGate.clock() - startedAt < limit) {
+        while (probe != null && !free && !step.forgotten && LabelGate.clock() - startedAt < limit) {
             wait(LABEL_POLL_MS)
             when (probe()) {
                 true -> free = true

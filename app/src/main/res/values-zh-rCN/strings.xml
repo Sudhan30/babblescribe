@@ -1846,9 +1846,11 @@
     <string name="l10n_srv_forget_title">忘记此服务器？</string>
     <string name="l10n_srv_forget_confirm">忘记服务器</string>
     <string name="l10n_srv_keep">保留服务器</string>
-    <string name="l10n_srv_forget_body">其配对令牌将从此手机中移除。如果它是你的音频连接，在重新配对之前，听写会切换为手机本地语音识别。</string>
+    <string name="l10n_srv_forget_body">其配对令牌将从此手机中移除。如果它是你的音频连接，听写会使用语音流程中的下一步；如果没有可运行的步骤，听写会停止。</string>
     <string name="l10n_srv_forget_pending">仍在等待删除的服务器副本会保留在服务器上，除非你再次配对该服务器。</string>
     <string name="l10n_srv_forget_failed">无法忘记该服务器。请重试。</string>
+    <string name="server_forgotten_stopped">因为你移除了服务器配对，已停止。音频仍保存在本手机上。</string>
+    <string name="studio_retry_now_uses">你已移除服务器配对。重试现在会使用这些语音步骤：%1$s。再次点按“重新转写”即可开始。</string>
     <string name="l10n_srv_paste_title">私密设置代码</string>
     <string name="l10n_srv_import_code">导入代码</string>
     <string name="l10n_srv_paste_hidden">粘贴时代码会被隐藏。</string>

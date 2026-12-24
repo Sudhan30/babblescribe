@@ -293,7 +293,8 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
         if (state.phase != StudioPhase.READY) {
             // With the pair on, the badge follows the language the toggle shows (`shown`, above), so it is read again on a flip.
             // Null until the first read lands, so the badge row can hold its place from the first frame; the read itself stays off the main thread.
-            val read by produceState<PreviewRead?>(null, state.sessionId, shown, state.privateSession) { value = PreviewRead(withContext(Dispatchers.IO) { SpeechPreview.recorderRead(c, shown, state.privateSession) }) }
+            // A take that failed is read again with each new line: the step it was on may be gone by then.
+            val read by produceState<PreviewRead?>(null, state.sessionId, shown, state.privateSession, state.message.takeIf { state.phase == StudioPhase.ERROR }) { value = PreviewRead(withContext(Dispatchers.IO) { SpeechPreview.recorderRead(c, shown, state.privateSession) }) }
             val toggle = LanguageToggleRules.toggle(state, keyguardLocked = false)
             val missing by produceState(emptySet<String>(), state.pair, state.sessionId, state.phase) {
                 value = state.pair?.let { withContext(Dispatchers.IO) { LanguageToggleRules.missing(c, it) } } ?: emptySet()

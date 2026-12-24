@@ -173,14 +173,17 @@ class TitleSuggester(private val context: Context) : TitleService {
 
     private suspend fun paired(route: DictationCleanupRoute, note: String, language: String): String? {
         val base = route.paired!!.endpoint().removeSuffix("/audio/transcriptions")
+        // Both requests stop once the server is forgotten, also after its address and token are used again.
+        val mark = PairedForgets.Mark(route.since.mark)
+        fun request(path: String) = Request.Builder().url("$base$path").header("Authorization", "Bearer ${route.key}").tag(PairedForgets.Mark::class.java, mark)
         // The capability probe has its own short clock and is not logged.
-        val probe = TextCall.send(TextCall.client(10, ownNetworkOnly = route.ownNetworkOnly), Request.Builder().url("$base/capabilities").header("Authorization", "Bearer ${route.key}").build())
+        val probe = TextCall.send(TextCall.client(10, ownNetworkOnly = route.ownNetworkOnly), request("/capabilities").build())
         val capabilities = (probe as? TextResult.Ok)?.let { runCatching { JsonGuard.objectValue(it.body) }.getOrNull() } ?: return null
         val block = capabilities.optJSONObject("title") ?: return null
         if (!block.optBoolean("enabled") || block.optString("prompt_version") != PROMPT_VERSION) return null
         if (TitleValidator.noteForRequest(note) == null || note.codePointCount(0, note.length) > block.optInt("max_chars", MAX_CHARS).coerceAtMost(MAX_CHARS)) return null
         val body = JSONObject().put("prompt_version", PROMPT_VERSION).put("language", language).put("text", note)
-        val request = Request.Builder().url("$base/text/title").header("Authorization", "Bearer ${route.key}")
+        val request = request("/text/title")
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
         var title: String? = null
         // The server's startup budget for a cold model, the 15 s generation cap and a 5 s margin; 65 s when the server does not say.
@@ -316,10 +319,11 @@ sealed interface TitleButtonRoute {
                 else return Ready(DictationCleanupRoute(profile = profile, key = key, ownNetworkOnly = ownNetwork))
             } else {
                 // Writing is "Paired server, or choose later" (or unset): the paired server writes, as in TextTools and RewriteRun.
+                val since = ForgetSince()
                 val server = runCatching { PairedServer.capture(c) }.getOrNull()
                 if (server != null) {
                     val (config, key) = server
-                    return Ready(DictationCleanupRoute(paired = config.copy(model = PAIRED_DEFAULT_MODEL, language = "auto"), key = key, ownNetworkOnly = TextGate.pairedOwnNetworkOnly(private)))
+                    return Ready(DictationCleanupRoute(paired = config.copy(model = PAIRED_DEFAULT_MODEL, language = "auto"), key = key, ownNetworkOnly = TextGate.pairedOwnNetworkOnly(private), since = since))
                 }
             }
             return Unavailable(if (blocked) (if (private && cloudAllowed) UserText.CLOUD_OFF_PRIVATE else CLOUD_OFF) else NOTHING_CHOSEN)

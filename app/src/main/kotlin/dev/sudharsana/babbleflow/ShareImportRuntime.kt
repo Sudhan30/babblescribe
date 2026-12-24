@@ -91,7 +91,11 @@ internal sealed interface ShareRunResult {
  */
 internal class ShareImportRunner(private val d: ShareDeps) {
 
-    suspend fun run(jobId: String): ShareRunResult = LiveWork.run(jobId, LiveKind.SHARE_IMPORT) { withContext(Dispatchers.IO) { runLive(jobId) } }
+    suspend fun run(jobId: String): ShareRunResult {
+        // Read before the job counts as live: from then on Forget leaves it to this run, which therefore has to see that Forget itself.
+        val forgetMark = PairedForgets.mark()
+        return LiveWork.run(jobId, LiveKind.SHARE_IMPORT) { withContext(Dispatchers.IO) { runLive(jobId, forgetMark) } }
+    }
 
     private fun set(id: String, change: (ShareJob) -> ShareJob): ShareJob? = d.jobs.update(id, change)?.also { d.onChange(it) }
 
@@ -106,7 +110,7 @@ internal class ShareImportRunner(private val d: ShareDeps) {
         return ShareRunResult.PausedAsk
     }
 
-    private suspend fun runLive(id: String): ShareRunResult {
+    private suspend fun runLive(id: String, forgetMark: Long): ShareRunResult {
         val box = RouteBox()
         try {
             // A job that is gone, or finished (done, or failed and so cancelled and waiting for its audio to be deleted), is never started or brought back.
@@ -116,7 +120,12 @@ internal class ShareImportRunner(private val d: ShareDeps) {
             val epochNow = d.notes.epoch()
             if (waiting.historyEpoch != ShareJob.NO_EPOCH && waiting.historyEpoch != epochNow) return fail(id, ShareFailure.HISTORY_OFF)
             if (!d.notes.valid(epochNow)) return pauseAsk(id, ShareFailure.HISTORY_OFF)
-            set(id) { it.copy(state = if (d.recordings.exists(id)) ShareState.RUNNING else ShareState.DECODING, failure = "") }
+            // Forget may pause the job after it was picked to run: it waits for Continue like any other it paused.
+            val taken = set(id) {
+                if (it.state == ShareState.PAUSED_ASK && it.failure == ShareFailure.ROUTE_FORGOTTEN) it
+                else it.copy(state = if (d.recordings.exists(id)) ShareState.RUNNING else ShareState.DECODING, failure = "")
+            }
+            if (taken?.state == ShareState.PAUSED_ASK) return ShareRunResult.PausedAsk
             // 1. Decode, unless an earlier run already committed the recording (a kill between the commit and the first piece).
             if (!d.recordings.exists(id)) {
                 val job = d.jobs.get(id) ?: return ShareRunResult.Gone
@@ -142,6 +151,8 @@ internal class ShareImportRunner(private val d: ShareDeps) {
             set(id) { it.copy(state = ShareState.RUNNING, piecesTotal = pieces, durationMs = record.durationMs) }
             val job = d.jobs.get(id) ?: return ShareRunResult.Gone
             box.route = d.route(job) ?: return pauseAsk(id, ShareFailure.ROUTE_NONE)
+            // Asked after the route is built: a Forget since the run began may have left it on the step behind the server.
+            if (job.piecesDone > 0 && PairedForgets.stale(forgetMark)) return pauseAsk(id, ShareFailure.ROUTE_FORGOTTEN)
             return transcribe(job, record, box)
         } catch (cancelled: CancellationException) {
             // Cancelled by the user: the job goes. Cancelled by the service ending: the job waits for the user's tap, and nothing else is written.
@@ -181,11 +192,14 @@ internal class ShareImportRunner(private val d: ShareDeps) {
     private fun freshRoute(job: ShareJob, box: RouteBox): ShareRoute? {
         val current = d.currentFingerprint ?: return box.route
         val old = box.route ?: return null
+        // The next step is not taken in a forgotten server's place: the old route says so for this piece, and the job waits for a tap.
+        if (old.lostServer) return old
         val now = current(job)
         if (now != null && now == old.fingerprint) return old
-        old.close()
-        box.route = null
         val rebuilt = if (now == null) null else d.route(job)
+        // Asked again after both reads: a Forget in between has already changed the flow they read.
+        if (old.lostServer) { rebuilt?.close(); return old }
+        old.close()
         box.route = rebuilt
         return rebuilt
     }
@@ -264,8 +278,10 @@ internal class ShareImportRunner(private val d: ShareDeps) {
                 }
                 PieceResult.Empty -> {}
                 is PieceResult.Failed -> {
-                    if (result.code != ShareFailure.ROUTE_NONE) runCatching { d.stepsFailed((box.route ?: route).trace().filter { it.outcome == SpeechStepRow.FAILED }) }
-                    return if (result.code == ShareFailure.ROUTE_NONE) pauseAsk(id, result.code) else fail(id, result.code)
+                    // The server was forgotten, or no step may take the piece: the file waits with what it holds.
+                    val waits = result.code == ShareFailure.ROUTE_NONE || result.code == ShareFailure.ROUTE_FORGOTTEN
+                    if (!waits) runCatching { d.stepsFailed((box.route ?: route).trace().filter { it.outcome == SpeechStepRow.FAILED }) }
+                    return if (waits) pauseAsk(id, result.code) else fail(id, result.code)
                 }
                 PieceResult.Paused, PieceResult.Waiting -> error("handled in pieceFor")
             }
@@ -413,9 +429,10 @@ internal object ShareRoutes {
     private class NoCloudParts(val server: RouteStep?, val phone: PhoneSide?, val fingerprint: String)
 
     private fun noCloudParts(c: Context, language: String?): NoCloudParts {
+        val since = PairedForgets.mark()
         val server = runCatching {
             val connection = Connections.get(c, PAIRED_SERVER_ID) ?: return@runCatching null
-            SpeechFlows.routeStepWith(FlowStep(PAIRED_SERVER_ID, addedAt = 1, id = "share-server"), connection, SecureKeyStorage.profileApiKey(c, connection.id))
+            SpeechFlows.routeStepWith(FlowStep(PAIRED_SERVER_ID, addedAt = 1, id = "share-server"), connection, SecureKeyStorage.profileApiKey(c, connection.id)).also { it.since = since }
         }.getOrNull()
         val phone = runCatching {
             val step = SpeechFlows.routeStep(c, FlowStep(PHONE_TARGET, addedAt = 0, id = "share-phone", language = language ?: "auto"), emptyList(), language)

@@ -312,6 +312,7 @@ class StudioController(
         if(!permission()) {mutable.update {setupFailure(it,context.getString(R.string.l10n_fin_a_mic_permission),StudioFault.MIC_PERMISSION,source,copyOnReady)};return}
         // With the language pair active the take starts on the language chosen for it (else the last used) and its route is captured for that language.
         val startLanguage=LanguagePair.current(context)?.let {pair->mutable.value.nextLanguage?.takeIf {n->n in pair} ?: pair.last}
+        val forgetMark=PairedForgets.mark()
         val selected=runCatching {
             if(startLanguage!=null)languageRoute(startLanguage,null).also {
                 // With a language pair a missing model gives a refusing step, not a throw: say so before a whole take is spoken.
@@ -323,7 +324,8 @@ class StudioController(
             val message=if(downloading)context.getString(R.string.model_still_downloading) else failure.message ?: context.getString(R.string.l10n_fin_a_choose_speech)
             val fault=if(failure is ModelUnavailable)StudioFault.MODEL_MISSING else StudioFault.NOT_CONFIGURED
             mutable.update {setupFailure(it,message,fault,source,copyOnReady).copy(failure=StudioFailure(fault=fault,downloading=downloading))};return}
-            .let {gate(it,armed || ephemeral,source)}
+            .let {gate(it,armed || ephemeral,source,again=false)}
+        pairedPolishingSince=forgetMark.takeIf {selected.automaticCleanup?.paired!=null};retryNotice=null
         resetAudio();route=selected;override=null;rerunSession=false;timing=null;frozenLanguage=null;id=UUID.randomUUID().toString();created=System.currentTimeMillis()
         preloadFor(selected)
         policy=history.policy(armed || ephemeral);active=AtomicBoolean(true)
@@ -411,6 +413,11 @@ class StudioController(
         val fresh=routeProvider()
         return gate(fresh,selected.privateTake).also {route=it}
     }
+    /** [PairedForgets.mark] from before the take began, while its polishing was the paired server's. */
+    private var pairedPolishingSince:Long?=null
+    /** A route captured again for a take that was to be polished by a server forgotten since: no other step polishes it by itself. */
+    private fun keepingWords(next:StudioRoute)=
+        if(pairedPolishingSince?.let(PairedForgets::stale)==true)next.copy(automaticCleanup=null,cleanupWarning=null) else next
     /** True while a take waits for a phone model: Retry captures the route again instead of reusing the one the take started with. */
     private var awaitingPhoneModel=false
     /** Stop with On this phone only turned on mid recording and no phone model: the same prompt as before recording, and the take stays for Retry. */
@@ -430,8 +437,9 @@ class StudioController(
      * was captured as. Cloud steps are left out of the polishing flow, and a step that stays only because its address looks private is held to the real
      * address. Every route a recording is processed with passes through here, the one captured at start and any captured again when it ends.
      */
-    private fun gate(captured:StudioRoute,privateTake:Boolean,source:String=mutable.value.source):StudioRoute =
-        captured.let {if(privateTake)it.copy(privateTake=true) else it}
+    private fun gate(captured:StudioRoute,privateTake:Boolean,source:String=mutable.value.source,again:Boolean=true):StudioRoute =
+        // Every route captured again for a take passes here. Only the one it starts with has nothing from before to keep.
+        (if(again)keepingWords(captured) else captured).let {if(privateTake)it.copy(privateTake=true) else it}
             .let {r->r.automaticCleanup?.let {c->
                 CleanupRouting.gate(c,r.privateTake,r.cloudAllowed)?.let {g->r.copy(automaticCleanup=g)} ?: r.copy(automaticCleanup=null,cleanupWarning=CleanupRouting.privacyNotice())
             } ?: r}
@@ -908,7 +916,8 @@ class StudioController(
         val selected=previous.copy(automaticCleanup=cleanup,cleanupWarning=null,cloudAllowed=cloudNow);route=selected
         val ticket=generation;val permit=active
         beforeCleanupRetry=mutable.value
-        noteMayName=true
+        // As in the first pass: with history off the save is refused, so no note can come to name this audio.
+        if((policy ?: history.policy(true)).enabled && history.policy().enabled)noteMayName=true
         mutable.update {it.copy(phase=StudioPhase.PROCESSING,stage=StudioStage.CLEANING,copyPending=false,cleanupRetry=false,section=0,sections=0)}
         runCatching(processingStarted)
         processing=sessionScope.launch {
@@ -1056,6 +1065,37 @@ class StudioController(
         val s=mutable.value
         if(s.phase==StudioPhase.ERROR && s.sessionId==sessionId)cancel()
     }
+    /** The line that named where Retry goes after Forget, while it is what the take says. */
+    private var retryNotice:String?=null
+    /** Where the steps that line names send the audio: the same names with another address are named again. */
+    private var retryNoticeRoute:String?=null
+    /**
+     * Retry for a take that Forget stopped takes the flow as it is now, behind the same gate. A step that would send the audio off this phone is
+     * named first, and only the next tap sends.
+     */
+    private fun retryAfterForget(pcm:CapturedAudio,selected:StudioRoute) {
+        val language=frozenLanguage ?: selected.pairLanguage
+        // A server that is gone cannot be picked any more: the flow takes its place, and polishing picked there leaves the words as they are.
+        val picked=override?.let {
+            if(Connections.get(context,PAIRED_SERVER_ID)!=null)it
+            else it.copy(speech=it.speech?.takeIf {s->s.target!=PAIRED_SERVER_ID},polish=if((it.polish as? PolishChoice.Step)?.target==PAIRED_SERVER_ID)PolishChoice.Off else it.polish)
+        }
+        val next=runCatching {
+            val current=if(language==null)picked?.let(overrideRoute) ?: routeProvider()
+                else picked?.let {languageOverrideRoute(it,language)} ?: languageRoute(language,null)
+            val flipped=selected.flipped || (frozenLanguage!=null && flippedFrom(mutable.value.startLanguage,frozenLanguage!!))
+            gate(current,selected.privateTake).copy(flipped=flipped)
+        }.getOrNull()
+        if(next==null) {mutable.update {it.copy(message=context.getString(R.string.l10n_fin_a_choose_speech),failure=StudioFailure())};retryNotice=mutable.value.message;return}
+        val running=next.steps.filter {StepFilters.skip(it,next,next.languages,PhoneOnly.isOn())==null}
+        if(running.any {it.engine.caps.network!=EngineNetwork.NONE}) {
+            val line=context.getString(R.string.studio_retry_now_uses,running.joinToString(", ") {it.name})
+            // A line that is new, or no longer names the same steps, is shown and nothing is sent yet.
+            if(mutable.value.message!=line || retryNoticeRoute!=next.fingerprint) {retryNotice=line;retryNoticeRoute=next.fingerprint;mutable.update {it.copy(message=line,failure=StudioFailure())};return}
+        }
+        retryNotice=null;frozenLanguage=null;awaitingPhoneModel=false;override=picked;route=next;timing=null
+        process(generation,pcm,next,resume=true,loadOnce=true)
+    }
     fun retry() {
         val pcm=audio ?: return;val selected=route ?: return
         if(mutable.value.phase!=StudioPhase.ERROR || !mutable.value.retry)return
@@ -1065,6 +1105,10 @@ class StudioController(
             mutable.update {it.copy(message=context.getString(R.string.studio_retry_audio_deleted),retry=false)};return
         }
         capturedPolicy=null   // the take has ended: a Cancel of this retry never deletes it
+        // A step that holds a forgotten server's token never runs again, and the line about Forget does not say where Retry would go.
+        if(selected.steps.any {it.forgotten} || mutable.value.message==Problems.SERVER_FORGOTTEN || mutable.value.message==retryNotice) {
+            retryAfterForget(pcm,selected);return
+        }
         val frozen=frozenLanguage
         if(frozen!=null && selected.pairLanguage!=frozen) {
             // The route at the end of the recording could not be captured: the start route is never used. Capture for the frozen language now, with the same privacy rules.
@@ -1256,6 +1300,8 @@ class StudioController(
         if(mutable.value.blocksRecover) {mutable.update {it.copy(message=PRIVATE_RECOVER_MESSAGE)};return}
         // With the pair active a saved recording is processed in the language stored with it (not the one the toggle shows now), unless the user chose a route.
         val language=if(LanguagePair.current(context)!=null)record.language.takeIf {it.isNotBlank() && it in TranscriptionLanguages.CODES} else null
+        // Before the route is captured, as in start(): the source read below leaves time for a Forget.
+        val forgetMark=PairedForgets.mark()
         resetAudio();val selected=runCatching {
             if(override!=null)(if(language!=null && override.speech==null)languageOverrideRoute(override,language) else overrideRoute(override))
             else if(language!=null)languageRoute(language,null) else routeProvider()
@@ -1264,7 +1310,7 @@ class StudioController(
         // title and the Q5 question of the tools Studio shows afterwards. Read from the saved note, or from the job of a recording that has no note yet.
         // The read takes the repository lock and decrypts a row, so it runs off the main thread, and nothing starts until it answers (fail closed: a read that
         // fails answers as shared). The ticket and the phase are checked again afterwards, so a Cancel or a new take that came in meanwhile wins.
-        if(!StudioSeams.sourceReadOffMain) {startRecover(record,override,noteId,selected,SharedSources.of(history,context,noteId ?: record.id,record.id));return}
+        if(!StudioSeams.sourceReadOffMain) {startRecover(record,override,noteId,selected,SharedSources.of(history,context,noteId ?: record.id,record.id),forgetMark);return}
         val ticket=generation
         if(!recoverPending.compareAndSet(false,true))return
         sessionScope.launch {
@@ -1273,16 +1319,17 @@ class StudioController(
             if(ticket!=generation || mutable.value.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING))return@launch
             // Checked again: a saved recording is never processed in a Private session, and the route above did not go through the private gate.
             if(mutable.value.blocksRecover) {mutable.update {it.copy(message=PRIVATE_RECOVER_MESSAGE)};return@launch}
-            startRecover(record,override,noteId,selected,noteSource)
+            startRecover(record,override,noteId,selected,noteSource,forgetMark)
         }
     }
     /** True from the moment a recover asks for the note's source until it answers, so a second tap cannot start a second run. */
     private val recoverPending=AtomicBoolean(false)
-    private fun startRecover(record:VoiceRecording,override:RouteOverride?,noteId:String?,selected:StudioRoute,noteSource:String) {
+    private fun startRecover(record:VoiceRecording,override:RouteOverride?,noteId:String?,selected:StudioRoute,noteSource:String,forgetMark:Long) {
         // Polishing "as now" is automatic polishing, which is off for another person's words. A connection the user picked on purpose still runs.
         val shown=if(polishRuns(noteSource,override))selected else selected.copy(automaticCleanup=null,cleanupWarning=null)
         timing=null;frozenLanguage=null;id=noteId ?: record.id;created=record.createdAt;route=shown;this.override=override;rerunSession=override!=null;policy=history.policy();active=AtomicBoolean(true)
         takePhrase=commandPhrase(noteSource)
+        pairedPolishingSince=forgetMark.takeIf {shown.automaticCleanup?.paired!=null};retryNotice=null
         mutable.value=StudioState(sessionId=id,source=noteSource,durationMs=record.durationMs,locked=true,commandPhrase=takePhrase).carry(mutable.value)
         audio=CapturedAudio(recording=record,store=VoiceRecordingStore.get(context))
         // A finished recording re-transcribes in full (a deliberate choice, often with a new model). An unfinished one continues after its saved parts, so nothing is sent twice.

@@ -259,6 +259,19 @@ class MeetingPassTest {
         assertNull(meetings.getMeeting("m1", 0)!!.pending)
     }
 
+    @Test fun `a pass stopped by Forget says so and keeps the audio`() {
+        for (plain in listOf(false, true)) {
+            val id = if (plain) "m2" else "m1"
+            meeting(id)
+            val stopped = ScriptedSpeech(listOf(phoneInfo)) { _, _, _, _ -> PartResult.Failed(FailureKind.BAD_REQUEST, Delivery.NOT_SENT, Problems.SERVER_FORGOTTEN, serverForgotten = true) }
+            val runner = runner(listOf(speaker(FixedTurns(twoTurns, 2))), stopped)
+            val result = if (plain) runBlocking { runner.runPlain(id, flow = MeetingPassFlow.forPlain(stopped.steps)) } else run(runner, id = id)
+            assertEquals(Problems.SERVER_FORGOTTEN, (result as PassResult.Failed).message)
+            assertEquals(Problems.SERVER_FORGOTTEN, meetings.getMeeting(id, 0)!!.pending?.failure)
+            assertTrue(recordings.exists(id))
+        }
+    }
+
     @Test fun `a failure with an earlier pass goes back to ready with the reason, with none it is failed`() {
         meeting()
         val ok = runner(listOf(speaker(FixedTurns(twoTurns, 2))), ScriptedSpeech(listOf(phoneInfo)) { _, c, _, _ -> wordsFor(c, "x") })

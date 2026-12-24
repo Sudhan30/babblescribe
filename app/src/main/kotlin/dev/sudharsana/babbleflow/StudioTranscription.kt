@@ -66,6 +66,7 @@ data class StudioRoute(
             val flow=if(choice==null)SpeechFlows.effective(c,pairLanguage) else SpeechFlow(2,listOf(onceStep(c,saved,choice,override.consentAt)),OnEmpty.STOP,saved.cloudAllowed)
             val flowRun=run ?: FlowRun(prefs.getLong("history_epoch",0))
             val steps=SpeechFlows.resolve(c,flow,flowRun,pairLanguage)
+            if(run==null)flowRun.startedOn=steps.firstOrNull()?.takeIf {it.step.target==PAIRED_SERVER_ID}
             if(choice!=null && !flow.cloudAllowed && steps.any {it.engine.caps.network==EngineNetwork.CLOUD})throw RouteRefused(RouteRefused.CLOUD_OFF)
             val first=steps.first()
             var cleanupWarning:String?=null
@@ -100,6 +101,7 @@ data class StudioRoute(
             val flow=SpeechFlows.effective(c,language)
             val flowRun=run ?: FlowRun(prefs.getLong("history_epoch",0))
             val steps=SpeechFlows.resolve(c,flow,flowRun,language)
+            if(run==null)flowRun.startedOn=steps.firstOrNull()?.takeIf {it.step.target==PAIRED_SERVER_ID}
             val first=steps.first()
             val cleanup=runCatching {CleanupRouting.capture(c,cloudAllowed=flow.cloudAllowed)}
             val refused=cleanup.isSuccess && cleanup.getOrNull()==null && CleanupRouting.refusedForPrivacy(c,false,flow.cloudAllowed)
@@ -153,11 +155,14 @@ class RoutedSpeech(private val c:Context,private val executor:FlowExecutor=FlowE
         return RouteStep(FlowStep(if(route.local)PHONE_TARGET else "route",addedAt=0),route.provider,route.model,engine)
     }
     private suspend fun speak(audio:CapturedAudio,route:StudioRoute):Triple<String,String?,EngineFacts?> {
+        // A route captured again at the end of a recording must not take the next step for a server forgotten meanwhile. Said once: the next tap goes on.
+        route.run?.takeIf {it.sticky==0 && it.startedOn?.forgotten==true}?.let {it.startedOn=null;throw UserFacing(Problems.SERVER_FORGOTTEN)}
         val steps=route.steps.ifEmpty {listOf(legacyStep(route))}
         val request=SpeechRequest(audio.pcm,route.languages,route.vocabulary,recognizer=audio.recognizer,flipped=route.flipped)
         return when(val outcome=executor.execute(route,steps,route.run ?: FlowRun(),request,audio.chunkIndex+1)) {
             is SpeechOutcome.Text->Triple(outcome.text,outcome.language,outcome.engine)
-            is SpeechOutcome.Failed->if(outcome.kind==FailureKind.EMPTY)throw NoSpeechRecognized() else throw SpeechFailed(outcome.kind,outcome.delivery,outcome.note,outcome.loadFailure,outcome.modelHint,outcome.stepId)
+            // A sentence of the app's own, which the screen shows as it is. The audio stays for a retry, which the person starts.
+            is SpeechOutcome.Failed->if(outcome.serverForgotten)throw UserFacing(Problems.SERVER_FORGOTTEN) else if(outcome.kind==FailureKind.EMPTY)throw NoSpeechRecognized() else throw SpeechFailed(outcome.kind,outcome.delivery,outcome.note,outcome.loadFailure,outcome.modelHint,outcome.stepId)
         }
     }
     override suspend fun transcribe(audio:CapturedAudio,route:StudioRoute):StudioText {

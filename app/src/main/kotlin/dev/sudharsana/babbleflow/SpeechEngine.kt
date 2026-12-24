@@ -80,6 +80,8 @@ sealed interface SpeechOutcome {
         val note: String,
         /** Refused before any audio left because the address is not on the user's own network. */
         val addressRefused: Boolean = false,
+        /** The server this step used was forgotten while the work went on: nothing more is sent, to it or to the step after it. */
+        val serverForgotten: Boolean = false,
         /** The provider refused the word time fields (a 400 that names the format). Seen only inside an engine, which repeats the part once as plain JSON. */
         val formatRefused: Boolean = false,
         /** The service refused the model the step asked for, by the strict rule of [ModelRefusal]. A flag only: the body itself is never kept. */

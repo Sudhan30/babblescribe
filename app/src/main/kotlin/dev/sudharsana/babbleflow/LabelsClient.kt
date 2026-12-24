@@ -12,7 +12,9 @@ import org.json.JSONObject
 /** The paired server, captured once per run. The key never appears in [toString]. */
 class LabelRoute(val base:String,private val key:String,
     /** A Private session was live when this route was captured: every request must resolve to an address on the user's own network. */
-    val ownNetworkOnly:Boolean=false) {
+    val ownNetworkOnly:Boolean=false,
+    /** [PairedForgets.mark] from before the token was read: a Forget since stops every request of this route. Not part of which route it is. */
+    val since:Long=PairedForgets.mark()) {
     val host:String get()=base.toHttpUrl().host
     fun authorization()="Bearer $key"
     override fun equals(other:Any?)=other is LabelRoute && other.base==base && other.key==key && other.ownNetworkOnly==ownNetworkOnly
@@ -25,10 +27,11 @@ class LabelRoute(val base:String,private val key:String,
          * what the name resolves to. "Phone and my server only" does not: the paired server is trusted at any address, as for speech.
          */
         fun capture(c:Context):LabelRoute? = if(PhoneOnly.isOn(c))null else runCatching {
+            val since=PairedForgets.mark()
             val (server,key)=PairedServer.capture(c)
             val ownOnly=TidyRun.privateNow(false)
             val base=server.endpoint().removeSuffix("/audio/transcriptions")
-            if(ownOnly && !PrivateNetwork.isPrivateHost(base.toHttpUrl().host))null else LabelRoute(base,key,ownOnly)
+            if(ownOnly && !PrivateNetwork.isPrivateHost(base.toHttpUrl().host))null else LabelRoute(base,key,ownOnly,since)
         }.getOrNull()
     }
 }
@@ -49,11 +52,13 @@ data class LabelBatchResult(val notes:Map<Int,ParsedLabels?>,val model:String)
 class LabelsClient(private val route:LabelRoute,private val clientFor:(Long)->OkHttpClient = {seconds->defaultClient(seconds,route.ownNetworkOnly)},
     /** Feature "labels", paired server, one run id per client (so per run). Null logs nothing. Labels read saved notes, never a private take. */
     private val usage:TextUsageSpec?=null) {
+    private fun request(path:String)=Request.Builder().url("${route.base}$path").header("Authorization",route.authorization())
+        .tag(PairedForgets.Mark::class.java,PairedForgets.Mark(route.since))
     /** Null when the server does not advertise a usable labels block. A positive answer is kept for the app session; anything else is asked again. */
     suspend fun capability():LabelsCapability? {
         val identity=identity()
         synchronized(positive) {positive[identity]}?.let {return it}
-        val body=execute(clientFor(10),Request.Builder().url("${route.base}/capabilities").header("Authorization",route.authorization()).build())
+        val body=execute(clientFor(10),request("/capabilities").build())
         val block=runCatching {JsonGuard.objectValue(body).optJSONObject("labels")}.getOrNull()
         val capability=if(block==null || !block.optBoolean("enabled") || block.optString("prompt_version")!=LabelSets.PROMPT_VERSION)null
             else LabelsCapability(block.optInt("max_notes",8).coerceIn(1,8),block.optInt("max_chars",6000).coerceIn(1000,6000),CleanupBudget.parse(block))
@@ -81,7 +86,7 @@ class LabelsClient(private val route:LabelRoute,private val clientFor:(Long)->Ok
      * tell", and the caller falls back to a bounded wait.
      */
     suspend fun available():Boolean? = try {
-        val body=execute(clientFor(5),Request.Builder().url("${route.base}/health").header("Authorization",route.authorization()).build())
+        val body=execute(clientFor(5),request("/health").build())
         when(JsonGuard.objectValue(body).optString("status")) {"available"->true;"busy"->false;else->null}
     } catch(e:CancellationException) {throw e} catch(e:Exception) {null}
     suspend fun label(notes:List<LabelRequestNote>,seconds:Long):LabelBatchResult {
@@ -89,7 +94,7 @@ class LabelsClient(private val route:LabelRoute,private val clientFor:(Long)->Ok
         val body=JSONObject().put("prompt_version",LabelSets.PROMPT_VERSION).put("notes",JSONArray().apply {
             notes.forEach {put(JSONObject().put("n",it.n).put("language",it.language).put("text",it.text))}
         })
-        val request=Request.Builder().url("${route.base}/text/labels").header("Authorization",route.authorization())
+        val request=request("/text/labels")
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
         val sent=notes.map {it.n}.toSet();var result:LabelBatchResult?=null
         // The contract check runs inside the call, so an answer that breaks it is logged as failed.
