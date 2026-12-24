@@ -83,7 +83,16 @@ class ForgetReviewTest : PolishStylesFixture() {
         override fun cancel() {}
     }
     private val mic = Mic()
-    private fun controller() = main.own(StudioController(c, history, { mic }, RoutedSpeech(c), { StudioRoute.capture(c) }, { true }, bookkeeping = Dispatchers.Unconfined))
+    private fun controller(
+        provider: () -> StudioRoute = { StudioRoute.capture(c) },
+        language: (String, FlowRun?) -> StudioRoute = { l, run -> StudioRoute.capture(c, language = l, run = run) },
+    ) = main.own(StudioController(c, history, { mic }, RoutedSpeech(c), provider, { true }, languageRoute = language, bookkeeping = Dispatchers.Unconfined))
+
+    /** Forget in the middle of the next read of a key, which has already taken the stored text. */
+    private fun forgetAtNextKeyRead() {
+        var armed = true
+        FakeAndroidKeyStore.failGetKey = { if (armed) { armed = false; forget() }; false }
+    }
     private fun TestScope.until(what: String, test: () -> Boolean) {
         val end = System.nanoTime() + 20_000_000_000L
         while (System.nanoTime() < end) { runCurrent(); if (test()) return; Thread.yield() }
@@ -204,6 +213,86 @@ class ForgetReviewTest : PolishStylesFixture() {
         assertEquals("ok", controller.state.value.text?.text)
         assertEquals(emptyList<String>(), polishRequests())
         VoiceRecordingStore.resetForTest()
+    }
+
+    private fun savedRecording(): VoiceRecording {
+        val store = VoiceRecordingStore.get(c)
+        val id = UUID.randomUUID().toString()
+        store.create(id, 16000); store.append(id, TestPcm.speech1s())
+        return store.modify(id) { it.copy(status = "saved") }
+    }
+
+    @Test fun `Forget while a recording from Notes is still being looked up keeps its words from the next step`() = runTest(dispatcher) {
+        second(); flow(paired, next); cloudPolishingBehind()
+        VoiceRecordingStore.resetForTest()
+        // The real path: the source is read off the main thread, and nothing starts until the main thread runs again.
+        StudioSeams.sourceReadOffMain = true
+        val controller = controller()
+        controller.recover(savedRecording())
+        // The route is captured; the read of where the recording came from has not answered yet.
+        forget()
+        until("never stopped") { controller.state.value.phase == StudioPhase.ERROR }
+        toldFirst(controller, "Conn b")
+        controller.retry(); settle(controller)
+        assertEquals("ok", controller.state.value.text?.text)
+        assertEquals(emptyList<String>(), polishRequests())
+        VoiceRecordingStore.resetForTest()
+    }
+
+    @Test fun `Retry after a route could not be captured at Stop leaves polishing out`() = runTest(dispatcher) {
+        assertTrue(LanguagePair.setPair(c, "en", "ta"))
+        second(); flow(next); cloudPolishingBehind()
+        var calls = 0
+        val controller = controller(language = { l, run -> if (++calls == 2) error("no route") else StudioRoute.capture(c, language = l, run = run) })
+        flippedTake(controller) { forget() }
+        assertEquals(StudioPhase.ERROR, controller.state.value.phase)
+        controller.retry(); settle(controller)
+        assertEquals("ok", controller.state.value.text?.text)
+        assertEquals(emptyList<String>(), polishRequests())
+    }
+
+    @Test fun `Retry of a take that waited for a phone model leaves polishing out`() = runTest(dispatcher) {
+        second(); flow(next); cloudPolishingBehind()
+        var calls = 0
+        val controller = controller(provider = { if (++calls == 2) throw ModelUnavailable(Problems.MODEL_MISSING) else StudioRoute.capture(c) })
+        controller.start(); PhoneOnly.set(c, true); mic.done(take()); settle(controller)
+        assertEquals(StudioPhase.ERROR, controller.state.value.phase)
+        forget(); PhoneOnly.set(c, false)
+        controller.retry(); settle(controller)
+        assertEquals("ok", controller.state.value.text?.text)
+        assertEquals(emptyList<String>(), polishRequests())
+    }
+
+    @Test fun `Forget while a dictation reads the token does not move the take to the next step`() = runTest(dispatcher) {
+        second(); flow(paired, next)
+        val controller = controller()
+        forgetAtNextKeyRead()
+        controller.start(); mic.done(take()); settle(controller)
+        assertNull(Connections.get(c, PAIRED_SERVER_ID))
+        assertEquals(Problems.SERVER_FORGOTTEN, controller.state.value.message)
+        assertEquals(emptyList<String>(), others.toList())
+    }
+
+    @Test fun `Forget while a shared file that stays off the cloud reads the token stops it`() {
+        val gate = object : ShareGate {
+            override fun takeActive() = false
+            override fun holdServer(ms: Long) {}
+            override fun releaseServer(answered: Boolean) {}
+        }
+        forgetAtNextKeyRead()
+        val route = ShareRoutes.create(c, ShareJob("j", ShareDestination.NO_CLOUD, "en", 1), gate)!!
+        assertNull(Connections.get(c, PAIRED_SERVER_ID))
+        val result = runBlocking { route.piece(TestPcm.speech1s(), 0) }
+        assertEquals(ShareFailure.ROUTE_FORGOTTEN, (result as PieceResult.Failed).code)
+    }
+
+    @Test fun `Forget while Themes reads the token leaves its run stopped after pairing again`() {
+        forgetAtNextKeyRead()
+        val route = LabelRoute.capture(c)!!
+        assertNull(Connections.get(c, PAIRED_SERVER_ID))
+        pair("old-token")
+        assertNotEquals(true, runBlocking { LabelsClient(route).available() })
+        assertEquals(emptyList<String>(), seen.toList())
     }
 
     private fun job(id: String, state: ShareState, pieces: Int) =

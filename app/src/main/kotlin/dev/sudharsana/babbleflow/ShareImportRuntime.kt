@@ -429,9 +429,10 @@ internal object ShareRoutes {
     private class NoCloudParts(val server: RouteStep?, val phone: PhoneSide?, val fingerprint: String)
 
     private fun noCloudParts(c: Context, language: String?): NoCloudParts {
+        val since = PairedForgets.mark()
         val server = runCatching {
             val connection = Connections.get(c, PAIRED_SERVER_ID) ?: return@runCatching null
-            SpeechFlows.routeStepWith(FlowStep(PAIRED_SERVER_ID, addedAt = 1, id = "share-server"), connection, SecureKeyStorage.profileApiKey(c, connection.id))
+            SpeechFlows.routeStepWith(FlowStep(PAIRED_SERVER_ID, addedAt = 1, id = "share-server"), connection, SecureKeyStorage.profileApiKey(c, connection.id)).also { it.since = since }
         }.getOrNull()
         val phone = runCatching {
             val step = SpeechFlows.routeStep(c, FlowStep(PHONE_TARGET, addedAt = 0, id = "share-phone", language = language ?: "auto"), emptyList(), language)

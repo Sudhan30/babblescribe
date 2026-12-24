@@ -324,7 +324,7 @@ class StudioController(
             val message=if(downloading)context.getString(R.string.model_still_downloading) else failure.message ?: context.getString(R.string.l10n_fin_a_choose_speech)
             val fault=if(failure is ModelUnavailable)StudioFault.MODEL_MISSING else StudioFault.NOT_CONFIGURED
             mutable.update {setupFailure(it,message,fault,source,copyOnReady).copy(failure=StudioFailure(fault=fault,downloading=downloading))};return}
-            .let {gate(it,armed || ephemeral,source)}
+            .let {gate(it,armed || ephemeral,source,again=false)}
         pairedPolishingSince=forgetMark.takeIf {selected.automaticCleanup?.paired!=null}
         resetAudio();route=selected;override=null;rerunSession=false;timing=null;frozenLanguage=null;id=UUID.randomUUID().toString();created=System.currentTimeMillis()
         preloadFor(selected)
@@ -411,7 +411,7 @@ class StudioController(
         if(!PhoneOnly.isOn() || selected.steps.none {it.engine.caps.network!=EngineNetwork.NONE})return selected
         // Any failure stops the take: once On this phone only is on, the route the take started with is never processed.
         val fresh=routeProvider()
-        return keepingWords(gate(fresh,selected.privateTake)).also {route=it}
+        return gate(fresh,selected.privateTake).also {route=it}
     }
     /** [PairedForgets.mark] from before the take began, while its polishing was the paired server's. */
     private var pairedPolishingSince:Long?=null
@@ -437,8 +437,9 @@ class StudioController(
      * was captured as. Cloud steps are left out of the polishing flow, and a step that stays only because its address looks private is held to the real
      * address. Every route a recording is processed with passes through here, the one captured at start and any captured again when it ends.
      */
-    private fun gate(captured:StudioRoute,privateTake:Boolean,source:String=mutable.value.source):StudioRoute =
-        captured.let {if(privateTake)it.copy(privateTake=true) else it}
+    private fun gate(captured:StudioRoute,privateTake:Boolean,source:String=mutable.value.source,again:Boolean=true):StudioRoute =
+        // Every route captured again for a take passes here. Only the one it starts with has nothing from before to keep.
+        (if(again)keepingWords(captured) else captured).let {if(privateTake)it.copy(privateTake=true) else it}
             .let {r->r.automaticCleanup?.let {c->
                 CleanupRouting.gate(c,r.privateTake,r.cloudAllowed)?.let {g->r.copy(automaticCleanup=g)} ?: r.copy(automaticCleanup=null,cleanupWarning=CleanupRouting.privacyNotice())
             } ?: r}
@@ -518,7 +519,7 @@ class StudioController(
                         if(ticket==generation)mutable.update {it.copy(phase=StudioPhase.ERROR,message=context.getString(R.string.l10n_fin_a_choose_speech),retry=audio!=null,level=0f,failure=StudioFailure(fault=StudioFault.NOT_CONFIGURED))}
                         return@launch
                     }
-                    keepingWords(captured.copy(run=start.run,flipped=flippedFrom(state.startLanguage,lang)))
+                    captured.copy(run=start.run,flipped=flippedFrom(state.startLanguage,lang))
                 }
                 route=final
                 val loading=handOver(start,final,lang)
@@ -1076,7 +1077,7 @@ class StudioController(
             val current=if(language==null)override?.let(overrideRoute) ?: routeProvider()
                 else override?.let {languageOverrideRoute(it,language)} ?: languageRoute(language,null)
             val flipped=selected.flipped || (frozenLanguage!=null && flippedFrom(mutable.value.startLanguage,frozenLanguage!!))
-            keepingWords(gate(current,selected.privateTake)).copy(flipped=flipped)
+            gate(current,selected.privateTake).copy(flipped=flipped)
         }.getOrNull()
         if(next==null) {mutable.update {it.copy(message=context.getString(R.string.l10n_fin_a_choose_speech),failure=StudioFailure())};retryNotice=mutable.value.message;return}
         val running=next.steps.filter {StepFilters.skip(it,next,next.languages,PhoneOnly.isOn())==null}
@@ -1292,6 +1293,8 @@ class StudioController(
         if(mutable.value.blocksRecover) {mutable.update {it.copy(message=PRIVATE_RECOVER_MESSAGE)};return}
         // With the pair active a saved recording is processed in the language stored with it (not the one the toggle shows now), unless the user chose a route.
         val language=if(LanguagePair.current(context)!=null)record.language.takeIf {it.isNotBlank() && it in TranscriptionLanguages.CODES} else null
+        // Before the route is captured, as in start(): the source read below leaves time for a Forget.
+        val forgetMark=PairedForgets.mark()
         resetAudio();val selected=runCatching {
             if(override!=null)(if(language!=null && override.speech==null)languageOverrideRoute(override,language) else overrideRoute(override))
             else if(language!=null)languageRoute(language,null) else routeProvider()
@@ -1300,7 +1303,7 @@ class StudioController(
         // title and the Q5 question of the tools Studio shows afterwards. Read from the saved note, or from the job of a recording that has no note yet.
         // The read takes the repository lock and decrypts a row, so it runs off the main thread, and nothing starts until it answers (fail closed: a read that
         // fails answers as shared). The ticket and the phase are checked again afterwards, so a Cancel or a new take that came in meanwhile wins.
-        if(!StudioSeams.sourceReadOffMain) {startRecover(record,override,noteId,selected,SharedSources.of(history,context,noteId ?: record.id,record.id));return}
+        if(!StudioSeams.sourceReadOffMain) {startRecover(record,override,noteId,selected,SharedSources.of(history,context,noteId ?: record.id,record.id),forgetMark);return}
         val ticket=generation
         if(!recoverPending.compareAndSet(false,true))return
         sessionScope.launch {
@@ -1309,17 +1312,17 @@ class StudioController(
             if(ticket!=generation || mutable.value.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING))return@launch
             // Checked again: a saved recording is never processed in a Private session, and the route above did not go through the private gate.
             if(mutable.value.blocksRecover) {mutable.update {it.copy(message=PRIVATE_RECOVER_MESSAGE)};return@launch}
-            startRecover(record,override,noteId,selected,noteSource)
+            startRecover(record,override,noteId,selected,noteSource,forgetMark)
         }
     }
     /** True from the moment a recover asks for the note's source until it answers, so a second tap cannot start a second run. */
     private val recoverPending=AtomicBoolean(false)
-    private fun startRecover(record:VoiceRecording,override:RouteOverride?,noteId:String?,selected:StudioRoute,noteSource:String) {
+    private fun startRecover(record:VoiceRecording,override:RouteOverride?,noteId:String?,selected:StudioRoute,noteSource:String,forgetMark:Long) {
         // Polishing "as now" is automatic polishing, which is off for another person's words. A connection the user picked on purpose still runs.
         val shown=if(polishRuns(noteSource,override))selected else selected.copy(automaticCleanup=null,cleanupWarning=null)
         timing=null;frozenLanguage=null;id=noteId ?: record.id;created=record.createdAt;route=shown;this.override=override;rerunSession=override!=null;policy=history.policy();active=AtomicBoolean(true)
         takePhrase=commandPhrase(noteSource)
-        pairedPolishingSince=PairedForgets.mark().takeIf {shown.automaticCleanup?.paired!=null}
+        pairedPolishingSince=forgetMark.takeIf {shown.automaticCleanup?.paired!=null}
         mutable.value=StudioState(sessionId=id,source=noteSource,durationMs=record.durationMs,locked=true,commandPhrase=takePhrase).carry(mutable.value)
         audio=CapturedAudio(recording=record,store=VoiceRecordingStore.get(context))
         // A finished recording re-transcribes in full (a deliberate choice, often with a new model). An unfinished one continues after its saved parts, so nothing is sent twice.

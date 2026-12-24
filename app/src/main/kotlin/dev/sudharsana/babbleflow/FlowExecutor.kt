@@ -19,8 +19,11 @@ class RouteStep(
     val usage: UsageIdentity? = null,
 ) {
     val local get() = step.isPhone
-    /** [PairedForgets.mark] when the step was built, so a Forget during the work is seen even after the server is paired again. */
-    private val since = PairedForgets.mark()
+    /**
+     * [PairedForgets.mark] from before the step's connection and key were read, so a Forget during that read or during the work is seen, also after
+     * the server is paired again. A step built from saved settings gets it from [SpeechFlows.routeStep]; a sample with a typed key reads it here.
+     */
+    internal var since = PairedForgets.mark()
     /** This step holds the token of a server that has been forgotten since. */
     internal val forgotten get() = step.target == PAIRED_SERVER_ID && PairedForgets.stale(since)
 }
