@@ -9,6 +9,33 @@ the app, it does not belong here.
 
 ## Unreleased
 
+* Changed: new recordings made with a cloud speech service now also sync to your paired server when Sync saved recordings is on (it is on by default). Turn it off in Settings, Advanced, My GPU server.
+* Changed: a saved API key or server token can no longer be shown on screen. You can still replace or remove it.
+* Improved: recordings are less likely to have tiny gaps when the phone is busy.
+* Improved: a shown key or password is hidden again when you leave the app.
+* Improved: screen readers now announce when recording starts, pauses or fails on the Recorder.
+* Fixed: Sign in with OpenRouter now appears only when the connection uses OpenRouter's own address, and tells you if a new key was not kept.
+* Fixed: selected text from another app that cannot be read no longer crashes BabbleScribe.
+* Fixed: forgetting your server now also stops meetings, dictations and shared files that were using it. They say why and keep their audio.
+* Fixed: Delete all no longer says nothing was deleted after your audio is already gone.
+* Fixed: after you forget your server, Retry on a held recording names the service it will go to, and sends it on your next tap.
+* Fixed: Delete all, and deleting a note, now also remove shared files that are waiting, paused or failed, so Continue cannot bring them back.
+* Fixed: Delete all now finishes even if you rotate the phone while it runs.
+* Fixed: forgetting your server now stops syncing with it and removes its token from deletions that are still waiting. They are sent only if you pair that address again.
+* Fixed: a shared file now waits while Save notes in history is off, and Delete all says when a shared file is in the way.
+* Fixed: a server copy you asked to delete is no longer given up on when the server answers that it cannot find the page.
+* Fixed: the Delete all count now includes notes that cannot be read.
+* Fixed: audio of a saved note that could stay hidden after Android closed the app now returns to the note.
+* Fixed: Stop transcription now keeps the result already on screen, and asks before it throws away a recording that is not saved anywhere.
+* Fixed: after you change a speech connection or key, a recording that is not saved anywhere keeps Retry, so you can put the old setting back.
+* Fixed: a recording that failed but was saved now shows in Notes straight away.
+* Fixed: words you put back while a save is running are no longer replaced by the saved text.
+* Fixed: closing a result while it is being saved no longer brings it back or deletes audio that its note uses.
+* Fixed: one note that cannot be read no longer stops Save changes on the Recorder.
+* Fixed: if you turn history off during a recording, BabbleScribe now asks before it drops that recording, and keeps Retry.
+* Fixed: Save as note works after the recording's audio was deleted from Notes.
+* Fixed: speech keeps working with a server name that has two addresses when one of them does not answer, without restarting the app.
+* Fixed: a very quick tap on Polish my dictation, before your phone has been checked, no longer turns polishing on without asking or tells you to set it up later when your phone is ready.
 * Fixed: a note page now shows the note's current words when you come back to it, and version history keeps versions in the order they were made.
 * Fixed: words you type on the Recorder stay when you leave the screen or rotate the phone.
 * Fixed: words you type in a note opened from Home are no longer lost or hidden after you move between tabs.
