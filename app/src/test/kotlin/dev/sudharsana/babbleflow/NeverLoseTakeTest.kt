@@ -290,14 +290,16 @@ class NeverLoseTakeTest {
         mic.done(take(id));settle(controller);afterwards(controller)
         historyOn(true)
         val before=history.changes.value
-        controller.saveResult();runCurrent()
+        // The note must be written while keepSaved has not run. The gate holds the write until the save has suspended, so its continuation is queued on
+        // this test's scheduler, which nothing below advances. A write that finishes first runs it inside runCurrent, and the audio is then rightly kept.
+        gate.armed=true;controller.saveResult();runCurrent();gate.release.countDown()
         runBlocking {withTimeout(20_000) {history.changes.first {it>before}}}
         breakIt()
         controller.cancel();afterwards(controller)
         assertTrue("its audio is still there",store.exists(id))
         assertEquals("left for the start sweep",VoiceRecording.DISCARDED,store.get(id).status)
     }
-    @Test fun `a lookup of the notes that throws deletes no audio`()=failedLookup {notes.close();notesWillNotOpen=true}
+    @Test fun `a lookup of the notes that throws deletes no audio`()=failedLookup {notesWillNotOpen=true;notes.close()}
     @Test fun `a note that cannot be opened deletes no audio`()=failedLookup {gate.readFails=true}
 
     private fun notesDatabase():TranscriptDatabase {
