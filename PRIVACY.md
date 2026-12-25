@@ -1,6 +1,6 @@
 # BabbleScribe privacy policy
 
-**Effective date:** 2026-12-23
+**Effective date:** 2026-12-25
 
 BabbleScribe is a private voice typing app for Android. This policy describes what the app does with your data. In short: the app author runs no server for BabbleScribe, collects nothing, and has no analytics or ads. Anything that leaves your phone goes only to a speech or text service that you configure yourself.
 
