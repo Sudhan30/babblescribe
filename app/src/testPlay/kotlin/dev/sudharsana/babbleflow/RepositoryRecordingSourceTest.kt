@@ -25,9 +25,27 @@ class RepositoryRecordingSourceTest {
         kit.add("live", FakeBackupRecording.pcm(4, 2), status = "recording")
         kit.add("returning", FakeBackupRecording.pcm(5, 2), status = "restoring")
         kit.add("generated", FakeBackupRecording.pcm(6, 2), status = "synthetic")
+        kit.add("discarded", FakeBackupRecording.pcm(7, 2), status = VoiceRecording.DISCARDED)
         kit.store.create("empty", 48000); kit.store.update(kit.store.get("empty").copy(status = "saved"))
         val listed = runBlocking { source(kit).recordings() }
         assertEquals(listOf("done", "busy", "saved"), listed.map { it.id })
+        kit.delete()
+    }
+
+    @Test fun `with history off a recording that is not settled is listed as held, a settled one and a meeting are not`() {
+        val kit = LibraryKit(app)
+        kit.add("done", FakeBackupRecording.pcm(1, 2), status = "complete")
+        kit.add("cut", FakeBackupRecording.pcm(2, 2), status = "interrupted")
+        kit.add("busy", FakeBackupRecording.pcm(3, 2), status = "transcribing")
+        kit.add("meeting", FakeBackupRecording.pcm(4, 2), status = "transcribing")
+        val source = RepositoryBackupSource(app, { kit.store }, isMeeting = { it == "meeting" }) { error("the notes are not part of this test") }
+        fun held() = runBlocking { source.recordings() }.filter { it.held }.map { it.id }.toSet()
+        assertEquals(emptySet<String>(), held())
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        try {
+            assertEquals(setOf("cut", "busy"), held())
+            assertEquals(4, runBlocking { source.recordings() }.size)
+        } finally { app.appPrefs().edit().putBoolean("save_history", true).commit() }
         kit.delete()
     }
 

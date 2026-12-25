@@ -18,7 +18,7 @@ object VoiceArchive {
     fun export(store:VoiceRecordingStore,out:OutputStream,recoveryKey:String) {
         val crypto=cipher(recoveryKey);val digest=MessageDigest.getInstance("SHA-256");var index=0
         ZipOutputStream(out).use {zip->
-            for(record in store.entries().filter {it.status !in setOf("recording","restoring")}) {
+            for(record in store.entries().filter {it.status !in setOf("recording","restoring",VoiceRecording.DISCARDED)}) {
                 for((member,plain) in store.members(record)) {
                     val name="${record.id}/$member";val encrypted=crypto.encrypt(plain,aad(name,index))
                     zip.putNextEntry(ZipEntry(name));zip.write(encrypted);zip.closeEntry()

@@ -114,6 +114,8 @@ object PhoneOnly {
         // Unbound counts as on: a request that runs before the preferences are known is refused.
         val p = prefs ?: throw PhoneOnlyRefused()
         if (p.getBoolean(KEY, false)) throw PhoneOnlyRefused()
+        // The same two moments refuse a request for a paired server that was forgotten since its client read the token.
+        PairedForgets.check(chain.request())
         chain.proceed(chain.request())
     }
 

@@ -153,9 +153,9 @@ class BuildSiteTest(unittest.TestCase):
         self.assertIn("default-src 'none'", source)
         self.assertIn("frame-ancestors 'none'", source)
         self.assertNotIn("font-src", source)
-        # A guard against accidental bloat, not a platform limit (Workers allow megabytes). It has been raised twice for privacy text
-        # (60 KB, 64 KB, 96 KB, now 128 KB for the social image and structured data); never cut the policy to fit it.
-        self.assertLess(len(source.encode()), 128 * 1024, "worker must stay under 128 KB")
+        # A guard against accidental bloat, not a platform limit (Workers allow megabytes). It has been raised for privacy text
+        # (60 KB, 64 KB, 96 KB, 128 KB for the social image and structured data, now 160 KB for privacy text); never cut the policy to fit it.
+        self.assertLess(len(source.encode()), 160 * 1024, "worker must stay under 160 KB")
 
     # Search and social metadata
 

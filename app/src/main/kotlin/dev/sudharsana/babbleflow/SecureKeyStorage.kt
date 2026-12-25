@@ -59,6 +59,13 @@ object SecureKeyStorage {
     }
     fun saveProfileApiKey(context: Context, id: String, value: String) = save(context, "profile_" + id, value)
 
+    /** [profileApiKey], but throws for a stored key that cannot be read right now (see [openBackupSlot]), so it is never taken for no key. */
+    internal fun readableProfileApiKey(context: Context, id: String): String = synchronized(lock) {
+        checkNotNull(openBackupSlot(securePrefs(context).getString("profile_" + id, null)) {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(KEY_ALIAS, null) as? SecretKey
+        })
+    }
+
     /**
      * One profile key slot exactly as stored: the encrypted text, or null for an empty slot. A slot the Keystore cannot decrypt is still
      * a stored slot, which [profileApiKey] cannot tell from an empty one. The text never leaves this class's callers: [toString] hides it.

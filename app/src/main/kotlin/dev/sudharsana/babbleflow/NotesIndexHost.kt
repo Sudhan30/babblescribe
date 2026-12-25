@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.stateIn
     val holder = remember(history, studio) {
         val recording = studio.state.map { it.phase == StudioPhase.RECORDING }.distinctUntilChanged()
             .stateIn(scope, SharingStarted.Eagerly, studio.state.value.phase == StudioPhase.RECORDING)
-        val source = NotesIndexSources.of(history, VoiceRecordingStore.get(c), MeetingRuntime.get(c), LiveWork::isLive, recording,
+        val source = NotesIndexSources.of(history, VoiceRecordingStore.get(c), MeetingRuntime.get(c), LiveWork::isBusy, recording,
             shareJobs = { ShareJobs.get(c).openIds() })
         NotesIndexHolder(scope, source)
     }

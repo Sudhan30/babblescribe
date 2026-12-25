@@ -125,13 +125,13 @@ Hard contract:
      * only free form text route a paired server has) with [server] taken from [WritingChoices.resolve]. Phone and my server only does not limit it: the paired server is trusted at any address, as for speech. [privateTake] adds to the usage totals only: a Private session does not move the server off the internet, as for Rewrite.
      */
     fun processPaired(c: Context, fieldText: String, instruction: String, server: Pair<ServerConfig, String>, privateTake: Boolean,
-                      callback: (Result) -> Unit): Job? {
+                      since: Long = PairedForgets.mark(), callback: (Result) -> Unit): Job? {
         if (PhoneOnly.isOn()) { callback(Result(null, PhoneOnly.COMMAND_PAUSED)); return null }
         if (fieldText.isBlank()) { callback(Result(null, null)); return null }
         val guidance = PAIRED_LEAD + instruction.trim().take(PAIRED_INSTRUCTION_CHARS)
         return scope.launch {
             val result = try {
-                val output = VoiceServerClient(c, server.first, server.second, ownNetworkOnly = false)
+                val output = VoiceServerClient(c, server.first, server.second, ownNetworkOnly = false, since = since)
                     .rewrite(fieldText, "clean", "note", guidance, privateTake, feature = "command").trim()
                 if (output.isBlank()) Result(null, null) else {
                     TextMeaning.requirePreserved(fieldText, output)

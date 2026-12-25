@@ -145,6 +145,84 @@ class HistorySettingsLeftoversTest {
         assertEquals(0, rowCount())
     }
 
+    @Test fun `a take that could not be deleted is offered even with history off`() {
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        leftover("stuck", VoiceRecording.DISCARDED)
+        show()
+        compose.waitUntilIdling { rowCount() == 1 }
+        compose.onNodeWithText(count(1)).assertExists()
+    }
+
+    @Test fun `the row does not send the person to Notes for takes Notes hides`() {
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        leftover("stuck", VoiceRecording.DISCARDED)
+        show()
+        compose.waitUntilIdling { rowCount() == 1 }
+        compose.onNodeWithText(compose.activity.getString(R.string.leftover_discarded_explain)).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.leftover_explain)).assertDoesNotExist()
+    }
+
+    @Test fun `a mixed row does not say to listen in Notes to what Notes hides`() {
+        leftover("old")
+        leftover("stuck", VoiceRecording.DISCARDED)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithText(count(2)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(compose.activity.getString(R.string.leftover_mixed_explain)).assertExists()
+    }
+
+    @Test fun `Keep is not offered for takes that were to be deleted`() {
+        leftover("stuck", VoiceRecording.DISCARDED)
+        show()
+        compose.waitUntilIdling { rowCount() == 1 }
+        compose.onNodeWithTag("leftover-keep").assertDoesNotExist()
+    }
+
+    @Test fun `Keep on a mixed row leaves only the takes that were to be deleted`() {
+        leftover("old")
+        leftover("stuck", VoiceRecording.DISCARDED)
+        show()
+        compose.waitUntilIdling { compose.onAllNodesWithText(count(2)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("leftover-keep").performClick()
+        compose.waitUntilIdling { compose.onAllNodesWithText(count(1)).fetchSemanticsNodes().isNotEmpty() }
+        confirmDelete()
+        compose.waitUntilIdling { !audio.exists("stuck") }
+        assertTrue("what was kept is not deleted with the rest", audio.exists("old"))
+    }
+
+    @Test fun `a delete that fails says so and never counts nothing`() {
+        leftover("stuck", VoiceRecording.DISCARDED)
+        val folder = java.io.File(audio.root, "stuck/locked").apply { mkdirs(); java.io.File(this, "x").writeText("x"); setWritable(false) }
+        try {
+            show()
+            compose.waitUntilIdling { rowCount() == 1 }
+            confirmDelete()
+            shown(compose.activity.getString(R.string.leftover_delete_failed))
+        } finally { folder.setWritable(true) }
+    }
+
+    private fun deleteStuck(serverUrl: String) {
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        leftover("stuck", VoiceRecording.DISCARDED)
+        audio.modify("stuck") { it.copy(serverUrl = serverUrl) }
+        show()
+        compose.waitUntilIdling { rowCount() == 1 }
+        confirmDelete()
+    }
+    private fun shown(text: String) = compose.waitUntilIdling { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    /** Nothing is paired, so the server delete cannot be queued: the audio still goes, and the person is told. */
+    @Test fun `deleting a take that may have a server copy nothing can reach says so`() {
+        deleteStuck("https://old.example")
+        shown(compose.activity.getString(R.string.leftover_server_copy_stays))
+        assertFalse(audio.exists("stuck"))
+    }
+
+    @Test fun `deleting a take that never named a server says nothing about a server`() {
+        deleteStuck("")
+        shown(compose.activity.resources.getQuantityString(R.plurals.leftover_deleted_count, 1, 1))
+        compose.onNodeWithText(compose.activity.getString(R.string.leftover_server_copy_stays)).assertDoesNotExist()
+    }
+
     @Test fun `turning Save notes in history off hides the row and turning it on shows it again`() {
         leftover("a")
         show()

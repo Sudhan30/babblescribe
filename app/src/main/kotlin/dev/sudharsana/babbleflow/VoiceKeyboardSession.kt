@@ -273,11 +273,13 @@ internal class VoiceKeyboardSession(
         if (!(own() && s.phase == StudioPhase.PROCESSING)) return
         if (cancelArmed) {
             cancelArmed = false
+            // Asked first: a take history no longer allows is deleted in the background, so the store can still have it after the cancel.
+            val loses = controller.stopLosesAudio()
             controller.cancel()
             val shown = LocalNotice(PillKind.NOTICE, StatusId.CANCELLED, holdMs = OverlayPill.NOTICE_MS)
             showNotice(shown)
             // History off and a Private session keep temporary audio only, so the store is asked before the notice says it is in Notes.
-            if (!ephemeral) markCancelledKept(shown, s.sessionId)
+            if (!ephemeral && !loses) markCancelledKept(shown, s.sessionId)
         } else {
             cancelArmed = true
             armJob?.cancel()

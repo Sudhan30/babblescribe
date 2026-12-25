@@ -149,9 +149,7 @@ class RecorderStopLabelTest {
 
     @Test fun `the Recorder discard dialog shows the shared body`() {
         compose.setContent { BabbleFlowApp(c, startScreen = "studio", repository = history, studioController = studio) }
-        compose.waitUntilIdling { compose.onAllNodesWithTag("record-button").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("record-button").performClick()
-        compose.waitUntilIdling { studio.state.value.phase == StudioPhase.RECORDING }
+        compose.startRecordingOnScreen(c, studio)
         label().assertIsDisplayed()
         compose.onNodeWithText(c.getString(R.string.l10n_st_discard_recording)).performScrollTo().performClick()
         compose.onNodeWithText(c.getString(R.string.l10n_st_discard_body)).assertIsDisplayed()

@@ -27,6 +27,9 @@ object Problems {
     const val LOW_STORAGE_SAVE_PRIVATE = "Storage ran out while saving. This private take is not kept. Free up space."
     private val LOW_STORAGE_MESSAGES = setOf(LOW_STORAGE_START, LOW_STORAGE_DURING, LOW_STORAGE_EMPTY, LOW_STORAGE_DURING_PRIVATE, LOW_STORAGE_SAVE, LOW_STORAGE_SAVE_PRIVATE)
 
+    /** A take, a meeting or a shared file that stopped because the server it was using was forgotten. */
+    const val SERVER_FORGOTTEN = "Stopped because you forgot your server. The audio is still on this phone."
+
     /** What running out of space mid take says. Only a saved take with audio in it is "kept"; a private take never is. */
     fun lowStorageDuring(frames: Long, saved: Boolean) = when {
         frames <= 0L -> LOW_STORAGE_EMPTY

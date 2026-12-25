@@ -593,11 +593,13 @@ object SpeechFlows {
      * can, the first problem is thrown with the wording a single selection has always shown.
      */
     internal fun resolve(c: Context, flow: SpeechFlow, run: FlowRun? = null, language: String? = null): List<RouteStep> {
+        // Before any connection or key: a step must not look newer than what it was built from.
+        val since = PairedForgets.mark()
         val connections = Connections.all(c)
         var firstProblem: Throwable? = null
         // A connection step the person never agreed to (no consent time) receives nothing; the This phone step sends nothing, so it needs none.
         val steps = flow.steps.filter { it.active && (it.isPhone || it.addedAt > 0) }.mapNotNull { step ->
-            runCatching { routeStep(c, step, connections, language) }.onFailure {
+            runCatching { routeStep(c, step, connections, language, since) }.onFailure {
                 if (firstProblem == null) firstProblem = it
                 // A step that cannot run still shows in History, so a missing key is never silent.
                 val connection = connections.firstOrNull { x -> x.id == step.target }
@@ -658,7 +660,8 @@ object SpeechFlows {
         return model
     }
 
-    internal fun routeStep(c: Context, step: FlowStep, connections: List<Connection>, language: String? = null): RouteStep {
+    /** [since] is [PairedForgets.mark] from before [connections] were read. */
+    internal fun routeStep(c: Context, step: FlowStep, connections: List<Connection>, language: String? = null, since: Long = PairedForgets.mark()): RouteStep {
         // Engine creation is the last place audio can be given a route: nothing but this phone gets one while On this phone only is on.
         if (!step.isPhone) PhoneOnly.require()
         if (step.isPhone) {
@@ -670,7 +673,7 @@ object SpeechFlows {
             return RouteStep(step, "This phone", model, PhoneEngine(c, model), profileJson = model, usage = UsageIdentity(PHONE_TARGET, "phone", RouteType.ON_DEVICE, null))
         }
         val connection = connections.firstOrNull { it.id == step.target && it.supports(Task.SPEECH) } ?: error("Choose a speech connection in Connections")
-        return routeStepWith(step, connection, SecureKeyStorage.profileApiKey(c, connection.id))
+        return routeStepWith(step, connection, SecureKeyStorage.profileApiKey(c, connection.id)).also { it.since = since }
     }
 
     /** The This phone step that does nothing and answers [FailureKind.NO_LANGUAGE_MODEL]: no installed model lists the recording's language. */

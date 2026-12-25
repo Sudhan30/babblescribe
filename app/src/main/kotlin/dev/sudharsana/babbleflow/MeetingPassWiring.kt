@@ -56,7 +56,7 @@ internal class RoutedMeetingSpeech(
         val request = if (session == null) probe else SpeechRequest(pcm, route.languages, route.vocabulary, privateOnly = !cloudOk, wantTimes = wantTimes, recognizer = session.recognizer)
         return when (val outcome = executor.execute(route, list, run, request, chunk + 1)) {
             is SpeechOutcome.Text -> PartResult.Text(outcome.text, outcome.words, outcome.language, list.getOrNull(run.sticky)?.let { infos[it] })
-            is SpeechOutcome.Failed -> PartResult.Failed(outcome.kind, outcome.delivery, outcome.note)
+            is SpeechOutcome.Failed -> PartResult.Failed(outcome.kind, outcome.delivery, outcome.note, outcome.serverForgotten)
         }
     }
 

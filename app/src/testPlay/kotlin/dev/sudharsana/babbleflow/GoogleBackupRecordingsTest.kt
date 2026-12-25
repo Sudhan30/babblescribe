@@ -117,6 +117,27 @@ class GoogleBackupRecordingsTest {
         assertNull(latestRecordings()); assertEquals(0, source.asked)
     }
 
+    private fun holding(rec: FakeBackupRecording) = object : BackupRecording by rec { override val held = true }
+
+    @Test fun `a held recording is skipped, and the copy already backed up stays through every later backup`() {
+        recordingsOn()
+        val rec = FakeBackupRecording("r1", FakeBackupRecording.pcm(1, 2)); source.recordings = listOf(rec)
+        assertEquals("OK", run().code)
+        val first = latestRecordings()!!.getJSONObject(0).toString()
+        val opens = rec.audioOpens + rec.detailsOpens
+        source.recordings = listOf(holding(rec), holding(FakeBackupRecording("never", FakeBackupRecording.pcm(2, 2))))
+        repeat(GoogleBackup.KEEP_MANIFESTS + 1) {
+            now += 25 * hour
+            val result = run()
+            assertEquals("OK", result.code); assertEquals(2, result.skipped)
+        }
+        assertEquals("nothing of a held recording is read", opens, rec.audioOpens + rec.detailsOpens)
+        val list = latestRecordings()!!
+        assertEquals(1, list.length()); assertEquals(first, list.getJSONObject(0).toString())
+        for (kind in listOf("audio", "details")) assertTrue(list.getJSONObject(0).getJSONObject(kind).getString("blob") in drive.names("B-"))
+        assertEquals("a recording never backed up stays out", 2 + 2, blobCount())
+    }
+
     // --- Incremental ---
 
     @Test fun `an unchanged recording is not read again and not uploaded again`() {

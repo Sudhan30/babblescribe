@@ -252,6 +252,16 @@ class StudioLanguageTest {
         assertEquals(listOf("ta"), processed.map { it.pairLanguage }); assertEquals(setOf("ta"), processed.single().languages)
     }
 
+    @Test fun `a temporary take whose frozen language route is still missing keeps Retry`() = runTest(dispatcher) {
+        val mic = Mic(store, temporary = true)
+        val c = controller(mic, languageRoute = { language, run -> calls += language to run; if (calls.size >= 2) error("The connection was removed") else routeFor(language, run) })
+        c.start(); c.setLanguage("ta"); mic.finish(); settle()
+        c.retry(); runCurrent()
+        assertEquals(app.getString(R.string.studio_settings_changed_retry), c.state.value.message)
+        assertTrue(c.state.value.retry); assertTrue(processed.isEmpty())
+        assertEquals(TakeHold.TEMPORARY_AUDIO, c.takeHeldFor(SURFACE_OVERLAY))
+    }
+
     @Test fun `an immediate Cancel after the end cannot leave the start language stored`() = runTest(dispatcher) {
         val mic = Mic(store); val c = controller(mic)
         c.start(); c.setLanguage("ta")

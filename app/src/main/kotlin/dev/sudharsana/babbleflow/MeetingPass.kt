@@ -65,7 +65,7 @@ internal object MeetingPassFlow {
 /** What one speech part came to. A failure carries a fixed sentence the app or the engine wrote, never audio or a provider body. */
 internal sealed interface PartResult {
     class Text(val text: String, val words: List<TimedWord>?, val language: String?, val producer: SpeechStepInfo?) : PartResult
-    class Failed(val kind: FailureKind, val delivery: Delivery, val note: String) : PartResult
+    class Failed(val kind: FailureKind, val delivery: Delivery, val note: String, val serverForgotten: Boolean = false) : PartResult
 }
 
 /** The speech flow as a pass uses it: the eligible steps in order, one call per part, and the trace of how the parts went. */
@@ -270,7 +270,7 @@ internal class MeetingPassRunner(private val d: PassDeps) {
                     is PartResult.Failed -> when (result.kind) {
                         FailureKind.EMPTY -> d.recordings.text(noteId, i, StudioText(""))
                         FailureKind.CANCELLED -> throw CancellationException("cancelled")
-                        else -> return@guarded PassResult.Failed(Problems.speech(result.kind), offerPlain = false, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED)
+                        else -> return@guarded PassResult.Failed(said(result), offerPlain = false, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED)
                     }
                 }
             }
@@ -377,7 +377,7 @@ internal class MeetingPassRunner(private val d: PassDeps) {
                     is PartResult.Failed -> when (result.kind) {
                         FailureKind.EMPTY -> StudioText("").also { d.recordings.text(noteId, i, it) }
                         FailureKind.CANCELLED -> throw CancellationException("cancelled")
-                        else -> return Stage.Failed(PassResult.Failed(Problems.speech(result.kind), offerPlain = true, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED))
+                        else -> return Stage.Failed(PassResult.Failed(said(result), offerPlain = true, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED))
                     }
                     is PartResult.Text -> {
                         val timed = result.words?.takeIf { it.isNotEmpty() }
@@ -425,7 +425,7 @@ internal class MeetingPassRunner(private val d: PassDeps) {
                             is PartResult.Failed -> when (result.kind) {
                                 FailureKind.EMPTY -> "".also { d.recordings.text(noteId, i, StudioText("")) }
                                 FailureKind.CANCELLED -> throw CancellationException("cancelled")
-                                else -> return Stage.Failed(PassResult.Failed(Problems.speech(result.kind), offerPlain = true, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED))
+                                else -> return Stage.Failed(PassResult.Failed(said(result), offerPlain = true, maybeCharged = result.delivery == Delivery.MAYBE_PROCESSED))
                             }
                             is PartResult.Text -> {
                                 language = language ?: result.language
@@ -500,6 +500,8 @@ internal class MeetingPassRunner(private val d: PassDeps) {
     private class Started(val epoch: Long, val record: VoiceRecording, val meeting: MeetingRecord, val hadPass: Boolean)
 
     /** Closes the speech flow's hold on memory. A close that throws must not hide the pass's own result or its cancellation. */
+    private fun said(result: PartResult.Failed) = if (result.serverForgotten) Problems.SERVER_FORGOTTEN else Problems.speech(result.kind)
+
     private fun closeSpeech(speech: MeetingSpeech) { try { speech.close() } catch (_: Exception) {} }
 
     /** Checks the meeting can start a pass, runs [body], and turns every way out into the right status. A kill never reaches the code after [body]. */

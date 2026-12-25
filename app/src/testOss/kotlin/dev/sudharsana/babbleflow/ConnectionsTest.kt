@@ -22,6 +22,7 @@ class ConnectionsTest {
     private fun seedKey(name:String)=secure.edit().putString(name,"opaque-$name").commit()
 
     @Before fun reset() { p.edit().clear().putBoolean("provider_profiles_migrated",true).commit() }
+    @org.junit.After fun forgetNoServer() { PairedForgets.resetForTest() }
 
     private fun pair(name:String="My GPU server",url:String="https://gpu.example.com",model:String="m")=Connections.pairServer(c,name,url,"",false,model,"auto",allowNoKey=true)
 

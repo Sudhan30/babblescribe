@@ -15,6 +15,9 @@ internal interface BackupRecording {
     val chunks: Int
     val frames: Long
 
+    /** True while history does not let this recording leave the phone yet ([DiscardedTakes.held]): nothing of it is read. */
+    val held: Boolean get() = false
+
     /** Frames `audio-0` to `audio-<chunks - 1>`, in order. */
     fun audio(): InputStream
 

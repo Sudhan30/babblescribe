@@ -146,6 +146,22 @@ class VoiceKeyboardSessionTest {
         assertNotEquals(PanelMode.RESULT, session.ui.value.mode)
     }
 
+    /** History off while the words are still coming: Cancel deletes the audio in the background, although the store still has it. */
+    @Test fun `cancel of a take history no longer allows does not say it is in Notes`() = runTest(dispatcher) {
+        spoken = { kotlinx.coroutines.awaitCancellation() }
+        host.kept = true
+        runCatching { androidx.work.WorkManager.initialize(app, androidx.work.Configuration.Builder().build()) }
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val store = VoiceRecordingStore(java.io.File(app.cacheDir, "kb-${UUID.randomUUID()}"), AesHistoryCipher { key })
+        store.create("a", 16000); store.append("a", TestPcm.speech1s())
+        focus(); holdTake()
+        mic.finish(CapturedAudio(recording = store.modify("a") { it.copy(status = "saved") }, store = store)); runCurrent()
+        assertEquals(StudioPhase.PROCESSING, controller.state.value.phase)
+        app.appPrefs().edit().putBoolean("save_history", false).commit()
+        session.statusTap(); session.statusTap(); runCurrent()
+        assertEquals(StatusId.CANCELLED, session.ui.value.status)
+    }
+
     @Test fun `a switch notice and a cleanup warning are shown one after the other`() = runTest(dispatcher) {
         val run = FlowRun().apply { observeTrouble("ElevenLabs", FlowNotice.Reason.UNAVAILABLE); observeOk("Groq", 1000) }
         route = route.copy(steps = listOf(RouteStep(FlowStep("ElevenLabs", addedAt = 1), "ElevenLabs", "m", FakeEngine())), run = run, cleanupWarning = "Polishing setup needed")

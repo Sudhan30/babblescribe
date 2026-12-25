@@ -39,15 +39,85 @@ class VoiceServerError(val code:String?,message:String,val status:Int=0):Illegal
 /** The paired server is missing, or is not the one that holds this recording. */
 class NotPairedException(message:String):IllegalStateException(message)
 
+/** Nothing of this take may be sent: it is marked [VoiceRecording.DISCARDED], or it is held while history is off. Not a failure and never a retry. */
+class DiscardedRecording:IllegalStateException()
+
+/** The recording is stamped with another address: another server's, or (up to 0.35.0) a speech service's. It is never sent here and nothing about it changes. */
+class OtherServerRecording:IllegalStateException("This recording belongs to a different paired server")
+
+/**
+ * Counts removals of the paired server (Forget, or deleting its connection), so nothing goes on talking to it with an address and token read
+ * before. A client reads [mark] BEFORE it captures them, and every request it makes carries that number: a removal that started since stops the
+ * request before it is sent and cancels the ones in flight. A request already on the wire cannot be recalled.
+ */
+internal object PairedForgets {
+    private val count=java.util.concurrent.atomic.AtomicLong()
+    private val running=java.util.concurrent.atomic.AtomicInteger()
+    /** The number to read before the credentials. While a removal runs it matches nothing. */
+    fun mark():Long {val now=count.get();return if(running.get()>0)-1 else now}
+    fun stale(since:Long)=since!=count.get()
+    /** Hashes of the address and token of forgotten servers. In memory only, never stored or logged. */
+    private val forgotten=java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String,Boolean>())
+    private fun hash(baseUrl:String,token:String)=VoiceRecordingStore.sha((connectionOrigin(baseUrl)+"\n"+token.trim()).toByteArray())
+    /** Where other services than a paired server take their key. */
+    private val OTHER_KEY_HEADERS=listOf("x-api-key","x-goog-api-key","xi-api-key","api-subscription-key")
+    /** Whether [request] carries a forgotten server's token to its address. For a server without a token: any request to it that carries none. */
+    private fun refused(request:Request):Boolean {
+        if(forgotten.isEmpty())return false
+        val token=request.header("Authorization").orEmpty().substringAfter(' ',"").trim()
+        if(token.isEmpty() && OTHER_KEY_HEADERS.any {request.header(it)!=null})return false
+        return hash(request.url.toString(),token) in forgotten
+    }
+    /** The person paired this server again, saved a connection with this address and key, or asked to test it. */
+    fun allow(baseUrl:String,token:String) {forgotten.remove(hash(baseUrl,token))}
+    /** Test only: tests share one process and a later mock server can get an earlier one's port. Never called in the app. */
+    @androidx.annotation.VisibleForTesting internal fun resetForTest() {forgotten.clear()}
+    /**
+     * Runs a removal of the paired server. [server] is its address and token, which are refused from here on; null when another saved connection still
+     * uses both. A removal that fails refuses nothing afterwards.
+     */
+    fun <T> removing(server:Pair<String,String>?,block:()->T):T {
+        running.incrementAndGet();count.incrementAndGet()
+        val added=server?.let {hash(it.first,it.second)}?.takeIf {forgotten.add(it)}
+        var done=false
+        try {
+            (PhoneOnly.dispatcher.runningCalls()+PhoneOnly.dispatcher.queuedCalls()).filter {it.request().tag(Mark::class.java)!=null || refused(it.request())}.forEach {it.cancel()}
+            return block().also {done=true}
+        } finally {
+            if(!done && added!=null)forgotten.remove(added)
+            count.incrementAndGet();running.decrementAndGet()
+        }
+    }
+    /** On a request: the number its client read. */
+    class Mark(val since:Long)
+    /**
+     * Refuses a marked request whose server was removed since, and any request that carries a forgotten server's token to it. Asked by
+     * [PhoneOnly.interceptor]: before a connection is opened and again before anything is written.
+     */
+    fun check(request:Request) {
+        val mark=request.tag(Mark::class.java)
+        if((mark!=null && stale(mark.since)) || refused(request))throw java.io.IOException()
+    }
+}
+
 /** Uses only the explicitly paired server. Never follows redirects with a pairing credential. */
 class VoiceServerClient(private val context:Context,
-    private val config:ServerConfig=PairedServer.capture(context).first,private val key:String=PairedServer.capture(context).second,
+    private val config:ServerConfig,private val key:String,
     /** Phone and my server only: every call, the capability probe included, needs the address to resolve to the user's own network. Built per client so the resolver in force is the one used. */
-    private val ownNetworkOnly:Boolean=false) {
+    private val ownNetworkOnly:Boolean=false,
+    /** Whether a recording is a meeting's. Asked only for one that would otherwise be held ([DiscardedTakes.held]). */
+    private val isMeeting:(String)->Boolean={MeetingRuntime.get(context).hasMeetingRow(it)},
+    /** [PairedForgets.mark] as it was before [config] and [key] were read. */
+    private val since:Long=PairedForgets.mark()) {
+    /** The paired server as it is now. */
+    constructor(context:Context,ownNetworkOnly:Boolean=false):this(context,PairedForgets.mark(),ownNetworkOnly)
+    private constructor(context:Context,since:Long,ownNetworkOnly:Boolean):this(context,PairedServer.capture(context),since,ownNetworkOnly)
+    private constructor(context:Context,pairing:Pair<ServerConfig,String>,since:Long,ownNetworkOnly:Boolean):
+        this(context,pairing.first,pairing.second,ownNetworkOnly,since=since)
     private val http=if(ownNetworkOnly)TextCall.client(180,ownNetworkOnly=true) else client
     private val base=config.endpoint().removeSuffix("/audio/transcriptions")
     val serverUrl:String get()=base
-    private fun request(path:String)=Request.Builder().url(base+path).header("Authorization","Bearer $key")
+    private fun request(path:String)=Request.Builder().url(base+path).header("Authorization","Bearer $key").tag(PairedForgets.Mark::class.java,PairedForgets.Mark(since))
     private suspend fun bytes(request:Request,limit:Long=1_000_000):ByteArray=withContext(Dispatchers.IO) {
         currentCoroutineContext().ensureActive()
         PhoneOnly.require()
@@ -82,45 +152,59 @@ class VoiceServerClient(private val context:Context,
         return JsonGuard.objectValue(String(bytes(builder.build()),Charsets.UTF_8))
     }
     suspend fun capabilities()=json("/capabilities")
-    suspend fun sync(store:VoiceRecordingStore,id:String)=syncMutex.withLock {
+    /** The record as it is now. A mark can land at any point of an upload, so this is asked again before each part is sent. */
+    private fun uploadable(store:VoiceRecordingStore,id:String):VoiceRecording=store.get(id).also {if(it.status==VoiceRecording.DISCARDED || DiscardedTakes.held(context,it,isMeeting))throw DiscardedRecording()}
+    /** Uploads one recording. The only way audio or words reach the library on the server, so this is where [DiscardedRecording] is refused. */
+    suspend fun sync(store:VoiceRecordingStore,id:String)=syncMutex.withLock {withContext(Dispatchers.IO) {
         try {
-            if(!context.appPrefs().getBoolean("voice_server_sync",true))return@withLock
+            if(!context.appPrefs().getBoolean("voice_server_sync",true))return@withContext
+            // Before the first request, so a recording that stays on the phone asks the server nothing.
+            uploadable(store,id).let {if(it.serverUrl.isNotBlank() && it.serverUrl!=base)throw OtherServerRecording()}
             val caps=capabilities();check(caps.optBoolean("recording_library")) {"Recording library is not activated on your server"}
-            val record=store.get(id)
+            val record=uploadable(store,id)
             check(record.status!="recording") {"Stop recording before syncing"}
-            check(record.serverUrl.isBlank() || record.serverUrl==base) {"This recording belongs to a different paired server"}
             // Marked as this server's before the first request: a delete that reads the record while the upload is in flight must see a copy may exist.
             if(record.serverUrl.isBlank())store.modify(id) {it.copy(serverUrl=base)}
-            json("/recordings","POST",record.syncJson())
+            // Read again after the server's name is on it: a mark that came first stops here, a later one sees a copy may exist.
+            json("/recordings","POST",uploadable(store,id).syncJson())
             val remote=json("/recordings/$id").getJSONArray("uploaded").let {a->(0 until a.length()).map {a.getInt(it)}.toSet()}
             for(index in 0 until record.chunks) {
                 currentCoroutineContext().ensureActive()
                 if(index !in remote) {
-                    val audio=store.read(id,"audio-$index");val digest=VoiceRecordingStore.sha(audio)
+                    uploadable(store,id)
+                    val audio=store.read(id,"audio-$index")
+                    try {
+                    val digest=VoiceRecordingStore.sha(audio)
                     val ack=JsonGuard.objectValue(String(bytes(request("/recordings/$id/chunks/$index").header("X-Content-SHA256",digest)
                         .put(audio.toRequestBody("application/octet-stream".toMediaType())).build()),Charsets.UTF_8))
                     check(ack.getString("sha256")==digest) {"Server did not verify the audio segment"}
-                    audio.fill(0)
+                    } finally {audio.fill(0)}
                 }
                 store.modify(id) {it.copy(syncedChunks=index+1,serverUrl=base,message=NO_MESSAGE)}
             }
-            val completed=store.get(id)
+            val completed=uploadable(store,id)
             json("/recordings","POST",completed.syncJson())
             for(index in 0 until completed.transcriptChunks) {
+                uploadable(store,id)
                 val text=store.read(id,"text-$index")
                 bytes(request("/recordings/$id/transcript/$index").put(text.toRequestBody("application/json".toMediaType())).build())
             }
             if(completed.cleanupOutcome in setOf("cleaned","empty"))for(index in 0 until completed.cleanupParts) {
+                uploadable(store,id)
                 val revision=completed.cleanupRevision
                 val text=store.read(id,"clean-$revision-$index")
                 bytes(request("/recordings/$id/cleanup/$revision/$index").put(text.toRequestBody("text/plain; charset=utf-8".toMediaType())).build())
             }
             store.modify(id) {it.copy(serverUrl=base,message=context.getString(R.string.l10n_srv_vs_synced))}
+        } catch(refused:DiscardedRecording) {
+            throw refused
+        } catch(elsewhere:OtherServerRecording) {
+            throw elsewhere
         } catch(e:Exception) {
-            runCatching {store.modify(id) {it.copy(message=e.message ?: context.getString(R.string.l10n_srv_vs_sync_pending))}}
+            if(!PairedForgets.stale(since))runCatching {store.modify(id) {it.copy(message=e.message ?: context.getString(R.string.l10n_srv_vs_sync_pending))}}
             throw e
         }
-    }
+    }}
     suspend fun remoteRecordings():List<VoiceRecording> {
         val records=mutableListOf<VoiceRecording>();var offset=0
         do {
@@ -258,6 +342,8 @@ class VoiceServerClient(private val context:Context,
 
 /** Deletion survives offline periods, keeps its original server identity, and is excluded from exports. */
 object VoiceDeletionQueue {
+    /** Held while an entry is written or removed, and by a removal of the server until its token is gone. Never during a request. */
+    internal val lock=Any()
     private fun store(c:Context)=VoiceRecordingStore(File(c.noBackupFilesDir,"voice-deletions"),AesHistoryCipher.android())
     /** Throws [NotPairedException] when the paired server is missing or is not the one that holds [record]. */
     fun enqueue(c:Context,record:VoiceRecording)=enqueue(c,record,store(c))
@@ -267,29 +353,83 @@ object VoiceDeletionQueue {
     /** [remote] without what is queued for server delete. */
     internal fun restorable(remote:List<VoiceRecording>,queued:Set<String>):List<VoiceRecording> = remote.filter {it.id !in queued}
     internal fun enqueue(c:Context,record:VoiceRecording,queue:VoiceRecordingStore) {
-        val (server,serverKey)=try {PairedServer.capture(c)} catch(cancelled:kotlinx.coroutines.CancellationException) {throw cancelled} catch(_:Exception) {throw NotPairedException("Pair your GPU server first")}
-        val endpoint=server.endpoint().removeSuffix("/audio/transcriptions")
-        if(!(record.serverUrl.isBlank() || record.serverUrl==endpoint))throw NotPairedException("Pair with this recording’s original server before deleting its remote copy")
-        val payload=JSONObject().put("id",record.id).put("server",server.baseUrl).put("key",serverKey).put("http",server.allowHttp)
-        queue.importMember(record.id,"manifest",payload.toString().toByteArray())
+        // From the capture to the write: a Forget in between would otherwise not see this token.
+        synchronized(lock) {
+            val (server,serverKey)=try {PairedServer.capture(c)} catch(cancelled:kotlinx.coroutines.CancellationException) {throw cancelled} catch(_:Exception) {throw NotPairedException("Pair your GPU server first")}
+            val endpoint=server.endpoint().removeSuffix("/audio/transcriptions")
+            if(!(record.serverUrl.isBlank() || record.serverUrl==endpoint))throw NotPairedException("Pair with this recording’s original server before deleting its remote copy")
+            val payload=JSONObject().put("id",record.id).put("server",server.baseUrl).put("key",serverKey).put("http",server.allowHttp)
+            queue.importMember(record.id,"manifest",payload.toString().toByteArray())
+        }
         VoiceSyncWorker.schedule(c)
     }
-    /** Runs while no upload runs. A server that answers 404 or 410 has no copy left, so that entry is done. */
-    suspend fun drain(c:Context):Boolean=drain(c,store(c))
+    /**
+     * The paired server is being removed, and only one can be paired: every entry is rewritten without its token and marked forgotten. The id and the
+     * address stay, so a restore still leaves these recordings out. An entry that cannot be read keeps its id only. Nothing else stays in an entry's
+     * folder. Throws when an entry cannot be rewritten.
+     */
+    fun forget(c:Context)=forget(store(c))
+    private fun entry(queue:VoiceRecordingStore,id:String)=runCatching {JsonGuard.objectValue(String(queue.read(id,"manifest")))}.getOrNull()
+    /** [overwriteUnreadable] is only for a Forget the person asked for: elsewhere an entry that cannot be read now waits for a later pass. */
+    internal fun forget(queue:VoiceRecordingStore,overwriteUnreadable:Boolean=true):Unit = synchronized(lock) {
+        for(id in queuedIds(queue)) {
+            // Read twice: a read can fail once, and what is overwritten loses its address.
+            val j=entry(queue,id) ?: entry(queue,id)
+            if(j==null && !overwriteUnreadable)continue
+            if(j==null || !j.optBoolean("forgotten") || j.optString("key").isNotEmpty()) {
+                val entry=j ?: JSONObject().put("id",id).put("server","").put("http",false)
+                queue.importMember(id,"manifest",entry.put("key","").put("forgotten",true).toString().toByteArray())
+            }
+            File(queue.root,id).listFiles().orEmpty().filter {it.name!="manifest"}.forEach {check(it.delete())}
+        }
+    }
+    /** Entries of a server removed before removal cleaned them: with no server paired, none keeps its token. */
+    fun forgetIfUnpaired(c:Context) = synchronized(lock) {
+        if(queuedIds(c).isNotEmpty() && Connections.get(c,PAIRED_SERVER_ID)==null)forget(store(c),overwriteUnreadable=false)
+    }
+    /**
+     * Runs while no upload runs. A 410 means the server has no copy left. A 404 means that only from a server that says it has the recording library:
+     * otherwise the route itself may be missing, so the entry stays. A forgotten entry waits, with no request, until its server is paired again.
+     */
+    suspend fun drain(c:Context):Boolean=withContext(Dispatchers.IO) {
+        // Before anything else: if this cannot be done, nothing is sent.
+        if(runCatching {forgetIfUnpaired(c)}.isFailure)false
+        // With no server paired nothing is sent. An entry that could not be read is cleaned on a later pass.
+        else if(Connections.get(c,PAIRED_SERVER_ID)==null)queuedIds(c).all {entry(store(c),it)?.optBoolean("forgotten")==true}
+        else drain(c,store(c))
+    }
     internal suspend fun drain(c:Context,queue:VoiceRecordingStore):Boolean {
         // Paused, not dropped: the queue stays as it is and runs when the switch goes off.
         if(PhoneOnly.isOn(c))return false
         return VoiceServerClient.withSyncLock {
             var completed=true
+            // Whether a server has the recording library, asked at most once per pass.
+            val library=HashMap<String,Boolean>()
             for(file in queue.root.listFiles().orEmpty().filter {it.isDirectory}) {
                 try {
+                    // The count and who is paired are read before the entry, so a Forget in between stops the request.
+                    val since=PairedForgets.mark()
+                    val current=runCatching {PairedServer.capture(c)}.getOrNull()
                     val s=queue;val j=JsonGuard.objectValue(String(s.read(file.name,"manifest")))
                     val original=ServerConfig(j.getString("server"),allowHttp=j.getBoolean("http"))
-                    val current=runCatching {PairedServer.capture(c)}.getOrNull()
-                    val credential=if(current!=null && current.first.endpoint()==original.endpoint())current.second else j.getString("key")
-                    try {VoiceServerClient(c,original,credential).deleteRemote(file.name)}
-                    catch(e:VoiceServerError) {if(e.status!=404 && e.status!=410)throw e}
-                    s.delete(file.name)
+                    val same=current!=null && runCatching {current.first.endpoint()==original.endpoint()}.getOrDefault(false)
+                    // Not unfinished work: nothing can be done until the person pairs that server again.
+                    if(j.optBoolean("forgotten") && !same)continue
+                    val key=if(same)current!!.second else j.getString("key")
+                    val client=VoiceServerClient(c,original,key,since=since)
+                    try {client.deleteRemote(file.name)}
+                    catch(e:VoiceServerError) {
+                        if(e.status!=410) {
+                            if(e.status!=404)throw e
+                            val asked=original.endpoint()+"\n"+key
+                            val has=library[asked] ?: try {client.capabilities().optBoolean("recording_library")}
+                                catch(cancelled:kotlinx.coroutines.CancellationException) {throw cancelled}
+                                catch(_:Exception) {false}
+                            library[asked]=has
+                            if(!has)throw e
+                        }
+                    }
+                    synchronized(lock) {s.delete(file.name)}
                 } catch(cancelled:kotlinx.coroutines.CancellationException) {throw cancelled}
                 catch(_:Exception) {completed=false}
             }
@@ -326,13 +466,14 @@ object RewriteCapability {
     internal fun callSeconds(startupSeconds:Double?)=BASE_SECONDS+Math.ceil(startupSeconds ?: 0.0).toLong()
     fun clearCache() {cache.clear()}
     private suspend fun answer(c:Context):Answer? {
+        val since=PairedForgets.mark()
         val (config,key)=runCatching {PairedServer.capture(c)}.getOrNull() ?: return null
         // The paired server is trusted at any address under "Phone and my server only", so the capability probe is not limited to the own network.
         val own=false
         val id=config.endpoint()
         cache[id]?.takeIf {now()-it.first<TTL_MS}?.let {return it.second}
         return try {
-            val caps=VoiceServerClient(c,config,key,own).capabilities()
+            val caps=VoiceServerClient(c,config,key,own,since=since).capabilities()
             Answer(parse(caps),startup(caps),parseLanguages(caps)).also {cache[id]=now() to it}
         } catch(cancelled:kotlinx.coroutines.CancellationException) {throw cancelled} catch(_:Exception) {null}
     }

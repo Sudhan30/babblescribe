@@ -418,11 +418,14 @@ internal class GoogleBackup(
             // The recordings, when the user chose them. A recording that cannot be read is left out of this backup and counted.
             var skipped = 0
             val recordings = ArrayList<RecordingPlan>()
+            // Held ones ([BackupRecording.held]) are left alone: nothing of them is read, and what is backed up already stays in the backup.
+            val held = HashSet<String>()
             if (ledger.includeRecordings()) {
                 val found = source.recordings()
                 if (found.size > MAX_RECORDINGS) throw BackupTooLarge("Too many recordings for one backup")
                 for (recording in found) {
                     currentCoroutineContext().ensureActive()
+                    if (recording.held) { held += recording.id; skipped++; continue }
                     val plan = try { planRecording(vault, deviceId, recording) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                     if (plan == null) skipped++ else recordings += plan
                 }
@@ -532,7 +535,8 @@ internal class GoogleBackup(
             val seq = ledger.nextSeq() ?: return RunResult("NOT_SET_UP")
             val now = clock()
             val manifestName = MANIFEST_PREFIX + ByteArray(16).also(random::nextBytes).toHex()
-            val json = manifest(vault, deviceId, seq, now, planned, complete).toByteArray(Charsets.UTF_8)
+            val kept = previousRecordings(vault, drive, files, held, deviceId)
+            val json = manifest(vault, deviceId, seq, now, planned, complete, kept).toByteArray(Charsets.UTF_8)
             val sealed = vault.sealManifest(manifestName, json, random)
             // Written down before the upload: if this run dies, or cannot delete the file again, the next run removes it.
             ledger.setPendingManifest(manifestName)
@@ -549,7 +553,8 @@ internal class GoogleBackup(
             val notes = planned.firstOrNull { it.part.key == KEY_NOTES }?.part?.items ?: 0
             ledger.setLast(LastBackup(now, manifestName, seq, uploaded, notes))
             ledger.setSettingsNote(settingsNote)
-            ledger.addRefs(planned.map { it.name } + complete.flatMap { listOf(it.audio.name, it.details.name) }, KEEP_MANIFESTS)
+            ledger.addRefs(planned.map { it.name } + complete.flatMap { listOf(it.audio.name, it.details.name) } +
+                kept.flatMap { entry -> listOf("audio", "details").map { entry.getJSONObject(it).getString("blob") } }, KEEP_MANIFESTS)
 
             // 6. Retention and garbage collection never fail a backup that is already committed.
             try {
@@ -571,6 +576,44 @@ internal class GoogleBackup(
         /** Taken over from the previous manifest, not uploaded now. */
         val fixed: Boolean = false, val plainSize: Long = part.document.size.toLong(), val items: Int = part.items, val versions: Boolean = part.versions,
     )
+
+    /**
+     * The entries of the recordings [ids] in this phone's kept manifests, the newest entry of each, as long as both its blobs are still in
+     * [files]. They go into the new manifest as they are: a recording that is only held for now is not one that was deleted.
+     */
+    private suspend fun previousRecordings(vault: BackupVault, drive: DriveStore, files: List<DriveFile>, ids: Set<String>, deviceId: String): List<JSONObject> {
+        if (ids.isEmpty()) return emptyList()
+        val wanted = HashSet(ids)
+        val found = ArrayList<JSONObject>()
+        val there = files.map { it.name to it.size }.toHashSet()
+        for (file in ledger.recentManifests().mapNotNull { name -> files.firstOrNull { it.name == name } }) {
+            if (wanted.isEmpty()) break
+            if (file.size == null || file.size > MANIFEST_DOWNLOAD_LIMIT) continue
+            val list = try {
+                val out = ByteArrayOutputStream()
+                drive.download(file.id, out, MANIFEST_DOWNLOAD_LIMIT)
+                val json = JsonGuard.objectValue(String(vault.openManifest(file.name, out.toByteArray()), Charsets.UTF_8))
+                if (json.optString("device_id") != deviceId) continue
+                json.optJSONArray("recordings") ?: continue
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DriveException) {
+                if (e.kind == DriveErrorKind.NOT_FOUND) continue
+                throw e
+            } catch (_: IllegalArgumentException) {
+                continue
+            }
+            for (i in 0 until list.length()) {
+                val entry = list.optJSONObject(i) ?: continue
+                if (entry.optString("id") !in wanted) continue
+                val whole = listOf("audio", "details").all { kind ->
+                    entry.optJSONObject(kind)?.let { (it.optString("blob") to it.optLong("sealed_size")) in there } == true
+                }
+                if (whole) { wanted.remove(entry.optString("id")); found += entry }
+            }
+        }
+        return found
+    }
 
     /**
      * The entry of [part]'s component in this phone's last committed manifest, as a planned blob that is not uploaded: used when the document
@@ -888,7 +931,7 @@ internal class GoogleBackup(
         fun close() { current?.close(); current = null }
     }
 
-    private fun manifest(vault: BackupVault, deviceId: String, seq: Long, now: Long, planned: List<Planned>, recordings: List<RecordingPlan>): String {
+    private fun manifest(vault: BackupVault, deviceId: String, seq: Long, now: Long, planned: List<Planned>, recordings: List<RecordingPlan>, kept: List<JSONObject>): String {
         val components = JSONObject()
         for (p in planned) {
             components.put(p.part.key, JSONObject().put("blob", p.name).put("plain_size", p.plainSize).put("plain_sha256", p.docSha)
@@ -896,12 +939,13 @@ internal class GoogleBackup(
         }
         val root = JSONObject().put("v", 1).put("key_id", vault.keyId.toHex()).put("device_id", deviceId).put("device_label", deviceLabel.take(80))
             .put("app_version", appVersion.take(40)).put("seq", seq).put("created_at", now).put("components", components)
-        if (recordings.isNotEmpty()) {
+        if (recordings.isNotEmpty() || kept.isNotEmpty()) {
             val list = org.json.JSONArray()
             for (r in recordings) {
                 fun blob(p: StreamPlan) = ManifestBlob(p.name, p.plainSize, p.sha!!, p.sealedSize)
                 list.put(recordingEntry(r.recording.id, r.recording.createdAt, r.recording.sampleRate, r.recording.chunks, r.recording.frames, blob(r.audio), blob(r.details)))
             }
+            kept.forEach(list::put)
             root.put("recordings", list)
         }
         return root.toString()

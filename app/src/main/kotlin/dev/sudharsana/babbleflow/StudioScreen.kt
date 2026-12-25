@@ -93,8 +93,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.sudharsana.babbleflow.ui.components.DocumentField
@@ -152,6 +154,24 @@ internal fun studioHeadline(c: Context, state: StudioState, microphone: Boolean)
     StudioPhase.ERROR -> R.string.studio_head_error
 })
 
+/**
+ * The Recorder headline: the one stop a screen reader makes on it, and a polite live region when the phase changes (start, pause, processing,
+ * done, failed). It stops being one while it shows a later step of the same phase, so a long take does not speak every step; touching it still
+ * reads the step. An announcement sent outright would not do: TalkBack keeps those quiet while the microphone is recording. A live box around
+ * the words repeated the phase at every step, and a second live node would be a second stop.
+ */
+@Composable
+internal fun StudioHeadline(state: StudioState, microphone: Boolean, modifier: Modifier = Modifier) {
+    val c = localizedContext()
+    val words = studioHeadline(c, state, microphone)
+    // The first words of this phase are spoken; what follows within it is a step counter.
+    val spoken = remember(studioHeadline(c, state.copy(chunk = 0, section = 0), microphone)) { words }
+    Text(
+        words, modifier.testTag("studio-headline").then(if (words == spoken) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
+        style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface,
+    )
+}
+
 private fun resultLabel(c: Context, outcome: String): String = c.getString(when (outcome) {
     "cleaned" -> R.string.l10n_dr_st_polished_text
     "empty" -> R.string.l10n_dr_st_nothing_to_copy
@@ -189,18 +209,22 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     var askClose by remember { mutableStateOf<String?>(null) }
     var askDiscard by remember { mutableStateOf<String?>(null) }
     var askCloseFailed by remember { mutableStateOf<String?>(null) }
+    var askStop by remember { mutableStateOf<String?>(null) }
     val confirmNew = askNew != null && askNew == state.sessionId
     val confirmClose = askClose != null && askClose == state.sessionId
     val confirmDiscard = askDiscard != null && askDiscard == state.sessionId
     val confirmCloseFailed = askCloseFailed != null && askCloseFailed == state.sessionId
-    LaunchedEffect(state.sessionId) { askNew = null; askClose = null; askDiscard = null; askCloseFailed = null }
+    val confirmStop = askStop != null && askStop == state.sessionId && state.phase == StudioPhase.PROCESSING
+    LaunchedEffect(state.sessionId) { askNew = null; askClose = null; askDiscard = null; askCloseFailed = null; askStop = null }
+    // The question ends with the run it was asked about: a Retry of the same take does not bring it back.
+    LaunchedEffect(state.phase) { if (state.phase != StudioPhase.PROCESSING) askStop = null }
     fun stillAsked(asked: String?) = asked != null && controller.state.value.sessionId == asked
     // Keyed on the take, so a "Changes saved" line from one take never shows under the next.
     var resultMessage by remember(state.sessionId) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
     // Text a new recording would wipe: a private or unsaved result, or an edited draft.
-    val unsavedText = state.text != null && (state.entryId == null || draft != state.text?.text)
+    val unsavedText = closeResultAsks(state, draft)
 
     fun startFresh() {
         controller.cancel()
@@ -216,6 +240,11 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     // the only copy of the audio. A recording kept in Notes, or a take with no Retry, closes at once.
     fun closeFailedTake() {
         if (controller.takeHeldFor(SURFACE_OVERLAY) == TakeHold.TEMPORARY_AUDIO) askCloseFailed = state.sessionId else controller.cancel()
+    }
+
+    // Stop transcription before there are words drops a temporary recording, the only copy of the audio: the same question as closing a failed take.
+    fun stopTranscription() {
+        if (controller.stopLosesAudio()) askStop = state.sessionId else controller.stopTranscription()
     }
 
     // Closing a result that cannot be saved clears the take (and with it the editor, which is keyed on the result's text). Always ask when words would go:
@@ -250,10 +279,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     NotesPage(lifts = true) {
       RecorderPanes(landscape, left = {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-            Text(
-                studioHeadline(localizedContext(), state, microphone), style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            StudioHeadline(state, microphone)
             StatusLine(listOf(StatusSegment(model.substringBefore(" ("), { navigate(if (local) Routes.MODELS else Routes.SPEECH) })))
         }
 
@@ -267,7 +293,8 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
         if (state.phase != StudioPhase.READY) {
             // With the pair on, the badge follows the language the toggle shows (`shown`, above), so it is read again on a flip.
             // Null until the first read lands, so the badge row can hold its place from the first frame; the read itself stays off the main thread.
-            val read by produceState<PreviewRead?>(null, state.sessionId, shown, state.privateSession) { value = PreviewRead(withContext(Dispatchers.IO) { SpeechPreview.recorderRead(c, shown, state.privateSession) }) }
+            // A take that failed is read again with each new line: the step it was on may be gone by then.
+            val read by produceState<PreviewRead?>(null, state.sessionId, shown, state.privateSession, state.message.takeIf { state.phase == StudioPhase.ERROR }) { value = PreviewRead(withContext(Dispatchers.IO) { SpeechPreview.recorderRead(c, shown, state.privateSession) }) }
             val toggle = LanguageToggleRules.toggle(state, keyguardLocked = false)
             val missing by produceState(emptySet<String>(), state.pair, state.sessionId, state.phase) {
                 value = state.pair?.let { withContext(Dispatchers.IO) { LanguageToggleRules.missing(c, it) } } ?: emptySet()
@@ -282,8 +309,9 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 onStop = controller::stop,
                 onPauseResume = controller::pauseResume,
                 onDiscard = { askDiscard = state.sessionId },
-                onCancel = controller::cancel,
+                onCancel = ::stopTranscription,
                 onCloseFailed = ::closeFailedTake,
+                audioListed = controller.takeHeldFor(SURFACE_OVERLAY) != TakeHold.TEMPORARY_AUDIO,
                 onRetry = { if (state.retry) controller.retry() else startFresh() },
                 compact = landscape,
             )
@@ -324,8 +352,9 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                         runCatching {
                             // Leaving the screen or rotating cancels this scope. The save and what follows it are one step, or the saved words stay marked as unsaved.
                             withContext(NonCancellable) {
-                                val existing = history.entries().firstOrNull { it.id == tapped.entryId }
-                                    ?: error("This note was removed from history")
+                                controller.saveStarted(tapped.sessionId, words)
+                                // This note alone is read, so another note that cannot be read does not stop the save.
+                                val existing = tapped.entryId?.let { history.entry(it) } ?: error("This note was removed from history")
                                 check(history.update(existing.id, words, existing.title, existing.pinned, visit = "studio:${tapped.sessionId}", baseHash = tapped.draftBase ?: tapped.text?.text?.let(NoteLabels::hash)) != null)
                                 // Show as spoken saves the words before expansion; that is not a fix of a misheard word.
                                 offers = if (!typedSinceText(tapped) || words == tapped.text?.spoken) emptyList() else CorrectionOffers.forSave(tapped.text?.text.orEmpty(), words, tapped.privateResult, prefs, tapped.text?.snippetsUsed ?: 0, CorrectionOffers.expansions(c))
@@ -336,6 +365,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                         }.onFailure {
                             resultMessage = if (it is VersionKeepException) userText(c, VersionKeepException.MESSAGE) else c.getString(R.string.l10n_dr_st_save_failed)
                         }
+                        controller.saveEnded(tapped.sessionId)
                         editing = false
                     }
                 },
@@ -374,13 +404,23 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             dismissButton = { TextButton({ askDiscard = null }) { Text(stringResource(R.string.l10n_st_keep_recording)) } },
         )
     }
-    if (confirmCloseFailed) {
+    // One question before a take that is saved nowhere is thrown away: from Close result on a failed take, and from Stop transcription.
+    if (confirmCloseFailed || confirmStop) {
+        val keep = { askCloseFailed = null; askStop = null }
         AdaptiveAlertDialog(
-            onDismissRequest = { askCloseFailed = null },
-            title = { Text(stringResource(R.string.studio_close_failed_title)) },
+            onDismissRequest = keep,
+            title = { Text(stringResource(if (confirmStop) R.string.studio_stop_discard_title else R.string.studio_close_failed_title)) },
             text = { Text(stringResource(R.string.studio_close_failed_body)) },
-            confirmButton = { TextButton({ val asked = askCloseFailed; askCloseFailed = null; if (stillAsked(asked)) controller.cancel() }, Modifier.testTag("close-failed-confirm")) { Text(stringResource(R.string.l10n_st_close_result)) } },
-            dismissButton = { TextButton({ askCloseFailed = null }, Modifier.testTag("close-failed-keep")) { Text(stringResource(R.string.studio_close_failed_keep)) } },
+            confirmButton = {
+                TextButton({
+                    val stopping = confirmStop
+                    val asked = if (stopping) askStop else askCloseFailed
+                    keep()
+                    // A take that finished behind the question is not wiped.
+                    if (stillAsked(asked) && (!stopping || controller.state.value.phase == StudioPhase.PROCESSING)) controller.cancel()
+                }, Modifier.testTag("close-failed-confirm")) { Text(stringResource(if (confirmStop) R.string.l10n_st_discard_confirm else R.string.l10n_st_close_result)) }
+            },
+            dismissButton = { TextButton(keep, Modifier.testTag("close-failed-keep")) { Text(stringResource(if (confirmStop) R.string.studio_stop_discard_keep else R.string.studio_close_failed_keep)) } },
         )
     }
     if (confirmClose) {
@@ -459,6 +499,8 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
     compact: Boolean = false,
     /** Close result on a failed take. The screen asks first when closing would drop audio that still offers Retry. */
     onCloseFailed: () -> Unit = onCancel,
+    /** False while the Recorder holds the only copy of a failed take's audio: Notes does not list it. */
+    audioListed: Boolean = true,
 ) {
     val c = androidx.compose.ui.platform.LocalContext.current
     var stepRevision by remember { mutableIntStateOf(0) }
@@ -539,11 +581,11 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 var pickingFor by remember { mutableStateOf<RefusedModelAction?>(null) }
                 var fixFailed by remember(state.phase, state.failure?.stepId, state.message) { mutableStateOf(false) }
                 if (speechRefused != null) {
-                    Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                         Text(stringResource(R.string.model_refused_notice, speechRefused.connection.name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                     }
-                } else if (state.message.isNotBlank()) Row(Modifier.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                } else if (state.message.isNotBlank()) Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag("error-message"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                     Text(userText(androidx.compose.ui.platform.LocalContext.current, state.message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
@@ -581,7 +623,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                 )
                 if (state.retry) {
                     Text(
-                        stringResource(R.string.studio_retry_reuses),
+                        stringResource(if (audioListed) R.string.studio_retry_reuses else R.string.studio_retry_same),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -595,6 +637,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             Text(
                 userText(androidx.compose.ui.platform.LocalContext.current, state.message), style = MaterialTheme.typography.bodyMedium,
                 color = if (state.phase == StudioPhase.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("studio-message"),
             )
         }
     }
@@ -604,7 +647,8 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
 private fun typedSinceText(state: StudioState): Boolean = !state.draftRewritten && (state.draftBase == null || state.draftBase == state.text?.text?.let(NoteLabels::hash))
 
 /** Whether closing drops words nothing else holds: any unsaved result, or an edited draft. Never decided by a delivered flag. */
-internal fun closeResultAsks(state: StudioState, draft: String): Boolean = state.text != null && (state.entryId == null || draft != state.text.text)
+internal fun closeResultAsks(state: StudioState, draft: String): Boolean =
+    state.text != null && (state.entryId == null || draft != state.text.text || state.draftDirty)
 
 /** Whether a finished result offers Close result: one that cannot be saved, or a saved one with typed words to drop. Not while a save runs: entryId is still null then, and a cancel would raise the generation in the middle of it. */
 internal fun showsCloseResult(state: StudioState): Boolean = state.phase == StudioPhase.READY && !state.saving && (state.entryId == null || state.draftDirty)
@@ -651,7 +695,7 @@ internal data class PreviewRead(val preview: SpeechPreview?)
 @Composable private fun RouteBadge(preview: SpeechPreview?) {
     val text = stringResource(routeBadgeText(preview?.route ?: PreviewRoute.PHONE))
     val goesTo = stringResource(R.string.l10n_st_route_goes_to, text)
-    val identity = if (preview != null) Modifier.testTag("route-badge") else Modifier.alpha(0f)
+    val identity = if (preview != null) Modifier.testTag("route-badge") else Modifier.testTag("route-badge-room").alpha(0f)
     val semantics = if (preview != null) Modifier.semantics(mergeDescendants = true) { contentDescription = goesTo } else Modifier.clearAndSetSemantics {}
     StatusBadge(
         text, identity.then(semantics),

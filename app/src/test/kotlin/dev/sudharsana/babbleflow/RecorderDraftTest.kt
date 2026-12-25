@@ -13,6 +13,8 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.AnnotatedString
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -46,14 +48,22 @@ class RecorderDraftTest {
         @Volatile private var holds: String? = null
         var reached = CountDownLatch(1); private set
         private var release = CountDownLatch(1)
-        fun hold(call: String) { reached = CountDownLatch(1); release = CountDownLatch(1); holds = call }
+        @Volatile private var fails = false
+        fun hold(call: String) { reached = CountDownLatch(1); release = CountDownLatch(1); fails = false; holds = call }
         fun letGo() = release.countDown()
-        private fun pass(call: String) { if (holds == call) { holds = null; reached.countDown(); check(release.await(20, TimeUnit.SECONDS)) } }
+        /** The held call throws once let go, as a full disk would. */
+        fun letGoAndFail() { fails = true; release.countDown() }
+        private fun pass(call: String) {
+            if (holds != call) return
+            holds = null; reached.countDown(); check(release.await(20, TimeUnit.SECONDS))
+            if (fails) { fails = false; throw java.io.IOException("disk full") }
+        }
         override fun encrypt(bytes: ByteArray, aad: ByteArray): ByteArray { pass("write"); return inner.encrypt(bytes, aad) }
         override fun decrypt(bytes: ByteArray, aad: ByteArray): ByteArray { pass("read"); return inner.decrypt(bytes, aad) }
     }
     private val originalExpansions = CorrectionOffers.expansionSource
     private val spoken = "Hello world."
+    private val database = "rd-${UUID.randomUUID()}.db"
 
     private class Mic : StudioAudioSource {
         var complete: ((CapturedAudio) -> Unit)? = null
@@ -66,7 +76,7 @@ class RecorderDraftTest {
         val c = compose.activity; c.appPrefs().edit().clear().commit()
         shadowOf(c.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, "rd-${UUID.randomUUID()}.db"), gate), null,
+        history = TranscriptRepository(c, TranscriptStore(TranscriptDatabase(c, database), gate), null,
             NoteVersions(NoteVersionDatabase(c, "rdv-${UUID.randomUUID()}.db"), AesHistoryCipher { key }))
         val profile = ProviderProfile("fixture", "My GPU", "speech", "transcription", "https://speech.example/v1", "whisper-large-v3", allowNoKey = true)
         c.saveConnection(profile, ""); c.activateSpeech(profile)
@@ -97,6 +107,168 @@ class RecorderDraftTest {
         compose.onNodeWithText("Save changes").performScrollTo().performClick()
         compose.waitUntilIdling { !studio.state.value.draftDirty }
     }
+
+    private fun historyOn(on: Boolean) { compose.activity.appPrefs().edit().putBoolean("save_history", on).commit() }
+    /** A finished take that is not a note yet (history was off for it), its words edited, so the screen offers Save as note. */
+    private fun unsavedTake() {
+        historyOn(false)
+        compose.setContent { BabbleFlowTheme(false) { if (shown) StudioScreen(compose.activity, compose.activity.appPrefs(), history, studio, true, {}, {}) } }
+        compose.startRecordingOnScreen(compose.activity, studio)
+        compose.onNodeWithContentDescription("Stop and transcribe").performScrollTo().performClick()
+        compose.waitUntilIdling { studio.state.value.phase == StudioPhase.READY && editor() == spoken }
+        assertNull(studio.state.value.entryId)
+        historyOn(true)
+    }
+    /** Taps [button] and returns once its write is held in the history. */
+    private fun tapAndHold(button: String) {
+        gate.hold("write")
+        compose.onNodeWithText(button).performScrollTo().performClick()
+        compose.waitUntilIdling { gate.reached.count == 0L }
+    }
+    private fun entries() = runBlocking { history.entries() }
+    private fun assertStillUnsaved(words: String) {
+        compose.waitForIdle()
+        assertEquals(words, editor())
+        assertEquals(words, studio.state.value.draft)
+        assertTrue(studio.state.value.draftDirty)
+        assertEquals(TakeHold.DRAFT, studio.takeHeldFor(""))
+    }
+    /** The controller's running coroutines: a save tapped now is the one that is added to them. */
+    private fun jobs(): Set<Job> {
+        fun field(target: Any, name: String) = target::class.java.getDeclaredField(name).apply { isAccessible = true }.get(target)
+        val scope = field(field(studio, "controller")!!, "sessionScope") as CoroutineScope
+        return scope.coroutineContext[Job]!!.children.toSet()
+    }
+
+    @Test fun `words typed while Save as note runs stay on screen as unsaved, and the note holds what was being saved`() {
+        unsavedTake(); type("first fix")
+        tapAndHold("Save as note")
+        type("first fix and more")
+        gate.letGo()
+        compose.waitUntilIdling { !studio.state.value.saving && studio.state.value.entryId != null }
+        assertStillUnsaved("first fix and more")
+        assertEquals("first fix", noteText())
+        assertEquals("first fix", studio.state.value.text?.text)
+        assertEquals(NoteLabels.hash("first fix"), studio.state.value.draftBase)
+        saveChanges()
+        assertEquals("first fix and more", noteText())
+    }
+
+    @Test fun `words typed while a failing Save as note runs stay on screen as unsaved`() {
+        unsavedTake(); type("first fix")
+        tapAndHold("Save as note")
+        type("first fix and more")
+        gate.letGoAndFail()
+        compose.waitUntilIdling { !studio.state.value.saving }
+        assertStillUnsaved("first fix and more")
+        assertNull(studio.state.value.entryId)
+        assertEquals("the take keeps its own text", spoken, studio.state.value.text?.text)
+        assertTrue(entries().isEmpty())
+        compose.onNodeWithText("Save as note").performScrollTo().performClick()
+        compose.waitUntilIdling { studio.state.value.entryId != null }
+        assertEquals("first fix and more", noteText())
+    }
+
+    @Test fun `words typed while Save changes runs stay on screen as unsaved, and the note holds what was being saved`() {
+        screen(); type("first fix")
+        tapAndHold("Save changes")
+        type("first fix and more")
+        gate.letGo()
+        compose.waitUntilIdling { studio.state.value.text?.text == "first fix" }
+        assertStillUnsaved("first fix and more")
+        assertEquals("first fix", noteText())
+    }
+
+    @Test fun `words typed while a failing Save changes runs stay on screen as unsaved`() {
+        screen(); type("first fix")
+        tapAndHold("Save changes")
+        type("first fix and more")
+        gate.letGoAndFail()
+        val failed = compose.activity.getString(R.string.l10n_dr_st_save_failed)
+        compose.waitUntilIdling { compose.onAllNodesWithText(failed).fetchSemanticsNodes().isNotEmpty() }
+        assertStillUnsaved("first fix and more")
+        assertEquals(spoken, noteText())
+        assertEquals(spoken, studio.state.value.text?.text)
+    }
+
+    @Test fun `words put back while Save changes runs stay as unsaved, not replaced by what was saved`() {
+        screen(); type("first fix")
+        tapAndHold("Save changes")
+        type(spoken)
+        gate.letGo()
+        compose.waitUntilIdling { studio.state.value.text?.text == "first fix" }
+        assertStillUnsaved(spoken)
+        assertEquals("first fix", noteText())
+        saveChanges()
+        assertEquals(spoken, noteText())
+    }
+
+    @Test fun `words put back during a save are still asked about before Close result or New recording drops them`() {
+        screen(); type("first fix")
+        tapAndHold("Save changes")
+        type(spoken)
+        for (button in listOf(R.string.l10n_st_close_result, R.string.l10n_st_new_recording)) {
+            compose.onNodeWithText(compose.activity.getString(button)).performScrollTo().performClick()
+            compose.waitForIdle()
+            val question = if (button == R.string.l10n_st_close_result) "close-result-keep" else "new-recording-keep"
+            compose.onNodeWithTag(question).performClick()
+            compose.waitForIdle()
+            assertEquals(StudioPhase.READY, studio.state.value.phase)
+        }
+        gate.letGo()
+        compose.waitUntilIdling { studio.state.value.text?.text == "first fix" }
+        assertStillUnsaved(spoken)
+    }
+
+    @Test fun `words put back while a failing Save changes runs leave nothing unsaved`() {
+        screen(); type("first fix")
+        tapAndHold("Save changes")
+        type(spoken)
+        gate.letGoAndFail()
+        val failed = compose.activity.getString(R.string.l10n_dr_st_save_failed)
+        compose.waitUntilIdling { compose.onAllNodesWithText(failed).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        assertEquals(spoken, editor())
+        assertFalse(studio.state.value.draftDirty)
+        assertNull(studio.state.value.pendingSave)
+    }
+
+    @Test fun `words put back while Save as note runs stay as unsaved, not replaced by what was saved`() {
+        unsavedTake(); type("first fix")
+        tapAndHold("Save as note")
+        type(spoken)
+        gate.letGo()
+        compose.waitUntilIdling { !studio.state.value.saving && studio.state.value.entryId != null }
+        assertStillUnsaved(spoken)
+        assertEquals("first fix", noteText())
+    }
+
+    @Test fun `one note that cannot be read does not stop Save changes`() {
+        screen()
+        val lostKey = AesHistoryCipher(KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().let { key -> { key } })
+        TranscriptStore(TranscriptDatabase(compose.activity, database), lostKey)
+            .put(TranscriptEntry(id = UUID.randomUUID().toString(), createdAt = 1, text = "lost words", original = "lost words", provider = "Groq", model = "whisper-large-v3"))
+        type("first fix")
+        saveChanges()
+        assertEquals("first fix", noteText())
+    }
+
+    private fun aSaveEndsInANewTake(fail: Boolean) {
+        unsavedTake(); type("first fix")
+        val before = jobs()
+        tapAndHold("Save as note")
+        val save = (jobs() - before).single()
+        compose.runOnUiThread { studio.start() }
+        compose.waitUntilIdling { studio.state.value.phase == StudioPhase.RECORDING }
+        val taking = studio.state.value
+        if (fail) gate.letGoAndFail() else gate.letGo()
+        compose.waitUntilIdling { save.isCompleted }
+        compose.waitForIdle()
+        assertEquals("nothing of the new take changed", taking, studio.state.value)
+        assertEquals(if (fail) emptyList<String>() else listOf("first fix"), entries().map { it.text })
+    }
+    @Test fun `a save that finishes after a new take began changes nothing of it`() = aSaveEndsInANewTake(fail = false)
+    @Test fun `a save that fails after a new take began changes nothing of it`() = aSaveEndsInANewTake(fail = true)
 
     @Test fun `typed words outlast the screen and still hold off a new take`() {
         screen(); type("words I typed")
