@@ -7,7 +7,7 @@ Entries are user-facing only: fixes, bugs, improvements and features. No interna
 (CI changes, release cleanup, repo housekeeping). If it would mean nothing to someone who just installed
 the app, it does not belong here.
 
-## Unreleased
+## 0.35.1: Your recordings and notes are safer
 
 * Changed: new recordings made with a cloud speech service now also sync to your paired server when Sync saved recordings is on (it is on by default). Turn it off in Settings, Advanced, My GPU server.
 * Changed: a saved API key or server token can no longer be shown on screen. You can still replace or remove it.
