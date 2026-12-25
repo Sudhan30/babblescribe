@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -30,6 +31,7 @@ import dev.sudharsana.babbleflow.ui.components.AppDropdownMenu
 import dev.sudharsana.babbleflow.ui.components.AppProgress
 import dev.sudharsana.babbleflow.ui.components.AppSlider
 import dev.sudharsana.babbleflow.ui.components.QuietButton
+import dev.sudharsana.babbleflow.ui.components.SecondaryButton
 import dev.sudharsana.babbleflow.ui.theme.BabbleFlowTheme
 import dev.sudharsana.babbleflow.ui.theme.DarkColorScheme
 import dev.sudharsana.babbleflow.ui.theme.DarkExtras
@@ -44,7 +46,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The shared slider, progress bar, menu and quiet button: their shape, their state, what a screen reader hears and their touch size. */
+/** The shared slider, progress bar, menu, second button and quiet button: their shape and colours, their state, what a screen reader hears and their touch size. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -160,6 +162,33 @@ class SharedControlsTest {
         compose.onNodeWithTag("quiet").performClick()
         assertEquals(1, taps)
     }
+
+    private fun secondButton(dark: Boolean) {
+        val scheme = if (dark) DarkColorScheme else LightColorScheme
+        var enabled by mutableStateOf(true)
+        var taps = 0
+        show(dark) { SecondaryButton("Cancel", { taps++ }, Modifier.fillMaxWidth().testTag("second"), enabled = enabled) }
+        val node = compose.onNodeWithTag("second").fetchSemanticsNode()
+        assertEquals(Role.Button, node.config[SemanticsProperties.Role])
+        assertTrue(node.size.height / density >= 48f)
+        // Left of the word: the outermost pixel of the middle row is the edge, and a few dp in is the fill.
+        fun edgeAndFill(): Pair<Int, Int> {
+            val map = colours("second")
+            val y = map.height / 2
+            val first = (0 until map.width).first { map[it, y].toArgb() != scheme.surface.toArgb() }
+            return map[first, y].toArgb() to map[first + (8 * density).toInt(), y].toArgb()
+        }
+        assertEquals(scheme.outline.toArgb() to scheme.primaryContainer.toArgb(), edgeAndFill())
+        compose.onNodeWithTag("second").performClick()
+        assertEquals(1, taps)
+        enabled = false
+        compose.waitForIdle()
+        assertEquals(scheme.surfaceContainerHigh.toArgb() to scheme.surfaceContainerHigh.toArgb(), edgeAndFill())
+        compose.onNodeWithTag("second").assertIsNotEnabled()
+    }
+
+    @Test fun `the second button is a soft fill with an edge, and loses the edge when off, in light`() = secondButton(false)
+    @Test fun `the second button is a soft fill with an edge, and loses the edge when off, in dark`() = secondButton(true)
 
     @Test fun `the player has a 48dp tonal play button, 12dp before a 48dp slider`() {
         val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
