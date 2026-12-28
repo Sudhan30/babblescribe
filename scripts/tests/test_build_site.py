@@ -22,6 +22,7 @@ spec = importlib.util.spec_from_file_location("build_site", ROOT / "scripts" / "
 build_site = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build_site)
 
+PLAY = "https://play.google.com/store/apps/details?id=dev.sudharsana.babblescribe"
 BANNED = [
     "wispr", "willow", "superwhisper", "aqua voice", "otter", "dragon", "gboard", "whisper flow",
     "translate", "translation", "learn a language", "fluent", "babble" + "flow", "babbel",
@@ -109,19 +110,20 @@ class BuildSiteTest(unittest.TestCase):
             self.assertNotRegex(html, r'src="https?://')
             self.assertNotRegex(html, r'<link rel="(?:stylesheet|preload|modulepreload)"[^>]*https?://')
 
-    def test_landing_page_points_to_the_github_download(self):
+    def test_landing_page_offers_the_apk_and_google_play(self):
         html = self.files["/"][1].decode()
         text = visible(html)
         releases = "https://github.com/Sudhan30/babblescribe/releases/latest"
-        self.assertIn(f'<a class="btn" href="{releases}">Download for Android</a>', html)
+        self.assertIn(f'<a class="btn" href="{releases}">Download the APK</a>', html)
+        self.assertIn(f'<a class="btn" href="{PLAY}">Google Play</a>', html)
         self.assertIn('href="https://github.com/Sudhan30/babblescribe">View the source</a>', html)
         self.assertNotIn("Coming soon to Google Play", text)
         self.assertNotIn("coming soon to google play", text.lower())
-        self.assertIn("not on Google Play yet", text)
-        self.assertNotRegex(text, r"(?i)download on|available on google play|get it on")
+        self.assertNotIn("not on Google Play", text)
+        self.assertIn("can carry different versions", text)
         self.assertIn("Apache 2.0", text)
 
-    def test_json_ld_and_llms_point_to_the_github_download(self):
+    def test_json_ld_and_llms_point_to_both_downloads(self):
         releases = "https://github.com/Sudhan30/babblescribe/releases/latest"
         app = next(n for n in self.ld_graph() if n["@type"] == "SoftwareApplication")
         self.assertEqual(releases, app["downloadUrl"])
@@ -129,6 +131,9 @@ class BuildSiteTest(unittest.TestCase):
         self.assertEqual("https://schema.org/InStock", app["offers"]["availability"])
         llms = self.files["/llms.txt"][1].decode()
         self.assertIn(releases, llms)
+        self.assertEqual(PLAY, app["installUrl"])
+        self.assertIn(PLAY, llms)
+        self.assertNotIn("not on google play", llms.lower())
         self.assertNotIn("coming soon", llms.lower())
 
     def test_every_html_page_links_to_the_repository(self):
@@ -195,7 +200,7 @@ class BuildSiteTest(unittest.TestCase):
             self.assertIn(squash(entity["acceptedAnswer"]["text"]), text)
 
     def test_json_ld_text_has_no_banned_words(self):
-        text = json.dumps(self.ld_graph()).lower().replace("google play", "")
+        text = json.dumps(self.ld_graph()).lower().replace(PLAY.lower(), "").replace("google play", "")
         for word in BANNED:
             self.assertNotIn(word, text, f"json-ld contains {word!r}")
 
@@ -235,10 +240,10 @@ class BuildSiteTest(unittest.TestCase):
         self.assertTrue(text.startswith("# BabbleScribe"))
         for needle in ("Sudharsana Rajasekaran", "https://sudharsana.dev/", "https://babblescribe.com/privacy/", "Android 11"):
             self.assertIn(needle, text)
-        lowered = text.lower().replace("google play", "")
+        lowered = text.lower().replace(PLAY.lower(), "").replace("google play", "")
         for word in BANNED:
             self.assertNotIn(word, lowered, f"llms.txt contains {word!r}")
-        self.assertNotRegex(text, r"(?i)download (it )?(now|here)|available on google play")
+        self.assertNotRegex(text, r"(?i)download (it )?(now|here)")
 
     def test_sitemap_has_lastmod_for_every_url(self):
         xml = self.files["/sitemap.xml"][1].decode()
