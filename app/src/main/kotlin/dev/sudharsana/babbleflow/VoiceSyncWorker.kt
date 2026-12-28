@@ -10,22 +10,29 @@ class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,param
     override suspend fun doWork():Result=sync(applicationContext) {isStopped}
     companion object {
         const val WORK_NAME="voice-sync"
+        /** Answers that trying again will not change: the token is refused, or the server has no such route. */
+        private val NOT_OFFERED=setOf(401,403,404)
         /**
          * One pass of the recording sync. On this phone only pauses it: nothing is uploaded or deleted, no client is built, and the work ends
          * as a success so it does not back off and retry; turning the switch off schedules it again ([PhoneOnly.set]).
+         *
+         * It runs for whoever has a paired server, whichever speech service they use. A pass that cannot succeed as things are (no server paired,
+         * no usable token, a token the server refuses, a server without the recordings feature) ends as a success, so it does not back off and retry:
+         * the next recording or app start schedules another.
          */
         internal suspend fun sync(c:Context,stopped:()->Boolean):Result {
             if(PhoneOnly.isOn(c))return Result.success()
             try {
                 val deletionsComplete=VoiceDeletionQueue.drain(c)
                 if(!c.appPrefs().getBoolean("voice_server_sync",true))return Result.success()
-                val config=ServerConfig.load(c)
-                if(!config.isConfigured)return Result.success()
+                // The paired connection, which is what the client sends to: never the selected speech service's mirror ([ServerConfig.load]).
+                val client=try {VoiceServerClient(c)} catch(cancelled:CancellationException) {throw cancelled} catch(_:Exception) {return Result.success()}
                 val store=VoiceRecordingStore.get(c)
-                val client=VoiceServerClient(c)
                 if(!syncRecords(store,stopped) {client.sync(store,it)})return Result.retry()
                 return if(deletionsComplete)Result.success() else Result.retry()
             } catch(cancelled:CancellationException) {throw cancelled}
+            catch(_:NoRecordingLibrary) {return Result.success()}
+            catch(e:VoiceServerError) {return if(e.status in NOT_OFFERED)Result.success() else Result.retry()}
             catch(_:Exception) {return Result.retry()}
         }
         /**

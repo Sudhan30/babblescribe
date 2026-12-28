@@ -39,6 +39,9 @@ class VoiceServerError(val code:String?,message:String,val status:Int=0):Illegal
 /** The paired server is missing, or is not the one that holds this recording. */
 class NotPairedException(message:String):IllegalStateException(message)
 
+/** The paired server answered that it does not offer the optional recordings feature. */
+class NoRecordingLibrary:IllegalStateException("Recording library is not activated on your server")
+
 /** Nothing of this take may be sent: it is marked [VoiceRecording.DISCARDED], or it is held while history is off. Not a failure and never a retry. */
 class DiscardedRecording:IllegalStateException()
 
@@ -160,7 +163,7 @@ class VoiceServerClient(private val context:Context,
             if(!context.appPrefs().getBoolean("voice_server_sync",true))return@withContext
             // Before the first request, so a recording that stays on the phone asks the server nothing.
             uploadable(store,id).let {if(it.serverUrl.isNotBlank() && it.serverUrl!=base)throw OtherServerRecording()}
-            val caps=capabilities();check(caps.optBoolean("recording_library")) {"Recording library is not activated on your server"}
+            val caps=capabilities();if(!caps.optBoolean("recording_library"))throw NoRecordingLibrary()
             val record=uploadable(store,id)
             check(record.status!="recording") {"Stop recording before syncing"}
             // Marked as this server's before the first request: a delete that reads the record while the upload is in flight must see a copy may exist.
