@@ -81,11 +81,16 @@ class SpeakerPackTest {
         val done = CountDownLatch(1); var last: DownloadState? = null
         ModelDownloader.startDownload(ctx, model, "unused", files = files, networkAttempts = 1, onState = { last = it; if (it is DownloadState.Done || it is DownloadState.Error) done.countDown() })
         assertTrue("finished", done.await(20, TimeUnit.SECONDS))
-        val until = System.currentTimeMillis() + 5_000
-        while (ModelDownloader.isBusy(model) && System.currentTimeMillis() < until) Thread.sleep(10)
+        awaitWorker()
         return last!!
     }
-    @After fun clean() { ModelDownloader.delete(ctx, model); ModelDownloader.partialDir(ctx, model).deleteRecursively() }
+    /** The worker reports Done or Error before it has left: its own cleanup of the partial folder must not race another delete of it. */
+    private fun awaitWorker() {
+        val until = System.currentTimeMillis() + 5_000
+        while (ModelDownloader.isBusy(model) && System.currentTimeMillis() < until) Thread.sleep(10)
+        assertFalse("the download worker has left", ModelDownloader.isBusy(model))
+    }
+    @After fun clean() { awaitWorker(); ModelDownloader.delete(ctx, model); ModelDownloader.partialDir(ctx, model).deleteRecursively() }
 
     @Test fun `a file left in the partial folder by an older run is not installed next to the verified files`() {
         serve("/seg.onnx" to first, "/emb.onnx" to second)
