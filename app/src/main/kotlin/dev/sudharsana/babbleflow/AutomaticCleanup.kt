@@ -45,6 +45,14 @@ data class DictationCleanupRoute(val paired:ServerConfig?=null,val profile:Provi
     fun skipsNegationCheck():Boolean = !onPhone && !phoneModel && paired==null && profile?.isPrivateStep()==false
     /** This step and the ones after it, each as a route of its own. */
     fun steps():List<DictationCleanupRoute> = listOf(copy(then=emptyList())) + then
+    /** These steps, each with the key [fresh] has for the same step, connection, address and model. A step with no such match keeps its own. */
+    fun withKeysFrom(fresh:DictationCleanupRoute?):DictationCleanupRoute {
+        val now=fresh?.steps().orEmpty()
+        val updated=steps().map {old->
+            now.firstOrNull {it.stepId==old.stepId && it.profile==old.profile && it.paired==old.paired && it.key.isNotBlank()}?.let {old.copy(key=it.key)} ?: old
+        }
+        return updated.first().copy(then=updated.drop(1))
+    }
     val model get()=if(onPhone)PHONE_MODEL else if(phoneModel)LocalPolishModels.find(phoneModelId)?.displayName ?: PHONE_MODEL else profile?.model ?: "google/gemma-4-E4B-it-qat-q4_0-gguf"
     /** What a cached part depends on: for the phone model the file's id, the prompt version and the piece size, so a new prompt re-polishes. */
     fun identity(chosen:PolishStyle=style)=if(phoneModel)"phone:$phoneModelId:${PolishPrompts.PHONE_VERSION}:p${LocalPolishPlan.SECTION_CHARS}"+phoneSentMaterial(chosen) else profile?.json()?.toString() ?: paired?.endpoint().orEmpty()

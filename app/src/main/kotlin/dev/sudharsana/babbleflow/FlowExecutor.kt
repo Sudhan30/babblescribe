@@ -469,6 +469,9 @@ object FlowFingerprint {
 
     fun of(flow: SpeechFlow, steps: List<RouteStep>, salt: ByteArray): String = flow.json().toString() + ofSteps(steps, salt)
 
+    /** [fingerprint] with each step's key hash left out: what two routes share when only a key differs. */
+    fun withoutKeys(fingerprint: String): String = fingerprint.replace(Regex("(:[0-9a-f]{64}):[0-9a-f]{64}:"), "$1::")
+
     /** The steps part alone: each step's connection profile and a hash of its key, never the key. A shared file without a flow uses it for its two steps. */
     fun ofSteps(steps: List<RouteStep>, salt: ByteArray): String {
         val mac = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(salt, "HmacSHA256")) }
