@@ -61,6 +61,19 @@ class VoiceArchiveMeetingTest {
         assertEquals("a finished file stays", 0, removed)
     }
 
+    @Test fun `an export that ends short removes its file`() {
+        val source = store()
+        source.create("take", 16000); source.append("take", ByteArray(3200) { 1 }); source.modify("take") { it.copy(status = "complete") }
+        val recovery = BackupRecoveryKey.generate()
+        var removed = 0
+        assertThrows(IOException::class.java) {
+            exportArchive(source, recovery, { removed++ }) { object : java.io.OutputStream() { override fun write(b: Int) = throw IOException("full") } }
+        }
+        assertEquals(1, removed)
+        exportArchive(source, recovery, { removed++ }) { ByteArrayOutputStream() }
+        assertEquals("a finished file stays", 1, removed)
+    }
+
     @Test fun `a long part is drawn in pieces that together are the whole of it`() {
         val text = "word ".repeat(3_000) + "x".repeat(12_000) + "\uD83D\uDE00".repeat(4_000)
         val pieces = drawnPieces(text)

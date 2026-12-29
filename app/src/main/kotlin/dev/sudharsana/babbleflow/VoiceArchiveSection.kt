@@ -108,6 +108,10 @@ internal fun orRemove(remove: () -> Unit, write: () -> Unit) {
     try { write(); done = true } finally { if (!done) runCatching(remove) }
 }
 
+/** Writes the archive to what [open] gives. An export that ends short leaves no file behind ([remove]). */
+internal fun exportArchive(store: VoiceRecordingStore, key: String, remove: () -> Unit, open: () -> java.io.OutputStream) =
+    orRemove(remove) { open().use { VoiceArchive.export(store, it, key) } }
+
 private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getString(id, *args) }
 
 /**
@@ -133,8 +137,8 @@ private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getStrin
             val key = keys.read()
             state.perform {
                 withContext(Dispatchers.IO) {
-                    orRemove({ android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }) {
-                        app.contentResolver.openOutputStream(uri)!!.use { VoiceArchive.export(store, it, key) }
+                    exportArchive(store, key, { android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }) {
+                        app.contentResolver.openOutputStream(uri)!!
                     }
                 }
                 said(R.string.archive_saved)

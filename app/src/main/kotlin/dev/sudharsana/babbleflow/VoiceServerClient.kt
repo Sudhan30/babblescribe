@@ -334,16 +334,22 @@ class VoiceServerClient(private val context:Context,
             response.body!!.byteStream().use {input->
                 val (rate,expected)=readWavHeader(input)
                 require(expected in 0..MAX_SPEECH_BYTES) {"Generated audio is too large"}
+                // Cancelled while the answer was on its way (the job or everything was deleted): nothing is touched.
+                currentCoroutineContext().ensureActive()
                 if(runCatching {encryptedOutput.get(id)}.isSuccess)encryptedOutput.delete(id)
                 encryptedOutput.create(id,rate)
-                val buffer=ByteArray(rate*2*5);var received=0L
-                while(true) {
-                    currentCoroutineContext().ensureActive();val n=input.readVoiceBlock(buffer);if(n==0)break
-                    require(n%2==0 && received+n<=expected) {"Invalid generated audio"}
-                    encryptedOutput.append(id,buffer.copyOf(n));received+=n
-                }
-                check(received==expected) {"Generated audio download was interrupted; retry download"}
-                encryptedOutput.modify(id) {it.copy(status="synthetic",message=context.getString(R.string.l10n_srv_vs_generated))}
+                var whole=false
+                try {
+                    val buffer=ByteArray(rate*2*5);var received=0L
+                    while(true) {
+                        currentCoroutineContext().ensureActive();val n=input.readVoiceBlock(buffer);if(n==0)break
+                        require(n%2==0 && received+n<=expected) {"Invalid generated audio"}
+                        encryptedOutput.append(id,buffer.copyOf(n));received+=n
+                    }
+                    check(received==expected) {"Generated audio download was interrupted; retry download"}
+                    encryptedOutput.modify(id) {it.copy(status="synthetic",message=context.getString(R.string.l10n_srv_vs_generated))}
+                    whole=true
+                } finally {if(!whole)runCatching {encryptedOutput.delete(id)}}
             }
         }
         encryptedOutput.get(id)
