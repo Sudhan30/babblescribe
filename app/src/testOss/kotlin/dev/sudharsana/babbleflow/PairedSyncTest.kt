@@ -242,19 +242,21 @@ class PairedSyncTest : PolishStylesFixture() {
     }
     private fun uploaded() = chunks().map { it.substringAfter("/recordings/").substringBefore('/') }.sorted()
 
-    /** A leftover, a kept leftover, an old take a note names, an old unfinished one and a new one without a note. */
+    /** A leftover, a kept leftover, an old take a note names, an old meeting, an old unfinished one and a new one without a note. */
     private fun oldLibrary() {
         pair()
         store.delete("take")
-        old("leftover"); old("chosen"); old("named"); old("unfinished", "saved"); recording("fresh", "complete")
+        old("leftover"); old("chosen"); old("named"); old("meeting"); old("unfinished", "saved"); recording("fresh", "complete")
         note("n1", "named")
+        MeetingRuntime.get(c).putMeeting(MeetingRecord("meeting", MeetingStatus.RECORDED, updatedAt = 5), 0)
+        assertTrue(MeetingRuntime.get(c).hasMeetingRow("meeting"))
         c.appPrefs().edit().putStringSet(NoteDeletion.KEPT_PREF, setOf("chosen")).commit()
     }
 
     @Test fun `audio left without a note by an older version stays on the phone unless it was kept`() {
         oldLibrary()
         assertEquals(ListenableWorker.Result.success(), pass())
-        assertEquals(listOf("chosen", "fresh", "named", "unfinished"), uploaded())
+        assertEquals(listOf("chosen", "fresh", "meeting", "named", "unfinished"), uploaded())
     }
 
     @Test fun `it stays with history off, and beside a note that cannot be read the rest still goes`() {
@@ -267,7 +269,7 @@ class PairedSyncTest : PolishStylesFixture() {
         assertTrue(runBlocking { TranscriptRepository.get(c).audioIndex() }.unreadableIds.isNotEmpty())
         c.appPrefs().edit().putBoolean("save_history", false).commit()
         assertEquals(ListenableWorker.Result.success(), pass())
-        assertEquals(listOf("chosen", "fresh", "named", "unfinished"), uploaded())
+        assertEquals(listOf("chosen", "fresh", "meeting", "named", "unfinished"), uploaded())
     }
 
     @Test fun `until the cutoff is stamped nothing is uploaded and the pass runs again`() {
