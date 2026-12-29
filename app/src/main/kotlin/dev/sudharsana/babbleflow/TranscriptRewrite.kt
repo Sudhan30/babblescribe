@@ -123,7 +123,9 @@ Return only one finished draft in the requested format, without preamble, analys
             // A format the server does not list is never sent: older servers would answer 422.
             if(format==DraftFormat.CONCISE.id)check(RewriteCapability.formats(c)?.contains(DraftFormat.CONCISE.id)==true) {SERVER_CANNOT}
             if(format==PolishedIn.FORMAT)check(RewriteCapability.formats(c)?.contains(PolishedIn.FORMAT)==true && RewriteCapability.languages(c)?.contains(targetLanguage)==true) {SERVER_CANNOT}
-            VoiceServerClient(c,ownNetworkOnly=false).rewrite(text,style,format,instructions,privateTake,RewriteCapability.callSecondsKnown(c),targetLanguage)
+            // An http server was not asked when the screen opened, so its cold start time is asked for now, after the tap. No answer keeps the default.
+            val seconds=if(UnattendedSync.pairedNeedsTap(c))RewriteCapability.callSeconds(c) else RewriteCapability.callSecondsKnown(c)
+            VoiceServerClient(c,ownNetworkOnly=false).rewrite(text,style,format,instructions,privateTake,seconds,targetLanguage)
         } else {
             val (profile,key)=WritingChoices.route(c) ?: throw UserFacing("No writing connection chosen. Tap 'Choose a writing connection' below, or turn on 'Use my private server for writing'.")
             profile.validate(key)

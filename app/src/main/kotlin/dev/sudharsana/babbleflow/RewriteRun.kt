@@ -38,7 +38,9 @@ object RewriteRun {
     private fun privateNow(privateSession:Boolean)=TidyRun.privateNow(privateSession)
 
     /** Reads the choice, the keys and the server's capability, so call it off the main thread. Never prints a key or the note. */
-    suspend fun plan(c:Context,format:String,privateSession:Boolean,language:String?=null):RewritePlan {
+    suspend fun plan(c:Context,format:String,privateSession:Boolean,language:String?=null,
+        /** The person tapped to run it. Without a tap an http server is not asked what it can do ([UnattendedSync.pairedNeedsTap]). */
+        tapped:Boolean=false):RewritePlan {
         require(format in PLANNED) {"Rewrite runs Concise, Summary or Polished in a language"}
         require((format==PolishedIn.FORMAT)==(language!=null) && (language==null || PolishedIn.language(language)!=null)) {"A language belongs to Polished in a language only"}
         val private=privateNow(privateSession)
@@ -49,9 +51,11 @@ object RewriteRun {
         if(target is WritingChoices.Target.Paired) {
             val paired=target.config to target.key
             // The answer is also what sizes the call's time limit, so it is read for every format.
-            val formats=RewriteCapability.formats(c)
-            if(format==DraftFormat.CONCISE.id && formats?.contains(DraftFormat.CONCISE.id)!=true)return RewritePlan.Refused(TranscriptRewrite.SERVER_CANNOT)
-            if(format==PolishedIn.FORMAT && (formats?.contains(PolishedIn.FORMAT)!=true || RewriteCapability.languages(c)?.contains(language)!=true))return RewritePlan.Refused(SERVER_CANNOT_POLISH)
+            if(tapped || !UnattendedSync.pairedNeedsTap(c)) {
+                val formats=RewriteCapability.formats(c)
+                if(format==DraftFormat.CONCISE.id && formats?.contains(DraftFormat.CONCISE.id)!=true)return RewritePlan.Refused(TranscriptRewrite.SERVER_CANNOT)
+                if(format==PolishedIn.FORMAT && (formats?.contains(PolishedIn.FORMAT)!=true || RewriteCapability.languages(c)?.contains(language)!=true))return RewritePlan.Refused(SERVER_CANNOT_POLISH)
+            }
             return RewritePlan.Ready(true,"Goes to your server (${connectionHost(paired.first.baseUrl)}).","GPU server","GPU server")
         }
         val (profile,key)=(target as WritingChoices.Target.Connection).let {it.profile to it.key}
@@ -73,7 +77,7 @@ object RewriteRun {
         fun refused(line:String)=TidyResult(note,null,style,"","",line)
         if(text.isEmpty())return refused(TidyRun.NOTHING_TO_TIDY)
         if(text.length>TidyRun.MAX_CHARS)return refused(TidyRun.TOO_BIG)
-        val plan=plan(c,format,privateSession,language)
+        val plan=plan(c,format,privateSession,language,tapped=true)
         if(plan !is RewritePlan.Ready)return refused((plan as RewritePlan.Refused).reason)
         if(expectedDestination!=null && plan.line!=expectedDestination)return refused("Where this goes changed. ${plan.line} Tap again to continue.")
         val output=try {
