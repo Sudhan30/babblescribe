@@ -2088,6 +2088,7 @@
     <string name="l10n_st_sj_check">Verificar ou baixar</string>
     <string name="l10n_st_sj_again">Baixar novamente</string>
     <string name="l10n_st_sj_pair_original">Pareie com o servidor original desta tarefa</string>
+    <string name="speech_server_copy_may_remain">Excluído deste telefone. Meu servidor GPU talvez ainda guarde uma cópia.</string>
     <string name="l10n_st_bd_open_note">Abrir nota</string>
     <string name="l10n_st_bd_close">Fechar</string>
     <string name="l10n_st_bd_summary">Resumo</string>

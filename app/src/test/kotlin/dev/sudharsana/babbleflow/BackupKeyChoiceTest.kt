@@ -188,6 +188,25 @@ class BackupKeyChoiceTest {
         withKeystore({ throw java.security.UnrecoverableKeyException("busy") }) { assertNull("the lookup failed this time", store.stored()) }
     }
 
+    /** Only the read of the stored key fails: encrypting would work, so nothing but the guard stands in the way of writing over it. */
+    @Test fun `saving never writes over a key the Keystore could not read just now`() {
+        FakeAndroidKeyStore.install()
+        try {
+            val first = goodKey
+            SecureKeyStorage.saveBackupRecoveryKey(app, first)
+            val prefs = app.getSharedPreferences("babbleflow_secure", Context.MODE_PRIVATE)
+            val raw = prefs.getString("backup_recovery_key", null)
+            FakeAndroidKeyStore.failGetKey = { Throwable().stackTrace.any { it.methodName == "storedBackupKey" } }
+            assertTrue(runCatching { SecureKeyStorage.saveBackupRecoveryKey(app, goodKey) }.isFailure)
+            assertEquals(raw, prefs.getString("backup_recovery_key", null))
+            FakeAndroidKeyStore.failGetKey = null
+            assertEquals(first, SecureKeyStorage.backupRecoveryKey(app))
+        } finally {
+            app.getSharedPreferences("babbleflow_secure", Context.MODE_PRIVATE).edit().clear().commit()
+            FakeAndroidKeyStore.remove()
+        }
+    }
+
     // The two cards on the Backup screen, one key store
 
     private fun screen(vm: BackupViewModel) {

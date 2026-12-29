@@ -64,6 +64,34 @@ class VoiceKeyboardServiceTest {
         } finally { service.onDestroy(); VoiceRecordingStore.resetForTest() }
     }
 
+    @Test fun `backspace in a new field does not act on the last field's selection`() {
+        val service = Robolectric.buildService(VoiceKeyboardService::class.java).create().get()
+        val keys = mutableListOf<Int>(); val commits = mutableListOf<String>()
+        val field = object : android.view.inputmethod.BaseInputConnection(View(app), true) {
+            override fun sendKeyEvent(event: android.view.KeyEvent): Boolean { if (event.action == android.view.KeyEvent.ACTION_DOWN) keys += event.keyCode; return true }
+            override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean { commits += text.toString(); return true }
+        }
+        android.inputmethodservice.InputMethodService::class.java.getDeclaredField("mStartedInputConnection").apply { isAccessible = true }.set(service, field)
+        val backspace = VoiceKeyboardService::class.java.getDeclaredMethod("backspace").apply { isAccessible = true }
+        fun info(start: Int, end: Int) = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT; packageName = "com.example.app"; initialSelStart = start; initialSelEnd = end }
+        // The second field reports a caret, then one that reports nothing at all.
+        for (next in listOf(info(7, 7), info(-1, -1), null)) {
+            keys.clear(); commits.clear()
+            service.onUpdateSelection(0, 0, 0, 4, -1, -1)
+            service.onStartInput(next, false)
+            backspace.invoke(service)
+            assertEquals(listOf(android.view.KeyEvent.KEYCODE_DEL), keys)
+            assertEquals(emptyList<String>(), commits)
+        }
+        // A field that starts with a selection has it replaced.
+        keys.clear(); commits.clear()
+        service.onStartInput(info(1, 5), false)
+        backspace.invoke(service)
+        assertEquals(listOf(""), commits)
+        assertEquals(emptyList<Int>(), keys)
+        service.onDestroy()
+    }
+
     @Test fun `showing the panel hides the floating bubble flag and destroying clears it`() {
         val service = Robolectric.buildService(VoiceKeyboardService::class.java).create().get()
         service.onCreateInputView()

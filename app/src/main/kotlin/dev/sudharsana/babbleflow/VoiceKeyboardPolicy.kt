@@ -57,8 +57,19 @@ object EnterKey {
             imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0 ||
                 action == EditorInfo.IME_ACTION_NONE || action == EditorInfo.IME_ACTION_UNSPECIFIED ->
                 EnterAction(EnterAction.Kind.KEY_EVENT)
-            else -> EnterAction(EnterAction.Kind.EDITOR_ACTION, action, actionLabel?.toString()?.takeIf { it.isNotBlank() })
+            else -> EnterAction(EnterAction.Kind.EDITOR_ACTION, action, label(actionLabel))
         }
+    }
+
+    const val MAX_LABEL = 40
+
+    /** Another app writes this text onto our key: one line, and no longer than a key label needs. */
+    private fun label(raw: CharSequence?): String? {
+        if (raw == null) return null
+        val line = raw.take(MAX_LABEL * 4).map { if (it.isWhitespace() || it.isISOControl()) ' ' else it }.joinToString("").trim()
+        var end = minOf(line.length, MAX_LABEL)
+        if (end < line.length && Character.isHighSurrogate(line[end - 1])) end--
+        return line.substring(0, end).trim().takeIf { it.isNotEmpty() }
     }
 }
 
