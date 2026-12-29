@@ -48,6 +48,9 @@ import org.json.JSONObject
 
 private fun speechJobs(c: Context) = VoiceRecordingStore(File(c.noBackupFilesDir, "voice-jobs"), AesHistoryCipher.android())
 
+/** The plain copy of a generated clip that Share hands to another app. Delete removes it too. */
+private fun sharedSpeechFile(c: Context, id: String) = File(c.cacheDir, "voice-exports/BabbleScribe-generated-$id.wav")
+
 private fun savedSpeechJobs(c: Context): List<JSONObject> {
     val store = speechJobs(c)
     return store.root.listFiles().orEmpty()
@@ -191,8 +194,8 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                             scope.launch {
                                 try {
                                     val file = withContext(Dispatchers.IO) {
-                                        val directory = File(c.cacheDir, "voice-exports").apply { mkdirs() }
-                                        File(directory, "BabbleScribe-generated-$id.wav").also { file ->
+                                        sharedSpeechFile(c, id).also { file ->
+                                            file.parentFile?.mkdirs()
                                             file.outputStream().use { generated.exportWav(id, it) }
                                         }
                                     }
@@ -253,6 +256,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                                     check(client.serverUrl == job.getString("server")) { c.getString(R.string.l10n_st_sj_pair_original) }
                                     client.cancel(id)
                                     generated.delete(id)
+                                    sharedSpeechFile(c, id).delete()
                                     speechJobs(c).delete(id)
                                     revision++
                                 }.onFailure { message = userText(c, it.message.orEmpty()) }

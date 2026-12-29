@@ -40,6 +40,13 @@ class MeetingPassFieldsTest {
         for (bad in listOf("true", 1, "false")) assertNull("$bad", MeetingValidator.pass("n1", "p1", passJson { put("truncated", bad) }))
     }
 
+    @Test fun `the earlier writer of kept parts round trips and is bounded`() {
+        val json = record(MeetingPending("plain", otherWriter = "a/b@PRIVATE@h")).json()
+        assertEquals("a/b@PRIVATE@h", MeetingValidator.record("n1", json)!!.pending!!.otherWriter)
+        assertNull(MeetingValidator.record("n1", record(MeetingPending("plain")).json())!!.pending!!.otherWriter)
+        assertNull(MeetingValidator.record("n1", record(MeetingPending("plain", otherWriter = "x".repeat(1_001))).json()))
+    }
+
     @Test fun `the flow of a pass round trips and is bounded`() {
         val json = record(MeetingPending("words", flow = "WORDS|s:phone|p:a/b")).json()
         assertEquals("WORDS|s:phone|p:a/b", MeetingValidator.record("n1", json)!!.pending!!.flow)

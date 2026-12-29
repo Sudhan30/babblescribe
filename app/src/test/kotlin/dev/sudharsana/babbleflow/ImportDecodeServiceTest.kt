@@ -142,6 +142,8 @@ class ImportDecodeServiceTest {
         val deathAfterMs: Long = 0, val script: (ParcelFileDescriptor, ImportDecodeListener) -> Unit,
     ) : ImportDecodeConnector {
         var killed = false; var closed = false
+        /** A process dies once, however often it is told to: the watchdog and the run may both kill it before the death is heard. */
+        private val dying = java.util.concurrent.atomic.AtomicBoolean()
         val order: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf<String>())
         override fun open(stagedId: String, token: Int, pcm: ParcelFileDescriptor, listener: ImportDecodeListener): ImportDecodeSession {
             if (openFails) throw IllegalStateException("no process")
@@ -153,7 +155,7 @@ class ImportDecodeServiceTest {
             return object : ImportDecodeSession {
                 override fun kill() {
                     killed = true; order.add("kill")
-                    if (!diesWhenKilled) return
+                    if (!diesWhenKilled || !dying.compareAndSet(false, true)) return
                     val die = { order.add("died"); listener.died() }
                     if (deathAfterMs == 0L) die() else Thread { Thread.sleep(deathAfterMs); die() }.start()
                 }

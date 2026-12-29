@@ -397,12 +397,13 @@ internal class VoiceKeyboardSession(
 
     private fun onState(s: StudioState) {
         val mine = KeyboardPanel.own(s, ownSession)
+        // A take can end with no tap (a microphone error, low storage). A lock left behind would make the next tap a stop that does nothing.
+        if (mine && s.phase != StudioPhase.RECORDING) gesture.reset()
         if (mine && s.phase == StudioPhase.READY && delivered != s.sessionId) {
             delivered = s.sessionId
             deliver(s)
         } else if (mine && s.phase == StudioPhase.ERROR && handledError != s.sessionId) {
             handledError = s.sessionId
-            gesture.reset()
             // No timeout: the failure stays until the next action, so a person who looked away still learns it and where the audio is.
             val refusedId = s.failure?.takeIf { it.modelHint }?.stepId
             val refusedText = refusedId?.let { host.refusedNotice(it) }

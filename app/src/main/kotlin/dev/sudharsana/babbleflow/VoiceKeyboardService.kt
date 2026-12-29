@@ -218,6 +218,9 @@ class VoiceKeyboardService : InputMethodService(), LifecycleOwner, SavedStateReg
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        // A new field need not report its selection, so the last field's one must not stay behind.
+        selectionStart = attribute?.initialSelStart?.takeIf { it >= 0 && attribute.initialSelEnd >= 0 } ?: 0
+        selectionEnd = attribute?.initialSelEnd?.takeIf { it >= 0 && attribute.initialSelStart >= 0 } ?: 0
         session.onStartInput(attribute, restarting)
     }
 

@@ -70,6 +70,11 @@ data class MeetingPending(
      * sends audio only to the steps named here, and a resume whose flow no longer matches asks the user again. Absent in older records.
      */
     val flow: String? = null,
+    /**
+     * Set while a plain pass holds parts written under an earlier flow: the key name of that flow's first speech step, empty when it is not known. It
+     * stays across resumes, so the note is never called a phone note because the latest run was on the phone. Absent in older records.
+     */
+    val otherWriter: String? = null,
 )
 
 /** The stored meeting summary (ADR-011 section 5). Belongs to the pass [passId]. */
@@ -83,7 +88,7 @@ data class MeetingRecord(
     fun json(): JSONObject = JSONObject().put("v", 1).put("status", status).put("updated_at", updatedAt).apply {
         put("gaps", JSONArray().apply { gaps.forEach { put(JSONObject().put("at", it.atMs).put("len", it.lengthMs)) } })
         speakerCount?.let { put("speaker_count", it) }
-        pending?.let { p -> put("pending", JSONObject().put("step", p.step).put("attempts", p.attempts).apply { p.failure?.let { put("failure", it) }; if (p.maybeBilled) put("maybe_billed", true); p.flow?.let { put("flow", it) } }) }
+        pending?.let { p -> put("pending", JSONObject().put("step", p.step).put("attempts", p.attempts).apply { p.failure?.let { put("failure", it) }; if (p.maybeBilled) put("maybe_billed", true); p.flow?.let { put("flow", it) }; p.otherWriter?.let { put("other_writer", it) } }) }
         put("names", JSONObject().apply { names.forEach { (pass, m) -> put(pass, JSONObject().apply { m.forEach { (k, n) -> put(k, n) } }) } })
         summary?.let { s -> put("summary", JSONObject().put("text", s.text).put("model", s.model).put("prompt", s.prompt).put("pass_id", s.passId).apply { s.route?.let { put("route", it) } }) }
     }
@@ -211,7 +216,8 @@ object MeetingValidator {
             if (step.length > MAX_CODE || attempts !in 0..MAX_ATTEMPTS || (failure?.length ?: 0) > MAX_TEXT) return null
             val billed = strictFlag(p, "maybe_billed") ?: return null
             val flow = optional(p, "flow"); if ((flow?.length ?: 0) > MAX_TEXT) return null
-            MeetingPending(step, attempts, failure, billed, flow)
+            val other = optional(p, "other_writer"); if ((other?.length ?: 0) > MAX_TEXT) return null
+            MeetingPending(step, attempts, failure, billed, flow, other)
         }
         val namesJson = j.getJSONObject("names"); if (namesJson.length() > MAX_PASSES_NAMED) return null
         val names = LinkedHashMap<String, Map<String, String>>()
