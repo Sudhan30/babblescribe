@@ -57,7 +57,8 @@ internal fun labelsEligible(c:Context):Boolean {
         advertised=withContext(Dispatchers.IO) {
             if(!labelsEligible(c))return@withContext false
             val route=LabelRoute.capture(c) ?: return@withContext false
-            LabelsClient(route).advertised()
+            // An http server is not asked by itself: the card is offered, and the run the person starts finds out.
+            UnattendedSync.pairedNeedsTap(c) || LabelsClient(route).advertised()
         }
     }
     if(!advertised)return

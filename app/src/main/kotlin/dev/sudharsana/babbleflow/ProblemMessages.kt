@@ -38,8 +38,8 @@ private val POLISHED_IN_SENTENCES = setOf(
 )
 
 /**
- * What a screen shows for any failure: the app's own sentence in the phone's language, else [userProblem]. Exception text from the network, a parser or
- * a server never reaches the screen.
+ * What a screen shows for any failure: the app's own sentence in the phone's language, else [userProblem]. Exception text from the network or a parser never
+ * reaches the screen. The person's own paired server may add one short cleaned line, marked "Server says".
  */
 internal fun Throwable.shownProblem(c: Context, @androidx.annotation.StringRes fallback: Int = R.string.recordings_action_failed): String =
     appSentence()?.let { userText(c, it) } ?: userProblem(c, fallback)

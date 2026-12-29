@@ -197,6 +197,7 @@ class RecorderWordsTest {
         Triple("范围是3-5度左右", "-5度左右吧", null),
         Triple("价格大约是", "价格大约是．５元", "．５元"),
         Triple("价格大约是", "价格大约是.五元", ".五元"),
+        Triple("他等了——三个月", "三个月后", "后"),
         // Japanese
         Triple("今日は予算の話", "予算の話から始めます", "から始めます"),
         Triple("気温は", "気温は-5度です", "-5度です"),
@@ -243,6 +244,13 @@ class RecorderWordsTest {
             if (got == both) null else "[$before] [$after] expected [$both] got [$got]"
         }
         assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test fun `a wave dash or a longer dash beside a number keeps the two numbers apart`() {
+        for (mark in listOf("〜", "–", "—")) {
+            assertEquals(mark, "10$mark\n20", joinSpoken(listOf("10$mark", "20")))
+            assertEquals(mark, "10\n${mark}20", joinSpoken(listOf("10", "${mark}20")))
+        }
     }
 
     @Test fun `saved parts keep two numbers apart in every reader of the joined text`() {
