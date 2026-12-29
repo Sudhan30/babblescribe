@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -89,6 +90,27 @@ class SharedControlsTest {
         assertTrue("value $value", value in 65f..85f)
     }
 
+    private fun focusRing(dark: Boolean) {
+        val scheme = if (dark) DarkColorScheme else LightColorScheme
+        value = 50f
+        slider(dark)
+        // Just outside the thumb, 13dp above and below its centre.
+        fun aroundThumb(): List<Int> {
+            val map = colours("slider")
+            return listOf(-13, 13).map { map[map.width / 2, map.height / 2 + (it * density).toInt()].toArgb() }
+        }
+        val width = compose.onNodeWithTag("slider").fetchSemanticsNode().size.width
+        assertEquals("no ring until focused", List(2) { scheme.surface.toArgb() }, aroundThumb())
+        compose.onNodeWithTag("slider").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.waitForIdle()
+        compose.onNodeWithTag("slider").assertIsFocused()
+        assertEquals("ring when focused", List(2) { scheme.onSurface.toArgb() }, aroundThumb())
+        assertEquals("the ring takes no room", width, compose.onNodeWithTag("slider").fetchSemanticsNode().size.width)
+    }
+
+    @Test fun `a focused slider has a ring around its thumb, in light`() = focusRing(false)
+    @Test fun `a focused slider has a ring around its thumb, in dark`() = focusRing(true)
+
     private fun drawsTrackAndThumb(dark: Boolean) {
         val scheme = if (dark) DarkColorScheme else LightColorScheme
         value = 50f
@@ -138,14 +160,38 @@ class SharedControlsTest {
     @Test fun `progress bars are teal on a hairline with no stop dot, and keep their spoken progress, in light`() = progress(false)
     @Test fun `progress bars are teal on a hairline with no stop dot, and keep their spoken progress, in dark`() = progress(true)
 
-    @Test fun `menu rows stay at least 48dp and run their action`() {
+    private fun menu(dark: Boolean) {
+        val scheme = if (dark) DarkColorScheme else LightColorScheme
+        val hairline = (if (dark) DarkExtras else LightExtras).hairline.toArgb()
         var picked = 0
-        show { AppDropdownMenu(true, {}) { DropdownMenuItem({ Text("Delete") }, { picked++ }, Modifier.testTag("item")) } }
+        var dismissed = 0
+        show(dark) { AppDropdownMenu(true, { dismissed++ }) { DropdownMenuItem({ Text("Delete") }, { picked++ }, Modifier.testTag("item")) } }
         val node = compose.onNodeWithTag("item").fetchSemanticsNode()
         assertTrue(node.size.height / density >= 48f)
         compose.onNodeWithTag("item").performClick()
         assertEquals(1, picked)
+        // The menu is its own window. Along its middle row the first solid pixel is the edge, and a few dp further in is the fill.
+        val popup = ScreenCapture.windows(compose.activity.window.decorView).last()
+        compose.runOnUiThread {
+            val image = android.graphics.Bitmap.createBitmap(popup.width, popup.height, android.graphics.Bitmap.Config.ARGB_8888)
+            popup.draw(android.graphics.Canvas(image))
+            val y = image.height / 2
+            val edge = (0 until image.width).first { image.getPixel(it, y) ushr 24 == 0xFF }
+            assertEquals("edge", hairline, image.getPixel(edge, y))
+            assertEquals("fill", scheme.surface.toArgb(), image.getPixel(edge + (6 * density).toInt(), y))
+            image.recycle()
+        }
+        assertEquals(0, dismissed)
+        compose.runOnUiThread {
+            popup.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
+            popup.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
+        }
+        compose.waitForIdle()
+        assertEquals("back asks to dismiss", 1, dismissed)
     }
+
+    @Test fun `a menu has 48dp rows, the surface fill and a hairline edge, and back dismisses it, in light`() = menu(false)
+    @Test fun `a menu has 48dp rows, the surface fill and a hairline edge, and back dismisses it, in dark`() = menu(true)
 
     @Test fun `the quiet button is a 48dp button with no fill and no outline`() {
         var taps = 0
