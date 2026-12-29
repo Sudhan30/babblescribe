@@ -143,6 +143,13 @@ class HttpsOnlySyncTest : PolishStylesFixture() {
         compose.onNodeWithText(c.getString(R.string.server_sync_needs_https)).assertDoesNotExist()
     }
 
+    @Test fun `a delete held for an older http server is named beside an https server`() {
+        queueDelete(plain)
+        pair(secure)
+        compose.setContent { ServerSyncSection(c) }
+        compose.onNodeWithText(c.getString(R.string.server_sync_needs_https)).assertExists()
+    }
+
     private fun dialog() = compose.setContent {
         NoteDeleteDialog(offerServer = true, alsoServer = true, refusal = null, enabled = true, onAlsoServer = {}, onConfirm = {}, onDismiss = {}, serverWaits = false)
     }

@@ -326,32 +326,37 @@ object Connections {
         val orphans = old == null && (SpeechFlows.read(p).steps.any { it.target == connection.id } || PolishFlows.read(p).steps.any { it.target == connection.id } ||
             SpeakerFlows.read(p).steps.any { it.target == connection.id })
         val moved = orphans || (old != null && connectionOrigin(old.baseUrl) != connectionOrigin(connection.baseUrl))
-        // One commit: the holds (raw, with no whole flow validation that a dangling sibling step could trip), the cleared
-        // writing choice and the connection itself. Nothing can route to the new address between them.
         val oldKey = SecureKeyStorage.profileApiKey(c, connection.id)
-        // Fails closed: the old provider's key is cleared first, so a later key write that fails leaves no key, never old key plus new address.
-        if (moved) SecureKeyStorage.saveProfileApiKey(c, connection.id, "")
-        val edit = p.edit()
-        if (moved) {
-            SpeechFlows.holdInto(edit, p, connection.id)
-            PolishFlows.holdInto(edit, p, connection.id)
-            SpeakerFlows.holdInto(edit, p, connection.id)
-            if (WritingChoices.read(p)?.target == connection.id) edit.remove(WritingChoices.KEY) // the user picks it again in Providers
-        }
-        // An edit that leaves the connection unable to do speech (Gemini moved off Google) can never run its speech steps: drop them in the same commit.
         val mirroredHere = p.getString("selected_speech_profile", null) == connection.id
-        val removed = !connection.supports(Task.SPEECH) && SpeechFlows.removeInto(edit, p, connection.id)
-        // The legacy single selection copied this connection's address and key: forget them with the steps, so nothing keeps pointing at the old address.
-        if (removed && mirroredHere) edit.remove("selected_speech_profile").putBoolean("use_local", true).putBoolean("server_enabled", false).remove("server_url")
-        edit.putString(KEY, Connection.encode(list.filterNot { it.id == connection.id } + connection))
-        if (!edit.commit()) throw ConnectionProblem(ConnectionNote.NOT_SAVED, "Could not save the connection. Nothing was changed.")
-        SecureKeyStorage.saveProfileApiKey(c, connection.id, key)
+        var removed = false
+        val write = {
+            // One commit: the holds (raw, with no whole flow validation that a dangling sibling step could trip), the cleared
+            // writing choice and the connection itself. Nothing can route to the new address between them.
+            // Fails closed: the old provider's key is cleared first, so a later key write that fails leaves no key, never old key plus new address.
+            if (moved) SecureKeyStorage.saveProfileApiKey(c, connection.id, "")
+            val edit = p.edit()
+            if (moved) {
+                SpeechFlows.holdInto(edit, p, connection.id)
+                PolishFlows.holdInto(edit, p, connection.id)
+                SpeakerFlows.holdInto(edit, p, connection.id)
+                if (WritingChoices.read(p)?.target == connection.id) edit.remove(WritingChoices.KEY) // the user picks it again in Providers
+            }
+            // An edit that leaves the connection unable to do speech (Gemini moved off Google) can never run its speech steps: drop them in the same commit.
+            removed = !connection.supports(Task.SPEECH) && SpeechFlows.removeInto(edit, p, connection.id)
+            // The legacy single selection copied this connection's address and key: forget them with the steps, so nothing keeps pointing at the old address.
+            if (removed && mirroredHere) edit.remove("selected_speech_profile").putBoolean("use_local", true).putBoolean("server_enabled", false).remove("server_url")
+            edit.putString(KEY, Connection.encode(list.filterNot { it.id == connection.id } + connection))
+            if (!edit.commit()) throw ConnectionProblem(ConnectionNote.NOT_SAVED, "Could not save the connection. Nothing was changed.")
+            SecureKeyStorage.saveProfileApiKey(c, connection.id, key)
+        }
+        // The paired server is elsewhere now: what was started for the old address stops before anything is written, also when a write fails, and
+        // a client built during the writes sends nothing.
+        if (connection.id == PAIRED_SERVER_ID && old != null && old.baseUrl != connection.baseUrl) PairedForgets.removing(null) { ServerJobs.stop(); write() }
+        else write()
         // The mirror copied the key of the old address. It is written again below when this connection still comes first.
         if (moved && mirroredHere) runCatching { SecureKeyStorage.saveServerApiKey(c, "") }
         // The copies an upgrade left of the key or the address that was replaced.
         if (moved || oldKey != key) runCatching { clearMergedSlots(c, connection.id); clearReplacedCopies(c, oldKey) }
-        // The paired server is elsewhere now: what was started for the old address stops, and nothing more goes there.
-        if (connection.id == PAIRED_SERVER_ID && old != null && old.baseUrl != connection.baseUrl) { PairedForgets.removing(null) {}; ServerJobs.stop() }
         // Paired again, or another connection with a forgotten server's address and key: those are wanted now.
         PairedForgets.allow(connection.baseUrl, key)
         // Best effort: the legacy mirror follows the flow's first usable step. A failure here cannot undo or skip a hold.

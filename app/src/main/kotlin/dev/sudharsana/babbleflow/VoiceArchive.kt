@@ -79,8 +79,9 @@ internal class RecordingStaging(private val store:VoiceRecordingStore,
     private val directory=File(store.root.parentFile,"voice-restore-${UUID.randomUUID()}")
     private val staging=store.staging(directory)
     private var committed=false
-    /** Read when the restore begins: after a Delete all, nothing more is moved into the library. */
+    /** Read when the restore begins: after a Delete all, nothing more is moved into the library, and what was deleted since stays deleted. */
     private val wipes=store.wipes
+    private val deletions=store.deletionMark()
     /** [name] is `<recording id>/<member>`. The store checks the member name and size. */
     fun importMember(name:String,plain:ByteArray) {
         check(!committed) {"Staging was already committed"}
@@ -117,12 +118,14 @@ internal class RecordingStaging(private val store:VoiceRecordingStore,
                 if(!mark(record.id)) {failed++;continue}
                 // Under the store lock, so Delete all cannot run between the question and the move.
                 synchronized(store) {
-                    if(store.wipes!=wipes)return restored
+                    if(store.wipes!=wipes)throw RestoreEndedByDeleteAll()
+                    if(store.deletedSince(record.id,deletions))return@synchronized
                     store.root.mkdirs();check(File(directory,record.id).renameTo(target));restored++
                     store.modify(record.id) {it.copy(status="saved",syncedChunks=0,message=message)}
                 }
             }
         }
+        if(store.wipes!=wipes)throw RestoreEndedByDeleteAll()
         if(failed>0)throw RestoreIncompleteException(failed)
         return restored
     }
@@ -200,6 +203,9 @@ internal fun java.io.InputStream.readVoiceBytes(maximum:Int):ByteArray {
 
 /** An archive restore that left [failed] recordings out (their server mark could not be written). The others were restored; a repeat restore adds these. */
 internal class RestoreIncompleteException(val failed:Int):IllegalStateException("$failed recordings were not restored")
+
+/** Delete all ran during an archive restore: nothing it did remains, so no count is told. */
+internal class RestoreEndedByDeleteAll:IllegalStateException()
 
 /** The export stopped: the recording made at [createdAt] has a part larger than a restore reads. */
 internal class ArchivePartTooLarge(val createdAt:Long):IllegalStateException("A recording has a part that is too large to archive")

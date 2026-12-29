@@ -225,12 +225,14 @@ import kotlinx.coroutines.withContext
     var pageText by remember(record.id) { mutableStateOf("") }
     var pieces by remember(record.id) { mutableStateOf(listOf("")) }
     var piece by remember(record.id) { mutableIntStateOf(0) }
+    // Set by Previous at the first piece of a part: the earlier part opens at its last one.
+    var atEnd by remember(record.id) { mutableStateOf(false) }
     LaunchedEffect(record.id, page, record.transcriptChunks) {
         val (whole, split) = withContext(Dispatchers.IO) {
             val text = runCatching { store.text(record.id, page).text }.getOrDefault("")
             text to drawnPieces(text)
         }
-        pageText = whole; pieces = split; piece = 0
+        pageText = whole; pieces = split; piece = if (atEnd) split.lastIndex else 0; atEnd = false
     }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
         Text(
@@ -243,7 +245,7 @@ import kotlinx.coroutines.withContext
         )
         Text(pieces[piece.coerceIn(pieces.indices)], Modifier.testTag("audio-part-text"), style = documentBodyStyle())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s24), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-            TextAction({ if (piece > 0) piece-- else page-- }, enabled = piece > 0 || page > 0) { Text(stringResource(R.string.notes_audio_previous)) }
+            TextAction({ if (piece > 0) piece-- else { atEnd = true; page-- } }, enabled = piece > 0 || page > 0) { Text(stringResource(R.string.notes_audio_previous)) }
             TextAction({ if (piece + 1 < pieces.size) piece++ else page++ }, enabled = piece + 1 < pieces.size || page + 1 < record.transcriptChunks) { Text(stringResource(R.string.notes_audio_next)) }
             TextAction({ TranscriptActions.copy(c, pageText) }, enabled = pageText.isNotBlank()) { Text(stringResource(R.string.notes_audio_copy_part)) }
         }

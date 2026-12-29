@@ -31,6 +31,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -68,10 +70,12 @@ import kotlinx.coroutines.withContext
                 supporting = stringResource(R.string.server_sync_needs),
             )
             // With an http address nothing syncs by itself, OK or not, so only that is said. A server delete waits for the tap with the switch off too.
-            val deletesWait = remember(busy, needsTap) { needsTap && VoiceDeletionQueue.queuedIds(c).isNotEmpty() }
+            // A delete can also be held for an earlier server with an http address.
+            val heldDeletes = remember(busy, needsTap) { VoiceDeletionQueue.heldForTap(c) }
+            val deletesWait = heldDeletes || remember(busy, needsTap) { needsTap && VoiceDeletionQueue.queuedIds(c).isNotEmpty() }
             if ((syncEnabled && (needsTap || waitsForOk)) || deletesWait) {
                 Text(
-                    stringResource(if (needsTap) R.string.server_sync_needs_https else R.string.server_sync_waits_ok),
+                    stringResource(if (needsTap || heldDeletes) R.string.server_sync_needs_https else R.string.server_sync_waits_ok),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -92,6 +96,8 @@ import kotlinx.coroutines.withContext
                     {
                         ServerJobs.start {
                             val deleted = VoiceDeletionQueue.drain(app, acting = true)
+                            // Stopped since the tap (the address changed): no client is built with what is paired now.
+                            currentCoroutineContext().ensureActive()
                             val client = VoiceServerClient(app)
                             // The count is how many recordings were checked and brought up to date in this run (the server skips chunks it already has); with syncing switched off none are, and it says 0.
                             var synced = 0
@@ -154,8 +160,10 @@ import kotlinx.coroutines.withContext
                                 }
                                 catch (cancelled: CancellationException) { throw cancelled }
                                 catch (e: Exception) {
-                                    // No room, no network or a server that takes nothing: the next recording would only meet the same.
-                                    if (e is LowStorage || VoiceSyncWorker.meetsEveryRecording(e)) { stopped = e; break }
+                                    // No room, no network or a server that takes nothing: the next recording would only meet the same. A 404 here is
+                                    // this recording's own (a part of it never arrived): the list was just answered, so the library is there.
+                                    val ownGap = e is VoiceServerError && e.status == 404
+                                    if (e is LowStorage || !ownGap && VoiceSyncWorker.meetsEveryRecording(e)) { stopped = e; break }
                                     failed++
                                 }
                             }

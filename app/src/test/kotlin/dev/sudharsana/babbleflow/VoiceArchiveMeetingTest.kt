@@ -36,16 +36,30 @@ class VoiceArchiveMeetingTest {
         assertEquals(listOf("one", "two", "three"), (0 until target.get("meet").transcriptChunks).map { target.text("meet", it).original })
     }
 
-    @Test fun `an archive restore under way adds nothing after Delete all`() {
-        val archive = meeting(); val target = store()
-        val input = object : ByteArrayInputStream(archive.first) {
-            var cleared = false
-            override fun read(b: ByteArray, off: Int, len: Int): Int {
-                if (!cleared) { cleared = true; target.clearAll() }
-                return super.read(b, off, len)
-            }
+    /** Clears or deletes through [during] at the first read of the archive. */
+    private fun during(archive: ByteArray, action: () -> Unit) = object : ByteArrayInputStream(archive) {
+        var done = false
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (!done) { done = true; action() }
+            return super.read(b, off, len)
         }
-        assertEquals(0, VoiceArchive.restore(target, input, archive.second))
+    }
+
+    @Test fun `an archive restore under way adds nothing after Delete all, and names no count`() {
+        val archive = meeting(); val target = store()
+        val model = VoiceArchiveViewModel()
+        model.perform {
+            val count = VoiceArchive.restore(target, during(archive.first) { target.clearAll() }, archive.second)
+            val said: (android.content.Context) -> String = { "Restored $count" }
+            said
+        }
+        assertEquals(emptyList<String>(), target.ids())
+        assertEquals("", model.message!!(RuntimeEnvironment.getApplication()))
+    }
+
+    @Test fun `a note deleted while an archive restore runs does not get its audio back`() {
+        val archive = meeting(); val target = store()
+        assertEquals(0, VoiceArchive.restore(target, during(archive.first) { target.noteDeleted("meet") }, archive.second))
         assertEquals(emptyList<String>(), target.ids())
     }
 

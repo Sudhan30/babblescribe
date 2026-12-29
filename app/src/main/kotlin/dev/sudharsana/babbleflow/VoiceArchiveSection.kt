@@ -87,7 +87,11 @@ internal class VoiceArchiveViewModel : ViewModel() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
-                message = if (e is ArchivePartTooLarge) partTooLarge(e.createdAt) else { c -> e.userProblem(c, R.string.archive_file_problem) }
+                message = when (e) {
+                    is ArchivePartTooLarge -> partTooLarge(e.createdAt)
+                    is RestoreEndedByDeleteAll -> { _ -> "" }
+                    else -> { c -> e.userProblem(c, R.string.archive_file_problem) }
+                }
             } finally {
                 restoreKey = ""
                 busy = false

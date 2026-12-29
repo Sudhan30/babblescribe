@@ -378,6 +378,15 @@ object VoiceDeletionQueue {
     /** The recordings whose server copy is queued for deletion. A restore never brings these back. */
     fun queuedIds(c:Context):Set<String> = queuedIds(store(c))
     internal fun queuedIds(queue:VoiceRecordingStore):Set<String> = queue.root.listFiles().orEmpty().filter {it.isDirectory}.map {it.name}.toSet()
+    /** Whether a delete waits only for Sync now: it has an address [UnattendedSync] does not allow and its server was not forgotten. */
+    internal fun heldForTap(c:Context):Boolean {
+        val queue=store(c)
+        return queuedIds(queue).any {id->
+            val j=entry(queue,id) ?: return@any false
+            val server=j.optString("server")
+            !j.optBoolean("forgotten") && server.isNotBlank() && !UnattendedSync.allows(server)
+        }
+    }
     /** [remote] without what is queued for server delete. */
     internal fun restorable(remote:List<VoiceRecording>,queued:Set<String>):List<VoiceRecording> = remote.filter {it.id !in queued}
     internal fun enqueue(c:Context,record:VoiceRecording,queue:VoiceRecordingStore) {

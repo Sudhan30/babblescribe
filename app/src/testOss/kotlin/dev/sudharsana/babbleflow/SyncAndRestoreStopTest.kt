@@ -128,6 +128,18 @@ class SyncAndRestoreStopTest : PolishStylesFixture() {
         assertEquals(c.getString(R.string.server_restored, 0) + "\n" + c.getString(R.string.l10n_srv_vs_needs_update), said)
     }
 
+    private fun cannotGive(status: Int) {
+        answer = { if ("/a/chunks/" in it.path!!) MockResponse().setResponseCode(status) else null }
+        tap(R.string.server_restore_button)
+        val said = finished()
+        assertEquals(listOf("b"), store.ids())
+        assertEquals(c.getString(R.string.server_restore_some_failed, 1, 1), said)
+    }
+
+    @Test fun `a part missing on the server does not hold back the rest of a restore`() = cannotGive(404)
+    @Test fun `a recording gone from the server does not hold back the rest of a restore`() = cannotGive(410)
+    @Test fun `a server fault on one recording does not hold back the rest of a restore`() = cannotGive(500)
+
     @Test fun `a restore stops when the network fails, and says why`() {
         answer = { if ("/chunks/" in it.path!!) MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST) else null }
         tap(R.string.server_restore_button)
@@ -189,6 +201,25 @@ class SyncAndRestoreStopTest : PolishStylesFixture() {
         assertEquals(listOf("a"), store.ids())
     }
 
+    @Test fun `a changed address stops the old run even when the new key cannot be saved`() {
+        val old = VoiceServerClient(c)
+        var markDuring: Long? = null
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == Connections.KEY && markDuring == null) { markDuring = PairedForgets.mark(); FakeAndroidKeyStore.failGetKey = { true } }
+        }
+        c.appPrefs().registerOnSharedPreferenceChangeListener(listener)
+        ServerJobs.start { kotlinx.coroutines.awaitCancellation() }
+        val moved = server.url("/").toString().replace(server.hostName, "127.0.0.2")
+        assertTrue(runCatching { Connections.pairServer(c, "GPU", moved, "new-token", true, "m", "auto") }.isFailure)
+        c.appPrefs().unregisterOnSharedPreferenceChangeListener(listener)
+        FakeAndroidKeyStore.failGetKey = null
+        assertEquals("a client built during the writes may send nothing", -1L, markDuring)
+        compose.waitUntilIdling { !ServerJobs.busy }
+        requests.clear()
+        assertTrue(runCatching { runBlocking { old.capabilities() } }.isFailure)
+        assertEquals(emptyList<String>(), requests.toList())
+    }
+
     @Test fun `a long transcript part is drawn one piece at a time`() {
         take("long")
         val words = "word ".repeat(3_000)
@@ -201,5 +232,21 @@ class SyncAndRestoreStopTest : PolishStylesFixture() {
         compose.waitForIdle()
         assertEquals(words.substring(DRAWN_PIECE, 2 * DRAWN_PIECE), drawn())
         assertEquals("the stored text stays whole", words, store.text("long", 0).text)
+    }
+
+    @Test fun `Previous opens the earlier part at its last piece`() {
+        take("long")
+        val words = "word ".repeat(1_500)
+        store.text("long", 0, StudioText(words)); store.text("long", 1, StudioText("next part"))
+        compose.setContent { AudioOnlyDetail(c, store.get("long"), null, null, {}, {}) }
+        fun drawn() = compose.onNodeWithTag("audio-part-text").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }
+        fun tapText(id: Int) = compose.onNodeWithText(c.getString(id)).performScrollTo().performClick()
+        compose.waitUntilIdling { drawn().isNotEmpty() }
+        tapText(R.string.notes_audio_next); compose.waitForIdle()
+        tapText(R.string.notes_audio_next)
+        compose.waitUntilIdling { drawn() == "next part" }
+        tapText(R.string.notes_audio_previous)
+        compose.waitUntilIdling { drawn() != "next part" }
+        assertEquals(words.substring(DRAWN_PIECE), drawn())
     }
 }
