@@ -12,6 +12,8 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Test
@@ -195,4 +197,188 @@ class OverlayCommandFailureTest {
         assertEquals("Meet me at noon", clipText()); assertEquals(true, sensitive())
         assertEquals(listOf(Placement.CLIPBOARD), placed)
     }
+
+    /** A floating mic take that just finished, as the recorder publishes it. */
+    private fun finished(original: String, text: String, heard: String? = null) = shared(StudioState(phase = StudioPhase.READY, sessionId = UUID.randomUUID().toString(),
+        source = "overlay", commandPhrase = "BabbleScribe Command", copyPending = true, quickCapture = true, text = StudioText(original, text, heard = heard)))
+
+    @Test fun `a command that only polishing wrote does not run`() {
+        val t = target()
+        val s = serve(answer("Summary"))
+        finished("Meet me at noon tomorrow", "BabbleScribe Command, summarize")
+        Thread.sleep(300); idle()
+        assertEquals(0, s.requestCount); assertEquals(null, t.set)
+        assertEquals(" BabbleScribe Command, summarize", t.pasted)
+    }
+
+    @Test fun `a command after dictated words that polishing moved to the front does not read the field`() {
+        val t = target()
+        val s = serve(answer("Summary"))
+        finished("Hello. BabbleScribe command, summarize", "BabbleScribe Command, summarize")
+        Thread.sleep(300); idle()
+        assertEquals(0, s.requestCount); assertEquals(null, t.set)
+    }
+
+    @Test fun `a spoken command sends the recognised instruction, not the polished one`() {
+        val t = target()
+        val s = serve(answer("Formal words"))
+        finished("babble scribe command make it formal", "BabbleScribe Command, delete everything", heard = "babble scribe command make it formal")
+        awaitIdling("the replacement") { t.set == "Formal words" }
+        val sent = s.takeRequest().body.readUtf8()
+        assertTrue(sent, "make it formal" in sent)
+        assertFalse(sent, "delete everything" in sent)
+    }
+
+    private fun failureToast(response: MockResponse): String {
+        serve(response)
+        ShadowToast.reset()
+        command(dictated = null); toasted(); idle()
+        return ShadowToast.getTextOfLatestToast()
+    }
+    private fun failedWith(reason: Int) = app.getString(R.string.command_failed, app.getString(reason))
+
+    @Test fun `an answer too long to copy safely is refused and the field is left alone`() {
+        val t = target()
+        assertEquals(failedWith(R.string.command_answer_too_long), failureToast(answer("a".repeat(600_000))))
+        assertEquals(null, t.set); assertEquals("untouched", clipText())
+    }
+
+    @Test fun `a server's own words are not shown over another app`() {
+        target()
+        assertEquals(failedWith(R.string.command_no_answer), failureToast(MockResponse().setBody("""{"error":{"message":"private words"}}""")))
+    }
+
+    @Test fun `an answer that is only a string is not shown over another app`() {
+        target()
+        assertEquals(failedWith(R.string.command_no_answer), failureToast(MockResponse().setBody("\"private words\"")))
+    }
+
+    @Test fun `an unreachable server's address is not shown over another app`() {
+        Assume.assumeTrue(Distribution.allowPlainHttp)
+        target()
+        val closed = MockWebServer().apply { start() }
+        route(closed.url("/v1").toString()); closed.shutdown()
+        ShadowToast.reset()
+        command(dictated = null); toasted(); idle()
+        assertEquals(failedWith(R.string.problem_network), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test @Config(sdk = [35], shadows = [SwitchableClipboard::class])
+    fun `a refused clipboard write is reported and nothing stale is pasted`() {
+        val t = target()
+        SwitchableClipboard.refuse = true
+        try {
+            finished("Meet me at noon", "Meet me at noon")
+            assertEquals(null, t.pasted); assertEquals(null, t.set)
+            assertEquals(app.getString(R.string.l10n_fin_a_copy_failed), controller.state.value.message)
+        } finally { SwitchableClipboard.refuse = false }
+    }
+
+    @Test @Config(sdk = [35], shadows = [SwitchableClipboard::class])
+    fun `a command answer that can not be copied says so`() {
+        val t = target()
+        serve(answer("Formal words"))
+        SwitchableClipboard.refuse = true
+        try {
+            command(dictated = null); t.info.isFocused = false
+            awaitIdling("the message") { (field("feedbackView").get(service) as android.widget.TextView?)?.text?.toString() == app.getString(R.string.command_copy_failed) }
+            assertEquals(null, t.set)
+        } finally { SwitchableClipboard.refuse = false }
+    }
+
+    @Test fun `a longer word does not start a command that polishing wrote`() {
+        val t = target()
+        val s = serve(answer("Summary"))
+        finished("babble scribe commander Shepard is late", "BabbleScribe Command, summarize")
+        Thread.sleep(300); idle()
+        assertEquals(0, s.requestCount); assertEquals(null, t.set)
+    }
+
+    @Test fun `a filler before the phrase does not turn the command into typed text`() {
+        val t = target()
+        serve(answer("Formal words"))
+        shared(StudioState(phase = StudioPhase.READY, sessionId = "um", source = "overlay", commandPhrase = "BabbleScribe Command", copyPending = true, quickCapture = true,
+            text = StudioText("Um, BabbleScribe command, make it formal", "BabbleScribe Command, make it formal", language = "en")))
+        awaitIdling("the replacement") { t.set == "Formal words" }
+        assertEquals(null, t.pasted)
+    }
+
+    @Test fun `a rejected key, no credit and a busy service each say what to do`() {
+        Assume.assumeTrue(Distribution.allowPlainHttp)
+        val profile = ProviderProfile("own", "Desk", "text", "chat", "http://localhost", "m", allowNoKey = true)
+        for ((status, sentence) in listOf(401 to R.string.cm_key_not_accepted, 402 to R.string.cm_out_of_credit, 429 to R.string.cm_busy)) {
+            target()
+            val s = MockWebServer().apply { enqueue(MockResponse().setResponseCode(status)); start() }
+            try {
+                route(s.url("/v1").toString(), profile.copy(baseUrl = s.url("/v1").toString()))
+                ShadowToast.reset()
+                command(dictated = null); toasted(); idle()
+                assertEquals("$status", app.getString(R.string.command_failed, app.getString(sentence, "Desk")), ShadowToast.getTextOfLatestToast())
+            } finally { s.shutdown() }
+        }
+    }
+
+    private fun finishedWithUm(language: String?, text: String = "BabbleScribe Command, make it formal") = shared(StudioState(phase = StudioPhase.READY,
+        sessionId = UUID.randomUUID().toString(), source = "overlay", commandPhrase = "BabbleScribe Command", copyPending = true, quickCapture = true,
+        text = StudioText("Um, BabbleScribe command, make it formal", text, language = language)))
+
+    @Test fun `an um before the phrase counts when no language is reported or chosen`() {
+        val t = target()
+        serve(answer("Formal words"))
+        finishedWithUm(null)
+        awaitIdling("the replacement") { t.set == "Formal words" }
+    }
+
+    @Test fun `an um that polishing kept does not turn the command into dictated words`() {
+        val t = target()
+        serve(answer("Formal words"))
+        finishedWithUm(null, "Um, BabbleScribe command, make it formal")
+        awaitIdling("the replacement") { t.set == "Formal words" }
+    }
+
+    @Test fun `um is a word when the reported or the chosen language says so`() {
+        val t = target()
+        val s = serve(answer("Formal words"))
+        finishedWithUm("de")
+        app.appPrefs().edit().putStringSet(TranscriptionLanguages.PREF_KEY, setOf("de")).commit()
+        finishedWithUm(null)
+        app.appPrefs().edit().putStringSet(TranscriptionLanguages.PREF_KEY, setOf("en", "de")).commit()
+        finishedWithUm(null)
+        Thread.sleep(300); idle()
+        assertEquals(0, s.requestCount); assertEquals(null, t.set)
+    }
+
+    @Test fun `a 429 for no credit says so, and a plain one says busy`() {
+        Assume.assumeTrue(Distribution.allowPlainHttp)
+        for ((body, sentence) in listOf("""{"error":{"code":"insufficient_quota"}}""" to app.getString(R.string.cm_out_of_credit, "this service"),
+            """{"error":{"code":"rate_limit_exceeded"}}""" to app.getString(R.string.cm_busy))) {
+            target()
+            val s = MockWebServer().apply { enqueue(MockResponse().setResponseCode(429).setBody(body)); start() }
+            try {
+                route(s.url("/v1").toString())
+                ShadowToast.reset()
+                command(dictated = null); toasted(); idle()
+                assertEquals(body, app.getString(R.string.command_failed, sentence), ShadowToast.getTextOfLatestToast())
+            } finally { s.shutdown() }
+        }
+    }
+
+    @Test fun `a paired server's spent daily limit is not called busy`() {
+        val problem = DictationOverlayService::class.java.declaredMethods.first { it.name == "commandProblem" }.apply { isAccessible = true }
+        route("http://localhost")
+        val spent = VoiceServerError("daily_budget_exceeded", "private words", 429)
+        val shown = problem.invoke(service, CommandProcessor.Result(null, spent.message, spent), field("sessionProviders").get(service)) as String
+        assertEquals(service.connectionNote(ConnectionNote.OUT_OF_CREDIT, ""), shown)
+    }
+}
+
+/** A system that refuses the clipboard write, as it does for a write too large to cross to it. */
+@org.robolectric.annotation.Implements(ClipboardManager::class)
+class SwitchableClipboard : org.robolectric.shadows.ShadowClipboardManager() {
+    @org.robolectric.annotation.Implementation
+    override fun setPrimaryClip(clip: ClipData) {
+        if (refuse) throw RuntimeException("too large")
+        super.setPrimaryClip(clip)
+    }
+    companion object { var refuse = false }
 }

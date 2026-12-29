@@ -107,7 +107,7 @@ private var consentProcess = java.util.UUID.randomUUID().toString()
         confirmLabel = confirm,
         onConfirm = onConfirm,
         dismissLabel = decline,
-        onDismissClick = onDecline,
+        onDismissClick = onDecline, protectTaps = true
     ) {
         AccessibilityDisclosure.paragraphs(c).forEach {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

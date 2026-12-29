@@ -267,7 +267,7 @@ internal object TranscribeAgainPlan {
                 )
                 QuietButton(c.getString(R.string.cancel), onDismiss, Modifier.fillMaxWidth())
             })
-        },
+        }, protectTaps = true
     ) {
         when {
             step != null -> ModelStepBody(step)

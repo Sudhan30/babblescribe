@@ -80,6 +80,8 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
     backDescription: String? = null,
     scrollBody: Boolean = true,
     actions: (@Composable ColumnScope.() -> Unit)? = null,
+    /** Deletes or sends something, or holds a key or a consent ([CoveredTaps]). */
+    protectTaps: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     require(onBack == null || backDescription != null) { "A sheet page with a back arrow needs its description" }
@@ -97,9 +99,11 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
         sheetState = sheetState,
         properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOff),
     ) {
+        GuardDialogFromOverlays()
+        val taps = rememberCoveredTaps(protectTaps)
         // Declared inside the sheet content so it takes precedence over the sheet's own handler: Back goes up one page first.
         if (onBack != null) BackHandler(onBack = onBack)
-        Box(Modifier.fillMaxWidth().windowInsetsPadding(insets)) {
+        Box(Modifier.fillMaxWidth().windowInsetsPadding(insets).then(taps.filter)) {
             Column(Modifier.fillMaxWidth()) {
                 if (onBack != null || title != null) {
                     Row(
@@ -136,6 +140,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
                         )
                     }
                 }
+                CoveredTapNotice(taps, Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.s8))
                 if (actions != null) {
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter).padding(bottom = Spacing.s24),

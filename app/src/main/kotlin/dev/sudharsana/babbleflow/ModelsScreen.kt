@@ -271,7 +271,7 @@ internal fun fallbackSpeechModel(installed: List<Model>, deleted: Model, chosen:
                 }
                 deleting = null
                 pulse++
-            },
+            }, protectTaps = true
         ) {
             // A model that serves a language of the toggle's pair gets one more line naming it (feature on and the pair active only).
             val served = remember(model) { pairLanguagesLostWith(c, model, installed) }

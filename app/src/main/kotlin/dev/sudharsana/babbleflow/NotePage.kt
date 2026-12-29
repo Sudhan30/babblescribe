@@ -751,7 +751,7 @@ import java.util.UUID
                         TextButton({ leaving = null }, Modifier.testTag("unsaved-keep")) { Text(stringResource(R.string.note_unsaved_keep)) }
                         TextButton({ leaving = null; away() }, Modifier.testTag("unsaved-discard"), enabled = armed) { Text(stringResource(R.string.note_unsaved_discard)) }
                     }
-                },
+                }, protectTaps = true
             )
         }
         if (deleting) {

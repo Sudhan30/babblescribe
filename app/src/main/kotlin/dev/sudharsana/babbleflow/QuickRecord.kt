@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
 import dev.sudharsana.babbleflow.ui.rememberReducedMotion
 import dev.sudharsana.babbleflow.ui.theme.BabbleMotion
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,12 +60,12 @@ import kotlin.math.sin
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compactHeight = maxHeight < 480.dp
         if(confirmDiscard && state.phase==StudioPhase.RECORDING && state.source!="meeting") {
-            AlertDialog(
+            AdaptiveAlertDialog(
                 onDismissRequest={confirmDiscard=false;interacted()},
                 title={Text(stringResource(R.string.bar_mic_discard_title))},
                 text={Text(stringResource(R.string.l10n_st_discard_body))},
                 confirmButton={TextButton({confirmDiscard=false;cancel()},Modifier.testTag("bar-discard-confirm")) {Text(stringResource(R.string.bar_mic_discard_confirm))}},
-                dismissButton={TextButton({confirmDiscard=false;interacted()}) {Text(stringResource(R.string.bar_mic_discard_keep))}})
+                dismissButton={TextButton({confirmDiscard=false;interacted()}) {Text(stringResource(R.string.bar_mic_discard_keep))}}, protectTaps = true)
         } else if(confirmDiscard)confirmDiscard=false
         // The recording target stays anchored while a finger is held on it.
         Column(modifier=if (state.phase == StudioPhase.RECORDING) Modifier else Modifier.animateContentSize()) {

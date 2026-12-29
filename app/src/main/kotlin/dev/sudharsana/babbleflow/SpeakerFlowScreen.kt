@@ -214,7 +214,7 @@ private const val NEW_SPEAKER_CONNECTION = "new-connection"
         confirmText = c.getString(R.string.speakerscr_join_confirm), dismissText = c.getString(if (savedNow) R.string.flowscr_join_dismiss_saved else R.string.flowscr_join_dismiss_not_now),
         onConfirm = {
             runCatching { SpeakerFlows.addToFlow(c, connection.id, model) }.onSuccess { onDone() }.onFailure { error = it.message ?: c.getString(R.string.flowscr_err_add) }
-        },
+        }, protectTaps = true
     ) {
         DialogText(speakerConsentText(c, connection.name, connectionHost(connection.baseUrl), stepAbove))
         DataUse.chip(c, connection)?.let { chip ->

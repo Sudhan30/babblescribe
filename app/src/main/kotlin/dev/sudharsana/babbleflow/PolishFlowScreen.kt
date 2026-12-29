@@ -349,7 +349,7 @@ private const val NEW_POLISH_CONNECTION = "new-connection"
         dismissText = c.getString(if (simple || !savedNow) R.string.flowscr_join_dismiss_not_now else R.string.flowscr_join_dismiss_saved),
         onConfirm = {
             runCatching { PolishFlows.addToFlow(c, connection.id, model) }.onSuccess { onConfirm(); onDone() }.onFailure { if (onFailed != null) { onFailed(); onDone() } else error = it.message ?: c.getString(R.string.flowscr_err_add) }
-        },
+        }, protectTaps = true
     ) {
         DialogText(polishConsentText(c, connection.name, connectionHost(connection.baseUrl), if (simple) false else stepAbove))
         DataUse.chip(c, connection, words = true, simple = simple)?.let { chip ->

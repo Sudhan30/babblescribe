@@ -171,7 +171,7 @@ internal fun pausedLabel(c:android.content.Context,state:LabelRunState):String=c
         MutedText(stringResource(R.string.l10n_fin_c_reading_caveat),Modifier.padding(top=Spacing.s12))
         TextButton({confirm=true},Modifier.heightIn(min=48.dp).testTag("themes-forget")) {Text(stringResource(R.string.l10n_set_themes_forget))}
     }
-    if(confirm)QuietDialog(stringResource(R.string.l10n_set_themes_forget_title),{confirm=false},stringResource(R.string.l10n_set_themes_forget_confirm),{confirm=false;onForget()}) {
+    if(confirm)QuietDialog(stringResource(R.string.l10n_set_themes_forget_title),{confirm=false},stringResource(R.string.l10n_set_themes_forget_confirm),{confirm=false;onForget()}, protectTaps = true) {
         Text(stringResource(R.string.l10n_set_themes_forget_body))
     }
 }

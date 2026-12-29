@@ -33,6 +33,10 @@
     <string name="command_choose_writing_connection">Choisissez une connexion de rédaction dans Réglages, Avancé, Rédaction</string>
     <string name="empty_response">Le service n\'a rien renvoyé. Réessayez.</string>
     <string name="command_not_recognized">Commande non reconnue. Essayez de résumer, d’améliorer la fluidité, de changer le ton ou de créer une liste.</string>
+    <string name="command_no_answer">Le service de rédaction n’a pas donné de réponse utilisable. Réessayez.</string>
+    <string name="command_answer_too_long">La réponse était trop longue pour être utilisée. Demandez un résultat plus court.</string>
+    <string name="command_copy_failed">Impossible de copier la réponse. Relancez la commande.</string>
+    <string name="covered_tap_blocked">Une autre application recouvre l’écran. Fermez-la, puis touchez à nouveau.</string>
     <string name="overlay_undo_pill">Inséré · touchez pour annuler</string>
     <string name="overlay_undo_unavailable">Inséré · annulation impossible dans ce champ</string>
     <string name="overlay_undo_title">Annuler cette insertion ?</string>

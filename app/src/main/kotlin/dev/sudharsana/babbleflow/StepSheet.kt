@@ -185,6 +185,6 @@ internal class ModelStepState(
         onDismiss, Modifier.testTag("step-sheet"), title = if (listing) stringResource(R.string.rerun_choose_model) else title,
         onBack = if (listing) ({ s.models = null }) else null, backDescription = stringResource(R.string.sheet_back),
         scrollBody = !listing,
-        actions = if (listing) null else ({ ModelStepActions(s, confirmText, onConfirm, stringResource(R.string.cancel), onDismiss) }),
+        actions = if (listing) null else ({ ModelStepActions(s, confirmText, onConfirm, stringResource(R.string.cancel), onDismiss) }), protectTaps = true
     ) { ModelStepBody(s) }
 }

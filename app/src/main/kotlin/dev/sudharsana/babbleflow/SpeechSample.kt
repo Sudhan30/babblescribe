@@ -166,7 +166,7 @@ internal object SpeechSample {
         QuietDialog(stringResource(R.string.l10n_st_ss_title, target.name.trim().ifBlank { stringResource(R.string.l10n_st_ss_this_service) }), { asking = null }, stringResource(R.string.l10n_st_ss_send), onConfirm = {
             asking = null
             gate(target.baseUrl) { send(target, sendKey) }
-        }) {
+        }, protectTaps = true) {
             DialogText(stringResource(R.string.l10n_st_ss_body, connectionHost(target.baseUrl)))
             DataUse.chip(c, target)?.let { DialogText(it) }
         }

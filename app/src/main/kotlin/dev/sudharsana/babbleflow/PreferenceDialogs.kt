@@ -229,6 +229,8 @@ internal object PairDialogRules {
         onConfirm = if (kind == "licences") openLicences else if (info) close else ::save,
         dismissText = if (kind == "licences") c.getString(R.string.na_close) else if (info) null else c.getString(R.string.cancel),
         content = body,
+        // Voice commands send text to a writing service: turning them on is a consent.
+        protectTaps = kind == "commands",
     )
 }
 

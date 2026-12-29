@@ -342,7 +342,7 @@ import kotlinx.coroutines.withContext
             title = { Text(stringResource(R.string.polish_switch_title)) },
             text = { Text(stringResource(R.string.polish_switch_body)) },
             confirmButton = { TextButton({ asking = null; action() }, Modifier.testTag("polish-switch-confirm")) { Text(stringResource(R.string.note_switch_use)) } },
-            dismissButton = { TextButton({ asking = null }, Modifier.testTag("polish-switch-keep")) { Text(stringResource(R.string.note_unsaved_keep)) } },
+            dismissButton = { TextButton({ asking = null }, Modifier.testTag("polish-switch-keep")) { Text(stringResource(R.string.note_unsaved_keep)) } }, protectTaps = true
         )
     }
 }
@@ -397,7 +397,7 @@ internal fun originalTabLabel(c: Context, origin: NoteVersion?, versions: List<N
     var query by remember { mutableStateOf("") }
     val shown = PolishedIn.LANGUAGES.filter { PolishedIn.matches(it, query) }
     // The list scrolls itself (a lazy list with a bounded height), so the sheet does not scroll its body as well.
-    AppSheet(onDismiss, Modifier.testTag("polish-sheet"), title = stringResource(R.string.polish_add_language), scrollBody = false) {
+    AppSheet(onDismiss, Modifier.testTag("polish-sheet"), title = stringResource(R.string.polish_add_language), scrollBody = false, protectTaps = true) {
         FormField(stringResource(R.string.polish_search_languages), query, { query = it }, Modifier.fillMaxWidth().testTag("polish-search"))
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
             items(shown, key = { it.code }) { language ->

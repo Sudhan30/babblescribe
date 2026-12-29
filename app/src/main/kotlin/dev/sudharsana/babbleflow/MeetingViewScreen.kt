@@ -221,7 +221,7 @@ internal fun confirmCanSend(kind: ConfirmKind, hasSpeakerStep: Boolean): Boolean
 @Composable internal fun FindSpeakersSheet(
     ui: FindSheetUi, onStart: (Int?) -> Unit, onWhenCharging: () -> Unit, onGetPack: () -> Unit, onPlain: () -> Unit, onDismiss: () -> Unit,
 ) {
-    AppSheet(onDismiss, Modifier.testTag("find-sheet"), title = stringResource(R.string.meeting_find_title)) {
+    AppSheet(onDismiss, Modifier.testTag("find-sheet"), title = stringResource(R.string.meeting_find_title), protectTaps = true) {
         if (ui.replacesFull) Text(stringResource(R.string.meeting_find_replaces_full), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("find-replaces-full"))
         if (ui.hasSpeakerStep) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
@@ -638,7 +638,7 @@ internal fun talkLine(c: Context, label: String, talkMs: Long, percent: Int): St
         ConfirmKind.RETRY -> stringResource(R.string.meeting_find_retry, chargedProvider)
         ConfirmKind.PLAIN -> stringResource(R.string.meeting_find_plain)
     }
-    AppSheet(onClose, Modifier.testTag("confirm-sheet")) {
+    AppSheet(onClose, Modifier.testTag("confirm-sheet"), protectTaps = true) {
         Text(if (kind == ConfirmKind.PLAIN) view.plainLine else view.shownLine, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("confirm-line"))
         if (!confirmCanSend(kind, view.hasSpeakerStep)) Text(stringResource(R.string.meeting_find_no_speaker_step), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("confirm-no-step"))
         else PrimaryButton(label, {

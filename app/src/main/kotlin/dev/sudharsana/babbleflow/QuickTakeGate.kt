@@ -45,7 +45,7 @@ internal class QuickTakeGate {
         title = { Text(stringResource(R.string.l10n_su_q_title)) },
         text = { Text(stringResource(body)) },
         confirmButton = { TextButton(onStart, Modifier.testTag("new-recording-start")) { Text(stringResource(R.string.l10n_su_q_start)) } },
-        dismissButton = { TextButton(onKeep, Modifier.testTag("new-recording-keep")) { Text(stringResource(R.string.l10n_su_q_keep)) } },
+        dismissButton = { TextButton(onKeep, Modifier.testTag("new-recording-keep")) { Text(stringResource(R.string.l10n_su_q_keep)) } }, protectTaps = true
     )
 }
 

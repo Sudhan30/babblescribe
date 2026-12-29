@@ -66,6 +66,6 @@ import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
         confirmButton = {
             TextButton(onConfirm, enabled = enabled && !working, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.delete)) }
         },
-        dismissButton = { TextButton(onDismiss, enabled = !working) { Text(stringResource(keepRes)) } },
+        dismissButton = { TextButton(onDismiss, enabled = !working) { Text(stringResource(keepRes)) } }, protectTaps = true
     )
 }

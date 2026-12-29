@@ -28,7 +28,7 @@ import dev.sudharsana.babbleflow.ui.components.StatusKind
             val kept = Dictionary.parseEntries(initial.joinToString("\n")).toSet()
             problem = DictionaryRules.unusable(Dictionary.parseEntries(text).filterNot { it in kept })
             if (problem == null) onSave(Dictionary.parse(text))
-        },
+        }, protectTaps = true
     ) {
         Text(
             stringResource(R.string.dictionary_editor_helper),
