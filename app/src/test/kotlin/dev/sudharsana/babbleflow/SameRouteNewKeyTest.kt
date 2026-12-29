@@ -100,4 +100,17 @@ class SameRouteNewKeyTest {
         assertEquals(print(b), print(newKey))
         for (other in listOf(b.copy(target = "c"), b.copy(model = "m2"), b.copy(url = "https://evil.example/v1"), b.copy(addedAt = 2))) assertFalse(print(b) == print(other))
     }
+
+    @Test fun `a polishing step takes a new key only when nothing else about it changed`() {
+        fun polish(url: String = "https://a.example/v1", model: String = "writer", key: String = "old", id: String = "p-a") = DictationCleanupRoute(
+            profile = ProviderProfile("a", "A", "cleanup", "openai", url, model), key = key, stepId = id)
+        val captured = polish()
+        assertEquals("new", captured.withKeysFrom(polish(key = "new")).key)
+        for ((name, fresh) in listOf("address" to polish(url = "https://evil.example/v1", key = "new"), "model" to polish(model = "other", key = "new"),
+            "step" to polish(id = "p-b", key = "new"), "key removed" to polish(key = ""), "no polishing now" to null)) assertEquals(name, captured, captured.withKeysFrom(fresh))
+        // Each step of a chain is matched on its own.
+        val second = polish(url = "https://b.example/v1", id = "p-b")
+        val chain = captured.copy(then = listOf(second)).withKeysFrom(polish(key = "new").copy(then = listOf(second.copy(profile = second.profile!!.copy(model = "x"), key = "new"))))
+        assertEquals(listOf("new", "old"), chain.steps().map { it.key })
+    }
 }
