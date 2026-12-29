@@ -16,6 +16,8 @@
 <p align="center">
   <a href="https://github.com/Sudhan30/babblescribe/releases/latest"><b>Download the APK</b></a>
   &nbsp;|&nbsp;
+  <a href="https://play.google.com/store/apps/details?id=dev.sudharsana.babblescribe"><b>Google Play</b></a>
+  &nbsp;|&nbsp;
   <a href="https://babblescribe.com">babblescribe.com</a>
 </p>
 
@@ -69,9 +71,9 @@
 
 ## Get started
 
-You do not need a server. BabbleScribe is not on Google Play yet: install the APK from GitHub.
+You do not need a server. Install BabbleScribe from [Google Play](https://play.google.com/store/apps/details?id=dev.sudharsana.babblescribe) or as an APK from GitHub. The two can carry different versions at a given time, so a new release may reach one before the other. The Google Play version connects over HTTPS only and does not show personal voice.
 
-1. Download the APK from [Releases](https://github.com/Sudhan30/babblescribe/releases/latest), [check the download](#check-the-download), then install it. Android 11 or newer on an ARM64 phone is required.
+1. Install from [Google Play](https://play.google.com/store/apps/details?id=dev.sudharsana.babblescribe), or download the APK from [Releases](https://github.com/Sudhan30/babblescribe/releases/latest), [check the download](#check-the-download), then install it. Android 11 or newer on an ARM64 phone is required.
    <details>
    <summary>Coming from BabbleFlow?</summary> <!-- brand-legacy -->
 
@@ -87,7 +89,7 @@ You do not need a server. BabbleScribe is not on Google Play yet: install the AP
 
 ### Get updates
 
-BabbleScribe does not check for updates by itself. GitHub Releases is the only place new versions appear. To hear about one:
+BabbleScribe does not check for updates by itself. If you installed it from Google Play, updates come through Google Play. New APKs appear on GitHub Releases. To hear about one:
 
 * Open the [repository](https://github.com/Sudhan30/babblescribe), choose **Watch**, then **Custom**, and tick **Releases**. Then apply the choice with the button under the list. GitHub then tells you when a release is published.
 * Or add the repository address, `https://github.com/Sudhan30/babblescribe`, to any app that watches GitHub releases.
