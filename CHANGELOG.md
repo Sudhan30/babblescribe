@@ -7,6 +7,15 @@ Entries are user-facing only: fixes, bugs, improvements and features. No interna
 (CI changes, release cleanup, repo housekeeping). If it would mean nothing to someone who just installed
 the app, it does not belong here.
 
+## Unreleased
+
+* Changed: recordings already on your phone, and new ones, now sync to your paired server even when speech runs on your phone. The first sync can be large and may use mobile data. Turn it off in Settings, Advanced, My GPU server.
+* Changed: audio left from notes you deleted in an older version stays on your phone. If you choose Keep for it, it can sync to your server too.
+* Improved: turning off Sync saved recordings now also stops a long upload that is already running.
+* Improved: buttons, sliders, progress bars, menus and the audio player have a cleaner, matching look.
+* Fixed: a recording made for another server keeps that mark after you restore a voice archive, so it is not sent to a different server.
+* Fixed: Retry now works after you replace the API key of a connection, as long as the service, address and model are the same.
+
 ## 0.35.1: Your recordings and notes are safer
 
 * Changed: new recordings made with a cloud speech service now also sync to your paired server when Sync saved recordings is on (it is on by default). Turn it off in Settings, Advanced, My GPU server.
