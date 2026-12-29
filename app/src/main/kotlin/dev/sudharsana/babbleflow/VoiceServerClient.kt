@@ -39,6 +39,12 @@ class VoiceServerError(val code:String?,message:String,val status:Int=0):Illegal
 /** The paired server is missing, or is not the one that holds this recording. */
 class NotPairedException(message:String):IllegalStateException(message)
 
+/** The paired server answered that it does not offer the optional recordings feature. */
+class NoRecordingLibrary:IllegalStateException("Recording library is not activated on your server")
+
+/** The sync switch was turned off while a recording was being uploaded: nothing more of it is sent. */
+class SyncTurnedOff:IllegalStateException()
+
 /** Nothing of this take may be sent: it is marked [VoiceRecording.DISCARDED], or it is held while history is off. Not a failure and never a retry. */
 class DiscardedRecording:IllegalStateException()
 
@@ -153,14 +159,17 @@ class VoiceServerClient(private val context:Context,
     }
     suspend fun capabilities()=json("/capabilities")
     /** The record as it is now. A mark can land at any point of an upload, so this is asked again before each part is sent. */
-    private fun uploadable(store:VoiceRecordingStore,id:String):VoiceRecording=store.get(id).also {if(it.status==VoiceRecording.DISCARDED || DiscardedTakes.held(context,it,isMeeting))throw DiscardedRecording()}
+    private fun uploadable(store:VoiceRecordingStore,id:String):VoiceRecording {
+        if(!context.appPrefs().getBoolean("voice_server_sync",true))throw SyncTurnedOff()
+        return store.get(id).also {if(it.status==VoiceRecording.DISCARDED || DiscardedTakes.held(context,it,isMeeting))throw DiscardedRecording()}
+    }
     /** Uploads one recording. The only way audio or words reach the library on the server, so this is where [DiscardedRecording] is refused. */
     suspend fun sync(store:VoiceRecordingStore,id:String)=syncMutex.withLock {withContext(Dispatchers.IO) {
         try {
             if(!context.appPrefs().getBoolean("voice_server_sync",true))return@withContext
             // Before the first request, so a recording that stays on the phone asks the server nothing.
             uploadable(store,id).let {if(it.serverUrl.isNotBlank() && it.serverUrl!=base)throw OtherServerRecording()}
-            val caps=capabilities();check(caps.optBoolean("recording_library")) {"Recording library is not activated on your server"}
+            val caps=capabilities();if(!caps.optBoolean("recording_library"))throw NoRecordingLibrary()
             val record=uploadable(store,id)
             check(record.status!="recording") {"Stop recording before syncing"}
             // Marked as this server's before the first request: a delete that reads the record while the upload is in flight must see a copy may exist.
@@ -196,6 +205,8 @@ class VoiceServerClient(private val context:Context,
                 bytes(request("/recordings/$id/cleanup/$revision/$index").put(text.toRequestBody("text/plain; charset=utf-8".toMediaType())).build())
             }
             store.modify(id) {it.copy(serverUrl=base,message=context.getString(R.string.l10n_srv_vs_synced))}
+        } catch(off:SyncTurnedOff) {
+            throw off
         } catch(refused:DiscardedRecording) {
             throw refused
         } catch(elsewhere:OtherServerRecording) {

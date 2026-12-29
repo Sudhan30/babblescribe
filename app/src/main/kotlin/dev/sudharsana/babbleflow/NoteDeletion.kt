@@ -374,10 +374,30 @@ object NoteDeletion {
         // A note that cannot be read may name any recording (a restore copy keeps another note's recording id), so none can be called a leftover.
         if (index.unreadableIds.isNotEmpty()) return@withContext emptyList()
         recordings.readableEntries()
-            .filter { it.status == "complete" && it.createdAt < cutoff && ID.matches(it.id) && it.id !in index.named && it.id != studio?.sessionId }
+            .filter { it.id != studio?.sessionId && noteless(it, index.named, cutoff, hasMeeting) }
             .map { it.id }
-            .filterNot(hasMeeting)
     }
+
+    /** The rule of a leftover, for one recording: finished, made before [cutoff], named by no note in [named], and with no meeting row. */
+    private fun noteless(record: VoiceRecording, named: Set<String>, cutoff: Long, hasMeeting: (String) -> Boolean): Boolean =
+        record.status == "complete" && record.createdAt < cutoff && ID.matches(record.id) && record.id !in named && !hasMeeting(record.id)
+
+    /**
+     * Which recordings the sync leaves on the phone: leftovers the person has not chosen to Keep. Unlike [leftovers] it answers for each recording
+     * whatever else is going on: during a take, with Save notes in history off and beside a note that cannot be read, a recording that no readable
+     * note names still stays, and every other one still syncs. Null while the cutoff is not stamped, when nothing can be told apart yet.
+     * Decrypts, so it runs on the IO dispatcher.
+     */
+    internal suspend fun stayingFromSync(c: Context, repo: TranscriptRepository = TranscriptRepository.get(c)): ((VoiceRecording) -> Boolean)? =
+        withContext(Dispatchers.IO) {
+            val cutoff = eligibleBefore(c)
+            if (cutoff == Long.MIN_VALUE) return@withContext null
+            val named = repo.audioIndex().named
+            val kept = kept(c)
+            val meetings = MeetingRuntime.get(c)
+            val stays: (VoiceRecording) -> Boolean = { it.id !in kept && noteless(it, named, cutoff, meetings::hasMeetingRow) }
+            stays
+        }
 
     /** What a leftover delete did: how many folders it removed, or why it did nothing. */
     class LeftoverDelete(val deleted: Int, val refusal: DeleteRefusal? = null, val copyMayRemain: Boolean = false, val failed: Boolean = false)

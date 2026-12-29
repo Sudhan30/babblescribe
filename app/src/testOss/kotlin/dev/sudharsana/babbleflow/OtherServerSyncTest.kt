@@ -45,6 +45,9 @@ class OtherServerSyncTest : PolishStylesFixture() {
             }
         }
         server.start()
+        awaitStartupStamp(c)
+        // Stamped long ago, so no recording made here is a leftover of an older version.
+        c.appPrefs().edit().putLong(NoteDeletion.CUTOFF_PREF, 1L).putLong(NoteDeletion.NEWEST_PREF, 0L).commit()
         Connections.pairServer(c, "GPU", server.url("/").toString(), "token", true, "m", "auto")
         // The worker runs only with a speech service set up: here the cloud service of a user who also paired a server.
         c.appPrefs().edit().putString("server_url", "https://api.cloud.example/v1").putBoolean("server_enabled", true).commit()
@@ -102,6 +105,15 @@ class OtherServerSyncTest : PolishStylesFixture() {
     @Test fun `Sync now says how many recordings were left on the phone`() {
         library()
         syncNowSays(c.getString(R.string.server_synced_some_skipped, 2, 2))
+    }
+
+    @Test fun `Sync now leaves audio an older version left without a note, and does not count it as another server's`() {
+        recording("old", "")
+        recording("new", "")
+        store.modify("old") { it.copy(createdAt = 1_000) }
+        c.appPrefs().edit().putLong(NoteDeletion.CUTOFF_PREF, 2_000).putLong(NoteDeletion.NEWEST_PREF, 2_000).commit()
+        syncNowSays(c.getString(R.string.server_synced_count, 1))
+        assertEquals(0, sent("old")); assertEquals(1, sent("new"))
     }
 
     @Test fun `Sync now says only what it copied when none were left`() {

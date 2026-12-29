@@ -74,7 +74,7 @@ class VoiceRecordingsTest {
     }
     @Test fun `encrypted streaming archive restores audio with a different device key and rejects truncation`() {
         val source=store();val destination=store();source.create("portable",48000);source.append("portable",pcm())
-        source.update(source.get("portable").copy(status="saved"));source.text("portable",0,StudioText("Private Tamil தமிழ்"))
+        source.update(source.get("portable").copy(status="saved",serverUrl="https://old-server.example/v1"));source.text("portable",0,StudioText("Private Tamil தமிழ்"))
         val recovery=BackupRecoveryKey.generate();val bytes=ByteArrayOutputStream()
         try {
             VoiceArchive.export(source,bytes,recovery)
@@ -82,6 +82,8 @@ class VoiceRecordingsTest {
             assertFalse(archive.toString(Charsets.ISO_8859_1).contains("Private Tamil"))
             assertEquals(1,VoiceArchive.restore(destination,ByteArrayInputStream(archive),recovery))
             assertArrayEquals(pcm(),destination.read("portable","audio-0"))
+            // Another server's recording stays marked as that server's after a restore, so a sync to a different one leaves it on the phone.
+            assertEquals("https://old-server.example/v1",destination.get("portable").serverUrl)
             assertEquals("Private Tamil தமிழ்",destination.text("portable",0).original)
             assertEquals(0,VoiceArchive.restore(destination,ByteArrayInputStream(archive),recovery))
             val empty=store()

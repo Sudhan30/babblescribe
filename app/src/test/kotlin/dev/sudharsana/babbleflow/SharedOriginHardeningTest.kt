@@ -109,7 +109,7 @@ class SharedOriginHardeningTest {
             origin.members(origin.get("arch")).forEach { (name, bytes) -> staging.importMember("arch/$name", bytes) }
             assertEquals(1, staging.commit("restored"))
         }
-        assertEquals("the restore cleared the server fields", "", library.get("arch").serverUrl)
+        assertEquals("the restore keeps the server name and resets the uploaded count", "http://s.test/v1" to 0, library.get("arch").let { it.serverUrl to it.syncedChunks })
         assertTrue(ServerCopyMarks.has(library, "arch"))
         assertFalse("not forgotten on a phone only delete", NoteDeletion.canForgetOrigin(library.get("arch"), alsoServer = false, mayBeOnServer = ServerCopyMarks.has(library, "arch")))
         assertTrue("forgotten when the user also deletes the server copy", NoteDeletion.canForgetOrigin(library.get("arch"), alsoServer = true, mayBeOnServer = true))
@@ -121,7 +121,7 @@ class SharedOriginHardeningTest {
         assertFalse(ServerCopyMarks.mark(library, "m1") { _, _ -> throw java.io.IOException("disk full") })
         assertFalse(ServerCopyMarks.has(library, "m1"))
         assertTrue(ServerCopyMarks.mark(library, "m1")); assertTrue(ServerCopyMarks.mark(library, "m1"))
-        // The archive path: the mark cannot be written, so the restore refuses that recording instead of clearing its server fields unmarked.
+        // The archive path: the mark cannot be written, so the restore refuses that recording instead of resetting its uploaded count unmarked.
         val origin = VoiceRecordingStore(File(dir, "origin-lib2"), AesHistoryCipher { key })
         origin.create("blocked", 48000); origin.append("blocked", ByteArray(960)); origin.update(origin.get("blocked").copy(createdAt = 1_700_000_000_000, status = "saved", serverUrl = "http://s.test/v1", syncedChunks = 1))
         val error = assertThrows(RestoreIncompleteException::class.java) {
