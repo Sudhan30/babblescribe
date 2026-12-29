@@ -9,7 +9,7 @@ the app, it does not belong here.
 
 ## Unreleased
 
-* Changed: recordings already on your phone, and new ones, now sync to your paired server even when speech runs on your phone. The first sync can be large and may use mobile data. Turn it off in Settings, Advanced, My GPU server.
+* Changed: recordings now sync to your paired server even when speech runs on your phone, including most already on your phone. The first sync can be large and may use mobile data. Turn it off in Settings, Advanced, My GPU server.
 * Changed: audio left from notes you deleted in an older version stays on your phone. If you choose Keep for it, it can sync to your server too.
 * Improved: turning off Sync saved recordings now also stops a long upload that is already running.
 * Improved: buttons, sliders, progress bars, menus and the audio player have a cleaner, matching look.
