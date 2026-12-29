@@ -187,6 +187,16 @@ class RecorderWordsTest {
         Triple("他说没有问题了", "有问题了", null),
         Triple("他不是十三个月", "三个月后", null),
         Triple("谢谢你们", "谢谢谢谢", null),
+        // A sign, a currency or the first part of a number stands before the repeat
+        Triple("温度是-5度左右", "5度左右吧", null),
+        Triple("价格是¥500左右", "500左右吧", null),
+        Triple("温度是+5度左右", "5度左右吧", null),
+        Triple("大约是1/3左右", "3左右吧", null),
+        Triple("气温是负5度左右", "5度左右吧", null),
+        Triple("长度是三点五米左右", "五米左右吧", null),
+        Triple("范围是3-5度左右", "-5度左右吧", null),
+        Triple("价格大约是", "价格大约是．５元", "．５元"),
+        Triple("价格大约是", "价格大约是.五元", ".五元"),
         // Japanese
         Triple("今日は予算の話", "予算の話から始めます", "から始めます"),
         Triple("気温は", "気温は-5度です", "-5度です"),
@@ -205,6 +215,43 @@ class RecorderWordsTest {
             if (got == (left ?: current)) null else "[$previous] [$current] expected [${left ?: current}] got [$got]"
         }
         assertEquals(emptyList<String>(), wrong)
+    }
+
+    /** Two parts, and how they read together: a new line keeps two numbers apart. */
+    private val joins = listOf(
+        Triple("一共来了二十", "三个人", "一共来了二十\n三个人"),
+        Triple("大约３", "５元", "大约３\n５元"),
+        Triple("about 20 000", "000 de plus", "about 20 000\n000 de plus"),
+        Triple("ça fait 20", "000 euros", "ça fait 20\n000 euros"),
+        Triple("价格是3.", "5元", "价格是3.\n5元"),
+        Triple("价格是3", ".5元", "价格是3\n.5元"),
+        Triple("长度是三点", "五米", "长度是三点\n五米"),
+        Triple("一共是100", "¥200", "一共是100\n¥200"),
+        Triple("温度是5", "-3度", "温度是5\n-3度"),
+        Triple("he paid $5", "€10 more", "he paid $5\n€10 more"),
+        Triple("कुल २०", "३० रुपये", "कुल २०\n३० रुपये"),
+        Triple("மொத்தம் 20", "000 ரூபாய்", "மொத்தம் 20\n000 ரூபாய்"),
+        Triple("всего 5 ", "10 минут", "всего 5 \n10 минут"),
+        Triple("一共二十", "个人", "一共二十个人"),
+        Triple("room 5", "is free", "room 5 is free"),
+        Triple("we are", "5 people", "we are 5 people"),
+    )
+
+    @Test fun `two numbers never run into one where parts meet`() {
+        val wrong = joins.mapNotNull { (before, after, both) ->
+            val got = joinSpoken(listOf(before, after))
+            if (got == both) null else "[$before] [$after] expected [$both] got [$got]"
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test fun `saved parts keep two numbers apart in every reader of the joined text`() {
+        val record = recording(TestPcm.speechMs(1_000))
+        store.text(record.id, 0, StudioText("大约３")); store.text(record.id, 1, StudioText("５元"))
+        val joined = "大约３\n５元"
+        assertEquals(joined to joined, store.joinedPages(record.id))
+        assertEquals(joined, ByteArrayOutputStream().also { store.exportText(record.id, it) }.toString("UTF-8"))
+        assertEquals(joined, CleanupDocument({ sequenceOf("大约３", "５元") }, store, record.id).preview(true))
     }
 
     @Test fun `a short segment in the middle moves no later part`() {

@@ -410,9 +410,29 @@ private fun joinsBare(codePoint:Int)=unspaced(codePoint) || codePoint in 0x3000.
 
 private fun hasWords(part:String)=part.isNotBlank() || '\n' in part
 
-/** What goes between two neighbouring spoken parts: the parts are one running text, so a new line comes only from the words themselves. */
+/** Signs, decimal and time marks, percent and the Chinese and Japanese words for a minus or a decimal point: each can belong to a number. */
+private const val NUMBER_MARKS="+-−－＋±~～/／*×=#%％‰°.．:：負负點点"
+private fun numberMark(codePoint:Int)=Character.getType(codePoint).toByte()==Character.CURRENCY_SYMBOL || (codePoint<=0xFFFF && codePoint.toChar() in NUMBER_MARKS)
+/** Whether a number stands at the end of [text], or with [atStart] at its start. Punctuation, spaces and number marks around it are passed over. */
+private fun numberAtEdge(text:CharSequence,atStart:Boolean):Boolean {
+    var i=if(atStart)0 else text.length
+    while(if(atStart)i<text.length else i>0) {
+        val codePoint=if(atStart)Character.codePointAt(text,i) else Character.codePointBefore(text,i)
+        if(numeral(codePoint))return true
+        if(!Character.isWhitespace(codePoint) && !numberMark(codePoint) && !(codePoint<=0xFFFF && codePoint.toChar() in EDGE_MARKS))return false
+        i+=if(atStart)Character.charCount(codePoint) else -Character.charCount(codePoint)
+    }
+    return false
+}
+
+/**
+ * What goes between two neighbouring spoken parts. The parts are one running text, so a new line comes only from the words themselves, and
+ * between two numbers: side by side or with only a space between them they would read as one.
+ */
 internal fun partSeparator(before:CharSequence,after:CharSequence):String = when {
-    before.isEmpty() || after.isEmpty() || before.last().isWhitespace() || after.first().isWhitespace()->""
+    before.isEmpty() || after.isEmpty() || before.last()=='\n' || after.first()=='\n'->""
+    numberAtEdge(before,atStart=false) && numberAtEdge(after,atStart=true)->"\n"
+    before.last().isWhitespace() || after.first().isWhitespace()->""
     joinsBare(Character.codePointBefore(before,before.length)) && joinsBare(Character.codePointAt(after,0))->""
     else->" "
 }
@@ -492,12 +512,15 @@ private fun removeUnspacedOverlap(previous:String,current:String):String {
         if(run.none(::unspaced) || run.any {Character.isLetter(it) && !unspaced(it)})continue
         // Never inside a number, never between a number and its sign or unit mark, and never right after a "not".
         if(start>0 && a[start-1].inNumber && a[start].inNumber)continue
+        // A sign, a currency or the first part of a number before the repeat ("-5", "1/3") would be read with it.
+        if(start>0 && a[start].inNumber && numberMark(a[start-1].codePoint))continue
+        if(start>0 && a[start-1].inNumber && numberMark(a[start].codePoint))continue
         if(n<b.size && b[n-1].inNumber && (b[n].inNumber || !Character.isLetter(b[n].codePoint)))continue
         if(start>0 && a[start-1].codePoint<=0xFFFF && a[start-1].codePoint.toChar() in CJK_NEGATIONS)continue
         var from=b[n-1].end
         // Only spaces and sentence punctuation go with the repeated words: a sign, a currency or an opening quote stays.
         while(from<current.length && current[from]!='\n' && (current[from].isWhitespace() || current[from] in SENTENCE_MARKS) &&
-            !(current[from]=='.' && from+1<current.length && current[from+1].isDigit()))from++
+            !((current[from]=='.' || current[from]=='．') && from+1<current.length && numeral(current.codePointAt(from+1))))from++
         return current.substring(from)
     }
     return current
