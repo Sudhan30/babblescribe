@@ -212,7 +212,7 @@ class VoiceServerClient(private val context:Context,
         } catch(elsewhere:OtherServerRecording) {
             throw elsewhere
         } catch(e:Exception) {
-            if(!PairedForgets.stale(since))runCatching {store.modify(id) {it.copy(message=e.message ?: context.getString(R.string.l10n_srv_vs_sync_pending))}}
+            if(!PairedForgets.stale(since))runCatching {store.modify(id) {it.copy(message=RecordingMessages.SYNC_PENDING)}}
             throw e
         }
     }}
@@ -230,7 +230,7 @@ class VoiceServerClient(private val context:Context,
         return records
     }
     /** Fetches into a staging directory, verifies it exactly as an encrypted archive restore would, and only then moves it into the store. */
-    suspend fun restore(store:VoiceRecordingStore,record:VoiceRecording,wipes:Int=store.wipes)=withContext(Dispatchers.IO) {
+    suspend fun restore(store:VoiceRecordingStore,record:VoiceRecording,wipes:Int=store.wipes,freeBytes:(File)->Long=Problems::freeBytes)=withContext(Dispatchers.IO) {
         // A server never sets the language in this version: clear it first, so a bad value cannot fail an otherwise good restore.
         val record=record.copy(language="")
         VoiceManifest.validate(record,VoiceManifest.MAX_REMOTE_CLEANUP_PARTS)
@@ -242,11 +242,16 @@ class VoiceServerClient(private val context:Context,
         try {
             staging.update(record.copy(status="restoring",serverUrl=base))
             val segmentLimit=VoiceManifest.maxSegmentBytes(record.sampleRate).toLong()
-            for(index in 0 until record.chunks)staging.importMember(record.id,"audio-$index",bytes(request("/recordings/${record.id}/chunks/$index").build(),segmentLimit))
-            for(index in 0 until record.transcriptChunks)staging.importMember(record.id,"text-$index",bytes(request("/recordings/${record.id}/transcript/$index").build(),200_000))
+            // The server says how much there is, so room is asked for before each piece and not once.
+            suspend fun fetch(path:String,limit:Long):ByteArray {
+                if(!Problems.hasRoom(freeBytes(store.root)))throw LowStorage(Problems.LOW_STORAGE_SAVE)
+                return bytes(request("/recordings/${record.id}/$path").build(),limit)
+            }
+            for(index in 0 until record.chunks)staging.importMember(record.id,"audio-$index",fetch("chunks/$index",segmentLimit))
+            for(index in 0 until record.transcriptChunks)staging.importMember(record.id,"text-$index",fetch("transcript/$index",VoiceManifest.MAX_TEXT_PART.toLong()))
             if(record.cleanupOutcome in setOf("cleaned","empty"))for(index in 0 until record.cleanupParts) {
                 val revision=record.cleanupRevision
-                staging.importMember(record.id,"clean-$revision-$index",bytes(request("/recordings/${record.id}/cleanup/$revision/$index").build(),40_000))
+                staging.importMember(record.id,"clean-$revision-$index",fetch("cleanup/$revision/$index",40_000))
             }
             VoiceManifest.verifyStaged(staging,record)
             // Under the store lock, so Delete all cannot run between the question and the move.

@@ -707,6 +707,7 @@
     <string name="archive_detail">The archive streams to a file you choose, including your own Drive. Your notes backup does not include audio, so keep this file too.</string>
     <string name="archive_export_button">Export recordings</string>
     <string name="archive_saved">Encrypted voice archive saved. Keep your recovery key separately.</string>
+    <string name="archive_part_too_large">Not exported. The recording from %1$s has too much text for an archive. Transcribe it again or delete it, then export.</string>
     <string name="archive_create_key">Create recovery key</string>
     <string name="archive_key_and_restore">Recovery key and restore</string>
     <string name="archive_key_title">Voice archive recovery key</string>

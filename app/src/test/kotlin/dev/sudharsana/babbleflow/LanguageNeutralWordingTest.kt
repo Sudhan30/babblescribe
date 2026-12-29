@@ -388,7 +388,8 @@ class LanguageNeutralWordingTest {
         "MeetingScreen.kt" to 2,
         "SnippetBackup.kt" to 0,
         "AutomaticCleanup.kt" to 34,
-        "RecordingRows.kt" to 4,
+        // The fifth is RecordingMessages.SYNC_PENDING: a key the recording stores, shown through the string resource.
+        "RecordingRows.kt" to 5,
         "VoicePlayback.kt" to 3,
         "NotePage.kt" to 0,
         "AudioOnlyDetail.kt" to 0,

@@ -702,6 +702,7 @@
     <string name="archive_detail">L’archivio viene scritto in un file a tua scelta, compreso il tuo Drive. Il backup delle note non include l’audio, quindi conserva anche questo file.</string>
     <string name="archive_export_button">Esporta registrazioni</string>
     <string name="archive_saved">Archivio vocale cifrato salvato. Conserva la chiave di recupero separatamente.</string>
+    <string name="archive_part_too_large">Esportazione non riuscita. La registrazione del %1$s ha troppo testo per un archivio. Trascrivila di nuovo o eliminala, poi esporta.</string>
     <string name="archive_create_key">Crea chiave di recupero</string>
     <string name="archive_key_and_restore">Chiave di recupero e ripristino</string>
     <string name="archive_key_title">Chiave di recupero dell’archivio vocale</string>

@@ -702,6 +702,7 @@
     <string name="archive_detail">O arquivo é gravado em um arquivo de sua escolha, inclusive no seu próprio Drive. O backup das suas notas não inclui áudio, então guarde também este arquivo.</string>
     <string name="archive_export_button">Exportar gravações</string>
     <string name="archive_saved">Arquivo de voz criptografado salvo. Guarde a chave de recuperação separadamente.</string>
+    <string name="archive_part_too_large">Não foi exportado. A gravação de %1$s tem texto demais para um arquivo. Transcreva de novo ou exclua e depois exporte.</string>
     <string name="archive_create_key">Criar chave de recuperação</string>
     <string name="archive_key_and_restore">Chave de recuperação e restauração</string>
     <string name="archive_key_title">Chave de recuperação do arquivo de voz</string>

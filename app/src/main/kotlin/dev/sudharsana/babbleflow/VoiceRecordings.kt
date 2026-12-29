@@ -269,7 +269,7 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
     }
     @Synchronized fun importMember(id:String,name:String,bytes:ByteArray) {
         require(name.matches(Regex("(?:manifest|audio-[0-9]+|text-[0-9]+|clean-[a-f0-9]{64}-[0-9]+)")))
-        require(bytes.size<=3_000_000)
+        require(bytes.size<=VoiceManifest.memberLimit(name))
         write(id,name,bytes)
     }
     companion object {

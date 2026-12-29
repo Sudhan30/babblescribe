@@ -18,6 +18,8 @@ import javax.crypto.KeyGenerator
 @Config(sdk=[35])
 class VoiceServerClientTest {
     private val context get()=RuntimeEnvironment.getApplication()
+    /** Robolectric reports no free space for a path it was not told about, and a restore asks before each piece. */
+    @org.junit.Before fun room() {org.robolectric.shadows.ShadowStatFs.registerStats(context.cacheDir.path,1_000_000,900_000,800_000)}
     private fun store():VoiceRecordingStore {
         val key=KeyGenerator.getInstance("AES").apply {init(256)}.generateKey()
         return VoiceRecordingStore(File(context.cacheDir,"http-voices-${UUID.randomUUID()}"),AesHistoryCipher {key})
@@ -69,7 +71,7 @@ class VoiceServerClientTest {
             server.json("{\"recording_library\":true}");server.json("{}");server.json("{\"uploaded\":[]}");server.json("{\"sha256\":\"incorrect\"}")
             try {client.sync(store,"sample");fail("Expected verification failure")} catch(_:IllegalStateException) {}
             assertEquals(0,store.get("sample").syncedChunks);assertArrayEquals(pcm,store.read("sample","audio-0"))
-            assertTrue(store.get("sample").message.contains("verify"))
+            assertEquals(RecordingMessages.SYNC_PENDING,store.get("sample").message)
         }
         store.root.deleteRecursively();Unit
     }

@@ -705,6 +705,7 @@
     <string name="archive_detail">L’archive est écrite dans un fichier de votre choix, y compris sur votre propre Drive. La sauvegarde de vos notes n’inclut pas l’audio, conservez donc aussi ce fichier.</string>
     <string name="archive_export_button">Exporter les enregistrements</string>
     <string name="archive_saved">Archive vocale chiffrée enregistrée. Conservez votre clé de récupération séparément.</string>
+    <string name="archive_part_too_large">Export impossible. L’enregistrement du %1$s contient trop de texte pour une archive. Transcrivez-le à nouveau ou supprimez-le, puis exportez.</string>
     <string name="archive_create_key">Créer une clé de récupération</string>
     <string name="archive_key_and_restore">Clé de récupération et restauration</string>
     <string name="archive_key_title">Clé de récupération de l’archive vocale</string>

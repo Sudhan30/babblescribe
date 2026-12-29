@@ -84,4 +84,29 @@ class VoiceArchiveSnapshotTest {
         assertEquals("Part 0.", restored.clean("take", revision, 0))
         assertEquals(source.polished("take"), restored.polished("take"))
     }
+
+    private fun large(chars: Int): VoiceRecordingStore {
+        val source = store()
+        source.recording("take", 7, "complete"); source.text("take", 0, words("x".repeat(chars)))
+        return source
+    }
+
+    @Test fun `a part larger than other members is archived and restored`() {
+        val source = large(1_600_000)
+        assertTrue(source.read("take", "text-0").size > 3_000_000)
+        assertEquals(1_600_000, restore(export(source)).text("take", 0).original.length)
+    }
+
+    @Test fun `an export stops at a part no restore would read, and says which recording`() {
+        val refused = assertThrows(ArchivePartTooLarge::class.java) { export(large(5_100_000)) }
+        assertEquals(7L, refused.createdAt)
+    }
+
+    @Test fun `the backup screen names the recording that stopped an export`() {
+        val c = RuntimeEnvironment.getApplication()
+        val model = VoiceArchiveViewModel()
+        model.perform { throw ArchivePartTooLarge(0) }
+        val date = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, c.resources.configuration.locales[0]).format(java.util.Date(0))
+        assertEquals(c.getString(R.string.archive_part_too_large, date), model.message!!(c))
+    }
 }

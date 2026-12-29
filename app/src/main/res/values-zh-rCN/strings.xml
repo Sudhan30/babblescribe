@@ -702,6 +702,7 @@
     <string name="archive_detail">归档会写入你选择的文件，包括你自己的云端硬盘。笔记备份不包含音频，因此请同时保管此文件。</string>
     <string name="archive_export_button">导出录音</string>
     <string name="archive_saved">已保存加密的语音归档。请单独保管你的恢复密钥。</string>
+    <string name="archive_part_too_large">未导出。%1$s 的录音文字过多，无法放入归档。请重新转写或删除该录音，然后再导出。</string>
     <string name="archive_create_key">创建恢复密钥</string>
     <string name="archive_key_and_restore">恢复密钥与恢复</string>
     <string name="archive_key_title">语音归档恢复密钥</string>

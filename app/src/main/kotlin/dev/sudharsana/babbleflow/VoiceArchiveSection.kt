@@ -87,13 +87,19 @@ internal class VoiceArchiveViewModel : ViewModel() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
-                message = { c -> e.userProblem(c, R.string.archive_file_problem) }
+                message = if (e is ArchivePartTooLarge) partTooLarge(e.createdAt) else { c -> e.userProblem(c, R.string.archive_file_problem) }
             } finally {
                 restoreKey = ""
                 busy = false
             }
         }
     }
+}
+
+/** Names the recording by when it was made, as Notes does, in the language of the screen that shows it. */
+private fun partTooLarge(createdAt: Long): (Context) -> String = { c ->
+    val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, c.resources.configuration.locales[0])
+    c.getString(R.string.archive_part_too_large, format.format(java.util.Date(createdAt)))
 }
 
 private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getString(id, *args) }
@@ -120,7 +126,15 @@ private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getStrin
             // Read now, not when the card was drawn: the key may have changed since.
             val key = keys.read()
             state.perform {
-                withContext(Dispatchers.IO) { app.contentResolver.openOutputStream(uri)!!.use { VoiceArchive.export(store, it, key) } }
+                withContext(Dispatchers.IO) {
+                    try {
+                        app.contentResolver.openOutputStream(uri)!!.use { VoiceArchive.export(store, it, key) }
+                    } catch (e: ArchivePartTooLarge) {
+                        // The unfinished file cannot be restored, so it is not left looking like an archive.
+                        runCatching { android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                        throw e
+                    }
+                }
                 said(R.string.archive_saved)
             }
         }

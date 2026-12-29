@@ -45,14 +45,17 @@ internal object RecordingMessages {
     const val TRANSCRIPTION_STOPPED = "Transcription stopped. Tap Transcribe to continue."
     const val TRANSCRIPTION_FAILED_KEPT = "Transcription failed; original audio is kept"
     const val TRANSCRIPTION_STOPPED_KEPT = "Transcription stopped; original audio kept"
+    /** A failed upload, whatever the reason: what the failure said can name an address or hold a server's words, so it is not kept. */
+    const val SYNC_PENDING = "Sync pending; original audio remains on this phone"
 
-    internal val known: Set<String> = setOf(MEETING_STOPPED, TRANSCRIPTION_STOPPED, TRANSCRIPTION_FAILED_KEPT, TRANSCRIPTION_STOPPED_KEPT)
+    internal val known: Set<String> = setOf(MEETING_STOPPED, TRANSCRIPTION_STOPPED, TRANSCRIPTION_FAILED_KEPT, TRANSCRIPTION_STOPPED_KEPT, SYNC_PENDING)
 
     fun show(c: android.content.Context, text: String): String = when (text) {
         MEETING_STOPPED -> c.getString(R.string.l10n_st_rec_meeting_stopped)
         TRANSCRIPTION_STOPPED -> c.getString(R.string.l10n_st_rec_transcription_stopped)
         TRANSCRIPTION_FAILED_KEPT -> c.getString(R.string.l10n_fin_a_rec_failed_kept)
         TRANSCRIPTION_STOPPED_KEPT -> c.getString(R.string.l10n_fin_a_rec_stopped_kept)
+        SYNC_PENDING -> c.getString(R.string.l10n_srv_vs_sync_pending)
         else -> text
     }
 }

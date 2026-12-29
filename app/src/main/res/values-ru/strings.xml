@@ -702,6 +702,7 @@
     <string name="archive_detail">Архив записывается в выбранный вами файл, в том числе на ваш собственный Диск. Резервная копия заметок не включает аудио, поэтому сохраните и этот файл.</string>
     <string name="archive_export_button">Экспортировать записи</string>
     <string name="archive_saved">Зашифрованный голосовой архив сохранён. Храните ключ восстановления отдельно.</string>
+    <string name="archive_part_too_large">Экспорт не выполнен. В записи от %1$s слишком много текста для архива. Расшифруйте её заново или удалите, затем повторите экспорт.</string>
     <string name="archive_create_key">Создать ключ восстановления</string>
     <string name="archive_key_and_restore">Ключ восстановления и восстановление</string>
     <string name="archive_key_title">Ключ восстановления голосового архива</string>

@@ -702,6 +702,7 @@
     <string name="archive_detail">アーカイブは、ご自身の Drive を含め、選んだファイルに書き出されます。ノートのバックアップには音声が含まれないため、このファイルも保管してください。</string>
     <string name="archive_export_button">録音を書き出す</string>
     <string name="archive_saved">暗号化した音声アーカイブを保存しました。復元キーは別に保管してください。</string>
+    <string name="archive_part_too_large">書き出せませんでした。%1$s の録音は文字が多すぎてアーカイブに入りません。もう一度文字起こしするか削除してから、書き出してください。</string>
     <string name="archive_create_key">復元キーを作成</string>
     <string name="archive_key_and_restore">復元キーと復元</string>
     <string name="archive_key_title">音声アーカイブの復元キー</string>
