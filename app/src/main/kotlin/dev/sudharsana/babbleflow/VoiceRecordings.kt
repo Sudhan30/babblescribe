@@ -137,10 +137,11 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
     @Synchronized fun restartPass(id:String):VoiceRecording =
         modify(id) {it.copy(transcriptChunks=0,originalWords=0,status="transcribing",cleanupOutcome="none")}
     /** The parts joined the way the note text is: first every part's `original`, then every part's `text` (page edits included; a dictionary replacement is not an edit). */
-    fun joinedPages(id:String):Pair<String,String> {
+    fun joinedPages(id:String,lines:Boolean=false):Pair<String,String> {
         val count=get(id).transcriptChunks
         val parts=(0 until count).map {text(id,it)}
-        return joinSpoken(parts.map {it.original}) to joinSpoken(parts.map {if(it.heard!=null)it.original else it.text})
+        fun join(texts:List<String>)=if(lines)texts.joinToString("\n").take(100_000) else joinSpoken(texts)
+        return join(parts.map {it.original}) to join(parts.map {if(it.heard!=null)it.original else it.text})
     }
     fun clean(id:String,revision:String,index:Int):String {
         require(revision.matches(Regex("[a-f0-9]{64}")) && index>=0)
@@ -214,7 +215,8 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
         }
         if(group.size()>0)yield(previous+resamplePcm(group.toByteArray(),record.sampleRate,16000))
     }
-    fun exportText(id:String,out:OutputStream,original:Boolean=false) {
+    /** [lines] keeps one line for each part, as a meeting's transcript reads. */
+    fun exportText(id:String,out:OutputStream,original:Boolean=false,lines:Boolean=false) {
         val entry=get(id)
         if(!original && entry.cleanupOutcome in setOf("cleaned","empty")) {
             for(i in 0 until entry.cleanupParts) {if(i>0)out.write('\n'.code);out.write(clean(id,entry.cleanupRevision,i).toByteArray())}
@@ -231,6 +233,7 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
         var before=""
         for(i in 0 until entry.transcriptChunks) {
             val text=text(id,i);val part=if(original)text.original else text.text
+            if(lines) {if(i>0)out.write('\n'.code);out.write(part.toByteArray());continue}
             if(!hasWords(part))continue
             out.write((partSeparator(before,part)+part).toByteArray());before=part
         }
@@ -423,41 +426,78 @@ internal fun StringBuilder.appendPart(part:String,limit:Int=100_000) {
 
 internal fun joinSpoken(parts:Iterable<String>,limit:Int=100_000):String = buildString {for(part in parts)appendPart(part,limit)}
 
-/** Deduplicate only the bounded prefix produced by the one-second overlap. */
+/** Punctuation that ends or divides a sentence. An engine adds or leaves it as it likes, so it says nothing about whether two words are the same. */
+private const val SENTENCE_MARKS=".,!?;:…。、，．！？；：｡､"
+/** Also quotes and brackets around a word of a spaced script. Signs, currency and percent are part of the word. */
+private const val EDGE_MARKS="$SENTENCE_MARKS\"'“”‘’«»„()[]¿¡"
+private const val CJK_NUMERALS="〇零一二三四五六七八九十百千万亿兩两幾几億萬"
+private const val CJK_NEGATIONS="不没沒無无非未别別勿莫毋"
+private fun numeral(codePoint:Int)=Character.isDigit(codePoint) || (codePoint<=0xFFFF && codePoint.toChar() in CJK_NUMERALS)
+
+/** A word as compared: without case and the punctuation around it. A mark that belongs to a number (".5", 6") stays. */
+private fun comparable(word:String):String {
+    var from=0;var to=word.length
+    while(from<to && word[from] in EDGE_MARKS && !(word[from]=='.' && from+1<to && word[from+1].isDigit()))from++
+    while(to>from && word[to-1] in EDGE_MARKS && !(word[to-1] in "\"'" && to-1>from && word[to-2].isDigit()))to--
+    return word.substring(from,to).lowercase(java.util.Locale.ROOT)
+}
+/** Whether a cut between [left] and [right] falls inside a number written as two words ("20 000"). */
+private fun splitsNumber(left:String,right:String)=left.lastOrNull()?.isDigit()==true && right.firstOrNull()?.isDigit()==true
+
+/**
+ * Removes the words that the one second of overlap wrote twice. Words may be doubled, but never lost or changed: when it is not certain that
+ * the start of [current] repeats the end of [previous], [current] is returned whole.
+ */
 internal fun removeSpeechOverlap(previous:String,current:String):String {
     val a=previous.trim().split(Regex("\\s+"));val b=current.trim().split(Regex("\\s+"))
-    fun normalized(s:String)=s.lowercase(java.util.Locale.ROOT).replace(Regex("[^\\p{L}\\p{M}\\p{N}]"),"")
-    for(n in minOf(12,a.size,b.size) downTo 2)
-        if(a.takeLast(n).map(::normalized)==b.take(n).map(::normalized))return b.drop(n).joinToString(" ")
-    // The cut fell inside the first word of the new part ("eet" for "meet"): at least two whole words after it must match.
-    for(n in minOf(12,a.size,b.size) downTo 3) {
-        val tail=a.takeLast(n).map(::normalized);val head=b.take(n).map(::normalized)
-        if(head[0].length>=2 && tail[0].endsWith(head[0]) && tail.drop(1)==head.drop(1))return b.drop(n).joinToString(" ")
+    val x=a.map(::comparable);val y=b.map(::comparable)
+    for(n in minOf(12,a.size,b.size) downTo 2) {
+        val start=a.size-n
+        if(x.subList(start,a.size)!=y.subList(0,n))continue
+        if(start>0 && splitsNumber(x[start-1],x[start]))continue
+        if(n<b.size && splitsNumber(y[n-1],y[n]))continue
+        return b.drop(n).joinToString(" ")
     }
     return removeUnspacedOverlap(previous,current)
 }
 
-/** The letters and digits of [text] as code points, each with the index in [text] just after it. Punctuation and spaces are left out. */
-private fun significant(text:String):List<Pair<Int,Int>> {
-    val out=ArrayList<Pair<Int,Int>>();var i=0
+/** One compared character of text written without spaces: its code point, where it ends in the text, and whether a number holds it. */
+private class Sign(val codePoint:Int,val end:Int,val inNumber:Boolean)
+
+/** Every character of [text] except spaces and sentence punctuation. Those stay when they divide a number ("3.5", "3:30", "1 000"). */
+private fun signs(text:String):List<Sign> {
+    val out=ArrayList<Sign>();var i=0
+    fun divides(codePoint:Int)=Character.isWhitespace(codePoint) || (codePoint<=0xFFFF && codePoint.toChar() in SENTENCE_MARKS)
     while(i<text.length) {
-        val codePoint=text.codePointAt(i);i+=Character.charCount(codePoint)
-        val type=Character.getType(codePoint).toByte()
-        if(Character.isLetterOrDigit(codePoint) || type==Character.NON_SPACING_MARK || type==Character.COMBINING_SPACING_MARK)out.add(Character.toLowerCase(codePoint) to i)
+        val codePoint=text.codePointAt(i)
+        var end=i+Character.charCount(codePoint)
+        if(!divides(codePoint)) {out.add(Sign(Character.toLowerCase(codePoint),end,numeral(codePoint)));i=end;continue}
+        while(end<text.length && divides(text.codePointAt(end)))end+=Character.charCount(text.codePointAt(end))
+        val before=out.lastOrNull()?.inNumber==true
+        val digitNext=end<text.length && numeral(text.codePointAt(end))
+        if(digitNext && (before || text[end-1]=='.' || text[end-1]=='．'))out.add(Sign(text.codePointBefore(end),end,true))
+        i=end
     }
     return out
 }
 
 /** The same for text written without spaces: the longest run of 3 to 12 characters that ends [previous] and starts [current]. */
 private fun removeUnspacedOverlap(previous:String,current:String):String {
-    val a=significant(previous.takeLast(200));val b=significant(current)
+    val a=signs(previous.takeLast(200));val b=signs(current)
     for(n in minOf(12,a.size,b.size) downTo 3) {
-        if((0 until n).any {a[a.size-n+it].first!=b[it].first})continue
+        val start=a.size-n
+        if((0 until n).any {a[start+it].codePoint!=b[it].codePoint})continue
         // Only for a run in such a script: a word of a spaced script is never cut here.
-        val run=b.take(n).map {it.first}
+        val run=b.take(n).map {it.codePoint}
         if(run.none(::unspaced) || run.any {Character.isLetter(it) && !unspaced(it)})continue
-        var from=b[n-1].second
-        while(from<current.length && !Character.isLetterOrDigit(current.codePointAt(from)) && current[from]!='\n')from+=Character.charCount(current.codePointAt(from))
+        // Never inside a number, never between a number and its sign or unit mark, and never right after a "not".
+        if(start>0 && a[start-1].inNumber && a[start].inNumber)continue
+        if(n<b.size && b[n-1].inNumber && (b[n].inNumber || !Character.isLetter(b[n].codePoint)))continue
+        if(start>0 && a[start-1].codePoint<=0xFFFF && a[start-1].codePoint.toChar() in CJK_NEGATIONS)continue
+        var from=b[n-1].end
+        // Only spaces and sentence punctuation go with the repeated words: a sign, a currency or an opening quote stays.
+        while(from<current.length && current[from]!='\n' && (current[from].isWhitespace() || current[from] in SENTENCE_MARKS) &&
+            !(current[from]=='.' && from+1<current.length && current[from+1].isDigit()))from++
         return current.substring(from)
     }
     return current

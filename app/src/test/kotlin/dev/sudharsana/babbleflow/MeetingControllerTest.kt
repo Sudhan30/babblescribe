@@ -111,7 +111,7 @@ class MeetingControllerTest {
             controller.stop(); mic.finish(); idle()
             repeat(500) { if (controller.state.value.phase == StudioPhase.PROCESSING) { Thread.sleep(10); idle() } }
             assertEquals(StudioPhase.READY, controller.state.value.phase)
-            assertNotEquals(MeetingStart.Refused(MeetingGate.DICTATION), controller.startMeeting())
+            assertEquals(MeetingStart.Started, controller.startMeeting())
         } finally { VoiceKeyboardPresence.ownedSession = null }
     }
     @Test fun `a start that fails leaves no row, no recording and an idle controller`() {

@@ -102,7 +102,7 @@ import kotlinx.coroutines.withContext
     val exportText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) {
             perform {
-                withContext(Dispatchers.IO) { c.contentResolver.openOutputStream(uri)!!.use { store.exportText(record.id, it) } }
+                withContext(Dispatchers.IO) { c.contentResolver.openOutputStream(uri)!!.use { store.exportText(record.id, it, lines = MeetingRuntime.get(c).hasMeetingRow(record.id)) } }
                 c.getString(R.string.notes_audio_transcript_exported)
             }
         }

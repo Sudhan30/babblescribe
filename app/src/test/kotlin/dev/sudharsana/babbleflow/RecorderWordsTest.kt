@@ -100,6 +100,16 @@ class RecorderWordsTest {
         assertEquals(joined, document.preview(true))
     }
 
+    @Test fun `a meeting transcript keeps one part to a line`() {
+        val record = recording(TestPcm.speechMs(1_000))
+        store.text(record.id, 0, StudioText("first part")); store.text(record.id, 1, StudioText("second part"))
+        val out = ByteArrayOutputStream().also { store.exportText(record.id, it, lines = true) }
+        assertEquals("first part\nsecond part", out.toString("UTF-8"))
+        assertEquals("first part\nsecond part", store.joinedPages(record.id, lines = true).second)
+        val document = CleanupDocument({ sequenceOf("first part", "second part") }, store, record.id, lines = true)
+        assertEquals("first part\nsecond part", document.preview(true))
+    }
+
     @Test fun `polished parts keep their own lines`() {
         val record = recording(TestPcm.speechMs(1_000))
         val revision = "a".repeat(64)
@@ -116,10 +126,85 @@ class RecorderWordsTest {
         assertEquals("a spaced script is never cut inside a word", "ing now", removeSpeechOverlap("we are talking", "ing now"))
     }
 
-    @Test fun `a first word broken by the cut is removed with the words after it`() {
-        assertEquals("at ten", removeSpeechOverlap("we meet tomorrow morning", "eet tomorrow morning at ten"))
-        assertEquals("one matching word after it is not enough", "eet tomorrow at ten", removeSpeechOverlap("we meet tomorrow", "eet tomorrow at ten"))
-        assertEquals("a cut last word loses nothing", "tomorrow morning at ten", removeSpeechOverlap("meet tomorrow mor", "tomorrow morning at ten"))
+    /** previous, current, and what is left of current: the whole of it unless the repeat is certain. */
+    private val overlaps = listOf(
+        // English
+        Triple("we will meet on Friday", "on Friday at noon", "at noon"),
+        Triple("Hello, world", "hello world again", "again"),
+        Triple("yes", "yes yes", null),
+        Triple("not 115 people came", "15 people came today", null),
+        Triple("we meet tomorrow morning", "eet tomorrow morning at ten", null),
+        Triple("meet tomorrow mor", "tomorrow morning at ten", null),
+        Triple("it was 5 degrees", "was -5 degrees today", null),
+        Triple("it costs $5 now", "costs €5 now and later", null),
+        Triple("pay $5 now", "$5 now please", "please"),
+        Triple("rose by 5 percent", "by 5% percent", null),
+        Triple("the price is 3.5 euros", "is 35 euros", null),
+        Triple("come at 3:30 today", "at 330 today", null),
+        Triple("about 20 000", "000 euros", null),
+        Triple("about 20 000 euros", "000 euros more", null),
+        Triple("I said it is possible", "impossible it is", null),
+        Triple("we cannot go there", "can go there now", null),
+        // Spanish
+        Triple("es imposible hacerlo ahora", "posible hacerlo ahora", null),
+        Triple("nos vemos el lunes", "el lunes por la tarde", "por la tarde"),
+        Triple("son -3 grados hoy", "son 3 grados hoy", null),
+        // French
+        Triple("c'est inutile de venir", "utile de venir", null),
+        Triple("on se voit demain matin", "demain matin à dix heures", "à dix heures"),
+        Triple("il en faut 20 000", "000 de plus", null),
+        // Italian
+        Triple("è scorretto dire questo", "corretto dire questo", null),
+        Triple("ci vediamo domani sera", "domani sera alle otto", "alle otto"),
+        // Portuguese
+        Triple("é impossível fazer isso", "possível fazer isso", null),
+        Triple("vamos falar amanhã cedo", "amanhã cedo sobre isso", "sobre isso"),
+        // Russian
+        Triple("невозможно сделать сейчас", "возможно сделать сейчас", null),
+        Triple("встретимся завтра утром", "завтра утром в десять", "в десять"),
+        Triple("было -5 градусов", "было 5 градусов", null),
+        // Turkish
+        Triple("yarın sabah görüşelim", "sabah görüşelim lütfen", "lütfen"),
+        Triple("bu imkansız bir iş", "kansız bir iş", null),
+        // Chinese
+        Triple("今天我们讨论一下预算问题。", "预算问题，然后是招聘", "然后是招聘"),
+        Triple("今天温度是", "今天温度是-5度", "-5度"),
+        Triple("利润增长了", "增长了%多少", "%多少"),
+        Triple("这个价格是", "价格是¥500", "¥500"),
+        Triple("他当时说过", "当时说过“好”", "“好”"),
+        Triple("大约100", "大约1000元", null),
+        Triple("大约１００", "大约１０００元", null),
+        Triple("大约١٠٠", "大约١٠٠٠元", null),
+        Triple("不是13个月", "3个月后", null),
+        Triple("版本是3.5版", "5版发布了", null),
+        Triple("价格大约3", "价格大约3.5元", null),
+        Triple("会议定在3:30开始", "30开始吧", null),
+        Triple("大约100", "大约100万元", null),
+        Triple("增长了5", "增长了5%左右", null),
+        Triple("温度是5度", "温度是-5度", null),
+        Triple("版本是35版", "是3.5版", null),
+        Triple("这件事不可能完成", "可能完成", null),
+        Triple("他说没有问题了", "有问题了", null),
+        Triple("他不是十三个月", "三个月后", null),
+        Triple("谢谢你们", "谢谢谢谢", null),
+        // Japanese
+        Triple("今日は予算の話", "予算の話から始めます", "から始めます"),
+        Triple("気温は", "気温は-5度です", "-5度です"),
+        Triple("会費は100", "会費は1000円", null),
+        // Tamil
+        Triple("நாளை காலை சந்திப்போம்", "காலை சந்திப்போம் பத்து மணிக்கு", "பத்து மணிக்கு"),
+        Triple("இது சாத்தியமில்லை என்று", "சாத்தியம் என்று", null),
+        // Hindi
+        Triple("कल सुबह मिलते हैं", "सुबह मिलते हैं दस बजे", "दस बजे"),
+        Triple("यह असंभव काम है", "संभव काम है", null),
+    )
+
+    @Test fun `words may be doubled where parts meet, but never lost or changed`() {
+        val wrong = overlaps.mapNotNull { (previous, current, left) ->
+            val got = removeSpeechOverlap(previous, current)
+            if (got == (left ?: current)) null else "[$previous] [$current] expected [${left ?: current}] got [$got]"
+        }
+        assertEquals(emptyList<String>(), wrong)
     }
 
     @Test fun `a short segment in the middle moves no later part`() {
@@ -153,7 +238,14 @@ class RecorderWordsTest {
     @Test fun `new lines alone are not kept as an edit by Transcribe again`() = runTest(dispatcher) {
         val note = TranscriptEntry(id = UUID.randomUUID().toString(), text = "red sky\nred 1", source = "studio")
         assertTrue(history.save(note, history.policy()))
-        assertTrue(history.keepBeforeRerun(note.id, "redd sky redd 1" to "red sky red 1", history.policy()))
+        assertTrue(history.keepBeforeRerun(note.id, "redd sky redd 1" to "red sky red 1", history.policy(), oldShown = "red sky\nred 1"))
         assertEquals(listOf("red sky\nred 1"), history.versionsOf(note.id).map { it.text })
+    }
+
+    @Test fun `a page edit that changes only lines is kept by Transcribe again`() = runTest(dispatcher) {
+        val note = TranscriptEntry(id = UUID.randomUUID().toString(), text = "milk eggs\nbread", source = "studio")
+        assertTrue(history.save(note, history.policy()))
+        assertTrue(history.keepBeforeRerun(note.id, "milk eggs bread" to "milk\neggs bread", history.policy(), oldShown = "milk\neggs\nbread"))
+        assertEquals(setOf("milk eggs\nbread", "milk\neggs bread"), history.versionsOf(note.id).map { it.text }.toSet())
     }
 }

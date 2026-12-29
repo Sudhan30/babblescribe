@@ -221,6 +221,48 @@ class RetryCorrectedKeyTest : PolishStylesFixture() {
         } finally { VoiceRecordingStore.resetForTest() }
     }
 
+    @Test fun `a server forgotten while Retry asks an earlier step ends the take there`() = runTest(dispatcher) {
+        val third = MockWebServer()
+        val asked = Collections.synchronizedList(mutableListOf<String>())
+        val thirdAsked = Collections.synchronizedList(mutableListOf<String>())
+        var forgetNow = false
+        var paired = 0
+        fun failure() = MockResponse().setResponseCode(500).setBody("{}")
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                asked += request.path!!
+                if (forgetNow) Connections.forgetPairedServer(c)
+                return failure()
+            }
+        }
+        other.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.path!!.endsWith("/audio/transcriptions") && paired++ == 0) MockResponse().setBody("{\"text\":\"first part\"}") else failure()
+        }
+        third.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse { thirdAsked += request.path!!; return failure() }
+        }
+        third.start()
+        val id = UUID.randomUUID().toString()
+        val store = VoiceRecordingStore.createForTest(java.io.File(c.cacheDir, "rk-${UUID.randomUUID()}"), storeCipher())
+        try {
+            Connections.pairServer(c, "GPU", other.url("/v1").toString(), "token", true, "m", "auto", allowNoKey = false)
+            Connections.save(c, Connection("c", "Conn c", ConnectionKind.OPENAI_COMPATIBLE, third.url("/v1").toString(), allowHttp = true), "c-key")
+            SpeechFlows.save(c, SpeechFlow(2, listOf(step, FlowStep(PAIRED_SERVER_ID, addedAt = 1, id = "s-p", model = "m"), FlowStep("c", addedAt = 1, id = "s-c", model = "model-c"))))
+            store.create(id, 16000); repeat(2) { store.append(id, TestPcm.speechMs(30_000)) }
+            val controller = controller()
+            controller.start(); mic.done(CapturedAudio(recording = store.get(id).copy(status = "saved"), store = store, temporary = true)); settle(controller)
+            assertEquals(StudioPhase.ERROR, controller.state.value.phase)
+            assertTrue(controller.state.value.retry)
+            val before = asked.size; val thirdBefore = thirdAsked.size
+            forgetNow = true
+            controller.retry(); settle(controller)
+            assertEquals("the first step was asked", before + 1, asked.size)
+            assertEquals("the step after the forgotten server gets nothing", thirdBefore, thirdAsked.size)
+            assertEquals(Problems.SERVER_FORGOTTEN, controller.state.value.message)
+        } finally { third.shutdown(); VoiceRecordingStore.resetForTest() }
+    }
+
     @Test fun `a private take is sent again with the corrected key and is not saved`() = runTest(dispatcher) {
         val controller = controller()
         controller.privateSession(true)

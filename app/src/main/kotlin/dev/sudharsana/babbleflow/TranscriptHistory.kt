@@ -628,7 +628,9 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
      * unless that text equals the originals or any version's text. Returns false when the note is gone (nothing to keep). Throws
      * [VersionKeepException] and leaves the note as it was if either write fails or history was turned off or cleared meanwhile.
      */
-    suspend fun keepBeforeRerun(noteId:String,pages:Pair<String,String>?,policy:HistoryPolicy,allowed:()->Boolean={true}):Boolean=withContext(Dispatchers.IO) {synchronized(lock) {
+    suspend fun keepBeforeRerun(noteId:String,pages:Pair<String,String>?,policy:HistoryPolicy,
+        /** The shown pages joined one part to a line, as notes were written before the parts became one running text. */
+        oldShown:String?=null,allowed:()->Boolean={true}):Boolean=withContext(Dispatchers.IO) {synchronized(lock) {
         val old=store.get(noteId) ?: return@synchronized false
         fun valid()=allowed() && policy.enabled && prefs.getBoolean("save_history",true) && policy.epoch==epoch()
         if(!valid())throw VersionKeepException()
@@ -638,9 +640,9 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         val baseline=keepOldText(store2,old,list,policy.epoch,setOfNotNull(active?.id))
         val holder=baseline ?: active?.takeIf {it.text==old.text} ?: list.firstOrNull {it.text==old.text}
         val (raw,shown)=pages ?: (null to null)
-        // Line breaks and spaces are not an edit: a note saved when parts were joined with new lines holds the same words.
-        fun words(text:String)=text.filterNot(Char::isWhitespace)
-        if(raw!=null && shown!=null && shown.isNotBlank() && shown!=raw && words(shown)!=words(old.text) && list.none {words(it.text)==words(shown)} && baseline?.text?.let(::words)!=words(shown)) {
+        // Pages nobody changed can read differently from a note written with the old join: that is not an edit. Any other difference is one.
+        val same=listOfNotNull(shown,oldShown)
+        if(raw!=null && shown!=null && shown.isNotBlank() && shown!=raw && old.text !in same && list.none {it.text in same} && baseline?.text !in same) {
             val edit=old.copy(original=raw,text=shown).asVersion(newVersionId(),VersionKind.EDIT,stampAfter(list,baseline),
                 active?.id ?: holder?.id).copy(fromParts=true)
             try {store2.put(edit,policy.epoch,setOfNotNull(edit.id,holder?.id,active?.id))} catch(e:Exception) {throw VersionKeepException(e)}

@@ -618,6 +618,8 @@ class StudioController(
             if(stale!=null)loadAfter=stale else preloadFor(selected)
         }
         var mine=take
+        // A meeting note that is transcribed again keeps one part to a line, as the meeting pass writes it.
+        val lines=mutable.value.source=="meeting"
         processing=sessionScope.launch {
             try {
                 loadAfter?.let {it.awaitReleased();preloadFor(selected);mine=take}
@@ -629,8 +631,8 @@ class StudioController(
                         // ADR-006 section 2, steps 1 and 2: keep what the note says now, and only then reset the manifest. A failure here
                         // throws before anything else is touched, not even the manifest.
                         if(before!=null) {
-                            val pages=runCatching {pcm.store.joinedPages(pcm.recording.id)}.getOrElse {throw VersionKeepException(it)}
-                            history.keepBeforeRerun(id,pages,policy ?: history.policy()) {permit.get()}
+                            val pages=runCatching {pcm.store.joinedPages(pcm.recording.id,lines) to pcm.store.joinedPages(pcm.recording.id,true).second}.getOrElse {throw VersionKeepException(it)}
+                            history.keepBeforeRerun(id,pages.first,policy ?: history.policy(),oldShown=pages.second) {permit.get()}
                         }
                         pcm.store.restartPass(pcm.recording.id)
                     }
@@ -669,8 +671,8 @@ class StudioController(
                         val cleaned=if(cached!=null)result else result.corrected(dictionary.correct(result.original) {job.ensureActive()})
                         if(record!=null && store!=null && cached==null)store.text(record.id,index,cleaned)
                         if(cleaned.heard!=null)replaced=true
-                        original.appendPart(result.original)
-                        final.appendPart(cleaned.text)
+                        if(lines) {original.appendLine(result.original,100_000);final.appendLine(cleaned.text,100_000)}
+                        else {original.appendPart(result.original);final.appendPart(cleaned.text)}
                         language=language ?: result.language;recognition+=result.recognitionMs ?: 0;cleanup+=cleaned.textProcessingMs ?: 0
                         warning=cleaned.warning ?: warning
                         mutable.update {it.copy(message=if(record!=null)context.getString(R.string.l10n_fin_a_part_of,index+1,(record.durationMs+29_999)/30_000) else context.getString(R.string.l10n_fin_a_part_only,index+1))}
@@ -694,7 +696,7 @@ class StudioController(
                     document=if(record!=null && store!=null)CleanupDocument({
                         val current=store.get(record.id)
                         (0 until current.transcriptChunks).asSequence().map {store.text(record.id,it).text}
-                    },store,record.id) else CleanupDocument({sequenceOf(final.toString())})
+                    },store,record.id,lines=lines) else CleanupDocument({sequenceOf(final.toString())})
                     val finished=StudioText(original.toString(),final.toString(),language,warning,recognition,cleanup.takeIf {it>0},
                         heard=final.toString().takeIf {it!=original.toString()})
                     // A whole take trigger makes no polishing call at all; otherwise polish, and expand snippets only after it.
@@ -1220,7 +1222,7 @@ class StudioController(
     }
     suspend fun exportText(out:java.io.OutputStream,original:Boolean=false)=withContext(Dispatchers.IO) {
         val source=document ?: error("Open a recording first")
-        if(source.store!=null)source.store.exportText(source.id,out,original)
+        if(source.store!=null)source.store.exportText(source.id,out,original,lines=mutable.value.source=="meeting")
         else out.write((if(original)mutable.value.text?.original else mutable.value.text?.text).orEmpty().toByteArray())
     }
     /** An edit that changes the shown text ends the link to the words as spoken: Show as spoken would otherwise discard the edit. */
@@ -1718,3 +1720,6 @@ internal class LiveTakeState(private val inner:MutableStateFlow<StudioState>):Mu
     override fun tryEmit(value:StudioState):Boolean=synchronized(lock) {val n=settle(value);inner.tryEmit(n).also {if(it)sync(n)}}
     override suspend fun emit(value:StudioState) {synchronized(lock) {val n=settle(value);inner.value=n;sync(n)}}
 }
+
+/** Adds [part] on a line of its own, never past [limit] characters in all. */
+private fun StringBuilder.appendLine(part:String,limit:Int) {if(length<limit) {if(isNotEmpty())append('\n');append(part.take(limit-length))}}
