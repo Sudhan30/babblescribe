@@ -2,6 +2,7 @@ package dev.sudharsana.babbleflow
 
 import okhttp3.Dns
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -110,6 +111,12 @@ internal object PrivateNetwork {
         return loopback || ula || linkLocal
     }
 }
+
+/**
+ * True only when the network code would send [address] encrypted. It reads the address as OkHttp does, which also takes spellings such as
+ * `http:/host`, so a test of the text's first characters is not enough. An address it cannot read is not called encrypted.
+ */
+internal fun isEncryptedAddress(address: String): Boolean = address.trim().toHttpUrlOrNull()?.isHttps == true
 
 /** Shared HTTP opt-in rule: HTTPS always works, HTTP needs the user's opt-in and a private host. */
 internal fun HttpUrl.requireTransport(allowHttp: Boolean, needOptIn: String) {

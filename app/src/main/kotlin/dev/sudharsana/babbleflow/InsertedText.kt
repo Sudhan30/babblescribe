@@ -19,6 +19,9 @@ internal fun sanitizeInsertedText(text: String): String {
     while (i < text.length) {
         val c = text[i]
         when {
+            // A half without its partner goes: otherwise removing what lies between two halves could join them into a new character.
+            c.isHighSurrogate() && i + 1 < text.length && text[i + 1].isLowSurrogate() -> { kept.append(c).append(text[i + 1]); i++ }
+            c.isSurrogate() -> {}
             c == '\r' -> if (i + 1 < text.length && text[i + 1] == '\n') {} else kept.append('\n')
             c == '\n' || c == '\t' -> kept.append(c)
             isBasicHiddenControl(c) -> {}

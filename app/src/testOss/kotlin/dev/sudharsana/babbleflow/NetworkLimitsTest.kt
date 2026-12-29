@@ -118,6 +118,13 @@ class NetworkLimitsTest {
         compose.onNodeWithText(warning).assertIsDisplayed()
     }
 
+    @Test fun `the guided confirm warns for every spelling of an unencrypted address`() {
+        compose.setContent { BabbleFlowTheme(false) { GuidedServerPath(c, c.appPrefs(), onByHand = {}, onConfirmed = {}, onClose = {}) } }
+        compose.onNodeWithTag("guided-server-code-field").performTextInput(httpCode.replace("http://", "http:/"))
+        compose.onNodeWithText("Import code").performClick()
+        compose.onNodeWithText(warning).assertIsDisplayed()
+    }
+
     @Test fun `the server screen opens the HTTP switch and its warning when a code turns it on`() {
         compose.setContent { BabbleFlowTheme(false) { ServerScreen(c, 0) {} } }
         compose.onNodeWithText(warning).assertDoesNotExist()

@@ -92,4 +92,16 @@ class ShownProblemTest {
         assertEquals(flag, sanitizeInsertedText(flag + tag("secret") + cancel))
         assertEquals("👨‍👩‍👧 தமிழ்", sanitizeInsertedText("👨‍👩‍👧 தமிழ்"))
     }
+
+    @Test fun `one pass is final even when a removal would join two halves`() {
+        val joined = "\uDB40\uDB40\uDC41\uDC41"
+        assertEquals("", sanitizeInsertedText(joined))
+        assertEquals("ab", sanitizeInsertedText("a\uD83Cb\uDFF4"))
+        val real = "😀 " + flag + tag("gbsct") + cancel + " 🇬🇧 𠮷"
+        assertEquals(real, sanitizeInsertedText(real))
+        for (text in listOf(joined, real, "x" + joined + "y", "\uDB40\u0001\uDC41")) {
+            val once = sanitizeInsertedText(text)
+            assertEquals(once, sanitizeInsertedText(once))
+        }
+    }
 }
