@@ -2091,6 +2091,8 @@
     <string name="l10n_st_sj_check">Vérifier ou télécharger</string>
     <string name="l10n_st_sj_again">Télécharger à nouveau</string>
     <string name="l10n_st_sj_pair_original">Associez le serveur d\'origine de cette tâche</string>
+    <string name="l10n_st_sj_job_failed">Le serveur n’a pas pu créer cet audio vocal. Réessayez.</string>
+    <string name="l10n_st_sj_job_slow">Le serveur n’a pas terminé en 30 minutes. Vérifiez à nouveau plus tard.</string>
     <string name="l10n_st_bd_open_note">Ouvrir la note</string>
     <string name="l10n_st_bd_close">Fermer</string>
     <string name="l10n_st_bd_summary">Résumé</string>

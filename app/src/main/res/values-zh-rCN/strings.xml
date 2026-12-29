@@ -2088,6 +2088,8 @@
     <string name="l10n_st_sj_check">检查或下载</string>
     <string name="l10n_st_sj_again">再次下载</string>
     <string name="l10n_st_sj_pair_original">请与此任务的原服务器配对</string>
+    <string name="l10n_st_sj_job_failed">服务器无法生成此语音。请重试。</string>
+    <string name="l10n_st_sj_job_slow">服务器未在 30 分钟内完成。请稍后再检查。</string>
     <string name="l10n_st_bd_open_note">打开笔记</string>
     <string name="l10n_st_bd_close">关闭</string>
     <string name="l10n_st_bd_summary">摘要</string>

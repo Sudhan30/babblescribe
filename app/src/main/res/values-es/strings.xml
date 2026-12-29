@@ -2088,6 +2088,8 @@
     <string name="l10n_st_sj_check">Comprobar o descargar</string>
     <string name="l10n_st_sj_again">Descargar de nuevo</string>
     <string name="l10n_st_sj_pair_original">Vincula el servidor original de esta tarea</string>
+    <string name="l10n_st_sj_job_failed">El servidor no pudo crear este audio de voz. Inténtalo de nuevo.</string>
+    <string name="l10n_st_sj_job_slow">El servidor no terminó en 30 minutos. Vuelve a comprobarlo más tarde.</string>
     <string name="l10n_st_bd_open_note">Abrir nota</string>
     <string name="l10n_st_bd_close">Cerrar</string>
     <string name="l10n_st_bd_summary">Resumen</string>

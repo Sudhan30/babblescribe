@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -13,6 +14,7 @@ import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
 
 /**
  * Decides whether a host may be reached over plain HTTP.
@@ -151,12 +153,17 @@ internal fun OkHttpClient.Builder.privateHttpOnly(): OkHttpClient.Builder = disp
     chain.proceed(request)
 })
 
+private const val SEND_ONCE_IDLE_SECONDS = 2L
+
 /**
  * For a client that sends a person's words or audio: a request whose body began to leave is never sent again, because a second POST could bill it
  * twice. The body is one shot, and Retry-After is taken off a 503, which OkHttp would otherwise follow with a second send.
  * [OkHttpClient.Builder.retryOnConnectionFailure] may stay on: OkHttp then only moves to another address while nothing of the body has been written.
+ *
+ * Also gives the client a pool of its own that drops a quiet connection after [SEND_ONCE_IDLE_SECONDS]. Many servers close one after 5 seconds, and a
+ * request written to a connection the server has closed fails, because it may not be sent again. OkHttp only looks for a closed connection after 10.
  */
-internal fun OkHttpClient.Builder.sendBodyOnce(): OkHttpClient.Builder = addInterceptor(Interceptor { chain ->
+internal fun OkHttpClient.Builder.sendBodyOnce(): OkHttpClient.Builder = connectionPool(ConnectionPool(5, SEND_ONCE_IDLE_SECONDS, TimeUnit.SECONDS)).addInterceptor(Interceptor { chain ->
     val request = chain.request()
     val body = request.body
     chain.proceed(if (body == null) request else request.newBuilder().method(request.method, OneShotBody(body)).build())

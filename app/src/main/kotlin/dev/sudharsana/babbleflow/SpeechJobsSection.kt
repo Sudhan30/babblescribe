@@ -71,6 +71,10 @@ internal fun jobStatusLabel(status: String) = when (status) {
 /** The label of the Generate speech button: the busy wording while the job is being queued. */
 internal fun speakButtonLabel(busy: Boolean) = if (busy) R.string.l10n_st_sj_queuing else R.string.l10n_st_sj_generate
 
+/** What the section says when a check or download fails. A job that failed or ran out of time has its own sentence, never the server's words. */
+internal fun jobProblem(c: Context, e: Throwable): String =
+    if (e is JobNotDone) c.getString(if (e.timedOut) R.string.l10n_st_sj_job_slow else R.string.l10n_st_sj_job_failed) else e.shownProblem(c)
+
 /** The label of the check button on a saved job: "Download again" once the audio is already on the phone. */
 internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_st_sj_again else R.string.l10n_st_sj_check
 
@@ -229,7 +233,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (e: Exception) {
-                                message = e.shownProblem(c)
+                                message = jobProblem(c, e)
                             }
                         }
                     }) { Text(stringResource(fetchButtonLabel(local != null))) }

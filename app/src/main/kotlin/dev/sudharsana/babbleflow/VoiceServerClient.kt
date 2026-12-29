@@ -45,6 +45,9 @@ class NoRecordingLibrary:IllegalStateException("Recording library is not activat
 /** The sync switch was turned off while a recording was being uploaded: nothing more of it is sent. */
 class SyncTurnedOff:IllegalStateException()
 
+/** A server job that failed, or did not finish in time ([timedOut]). The message can hold the server's words, so a screen says its own sentence. */
+class JobNotDone(val timedOut:Boolean,message:String):IllegalStateException(message)
+
 /** Nothing of this take may be sent: it is marked [VoiceRecording.DISCARDED], or it is held while history is off. Not a failure and never a retry. */
 class DiscardedRecording:IllegalStateException()
 
@@ -286,11 +289,11 @@ class VoiceServerClient(private val context:Context,
     suspend fun waitForJob(id:String,onStatus:(String)->Unit={}):JSONObject {
         val deadline=System.nanoTime()+MAX_JOB_WAIT_S*1_000_000_000L
         while(true) {
-            check(System.nanoTime()<deadline) {"The server did not finish within 30 minutes"}
+            if(System.nanoTime()>=deadline)throw JobNotDone(true,"The server did not finish within 30 minutes")
             val state=job(id);onStatus(state.getString("status"))
             when(state.getString("status")) {
                 "complete"->return state
-                "failed","interrupted","cancelled"->error(serverSays(state.optString("error","Processing did not complete")))
+                "failed","interrupted","cancelled"->throw JobNotDone(false,serverSays(state.optString("error","Processing did not complete")))
             }
             delay(1000)
         }

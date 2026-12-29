@@ -157,8 +157,9 @@ Return only one finished draft in the requested format, without preamble, analys
         return if(subject!=null)subject.groupValues[1] to lines.drop(1).joinToString("\n").trimStart() else "" to draft
     }
     fun openEmail(c:Context,draft:String) {
-        val (subject,body)=emailParts(draft)
+        val (subject,body)=emailParts(sanitizeInsertedText(draft))
         runCatching {c.startActivity(Intent(Intent.ACTION_SENDTO,Uri.parse("mailto:")).putExtra(Intent.EXTRA_SUBJECT,subject).putExtra(Intent.EXTRA_TEXT,body))}
-            .onFailure {c.notice(c.getString(R.string.l10n_fin_c_no_email_app))}
+            // No app for email, or a text too long for the system to hand over.
+            .onFailure {c.notice(c.getString(if(it is android.content.ActivityNotFoundException)R.string.l10n_fin_c_no_email_app else R.string.recordings_action_failed))}
     }
 }
