@@ -36,6 +36,30 @@ class ShownProblemTest {
         assertEquals(userText(c, PhoneOnly.REWRITE_PAUSED), IllegalStateException(PhoneOnly.REWRITE_PAUSED).shownProblem(c))
     }
 
+    @Test fun `the server screen shows the app's own words and never exception text`() {
+        for (e in listOf(ConnectException(address), IOException(address), IllegalStateException("Unterminated string: private words"))) {
+            val shown = pairedProblem(c, e, R.string.l10n_srv_cannot_reach)
+            assertFalse(shown, shown.contains("192.168") || shown.contains("private words"))
+        }
+        val own = IllegalArgumentException("Enter a model name")
+        assertEquals("Enter a model name", pairedProblem(c, own, R.string.l10n_srv_check_details))
+    }
+
+    @Test fun `server text loses invisible tag characters wherever it is cleaned`() {
+        val hidden = "he" + tag("secret") + "llo"
+        assertEquals("Server says: hello", serverSays(hidden))
+        assertEquals("Server says: " + flag + tag("gbsct") + cancel, serverSays(flag + tag("gbsct") + cancel))
+        val body = JSONObject().put("text", "x").put("words", org.json.JSONArray().put(JSONObject().put("word", hidden).put("start", 0).put("end", 1)))
+            .put("segments", org.json.JSONArray().put(JSONObject().put("text", hidden).put("start", 0).put("end", 1))).toString()
+        val parsed = TimedSpeechParser.parse(body, 30_000)
+        assertEquals("hello", parsed.words!!.single().text)
+        assertEquals("hello", parsed.segments!!.single().text)
+        val scribe = JSONObject().put("words", org.json.JSONArray().put(JSONObject().put("type", "word").put("text", hidden).put("start", 0).put("end", 1))).toString()
+        assertEquals("hello", ScribeAnswer.parse(scribe.byteInputStream(), 30_000).words!!.single().text)
+        val labels = JSONObject().put("notes", org.json.JSONArray()).put("model", hidden).toString()
+        assertEquals("hello", LabelsClient.parse(labels, emptySet()).model)
+    }
+
     @Test fun `a note action that fails on the network does not show the address`() {
         c.appPrefs().edit().clear().commit()
         val own = ProviderProfile("nas", "NAS", "text", "chat", "https://box.ts.net/v1", "m", allowNoKey = true)

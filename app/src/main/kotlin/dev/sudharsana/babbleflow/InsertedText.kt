@@ -9,6 +9,25 @@ private val TAG_CHARACTERS = Regex(
 )
 
 /**
+ * Drops halves of a character that have no partner, then tag characters other than those of the three real flags. In that order one pass is final:
+ * removing a tag can then never join two halves into a new one.
+ */
+internal fun dropHiddenPairs(text: CharSequence): String {
+    val whole = StringBuilder(text.length)
+    var i = 0
+    while (i < text.length) {
+        val c = text[i]
+        when {
+            c.isHighSurrogate() && i + 1 < text.length && text[i + 1].isLowSurrogate() -> { whole.append(c).append(text[i + 1]); i++ }
+            c.isSurrogate() -> {}
+            else -> whole.append(c)
+        }
+        i++
+    }
+    return TAG_CHARACTERS.replace(whole) { it.groups[1]?.value.orEmpty() }
+}
+
+/**
  * Text that leaves BabbleScribe for another app's field. A transcript, model reply or server answer may carry
  * control characters (a stray ESC, NUL or a trailing newline that presses Enter in a chat box), so they never go through.
  * Tab and line feed stay inside the text because dictated lists use them; only a trailing CR or LF is trimmed.
@@ -19,9 +38,6 @@ internal fun sanitizeInsertedText(text: String): String {
     while (i < text.length) {
         val c = text[i]
         when {
-            // A half without its partner goes: otherwise removing what lies between two halves could join them into a new character.
-            c.isHighSurrogate() && i + 1 < text.length && text[i + 1].isLowSurrogate() -> { kept.append(c).append(text[i + 1]); i++ }
-            c.isSurrogate() -> {}
             c == '\r' -> if (i + 1 < text.length && text[i + 1] == '\n') {} else kept.append('\n')
             c == '\n' || c == '\t' -> kept.append(c)
             isBasicHiddenControl(c) -> {}
@@ -29,5 +45,5 @@ internal fun sanitizeInsertedText(text: String): String {
         }
         i++
     }
-    return TAG_CHARACTERS.replace(kept) { it.groups[1]?.value.orEmpty() }.trimEnd('\n', '\r')
+    return dropHiddenPairs(kept).trimEnd('\n', '\r')
 }

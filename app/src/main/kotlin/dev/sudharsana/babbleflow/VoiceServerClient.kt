@@ -17,7 +17,7 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** Server supplied text is shown to the user, so it loses control characters, is cut to 200 characters and says where it came from. */
-internal fun serverSays(text:String):String="Server says: "+text.filter {!isHiddenControl(it)}.trim().take(200)
+internal fun serverSays(text:String):String="Server says: "+dropHiddenPairs(text.filter {!isHiddenControl(it)}).trim().take(200)
 
 /** C0 and C1 controls and the bidirectional overrides and isolates that can disguise text. */
 internal fun isBasicHiddenControl(c:Char)=c<' ' || c.code in 0x7F..0x9F || c.code in 0x202A..0x202E || c.code in 0x2066..0x2069

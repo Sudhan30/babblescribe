@@ -350,5 +350,12 @@ internal fun pairedProblem(c: Context, e: Throwable, @androidx.annotation.String
     e.message == NO_KEY_MESSAGE -> c.getString(R.string.l10n_srv_need_token)
     e.message == COULD_NOT_CONNECT_MESSAGE -> c.getString(R.string.l10n_srv_cannot_connect)
     e is ModelListHttpException -> c.getString(R.string.l10n_srv_http_error, e.code)
-    else -> e.message ?: c.getString(fallback)
+    e.message in SERVER_CHECKS -> e.message!!
+    // Any other message can name an address or quote the server, so only the app's own words are shown.
+    else -> e.shownProblem(c, fallback)
 }
+
+/** The sentences the address and model checks of the server screen throw. */
+private val SERVER_CHECKS = setOf(
+    "Enter a profile name", "Keep credentials in the token field", "Remove query and fragment from the server address", "Enter a model name",
+)
