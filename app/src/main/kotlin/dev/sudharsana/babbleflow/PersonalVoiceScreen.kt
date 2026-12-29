@@ -2,6 +2,7 @@
 
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import dev.sudharsana.babbleflow.ui.components.GroupStyle
 import dev.sudharsana.babbleflow.ui.components.SectionTone
 import androidx.compose.material.icons.rounded.MicOff
@@ -24,7 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -175,7 +175,7 @@ internal val VOICE_REFERENCE_LANGUAGES = listOf("en", "ta")
                 }
             }
             if (candidates == null) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().testTag("voice-candidates-loading"))
+                AppProgress(Modifier.fillMaxWidth().testTag("voice-candidates-loading"))
                 Text(stringResource(R.string.personal_voice_looking), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (candidates.isNullOrEmpty()) {
                 Text(

@@ -9,11 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,7 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.stringResource
+import dev.sudharsana.babbleflow.ui.components.AppSlider
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import dev.sudharsana.babbleflow.ui.theme.tabular
 import kotlinx.coroutines.delay
@@ -131,24 +133,21 @@ fun voiceCandidates(store:VoiceRecordingStore,record:VoiceRecording):List<VoiceC
             delay(250)
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-        IconButton({ player.play(onError = { error = it }) }) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+        FilledTonalIconButton(
+            { player.play(onError = { error = it }) }, Modifier.size(48.dp),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
+        ) {
             Icon(
                 if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 stringResource(if (playing) R.string.audio_pause else R.string.audio_play),
-                tint = MaterialTheme.colorScheme.primary,
+                Modifier.size(24.dp),
             )
         }
         Column(Modifier.weight(1f)) {
-            Slider(
-                position.toFloat(), { position = it.toLong(); player.seek(position) },
-                valueRange = 0f..record.durationMs.coerceAtLeast(1).toFloat(),
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                    inactiveTrackColor = MaterialTheme.colorScheme.outline,
-                ),
-            )
+            AppSlider(position.toFloat(), { position = it.toLong(); player.seek(position) }, 0f..record.durationMs.coerceAtLeast(1).toFloat())
             Text(
                 stringResource(R.string.l10n_st_pb_position, recordingTime(position), recordingTime(record.durationMs)),
                 style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant,

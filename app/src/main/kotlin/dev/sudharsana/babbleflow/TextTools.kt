@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppDropdownMenu
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import androidx.compose.foundation.layout.FlowRow
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -18,10 +20,8 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,7 +47,6 @@ import dev.sudharsana.babbleflow.ui.components.PrimaryButton
 import dev.sudharsana.babbleflow.ui.components.Section
 import dev.sudharsana.babbleflow.ui.components.TextAction
 import dev.sudharsana.babbleflow.ui.components.documentBodyStyle
-import dev.sudharsana.babbleflow.ui.theme.BabbleScribe
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -121,7 +120,7 @@ import kotlinx.coroutines.ensureActive
                         Icon(Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     },
                 )
-                DropdownMenu(choosingFormat, { choosingFormat = false }) {
+                AppDropdownMenu(choosingFormat, { choosingFormat = false }) {
                     DraftFormat.picker.forEach { option ->
                         DropdownMenuItem(
                             text = { Text(c.getString(option.labelRes)) },
@@ -229,7 +228,7 @@ import kotlinx.coroutines.ensureActive
             SendConfirmLine(confirm)
             if (unsaved != null) Text(userText(c, unsaved), Modifier.testTag("draft-save-first"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = BabbleScribe.colors.hairline)
+                AppProgress(Modifier.fillMaxWidth())
             }
             if (message.isNotBlank()) {
                 Text(userText(c, message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

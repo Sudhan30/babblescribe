@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.QuietButton
 import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +18,6 @@ import dev.sudharsana.babbleflow.ui.components.DialogText
 import dev.sudharsana.babbleflow.ui.components.InlineStatus
 import dev.sudharsana.babbleflow.ui.components.ListRow
 import dev.sudharsana.babbleflow.ui.components.PrimaryButton
-import dev.sudharsana.babbleflow.ui.components.SecondaryButton
 import dev.sudharsana.babbleflow.ui.components.StatusKind
 
 /** Whether a note offers Transcribe again (ADR-006 section 2): it needs its recording, and Save notes in history on to keep the versions. */
@@ -265,7 +265,7 @@ internal object TranscribeAgainPlan {
                     { if (ready && sendArmed) onRun(TranscribeAgainPlan.override(chosen, TranscribeAgainPlan.effectivePolish(c, polish), outside)) },
                     Modifier.fillMaxWidth(), enabled = ready && sendArmed,
                 )
-                SecondaryButton(c.getString(R.string.cancel), onDismiss, Modifier.fillMaxWidth())
+                QuietButton(c.getString(R.string.cancel), onDismiss, Modifier.fillMaxWidth())
             })
         },
     ) {

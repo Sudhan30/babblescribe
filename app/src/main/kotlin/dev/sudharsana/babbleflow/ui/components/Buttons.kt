@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow.ui.components
 
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -11,7 +12,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -41,20 +41,32 @@ import androidx.compose.ui.unit.dp
     ) { ButtonLabel(text, icon) }
 }
 
-/** Hairline outline, ink text. For the second action next to a [PrimaryButton]. */
+/**
+ * Soft teal fill with an outline edge. For the second action next to a [PrimaryButton]. The edge marks the button's shape, because the
+ * soft fill alone is too faint against paper. Disabled it loses the edge and turns muted on a neutral fill.
+ */
 @Composable internal fun SecondaryButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null,
 ) {
-    OutlinedButton(
+    Button(
         onClick, modifier.heightIn(min = 48.dp), enabled = enabled, shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+        elevation = null,
+        border = if (enabled) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
     ) { ButtonLabel(text, icon) }
 }
 
+/** Plain teal text, 48dp. The quiet way out under a [PrimaryButton], such as the Cancel that only closes a sheet. */
+@Composable internal fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick, modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) { ButtonLabel(text, null) }
+}
+
 /**
- * A chip that runs one action. Enabled chips use the same outline as [SecondaryButton] and ink text, so an unselected
- * chip never reads as disabled. Disabled chips keep muted but readable text (at least 4.5:1) with the faint hairline outline.
+ * A chip that runs one action. Enabled chips have the same outline colour as the [SecondaryButton] edge, with ink text and
+ * no fill, so an unselected chip never reads as disabled. Disabled chips keep muted but readable text (at least 4.5:1) with the faint hairline outline.
  */
 @Composable internal fun ActionChip(
     onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
