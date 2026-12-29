@@ -88,7 +88,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-            message = userText(c, e.message.orEmpty())
+            message = e.shownProblem(c)
         }
     }
     Column(Modifier.padding(top = Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
@@ -124,7 +124,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (e: Exception) {
-                        message = userText(c, e.message.orEmpty())
+                        message = e.shownProblem(c)
                     } finally {
                         busy = false
                     }
@@ -152,7 +152,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
             scope.launch {
                 runCatching {
                     withContext(Dispatchers.IO) { c.contentResolver.openOutputStream(uri)!!.use { generated.exportWav(id, it) } }
-                }.onFailure { message = userText(c, it.message.orEmpty()) }
+                }.onFailure { message = it.shownProblem(c) }
             }
         }
     }
@@ -208,7 +208,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (e: Exception) {
-                                    message = userText(c, e.message.orEmpty())
+                                    message = e.shownProblem(c)
                                 }
                             }
                         }) { Text(stringResource(R.string.l10n_st_sj_share)) }
@@ -219,7 +219,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                         scope.launch {
                             try {
                                 val client = VoiceServerClient(c)
-                                check(client.serverUrl == job.getString("server")) { c.getString(R.string.l10n_st_sj_pair_original) }
+                                if (client.serverUrl != job.getString("server")) throw UserFacing(c.getString(R.string.l10n_st_sj_pair_original))
                                 client.submit("speech", job.getString("text"), job.getString("language"), job.getString("voice_id"), id = id)
                                 val done = client.waitForJob(id) { status = it.takeIf { s -> s in KNOWN_JOB_STATUSES } ?: "unknown" }
                                 status = done.getString("status").takeIf { it in KNOWN_JOB_STATUSES } ?: "unknown"
@@ -229,7 +229,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (e: Exception) {
-                                message = userText(c, e.message.orEmpty())
+                                message = e.shownProblem(c)
                             }
                         }
                     }) { Text(stringResource(fetchButtonLabel(local != null))) }
@@ -237,12 +237,12 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                         scope.launch {
                             runCatching {
                                 val client = VoiceServerClient(c)
-                                check(client.serverUrl == job.getString("server")) { c.getString(R.string.l10n_st_sj_pair_original) }
+                                if (client.serverUrl != job.getString("server")) throw UserFacing(c.getString(R.string.l10n_st_sj_pair_original))
                                 client.cancel(id)
                                 status = "cancelled"
                                 job.put("status", status)
                                 speechJobs(c).importMember(id, "manifest", job.toString().toByteArray())
-                            }.onFailure { message = userText(c, it.message.orEmpty()) }
+                            }.onFailure { message = it.shownProblem(c) }
                         }
                     }) { Text(stringResource(R.string.l10n_st_sj_cancel)) }
                     if (local != null) {
@@ -250,12 +250,12 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                             scope.launch {
                                 runCatching {
                                     val client = VoiceServerClient(c)
-                                    check(client.serverUrl == job.getString("server")) { c.getString(R.string.l10n_st_sj_pair_original) }
+                                    if (client.serverUrl != job.getString("server")) throw UserFacing(c.getString(R.string.l10n_st_sj_pair_original))
                                     client.cancel(id)
                                     generated.delete(id)
                                     speechJobs(c).delete(id)
                                     revision++
-                                }.onFailure { message = userText(c, it.message.orEmpty()) }
+                                }.onFailure { message = it.shownProblem(c) }
                             }
                         }) { Text(stringResource(R.string.l10n_st_sj_delete)) }
                     }

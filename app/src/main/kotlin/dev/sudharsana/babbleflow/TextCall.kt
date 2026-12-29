@@ -77,10 +77,10 @@ object TextCall {
     /** The own network base. It asks [ownNetworkDns] at lookup time, not when it is built, so a test that swaps the resolver is still heard. */
     @Volatile private var ownNetworkBase = newOwnNetworkBase()
 
-    private fun newPrivateBase() = lazy { OkHttpClient.Builder().privateHttpOnly().followRedirects(false).followSslRedirects(false).build() }
+    private fun newPrivateBase() = lazy { OkHttpClient.Builder().privateHttpOnly().sendBodyOnce().followRedirects(false).followSslRedirects(false).build() }
 
     private fun newOwnNetworkBase() = lazy {
-        OkHttpClient.Builder().privateHttpOnly().ownNetworkOnly(object : okhttp3.Dns { override fun lookup(hostname: String) = ownNetworkDns.lookup(hostname) })
+        OkHttpClient.Builder().privateHttpOnly().sendBodyOnce().ownNetworkOnly(object : okhttp3.Dns { override fun lookup(hostname: String) = ownNetworkDns.lookup(hostname) })
             .followRedirects(false).followSslRedirects(false).build()
     }
 
@@ -97,7 +97,7 @@ object TextCall {
             .apply { if (waitAll) readTimeout(seconds, TimeUnit.SECONDS) }.build()
             .also { built?.invoke(it) }
 
-    /** How long after the first pass the second one runs, so a connection freed by the cancelled calls (an HTTP/2 stream reset) is closed too. */
+    /** How long after the first pass the second one runs, so a connection freed by the cancelled calls is closed too. */
     internal const val EVICT_RETRY_MS = 1_500L
 
     /**

@@ -27,8 +27,15 @@ internal fun Throwable.userProblem(c: Context, @androidx.annotation.StringRes fa
 }
 private const val MAX_PROBLEM_CHARS = 300
 
-/** The message when the app itself wrote it for the reader ([UserFacing] or a key [UserText] knows), else null. */
-internal fun Throwable.appSentence(): String? = message?.takeIf { this is UserFacing || it in UserText.known }
+/** The message when the app itself wrote it for the reader ([UserFacing], a key [UserText] knows or a rewrite check), else null. */
+internal fun Throwable.appSentence(): String? = message?.takeIf {
+    this is UserFacing || it in UserText.known || it in TranscriptRewrite.SENTENCES || it in POLISHED_IN_SENTENCES
+}
+
+private val POLISHED_IN_SENTENCES = setOf(
+    PolishedIn.NOT_IN_LANGUAGE, PolishedIn.CHANGED_NUMBER, PolishedIn.EMPTY_OR_LONG, PolishedIn.ECHOED,
+    PolishedIn.DROPPED_NEGATION, PolishedIn.CHANGED_DAY, PolishedIn.LEFT_OUT,
+)
 
 /**
  * What a screen shows for any failure: the app's own sentence in the phone's language, else [userProblem]. Exception text from the network, a parser or

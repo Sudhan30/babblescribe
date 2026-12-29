@@ -345,7 +345,7 @@ class VoiceServerClient(private val context:Context,
         const val MAX_ERROR_BODY=64L*1024
         const val MAX_JOB_WAIT_S=30*60L
         const val MAX_SPEECH_BYTES=200L*1024*1024
-        private val client=OkHttpClient.Builder().privateHttpOnly().followRedirects(false).followSslRedirects(false).callTimeout(180,TimeUnit.SECONDS).build()
+        private val client=OkHttpClient.Builder().privateHttpOnly().sendBodyOnce().followRedirects(false).followSslRedirects(false).callTimeout(180,TimeUnit.SECONDS).build()
         /** Text requests (rewrite) go through [TextCall]'s builder, with the same rules and the same 180 s call timeout. */
         internal val textClient by lazy {TextCall.client(180)}
     }

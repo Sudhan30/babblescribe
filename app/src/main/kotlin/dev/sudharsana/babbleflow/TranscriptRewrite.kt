@@ -70,6 +70,12 @@ Return only one finished draft in the requested format, without preamble, analys
     const val DROPPED_NEGATION="The result dropped a 'not' · your original is kept"
     const val DROPPED_NO="The result dropped a 'no' · your original is kept"
     const val SERVER_CANNOT="Your server cannot do this yet"
+    private const val EXPANDED="The draft expanded too much; your original is preserved"
+    private const val NEW_NUMBER="The draft introduced a number; your original is preserved"
+    private const val LOST_SCRIPT="The draft lost text in your original script; your original is preserved"
+    private const val TOO_LONG_INPUT="Choose up to 100,000 characters for one draft"
+    /** The sentences the checks here throw with `require`, which a screen may show as they are (see [shownProblem]). */
+    internal val SENTENCES:Set<String> by lazy {setOf(NOT_SHORTER,DROPPED_NEGATION,DROPPED_NO,EXPANDED,NEW_NUMBER,LOST_SCRIPT,TOO_LONG_INPUT)}
     /** True when [text] holds a negation that stands: the paired server's negation.py, ported once in [NegationRules]. */
     internal fun hasNegation(text:String,output:String?=null)=NegationRules.hasNegation(text,output)
     /** Presence only: [output] may word the negation differently ("did not" for "didn't"). */
@@ -89,15 +95,16 @@ Return only one finished draft in the requested format, without preamble, analys
         require(!hasNegation(original,output) || keepsNegation(output)) { DROPPED_NEGATION }
         require(!NegationRules.swappedForYes(original, output)) { DROPPED_NO }
         TextMeaning.requirePreserved(original, output)
-        require(output.isNotBlank() && output.length<=original.length*5L+600) {"The draft expanded too much; your original is preserved"}
+        require(output.isNotBlank() && output.length<=original.length*5L+600) {EXPANDED}
         // Organization can reorder or deduplicate facts; explicit self-corrections can remove old numbers.
         // Reject invented numeric values, rather than forbidding a change in ordering.
         val numbers=Regex("\\p{N}+")
         val known=numbers.findAll(original).map {it.value}.toSet()
-        val content=output.replace(Regex("(?m)^\\s*\\d{1,3}[.)]\\s+"),"")
+        // A list number. The space before it never crosses a line, so an answer made of line breaks stays quick.
+        val content=output.replace(Regex("(?m)^[ \\t]*\\d{1,3}[.)]\\s+"),"")
             .replace(Regex(":00\\b"),"")
-        require(numbers.findAll(content).all {it.value in known}) {"The draft introduced a number; your original is preserved"}
-        require(!original.any {it in '\u0B80'..'\u0BFF'} || output.any {it in '\u0B80'..'\u0BFF'}) {"The draft lost text in your original script; your original is preserved"}
+        require(numbers.findAll(content).all {it.value in known}) {NEW_NUMBER}
+        require(!original.any {it in '\u0B80'..'\u0BFF'} || output.any {it in '\u0B80'..'\u0BFF'}) {LOST_SCRIPT}
     }
     /**
      * [privateTake] is the caller's own knowledge that the words are private. It is OR'd with the Private session switch, read here at call time,
@@ -106,19 +113,19 @@ Return only one finished draft in the requested format, without preamble, analys
     suspend fun rewrite(c:Context,text:String,style:String,useServer:Boolean,format:String="note",instructions:String="",privateTake:Boolean,targetLanguage:String?=null):String=withContext(Dispatchers.IO) {
         val live=RecordingRuntime.peek()?.state?.value
         val privateTake=privateTake || live?.gatesPrivate==true
-        require(text.isNotBlank() && text.length<=MAX_INPUT_CHARS) {"Choose up to 100,000 characters for one draft"}
+        require(text.isNotBlank() && text.length<=MAX_INPUT_CHARS) {TOO_LONG_INPUT}
         val system=prompt(style,format,instructions,targetLanguage)
         // Writing needs a text model and none runs on this phone yet. This is the last stop before either route (paired server or connection).
         if(PhoneOnly.isOn())error(PhoneOnly.REWRITE_PAUSED)
         val output=if(useServer) {
             val paired = runCatching { PairedServer.capture(c) }.getOrNull()
-            check(paired != null) { "Pair with your private GPU server first, or choose a text model / API key below" }
+            if (paired == null) throw UserFacing("Pair with your private GPU server first, or choose a text model / API key below")
             // A format the server does not list is never sent: older servers would answer 422.
             if(format==DraftFormat.CONCISE.id)check(RewriteCapability.formats(c)?.contains(DraftFormat.CONCISE.id)==true) {SERVER_CANNOT}
             if(format==PolishedIn.FORMAT)check(RewriteCapability.formats(c)?.contains(PolishedIn.FORMAT)==true && RewriteCapability.languages(c)?.contains(targetLanguage)==true) {SERVER_CANNOT}
             VoiceServerClient(c,ownNetworkOnly=false).rewrite(text,style,format,instructions,privateTake,RewriteCapability.callSecondsKnown(c),targetLanguage)
         } else {
-            val (profile,key)=WritingChoices.route(c) ?: error("No writing connection chosen. Tap 'Choose a writing connection' below, or turn on 'Use my private server for writing'.")
+            val (profile,key)=WritingChoices.route(c) ?: throw UserFacing("No writing connection chosen. Tap 'Choose a writing connection' below, or turn on 'Use my private server for writing'.")
             profile.validate(key)
             val cloudAllowed=SpeechFlows.load(c).cloudAllowed
             if(TextGate.cloudBlocked(profile,privateTake,cloudAllowed))error(TextGate.refusal())
@@ -133,8 +140,8 @@ Return only one finished draft in the requested format, without preamble, analys
                 draft=PostProcessor.parseResponse(body).let {it.text ?: error(it.error ?: "Draft could not be completed")}
             }) {
                 is TextResult.Ok->draft
-                is TextResult.Http->error("Text connection returned HTTP ${r.status}. Your original is kept.")
-                is TextResult.TooLarge->error("Text response too large")
+                is TextResult.Http->throw UserFacing("Text connection returned HTTP ${r.status}. Your original is kept.")
+                is TextResult.TooLarge->throw UserFacing("Text response too large")
                 is TextResult.Failed->throw r.error
             }
         }

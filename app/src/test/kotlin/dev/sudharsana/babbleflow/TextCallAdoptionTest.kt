@@ -35,7 +35,7 @@ class TextCallAdoptionTest {
             assertFalse(client.followRedirects); assertFalse(client.followSslRedirects)
             assertTrue("the On this phone only gate runs before a connection", client.interceptors.contains(PhoneOnly.interceptor))
             assertTrue("and again once one is open", client.networkInterceptors.contains(PhoneOnly.interceptor))
-            assertEquals("the private HTTP rule is the second network interceptor", 2, client.networkInterceptors.size)
+            assertEquals("the gate, the private HTTP rule and the one send rule", 3, client.networkInterceptors.size)
             assertNull("the system proxy choice is untouched", client.proxy)
             assertSame(Dns.SYSTEM, client.dns)
         }
@@ -74,11 +74,11 @@ class TextCallAdoptionTest {
         for (client in listOf(a, b)) {
             assertFalse(client.followRedirects); assertFalse(client.followSslRedirects)
             assertTrue(client.interceptors.contains(PhoneOnly.interceptor)); assertTrue(client.networkInterceptors.contains(PhoneOnly.interceptor))
-            assertEquals("private HTTP rule and the own network address check", 3, client.networkInterceptors.size)
+            assertEquals("the gate, the private HTTP rule, the one send rule and the own network address check", 4, client.networkInterceptors.size)
             assertEquals(Proxy.NO_PROXY, client.proxy)
             assertTrue(client.dns !== Dns.SYSTEM)
         }
-        assertFalse("the plain variant has no own network rule", TextCall.client(10).networkInterceptors.size == 3)
+        assertEquals("the plain variant has no own network rule", 3, TextCall.client(10).networkInterceptors.size)
     }
 
     @Test fun `the own network client still refuses a public address and asks the current resolver`() {

@@ -3,6 +3,7 @@ package dev.sudharsana.babbleflow
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONException
 import org.json.JSONObject
 
 object TranscriberClient {
@@ -18,6 +19,9 @@ object TranscriberClient {
             obj.has("error") -> Result(null, serverSays(obj.getJSONObject("error").getString("message")))
             else -> Result(null, "Unknown response")
         }
+    } catch (_: JSONException) {
+        // A parser message can quote the server's answer.
+        Result(null, "Unknown response")
     } catch (e: Exception) {
         Result(null, e.message ?: "Parse error")
     }

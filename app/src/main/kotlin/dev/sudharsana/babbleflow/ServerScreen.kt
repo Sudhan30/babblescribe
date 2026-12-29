@@ -177,6 +177,8 @@ private data class PairedJoin(val connection: Connection, val model: String, val
             model = cfg.model
             language = cfg.language
             http = Distribution.allowPlainHttp && cfg.allowHttp
+            // Opens the switch and its warning: a code can turn plain HTTP on.
+            if (http) advanced = true
             messageKind = StatusKind.Success
             message = c.getString(R.string.l10n_srv_imported)
             paste = false

@@ -510,6 +510,10 @@ private fun stillChanged(c: Context, id: String, before: Connection?, beforeSlot
             else -> R.string.flowscr_join_body_first
         }
         DialogText(stringResource(bodyRes, connection.name, host))
+        // A setup code can turn plain HTTP on, and the host alone does not show it.
+        if (connection.baseUrl.trim().startsWith("http://", ignoreCase = true)) {
+            InlineStatus(stringResource(R.string.l10n_srv_allow_http_sub), kind = StatusKind.Problem)
+        }
         chip?.let { text ->
             Surface(
                 shape = MaterialTheme.shapes.small,
