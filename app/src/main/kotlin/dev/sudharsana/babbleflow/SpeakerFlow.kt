@@ -133,7 +133,7 @@ object SpeakerFlows {
     fun save(c: Context, flow: SpeakerFlow) {
         val connections = Connections.all(c)
         flow.problem { id -> connections.firstOrNull { it.id == id }?.kind }?.let { throw IllegalArgumentException(it) }
-        c.appPrefs().edit().putString(KEY, flow.json().toString()).apply()
+        VoiceSyncWorker.resumingAfterOk(c) { c.appPrefs().edit().putString(KEY, flow.json().toString()).apply() }
     }
 
     /**

@@ -213,14 +213,14 @@ object SpeechFlows {
      * Stores [requested]. `cloud_allowed` is the one field it never takes from the caller: it reads the stored value again inside its own write
      * and keeps that, so a writer that read the flow before the switch changed cannot turn it back ([setCloudAllowed] is the only writer).
      */
-    fun save(c: Context, requested: SpeechFlow) = write(c, requested, checked = false)
+    fun save(c: Context, requested: SpeechFlow) = VoiceSyncWorker.resumingAfterOk(c) { write(c, requested, checked = false) }
 
     /**
      * [save] for a caller that must know the flow is stored when it returns: the same validation, one checked `commit()`, and the legacy mirror as
      * best effort. A refused commit writes the previous text back and throws, so a throw always means "not stored". A mirror that fails is
      * written again by the next save.
      */
-    internal fun saveChecked(c: Context, requested: SpeechFlow) = write(c, requested, checked = true)
+    internal fun saveChecked(c: Context, requested: SpeechFlow) = VoiceSyncWorker.resumingAfterOk(c) { write(c, requested, checked = true) }
 
     private fun write(c: Context, requested: SpeechFlow, checked: Boolean) {
         val connections = Connections.all(c)

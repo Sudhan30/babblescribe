@@ -35,11 +35,12 @@ class PairedSyncTest : PolishStylesFixture() {
         VoiceRecordingStore.resetForTest()
         store = VoiceRecordingStore.get(c)
         store.entries().forEach { store.delete(it.id) }
+        queueRoot.deleteRecursively()
         recording("take", "complete")
     }
 
     @After fun stop() {
-        server.shutdown(); VoiceRecordingStore.resetForTest(); PhoneOnly.reset(); bindPhoneOnlyOff(); FakeAndroidKeyStore.remove(); PairedForgets.resetForTest()
+        server.shutdown(); queueRoot.deleteRecursively(); VoiceRecordingStore.resetForTest(); PhoneOnly.reset(); bindPhoneOnlyOff(); FakeAndroidKeyStore.remove(); PairedForgets.resetForTest()
     }
 
     private fun ok(request: RecordedRequest) = MockResponse().setBody(when {
@@ -101,7 +102,7 @@ class PairedSyncTest : PolishStylesFixture() {
         val forgotten = java.util.concurrent.CountDownLatch(1)
         onRequest = { r -> if ("/chunks/" in r.path!!) try { Connections.forgetPairedServer(c) } finally { forgotten.countDown() }; ok(r) }
         pass()
-        forgotten.await()
+        assertTrue("a chunk went and the server was forgotten", forgotten.await(20, java.util.concurrent.TimeUnit.SECONDS))
         assertEquals(1, chunks().size)
         val seen = requests.size
         assertEquals(ListenableWorker.Result.success(), pass())
@@ -141,6 +142,90 @@ class PairedSyncTest : PolishStylesFixture() {
         assertEquals(ListenableWorker.Result.success(), pass())
         assertEquals("only the question, never a recording", listOf("GET /capabilities", "GET /capabilities"), requests.toList())
         assertEquals(0, store.get("take").syncedChunks)
+    }
+
+    private val queueRoot get() = java.io.File(c.noBackupFilesDir, "voice-deletions")
+
+    /** A server delete that waits, written as the queue writes it, without scheduling anything. */
+    private fun queueDelete() = VoiceRecordingStore(queueRoot, AesHistoryCipher.android()).importMember("deleted", "manifest",
+        org.json.JSONObject().put("id", "deleted").put("server", server.url("/").toString()).put("key", "token").put("http", true).toString().toByteArray())
+
+    /** A server delete that waits and cannot be sent: the server answers the delete with an error, and everything else as [other] says. */
+    private fun waitingDelete(other: (RecordedRequest) -> MockResponse) {
+        queueDelete()
+        onRequest = { if (it.method == "DELETE") MockResponse().setResponseCode(500) else other(it) }
+    }
+
+    @Test fun `a waiting delete is still retried when the server has no recordings feature`() {
+        pair()
+        waitingDelete { MockResponse().setBody("{\"recording_library\":false}") }
+        assertEquals(ListenableWorker.Result.retry(), pass())
+    }
+
+    @Test fun `a waiting delete is still retried when the token is refused`() {
+        pair()
+        waitingDelete { MockResponse().setResponseCode(401) }
+        assertEquals(ListenableWorker.Result.retry(), pass())
+    }
+
+    @Test fun `a waiting delete is still retried when the token is gone`() {
+        pair()
+        waitingDelete { ok(it) }
+        SecureKeyStorage.saveProfileApiKey(c, PAIRED_SERVER_ID, "")
+        assertEquals(ListenableWorker.Result.retry(), pass())
+        assertEquals(emptyList<String>(), chunks())
+    }
+
+    /** The server in the speech flow, and then its address changed: the step waits for the person's OK. */
+    private fun heldSpeechStep() {
+        pair()
+        SpeechFlows.addToFlow(c, PAIRED_SERVER_ID, "m", "auto")
+        val moved = server.url("/").toString().replace(server.hostName, "127.0.0.2")
+        Connections.pairServer(c, "GPU", moved, "token", true, "m", "auto")
+        Connections.pairServer(c, "GPU", server.url("/").toString(), "token", true, "m", "auto")
+        assertTrue(SpeechFlows.load(c).steps.single { it.target == PAIRED_SERVER_ID }.held)
+    }
+
+    @Test fun `a server whose step waits for the person's OK gets no recording`() {
+        heldSpeechStep()
+        endsQuietly()
+    }
+
+    @Test fun `a held polishing step holds the recordings back too, until it is confirmed`() {
+        pair()
+        val held = PolishFlow(1, true, listOf(FlowStep(PAIRED_SERVER_ID, addedAt = 1, held = true)))
+        PolishFlows.save(c, held, validate = false)
+        endsQuietly()
+        val work = emptyWorkManager()
+        PolishFlows.save(c, held.copy(steps = held.steps.map { it.copy(held = false) }), validate = false)
+        assertEquals(1, scheduled(work))
+    }
+
+    private fun emptyWorkManager(): androidx.work.WorkManager {
+        runCatching { androidx.work.WorkManager.initialize(c, androidx.work.Configuration.Builder().build()) }
+        val work = androidx.work.WorkManager.getInstance(c)
+        work.cancelUniqueWork(VoiceSyncWorker.WORK_NAME).result.get()
+        work.pruneWork().result.get()
+        assertEquals(0, scheduled(work))
+        return work
+    }
+    private fun scheduled(work: androidx.work.WorkManager) = work.getWorkInfosForUniqueWork(VoiceSyncWorker.WORK_NAME).get().count { !it.state.isFinished }
+
+    @Test fun `waiting deletes are still sent while a step is held`() {
+        heldSpeechStep()
+        queueDelete()
+        assertEquals(ListenableWorker.Result.success(), pass())
+        assertEquals(listOf("DELETE /recordings/deleted"), requests.toList())
+    }
+
+    @Test fun `the person's OK schedules the sync and the recordings go`() {
+        heldSpeechStep()
+        val work = emptyWorkManager()
+        SpeechFlows.addToFlow(c, PAIRED_SERVER_ID, "m", "auto")
+        assertEquals(1, scheduled(work))
+        work.cancelUniqueWork(VoiceSyncWorker.WORK_NAME).result.get()
+        assertEquals(ListenableWorker.Result.success(), pass())
+        assertEquals(1, chunks().size)
     }
 
     @Test fun `a server that is down is still tried again`() {

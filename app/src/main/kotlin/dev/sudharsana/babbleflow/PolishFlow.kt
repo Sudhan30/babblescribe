@@ -114,7 +114,7 @@ object PolishFlows {
     fun save(c: Context, flow: PolishFlow, validate: Boolean = true) {
         val connections = Connections.all(c)
         if (validate) flow.problem { id -> connections.firstOrNull { it.id == id }?.kind }?.let { throw IllegalArgumentException(it) }
-        c.appPrefs().edit().putString(KEY, flow.json().toString()).putBoolean("use_post_processing", flow.enabled).apply()
+        VoiceSyncWorker.resumingAfterOk(c) { c.appPrefs().edit().putString(KEY, flow.json().toString()).putBoolean("use_post_processing", flow.enabled).apply() }
     }
 
     /** Replaces the flow with one step (setup helpers and tests; the Polishing flow screen edits the flow step by step). An unchanged, unheld step keeps its id and consent time. */
