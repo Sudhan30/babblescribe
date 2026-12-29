@@ -480,7 +480,7 @@ class DictationOverlayService : AccessibilityService() {
                     if(!locked && !AppVisibility.isVisible)controller.consumeClipboardText()?.let {text->
                         // The words as recognised, before polishing: only they can make a command.
                         val said=session.text?.let {it.heard ?: it.original}.orEmpty()
-                        val command=CommandProcessor.detect(said,text,session.commandPhrase.orEmpty(),session.text?.language)
+                        val command=CommandProcessor.detect(said,text,session.commandPhrase.orEmpty(),fillerLanguage(session.text?.language))
                         if(sessionProviders?.commands==true && session.commandPhrase!=null && originalTargetValid() && command!=null) {
                             state=State.TRANSCRIBING;commandRunning=true;applyPill(OverlayPill.command(pillWords))
                             val privateTake=session.privateResult
@@ -2297,12 +2297,23 @@ class DictationOverlayService : AccessibilityService() {
         )
     }
 
+    /**
+     * The language whose hesitation sounds may stand before a command: the reported one, else the one the person chose, else English. With
+     * several chosen, one that is not English wins, so a sound that is a word there is never skipped.
+     */
+    private fun fillerLanguage(reported: String?): String {
+        reported?.takeIf { it.isNotBlank() && it != "auto" }?.let { return it }
+        val chosen = TranscriptionLanguages.saved(prefs())
+        return chosen.singleOrNull() ?: chosen.firstOrNull { it != "en" } ?: "en"
+    }
+
     /** Why a command gave nothing, in the app's words only: an exception message or a server's own text is never shown over another app. */
     private fun commandProblem(result: CommandProcessor.Result, route: SessionProviders): String {
         val error = result.error ?: return getString(R.string.empty_response)
         // A rejected key, no credit and a busy service each have something the person can do about them.
         val status = HTTP_STATUS.matchEntire(error)?.groupValues?.get(1)?.toInt() ?: (result.cause as? VoiceServerError)?.status
-        val note = when (status?.let { ProviderFailures.kindOf(it, false) }) {
+        val spent = result.noCredit || (result.cause as? VoiceServerError)?.code == "daily_budget_exceeded"
+        val note = when (if (spent) FailureKind.QUOTA_EXHAUSTED else status?.let { ProviderFailures.kindOf(it, false) }) {
             FailureKind.KEY_REJECTED -> if (route.paired != null) ConnectionNote.TOKEN_NOT_ACCEPTED else ConnectionNote.KEY_NOT_ACCEPTED
             FailureKind.QUOTA_EXHAUSTED -> ConnectionNote.OUT_OF_CREDIT
             FailureKind.RATE_LIMITED -> ConnectionNote.BUSY

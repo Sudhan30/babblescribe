@@ -106,4 +106,28 @@ class CommandProcessorTest {
         // Words the recogniser heard after the filler stay dictated words.
         assertNull(CommandProcessor.detect("Um, hello BabbleScribe command, summarize", "BabbleScribe Command, summarize", trigger, "en"))
     }
+
+    @Test fun `an apostrophe hyphen underscore or joiner carries the word on`() {
+        for (said in listOf("command's been great", "command\u2019s been great", "command-line tools", "command\u2010line", "command_line",
+            "command\u200Cline", "command\u200Dline")) {
+            assertNull(said, detect("babble scribe $said", "BabbleScribe Command, summarize"))
+            assertNull(said, detect("hello babble scribe $said", "Hello. BabbleScribe command, summarize"))
+        }
+    }
+
+    @Test fun `punctuation after the phrase still ends the word`() {
+        for (said in listOf("command - summarize", "command, summarize", "command: summarize", "command. summarize", "command\u2014summarize"))
+            assertNotNull(said, detect("BabbleScribe $said", "BabbleScribe Command, summarize"))
+        assertNotNull(detect("BabbleScribe command 'summarize'", "BabbleScribe Command, summarize"))
+    }
+
+    @Test fun `katakana runs on after a phrase that ends in katakana`() {
+        val phrase = "\u30b3\u30de\u30f3\u30c9"
+        val line = "\u30e9\u30a4\u30f3"
+        for (said in listOf("$phrase$line", "$phrase\u30fc")) assertNull(said, CommandProcessor.detect(said, "$phrase$line", phrase))
+        // Hiragana and kanji after it are the instruction.
+        val japanese = "\u8981\u7d04\u3057\u3066"
+        assertEquals(leading(japanese), CommandProcessor.detect("$phrase$japanese", "$phrase$japanese", phrase))
+    }
 }
+

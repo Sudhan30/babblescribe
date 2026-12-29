@@ -317,6 +317,59 @@ class OverlayCommandFailureTest {
             } finally { s.shutdown() }
         }
     }
+
+    private fun finishedWithUm(language: String?, text: String = "BabbleScribe Command, make it formal") = shared(StudioState(phase = StudioPhase.READY,
+        sessionId = UUID.randomUUID().toString(), source = "overlay", commandPhrase = "BabbleScribe Command", copyPending = true, quickCapture = true,
+        text = StudioText("Um, BabbleScribe command, make it formal", text, language = language)))
+
+    @Test fun `an um before the phrase counts when no language is reported or chosen`() {
+        val t = target()
+        serve(answer("Formal words"))
+        finishedWithUm(null)
+        awaitIdling("the replacement") { t.set == "Formal words" }
+    }
+
+    @Test fun `an um that polishing kept does not turn the command into dictated words`() {
+        val t = target()
+        serve(answer("Formal words"))
+        finishedWithUm(null, "Um, BabbleScribe command, make it formal")
+        awaitIdling("the replacement") { t.set == "Formal words" }
+    }
+
+    @Test fun `um is a word when the reported or the chosen language says so`() {
+        val t = target()
+        val s = serve(answer("Formal words"))
+        finishedWithUm("de")
+        app.appPrefs().edit().putStringSet(TranscriptionLanguages.PREF_KEY, setOf("de")).commit()
+        finishedWithUm(null)
+        app.appPrefs().edit().putStringSet(TranscriptionLanguages.PREF_KEY, setOf("en", "de")).commit()
+        finishedWithUm(null)
+        Thread.sleep(300); idle()
+        assertEquals(0, s.requestCount); assertEquals(null, t.set)
+    }
+
+    @Test fun `a 429 for no credit says so, and a plain one says busy`() {
+        Assume.assumeTrue(Distribution.allowPlainHttp)
+        for ((body, sentence) in listOf("""{"error":{"code":"insufficient_quota"}}""" to app.getString(R.string.cm_out_of_credit, "this service"),
+            """{"error":{"code":"rate_limit_exceeded"}}""" to app.getString(R.string.cm_busy))) {
+            target()
+            val s = MockWebServer().apply { enqueue(MockResponse().setResponseCode(429).setBody(body)); start() }
+            try {
+                route(s.url("/v1").toString())
+                ShadowToast.reset()
+                command(dictated = null); toasted(); idle()
+                assertEquals(body, app.getString(R.string.command_failed, sentence), ShadowToast.getTextOfLatestToast())
+            } finally { s.shutdown() }
+        }
+    }
+
+    @Test fun `a paired server's spent daily limit is not called busy`() {
+        val problem = DictationOverlayService::class.java.declaredMethods.first { it.name == "commandProblem" }.apply { isAccessible = true }
+        route("http://localhost")
+        val spent = VoiceServerError("daily_budget_exceeded", "private words", 429)
+        val shown = problem.invoke(service, CommandProcessor.Result(null, spent.message, spent), field("sessionProviders").get(service)) as String
+        assertEquals(service.connectionNote(ConnectionNote.OUT_OF_CREDIT, ""), shown)
+    }
 }
 
 /** A system that refuses the clipboard write, as it does for a write too large to cross to it. */

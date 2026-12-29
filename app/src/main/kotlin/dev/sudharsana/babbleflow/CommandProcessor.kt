@@ -15,10 +15,13 @@ import kotlinx.coroutines.launch
  * exists specifically to act on instructions, but only these four kinds. */
 object CommandProcessor {
     /** [error] and [cause] are for code and tests. A surface words them itself: they can hold a server's own text or address. */
-    data class Result(val text: String?, val error: String?, val cause: Throwable? = null)
+    data class Result(val text: String?, val error: String?, val cause: Throwable? = null,
+                      /** A 429 that says the allowance is used up, not that the service is busy. Only this flag is kept of the body. */
+                      val noCredit: Boolean = false)
 
     /** The most characters an answer may have: above this it is refused, since it can not safely cross to the clipboard or another app. */
     internal const val MAX_OUTPUT_CHARS = 100_000
+    private const val MAX_ERROR_BODY = 16_384L
     internal const val TOO_LARGE = "Response was too large"
 
     internal val client by lazy { TextCall.client(45) }
@@ -139,9 +142,16 @@ Hard contract:
         private fun after(length: Int, from: Int): String =
             source.substring(ends[from + length - 1]).trimStart { it in ",.:;-" || it.isWhitespace() }.trimEnd()
 
-        /** Whether the word goes on past [end]. Scripts written without spaces between words have no such end to ask for. */
-        private fun continuesAt(end: Int): Boolean =
-            end < source.length && source.codePointAt(end).let { inWord(it) && !unspaced(it) }
+        /**
+         * Whether the word goes on past [end]: another letter, or an apostrophe, hyphen or joiner with a letter behind it ("command's",
+         * "command-line"). Scripts written without spaces between words have no such end to ask for, except that katakana runs on as one word.
+         */
+        private fun continuesAt(end: Int): Boolean {
+            if (end >= source.length) return false
+            val next = source.codePointAt(end)
+            if (next.toChar() in JOINERS) return end + 1 < source.length && Character.isLetterOrDigit(source.codePointAt(end + 1))
+            return inWord(next) && (!unspaced(next) || (katakana(next) && katakana(source.codePointBefore(end))))
+        }
 
         /** The instruction after [phrase] when only filler sounds stand before it, else null. */
         fun leading(phrase: String, language: String?): String? {
@@ -170,6 +180,10 @@ Hard contract:
                 Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.THAI,
                 Character.UnicodeScript.LAO, Character.UnicodeScript.KHMER, Character.UnicodeScript.MYANMAR,
             )
+            /** Apostrophes, hyphens, the underscore and the zero width joiner and non joiner. */
+            const val JOINERS = "'\u2019\u2018-\u2010\u2011_\u200C\u200D"
+            /** Katakana and its long vowel mark, full and half width. */
+            fun katakana(point: Int) = point in 0x30A1..0x30FF || point in 0xFF66..0xFF9F
             fun inWord(point: Int) = Character.isLetterOrDigit(point) || Character.getType(point).toByte() in MARKS
             /** The kana block too: its long vowel mark belongs to no single script. */
             fun unspaced(point: Int) = point in 0x3040..0x30FF || Character.UnicodeScript.of(point) in UNSPACED
@@ -192,7 +206,7 @@ Hard contract:
         return scope.launch {
             var parsed: PostProcessor.Result? = null
             val result = try {
-                when (val r = TextCall.send(clientFor(ownNetworkOnly), request, usage, TextCall.MAX_BODY) { body ->
+                when (val r = TextCall.send(clientFor(ownNetworkOnly), request, usage, TextCall.MAX_BODY, maxErrorBody = MAX_ERROR_BODY) { body ->
                     val response = PostProcessor.parseResponse(body)
                     val output = response.text ?: throw IllegalStateException(response.error)
                     require(output.length <= MAX_OUTPUT_CHARS) { TOO_LARGE }
@@ -200,7 +214,7 @@ Hard contract:
                     parsed = response
                 }) {
                     is TextResult.Ok -> Result(parsed?.text, parsed?.error)
-                    is TextResult.Http -> Result(null, "HTTP ${r.status}")
+                    is TextResult.Http -> Result(null, "HTTP ${r.status}", noCredit = r.status == 429 && ProviderFailures.hasQuotaCode(r.body))
                     is TextResult.TooLarge -> Result(null, TOO_LARGE)
                     is TextResult.Failed -> Result(null, r.error.message, r.error)
                 }

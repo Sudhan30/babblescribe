@@ -288,11 +288,11 @@ class DialogWindowTest {
     @Test fun `the windows that delete, send or ask consent are the protected ones`() {
         val root = listOf(File("src/main/kotlin"), File("app/src/main/kotlin")).first { it.isDirectory }
         val found = root.walkTopDown().filter { it.extension == "kt" }
-            .associate { it.nameWithoutExtension to Regex("""protectTaps = true""").findAll(it.readText()).count() }
+            .associate { it.nameWithoutExtension to Regex("""protectTaps = (?!protectTaps)""").findAll(it.readText()).count() }
             .filterValues { it > 0 }
         val expected = ("AccessibilityDisclosure:1 AddToDictionaryActivity:1 BackupScreen:3 CloudBackupSection:6 CorrectionCard:1 DictionaryDialogs:1 FirstRun:1 " +
             "FlowScreen:2 GuidedSpeech:3 HistorySettingsScreen:2 MeetingViewScreen:2 ModelsPolishing:1 ModelsScreen:1 NoteDeleteDialog:1 NotePage:1 NoteToolsSheet:1 " +
-            "PolishFlowScreen:1 PolishedInTabs:2 PolishingSettingsScreen:1 ProvidersScreen:5 QuickRecord:1 QuickTakeGate:1 ServerScreen:2 ShareSheet:1 SnippetsScreen:1 " +
+            "PolishFlowScreen:1 PolishedInTabs:2 PolishingSettingsScreen:1 NoteActions:1 PreferenceDialogs:1 TextTools:1 ProvidersScreen:5 QuickRecord:1 QuickTakeGate:1 ServerScreen:2 ShareSheet:1 SnippetsScreen:1 " +
             "SpeakerFlowScreen:1 SpeechSample:1 SpeechSettingsScreen:1 StepSheet:1 StudioScreen:3 ThemesToneUi:1 TranscribeAgainSheet:1 UsageScreen:1 " +
             "VoiceArchiveSection:2 WritingConnectionChooser:1").split(' ').associate { it.substringBefore(':') to it.substringAfter(':').toInt() }
         assertEquals(expected, found)
