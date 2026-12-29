@@ -280,7 +280,6 @@ class PairedSyncTest : PolishStylesFixture() {
     @Test fun `switching sync off stops an upload before its next part`() {
         pair()
         store.append("take", ByteArray(3200))
-        recording("second", "complete")
         onRequest = { r -> if ("/chunks/" in r.path!!) c.appPrefs().edit().putBoolean("voice_server_sync", false).commit(); ok(r) }
         assertEquals(ListenableWorker.Result.success(), pass())
         assertEquals(1, chunks().size)
