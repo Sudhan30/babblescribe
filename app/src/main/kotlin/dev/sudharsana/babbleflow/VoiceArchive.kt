@@ -79,6 +79,8 @@ internal class RecordingStaging(private val store:VoiceRecordingStore,
     private val directory=File(store.root.parentFile,"voice-restore-${UUID.randomUUID()}")
     private val staging=store.staging(directory)
     private var committed=false
+    /** Read when the restore begins: after a Delete all, nothing more is moved into the library. */
+    private val wipes=store.wipes
     /** [name] is `<recording id>/<member>`. The store checks the member name and size. */
     fun importMember(name:String,plain:ByteArray) {
         check(!committed) {"Staging was already committed"}
@@ -113,8 +115,12 @@ internal class RecordingStaging(private val store:VoiceRecordingStore,
                 // The recording may well have a copy on a server: remembered first, so a later delete keeps its
                 // shared origin. A recording whose mark cannot be written is not restored (it counts as failed and a repeat restore adds it).
                 if(!mark(record.id)) {failed++;continue}
-                store.root.mkdirs();check(File(directory,record.id).renameTo(target));restored++
-                store.modify(record.id) {it.copy(status="saved",syncedChunks=0,message=message)}
+                // Under the store lock, so Delete all cannot run between the question and the move.
+                synchronized(store) {
+                    if(store.wipes!=wipes)return restored
+                    store.root.mkdirs();check(File(directory,record.id).renameTo(target));restored++
+                    store.modify(record.id) {it.copy(status="saved",syncedChunks=0,message=message)}
+                }
             }
         }
         if(failed>0)throw RestoreIncompleteException(failed)
@@ -149,7 +155,8 @@ internal object VoiceManifest {
         require(record.id.matches(ID)) {"Invalid recording id"}
         require(record.sampleRate in SAMPLE_RATES) {"Unsupported sample rate"}
         require(record.chunks in 0..MAX_CHUNKS) {"Invalid segment count"}
-        require(record.transcriptChunks in 0..record.chunks) {"Invalid transcript count"}
+        // Not bounded by the audio: a meeting keeps one transcript part for each turn, which can be more than its audio segments.
+        require(record.transcriptChunks in 0..MAX_CHUNKS) {"Invalid transcript count"}
         require(record.frames in 0..record.chunks.toLong()*record.sampleRate*30) {"Invalid frame count"}
         require(record.cleanupParts in 0..maxCleanupParts) {"Invalid cleanup part count"}
         require(record.language.isEmpty() || record.language in TranscriptionLanguages.CODES) {"Invalid recording language"}

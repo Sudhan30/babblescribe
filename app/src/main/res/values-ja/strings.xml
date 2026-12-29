@@ -651,6 +651,7 @@
     <string name="notes_audio_exported">音声を書き出しました</string>
     <string name="notes_audio_transcript_exported">全文を書き出しました</string>
     <string name="notes_audio_part">パート %1$d / %2$d</string>
+    <string name="notes_audio_piece">%1$d / %2$d ページ</string>
     <string name="notes_audio_previous">前へ</string>
     <string name="notes_audio_next">次へ</string>
     <string name="notes_audio_copy_part">このパートをコピー</string>
@@ -693,6 +694,7 @@
     <string name="server_sync_waits_ok">自分のGPUサーバーの手順に確認が必要な間、自動同期は一時停止します。そのフローで確認してください。</string>
     <string name="server_sync_not_ready">まだ何も同期していません。アプリが以前の録音を整理しています。少ししてからもう一度「今すぐ同期」を押してください。</string>
     <string name="server_sync_needs_https">自動同期には https のアドレスが必要です。同期するには「今すぐ同期」を押してください。</string>
+    <string name="server_deletes_waiting">サーバーでの削除がまだ残っています。「今すぐ同期」をタップして再試行してください。</string>
     <string name="server_restore_button">サーバーから録音を復元</string>
     <string name="server_synced_count">GPUサーバーに同期した録音：%1$d件</string>
     <string name="server_synced_some_skipped">GPUサーバーに同期した録音：%1$d件。別のサーバーアドレスまたはサービス向けのためこの端末に残した録音：%2$d件</string>

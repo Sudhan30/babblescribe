@@ -651,6 +651,7 @@
     <string name="notes_audio_exported">Ses dışa aktarıldı</string>
     <string name="notes_audio_transcript_exported">Tam metin dışa aktarıldı</string>
     <string name="notes_audio_part">%2$d bölümden %1$d</string>
+    <string name="notes_audio_piece">Sayfa %1$d / %2$d</string>
     <string name="notes_audio_previous">Önceki</string>
     <string name="notes_audio_next">Sonraki</string>
     <string name="notes_audio_copy_part">Bölümü kopyala</string>
@@ -693,6 +694,7 @@
     <string name="server_sync_waits_ok">GPU sunucum için bir adım onayınızı beklerken otomatik eşitleme duraklatılır. Adımı kendi akışında onaylayın.</string>
     <string name="server_sync_not_ready">Henüz hiçbir şey eşitlenmedi. Uygulama eski kayıtlarınızı hâlâ ayırıyor. Birazdan Şimdi eşitle seçeneğine tekrar dokunun.</string>
     <string name="server_sync_needs_https">Otomatik eşitleme için https adresi gerekir. Eşitlemek için Şimdi eşitle seçeneğine dokunun.</string>
+    <string name="server_deletes_waiting">Bazı sunucu silmeleri hâlâ bekliyor. Yeniden denemek için Şimdi eşitle’ye dokunun.</string>
     <string name="server_restore_button">Kayıtları sunucunuzdan geri yükle</string>
     <string name="server_synced_count">GPU sunucunuzla eşitlenen kayıtlar: %1$d</string>
     <string name="server_synced_some_skipped">GPU sunucunuzla eşitlenen kayıtlar: %1$d. Başka bir sunucu adresi veya hizmet için yapıldığından bu telefonda kalanlar: %2$d</string>

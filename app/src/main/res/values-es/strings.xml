@@ -651,6 +651,7 @@
     <string name="notes_audio_exported">Audio exportado</string>
     <string name="notes_audio_transcript_exported">Transcripción completa exportada</string>
     <string name="notes_audio_part">Parte %1$d de %2$d</string>
+    <string name="notes_audio_piece">Página %1$d de %2$d</string>
     <string name="notes_audio_previous">Anterior</string>
     <string name="notes_audio_next">Siguiente</string>
     <string name="notes_audio_copy_part">Copiar parte</string>
@@ -693,6 +694,7 @@
     <string name="server_sync_waits_ok">La sincronización automática está en pausa mientras un paso de Mi servidor GPU necesita tu aprobación. Confírmalo en su flujo.</string>
     <string name="server_sync_not_ready">Todavía no se sincronizó nada. La app aún está ordenando tus grabaciones antiguas. Vuelve a tocar Sincronizar ahora en un momento.</string>
     <string name="server_sync_needs_https">La sincronización automática necesita una dirección https. Toca Sincronizar ahora para sincronizar.</string>
+    <string name="server_deletes_waiting">Algunos borrados en el servidor siguen pendientes. Toca Sincronizar ahora para volver a intentarlo.</string>
     <string name="server_restore_button">Restaurar grabaciones desde tu servidor</string>
     <string name="server_synced_count">Grabaciones sincronizadas con tu servidor GPU: %1$d</string>
     <string name="server_synced_some_skipped">Grabaciones sincronizadas con tu servidor GPU: %1$d. Se quedan en este teléfono, hechas para otra dirección de servidor u otro servicio: %2$d</string>

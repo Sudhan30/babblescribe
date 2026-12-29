@@ -656,6 +656,7 @@
     <string name="notes_audio_exported">Audio exported</string>
     <string name="notes_audio_transcript_exported">Full transcript exported</string>
     <string name="notes_audio_part">Part %1$d of %2$d</string>
+    <string name="notes_audio_piece">Page %1$d of %2$d</string>
     <string name="notes_audio_previous">Previous</string>
     <string name="notes_audio_next">Next</string>
     <string name="notes_audio_copy_part">Copy part</string>
@@ -698,6 +699,7 @@
     <string name="server_sync_waits_ok">Automatic sync is paused while a step for My GPU server needs your OK. Confirm it in its flow.</string>
     <string name="server_sync_not_ready">Nothing synced yet. The app is still sorting your older recordings. Try Sync now again shortly.</string>
     <string name="server_sync_needs_https">Automatic sync needs an https address. Tap Sync now to sync.</string>
+    <string name="server_deletes_waiting">Some server deletes are still waiting. Tap Sync now to try again.</string>
     <string name="server_restore_button">Restore recordings from your server</string>
     <string name="server_synced_count">Recordings synced to your GPU server: %1$d</string>
     <string name="server_synced_some_skipped">Recordings synced to your GPU server: %1$d. Left on this phone, made for another server address or service: %2$d</string>

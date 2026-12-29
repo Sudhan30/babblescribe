@@ -651,6 +651,7 @@
     <string name="notes_audio_exported">Аудио экспортировано</string>
     <string name="notes_audio_transcript_exported">Полная расшифровка экспортирована</string>
     <string name="notes_audio_part">Часть %1$d из %2$d</string>
+    <string name="notes_audio_piece">Страница %1$d из %2$d</string>
     <string name="notes_audio_previous">Назад</string>
     <string name="notes_audio_next">Далее</string>
     <string name="notes_audio_copy_part">Копировать часть</string>
@@ -693,6 +694,7 @@
     <string name="server_sync_waits_ok">Автоматическая синхронизация приостановлена, пока шагу «Мой сервер GPU» нужно ваше подтверждение. Подтвердите его в его потоке.</string>
     <string name="server_sync_not_ready">Пока ничего не синхронизировано. Приложение ещё разбирает старые записи. Чуть позже нажмите «Синхронизировать сейчас» снова.</string>
     <string name="server_sync_needs_https">Для автоматической синхронизации нужен адрес https. Чтобы синхронизировать, нажмите «Синхронизировать сейчас».</string>
+    <string name="server_deletes_waiting">Некоторые удаления на сервере ещё ожидают. Нажмите «Синхронизировать сейчас», чтобы повторить.</string>
     <string name="server_restore_button">Восстановить записи с вашего сервера</string>
     <string name="server_synced_count">Записей синхронизировано с вашим сервером GPU: %1$d</string>
     <string name="server_synced_some_skipped">Записей синхронизировано с вашим сервером GPU: %1$d. Осталось на этом телефоне, так как они сделаны для другого адреса сервера или сервиса: %2$d</string>

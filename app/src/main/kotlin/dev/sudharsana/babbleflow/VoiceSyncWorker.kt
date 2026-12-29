@@ -33,6 +33,9 @@ internal object UnattendedSync {
     }
 }
 
+/** A recording's manifest cannot be read, so the list of recordings is not whole. */
+internal class UnreadableRecording(cause:Exception):IllegalStateException(cause)
+
 /** Durable network-constrained retry. No foreground microphone is held while a backup waits for Wi-Fi. */
 class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,params) {
     override suspend fun doWork():Result=sync(applicationContext) {isStopped}
@@ -70,8 +73,9 @@ class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,param
                 return ended()
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(_:NoRecordingLibrary) {return ended()}
-            catch(e:VoiceServerError) {return if(e.status in NOT_OFFERED)ended() else Result.retry()}
-            catch(_:Exception) {return Result.retry()}
+            catch(e:VoiceServerError) {return if(e.status in NOT_OFFERED || !canPass(e))ended() else Result.retry()}
+            // What cannot end differently is not tried again by itself: every retry would send all the manifests and words once more.
+            catch(e:Exception) {return if(canPass(e))Result.retry() else ended()}
         }
         /** The steps of the three flows as stored. Null for one that is stored but cannot be read. */
         private fun storedSteps(c:Context):List<List<FlowStep>?> {
@@ -108,7 +112,7 @@ class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,param
         /**
          * Uploads each saved recording through [upload]. Returns false when [stopped] asks for a stop. A note deleted after the
          * snapshot takes its folder: that one is skipped and the rest carry on. A failure of one recording does not hold back the others: the
-         * first is thrown when the rest have been tried. A failure every recording would meet ([meetsEveryRecording]) is thrown at once.
+         * first that a retry can help, or else the first, is thrown when the rest have been tried. A failure every recording would meet ([meetsEveryRecording]) is thrown at once.
          * [staysHere] names those that are not uploaded at all. Switching sync off during an upload ends the pass as done.
          */
         internal suspend fun syncRecords(store:VoiceRecordingStore,stopped:()->Boolean,staysHere:(VoiceRecording)->Boolean={false},upload:suspend (String)->Unit):Boolean {
@@ -116,7 +120,7 @@ class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,param
             val records=withContext(Dispatchers.IO) {
                 // A manifest that cannot be read does not hold back the others either: they go, and the failure is told after them.
                 try {store.entries()} catch(cancelled:CancellationException) {throw cancelled}
-                catch(e:Exception) {failure=e;store.readableEntries()}
+                catch(e:Exception) {failure=if(e is IOException && e !is FileNotFoundException)e else UnreadableRecording(e);store.readableEntries()}
             }
             for(record in records.filter {it.status !in setOf("recording","restoring",VoiceRecording.DISCARDED)}) {
                 if(stopped())return false
@@ -129,14 +133,21 @@ class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,param
                 catch(e:Exception) {
                     if(!store.exists(record.id))continue
                     if(meetsEveryRecording(e))throw e
-                    if(failure==null)failure=e
+                    val first=failure
+                    if(first==null || !canPass(first) && canPass(e))failure=e
                 }
             }
             failure?.let {throw it}
             return true
         }
+        /** Whether a later try can end differently. A missing or damaged file, and a request the server will never take, cannot. */
+        private fun canPass(e:Exception)=when(e) {
+            is UnreadableRecording,is FileNotFoundException,is javax.crypto.BadPaddingException->false
+            is VoiceServerError->e.status !in 400..499 || e.status in setOf(408,425,429)
+            else->true
+        }
         /** Refused, busy, full, unreachable or switched off: trying the next recording would only meet the same. A missing file is this one's own. */
-        private fun meetsEveryRecording(e:Exception)=when(e) {
+        internal fun meetsEveryRecording(e:Exception)=when(e) {
             is NoRecordingLibrary->true
             is VoiceServerError->e.status in ENDS_PASS
             is FileNotFoundException->false

@@ -345,6 +345,8 @@ object Connections {
         edit.putString(KEY, Connection.encode(list.filterNot { it.id == connection.id } + connection))
         if (!edit.commit()) throw ConnectionProblem(ConnectionNote.NOT_SAVED, "Could not save the connection. Nothing was changed.")
         SecureKeyStorage.saveProfileApiKey(c, connection.id, key)
+        // The paired server is elsewhere now: what was started for the old address stops, and nothing more goes there.
+        if (connection.id == PAIRED_SERVER_ID && old != null && old.baseUrl != connection.baseUrl) { PairedForgets.removing(null) {}; ServerJobs.stop() }
         // Paired again, or another connection with a forgotten server's address and key: those are wanted now.
         PairedForgets.allow(connection.baseUrl, key)
         // Best effort: the legacy mirror follows the flow's first usable step. A failure here cannot undo or skip a hold.

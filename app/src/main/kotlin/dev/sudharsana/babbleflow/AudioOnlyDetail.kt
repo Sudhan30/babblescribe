@@ -223,20 +223,50 @@ import kotlinx.coroutines.withContext
 @Composable private fun SavedParts(store: VoiceRecordingStore, record: VoiceRecording, onExportText: () -> Unit, c: Context) {
     var page by remember(record.id) { mutableIntStateOf(0) }
     var pageText by remember(record.id) { mutableStateOf("") }
+    var pieces by remember(record.id) { mutableStateOf(listOf("")) }
+    var piece by remember(record.id) { mutableIntStateOf(0) }
     LaunchedEffect(record.id, page, record.transcriptChunks) {
-        pageText = withContext(Dispatchers.IO) { runCatching { store.text(record.id, page).text }.getOrDefault("") }
+        val (whole, split) = withContext(Dispatchers.IO) {
+            val text = runCatching { store.text(record.id, page).text }.getOrDefault("")
+            text to drawnPieces(text)
+        }
+        pageText = whole; pieces = split; piece = 0
     }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
         Text(
             stringResource(R.string.notes_audio_part, page + 1, record.transcriptChunks),
             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface,
         )
-        Text(pageText, style = documentBodyStyle())
+        if (pieces.size > 1) Text(
+            stringResource(R.string.notes_audio_piece, piece + 1, pieces.size),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(pieces[piece.coerceIn(pieces.indices)], Modifier.testTag("audio-part-text"), style = documentBodyStyle())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s24), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-            TextAction({ page-- }, enabled = page > 0) { Text(stringResource(R.string.notes_audio_previous)) }
-            TextAction({ page++ }, enabled = page + 1 < record.transcriptChunks) { Text(stringResource(R.string.notes_audio_next)) }
+            TextAction({ if (piece > 0) piece-- else page-- }, enabled = piece > 0 || page > 0) { Text(stringResource(R.string.notes_audio_previous)) }
+            TextAction({ if (piece + 1 < pieces.size) piece++ else page++ }, enabled = piece + 1 < pieces.size || page + 1 < record.transcriptChunks) { Text(stringResource(R.string.notes_audio_next)) }
             TextAction({ TranscriptActions.copy(c, pageText) }, enabled = pageText.isNotBlank()) { Text(stringResource(R.string.notes_audio_copy_part)) }
         }
         TextAction(onExportText) { Text(stringResource(R.string.notes_audio_export_transcript)) }
     }
+}
+
+/** The most of a part drawn at once. A stored part can be far longer than one text can be laid out. */
+internal const val DRAWN_PIECE = 5_000
+
+/** [text] in pieces of at most [limit] characters, cut after a space or a line break where one is near, and never inside a surrogate pair. */
+internal fun drawnPieces(text: String, limit: Int = DRAWN_PIECE): List<String> {
+    if (text.length <= limit) return listOf(text)
+    val pieces = ArrayList<String>()
+    var from = 0
+    while (text.length - from > limit) {
+        var end = from + limit
+        var space = end - 1
+        while (space > from + limit / 2 && !text[space].isWhitespace()) space--
+        if (text[space].isWhitespace()) end = space + 1 else if (text[end - 1].isHighSurrogate()) end--
+        pieces += text.substring(from, end)
+        from = end
+    }
+    pieces += text.substring(from)
+    return pieces
 }

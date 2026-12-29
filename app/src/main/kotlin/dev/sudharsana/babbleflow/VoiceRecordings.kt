@@ -175,7 +175,14 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
         }
         return VoiceRecording.parse(JsonGuard.objectValue(String(cipher.decrypt(sealed,aad(id,"manifest")),Charsets.UTF_8)))
     }
-    @Synchronized fun delete(id:String) {check(dir(id).deleteRecursively());changes.value++}
+    @Synchronized fun delete(id:String) {check(dir(id).deleteRecursively());noteDeleted(id);changes.value++}
+    private var deletions=0L
+    private val deletedAt=HashMap<String,Long>()
+    /** The person deleted what [id] names, whether or not its audio is on this phone. Kept in memory only. */
+    @Synchronized fun noteDeleted(id:String) {deletedAt[id]=++deletions}
+    /** To read when a restore begins, for [deletedSince]. */
+    @Synchronized fun deletionMark():Long=deletions
+    @Synchronized fun deletedSince(id:String,mark:Long):Boolean=(deletedAt[id] ?: 0L)>mark
     /**
      * Recording ids from the folder names. Decrypts nothing and takes no lock, so it never waits on a capture write. Folders without a manifest
      * and names that are not a valid id are left out.

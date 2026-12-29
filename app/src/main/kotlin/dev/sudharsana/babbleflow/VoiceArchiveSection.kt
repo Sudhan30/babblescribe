@@ -102,6 +102,12 @@ private fun partTooLarge(createdAt: Long): (Context) -> String = { c ->
     c.getString(R.string.archive_part_too_large, format.format(java.util.Date(createdAt)))
 }
 
+/** Runs [write]. However it ends short, the unfinished file cannot be restored, so [remove] takes it away. */
+internal fun orRemove(remove: () -> Unit, write: () -> Unit) {
+    var done = false
+    try { write(); done = true } finally { if (!done) runCatching(remove) }
+}
+
 private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getString(id, *args) }
 
 /**
@@ -127,12 +133,8 @@ private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getStrin
             val key = keys.read()
             state.perform {
                 withContext(Dispatchers.IO) {
-                    try {
+                    orRemove({ android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }) {
                         app.contentResolver.openOutputStream(uri)!!.use { VoiceArchive.export(store, it, key) }
-                    } catch (e: ArchivePartTooLarge) {
-                        // The unfinished file cannot be restored, so it is not left looking like an archive.
-                        runCatching { android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }
-                        throw e
                     }
                 }
                 said(R.string.archive_saved)

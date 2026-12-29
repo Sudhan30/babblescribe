@@ -230,7 +230,9 @@ class VoiceServerClient(private val context:Context,
         return records
     }
     /** Fetches into a staging directory, verifies it exactly as an encrypted archive restore would, and only then moves it into the store. */
-    suspend fun restore(store:VoiceRecordingStore,record:VoiceRecording,wipes:Int=store.wipes,freeBytes:(File)->Long=Problems::freeBytes)=withContext(Dispatchers.IO) {
+    suspend fun restore(store:VoiceRecordingStore,record:VoiceRecording,wipes:Int=store.wipes,freeBytes:(File)->Long=Problems::freeBytes,
+        /** [VoiceRecordingStore.deletionMark] as the run began: what was deleted since stays deleted. */
+        deletions:Long=store.deletionMark())=withContext(Dispatchers.IO) {
         // A server never sets the language in this version: clear it first, so a bad value cannot fail an otherwise good restore.
         val record=record.copy(language="")
         VoiceManifest.validate(record,VoiceManifest.MAX_REMOTE_CLEANUP_PARTS)
@@ -256,7 +258,7 @@ class VoiceServerClient(private val context:Context,
             VoiceManifest.verifyStaged(staging,record)
             // Under the store lock, so Delete all cannot run between the question and the move.
             synchronized(store) {
-                if(store.wipes!=wipes)return@withContext
+                if(store.wipes!=wipes || store.deletedSince(record.id,deletions))return@withContext
                 if(existing!=null)store.delete(record.id)
                 store.root.mkdirs();check(File(temporary,record.id).renameTo(File(store.root,record.id))) {"Could not commit the restored recording"}
                 store.update(record.copy(status="saved",syncedChunks=record.chunks,serverUrl=base,message=context.getString(R.string.l10n_srv_vs_restored)))

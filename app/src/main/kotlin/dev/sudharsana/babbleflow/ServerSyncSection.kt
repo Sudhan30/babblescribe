@@ -67,8 +67,9 @@ import kotlinx.coroutines.withContext
                 },
                 supporting = stringResource(R.string.server_sync_needs),
             )
-            // With an http address nothing syncs by itself, OK or not, so only that is said.
-            if (syncEnabled && (needsTap || waitsForOk)) {
+            // With an http address nothing syncs by itself, OK or not, so only that is said. A server delete waits for the tap with the switch off too.
+            val deletesWait = remember(busy, needsTap) { needsTap && VoiceDeletionQueue.queuedIds(c).isNotEmpty() }
+            if ((syncEnabled && (needsTap || waitsForOk)) || deletesWait) {
                 Text(
                     stringResource(if (needsTap) R.string.server_sync_needs_https else R.string.server_sync_waits_ok),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -90,27 +91,40 @@ import kotlinx.coroutines.withContext
                     stringResource(R.string.server_sync_now),
                     {
                         ServerJobs.start {
-                            VoiceDeletionQueue.drain(app, acting = true)
+                            val deleted = VoiceDeletionQueue.drain(app, acting = true)
                             val client = VoiceServerClient(app)
                             // The count is how many recordings were checked and brought up to date in this run (the server skips chunks it already has); with syncing switched off none are, and it says 0.
                             var synced = 0
                             var skipped = 0
                             var notTold = false
+                            var failure: Exception? = null
                             if (app.appPrefs().getBoolean("voice_server_sync", true)) {
                                 val staying = NoteDeletion.stayingFromSync(app)
                                 // Not told apart yet (the first start after an update): nothing goes now, and a later pass takes it up.
                                 if (staying == null) {
                                     notTold = true
                                     runCatching { VoiceSyncWorker.schedule(app) }
-                                } else VoiceSyncWorker.syncRecords(store, { false }, staying) { id ->
-                                    try { client.sync(store, id); synced++ }
-                                    catch (elsewhere: OtherServerRecording) { skipped++; throw elsewhere }
+                                } else try {
+                                    VoiceSyncWorker.syncRecords(store, { false }, staying) { id ->
+                                        try { client.sync(store, id); synced++ }
+                                        catch (elsewhere: OtherServerRecording) { skipped++; throw elsewhere }
+                                    }
                                 }
+                                catch (cancelled: CancellationException) { throw cancelled }
+                                catch (e: Exception) { failure = e }
                             }
                             val said: (Context) -> String = { shown ->
-                                if (notTold) shown.getString(R.string.server_sync_not_ready)
-                                else if (skipped == 0) shown.getString(R.string.server_synced_count, synced)
-                                else shown.getString(R.string.server_synced_some_skipped, synced, skipped)
+                                val failed = failure
+                                listOfNotNull(
+                                    if (notTold) shown.getString(R.string.server_sync_not_ready)
+                                    // After a failure the count is said only when it says something.
+                                    else if (failed != null && synced == 0) null
+                                    else if (skipped == 0) shown.getString(R.string.server_synced_count, synced)
+                                    else shown.getString(R.string.server_synced_some_skipped, synced, skipped),
+                                    failed?.userProblem(shown),
+                                    // Last, so a run that left a delete behind never ends in what was synced.
+                                    if (deleted) null else shown.getString(R.string.server_deletes_waiting),
+                                ).joinToString("\n")
                             }
                             said
                         }
@@ -121,6 +135,7 @@ import kotlinx.coroutines.withContext
                     {
                         ServerJobs.start {
                             val wipes = store.wipes
+                            val deletions = store.deletionMark()
                             val client = VoiceServerClient(app)
                             val remote = client.remoteRecordings()
                             // A recording queued for server delete is not restored: the user deleted it.
@@ -128,19 +143,30 @@ import kotlinx.coroutines.withContext
                             // One that fails does not stop the rest; the count of those that did is told.
                             var restored = 0
                             var failed = 0
+                            var stopped: Exception? = null
                             for (record in wanted) {
                                 // Delete all ends it. A recording deleted while it runs stays deleted.
                                 if (store.wipes != wipes) break
-                                if (record.id in VoiceDeletionQueue.queuedIds(app)) continue
-                                try { client.restore(store, record, wipes); restored++ }
+                                if (record.id in VoiceDeletionQueue.queuedIds(app) || store.deletedSince(record.id, deletions)) continue
+                                try {
+                                    client.restore(store, record, wipes, deletions = deletions)
+                                    if (!store.deletedSince(record.id, deletions)) restored++
+                                }
                                 catch (cancelled: CancellationException) { throw cancelled }
-                                catch (e: Exception) { failed++ }
+                                catch (e: Exception) {
+                                    // No room, no network or a server that takes nothing: the next recording would only meet the same.
+                                    if (e is LowStorage || VoiceSyncWorker.meetsEveryRecording(e)) { stopped = e; break }
+                                    failed++
+                                }
                             }
-                            val deleted = store.wipes != wipes
+                            val wiped = store.wipes != wipes
                             val said: (Context) -> String = { shown ->
-                                if (deleted) ""
-                                else if (failed == 0) shown.getString(R.string.server_restored, restored)
-                                else shown.getString(R.string.server_restore_some_failed, restored, failed)
+                                if (wiped) ""
+                                else listOfNotNull(
+                                    if (failed == 0) shown.getString(R.string.server_restored, restored)
+                                    else shown.getString(R.string.server_restore_some_failed, restored, failed),
+                                    stopped?.let { why -> if (why is LowStorage) shown.localProblem(why.message.orEmpty()) else why.userProblem(shown) },
+                                ).joinToString("\n")
                             }
                             said
                         }
@@ -180,6 +206,9 @@ internal object ServerJobs {
             }
         }
     }
+
+    /** Ends a run under way: what it was started for is no longer there. */
+    fun stop() { scope.coroutineContext.cancelChildren() }
 
     /** Test only: tests share one process. */
     @androidx.annotation.VisibleForTesting internal fun resetForTest() {

@@ -129,6 +129,20 @@ class HttpsOnlySyncTest : PolishStylesFixture() {
         compose.onNodeWithText(c.getString(R.string.server_sync_needs_https)).assertDoesNotExist()
     }
 
+    @Test fun `with sync off the https line stays while a server delete waits`() {
+        pair(plain); queueDelete(plain)
+        c.appPrefs().edit().putBoolean("voice_server_sync", false).commit()
+        compose.setContent { ServerSyncSection(c) }
+        compose.onNodeWithText(c.getString(R.string.server_sync_needs_https)).assertExists()
+    }
+
+    @Test fun `with sync off and nothing waiting there is no https line`() {
+        pair(plain)
+        c.appPrefs().edit().putBoolean("voice_server_sync", false).commit()
+        compose.setContent { ServerSyncSection(c) }
+        compose.onNodeWithText(c.getString(R.string.server_sync_needs_https)).assertDoesNotExist()
+    }
+
     private fun dialog() = compose.setContent {
         NoteDeleteDialog(offerServer = true, alsoServer = true, refusal = null, enabled = true, onAlsoServer = {}, onConfirm = {}, onDismiss = {}, serverWaits = false)
     }
