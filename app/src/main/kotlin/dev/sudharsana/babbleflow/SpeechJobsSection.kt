@@ -42,6 +42,7 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -149,6 +150,10 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
     val scope = rememberCoroutineScope()
     val generated = remember { VoiceRecordingStore(File(c.noBackupFilesDir, "generated-speech"), AesHistoryCipher.android()) }
     var exporting by remember { mutableStateOf<String?>(null) }
+    // A check or download still running for a deleted job is stopped, and writes nothing back.
+    val fetches = remember { mutableMapOf<String, Job>() }
+    val deleted = remember { mutableSetOf<String>() }
+    var serverCopy by remember { mutableStateOf("") }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { uri ->
         val id = exporting
         if (uri != null && id != null) {
@@ -161,7 +166,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
     }
     LaunchedEffect(revision) { jobs = withContext(Dispatchers.IO) { loadJobs(c) } }
     // Hidden while the server has speech off, unless speech made earlier is still on this phone.
-    if (!Distribution.personalVoice || (!speechOn && jobs.isEmpty())) return
+    if (!Distribution.personalVoice || (!speechOn && jobs.isEmpty() && serverCopy.isBlank())) return
 
     Section(
         stringResource(R.string.l10n_st_sj_title),
@@ -170,6 +175,12 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
         if (message.isNotBlank()) {
             Text(
                 message, Modifier.padding(top = Spacing.s12),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (serverCopy.isNotBlank()) {
+            Text(
+                serverCopy, Modifier.padding(top = Spacing.s12),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -219,7 +230,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                     TextAction({
-                        scope.launch {
+                        fetches[id] = scope.launch {
                             try {
                                 val client = VoiceServerClient(c)
                                 check(client.serverUrl == job.getString("server")) { c.getString(R.string.l10n_st_sj_pair_original) }
@@ -233,6 +244,9 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                                 throw cancelled
                             } catch (e: Exception) {
                                 message = userText(c, e.message.orEmpty())
+                            } finally {
+                                // A download that was already writing when Delete was tapped leaves nothing behind.
+                                if (id in deleted) runCatching { generated.delete(id); speechJobs(c).delete(id) }
                             }
                         }
                     }) { Text(stringResource(fetchButtonLabel(local != null))) }
@@ -244,25 +258,36 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                                 client.cancel(id)
                                 status = "cancelled"
                                 job.put("status", status)
-                                speechJobs(c).importMember(id, "manifest", job.toString().toByteArray())
+                                if (id !in deleted) speechJobs(c).importMember(id, "manifest", job.toString().toByteArray())
                             }.onFailure { message = userText(c, it.message.orEmpty()) }
                         }
                     }) { Text(stringResource(R.string.l10n_st_sj_cancel)) }
-                    if (local != null) {
-                        TextAction({
-                            scope.launch {
-                                runCatching {
-                                    val client = VoiceServerClient(c)
-                                    check(client.serverUrl == job.getString("server")) { c.getString(R.string.l10n_st_sj_pair_original) }
-                                    client.cancel(id)
-                                    generated.delete(id)
-                                    sharedSpeechFile(c, id).delete()
-                                    speechJobs(c).delete(id)
-                                    revision++
-                                }.onFailure { message = userText(c, it.message.orEmpty()) }
+                    TextAction({
+                        deleted += id
+                        fetches.remove(id)?.cancel()
+                        serverCopy = ""
+                        scope.launch {
+                            // The phone's copies go first: no server, pairing or network can keep them here.
+                            runCatching {
+                                generated.delete(id)
+                                sharedSpeechFile(c, id).delete()
+                                speechJobs(c).delete(id)
+                            }.onFailure {
+                                message = userText(c, it.message.orEmpty())
+                                return@launch
                             }
-                        }) { Text(stringResource(R.string.l10n_st_sj_delete)) }
-                    }
+                            revision++
+                            try {
+                                val client = VoiceServerClient(c)
+                                check(client.serverUrl == job.getString("server"))
+                                client.cancel(id)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                serverCopy = c.getString(R.string.speech_server_copy_may_remain)
+                            }
+                        }
+                    }) { Text(stringResource(if (local != null) R.string.l10n_st_sj_delete else R.string.delete)) }
                 }
             }
             HorizontalDivider(color = BabbleScribe.colors.hairline)

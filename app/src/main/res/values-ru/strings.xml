@@ -2088,6 +2088,7 @@
     <string name="l10n_st_sj_check">Проверить или загрузить</string>
     <string name="l10n_st_sj_again">Загрузить снова</string>
     <string name="l10n_st_sj_pair_original">Подключите исходный сервер этого задания</string>
+    <string name="speech_server_copy_may_remain">Удалено с этого телефона. Мой сервер GPU, возможно, всё ещё хранит копию.</string>
     <string name="l10n_st_bd_open_note">Открыть заметку</string>
     <string name="l10n_st_bd_close">Закрыть</string>
     <string name="l10n_st_bd_summary">Сводка</string>

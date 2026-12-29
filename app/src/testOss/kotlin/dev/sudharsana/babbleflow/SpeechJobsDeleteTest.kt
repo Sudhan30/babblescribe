@@ -12,6 +12,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -30,11 +31,12 @@ class SpeechJobsDeleteTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val c get() = compose.activity
     private val server = MockWebServer()
+    @Volatile private var answer: (RecordedRequest) -> MockResponse = { MockResponse().setBody("{}") }
 
     @Before fun start() {
         FakeAndroidKeyStore.install()
         server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest) = MockResponse().setBody("{}")
+            override fun dispatch(request: RecordedRequest) = answer(request)
         }
         server.start()
         c.appPrefs().edit().clear().putBoolean("provider_profiles_migrated", true).commit()
@@ -43,7 +45,93 @@ class SpeechJobsDeleteTest {
 
     @After fun stop() {
         server.shutdown(); File(c.noBackupFilesDir, "generated-speech").deleteRecursively(); File(c.cacheDir, "voice-exports").deleteRecursively()
+        File(c.noBackupFilesDir, "voice-jobs").deleteRecursively()
         FakeAndroidKeyStore.remove()
+    }
+
+    private fun jobs() = VoiceRecordingStore(File(c.noBackupFilesDir, "voice-jobs"), AesHistoryCipher.android())
+
+    /** A saved job as the screen stores it, shown through the screen's own loader. */
+    private fun showSavedJob(url: String = VoiceServerClient(c).serverUrl) {
+        val job = JSONObject().put("id", "job1").put("text", "hello").put("language", "en").put("status", "queued").put("created_at", 1L)
+            .put("voice_id", "v").put("server", url)
+        jobs().importMember("job1", "manifest", job.toString().toByteArray())
+        compose.setContent { SpeechJobs(c, speechOn = false) }
+        compose.waitUntilIdling { shown("hello") }
+    }
+    private fun shown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    private fun tap(id: Int) = compose.onNodeWithText(c.getString(id)).performClick()
+    private fun gone() = jobs().ids().isEmpty()
+
+    @Test fun `a job with no audio can be deleted when the server cannot be reached, and the screen says a copy may remain`() {
+        answer = { MockResponse().setResponseCode(500) }
+        showSavedJob()
+        tap(R.string.delete)
+        compose.waitUntilIdling { shown(c.getString(R.string.speech_server_copy_may_remain)) }
+        assertTrue(gone())
+    }
+
+    @Test fun `a job made on another server is still deleted from this phone, with the same notice`() {
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        answer = { asked.incrementAndGet(); MockResponse().setBody("{}") }
+        showSavedJob("https://elsewhere.example")
+        tap(R.string.delete)
+        compose.waitUntilIdling { shown(c.getString(R.string.speech_server_copy_may_remain)) }
+        assertTrue(gone())
+        assertEquals("nothing is asked of a server that never had it", 0, asked.get())
+    }
+
+    @Test fun `a cancelled server delete shows no notice`() {
+        showSavedJob()
+        tap(R.string.delete)
+        compose.waitUntilIdling { gone() && !shown("hello") }
+        compose.waitForIdle()
+        assertFalse(shown(c.getString(R.string.speech_server_copy_may_remain)))
+    }
+
+    private fun wav(): okio.Buffer = okio.Buffer().writeUtf8("RIFF").writeIntLe(36 + 3200).writeUtf8("WAVEfmt ").writeIntLe(16)
+        .writeShortLe(1).writeShortLe(1).writeIntLe(16000).writeIntLe(32000).writeShortLe(2).writeShortLe(16)
+        .writeUtf8("data").writeIntLe(3200).write(ByteArray(3200) { 1 })
+
+    @Test fun `a check that is still running does not bring a deleted job back`() {
+        // The server cannot be told to stop, and finishes the speech right after the delete.
+        val finished = java.util.concurrent.atomic.AtomicBoolean()
+        val polls = java.util.concurrent.atomic.AtomicInteger()
+        answer = { r ->
+            when {
+                r.method == "DELETE" -> { finished.set(true); MockResponse().setResponseCode(500) }
+                r.path!!.endsWith("/audio") -> MockResponse().setBody(wav())
+                else -> { if (r.method == "GET") polls.incrementAndGet(); MockResponse().setBody("{\"status\":\"${if (finished.get()) "complete" else "running"}\"}") }
+            }
+        }
+        showSavedJob()
+        tap(R.string.l10n_st_sj_check)
+        compose.waitUntilIdling { polls.get() > 0 }
+        tap(R.string.delete)
+        compose.waitUntilIdling { finished.get() && shown(c.getString(R.string.speech_server_copy_may_remain)) }
+        repeat(30) { compose.mainClock.advanceTimeBy(500); Thread.sleep(50); compose.waitForIdle() }
+        assertTrue(gone())
+        assertTrue(VoiceRecordingStore(File(c.noBackupFilesDir, "generated-speech"), AesHistoryCipher.android()).ids().isEmpty())
+    }
+
+    @Test fun `a Cancel still waiting for the server does not bring a deleted job back`() {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val deletes = java.util.concurrent.atomic.AtomicInteger()
+        val answered = java.util.concurrent.atomic.AtomicBoolean()
+        answer = { r ->
+            if (r.method == "DELETE" && deletes.incrementAndGet() == 1) { release.await(20, java.util.concurrent.TimeUnit.SECONDS); answered.set(true) }
+            MockResponse().setBody("{}")
+        }
+        showSavedJob()
+        tap(R.string.l10n_st_sj_cancel)
+        compose.waitUntilIdling { deletes.get() == 1 }
+        tap(R.string.delete)
+        compose.waitUntilIdling { gone() }
+        release.countDown()
+        compose.waitUntilIdling { answered.get() && deletes.get() == 2 }
+        Thread.sleep(300)
+        compose.waitForIdle()
+        assertTrue(gone())
     }
 
     @Test fun `Delete removes the shared plain copy and leaves another clip's`() {
