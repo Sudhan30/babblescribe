@@ -282,7 +282,7 @@ internal object ScribeAnswer {
                 e.type == "spacing" -> { sawSpacing = true; if (!e.text.isNullOrEmpty()) gapHasText = true }
                 e.type != null && e.type != "word" -> {}
                 else -> {
-                    val clean = e.text?.filterNot { isHiddenControl(it) }?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_WORD_CHARS }
+                    val clean = e.text?.filterNot { isHiddenControl(it) }?.let(::dropHiddenPairs)?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_WORD_CHARS }
                     val s = e.start?.takeIf { it <= MAX_SECONDS }; val en = e.end?.takeIf { it <= MAX_SECONDS }
                     if (clean != null && s != null && en != null) {
                         val startMs = Math.round(s * 1000)

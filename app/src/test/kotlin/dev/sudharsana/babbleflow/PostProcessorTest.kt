@@ -71,10 +71,8 @@ class PostProcessorTest {
     fun parseInvalidJson() {
         val result = PostProcessor.parseResponse("invalid json")
         assertEquals(null, result.text)
-        assertTrue(
-            result.error?.contains("JSONObject") == true ||
-                result.error?.contains("must begin with '{'") == true
-        )
+        // A parser message can quote the answer, so it is not passed on.
+        assertEquals("Unknown response", result.error)
     }
 
     // --- [cleanup] Guard against the model acting on the transcript ---

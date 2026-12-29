@@ -290,7 +290,7 @@ private fun NavBackStackEntry?.holdsTyping()=holdsNoteTyping() || this?.savedSta
     fun recordInPlace() {if(startQuickTake())studio.lock()}
     LaunchedEffect(studioState.copyPending,foreground) {
         if(foreground && !VoiceKeyboardPresence.owns(studio.state.value.sessionId))studio.consumeClipboardText()?.let {text->
-            val copied=runCatching {TranscriptActions.copy(activity,sanitizeInsertedText(text))}.isSuccess
+            val copied=runCatching {TranscriptActions.copy(activity,text)}.getOrDefault(false)
             studio.clipboardFinished(copied)
         }
     }

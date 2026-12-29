@@ -217,7 +217,7 @@ import kotlinx.coroutines.ensureActive
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (e: Exception) {
-                            lane.message = e.message ?: appContext.getString(R.string.tt_draft_failed)
+                            lane.message = e.shownProblem(appContext, R.string.tt_draft_failed)
                         }
                     }
                     }

@@ -1,14 +1,20 @@
 package dev.sudharsana.babbleflow
 
+import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.RequestBody
+import okio.BufferedSink
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
 
 /**
  * Decides whether a host may be reached over plain HTTP.
@@ -108,6 +114,12 @@ internal object PrivateNetwork {
     }
 }
 
+/**
+ * True only when the network code would send [address] encrypted. It reads the address as OkHttp does, which also takes spellings such as
+ * `http:/host`, so a test of the text's first characters is not enough. An address it cannot read is not called encrypted.
+ */
+internal fun isEncryptedAddress(address: String): Boolean = address.trim().toHttpUrlOrNull()?.isHttps == true
+
 /** Shared HTTP opt-in rule: HTTPS always works, HTTP needs the user's opt-in and a private host. */
 internal fun HttpUrl.requireTransport(allowHttp: Boolean, needOptIn: String) {
     if (isHttps) return
@@ -118,6 +130,9 @@ internal fun HttpUrl.requireTransport(allowHttp: Boolean, needOptIn: String) {
 }
 
 /**
+ * HTTP/1.1 only. OkHttp 4 puts no size limit on HTTP/2 headers, so a server could use up the app's memory with them. Requests to one host still
+ * reuse an idle connection; only requests that run at the same time each open their own.
+ *
  * Also gives every request the shared [USER_AGENT] when it sets none ([sharedUserAgent]), so no request carries OkHttp's own default, which names the library version.
  * Also the one gate for "On this phone only" ([PhoneOnly]): every user data client is built here, so none can skip it.
  * An application interceptor refuses before a connection opens; a network interceptor refuses again once one is open, before any byte is written.
@@ -126,7 +141,7 @@ internal fun HttpUrl.requireTransport(allowHttp: Boolean, needOptIn: String) {
  * (a `.local` or `.ts.net` suffix) cannot stop DNS from answering with a public address. Runs as a network
  * interceptor, so it fires after the socket is open and before any header, token or body is written.
  */
-internal fun OkHttpClient.Builder.privateHttpOnly(): OkHttpClient.Builder = dispatcher(PhoneOnly.dispatcher).addInterceptor(PhoneOnly.interceptor).sharedUserAgent().addNetworkInterceptor(PhoneOnly.interceptor).addNetworkInterceptor(Interceptor { chain ->
+internal fun OkHttpClient.Builder.privateHttpOnly(): OkHttpClient.Builder = dispatcher(PhoneOnly.dispatcher).protocols(listOf(Protocol.HTTP_1_1)).addInterceptor(PhoneOnly.interceptor).sharedUserAgent().addNetworkInterceptor(PhoneOnly.interceptor).addNetworkInterceptor(Interceptor { chain ->
     val request = chain.request()
     if (!request.url.isHttps) {
         if (!Distribution.allowPlainHttp) throw IOException(Distribution.HTTPS_ONLY) // also stops an https to http redirect
@@ -137,6 +152,32 @@ internal fun OkHttpClient.Builder.privateHttpOnly(): OkHttpClient.Builder = disp
     }
     chain.proceed(request)
 })
+
+private const val SEND_ONCE_IDLE_SECONDS = 2L
+
+/**
+ * For a client that sends a person's words or audio: a request whose body began to leave is never sent again, because a second POST could bill it
+ * twice. The body is one shot, and Retry-After is taken off a 503, which OkHttp would otherwise follow with a second send.
+ * [OkHttpClient.Builder.retryOnConnectionFailure] may stay on: OkHttp then only moves to another address while nothing of the body has been written.
+ *
+ * Also gives the client a pool of its own that drops a quiet connection after [SEND_ONCE_IDLE_SECONDS]. Many servers close one after 5 seconds, and a
+ * request written to a connection the server has closed fails, because it may not be sent again. OkHttp only looks for a closed connection after 10.
+ */
+internal fun OkHttpClient.Builder.sendBodyOnce(): OkHttpClient.Builder = connectionPool(ConnectionPool(5, SEND_ONCE_IDLE_SECONDS, TimeUnit.SECONDS)).addInterceptor(Interceptor { chain ->
+    val request = chain.request()
+    val body = request.body
+    chain.proceed(if (body == null) request else request.newBuilder().method(request.method, OneShotBody(body)).build())
+}).addNetworkInterceptor(Interceptor { chain ->
+    val response = chain.proceed(chain.request())
+    if (response.code == 503) response.newBuilder().removeHeader("Retry-After").build() else response
+})
+
+private class OneShotBody(private val body: RequestBody) : RequestBody() {
+    override fun contentType() = body.contentType()
+    override fun contentLength() = body.contentLength()
+    override fun isOneShot() = true
+    override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
+}
 
 /**
  * A client that only ever talks to addresses on the user's own network: every name must resolve entirely to such addresses, no proxy

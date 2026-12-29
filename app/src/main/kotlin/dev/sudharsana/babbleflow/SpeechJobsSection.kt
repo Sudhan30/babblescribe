@@ -75,6 +75,10 @@ internal fun jobStatusLabel(status: String) = when (status) {
 /** The label of the Generate speech button: the busy wording while the job is being queued. */
 internal fun speakButtonLabel(busy: Boolean) = if (busy) R.string.l10n_st_sj_queuing else R.string.l10n_st_sj_generate
 
+/** What the section says when a check or download fails. A job that failed or ran out of time has its own sentence, never the server's words. */
+internal fun jobProblem(c: Context, e: Throwable): String =
+    if (e is JobNotDone) c.getString(if (e.timedOut) R.string.l10n_st_sj_job_slow else R.string.l10n_st_sj_job_failed) else e.shownProblem(c)
+
 /** The label of the check button on a saved job: "Download again" once the audio is already on the phone. */
 internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_st_sj_again else R.string.l10n_st_sj_check
 
@@ -92,7 +96,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-            message = userText(c, e.message.orEmpty())
+            message = e.shownProblem(c)
         }
     }
     Column(Modifier.padding(top = Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
@@ -128,7 +132,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (e: Exception) {
-                        message = userText(c, e.message.orEmpty())
+                        message = e.shownProblem(c)
                     } finally {
                         busy = false
                     }
@@ -160,7 +164,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
             scope.launch {
                 runCatching {
                     withContext(Dispatchers.IO) { c.contentResolver.openOutputStream(uri)!!.use { generated.exportWav(id, it) } }
-                }.onFailure { message = userText(c, it.message.orEmpty()) }
+                }.onFailure { message = it.shownProblem(c) }
             }
         }
     }
@@ -223,7 +227,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (e: Exception) {
-                                    message = userText(c, e.message.orEmpty())
+                                    message = e.shownProblem(c)
                                 } finally {
                                     // A Share that was still writing when Delete was tapped leaves no plain copy.
                                     if (id in deleted) sharedSpeechFile(c, id).delete()
@@ -237,7 +241,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                         fetches[id] = scope.launch {
                             try {
                                 val client = VoiceServerClient(c)
-                                check(client.serverUrl == job.getString("server")) { c.getString(R.string.l10n_st_sj_pair_original) }
+                                if (client.serverUrl != job.getString("server")) throw UserFacing(c.getString(R.string.l10n_st_sj_pair_original))
                                 client.submit("speech", job.getString("text"), job.getString("language"), job.getString("voice_id"), id = id)
                                 val done = client.waitForJob(id) { status = it.takeIf { s -> s in KNOWN_JOB_STATUSES } ?: "unknown" }
                                 status = done.getString("status").takeIf { it in KNOWN_JOB_STATUSES } ?: "unknown"
@@ -247,7 +251,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (e: Exception) {
-                                message = userText(c, e.message.orEmpty())
+                                message = jobProblem(c, e)
                             } finally {
                                 // A download that was already writing when Delete was tapped leaves nothing behind.
                                 if (id in deleted) runCatching { generated.delete(id); speechJobs(c).delete(id) }
@@ -258,12 +262,12 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                         scope.launch {
                             runCatching {
                                 val client = VoiceServerClient(c)
-                                check(client.serverUrl == job.getString("server")) { c.getString(R.string.l10n_st_sj_pair_original) }
+                                if (client.serverUrl != job.getString("server")) throw UserFacing(c.getString(R.string.l10n_st_sj_pair_original))
                                 client.cancel(id)
                                 status = "cancelled"
                                 job.put("status", status)
                                 if (id !in deleted) speechJobs(c).importMember(id, "manifest", job.toString().toByteArray())
-                            }.onFailure { message = userText(c, it.message.orEmpty()) }
+                            }.onFailure { message = it.shownProblem(c) }
                         }
                     }) { Text(stringResource(R.string.l10n_st_sj_cancel)) }
                     TextAction({
@@ -284,7 +288,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                                 speechJobs(c).delete(id)
                             }.onFailure {
                                 deleted -= id
-                                message = userText(c, it.message.orEmpty())
+                                message = it.shownProblem(c)
                                 return@launch
                             }
                             revision++

@@ -92,7 +92,7 @@ class VoicePlayer(private val store:VoiceRecordingStore,private val record:Voice
                 setOnErrorListener {_,_,_->onError(PLAY_FAILED);close();true}
                 prepareAsync()
             }
-        }.onFailure {onError(it.message ?: PLAY_FAILED_GENERIC);close()}
+        }.onFailure {onError(it.appSentence() ?: PLAY_FAILED_GENERIC);close()}
     }
     fun seek(ms:Long) {if(ready)player?.seekTo(ms.toInt())}
     fun pause() {runCatching {player?.pause()}}

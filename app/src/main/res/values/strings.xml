@@ -2094,6 +2094,8 @@
     <string name="l10n_st_sj_check">Check or download</string>
     <string name="l10n_st_sj_again">Download again</string>
     <string name="l10n_st_sj_pair_original">Pair with this job’s original server</string>
+    <string name="l10n_st_sj_job_failed">The server could not make this speech. Try again.</string>
+    <string name="l10n_st_sj_job_slow">The server did not finish within 30 minutes. Check again later.</string>
     <string name="speech_server_copy_may_remain">Deleted from this phone. My GPU server may still keep a copy.</string>
     <string name="l10n_st_bd_open_note">Open note</string>
     <string name="l10n_st_bd_close">Close</string>

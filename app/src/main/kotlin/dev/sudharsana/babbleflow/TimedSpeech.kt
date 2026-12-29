@@ -159,7 +159,7 @@ internal object TimedSpeechParser {
         }
         r.endObject()
         if (type != null && type != "word") return null          // Scribe sends spacing and audio_event entries too
-        val clean = text?.filterNot { isHiddenControl(it) }?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_WORD_CHARS } ?: return null
+        val clean = text?.filterNot { isHiddenControl(it) }?.let(::dropHiddenPairs)?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_WORD_CHARS } ?: return null
         val s = start?.takeIf { it <= MAX_SECONDS } ?: return null
         val e = end?.takeIf { it <= MAX_SECONDS } ?: return null
         val startMs = Math.round(s * 1000)
@@ -180,7 +180,7 @@ internal object TimedSpeechParser {
             }
         }
         r.endObject()
-        val clean = text?.filterNot { isHiddenControl(it) }?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_SEGMENT_CHARS } ?: return null
+        val clean = text?.filterNot { isHiddenControl(it) }?.let(::dropHiddenPairs)?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_SEGMENT_CHARS } ?: return null
         val s = start?.takeIf { it <= MAX_SECONDS } ?: return null
         val e = end?.takeIf { it <= MAX_SECONDS } ?: return null
         val startMs = Math.round(s * 1000)

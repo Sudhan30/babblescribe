@@ -79,7 +79,7 @@ object RewriteRun {
         val output=try {
             if(language!=null)polishedCall(c,text,language,plan.useServer,privateNow(privateSession)) else call(c,text,format,plan.useServer,privateNow(privateSession))
         } catch(e:CancellationException) {throw e}
-        catch(e:Exception) {return TidyResult(text,null,style,plan.model,plan.line,e.message?.takeIf {it.isNotBlank()} ?: "Could not finish · your original is kept")}
+        catch(e:Exception) {return TidyResult(text,null,style,plan.model,plan.line,e.appSentence() ?: e.userProblem(c,R.string.tdy_could_not_finish))}
         val after=output.trim()
         return when {
             after.isBlank()->TidyResult(text,null,style,plan.model,plan.line,"Nothing came back · your original is kept")

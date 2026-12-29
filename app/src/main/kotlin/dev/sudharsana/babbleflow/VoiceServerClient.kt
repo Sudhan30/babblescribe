@@ -17,7 +17,7 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** Server supplied text is shown to the user, so it loses control characters, is cut to 200 characters and says where it came from. */
-internal fun serverSays(text:String):String="Server says: "+text.filter {!isHiddenControl(it)}.trim().take(200)
+internal fun serverSays(text:String):String="Server says: "+dropHiddenPairs(text.filter {!isHiddenControl(it)}).trim().take(200)
 
 /** C0 and C1 controls and the bidirectional overrides and isolates that can disguise text. */
 internal fun isBasicHiddenControl(c:Char)=c<' ' || c.code in 0x7F..0x9F || c.code in 0x202A..0x202E || c.code in 0x2066..0x2069
@@ -44,6 +44,9 @@ class NoRecordingLibrary:IllegalStateException("Recording library is not activat
 
 /** The sync switch was turned off while a recording was being uploaded: nothing more of it is sent. */
 class SyncTurnedOff:IllegalStateException()
+
+/** A server job that failed, or did not finish in time ([timedOut]). The message can hold the server's words, so a screen says its own sentence. */
+class JobNotDone(val timedOut:Boolean,message:String):IllegalStateException(message)
 
 /** Nothing of this take may be sent: it is marked [VoiceRecording.DISCARDED], or it is held while history is off. Not a failure and never a retry. */
 class DiscardedRecording:IllegalStateException()
@@ -286,11 +289,11 @@ class VoiceServerClient(private val context:Context,
     suspend fun waitForJob(id:String,onStatus:(String)->Unit={}):JSONObject {
         val deadline=System.nanoTime()+MAX_JOB_WAIT_S*1_000_000_000L
         while(true) {
-            check(System.nanoTime()<deadline) {"The server did not finish within 30 minutes"}
+            if(System.nanoTime()>=deadline)throw JobNotDone(true,"The server did not finish within 30 minutes")
             val state=job(id);onStatus(state.getString("status"))
             when(state.getString("status")) {
                 "complete"->return state
-                "failed","interrupted","cancelled"->error(serverSays(state.optString("error","Processing did not complete")))
+                "failed","interrupted","cancelled"->throw JobNotDone(false,serverSays(state.optString("error","Processing did not complete")))
             }
             delay(1000)
         }
@@ -345,7 +348,7 @@ class VoiceServerClient(private val context:Context,
         const val MAX_ERROR_BODY=64L*1024
         const val MAX_JOB_WAIT_S=30*60L
         const val MAX_SPEECH_BYTES=200L*1024*1024
-        private val client=OkHttpClient.Builder().privateHttpOnly().followRedirects(false).followSslRedirects(false).callTimeout(180,TimeUnit.SECONDS).build()
+        private val client=OkHttpClient.Builder().privateHttpOnly().sendBodyOnce().followRedirects(false).followSslRedirects(false).callTimeout(180,TimeUnit.SECONDS).build()
         /** Text requests (rewrite) go through [TextCall]'s builder, with the same rules and the same 180 s call timeout. */
         internal val textClient by lazy {TextCall.client(180)}
     }

@@ -146,7 +146,7 @@ class LabelsClient(private val route:LabelRoute,private val clientFor:(Long)->Ok
                 if(n !in sent || n in found)throw LabelMalformed("Unknown or repeated note number")
                 found[n]=entry
             }
-            val model=root.optString("model").filter {!isHiddenControl(it)}.trim().take(100)
+            val model=dropHiddenPairs(root.optString("model").filter {!isHiddenControl(it)}).trim().take(100)
             return LabelBatchResult(sent.associateWith {n->found[n]?.let(::entry)},model)
         }
         private fun entry(e:JSONObject):ParsedLabels? {
