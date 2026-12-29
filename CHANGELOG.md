@@ -11,6 +11,7 @@ the app, it does not belong here.
 
 * Changed: recordings now sync to your paired server even when speech runs on your phone, including most already on your phone. The first sync can be large and may use mobile data. Turn it off in Settings, Advanced, My GPU server.
 * Changed: automatic sync now needs an https server address. With a plain http address, recordings and server deletes wait until you tap Sync now.
+* Changed: with a server on an http address, the app now contacts it only when you tap something that uses it, so it may offer actions the server does not have.
 * Changed: audio left from notes you deleted in an older version stays on your phone. If you choose Keep for it, it can sync to your server too.
 * Improved: restoring from your server and Sync now carry on when you leave the screen, without freezing it, and a restore stops before the phone runs out of space.
 * Improved: turning off Sync saved recordings now also stops a long upload that is already running.
@@ -18,10 +19,10 @@ the app, it does not belong here.
 * Improved: failure messages use plain words and no longer show technical details such as a server address.
 * Improved: a setup code that turns on plain http now says so.
 * Improved: more hidden characters are removed from text before it goes to another app.
-* Improved: on Android 12 and newer, BabbleScribe's dialogs, sheets and menus now hide other apps' floating windows.
+* Improved: on Android 12 and newer, BabbleScribe's dialogs, sheets and menus now hide most floating windows from other apps.
 * Improved: on Android 11, some buttons, such as delete or send, now say why a tap did nothing when another app covers them.
 * Improved: buttons, sliders, progress bars, menus and the audio player have a cleaner, matching look.
-* Fixed: voice commands run only when your command phrase was recognised, not when polishing wrote it, and words such as "command's" or "command-line" no longer start one.
+* Fixed: voice commands run only when your command phrase was recognised, not when polishing wrote it, and a longer word that only starts with your phrase no longer counts.
 * Fixed: a very long answer to a voice command, or a failed copy, no longer closes the app.
 * Fixed: a very long or malformed answer from a speech or writing service no longer leaves the app stuck.
 * Fixed: a polishing or rewrite request is no longer silently sent a second time after a connection drops.
