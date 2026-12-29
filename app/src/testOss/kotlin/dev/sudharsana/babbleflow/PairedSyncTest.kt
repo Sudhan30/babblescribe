@@ -17,6 +17,7 @@ import java.util.Collections
  * the usual case here: the mirrored server settings are empty. In the oss tests because the fake server is plain HTTP, which the play build refuses.
  */
 class PairedSyncTest : PolishStylesFixture() {
+    private val CUTOFF = 1_000_000L
     private val server = MockWebServer()
     private val requests = Collections.synchronizedList(mutableListOf<String>())
     @Volatile private var onRequest: (RecordedRequest) -> MockResponse = { ok(it) }
@@ -32,6 +33,9 @@ class PairedSyncTest : PolishStylesFixture() {
             }
         }
         server.start()
+        awaitStartupStamp(c)
+        // As on a phone that updated some time ago: recordings made before this moment with no note are leftovers.
+        c.appPrefs().edit().putLong(NoteDeletion.CUTOFF_PREF, CUTOFF).putLong(NoteDeletion.NEWEST_PREF, CUTOFF).commit()
         VoiceRecordingStore.resetForTest()
         store = VoiceRecordingStore.get(c)
         store.entries().forEach { store.delete(it.id) }
@@ -226,6 +230,110 @@ class PairedSyncTest : PolishStylesFixture() {
         work.cancelUniqueWork(VoiceSyncWorker.WORK_NAME).result.get()
         assertEquals(ListenableWorker.Result.success(), pass())
         assertEquals(1, chunks().size)
+    }
+
+    /** A recording made before the cutoff, as an older version left it. */
+    private fun old(id: String, status: String = "complete") {
+        recording(id, status)
+        store.modify(id) { it.copy(createdAt = CUTOFF - 1) }
+    }
+    private fun note(id: String, recordingId: String) = runBlocking {
+        TranscriptRepository.get(c).save(TranscriptEntry(id, System.currentTimeMillis(), "words", "en", "t", recordingId = recordingId), TranscriptRepository.get(c).policy())
+    }
+    private fun uploaded() = chunks().map { it.substringAfter("/recordings/").substringBefore('/') }.sorted()
+
+    /** A leftover, a kept leftover, an old take a note names, an old unfinished one and a new one without a note. */
+    private fun oldLibrary() {
+        pair()
+        store.delete("take")
+        old("leftover"); old("chosen"); old("named"); old("unfinished", "saved"); recording("fresh", "complete")
+        note("n1", "named")
+        c.appPrefs().edit().putStringSet(NoteDeletion.KEPT_PREF, setOf("chosen")).commit()
+    }
+
+    @Test fun `audio left without a note by an older version stays on the phone unless it was kept`() {
+        oldLibrary()
+        assertEquals(ListenableWorker.Result.success(), pass())
+        assertEquals(listOf("chosen", "fresh", "named", "unfinished"), uploaded())
+    }
+
+    @Test fun `it stays with history off, and beside a note that cannot be read the rest still goes`() {
+        oldLibrary()
+        // A note whose text cannot be opened, as after a lost Keystore key: its row is damaged where the repository keeps it.
+        note("broken", "")
+        fun field(of: Any, name: String) = of.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(of)!!
+        val database = field(field(TranscriptRepository.get(c), "store"), "db") as android.database.sqlite.SQLiteOpenHelper
+        database.writableDatabase.execSQL("UPDATE transcripts SET payload = x'00' WHERE id = 'broken'")
+        assertTrue(runBlocking { TranscriptRepository.get(c).audioIndex() }.unreadableIds.isNotEmpty())
+        c.appPrefs().edit().putBoolean("save_history", false).commit()
+        assertEquals(ListenableWorker.Result.success(), pass())
+        assertEquals(listOf("chosen", "fresh", "named", "unfinished"), uploaded())
+    }
+
+    @Test fun `until the cutoff is stamped nothing is uploaded and the pass runs again`() {
+        pair()
+        c.appPrefs().edit().remove(NoteDeletion.NEWEST_PREF).commit()
+        assertEquals(ListenableWorker.Result.retry(), pass())
+        assertEquals(emptyList<String>(), requests.toList())
+    }
+
+    @Test fun `switching sync off stops an upload before its next part`() {
+        pair()
+        store.append("take", ByteArray(3200))
+        recording("second", "complete")
+        onRequest = { r -> if ("/chunks/" in r.path!!) c.appPrefs().edit().putBoolean("voice_server_sync", false).commit(); ok(r) }
+        assertEquals(ListenableWorker.Result.success(), pass())
+        assertEquals(1, chunks().size)
+    }
+
+    @Test fun `a held speaker step holds the recordings back`() {
+        pair()
+        putSpeaker(held = true)
+        endsQuietly()
+    }
+
+    /** Why the speaker flow schedules nothing: it takes no step of the paired server, so none can be confirmed there. */
+    @Test fun `the speaker flow refuses a step of the paired server`() {
+        pair()
+        assertThrows(IllegalArgumentException::class.java) { SpeakerFlows.addToFlow(c, PAIRED_SERVER_ID, "m") }
+    }
+
+    /** A speaker step of the paired server, written as stored: no screen offers one, but a stored flow may hold it. */
+    private fun putSpeaker(held: Boolean) = c.appPrefs().edit().putString(SpeakerFlows.KEY,
+        SpeakerFlow(steps = listOf(FlowStep(PAIRED_SERVER_ID, addedAt = 1, held = held, model = "m"))).json().toString()).commit()
+
+    private val heldPolish = PolishFlow(1, true, listOf(FlowStep(PAIRED_SERVER_ID, addedAt = 1, held = true)))
+    private val confirmedPolish get() = heldPolish.copy(steps = heldPolish.steps.map { it.copy(held = false) })
+
+    @Test fun `with two flows held, confirming one schedules nothing`() {
+        heldSpeechStep()
+        PolishFlows.save(c, heldPolish, validate = false)
+        val work = emptyWorkManager()
+        PolishFlows.save(c, confirmedPolish, validate = false)
+        assertEquals(0, scheduled(work))
+        SpeechFlows.addToFlow(c, PAIRED_SERVER_ID, "m", "auto")
+        assertEquals(1, scheduled(work))
+    }
+
+    @Test fun `removing the held step schedules nothing, and the next pass syncs`() {
+        pair()
+        PolishFlows.save(c, heldPolish, validate = false)
+        val work = emptyWorkManager()
+        PolishFlows.save(c, heldPolish.copy(steps = emptyList()), validate = false)
+        assertEquals(0, scheduled(work))
+        assertEquals(ListenableWorker.Result.success(), pass())
+        assertEquals(1, chunks().size)
+    }
+
+    @Test fun `a flow that is stored but cannot be read holds the recordings back`() {
+        pair()
+        listOf(SpeechFlows.KEY, PolishFlows.KEY, SpeakerFlows.KEY).forEach { key ->
+            val before = c.appPrefs().getString(key, null)
+            c.appPrefs().edit().putString(key, "{damaged").commit()
+            assertEquals(key, ListenableWorker.Result.success(), pass())
+            assertEquals(key, emptyList<String>(), requests.toList())
+            c.appPrefs().edit().apply { if (before == null) remove(key) else putString(key, before) }.commit()
+        }
     }
 
     @Test fun `a server that is down is still tried again`() {

@@ -106,11 +106,11 @@ internal class RecordingStaging(private val store:VoiceRecordingStore,
         for(record in records) {
             val target=File(store.root,record.id)
             if(!target.exists()) {
-                // The restore clears the server fields below, but the recording may well have a copy on a server: remembered first, so a later delete keeps its
+                // The recording may well have a copy on a server: remembered first, so a later delete keeps its
                 // shared origin. A recording whose mark cannot be written is not restored (it counts as failed and a repeat restore adds it).
                 if(!mark(record.id)) {failed++;continue}
                 store.root.mkdirs();check(File(directory,record.id).renameTo(target));restored++
-                store.modify(record.id) {it.copy(status="saved",serverUrl="",syncedChunks=0,message=message)}
+                store.modify(record.id) {it.copy(status="saved",syncedChunks=0,message=message)}
             }
         }
         if(failed>0)throw RestoreIncompleteException(failed)

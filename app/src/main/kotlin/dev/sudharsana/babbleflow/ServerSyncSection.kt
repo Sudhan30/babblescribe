@@ -92,7 +92,10 @@ import kotlinx.coroutines.launch
                             var synced = 0
                             var skipped = 0
                             if (c.appPrefs().getBoolean("voice_server_sync", true)) {
-                                VoiceSyncWorker.syncRecords(store, { false }) { id ->
+                                val staying = NoteDeletion.stayingFromSync(c)
+                                // Not told apart yet (the first start after an update): nothing goes now, and a later pass takes it up.
+                                if (staying == null) runCatching { VoiceSyncWorker.schedule(c) }
+                                else VoiceSyncWorker.syncRecords(store, { false }, staying) { id ->
                                     try { client.sync(store, id); synced++ }
                                     catch (elsewhere: OtherServerRecording) { skipped++; throw elsewhere }
                                 }
