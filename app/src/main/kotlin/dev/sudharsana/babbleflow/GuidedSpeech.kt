@@ -198,7 +198,7 @@ internal fun usablePairedServer(c: Context): Connection? {
                 items = items,
                 selected = selectedKey,
                 onSelect = ::handleSelection,
-                onClose = { if (stageName == GuidedSpeechStage.LIST.name) endAndClose() },
+                onClose = { if (stageName == GuidedSpeechStage.LIST.name) endAndClose() }, protectTaps = true
             )
         }
 
@@ -335,7 +335,7 @@ internal fun usablePairedServer(c: Context): Connection? {
                         .onFailure {
                             importError = if (it.message == Distribution.HTTPS_ONLY) httpsOnlyText else invalidCodeText
                         }
-                },
+                }, protectTaps = true
             ) {
                 DialogText(stringResource(R.string.l10n_srv_paste_hidden))
                 key(hideGen) {
@@ -502,7 +502,7 @@ private fun stillChanged(c: Context, id: String, before: Connection?, beforeSlot
         onDismiss = onDismiss,
         confirmText = stringResource(R.string.speech_use_confirm),
         dismissText = stringResource(R.string.flowscr_join_dismiss_not_now),
-        onConfirm = { localNetworkGate(connection.baseUrl) { executeConfirm() } },
+        onConfirm = { localNetworkGate(connection.baseUrl) { executeConfirm() } }, protectTaps = true
     ) {
         val bodyRes = when {
             isServer -> R.string.flowscr_join_body_first_private

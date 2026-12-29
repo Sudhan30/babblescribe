@@ -156,7 +156,7 @@ internal object FirstRun {
                 runCatching { SpeechFlows.useFirst(c, PHONE_TARGET) }
                     .onSuccess { choiceVersion++; onChoose(FirstRunChoice.PHONE) }
                     .onFailure { saveError = saveErrorText }
-            },
+            }, protectTaps = true
         ) {
             DialogText(stringResource(R.string.speech_use_switches_off, names.joinToString(", ")))
         }

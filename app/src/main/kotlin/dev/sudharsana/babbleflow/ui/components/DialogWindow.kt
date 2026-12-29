@@ -1,6 +1,21 @@
 package dev.sudharsana.babbleflow.ui.components
 
 import android.graphics.Color
+import java.util.WeakHashMap
+import dev.sudharsana.babbleflow.R
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.Text
+import android.view.MotionEvent
+import android.os.Build
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
@@ -21,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
@@ -69,6 +85,78 @@ internal fun applyEdgeToEdgeWindow(window: Window, dimAmount: Float?, lightBarIc
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window
     val lightBackground = MaterialTheme.colorScheme.background.luminance() > 0.5f
     if (window != null) SideEffect { applyEdgeToEdgeWindow(window, dimAmount, if (matchBarIcons) lightBackground else null) }
+}
+
+/**
+ * No other app may draw over a dialog or bottom sheet that holds this (Android 12 and newer), and a tap that arrives through a window covering
+ * it is dropped. Accessibility overlays, the floating mic among them, are not in the group the system hides. Older Android can not hide other
+ * windows, and a screen dimmer counts as covering, so there only the windows that ask drop taps, and they say so ([CoveredTaps]).
+ * Call inside the content of a Compose `Dialog` or `ModalBottomSheet`.
+ */
+@Composable internal fun GuardDialogFromOverlays() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect {
+        if (Build.VERSION.SDK_INT >= 31) {
+            // The decor view sees every touch before the Compose view does, which does not run this filter itself.
+            window.decorView.filterTouchesWhenObscured = true
+            window.hideOtherAppsWindows(true)
+        }
+    }
+}
+
+/**
+ * The same for a menu. A menu is a popup with no window object of its own, so its root view drops covered taps and the screen it opened from
+ * asks for other apps' windows to stay hidden while any menu is up. Call inside the menu's content.
+ */
+@Composable internal fun GuardMenuFromOverlays() {
+    val view = LocalView.current
+    val host = LocalContext.current.hostActivity()?.window
+    DisposableEffect(view, host) {
+        if (Build.VERSION.SDK_INT >= 31) view.rootView.filterTouchesWhenObscured = true
+        host?.holdOtherAppsWindowsHidden(1)
+        onDispose { host?.holdOtherAppsWindowsHidden(-1) }
+    }
+}
+
+/** How many open menus ask each screen to keep other windows hidden. Main thread only. */
+private val menusOpen = WeakHashMap<Window, Int>()
+
+private fun Window.holdOtherAppsWindowsHidden(change: Int) {
+    val count = (menusOpen[this] ?: 0) + change
+    menusOpen[this] = count
+    hideOtherAppsWindows(count > 0)
+}
+
+private fun Window.hideOtherAppsWindows(hide: Boolean) {
+    // Throws where the permission is not granted: the window then still opens, with the tap filter only.
+    if (Build.VERSION.SDK_INT >= 31) runCatching { setHideOverlayWindows(hide) }
+}
+
+/**
+ * Before Android 12, for a window that deletes or sends something, or holds a key or a consent: a tap that arrives through another app's window
+ * does nothing, and [CoveredTapNotice] says why. Put [filter] on the root of the window's content. Elsewhere it changes nothing.
+ */
+internal class CoveredTaps(private val active: Boolean) {
+    var blocked by mutableStateOf(false)
+        private set
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    val filter: Modifier
+        get() = if (!active) Modifier else Modifier.pointerInteropFilter { event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) blocked = event.flags and MotionEvent.FLAG_WINDOW_IS_OBSCURED != 0
+            blocked
+        }
+}
+
+@Composable internal fun rememberCoveredTaps(protect: Boolean): CoveredTaps =
+    remember(protect) { CoveredTaps(protect && Build.VERSION.SDK_INT < 31) }
+
+@Composable internal fun CoveredTapNotice(taps: CoveredTaps, modifier: Modifier = Modifier) {
+    if (!taps.blocked) return
+    Text(
+        stringResource(R.string.covered_tap_blocked), modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("covered-tap-notice"),
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+    )
 }
 
 private tailrec fun Context.hostActivity(): Activity? = when (this) {

@@ -471,7 +471,7 @@ import kotlinx.coroutines.withContext
     }
     pendingPreset?.let { id ->
         EditorialDialog(stringResource(R.string.l10n_set_style_replace_title), onDismiss = { pendingPreset = null }, confirmText = stringResource(R.string.l10n_set_replace), onConfirm = { applyPreset(id); pendingPreset = null },
-            modifier = Modifier.testTag("preset-confirm")) {
+            modifier = Modifier.testTag("preset-confirm"), protectTaps = true) {
             DialogText(stringResource(R.string.l10n_set_style_replace_body, PolishStyles.displayName(androidx.compose.ui.platform.LocalContext.current, id)))
         }
     }

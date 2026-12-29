@@ -32,7 +32,7 @@ import dev.sudharsana.babbleflow.ui.components.ChoiceListDialog
                     picked != null -> modeling = picked
                 }
             },
-            { listOpen = false; if (modeling == null) onDismiss() },
+            { listOpen = false; if (modeling == null) onDismiss() }, protectTaps = true
         )
     }
     modeling?.let { connection ->

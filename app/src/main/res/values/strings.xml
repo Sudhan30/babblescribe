@@ -33,6 +33,10 @@
     <string name="command_choose_writing_connection">Choose a writing connection in Settings, Advanced, Writing</string>
     <string name="empty_response">The service sent back nothing. Try again.</string>
     <string name="command_not_recognized">Command not recognised. Try summarize, improve the flow, change the tone, or make a list.</string>
+    <string name="command_no_answer">The writing service did not give a usable answer. Try again.</string>
+    <string name="command_answer_too_long">The answer was too long to use. Ask for a shorter result.</string>
+    <string name="command_copy_failed">Could not copy the answer. Run the command again.</string>
+    <string name="covered_tap_blocked">Another app is covering the screen. Close it, then tap again.</string>
     <string name="overlay_undo_pill">Inserted · tap for Undo</string>
     <string name="overlay_undo_unavailable">Inserted · Undo is not available in this field</string>
     <string name="overlay_undo_title">Undo this insertion?</string>

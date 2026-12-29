@@ -176,7 +176,7 @@ import java.time.format.DateTimeFormatter
             stringResource(R.string.l10n_bk_unlock_title), onDismiss = controller::dismissRestore,
             confirmText = stringResource(R.string.l10n_bk_unlock_confirm), onConfirm = { controller.unlock(recoveryInput) },
             confirmEnabled = !state.busy && recoveryInput.isNotBlank(),
-            dismissEnabled = !state.busy, onDismissClick = controller::dismissRestore,
+            dismissEnabled = !state.busy, onDismissClick = controller::dismissRestore, protectTaps = true
         ) {
             DialogText(stringResource(R.string.l10n_bk_unlock_paste, BackupNames.RECOVERY_KEY_PREFIX))
             LearnMoreSettings(stringResource(R.string.l10n_bk_unlock_legacy, LegacyFormat.LEGACY_RECOVERY_KEY_PREFIX))
@@ -197,7 +197,7 @@ import java.time.format.DateTimeFormatter
         EditorialDialog(
             pluralStringResource(R.plurals.l10n_bk_restore_title, preview.notes, preview.notes), onDismiss = controller::dismissRestore,
             confirmText = stringResource(R.string.l10n_bk_restore_confirm), onConfirm = { controller.restore(restoreSettings) },
-            confirmEnabled = !state.busy, dismissEnabled = !state.busy, onDismissClick = controller::dismissRestore,
+            confirmEnabled = !state.busy, dismissEnabled = !state.busy, onDismissClick = controller::dismissRestore, protectTaps = true
         ) {
             DialogText(stringResource(R.string.l10n_bk_restore_created, created.toString()) +
                 if (preview.versions > 0) " " + pluralStringResource(R.plurals.l10n_bk_versions_restored, preview.versions, preview.versions) else "")
@@ -235,7 +235,7 @@ internal fun restoreSettingsLabel(c: Context, preview: BackupPreview): String = 
             }
         },
         confirmEnabled = !state.newKey || saved,
-        onDismissClick = controller::dismissKey,
+        onDismissClick = controller::dismissKey, protectTaps = true
     ) {
         KeyBlock(key, masked = !revealed)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s8), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {

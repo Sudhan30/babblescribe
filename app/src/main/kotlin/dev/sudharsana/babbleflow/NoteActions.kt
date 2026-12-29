@@ -180,6 +180,7 @@ internal fun wordCountLine(c:Context,before:String,after:String)=c.getString(R.s
         // The note was saved with other words since the run: keeping is refused, and the result stays on screen until the person closes it.
         fun noteMoved()=r.result.keepable && !unsaved() && liveSaved!=r.base.text
         AdaptiveAlertDialog(
+            protectTaps = true,
             onDismissRequest={
                 if(!busy) {
                     if(unsaved()) {lane.message=appContext.getString(R.string.na_save_first);onLeaveReview()}

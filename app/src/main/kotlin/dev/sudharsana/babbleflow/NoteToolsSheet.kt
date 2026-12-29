@@ -25,7 +25,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
  */
 @Composable internal fun NoteToolsSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val armed = rememberArmedAfterTap()
-    AppSheet(onDismiss, Modifier.testTag("note-tools-sheet"), title = stringResource(R.string.note_tools)) {
+    AppSheet(onDismiss, Modifier.testTag("note-tools-sheet"), title = stringResource(R.string.note_tools), protectTaps = true) {
         Box(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s12), content = content)
             if (!armed) {

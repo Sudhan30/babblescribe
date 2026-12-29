@@ -243,7 +243,7 @@ internal class ModelStorage(val count: Int, val usedBytes: Long) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun PolishingModelSheet(c: Context, row: PolishingRow, onDismiss: () -> Unit, onRemove: () -> Unit) {
     val m = row.model
-    AppSheet(onDismiss, Modifier.testTag("polishing-sheet"), title = m.displayName) {
+    AppSheet(onDismiss, Modifier.testTag("polishing-sheet"), title = m.displayName, protectTaps = true) {
         SheetFact(c.getString(R.string.l10n_fin_c_fact_size), sizeText(c, m.bytes), "polishing-sheet-size")
         SheetFact(c.getString(R.string.l10n_fin_c_fact_speed), row.speed.label(c), "polishing-sheet-speed")
         SheetFact(c.getString(R.string.l10n_fin_c_fact_languages), PolishingList.languagesText(m, c = c), "polishing-sheet-languages")

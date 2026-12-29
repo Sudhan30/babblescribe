@@ -251,6 +251,7 @@ import kotlinx.coroutines.ensureActive
         val result = shown.text
         var showOriginal by remember(result) { mutableStateOf(false) }
         AdaptiveAlertDialog(
+            protectTaps = true,
             onDismissRequest = { lane.preview = null },
             title = { Text(c.getString(R.string.tt_review_title, c.getString(shown.format.labelRes).lowercase(locale))) },
             text = {
