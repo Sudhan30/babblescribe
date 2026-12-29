@@ -245,6 +245,13 @@ class RecorderWordsTest {
         assertEquals(emptyList<String>(), wrong)
     }
 
+    @Test fun `a wave dash or a longer dash beside a number keeps the two numbers apart`() {
+        for (mark in listOf("〜", "–", "—")) {
+            assertEquals(mark, "10$mark\n20", joinSpoken(listOf("10$mark", "20")))
+            assertEquals(mark, "10\n${mark}20", joinSpoken(listOf("10", "${mark}20")))
+        }
+    }
+
     @Test fun `saved parts keep two numbers apart in every reader of the joined text`() {
         val record = recording(TestPcm.speechMs(1_000))
         store.text(record.id, 0, StudioText("大约３")); store.text(record.id, 1, StudioText("５元"))

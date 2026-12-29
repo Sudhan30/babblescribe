@@ -383,7 +383,8 @@ internal class ShareImportRunner(private val d: ShareDeps) {
 internal object ShareImportDeps {
     fun create(c: Context, abandoned: () -> Boolean, cancelRequested: (String) -> Boolean): ShareDeps {
         val app = c.applicationContext
-        val gate = RealShareGate(probe = { LabelRoute.capture(app)?.let { LabelsClient(it).available() } })
+        // An http server is not asked for its health: "cannot tell", so a wait is a fixed one and the request itself finds out.
+        val gate = RealShareGate(probe = { if (UnattendedSync.pairedNeedsTap(app)) null else LabelRoute.capture(app)?.let { LabelsClient(it).available() } })
         val recordings = VoiceRecordingStore.get(app)
         val staging = ImportStaging.android(app)
         val client = ImportDecodeClient(ServiceImportDecodeConnector(app))

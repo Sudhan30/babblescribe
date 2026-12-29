@@ -428,7 +428,7 @@ private fun joinsBare(codePoint:Int)=unspaced(codePoint) || codePoint in 0x3000.
 private fun hasWords(part:String)=part.isNotBlank() || '\n' in part
 
 /** Signs, decimal and time marks, percent and the Chinese and Japanese words for a minus or a decimal point: each can belong to a number. */
-private const val NUMBER_MARKS="+-−－＋±~～/／*×=#%％‰°.．:：負负點点"
+private const val NUMBER_MARKS="+-−－＋±~～〜–—/／*×=#%％‰°.．:：負负點点"
 private fun numberMark(codePoint:Int)=Character.getType(codePoint).toByte()==Character.CURRENCY_SYMBOL || (codePoint<=0xFFFF && codePoint.toChar() in NUMBER_MARKS)
 /** Whether a number stands at the end of [text], or with [atStart] at its start. Punctuation, spaces and number marks around it are passed over. */
 private fun numberAtEdge(text:CharSequence,atStart:Boolean):Boolean {

@@ -396,19 +396,34 @@ import java.util.UUID
                                         stringResource(R.string.shared_better_hint), Modifier.padding(horizontal = Spacing.s8).testTag("shared-better-hint"),
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
+                                    val reasonNow by rememberUpdatedState(rerunReason)
+                                    var asking by remember { mutableStateOf(false) }
                                     SecondaryButton(
                                         stringResource(R.string.shared_better_transcript),
                                         {
                                             val record = recording ?: return@SecondaryButton
-                                            leave {
+                                            fun run() = leave {
                                                 if (!recorderFree()) return@leave
                                                 controller?.recover(record, SharedNoteLines.betterOverride(entry), entry.id)
                                                 // Like Transcribe again: the take runs in Studio, so the note closes first and Back does not return to a stale copy.
                                                 close()
                                                 navigate(Routes.STUDIO)
                                             }
+                                            // An http server was not asked when the note opened: it is asked now, and nothing is run until it has answered.
+                                            if (!UnattendedSync.pairedNeedsTap(c)) run()
+                                            else {
+                                                asking = true
+                                                scope.launch {
+                                                    try {
+                                                        if (!SharedNoteLines.serverAnswers(c)) message = c.getString(R.string.problem_network)
+                                                        else if (reasonNow == null) run()
+                                                    } finally {
+                                                        asking = false
+                                                    }
+                                                }
+                                            }
                                         },
-                                        Modifier.fillMaxWidth().padding(vertical = Spacing.s4).testTag("shared-better"), enabled = rerunReason == null,
+                                        Modifier.fillMaxWidth().padding(vertical = Spacing.s4).testTag("shared-better"), enabled = rerunReason == null && !asking,
                                     )
                                 }
                                 DockRows(actions, compact)

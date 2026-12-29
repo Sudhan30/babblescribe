@@ -55,12 +55,18 @@ internal object SharedNoteLines {
     }
 }
 
-/** True once the paired server answers, for a note the phone wrote. The health check runs only for such a note, and again when the note changes. */
+/**
+ * True once the paired server answers, for a note the phone wrote. The health check runs only for such a note, and again when the note changes.
+ * An http server is not asked by itself ([UnattendedSync.pairedNeedsTap]): the button is offered, and the tap asks before anything is run.
+ */
 @Composable internal fun rememberServerOffersBetter(c: Context, entry: TranscriptEntry): Boolean {
     val could = SharedNoteLines.phoneWroteIt(entry)
     val answers by produceState(false, entry.id, could) {
         value = false
-        if (could) value = runCatching { SharedNoteLines.serverAnswers(c) }.getOrElse { if (it is CancellationException) throw it else false }
+        if (could) value = runCatching {
+            if (withContext(Dispatchers.IO) { UnattendedSync.pairedNeedsTap(c) }) withContext(Dispatchers.IO) { LabelRoute.capture(c) != null }
+            else SharedNoteLines.serverAnswers(c)
+        }.getOrElse { if (it is CancellationException) throw it else false }
     }
     return could && answers
 }

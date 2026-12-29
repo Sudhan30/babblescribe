@@ -78,12 +78,15 @@ internal fun consentWav(captured:CapturedAudio):ByteArray {
     if(enabled && Distribution.personalVoice)content()
 }
 
-/** Reads the paired server's capabilities once. Stays false until the server says otherwise. */
+/**
+ * Reads the paired server's capabilities once. Stays false until the server says otherwise. An http server is not asked by itself
+ * ([UnattendedSync.pairedNeedsTap]): speech is offered, and the request the person starts finds out.
+ */
 @Composable internal fun rememberSpeechEnabled(c:android.content.Context,probe:suspend (android.content.Context)->Boolean={ctx->speechEnabled(VoiceServerClient(ctx).capabilities())}):Boolean {
     var enabled by remember {mutableStateOf(false)}
     LaunchedEffect(Unit) {
         if(!Distribution.personalVoice)return@LaunchedEffect // hidden builds never ask the server
-        enabled=runCatching {withContext(Dispatchers.IO) {probe(c)}}.getOrDefault(false)
+        enabled=runCatching {withContext(Dispatchers.IO) {if(UnattendedSync.pairedNeedsTap(c))!PhoneOnly.isOn(c) else probe(c)}}.getOrDefault(false)
     }
     return enabled
 }
