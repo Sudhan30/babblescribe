@@ -150,6 +150,21 @@ internal fun sameConnectionNewModel(captured:StudioRoute,fresh:StudioRoute,refus
     return changed
 }
 
+/**
+ * Whether [fresh] goes to the same services, addresses and models as [captured] and differs only in an API key, so a failed take can be sent
+ * again with the key the person has now. Anything else is false: the flow itself (the fingerprint without its key hashes, which also covers steps that are off,
+ * held or could not be built), the resolved steps, their order and the route's flags. A key that was removed never qualifies.
+ */
+internal fun sameRouteNewKey(captured:StudioRoute,fresh:StudioRoute):Boolean {
+    if(captured.steps.isEmpty() || captured.steps.size!=fresh.steps.size)return false
+    if(captured.local!=fresh.local || captured.model!=fresh.model || captured.server!=fresh.server || captured.cloudAllowed!=fresh.cloudAllowed ||
+        captured.onEmpty!=fresh.onEmpty || captured.pairLanguage!=fresh.pairLanguage)return false
+    if(FlowFingerprint.withoutKeys(captured.fingerprint)!=FlowFingerprint.withoutKeys(fresh.fingerprint))return false
+    val pairs=captured.steps.zip(fresh.steps)
+    return pairs.all {(a,b)->a.step==b.step && a.name==b.name && a.model==b.model && a.server==b.server && a.profileJson==b.profileJson &&
+        (a.key==b.key || (!a.local && b.key.isNotBlank()))} && pairs.any {(a,b)->a.key!=b.key}
+}
+
 const val SURFACE_OVERLAY="overlay"
 const val SURFACE_KEYBOARD="keyboard"
 
@@ -1171,6 +1186,16 @@ class StudioController(
             val failure=mutable.value.failure
             if(current!=null && failure?.modelHint==true && sameConnectionNewModel(selected,current,failure.stepId)) {
                 val next=runCatching {gate(selected.copy(model=current.model,server=current.server,steps=current.steps,fingerprint=current.fingerprint),selected.privateTake).copy(run=selected.run ?: current.run)}.getOrNull()
+                if(next==null) {mutable.update {it.copy(message=context.getString(R.string.l10n_fin_a_choose_speech))};return}
+                route=next;timing=null
+                process(generation,pcm,next,resume=true,loadOnce=true)
+                return
+            }
+            // Only the key changed, whatever the take failed of: the tap sends the same audio to the same place with the new one.
+            if(current!=null && sameRouteNewKey(selected,current)) {
+                // Polishing through a connection whose key changed takes the new key too, or it would stop as a changed setting.
+                val polish=selected.automaticCleanup?.withKeysFrom(current.automaticCleanup)
+                val next=runCatching {gate(selected.copy(key=current.key,steps=current.steps,fingerprint=current.fingerprint,automaticCleanup=polish),selected.privateTake).copy(run=selected.run ?: current.run)}.getOrNull()
                 if(next==null) {mutable.update {it.copy(message=context.getString(R.string.l10n_fin_a_choose_speech))};return}
                 route=next;timing=null
                 process(generation,pcm,next,resume=true,loadOnce=true)
