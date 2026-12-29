@@ -428,15 +428,17 @@ private fun joinsBare(codePoint:Int)=unspaced(codePoint) || codePoint in 0x3000.
 private fun hasWords(part:String)=part.isNotBlank() || '\n' in part
 
 /** Signs, decimal and time marks, percent and the Chinese and Japanese words for a minus or a decimal point: each can belong to a number. */
-private const val NUMBER_MARKS="+-−－＋±~～〜–—/／*×=#%％‰°.．:：負负點点"
+private const val NUMBER_MARKS="+-−－＋±~～/／*×=#%％‰°.．:：負负點点"
 private fun numberMark(codePoint:Int)=Character.getType(codePoint).toByte()==Character.CURRENCY_SYMBOL || (codePoint<=0xFFFF && codePoint.toChar() in NUMBER_MARKS)
+/** Dashes passed over only where two parts meet: in a repeated run they are ordinary punctuation. */
+private const val JOIN_ONLY_MARKS="〜–—"
 /** Whether a number stands at the end of [text], or with [atStart] at its start. Punctuation, spaces and number marks around it are passed over. */
 private fun numberAtEdge(text:CharSequence,atStart:Boolean):Boolean {
     var i=if(atStart)0 else text.length
     while(if(atStart)i<text.length else i>0) {
         val codePoint=if(atStart)Character.codePointAt(text,i) else Character.codePointBefore(text,i)
         if(numeral(codePoint))return true
-        if(!Character.isWhitespace(codePoint) && !numberMark(codePoint) && !(codePoint<=0xFFFF && codePoint.toChar() in EDGE_MARKS))return false
+        if(!Character.isWhitespace(codePoint) && !numberMark(codePoint) && !(codePoint<=0xFFFF && (codePoint.toChar() in EDGE_MARKS || codePoint.toChar() in JOIN_ONLY_MARKS)))return false
         i+=if(atStart)Character.charCount(codePoint) else -Character.charCount(codePoint)
     }
     return false

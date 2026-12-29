@@ -57,7 +57,11 @@ class HttpTapFirstTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 requests += request.path!!.substringAfter("/v1")
-                return MockResponse().setBody(if (request.path!!.endsWith("/health")) "{\"status\":\"$health\"}" else "{}")
+                return MockResponse().setBody(when {
+                    request.path!!.endsWith("/health") -> "{\"status\":\"$health\"}"
+                    request.path!!.endsWith("/text/rewrites") -> "{\"text\":\"drafted\"}"
+                    else -> "{}"
+                })
             }
         }
         server.start()
@@ -177,6 +181,19 @@ class HttpTapFirstTest {
         useServerForWriting()
         assertTrue(plan(DraftFormat.CONCISE.id) is RewritePlan.Refused)
         assertEquals(listOf("/capabilities"), requests.toList())
+    }
+
+    private fun draft() = runBlocking { TranscriptRewrite.rewrite(c, "a note to draft", "clean", true, "email", "", false) }
+
+    @Test fun `a draft on an http server asks for its cold start time after the tap`() {
+        elsewhere()
+        assertEquals("drafted", draft())
+        assertEquals(listOf("/capabilities", "/text/rewrites"), requests.toList())
+    }
+
+    @Test fun `a draft on a server on the phone adds no request of its own`() {
+        assertEquals("drafted", draft())
+        assertEquals(listOf("/text/rewrites"), requests.toList())
     }
 
     private fun shareProbe(): Boolean? {
