@@ -2090,6 +2090,7 @@
     <string name="l10n_st_sj_pair_original">Associa il server originale di questo lavoro</string>
     <string name="l10n_st_sj_job_failed">Il server non è riuscito a creare questo audio vocale. Riprova.</string>
     <string name="l10n_st_sj_job_slow">Il server non ha finito entro 30 minuti. Controlla di nuovo più tardi.</string>
+    <string name="speech_server_copy_may_remain">Eliminato da questo telefono. Il mio server GPU potrebbe conservarne ancora una copia.</string>
     <string name="l10n_st_bd_open_note">Apri nota</string>
     <string name="l10n_st_bd_close">Chiudi</string>
     <string name="l10n_st_bd_summary">Riepilogo</string>

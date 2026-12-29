@@ -72,6 +72,9 @@ class FlowRun(
     /** Index of the step that last succeeded. Later chunks start there. */
     @Volatile var sticky = 0
         internal set
+    /** The last step that answered, or -1. Retry goes back to the first step but keeps this: a Forget of that step still ends the take's work. */
+    @Volatile var lastWorked = -1
+        internal set
     /** The paired server's step when the take's first route began with it. It outlives a route captured again for the same take. */
     @Volatile internal var startedOn: RouteStep? = null
     private val rows = mutableListOf<SpeechStepRow>()
@@ -175,6 +178,8 @@ class FlowExecutor(
         var failedName: String? = null
         for (index in run.sticky until steps.size) {
             val step = steps[index]
+            // The step that last did the work was forgotten: nothing else is asked in its place, also when a Retry began before it.
+            if (steps.getOrNull(run.lastWorked)?.forgotten == true) return stopped(anyMaybeProcessed)
             // A shared file asks again before every step: the privacy switch may have been turned on since the piece began.
             val liveRoute = sticky?.live(route) ?: route
             val skip = if (sticky != null) skipReason(step, liveRoute, req, seconds) else skips[index]
@@ -215,6 +220,7 @@ class FlowExecutor(
             when (outcome) {
                 is SpeechOutcome.Text -> {
                     run.sticky = index
+                    if (steps.getOrNull(run.lastWorked)?.forgotten != true) run.lastWorked = index
                     if (sticky != null) failedName?.let { sticky.onSwitch(it, step.name) }
                     return outcome
                 }

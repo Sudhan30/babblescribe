@@ -335,7 +335,7 @@ internal fun notRunMessage(result: PassResult?): String? = when (result) {
     // result that comes back to a recreated screen is not lost.
     val exportText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) scope.launch {
-            val done = runCatching { withContext(Dispatchers.IO) { c.contentResolver.openOutputStream(uri)!!.use { VoiceRecordingStore.get(c).exportText(noteId, it) } } }.isSuccess
+            val done = runCatching { withContext(Dispatchers.IO) { c.contentResolver.openOutputStream(uri)!!.use { VoiceRecordingStore.get(c).exportText(noteId, it, lines = true) } } }.isSuccess
             c.notice(c.getString(if (done) R.string.notes_audio_transcript_exported else R.string.recordings_action_failed))
         }
     }

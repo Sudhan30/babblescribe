@@ -176,7 +176,7 @@ class ShareImportRuntimeTest {
         assertEquals(listOf(0, 1, 2), route.calls)
         val done = jobs.get(job.id)!!
         assertEquals(ShareState.DONE, done.state); assertEquals(3, done.piecesDone); assertEquals(3, done.piecesTotal); assertEquals("This phone", done.provider)
-        assertEquals("word0\nword1\nword2", notes.saved.last().text)
+        assertEquals("word0 word1 word2", notes.saved.last().text)
         assertEquals("after the decode and again at the end", listOf(job.id, job.id), dropped)
         assertEquals(1, route.closed)
     }
@@ -190,8 +190,8 @@ class ShareImportRuntimeTest {
         notes.put(job.id, "red sky", 1)
         val route = FakeRoute { i, _ -> text("redd $i") }.apply { vocabulary = listOf("red | redd", "Blue Sky | red sky") }
         assertTrue(run(job.id, deps(route = route)) is ShareRunResult.Done)
-        assertEquals("red sky\nred 1\nred 2", notes.saved.last().text)
-        assertEquals("redd sky\nredd 1\nredd 2", notes.saved.last().original)
+        assertEquals("red sky red 1 red 2", notes.saved.last().text)
+        assertEquals("redd sky redd 1 redd 2", notes.saved.last().original)
         assertEquals("red 2", store.text(job.id, 2).text); assertEquals("redd 2", store.text(job.id, 2).original)
     }
 
@@ -202,7 +202,7 @@ class ShareImportRuntimeTest {
         route = FakeRoute { i, _ -> if (i == 1) savedWhenSecondPieceStarted = notes.saved.size; text("word$i") }
         run(job.id, deps(route = route))
         assertEquals(1, savedWhenSecondPieceStarted)
-        assertEquals(listOf("word0", "word0\nword1", "word0\nword1\nword2"), notes.saved.map { it.text })
+        assertEquals(listOf("word0", "word0 word1", "word0 word1 word2"), notes.saved.map { it.text })
     }
 
     @Test fun `a piece with no speech is saved empty and a file with none at all fails with NO_SPEECH`() {
@@ -487,7 +487,17 @@ class ShareImportRuntimeTest {
         val result = run(job.id, deps(decoder = decoder, route = route))
         assertTrue(result is ShareRunResult.Done)
         assertEquals("the file is not decoded twice", 0, decoder.calls); assertEquals(listOf(1, 2), route.calls)
-        assertEquals("early words\nword1\nword2", notes.saved.last().text)
+        assertEquals("early words word1 word2", notes.saved.last().text)
+    }
+
+    @Test fun `a job that saved its note with new lines still knows it and brings it up to date`() {
+        val job = add()
+        FakeDecoder(store, 90).decode(job) { false }
+        store.text(job.id, 0, StudioText("early words")); store.text(job.id, 1, StudioText("more words"))
+        jobs.update(job.id) { it.copy(state = ShareState.PAUSED_ASK, piecesDone = 2, piecesTotal = 3) }
+        notes.put(job.id, "early words\nmore words", 2)
+        assertTrue(run(job.id, deps(decoder = FakeDecoder(store, 90), route = FakeRoute { i, _ -> text("word$i") })) is ShareRunResult.Done)
+        assertEquals("early words more words word2", notes.saved.last().text)
     }
 
     @Test fun `the phone model opens once for the whole job and closes when it ends`() {
@@ -630,7 +640,7 @@ class ShareImportRuntimeTest {
 
     private fun runKilled(id: String, d: ShareDeps) { assertThrows(Killed::class.java) { run(id, d) } }
 
-    private val words = "word0\nword1\nword2"
+    private val words = "word0 word1 word2"
 
     private fun assertFinished(id: String, text: String) {
         assertEquals(ShareState.DONE, jobs.get(id)!!.state)

@@ -292,6 +292,8 @@ object SpeechFlows {
         val prefs = c.appPrefs()
         if (profile == null) {
             prefs.edit().remove("selected_speech_profile").putBoolean("use_local", true).apply()
+            // No connection owns the mirror now, so no copy of a key stays in it. An older build reads `use_local` and uses the phone.
+            runCatching { SecureKeyStorage.saveServerApiKey(c, "") }
             return
         }
         val key = SecureKeyStorage.profileApiKey(c, profile.id); profile.validate(key)
