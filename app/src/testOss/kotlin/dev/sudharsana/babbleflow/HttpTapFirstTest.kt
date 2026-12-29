@@ -132,7 +132,8 @@ class HttpTapFirstTest {
         runBlocking { repo.save(entry, repo.policy()) }
         val studio = StudioController(c, repo, { error("no mic") }, StudioSpeechProcessor { _, _ -> StudioText("x") }, { error("unused") }, { true })
         controller = studio
-        compose.setContent { BabbleFlowTheme(false) { NotePage(c, repo, listOf(entry), entry.id, { navigated = it }, {}, controller = StudioViewModel(studio, false)) } }
+        val model = StudioViewModel(studio, false)
+        compose.setContent { BabbleFlowTheme(false) { NotePage(c, repo, listOf(entry), entry.id, { navigated = it }, {}, controller = model) } }
         compose.awaitTag("transcript-text")
         compose.awaitNotePageSettled()
         compose.awaitTag("shared-better")
