@@ -14,7 +14,8 @@ object NonSpeechTags {
         "music", "applause", "silence", "blank_audio", "blank audio", "noise", "laughter", "laughs",
         "inaudible", "no speech", "background", "static", "beep", "upbeat", "instrumental",
     )
-    private val SEGMENT = Regex("""\[([^\]]*)]|\(([^)]*)\)|\*([^*]*)\*""")
+    // A segment never holds its own opening bracket, so a failed match stops at the next one and the search stays linear on any input.
+    private val SEGMENT = Regex("""\[([^\[\]]*)]|\(([^()]*)\)|\*([^*]*)\*""")
     private val LEFTOVER = Regex("""[\s\p{P}\p{S}]*""")
     private val MUSIC_SYMBOLS = Regex("[♪♫♬]")
     private val WORD_SPLIT = Regex("""\s+""")

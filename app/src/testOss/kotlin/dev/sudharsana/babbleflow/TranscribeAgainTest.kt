@@ -247,7 +247,7 @@ class TranscribeAgainTest {
         assertEquals("this pass's parts only",1,store.get(record.id).transcriptChunks);assertEquals("new zero",store.text(record.id,0).text)
         failSecond=false;c.retry();c.await(StudioPhase.READY)
         assertEquals("part 0 is not sent again",listOf(0,1,1),calls)
-        assertEquals("new zero\nnew one",repo.entry(note.id)!!.text);assertEquals(2,store.get(record.id).transcriptChunks)
+        assertEquals("new zero new one",repo.entry(note.id)!!.text);assertEquals(2,store.get(record.id).transcriptChunks)
         assertEquals("new one",store.text(record.id,1).text)
     }
     @Test fun `retry uses the override so it does not report that settings changed`()=runTest(dispatcher) {
@@ -269,7 +269,7 @@ class TranscribeAgainTest {
         assertEquals("only the missing part is sent",listOf(1),calls)
         assertEquals("the cached part is not written back as its original","part zero, my edit",store.text(record.id,0).text)
         assertEquals("part zero",store.text(record.id,0).original)
-        assertEquals("part zero, my edit\npart one",repo.entry(record.id)!!.text)
+        assertEquals("part zero, my edit part one",repo.entry(record.id)!!.text)
     }
     @Test fun `private audio is never transcribed again and a private session refuses before touching anything`()=runTest(dispatcher) {
         val record=recording(listOf("first words" to "first words, edited"));val note=savedNote(record);val manifest=String(store.read(record.id,"manifest"))

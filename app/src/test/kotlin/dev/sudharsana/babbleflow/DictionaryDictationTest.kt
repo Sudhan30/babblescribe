@@ -94,7 +94,7 @@ class DictionaryDictationTest {
         ctl.recover(record);until(ctl,StudioPhase.ERROR)
         ctl.retry();until(ctl,StudioPhase.READY)
         assertEquals("the saved first part was not recognised or corrected again",listOf("take0 red sky\ntake2 red sky"),cleaner.seen)
-        assertEquals("take0 redd sky\ntake2 redd sky",ctl.state.value.text!!.original)
+        assertEquals("take0 redd sky take2 redd sky",ctl.state.value.text!!.original)
         assertEquals("take0 redd sky",store.text(record.id,0).original);assertEquals("take0 red sky",store.text(record.id,0).text)
         ctl.close()
     }

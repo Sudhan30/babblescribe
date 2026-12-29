@@ -2092,6 +2092,9 @@
     <string name="l10n_st_sj_check">Denetle veya indir</string>
     <string name="l10n_st_sj_again">Yeniden indir</string>
     <string name="l10n_st_sj_pair_original">Bu işin özgün sunucusuyla eşleştirin</string>
+    <string name="l10n_st_sj_job_failed">Sunucu bu konuşma sesini oluşturamadı. Yeniden deneyin.</string>
+    <string name="l10n_st_sj_job_slow">Sunucu 30 dakika içinde bitiremedi. Daha sonra yeniden denetleyin.</string>
+    <string name="speech_server_copy_may_remain">Bu telefondan silindi. GPU sunucum hâlâ bir kopya saklıyor olabilir.</string>
     <string name="l10n_st_bd_open_note">Notu aç</string>
     <string name="l10n_st_bd_close">Kapat</string>
     <string name="l10n_st_bd_summary">Özet</string>

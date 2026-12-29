@@ -83,6 +83,30 @@ class ToolsAndDataScreensTest {
         assertEquals("the file picker has not answered, so nothing replaced the key", stored, keys.read())
     }
 
+    @Test fun `a key that failed to read when the card was drawn brings the buttons back on the next tap`() {
+        val stored = goodKey                       // nothing reads while the card is drawn
+        var asked = 0
+        compose.setContent { BabbleFlowTheme(false) { androidx.compose.foundation.layout.Column { VoiceArchiveSection(app, keys, onCreateKey = { asked++; true }) } } }
+        compose.waitForIdle()
+        keys.write(stored)
+        compose.onNodeWithTag("archive-create-key").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("archive-create-key").assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.archive_export_button)).assertExists()
+        assertEquals("the key dialog was still asked for", 1, asked)
+    }
+
+    @Test fun `Recovery key and restore shows the key stored now, not the one the card was drawn with`() {
+        keys.write(goodKey)
+        showArchive()
+        val newer = goodKey; keys.write(newer)     // chosen in another window
+        openKeyDialog()
+        compose.onNodeWithTag("archive-key-copy").performClick()
+        val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        assertEquals(newer, clipboard.primaryClip!!.getItemAt(0).text.toString())
+        compose.onNodeWithTag("archive-key-field").performTextClearance()
+    }
+
     @Test fun `the key field is masked`() {
         keys.write(goodKey)
         showArchive(); openKeyDialog()

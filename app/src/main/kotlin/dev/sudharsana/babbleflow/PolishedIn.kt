@@ -203,8 +203,23 @@ object PolishedIn {
             val cp=folded.codePointAt(offset);offset+=Character.charCount(cp)
             if(Character.getType(cp)==Character.DECIMAL_DIGIT_NUMBER.toInt())ascii.append(Character.digit(cp,10)) else ascii.appendCodePoint(cp)
         }
-        val merged=Regex("(?<=[0-9])[,. \\u00a0\\u2009\\u202f'](?=(?:[0-9]{2}[,. \\u00a0\\u2009\\u202f'])*[0-9]{3}(?![0-9]))").replace(ascii,"")
-        return Regex("[0-9]+").findAll(merged).map {it.value}.toList()
+        return Regex("[0-9]+").findAll(joinThousands(ascii)).map {it.value}.toList()
+    }
+    private const val GROUP_MARKS=",. \u00a0\u2009\u202f'"
+    /**
+     * Drops each group mark that follows a digit and leads to true thousands groups: any number of "two digits and a mark", then exactly three digits.
+     * One pass from the end, because looking ahead afresh from every mark takes quadratic time on a long list of pairs.
+     */
+    private fun joinThousands(text:CharSequence):String {
+        fun digit(i:Int)=i in text.indices && text[i] in '0'..'9'
+        val leads=BooleanArray(text.length)
+        for(i in text.length-1 downTo 0) {
+            if(text[i] !in GROUP_MARKS || !digit(i+1) || !digit(i+2))continue
+            leads[i]=if(digit(i+3))!digit(i+4) else i+3<text.length && leads[i+3]
+        }
+        val out=StringBuilder(text.length)
+        for(i in text.indices)if(!(leads[i] && digit(i-1)))out.append(text[i])
+        return out.toString()
     }
     private fun echoesPrompt(output:String,code:String):Boolean {
         val low=output.lowercase()

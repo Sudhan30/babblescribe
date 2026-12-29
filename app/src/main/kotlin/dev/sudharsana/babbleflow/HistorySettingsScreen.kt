@@ -171,7 +171,7 @@ object HistoryExport {
 
     SwitchRow(
         stringResource(R.string.settings_more_history_save_title), stringResource(R.string.settings_more_history_save_summary), saveHistory,
-        { saveHistory = it; prefs.edit().putBoolean("save_history", it).apply() },
+        { saveHistory = it; DiscardedTakes.setHistory(prefs, it) },
     )
     NavRow(stringResource(R.string.settings_more_history_export_title), stringResource(R.string.settings_more_history_export_summary), { if (!busy) export.launch("BabbleScribe-transcripts-${LocalDate.now()}.json") })
     NavRow(stringResource(R.string.notes_delete_all), stringResource(R.string.notes_delete_all_summary, noteCount), { if (!busy) clearing = true })

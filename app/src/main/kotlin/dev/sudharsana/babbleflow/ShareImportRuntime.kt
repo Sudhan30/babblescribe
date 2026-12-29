@@ -248,7 +248,7 @@ internal class ShareImportRunner(private val d: ShareDeps) {
             // text is the user's, also a text that equals fewer pieces. A note that is gone although the pieces counted in [ShareJob.piecesDone] had
             // words was deleted. Both are left alone.
             val ours = if (existing == null) joined(parts.take(start.piecesDone.coerceAtMost(resumeFrom))).isBlank()
-                else existing.segmentCount in 0..resumeFrom && existing.text == joined(shown.take(existing.segmentCount))
+                else existing.segmentCount in 0..resumeFrom && (existing.text == joined(shown.take(existing.segmentCount)) || existing.text == joinedLines(shown.take(existing.segmentCount)))
             if (!ours) noteLocked = true
             // The note is caught up here, before anything else: with every piece cached there is no later save.
             else if (joined(parts).isNotBlank() && written != joined(shown)) {
@@ -337,7 +337,10 @@ internal class ShareImportRunner(private val d: ShareDeps) {
         } finally { pcm.fill(0) }
     }
 
-    private fun joined(parts: List<String>) = parts.filter { it.isNotBlank() }.joinToString("\n").take(MAX_TEXT)
+    private fun joined(parts: List<String>) = joinSpoken(parts, MAX_TEXT)
+
+    /** How [joined] wrote a note before parts became one running text. A job paused across that change still knows its note. */
+    private fun joinedLines(parts: List<String>) = parts.filter { it.isNotBlank() }.joinToString("\n").take(MAX_TEXT)
 
     /** While a take is recording or processing: the phone model goes back, nothing is sent, and the job waits. It resumes at this same piece. */
     private suspend fun awaitTakeEnd(id: String, route: ShareRoute) {

@@ -91,7 +91,7 @@ internal class RoutedMeetingSpeech(
     fun firstEligible(): First? = eligible.firstOrNull()?.let { First(it, it.engine.caps.network) }
     fun firstBilled(): First? = eligible.firstOrNull { it.engine.caps.network == EngineNetwork.CLOUD }?.let { First(it, EngineNetwork.CLOUD) }
 
-    override fun restart() { run.sticky = 0 }
+    override fun restart() { run.sticky = 0; run.lastWorked = -1 }
     override fun trace(): List<SpeechStepRow> = run.trace()
 
     companion object {

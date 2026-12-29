@@ -12,6 +12,11 @@ import java.io.File
 import javax.crypto.KeyGenerator
 import java.util.UUID
 
+/** What a take records when storing it fails: the app's own words, never the text of a system error. It is stored with the recording, so it stays English. */
+internal fun takeFailure(e:Exception,frames:Long,retain:Boolean):String? =
+    if(e is LowStorage)e.message else if(Problems.isOutOfSpace(e))Problems.lowStorageDuring(frames,retain)
+    else e.appSentence() ?: "Microphone interrupted; the captured audio has been kept."
+
 /** Where a private take's throwaway store lives. Never under the saved library (`voice-library`), so the Notes index can never list it. */
 internal fun privateTakeRoot(context:Context):File=File(context.cacheDir,"private-voice-${UUID.randomUUID()}").also {PrivateTakeRoots.claim(it.name)}
 
@@ -231,7 +236,7 @@ class AndroidStudioAudio(private val context:Context,
                 var storing=true
                 /** The take's status is written, or the take is gone: it is no longer live work. Once, and before it is reported. */
                 fun stored() {if(storing) {storing=false;LiveWork.unregister(sessionId,LiveKind.TAKE_WRITE)}}
-                fun describe(e:Exception)=if(e is LowStorage)e.message else if(Problems.isOutOfSpace(e))Problems.lowStorageDuring(frames,retain) else e.message ?: "Microphone interrupted; the captured audio has been kept."
+                fun describe(e:Exception)=takeFailure(e,frames,retain)
                 fun hand() {if(segment.size()>0) {writer?.submit(segment.toByteArray());segment.reset()}}
                 /** The take's last piece, stored on this thread once the microphone is released. */
                 /** Zeros what the segment buffer still holds. */

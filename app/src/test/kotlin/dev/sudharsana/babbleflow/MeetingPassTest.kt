@@ -698,6 +698,56 @@ class MeetingPassTest {
         assertTrue("the user saw the current line and tapped", runBlocking { runner(listOf(speaker(FixedTurns(twoTurns, 2))), changed).run(PassRequest("m1", resume = true, flow = key)) } is PassResult.Saved)
     }
 
+    @Test fun `a resume whose line named other steps does not send, even when the flow still matches the stored one`() {
+        meeting()
+        val speech = ScriptedSpeech(listOf(phoneInfo)) { call, c, _, _ -> if (call == 1) throw Error("killed") else wordsFor(c, "x") }
+        try { run(runner(listOf(speaker(FixedTurns(twoTurns, 2))), speech), speakers = 2); fail() } catch (_: Error) {}
+        val line = MeetingPassFlow.forPlan(speakerIds(), listOf(cloudTimed), PassPlan.WORDS)   // the line named a cloud step
+        val now = ScriptedSpeech(listOf(phoneInfo)) { _, c, _, _ -> wordsFor(c, "x") }
+        val result = runBlocking { runner(listOf(speaker(FixedTurns(twoTurns, 2))), now).run(PassRequest("m1", resume = true, flow = line)) }
+        assertSame(PassResult.FlowChanged, result)
+        assertEquals(0, now.calls.size)
+    }
+
+    @Test fun `a plain resume whose line named other steps does not send`() {
+        meeting(seconds = 150)
+        killed { plain(echo("first", dieAt = 2)) }
+        val now = echo("again")
+        val result = runBlocking { runner(emptyList(), now).runPlain("m1", flow = MeetingPassFlow.forPlain(listOf(cloudNoTimes))) }
+        assertSame(PassResult.FlowChanged, result)
+        assertEquals(0, now.calls.size)
+    }
+
+    private val serverWriter = SpeechStepInfo("My server", "whisper-large-v3", EngineNetwork.PRIVATE, wordTimes = false)
+
+    @Test fun `a pass started on the server and killed twice is not recorded as a phone note`() {
+        meeting(seconds = 150)
+        killed { plain(saying(serverWriter, dieAt = 2)) }
+        killed { plain(saying(phoneNoTimes, dieAt = 1)) }
+        assertTrue(plain(saying(phoneNoTimes)) is PassResult.Saved)
+        assertEquals("remote", runBlocking { repo.entry("m1") }!!.speechMode)
+    }
+
+    @Test fun `parts the server wrote keep their writer through two kills with nothing more to send`() {
+        meeting(seconds = 60)
+        killedAtSave(saying(serverWriter))
+        killedAtSave(saying(phoneNoTimes))
+        assertTrue(plain(saying(phoneNoTimes)) is PassResult.Saved)
+        val note = runBlocking { repo.entry("m1") }!!
+        assertEquals("remote", note.speechMode); assertEquals("My server", note.provider); assertEquals("whisper-large-v3", note.model)
+    }
+
+    @Test fun `kept parts of an older record with no flow never become a phone note, however often the pass is killed`() {
+        meeting(seconds = 60)
+        killedAtSave(saying(serverWriter))
+        val record = meetings.getMeeting("m1", 0)!!
+        meetings.putMeeting(record.copy(pending = record.pending!!.copy(flow = null)), 0)
+        killedAtSave(saying(phoneNoTimes))
+        assertTrue(plain(saying(phoneNoTimes)) is PassResult.Saved)
+        val note = runBlocking { repo.entry("m1") }!!
+        assertEquals("remote", note.speechMode); assertEquals("an unknown writer is not named", "", note.provider)
+    }
+
     @Test fun `the runner keys the same speaker steps the line names, skipped steps left out`() {
         meeting()
         val off = SpeakerRouteStep(FlowStep(PHONE_TARGET, false, addedAt = 0, id = "off-step", model = SPEAKER_PACK_MODEL_ID), "This phone", SPEAKER_PACK_MODEL_ID, FixedTurns(twoTurns, 2))

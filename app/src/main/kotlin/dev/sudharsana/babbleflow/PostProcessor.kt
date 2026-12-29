@@ -64,6 +64,9 @@ object PostProcessor {
         require(text.isNotEmpty()) { "Empty text response" }
         require(text.length <= maxChars) { "Text response did not complete" }
         Result(sanitizeResponse(text, said),null)
+    } catch(_:org.json.JSONException) {
+        // A parser message can quote the service's answer.
+        Result(null,"Unknown response")
     } catch(e:Exception) { Result(null,e.message ?: "Could not parse provider response",e is Truncated) }
 
     /** Sanitizes text model responses, removing reasoning blocks (<think>), code fences,

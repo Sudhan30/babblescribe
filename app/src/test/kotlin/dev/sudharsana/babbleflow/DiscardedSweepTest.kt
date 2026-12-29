@@ -42,7 +42,7 @@ class DiscardedSweepTest {
         cipher = Failing(AesHistoryCipher { key })
         store = VoiceRecordingStore.createForTest(File(app.cacheDir, "sweep-${UUID.randomUUID()}"), cipher)
     }
-    @After fun reset() { VoiceRecordingStore.resetForTest() }
+    @After fun reset() { VoiceRecordingStore.resetForTest(); LiveWork.clearForTest() }
 
     private fun take(id: String, server: String = "", status: String = "saved"): String {
         store.create(id, 16000); store.append(id, ByteArray(3200) { 1 })
@@ -173,5 +173,120 @@ class DiscardedSweepTest {
         (app as BabbleFlowApplication).onCreate()
         awaitStartupStamp(app as BabbleFlowApplication)
         assertFalse(store.exists(id))
+    }
+
+    /** Takes being recorded while [change] runs, as the capture thread marks them. */
+    private fun whileRecording(vararg ids: String, change: () -> Unit) {
+        ids.forEach { LiveWork.register(it, LiveKind.TAKE_WRITE) }
+        try { change() } finally { ids.forEach { LiveWork.unregister(it) } }
+    }
+    private fun saving(on: Boolean) = DiscardedTakes.setHistory(app.appPrefs(), on)
+    private fun recording(id: String) = take(id, status = "recording")
+    private fun notes(): TranscriptRepository {
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        return TranscriptRepository.createForTest(app, AesHistoryCipher { key })
+    }
+
+    @Test fun aTakeCutOffAfterSavingWasSwitchedOffIsDeletedAtTheNextStart() {
+        notes()
+        val stillRecording = recording("a"); val repaired = recording("b")
+        whileRecording(stillRecording, repaired) { saving(false) }
+        store.modify(repaired) { it.copy(status = "interrupted") }
+        DiscardedTakes.sweep(app)
+        assertFalse(store.exists(stillRecording)); assertFalse(store.exists(repaired))
+    }
+    @Test fun takesSwitchedOffOneAfterTheOtherAreAllNoted() {
+        notes()
+        val first = recording("a"); val second = recording("b")
+        whileRecording(first) { saving(false) }
+        whileRecording(second) { saving(false) }
+        DiscardedTakes.sweep(app)
+        assertFalse(store.exists(first)); assertFalse(store.exists(second))
+    }
+    @Test fun aTakeCutOffWhileSavingWasOnIsKept() {
+        notes()
+        val cut = recording("cut")
+        saving(false)
+        DiscardedTakes.sweep(app)
+        assertEquals("recording", store.get(cut).status)
+    }
+    @Test fun savingSwitchedBackOnForgetsTheTake() {
+        notes()
+        val id = recording("a")
+        whileRecording(id) { saving(false); saving(true) }
+        saving(false)
+        DiscardedTakes.sweep(app)
+        assertEquals("recording", store.get(id).status)
+    }
+    @Test fun nothingNotedIsTouchedWhileSavingIsOn() {
+        notes()
+        val id = recording("a")
+        whileRecording(id) { saving(false) }
+        app.appPrefs().edit().putBoolean("save_history", true).commit()
+        DiscardedTakes.sweep(app)
+        assertEquals("recording", store.get(id).status)
+    }
+    @Test fun aNotedTakeThatIsLiveOrFinishedIsKept() {
+        notes()
+        val live = recording("live"); val done = recording("done")
+        whileRecording(live, done) { saving(false) }
+        store.modify(done) { it.copy(status = "complete") }
+        whileRecording(live) { DiscardedTakes.sweep(app) }
+        assertEquals("recording", store.get(live).status); assertEquals("complete", store.get(done).status)
+        DiscardedTakes.sweep(app)
+        assertFalse("noted until it could be dealt with", store.exists(live)); assertTrue(store.exists(done))
+    }
+    @Test fun aNotedMeetingIsKept() {
+        notes()
+        val id = recording("met")
+        FakeAndroidKeyStore.install()
+        try {
+            MeetingRuntime.get(app).putMeeting(MeetingRecord(id, MeetingStatus.RECORDING, updatedAt = 5), 0)
+            whileRecording(id) { saving(false) }
+            DiscardedTakes.sweep(app)
+        } finally { FakeAndroidKeyStore.remove() }
+        assertEquals("recording", store.get(id).status)
+    }
+    @Test fun aNotedTakeThatANoteNamesIsNotDeleted() {
+        val id = recording("named")
+        runBlocking { notes().let { assertTrue(it.save(TranscriptEntry(id = "n", text = "words", recordingId = id), it.policy())) } }
+        whileRecording(id) { saving(false) }
+        DiscardedTakes.sweep(app)
+        assertEquals("not even marked", "recording", store.get(id).status)
+    }
+    @Test fun aNotedTakeIsNotDeletedWhileANoteCannotBeRead() {
+        val writer = notes()
+        runBlocking { assertTrue(writer.save(TranscriptEntry(id = "a", text = "words"), writer.policy())) }
+        notes()   // another key: the stored note no longer opens
+        val id = recording("a")
+        whileRecording(id) { saving(false) }
+        DiscardedTakes.sweep(app)
+        assertEquals("not even marked", "recording", store.get(id).status)
+    }
+    /** The sweep reads the notes before it takes a take: [during] runs at that read, once. */
+    private fun sweepWith(id: String, during: () -> Unit) {
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val writer = TranscriptRepository.createForTest(app, AesHistoryCipher { key })
+        runBlocking { assertTrue(writer.save(TranscriptEntry(id = "other", text = "words"), writer.policy())) }
+        whileRecording(id) { saving(false) }
+        var ran = false
+        // A cipher asks for its key once, at its first use: the sweep's read of the note.
+        TranscriptRepository.createForTest(app, AesHistoryCipher { ran = true; during(); key })
+        DiscardedTakes.sweep(app)
+        assertTrue("the hook ran", ran)
+    }
+    @Test fun savingSwitchedBackOnDuringTheSweepKeepsTheTake() {
+        val id = recording("a")
+        sweepWith(id) { app.appPrefs().edit().putBoolean("save_history", true).commit() }
+        assertEquals("recording", store.get(id).status)
+    }
+    @Test fun aNoteForgottenDuringTheSweepKeepsTheTake() {
+        val id = recording("a")
+        sweepWith(id) { saving(true); saving(false) }
+        assertEquals("recording", store.get(id).status)
+    }
+    @Test fun historySettingGuardHasOneWriter() {
+        val writers = File("src/main/kotlin").walkTopDown().filter { it.extension == "kt" && Regex("putBoolean\\(\\s*\"save_history\"").containsMatchIn(it.readText()) }.map { it.name }.toList()
+        assertEquals("write Save notes in history through DiscardedTakes.setHistory", listOf("DiscardedTakes.kt"), writers)
     }
 }

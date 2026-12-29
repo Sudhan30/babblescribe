@@ -263,27 +263,27 @@ class OverlayCommandFailureTest {
         assertEquals(failedWith(R.string.problem_network), ShadowToast.getTextOfLatestToast())
     }
 
-    @Test @Config(sdk = [35], shadows = [RefusingClipboard::class])
+    @Test @Config(sdk = [35], shadows = [SwitchableClipboard::class])
     fun `a refused clipboard write is reported and nothing stale is pasted`() {
         val t = target()
-        RefusingClipboard.refuse = true
+        SwitchableClipboard.refuse = true
         try {
             finished("Meet me at noon", "Meet me at noon")
             assertEquals(null, t.pasted); assertEquals(null, t.set)
             assertEquals(app.getString(R.string.l10n_fin_a_copy_failed), controller.state.value.message)
-        } finally { RefusingClipboard.refuse = false }
+        } finally { SwitchableClipboard.refuse = false }
     }
 
-    @Test @Config(sdk = [35], shadows = [RefusingClipboard::class])
+    @Test @Config(sdk = [35], shadows = [SwitchableClipboard::class])
     fun `a command answer that can not be copied says so`() {
         val t = target()
         serve(answer("Formal words"))
-        RefusingClipboard.refuse = true
+        SwitchableClipboard.refuse = true
         try {
             command(dictated = null); t.info.isFocused = false
             awaitIdling("the message") { (field("feedbackView").get(service) as android.widget.TextView?)?.text?.toString() == app.getString(R.string.command_copy_failed) }
             assertEquals(null, t.set)
-        } finally { RefusingClipboard.refuse = false }
+        } finally { SwitchableClipboard.refuse = false }
     }
 
     @Test fun `a longer word does not start a command that polishing wrote`() {
@@ -374,7 +374,7 @@ class OverlayCommandFailureTest {
 
 /** A system that refuses the clipboard write, as it does for a write too large to cross to it. */
 @org.robolectric.annotation.Implements(ClipboardManager::class)
-class RefusingClipboard : org.robolectric.shadows.ShadowClipboardManager() {
+class SwitchableClipboard : org.robolectric.shadows.ShadowClipboardManager() {
     @org.robolectric.annotation.Implementation
     override fun setPrimaryClip(clip: ClipData) {
         if (refuse) throw RuntimeException("too large")

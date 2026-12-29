@@ -6,14 +6,11 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Connection
 import okhttp3.EventListener
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
-import okhttp3.RequestBody
 import okhttp3.Response
 import okio.AsyncTimeout
-import okio.BufferedSink
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -25,6 +22,13 @@ internal object SpeechHttp {
     private const val READ_TIMEOUT_MS = 180_000L
     const val RESPONSE_CAP = 2_000_000L
     private const val ERROR_SNIPPET_BYTES = 4096L
+    /**
+     * The most characters one answer may hold. One request carries at most about a minute of audio (30 seconds, up to one stored piece more, and a
+     * second of overlap), and very fast speech is about 50 characters a second in any script, so a real answer stays far below this.
+     */
+    const val MAX_PART_CHARS = 20_000
+    /** Word and segment times spell the same words again. Twice the text's bound, so a dense real answer keeps its times. */
+    private const val MAX_TIMED_CHARS = 2 * MAX_PART_CHARS
     private const val INTERRUPTED = "Connection interrupted. Retry transcription or record again."
     const val TOO_LARGE = "Transcription response is too large"
 
@@ -33,31 +37,15 @@ internal object SpeechHttp {
      *
      * [OkHttpClient.Builder.retryOnConnectionFailure] stays on, because off also stops OkHttp from trying the other address of a name. After one
      * broken request it tries the other address first, so a name with one dead address stayed unreachable until the app restarted. The one shot
-     * body is what stops a resend: OkHttp then only moves to another address or connection while nothing of the body has been written.
+     * body of [sendBodyOnce] is what stops a resend: OkHttp then only moves to another address or connection while nothing of the body has been written.
      */
     val SHARED_CLIENT: OkHttpClient = OkHttpClient.Builder().privateHttpOnly()
         .followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(true)
-        .addInterceptor(Interceptor { chain ->
-            val request = chain.request()
-            val body = request.body
-            chain.proceed(if (body == null) request else request.newBuilder().method(request.method, OneShotBody(body)).build())
-        })
-        // OkHttp's follow-up logic resends a POST once after a 503 with Retry-After: 0, which would bill the chunk twice. Only 429 reads Retry-After.
-        .addNetworkInterceptor(Interceptor { chain ->
-            val response = chain.proceed(chain.request())
-            if (response.code == 503) response.newBuilder().removeHeader("Retry-After").build() else response
-        })
+        .sendBodyOnce()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(180, TimeUnit.SECONDS)
         .callTimeout(190, TimeUnit.SECONDS).build()
-
-    private class OneShotBody(private val body: RequestBody) : RequestBody() {
-        override fun contentType() = body.contentType()
-        override fun contentLength() = body.contentLength()
-        override fun isOneShot() = true
-        override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
-    }
 
     /**
      * Follows one call. [bodySent] marks the moment the whole request body left the phone: failures after it may have been billed.
@@ -142,7 +130,7 @@ internal object SpeechHttp {
             override fun onResponse(call: Call, response: Response) {
                 tracker.stopTimer()
                 val outcome = try {
-                    response.use { read(it) }
+                    bounded(response.use { read(it) })
                 } catch (_: IOException) {
                     Failed(FailureKind.DEADLINE_OR_BAD_RESPONSE, Delivery.MAYBE_PROCESSED, note = INTERRUPTED)
                 } catch (_: RuntimeException) {
@@ -155,6 +143,19 @@ internal object SpeechHttp {
             }
         })
         continuation.invokeOnCancellation { userCancelled.set(true); call.cancel() }
+    }
+
+    /**
+     * An answer with more words than [MAX_PART_CHARS] is refused whole, never cut: the audio stays for a retry. Word and segment times that carry more
+     * than [MAX_TIMED_CHARS] are dropped and the text is kept.
+     */
+    private fun bounded(outcome: SpeechOutcome): SpeechOutcome {
+        if (outcome !is SpeechOutcome.Text) return outcome
+        if (outcome.text.length > MAX_PART_CHARS) return Failed(FailureKind.DEADLINE_OR_BAD_RESPONSE, Delivery.MAYBE_PROCESSED, note = TOO_LARGE)
+        return outcome.copy(
+            words = outcome.words?.takeIf { list -> list.sumOf { it.text.length } <= MAX_TIMED_CHARS },
+            segments = outcome.segments?.takeIf { list -> list.sumOf { it.text.length } <= MAX_TIMED_CHARS },
+        )
     }
 
     /** The start of an error body, for classification only. */
