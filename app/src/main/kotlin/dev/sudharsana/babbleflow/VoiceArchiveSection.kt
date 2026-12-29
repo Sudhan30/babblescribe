@@ -172,7 +172,10 @@ private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getStrin
             if (recovery.isBlank()) {
                 SecondaryButton(
                     stringResource(R.string.archive_create_key),
-                    { if (!onCreateKey()) state.message = said(R.string.recordings_action_failed) },
+                    {
+                        // The read that drew the card may have failed for a moment: read again, so a stored key brings its buttons back.
+                        if (onCreateKey()) recovery = keys.read() else state.message = said(R.string.recordings_action_failed)
+                    },
                     Modifier.fillMaxWidth().testTag("archive-create-key"),
                 )
             } else {
@@ -182,7 +185,11 @@ private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getStrin
                     Modifier.fillMaxWidth(),
                     enabled = !state.busy,
                 )
-                TextAction({ typedKey = recovery; keyError = ""; confirmingKey = true }) { Text(stringResource(R.string.archive_key_and_restore)) }
+                TextAction({
+                    // Read now: another window may have changed the key since the card was drawn.
+                    recovery = keys.read().ifBlank { recovery }
+                    typedKey = recovery; keyError = ""; confirmingKey = true
+                }) { Text(stringResource(R.string.archive_key_and_restore)) }
             }
             LearnMoreSettings(stringResource(R.string.archive_detail), Modifier.testTag("archive-learn-more"))
         }

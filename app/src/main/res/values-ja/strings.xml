@@ -2095,6 +2095,7 @@
     <string name="l10n_st_sj_check">確認またはダウンロード</string>
     <string name="l10n_st_sj_again">もう一度ダウンロード</string>
     <string name="l10n_st_sj_pair_original">このジョブの元のサーバーとペアリングしてください</string>
+    <string name="speech_server_copy_may_remain">この端末から削除しました。自分のGPUサーバーにはコピーが残っている可能性があります。</string>
     <string name="l10n_st_bd_open_note">ノートを開く</string>
     <string name="l10n_st_bd_close">閉じる</string>
     <string name="l10n_st_bd_summary">概要</string>

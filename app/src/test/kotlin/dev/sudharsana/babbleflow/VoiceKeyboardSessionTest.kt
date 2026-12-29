@@ -377,6 +377,25 @@ class VoiceKeyboardSessionTest {
         assertEquals(1, host.committed.size)
     }
 
+    @Test fun `after a locked take ends by itself the next tap records`() = runTest(dispatcher) {
+        focus()
+        now = 0; session.micDown(); now = 120; session.micUp(); runCurrent()
+        assertTrue(controller.state.value.locked)
+        mic.finish(audio); settle()           // the microphone ended the take, with no tap
+        assertEquals(StudioPhase.READY, controller.state.value.phase)
+        now = 5_000; session.micDown(); runCurrent()
+        assertEquals(2, mic.started)
+        assertEquals(StudioPhase.RECORDING, controller.state.value.phase)
+    }
+
+    @Test fun `after a locked take ends by itself one screen reader click records`() = runTest(dispatcher) {
+        focus()
+        session.micClick(); runCurrent()
+        mic.finish(audio); settle()
+        session.micClick(); runCurrent()
+        assertEquals(2, mic.started)
+    }
+
     @Test fun `a meeting that is recording is never stopped from the keyboard, the mic opens the meeting screen`() = runTest(dispatcher) {
         focus(); controller.start(source = "meeting"); runCurrent()
         assertEquals(StatusId.BUSY_MEETING, session.ui.value.status); assertEquals(MicAction.OPEN_MEETING, session.ui.value.mic)

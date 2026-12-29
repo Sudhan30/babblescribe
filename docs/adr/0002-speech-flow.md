@@ -93,7 +93,7 @@ Chosen by `ProviderProfile.protocol`. Every adapter keeps the existing safeguard
 
 `RoutedSpeech : StudioSpeechProcessor` replaces the default `AndroidStudioSpeech` (`StudioViewModel.kt:33`, `:295`). `StudioRoute` carries resolved steps with keys captured at start, as today (`StudioTranscription.kt:20`), plus a per-take `FlowRun` holding the sticky index, trace and ledger handle.
 
-**Per chunk, sticky.** Chunk 1 starts at step 0; later chunks start at the step that last succeeded. Finished chunks are cached, so a switch or Retry never resends one. The next take starts again at step 0 unless it is cooling.
+**Per chunk, sticky.** Chunk 1 starts at step 0; later chunks start at the step that last succeeded. Finished chunks are cached, so a switch or Retry never resends one. Retry from the Recorder or the floating mic walks the flow from step 0 again for the parts not yet done, so an earlier step that works now is asked. The next take starts again at step 0 unless it is cooling.
 
 **Filters before any request** (no network, recorded in the trace): step disabled; private take and `skipInPrivate`; cloud step while "Phone and my server only" is on; language filter mismatch; chunk over `maxSeconds`/`maxBytes`; step cooling, used up or key rejected; soft limit would be crossed; no validated network for a network step (`ConnectivityManager`; confirm `ACCESS_NETWORK_STATE` is merged).
 

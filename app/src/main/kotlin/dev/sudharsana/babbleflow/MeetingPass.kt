@@ -238,13 +238,16 @@ internal class MeetingPassRunner(private val d: PassDeps) {
             // never leaves another mode's parts to be read back as plain ones.
             val keep = meeting.status == MeetingStatus.FINDING && meeting.pending?.step == "plain"
             if (!keep) cleanParts(record)
-            start(meeting, epoch, MeetingPending("plain", maybeBilled = meeting.pending?.maybeBilled == true, flow = key), meeting.speakerCount)
+            val cached = if (keep) d.recordings.get(noteId).transcriptChunks else 0
+            // Kept parts written under another flow stay marked in the record: this run stores its own flow, so a second kill would otherwise forget them.
+            val otherWriter = if (cached == 0) null else meeting.pending?.otherWriter
+                ?: meeting.pending?.flow.let { old -> if (old == key) null else old?.let { MeetingPassFlow.speechNames(it).firstOrNull() }.orEmpty() }
+            start(meeting, epoch, MeetingPending("plain", maybeBilled = meeting.pending?.maybeBilled == true, flow = key, otherWriter = otherWriter), meeting.speakerCount)
             speech.onBilledSend = { markBilled(noteId, epoch) }
             speech.restart()
             // A plain pass has no speaker step, so this is the one place it waits for the model of a pass that was cancelled while it loaded: its first part
             // (or the fall back to This phone after a server fails) must not load a second model next to the late one. Bounded, and a Cancel ends it at once.
             speech.awaitReleased()
-            val cached = if (keep) d.recordings.get(noteId).transcriptChunks else 0
             val texts = ArrayList<String>(); var language: String? = null; var producer: SpeechStepInfo? = null
             val parts = d.recordings.speechChunks(record)
             val total = ((record.durationMs + 29_999) / 30_000).toInt().coerceAtLeast(1)
@@ -278,11 +281,10 @@ internal class MeetingPassRunner(private val d: PassDeps) {
             progress(PassProgress(PassStage.SAVING))
             val job = currentCoroutineContext()
             val text = texts.joinToString("\n") { speech.correct(it) { job.ensureActive() } }.let(MeetingNoteText::cut)
-            // Parts kept from the killed pass were written by the flow it stored. A changed flow, or a step that may have been charged, means the words
-            // did not all come from this phone. With nothing sent now, the stored flow's first step is the writer.
-            val stored = meeting.pending?.flow.takeIf { cached > 0 }
-            val mixed = cached > 0 && (stored != key || d.meetings.getMeeting(noteId, epoch)?.pending?.maybeBilled == true)
-            val kept = stored?.let { MeetingPassFlow.speechNames(it).firstOrNull() }?.substringBefore('@')
+            // Parts kept from a killed pass may have another writer ([otherWriter]). That, or a step that may have been charged, means the words did not all
+            // come from this phone. With nothing sent now, the earlier writer is named.
+            val mixed = cached > 0 && (otherWriter != null || d.meetings.getMeeting(noteId, epoch)?.pending?.maybeBilled == true)
+            val kept = (if (otherWriter != null) otherWriter.ifEmpty { null } else meeting.pending?.flow?.takeIf { cached > 0 }?.let { MeetingPassFlow.speechNames(it).firstOrNull() })?.substringBefore('@')
             val provider = producer?.name ?: kept?.substringBefore('/').orEmpty()
             val model = producer?.model ?: kept?.substringAfter('/', "").orEmpty()
             val writer = producer ?: speech.steps.firstOrNull()
@@ -531,11 +533,11 @@ internal class MeetingPassRunner(private val d: PassDeps) {
     }
 
     /**
-     * Whether the flow now is one the user agreed to. A new pass needs the line the user saw ([shown]) to match, when the caller says which it was. A resume
-     * needs the stored flow ([stored]) to match, or the user to have been shown the current one.
+     * Whether the flow now is one the user agreed to. When the caller says which line the user saw ([shown]), it must match, on a resume too: the stored flow
+     * ([stored]) never stands in for a line that named something else. Only a caller with no line resumes on the stored flow.
      */
     private fun flowOk(shown: String?, stored: String?, now: String, resuming: Boolean): Boolean =
-        if (resuming) stored == null || stored == now || shown == now else shown == null || shown == now
+        if (shown != null) shown == now else !resuming || stored == null || stored == now
 
     private fun start(meeting: MeetingRecord, epoch: Long, pending: MeetingPending, count: Int?) {
         val next = meeting.copy(status = MeetingStatus.FINDING, updatedAt = d.now(), pending = pending, speakerCount = count)

@@ -2095,6 +2095,7 @@
     <string name="l10n_st_sj_check">检查或下载</string>
     <string name="l10n_st_sj_again">再次下载</string>
     <string name="l10n_st_sj_pair_original">请与此任务的原服务器配对</string>
+    <string name="speech_server_copy_may_remain">已从此手机删除。我的 GPU 服务器上可能仍留有副本。</string>
     <string name="l10n_st_bd_open_note">打开笔记</string>
     <string name="l10n_st_bd_close">关闭</string>
     <string name="l10n_st_bd_summary">摘要</string>

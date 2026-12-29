@@ -96,6 +96,24 @@ class MeetingControllerTest {
         assertTrue(RecordingLease.acquire("overlay-1"))
         try { assertEquals(MeetingStart.Refused(MeetingGate.DICTATION), controller.startMeeting()) } finally { RecordingLease.release("overlay-1") }
     }
+    @Test fun `a finished or discarded keyboard take lets a meeting start, a live one does not`() {
+        runCatching { androidx.work.WorkManager.initialize(app, androidx.work.Configuration.Builder().build()) }
+        try {
+            controller.start(source = "keyboard")
+            VoiceKeyboardPresence.ownedSession = controller.state.value.sessionId
+            assertEquals(MeetingStart.Refused(MeetingGate.DICTATION), controller.startMeeting())
+            controller.cancel()
+            // The keyboard keeps its session id after the take ends.
+            assertEquals(MeetingStart.Started, controller.startMeeting())
+            controller.stop(); mic.finish(); idle()
+            controller.start(source = "keyboard")
+            VoiceKeyboardPresence.ownedSession = controller.state.value.sessionId
+            controller.stop(); mic.finish(); idle()
+            repeat(500) { if (controller.state.value.phase == StudioPhase.PROCESSING) { Thread.sleep(10); idle() } }
+            assertEquals(StudioPhase.READY, controller.state.value.phase)
+            assertEquals(MeetingStart.Started, controller.startMeeting())
+        } finally { VoiceKeyboardPresence.ownedSession = null }
+    }
     @Test fun `a start that fails leaves no row, no recording and an idle controller`() {
         mic.startFailure = LowStorage(Problems.LOW_STORAGE_START)
         val result = controller.startMeeting()

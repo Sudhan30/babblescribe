@@ -2095,6 +2095,7 @@
     <string name="l10n_st_sj_check">Controlla o scarica</string>
     <string name="l10n_st_sj_again">Scarica di nuovo</string>
     <string name="l10n_st_sj_pair_original">Associa il server originale di questo lavoro</string>
+    <string name="speech_server_copy_may_remain">Eliminato da questo telefono. Il mio server GPU potrebbe conservarne ancora una copia.</string>
     <string name="l10n_st_bd_open_note">Apri nota</string>
     <string name="l10n_st_bd_close">Chiudi</string>
     <string name="l10n_st_bd_summary">Riepilogo</string>

@@ -145,4 +145,14 @@ class VoiceKeyboardPolicyTest {
         assertTrue(KeyboardPanel.map(PanelInput(idle, null, FieldPolicy(), true, false, LocalNotice(PillKind.ERROR, StatusId.ERROR_GENERIC, audioKept = true))).audioKept)
         assertFalse(KeyboardPanel.map(PanelInput(idle, null, FieldPolicy(), true, false, LocalNotice(PillKind.NOTICE, StatusId.KEPT, audioKept = true))).audioKept)
     }
+
+    @Test fun `the Enter key label another app supplies is kept to one short line`() {
+        fun label(raw: CharSequence?) = EnterKey.resolve(android.view.inputmethod.EditorInfo.IME_ACTION_GO, android.text.InputType.TYPE_CLASS_TEXT, raw).label
+        assertEquals("Join call", label("Join call"))
+        assertEquals("one two  three four", label("\none\ntwo\r\nthree\u2028four\n"))
+        assertEquals("x".repeat(40), label("x".repeat(5_000)))
+        assertEquals("a surrogate pair is never cut in half", "x".repeat(39), label("x".repeat(39) + "\uD83D\uDE00"))
+        assertNull(label(" \n\t "))
+        assertNull(label(null))
+    }
 }
