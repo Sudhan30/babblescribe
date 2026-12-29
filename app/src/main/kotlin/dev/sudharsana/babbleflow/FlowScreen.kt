@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 
+import dev.sudharsana.babbleflow.ui.components.AppDropdownMenu
 import androidx.compose.foundation.layout.RowScope
 
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -438,7 +438,7 @@ internal data class StepDraft(val connection: Connection, val model: String, val
         )
         Box {
             IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.flowscr_more_for, row.name)) }
-            DropdownMenu(menu, { menu = false }) {
+            AppDropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text(moveUpText) }, { menu = false; onMove(-1) }, enabled = index > 0)
                 DropdownMenuItem({ Text(moveDownText) }, { menu = false; onMove(1) }, enabled = index < count - 1)
                 if (onSkipPrivate != null && row.skipPrivate != null) DropdownMenuItem(

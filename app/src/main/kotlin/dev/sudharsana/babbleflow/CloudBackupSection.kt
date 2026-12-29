@@ -2,6 +2,7 @@
 
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import android.content.Context
 import androidx.compose.foundation.layout.FlowRow
 
@@ -20,7 +21,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -90,7 +90,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     PrimaryButton(stringResource(R.string.l10n_bk_connect), onConnect, Modifier.fillMaxWidth(), enabled = ui.mode == CloudBackupMode.OFF)
-                    if (ui.mode == CloudBackupMode.CONNECTING) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (ui.mode == CloudBackupMode.CONNECTING) AppProgress(Modifier.fillMaxWidth())
                 }
                 CloudBackupMode.ON -> {
                     Text(
@@ -108,7 +108,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
                         stringResource(R.string.l10n_bk_disconnecting),
                         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
                     )
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    AppProgress(Modifier.fillMaxWidth())
                 }
             }
             InlineStatus(cloudText(ui.message).orEmpty())
@@ -161,7 +161,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
             confirmEnabled = !status.adminBusy, dismissEnabled = !status.adminBusy, onDismissClick = { deleteDialog = false },
         ) {
             DialogText(stringResource(R.string.l10n_bk_delete_body, ui.email.orEmpty()))
-            if (status.adminBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (status.adminBusy) AppProgress(Modifier.fillMaxWidth())
             InlineStatus(cloudText(status.message).orEmpty(), kind = StatusKind.Problem)
         }
     }
@@ -235,7 +235,7 @@ internal fun backupSize(bytes: Long): String {
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
             )
         }
-        if (status.running) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (status.running) AppProgress(Modifier.fillMaxWidth())
         val last = status.lastBackupAt
         Text(
             if (last == null) stringResource(R.string.l10n_bk_no_backup)
@@ -388,7 +388,7 @@ internal class PasswordFormState {
         stringResource(R.string.l10n_bk_pw_understand),
         form.understood, { form.understood = it }, enabled = !settingUp,
     )
-    if (settingUp) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (settingUp) AppProgress(Modifier.fillMaxWidth())
     InlineStatus(cloudText(message).orEmpty(), kind = StatusKind.Problem)
 }
 
@@ -406,7 +406,7 @@ internal class PasswordFormState {
         }
         RestoreStage.WORKING -> {
             Text(stringResource(R.string.l10n_bk_working), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LinearProgressIndicator(Modifier.fillMaxWidth())
+            AppProgress(Modifier.fillMaxWidth())
             // Cancel ends the listing or restore and wipes the keys it holds. What a restore already added stays; running it again continues.
             TextButton({ cloud.dismissRestore() }) { Text(stringResource(R.string.l10n_bk_cancel)) }
         }

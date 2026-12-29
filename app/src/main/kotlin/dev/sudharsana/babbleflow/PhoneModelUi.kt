@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import android.content.Context
 import android.net.ConnectivityManager
 import android.text.format.Formatter
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -195,8 +195,8 @@ internal fun isMetered(c: Context): Boolean = runCatching { (c.getSystemService(
             supporting = phoneStatusLabel(c, state).first, divider = false,
         )
         when (state) {
-            is PhoneModelState.Downloading -> LinearProgressIndicator(progress = { state.progress }, Modifier.fillMaxWidth().padding(bottom = Spacing.s12).testTag("phone-model-progress"))
-            PhoneModelState.Checking, PhoneModelState.Paused -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = Spacing.s12).testTag("phone-model-progress"))
+            is PhoneModelState.Downloading -> AppProgress({ state.progress }, Modifier.fillMaxWidth().padding(bottom = Spacing.s12).testTag("phone-model-progress"))
+            PhoneModelState.Checking, PhoneModelState.Paused -> AppProgress(Modifier.fillMaxWidth().padding(bottom = Spacing.s12).testTag("phone-model-progress"))
             is PhoneModelState.NeedsDownload -> if (state.partialBytes > 0) Text(
                 stringResource(R.string.phone_model_partial, sizeText(c, state.partialBytes)), Modifier.padding(bottom = Spacing.s8),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

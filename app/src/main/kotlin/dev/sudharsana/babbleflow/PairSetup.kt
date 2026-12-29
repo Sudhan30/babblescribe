@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.QuietButton
 import androidx.compose.foundation.layout.FlowRow
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -175,7 +176,7 @@ internal fun pairLanguageMatches(code: String, query: String): List<String> =
     val shown = pairLanguageMatches(code, query)
     AppSheet(
         onDismiss, Modifier.testTag("$tag-sheet"), title = label,
-        actions = { SecondaryButton(stringResource(R.string.cancel), onDismiss, Modifier.fillMaxWidth()) },
+        actions = { QuietButton(stringResource(R.string.cancel), onDismiss, Modifier.fillMaxWidth()) },
     ) {
         FormField(stringResource(R.string.l10n_set_lang_search), query, { query = it }, Modifier.testTag("$tag-search"))
         if (shown.isEmpty()) {

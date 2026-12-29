@@ -1,5 +1,7 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppSlider
+import dev.sudharsana.babbleflow.ui.components.QuietButton
 import dev.sudharsana.babbleflow.ui.components.RadioRow
 import dev.sudharsana.babbleflow.ui.components.CheckboxRow
 import android.content.Context
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -34,7 +35,6 @@ import dev.sudharsana.babbleflow.ui.components.appSwitchColors
 import dev.sudharsana.babbleflow.ui.components.AppSheet
 import dev.sudharsana.babbleflow.ui.components.DialogText
 import dev.sudharsana.babbleflow.ui.components.PrimaryButton
-import dev.sudharsana.babbleflow.ui.components.SecondaryButton
 import dev.sudharsana.babbleflow.ui.components.EditorialDialog
 import dev.sudharsana.babbleflow.ui.components.FormField
 import dev.sudharsana.babbleflow.ui.components.LearnMoreSettings
@@ -173,7 +173,7 @@ internal object PairDialogRules {
             "bubble" -> {
                 val sizeShown = BubbleSize.sliderPercent(size.toInt())
                 Text(stringResource(R.string.l10n_set_bubble_size, BubbleSize.valueLabel(sizeShown)), style = MaterialTheme.typography.labelLarge)
-                Slider(
+                AppSlider(
                     size, { size = it },
                     modifier = Modifier.semantics { stateDescription = BubbleSize.accessibilityDescription(sizeShown) },
                     valueRange = BubbleSize.MIN_PERCENT.toFloat()..BubbleSize.MAX_PERCENT.toFloat(),
@@ -184,14 +184,14 @@ internal object PairDialogRules {
                     stringResource(R.string.l10n_set_bubble_see_through, BubbleOpacity.valueLabel(seeThroughShown)),
                     style = MaterialTheme.typography.labelLarge,
                 )
-                Slider(
+                AppSlider(
                     seeThrough, { seeThrough = it },
                     modifier = Modifier.semantics { stateDescription = BubbleOpacity.accessibilityDescription(seeThroughShown) },
                     valueRange = BubbleOpacity.SEE_THROUGH_MIN.toFloat()..BubbleOpacity.SEE_THROUGH_MAX.toFloat(),
                     steps = (BubbleOpacity.SEE_THROUGH_MAX - BubbleOpacity.SEE_THROUGH_MIN) / BubbleOpacity.STEP_PERCENT - 1,
                 )
                 Text(stringResource(R.string.l10n_set_bubble_height, position.toInt()), style = MaterialTheme.typography.labelLarge)
-                Slider(position, { position = it }, valueRange = 0f..100f)
+                AppSlider(position, { position = it }, valueRange = 0f..100f)
                 SwitchRow(stringResource(R.string.l10n_set_bubble_left), stringResource(R.string.l10n_set_bubble_left_off), left, { left = it }, divider = false)
                 DialogText(stringResource(R.string.l10n_set_bubble_drag))
             }
@@ -219,7 +219,7 @@ internal object PairDialogRules {
             close, Modifier.testTag("prefs-sheet"), title = dialogTitle(c, kind),
             actions = {
                 PrimaryButton(c.getString(R.string.save), ::save, Modifier.fillMaxWidth())
-                SecondaryButton(c.getString(R.string.cancel), close, Modifier.fillMaxWidth())
+                QuietButton(c.getString(R.string.cancel), close, Modifier.fillMaxWidth())
             },
             content = body,
         )

@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import android.Manifest
 import android.content.Context
 import android.content.SharedPreferences
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -499,14 +499,14 @@ internal class ModelSetup(
                     if (percent == null) stringResource(R.string.l10n_su_g_starting) else stringResource(R.string.l10n_su_g_downloading, (percent * 100).toInt()),
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface,
                 )
-                if (percent != null) LinearProgressIndicator(progress = { percent }, modifier = Modifier.fillMaxWidth())
-                else LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (percent != null) AppProgress({ percent }, Modifier.fillMaxWidth())
+                else AppProgress(Modifier.fillMaxWidth())
                 continueSetup()
                 SecondaryButton(stringResource(R.string.l10n_su_g_cancel_download), onCancel, Modifier.fillMaxWidth())
             }
             is ModelPhase.Installing -> {
                 Text(stringResource(R.string.l10n_su_g_installing), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                AppProgress(Modifier.fillMaxWidth())
                 continueSetup()
                 SecondaryButton(stringResource(R.string.l10n_su_g_cancel), onCancel, Modifier.fillMaxWidth())
             }
@@ -656,12 +656,12 @@ internal class ModelSetup(
             state.phase == StudioPhase.IDLE -> PrimaryButton(stringResource(R.string.l10n_su_g_start_rec), onStart, Modifier.fillMaxWidth(), enabled = phoneOnly == true)
             state.phase == StudioPhase.RECORDING -> {
                 Text(stringResource(R.string.l10n_su_g_listening, (state.durationMs / 1000).toInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-                LinearProgressIndicator(progress = { state.level.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                AppProgress({ state.level.coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
                 PrimaryButton(stringResource(R.string.l10n_su_g_stop), onStop, Modifier.fillMaxWidth())
             }
             state.phase == StudioPhase.PROCESSING -> {
                 Text(state.message.ifBlank { stringResource(R.string.l10n_su_g_turning) }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                AppProgress(Modifier.fillMaxWidth())
             }
             state.phase == StudioPhase.READY -> {
                 Card {

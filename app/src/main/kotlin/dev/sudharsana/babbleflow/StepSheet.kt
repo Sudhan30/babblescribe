@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.QuietButton
 import android.content.Context
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -158,7 +159,7 @@ internal class ModelStepState(
 ) {
     val armed = rememberArmedAfterTap()
     PrimaryButton(confirmText, { if (armed) s.confirm()?.let { (model, language) -> onConfirm(model, language) } }, Modifier.fillMaxWidth(), enabled = armed)
-    SecondaryButton(cancelText, onCancel, Modifier.fillMaxWidth())
+    QuietButton(cancelText, onCancel, Modifier.fillMaxWidth())
 }
 
 /**

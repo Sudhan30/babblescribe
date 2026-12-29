@@ -327,7 +327,7 @@ class LanguageNeutralWordingTest {
     private val literalCeiling = emptyMap<String, Int>()
     private val components = listOf(
         "Section", "NavRow", "ListRow", "SwitchRow", "NoteSwitchRow", "AppTopBar", "QuietDialog", "EditorialDialog", "ChoiceListDialog", "ModelPickerDialog",
-        "PrimaryButton", "SecondaryButton", "FormField", "EmptyState", "InlineStatus", "DialogText", "LearnMoreSettings", "LearnMore", "DisclosureRow",
+        "PrimaryButton", "SecondaryButton", "QuietButton", "FormField", "EmptyState", "InlineStatus", "DialogText", "LearnMoreSettings", "LearnMore", "DisclosureRow",
     ).joinToString("|")
     private val literalPattern = Regex(
         """\bText\(\s*(?:text\s*=\s*)?"|\btitle\s*=\s*"|\bcontentDescription\s*=\s*"|\b(?:$components)\(\s*"|\b(?:confirmText|dismissText|confirmLabel|dismissLabel|supporting|message)\s*=\s*"""",
@@ -353,10 +353,10 @@ class LanguageNeutralWordingTest {
     @Test fun theLiteralCounterCountsEveryFormAndIgnoresResources() {
         val src = "Text(\"a\")\nText(text = \"b\")\nText(stringResource(R.string.x))\nIcon(contentDescription = \"c\")\nfoo(title = \"d\")\nfoo(title = t)\n" +
             "Section(\"e\")\nNavRow(\"f\", null, {})\nListRow(\"g\")\nSwitchRow(\"h\", null, true, {})\nAppTopBar(\"i\")\nQuietDialog(\"j\", {}, \"k\") {}\n" +
-            "EditorialDialog(\"l\", {}, \"m\", {}) {}\nChoiceListDialog(\"n\", emptyList(), \"\", {}, {})\nPrimaryButton(\"o\", {})\nSecondaryButton(\"p\", {})\n" +
+            "EditorialDialog(\"l\", {}, \"m\", {}) {}\nChoiceListDialog(\"n\", emptyList(), \"\", {}, {})\nPrimaryButton(\"o\", {})\nSecondaryButton(\"p\", {})\nQuietButton(\"u\", {})\n" +
             "x(confirmText = \"q\", dismissText = \"r\")\nEmptyState(\"s\")\nSection(stringResource(R.string.x))\nNavRow(c.getString(R.string.y), null, {})\nFormField(\"t\", \"\", {})"
-        // 4 earlier forms, 5 rows and bars, 4 dialogs, 2 buttons, confirmText and dismissText, EmptyState, FormField. The resource forms add nothing.
-        assertEquals(18, countLiterals(src))
+        // 4 earlier forms, 5 rows and bars, 4 dialogs, 3 buttons, confirmText and dismissText, EmptyState, FormField. The resource forms add nothing.
+        assertEquals(19, countLiterals(src))
     }
 
     // ---- English sentences hiding in constants and helpers (Neon E-005) ----

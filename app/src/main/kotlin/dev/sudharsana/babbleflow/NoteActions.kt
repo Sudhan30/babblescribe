@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
 
 import android.content.Context
@@ -14,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import dev.sudharsana.babbleflow.ui.components.ActionChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -171,7 +171,7 @@ internal fun wordCountLine(c:Context,before:String,after:String)=c.getString(R.s
         }
         if(rewriteLine.isNotBlank())Text(rewriteLine,Modifier.testTag("rewrite-line"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         SendConfirmLine(confirm)
-        if(running)LinearProgressIndicator(Modifier.fillMaxWidth())
+        if(running)AppProgress(Modifier.fillMaxWidth())
     }
     review?.let {r->
         val after=r.result.after

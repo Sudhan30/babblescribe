@@ -2,6 +2,7 @@
 
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.ui.res.pluralStringResource
@@ -52,7 +53,6 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -217,7 +217,7 @@ internal fun historyDayLabel(c: Context, day: LocalDate, today: LocalDate = Loca
                     // A chip shows only when it has notes (and the chosen one always shows); with nothing to choose between there is no row.
                     val chips = if (rows.isNotEmpty()) NotesFilter.shown(rows, chip, shareAudioEnabled) else emptyList()
                     if (chips.isNotEmpty()) NotesFilterChips(chips, chip) { chipName = it.name }
-                    if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = BabbleScribe.colors.hairline)
+                    if (loading) AppProgress(Modifier.fillMaxWidth())
                     UnreadableNotesLine(unreadable, "notes-unreadable")
                     // A fixed sentence on purpose: a store error can name a file or hold text, so it is never shown or logged.
                     if (indexError != null) {

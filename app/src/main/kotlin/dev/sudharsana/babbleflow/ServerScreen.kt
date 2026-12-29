@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import dev.sudharsana.babbleflow.ui.components.CardBody
 import dev.sudharsana.babbleflow.ui.components.DialogText
 import dev.sudharsana.babbleflow.ui.components.DisclosureRow
@@ -324,7 +324,7 @@ private data class PairedJoin(val connection: Connection, val model: String, val
         ) {
             DialogText(stringResource(R.string.l10n_srv_forget_body))
             if (remember { VoiceDeletionQueue.queuedIds(c).isNotEmpty() }) DialogText(stringResource(R.string.l10n_srv_forget_pending))
-            if (removing) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("forget-progress"))
+            if (removing) AppProgress(Modifier.fillMaxWidth().testTag("forget-progress"))
         }
     }
 

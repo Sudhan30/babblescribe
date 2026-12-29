@@ -54,6 +54,8 @@ Keep Inter, the established type scale, 24dp page gutters, 48dp action targets a
 
 **Empty states (amended).** An empty state may show a 48dp tonal icon medallion above its words, using existing container colours. The earlier rule was plain words with no illustration. Text must wrap, and content must scroll at large font sizes. Do not force headings or status lines into fixed heights. In code `EmptyState` shows the medallion by default; an error passes `icon = null` and stays plain words.
 
+**Second button.** `SecondaryButton`, the action beside a `PrimaryButton`, has a soft teal fill with soft teal ink and a 1dp edge in the outline colour. The edge carries the shape, because the fill alone is too faint against paper. Disabled, it has muted ink on a neutral fill and no edge. Do not put it on a soft teal panel: the fill would vanish and the edge falls just under 3:1 there.
+
 **Chips and badges.** Three parts in `ui/components` are the vocabulary for new screens, one for each job:
 
 | Job | Part | Use it for |

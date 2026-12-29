@@ -2,6 +2,7 @@
 
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.FlowRow
@@ -43,7 +44,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.LinearProgressIndicator
 import dev.sudharsana.babbleflow.ui.components.GroupStyle
 import dev.sudharsana.babbleflow.ui.components.ListRow
 import dev.sudharsana.babbleflow.ui.components.PrimaryButton
@@ -100,7 +100,7 @@ internal fun pausedLabel(c:android.content.Context,state:LabelRunState):String=c
             RunPhase.RUNNING->{
                 Column(Modifier.testTag("run-progress").clearAndSetSemantics {liveRegion=LiveRegionMode.Polite;contentDescription=progressAnnouncement(ctx,s)}) {
                     Text(progressLabel(ctx,s),style=MaterialTheme.typography.bodyLarge)
-                    LinearProgressIndicator(progress={s.percent/100f},Modifier.fillMaxWidth().padding(top=Spacing.s8))
+                    AppProgress({s.percent/100f}, Modifier.fillMaxWidth().padding(top=Spacing.s8))
                 }
                 if(s.message.isNotEmpty())MutedText(LabelRunText.show(ctx, s.message))
                 SecondaryButton(stringResource(R.string.l10n_set_themes_cancel),run.onCancel,Modifier.testTag("run-cancel"))

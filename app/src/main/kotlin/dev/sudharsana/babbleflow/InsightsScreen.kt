@@ -2,6 +2,7 @@
 
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AppProgress
 import dev.sudharsana.babbleflow.ui.components.topBarLift
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.FilterList
@@ -41,7 +42,6 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -193,9 +193,7 @@ private enum class InsightEdit { GOAL, TYPING }
                 FilterBar(s.options, filter, filtersOpen, { filtersOpen = !filtersOpen }, { filter = it })
             }
             if (loading || calculating) {
-                LinearProgressIndicator(
-                    Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = BabbleScribe.colors.hairline,
-                )
+                AppProgress(Modifier.fillMaxWidth())
             }
         }
         val s = stats
