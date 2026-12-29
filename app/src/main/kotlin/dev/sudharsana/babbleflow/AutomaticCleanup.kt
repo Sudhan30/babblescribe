@@ -221,7 +221,9 @@ class CleanupDocument(private val raw:()->Sequence<String>,val store:VoiceRecord
         else if(!original && record?.cleanupOutcome=="partial")
             FaithfulCleanup.sections(raw()).mapIndexed {index,section->runCatching {store!!.clean(id,record.cleanupRevision,index)}.getOrDefault(section.target)}
         else raw()
-        for(part in parts) {if(b.isNotEmpty() && part.isNotBlank())b.append('\n');b.append(part.take((100_000-b.length).coerceAtLeast(0)));if(b.length>=100_000)break}
+        // Spoken parts are one running text; polished parts keep their own lines.
+        val spoken=original || record==null || record.cleanupOutcome !in setOf("cleaned","empty","partial")
+        for(part in parts) {if(spoken) {b.appendPart(part);if(b.length>=100_000)break;continue};if(b.isNotEmpty() && part.isNotBlank())b.append('\n');b.append(part.take((100_000-b.length).coerceAtLeast(0)));if(b.length>=100_000)break}
         return b.toString()
     }
     /**

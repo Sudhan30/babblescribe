@@ -648,6 +648,8 @@ class StudioController(
                         // A rerun from Notes is the user's explicit ask, so it skips the speech check but keeps the absolute silence check.
                         if(StudioPcm.peak(chunk)<64 || (!rerun && !rerunSession && !SpeechPresence.hasSpeech(chunk))) {
                             chunk.fill(0)
+                            // The next part overlaps this silent one, so nothing said before the silence is compared with it.
+                            previous=""
                             if(record!=null && store!=null && !(resume && index<store.get(record.id).transcriptChunks))store.text(record.id,index,StudioText(""))
                             continue
                         }
@@ -667,8 +669,8 @@ class StudioController(
                         val cleaned=if(cached!=null)result else result.corrected(dictionary.correct(result.original) {job.ensureActive()})
                         if(record!=null && store!=null && cached==null)store.text(record.id,index,cleaned)
                         if(cleaned.heard!=null)replaced=true
-                        if(original.length<100_000) {if(original.isNotEmpty())original.append('\n');original.append(result.original.take(100_000-original.length))}
-                        if(final.length<100_000) {if(final.isNotEmpty())final.append('\n');final.append(cleaned.text.take(100_000-final.length))}
+                        original.appendPart(result.original)
+                        final.appendPart(cleaned.text)
                         language=language ?: result.language;recognition+=result.recognitionMs ?: 0;cleanup+=cleaned.textProcessingMs ?: 0
                         warning=cleaned.warning ?: warning
                         mutable.update {it.copy(message=if(record!=null)context.getString(R.string.l10n_fin_a_part_of,index+1,(record.durationMs+29_999)/30_000) else context.getString(R.string.l10n_fin_a_part_only,index+1))}
@@ -1136,6 +1138,8 @@ class StudioController(
             mutable.update {it.copy(message=context.getString(R.string.studio_retry_audio_deleted),retry=false)};return
         }
         capturedPolicy=null   // the take has ended: a Cancel of this retry never deletes it
+        // Retry walks the take's own steps from the first again, so an earlier step that works now (or has a corrected key) is asked. Saved parts are not sent again.
+        selected.run?.sticky=0
         // A step that holds a forgotten server's token never runs again, and the line about Forget does not say where Retry would go.
         if(selected.steps.any {it.forgotten} || mutable.value.message==Problems.SERVER_FORGOTTEN || mutable.value.message==retryNotice) {
             retryAfterForget(pcm,selected);return
@@ -1498,7 +1502,9 @@ class StudioController(
      */
     fun startMeeting(continueId:String?=null):MeetingStart {
         val old=mutable.value
-        MeetingGate.refusal(visible(),permission(),old.privateSession,history.policy().enabled,old.phase,old.source,RecordingLease.held(),VoiceKeyboardPresence.ownedSession!=null)
+        MeetingGate.refusal(visible(),permission(),old.privateSession,history.policy().enabled,old.phase,old.source,RecordingLease.held(),
+            // The keyboard keeps its session id after a take ends, so only a take still recording or processing counts.
+            VoiceKeyboardPresence.owns(old.sessionId) && old.phase in setOf(StudioPhase.RECORDING,StudioPhase.PROCESSING))
             ?.let {return MeetingStart.Refused(it)}
         // A meeting replaces the take on the Recorder, so one that holds words or the only copy of its audio is finished first.
         if(takeHeldFor("")!=TakeHold.NONE)return MeetingStart.Refused(context.getString(R.string.vk_finish_last_take))

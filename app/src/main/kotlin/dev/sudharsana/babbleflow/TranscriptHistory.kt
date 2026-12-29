@@ -638,7 +638,9 @@ class TranscriptRepository(private val context:Context,private val store:Transcr
         val baseline=keepOldText(store2,old,list,policy.epoch,setOfNotNull(active?.id))
         val holder=baseline ?: active?.takeIf {it.text==old.text} ?: list.firstOrNull {it.text==old.text}
         val (raw,shown)=pages ?: (null to null)
-        if(raw!=null && shown!=null && shown.isNotBlank() && shown!=raw && shown!=old.text && list.none {it.text==shown} && baseline?.text!=shown) {
+        // Line breaks and spaces are not an edit: a note saved when parts were joined with new lines holds the same words.
+        fun words(text:String)=text.filterNot(Char::isWhitespace)
+        if(raw!=null && shown!=null && shown.isNotBlank() && shown!=raw && words(shown)!=words(old.text) && list.none {words(it.text)==words(shown)} && baseline?.text?.let(::words)!=words(shown)) {
             val edit=old.copy(original=raw,text=shown).asVersion(newVersionId(),VersionKind.EDIT,stampAfter(list,baseline),
                 active?.id ?: holder?.id).copy(fromParts=true)
             try {store2.put(edit,policy.epoch,setOfNotNull(edit.id,holder?.id,active?.id))} catch(e:Exception) {throw VersionKeepException(e)}

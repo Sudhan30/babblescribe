@@ -140,7 +140,7 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
     fun joinedPages(id:String):Pair<String,String> {
         val count=get(id).transcriptChunks
         val parts=(0 until count).map {text(id,it)}
-        return parts.joinToString("\n") {it.original}.take(100_000) to parts.joinToString("\n") {if(it.heard!=null)it.original else it.text}.take(100_000)
+        return joinSpoken(parts.map {it.original}) to joinSpoken(parts.map {if(it.heard!=null)it.original else it.text})
     }
     fun clean(id:String,revision:String,index:Int):String {
         require(revision.matches(Regex("[a-f0-9]{64}")) && index>=0)
@@ -198,12 +198,19 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
     /** ASR gets 16 kHz derivatives, the original reference remains untouched. */
     fun speechChunks(record:VoiceRecording):Sequence<ByteArray> = sequence {
         var previous=ByteArray(0);val group=java.io.ByteArrayOutputStream(record.sampleRate*2*30)
+        val partBytes=record.sampleRate*2*30
         for(original in pcm(record)) {
-            group.write(original);original.fill(0)
-            if(group.size()>=record.sampleRate*2*30) {
-                val current=resamplePcm(group.toByteArray(),record.sampleRate,16000);group.reset()
-                yield(previous+current);previous=current.takeLast(minOf(32000,current.size)).toByteArray();current.fill(0)
+            // A part is exactly 30 seconds, so a shorter segment in the middle (a take that was continued) never moves a later part.
+            var offset=0
+            while(offset<original.size) {
+                val take=minOf(partBytes-group.size(),original.size-offset)
+                group.write(original,offset,take);offset+=take
+                if(group.size()==partBytes) {
+                    val current=resamplePcm(group.toByteArray(),record.sampleRate,16000);group.reset()
+                    yield(previous+current);previous=current.takeLast(minOf(32000,current.size)).toByteArray();current.fill(0)
+                }
             }
+            original.fill(0)
         }
         if(group.size()>0)yield(previous+resamplePcm(group.toByteArray(),record.sampleRate,16000))
     }
@@ -221,9 +228,11 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
             for((i,section) in FaithfulCleanup.sections(raw).withIndex()) {if(i>0)out.write('\n'.code);out.write(runCatching {clean(id,entry.cleanupRevision,i)}.getOrDefault(section.target).toByteArray())}
             return
         }
+        var before=""
         for(i in 0 until entry.transcriptChunks) {
-            if(i>0)out.write('\n'.code)
-            val text=text(id,i);out.write((if(original)text.original else text.text).toByteArray())
+            val text=text(id,i);val part=if(original)text.original else text.text
+            if(!hasWords(part))continue
+            out.write((partSeparator(before,part)+part).toByteArray());before=part
         }
     }
     fun exportWav(id:String,out:OutputStream,startMs:Long=0,endMs:Long?=null) {
@@ -389,11 +398,67 @@ internal fun resamplePcm(pcm:ByteArray,sourceRate:Int,targetRate:Int):ByteArray 
     return result
 }
 
+/** Scripts written without spaces between words. The long vowel mark of Japanese counts as one of them. */
+private val UNSPACED_SCRIPTS=setOf(Character.UnicodeScript.HAN,Character.UnicodeScript.HIRAGANA,Character.UnicodeScript.KATAKANA,
+    Character.UnicodeScript.THAI,Character.UnicodeScript.LAO,Character.UnicodeScript.KHMER,Character.UnicodeScript.MYANMAR,Character.UnicodeScript.TIBETAN)
+private fun unspaced(codePoint:Int)=codePoint==0x30FC || Character.UnicodeScript.of(codePoint) in UNSPACED_SCRIPTS
+/** Characters that take no space beside each other: the scripts above, and Chinese and Japanese punctuation. */
+private fun joinsBare(codePoint:Int)=unspaced(codePoint) || codePoint in 0x3000..0x303F || codePoint in 0xFF00..0xFF65
+
+private fun hasWords(part:String)=part.isNotBlank() || '\n' in part
+
+/** What goes between two neighbouring spoken parts: the parts are one running text, so a new line comes only from the words themselves. */
+internal fun partSeparator(before:CharSequence,after:CharSequence):String = when {
+    before.isEmpty() || after.isEmpty() || before.last().isWhitespace() || after.first().isWhitespace()->""
+    joinsBare(Character.codePointBefore(before,before.length)) && joinsBare(Character.codePointAt(after,0))->""
+    else->" "
+}
+
+/** Adds one spoken [part] to the running text, never past [limit] characters in all. */
+internal fun StringBuilder.appendPart(part:String,limit:Int=100_000) {
+    if(!hasWords(part) || length>=limit)return
+    append(partSeparator(this,part))
+    append(part.take(limit-length))
+}
+
+internal fun joinSpoken(parts:Iterable<String>,limit:Int=100_000):String = buildString {for(part in parts)appendPart(part,limit)}
+
 /** Deduplicate only the bounded prefix produced by the one-second overlap. */
 internal fun removeSpeechOverlap(previous:String,current:String):String {
     val a=previous.trim().split(Regex("\\s+"));val b=current.trim().split(Regex("\\s+"))
     fun normalized(s:String)=s.lowercase(java.util.Locale.ROOT).replace(Regex("[^\\p{L}\\p{M}\\p{N}]"),"")
     for(n in minOf(12,a.size,b.size) downTo 2)
         if(a.takeLast(n).map(::normalized)==b.take(n).map(::normalized))return b.drop(n).joinToString(" ")
+    // The cut fell inside the first word of the new part ("eet" for "meet"): at least two whole words after it must match.
+    for(n in minOf(12,a.size,b.size) downTo 3) {
+        val tail=a.takeLast(n).map(::normalized);val head=b.take(n).map(::normalized)
+        if(head[0].length>=2 && tail[0].endsWith(head[0]) && tail.drop(1)==head.drop(1))return b.drop(n).joinToString(" ")
+    }
+    return removeUnspacedOverlap(previous,current)
+}
+
+/** The letters and digits of [text] as code points, each with the index in [text] just after it. Punctuation and spaces are left out. */
+private fun significant(text:String):List<Pair<Int,Int>> {
+    val out=ArrayList<Pair<Int,Int>>();var i=0
+    while(i<text.length) {
+        val codePoint=text.codePointAt(i);i+=Character.charCount(codePoint)
+        val type=Character.getType(codePoint).toByte()
+        if(Character.isLetterOrDigit(codePoint) || type==Character.NON_SPACING_MARK || type==Character.COMBINING_SPACING_MARK)out.add(Character.toLowerCase(codePoint) to i)
+    }
+    return out
+}
+
+/** The same for text written without spaces: the longest run of 3 to 12 characters that ends [previous] and starts [current]. */
+private fun removeUnspacedOverlap(previous:String,current:String):String {
+    val a=significant(previous.takeLast(200));val b=significant(current)
+    for(n in minOf(12,a.size,b.size) downTo 3) {
+        if((0 until n).any {a[a.size-n+it].first!=b[it].first})continue
+        // Only for a run in such a script: a word of a spaced script is never cut here.
+        val run=b.take(n).map {it.first}
+        if(run.none(::unspaced) || run.any {Character.isLetter(it) && !unspaced(it)})continue
+        var from=b[n-1].second
+        while(from<current.length && !Character.isLetterOrDigit(current.codePointAt(from)) && current[from]!='\n')from+=Character.charCount(current.codePointAt(from))
+        return current.substring(from)
+    }
     return current
 }
