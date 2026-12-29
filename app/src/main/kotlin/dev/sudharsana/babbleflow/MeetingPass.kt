@@ -284,7 +284,7 @@ internal class MeetingPassRunner(private val d: PassDeps) {
             // Parts kept from a killed pass may have another writer ([otherWriter]). That, or a step that may have been charged, means the words did not all
             // come from this phone. With nothing sent now, the earlier writer is named.
             val mixed = cached > 0 && (otherWriter != null || d.meetings.getMeeting(noteId, epoch)?.pending?.maybeBilled == true)
-            val kept = (otherWriter?.takeIf { it.isNotEmpty() } ?: meeting.pending?.flow?.takeIf { cached > 0 }?.let { MeetingPassFlow.speechNames(it).firstOrNull() })?.substringBefore('@')
+            val kept = (if (otherWriter != null) otherWriter.ifEmpty { null } else meeting.pending?.flow?.takeIf { cached > 0 }?.let { MeetingPassFlow.speechNames(it).firstOrNull() })?.substringBefore('@')
             val provider = producer?.name ?: kept?.substringBefore('/').orEmpty()
             val model = producer?.model ?: kept?.substringAfter('/', "").orEmpty()
             val writer = producer ?: speech.steps.firstOrNull()

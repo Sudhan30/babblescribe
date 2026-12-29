@@ -62,6 +62,85 @@ class SpeechJobsDeleteTest {
     private fun shown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     private fun tap(id: Int) = compose.onNodeWithText(c.getString(id)).performClick()
     private fun gone() = jobs().ids().isEmpty()
+    private fun generated() = VoiceRecordingStore(File(c.noBackupFilesDir, "generated-speech"), AesHistoryCipher.android())
+    private fun sharedCopy() = File(c.cacheDir, "voice-exports/BabbleScribe-generated-job1.wav")
+
+    private fun saveJob(id: String, createdAt: Long) {
+        val job = JSONObject().put("id", id).put("text", id).put("language", "en").put("status", "complete").put("created_at", createdAt)
+            .put("voice_id", "v").put("server", VoiceServerClient(c).serverUrl)
+        jobs().importMember(id, "manifest", job.toString().toByteArray())
+    }
+    private fun saveAudio() = generated().run { create("job1", 16000); append("job1", ByteArray(3200) { 1 }); modify("job1") { it.copy(status = "synthetic") } }
+
+    @Test fun `a Share still writing when Delete is tapped leaves no plain copy`() {
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val finished = java.util.concurrent.atomic.AtomicBoolean()
+        // Holds the Share's background write at the moment it asks where to write.
+        val held = object : android.content.ContextWrapper(c) {
+            override fun getCacheDir(): File {
+                if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper() && !finished.get()) {
+                    entered.countDown(); release.await(20, java.util.concurrent.TimeUnit.SECONDS); finished.set(true)
+                }
+                return super.getCacheDir()
+            }
+        }
+        saveJob("job1", 1); saveAudio()
+        compose.setContent { SpeechJobs(held, speechOn = true) }
+        compose.waitUntilIdling { shown(c.getString(R.string.l10n_st_sj_share)) }
+        tap(R.string.l10n_st_sj_share)
+        compose.waitUntilIdling { entered.count == 0L }
+        tap(R.string.l10n_st_sj_delete)
+        compose.waitUntilIdling { gone() }
+        release.countDown()
+        repeat(20) { Thread.sleep(50); compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+        assertTrue(finished.get())
+        assertFalse(sharedCopy().exists())
+    }
+
+    @Test fun `a shared copy that cannot be removed is not reported as deleted, and Delete can be tapped again`() {
+        answer = { r ->
+            when {
+                r.path!!.endsWith("/audio") -> MockResponse().setBody(wav())
+                r.method == "GET" -> MockResponse().setBody("{\"status\":\"complete\"}")
+                else -> MockResponse().setBody("{}")
+            }
+        }
+        saveJob("job1", 1); saveAudio()
+        // A folder with something in it, where the copy would be: it cannot be removed.
+        val inside = File(sharedCopy(), "x").apply { parentFile!!.mkdirs(); writeText("x") }
+        compose.setContent { SpeechJobs(c, speechOn = true) }
+        compose.waitUntilIdling { shown("job1") }
+        tap(R.string.l10n_st_sj_delete)
+        compose.waitUntilIdling { shown(c.getString(R.string.recordings_action_failed)) }
+        assertFalse("the job stays", gone())
+        assertFalse(shown(c.getString(R.string.speech_server_copy_may_remain)))
+        // Asked for again, the job is checked and downloaded as usual and stays.
+        compose.waitUntilIdling { shown(c.getString(R.string.l10n_st_sj_check)) }
+        tap(R.string.l10n_st_sj_check)
+        compose.waitUntilIdling { shown(c.getString(R.string.l10n_st_sj_again)) }
+        compose.waitForIdle()
+        assertFalse(gone())
+        assertEquals(listOf("job1"), generated().ids())
+        inside.delete()
+        tap(R.string.l10n_st_sj_delete)
+        compose.waitUntilIdling { gone() }
+        assertFalse(sharedCopy().exists())
+    }
+
+    @Test fun `deleting a second job keeps the notice of the first`() {
+        answer = { r -> if (r.path!!.endsWith("/job1")) MockResponse().setResponseCode(500) else MockResponse().setBody("{}") }
+        saveJob("job1", 2); saveJob("job2", 1)
+        compose.setContent { SpeechJobs(c, speechOn = true) }
+        compose.waitUntilIdling { shown("job2") }
+        fun deleteFirst() = compose.onAllNodesWithText(c.getString(R.string.delete))[0].performClick()
+        deleteFirst()
+        compose.waitUntilIdling { shown(c.getString(R.string.speech_server_copy_may_remain)) && !shown("job1") }
+        deleteFirst()
+        compose.waitUntilIdling { gone() && !shown("job2") }
+        compose.waitForIdle()
+        assertTrue(shown(c.getString(R.string.speech_server_copy_may_remain)))
+    }
 
     @Test fun `a job with no audio can be deleted when the server cannot be reached, and the screen says a copy may remain`() {
         answer = { MockResponse().setResponseCode(500) }

@@ -43,6 +43,7 @@ class MeetingPassFieldsTest {
     @Test fun `the earlier writer of kept parts round trips and is bounded`() {
         val json = record(MeetingPending("plain", otherWriter = "a/b@PRIVATE@h")).json()
         assertEquals("a/b@PRIVATE@h", MeetingValidator.record("n1", json)!!.pending!!.otherWriter)
+        assertEquals("an unknown writer stays marked", "", MeetingValidator.record("n1", record(MeetingPending("plain", otherWriter = "")).json())!!.pending!!.otherWriter)
         assertNull(MeetingValidator.record("n1", record(MeetingPending("plain")).json())!!.pending!!.otherWriter)
         assertNull(MeetingValidator.record("n1", record(MeetingPending("plain", otherWriter = "x".repeat(1_001))).json()))
     }

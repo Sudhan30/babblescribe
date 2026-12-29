@@ -737,6 +737,17 @@ class MeetingPassTest {
         assertEquals("remote", note.speechMode); assertEquals("My server", note.provider); assertEquals("whisper-large-v3", note.model)
     }
 
+    @Test fun `kept parts of an older record with no flow never become a phone note, however often the pass is killed`() {
+        meeting(seconds = 60)
+        killedAtSave(saying(serverWriter))
+        val record = meetings.getMeeting("m1", 0)!!
+        meetings.putMeeting(record.copy(pending = record.pending!!.copy(flow = null)), 0)
+        killedAtSave(saying(phoneNoTimes))
+        assertTrue(plain(saying(phoneNoTimes)) is PassResult.Saved)
+        val note = runBlocking { repo.entry("m1") }!!
+        assertEquals("remote", note.speechMode); assertEquals("an unknown writer is not named", "", note.provider)
+    }
+
     @Test fun `the runner keys the same speaker steps the line names, skipped steps left out`() {
         meeting()
         val off = SpeakerRouteStep(FlowStep(PHONE_TARGET, false, addedAt = 0, id = "off-step", model = SPEAKER_PACK_MODEL_ID), "This phone", SPEAKER_PACK_MODEL_ID, FixedTurns(twoTurns, 2))

@@ -211,6 +211,7 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                                         }
                                     }
                                     val uri = FileProvider.getUriForFile(c, "${c.packageName}.fileprovider", file)
+                                    if (id in deleted) return@launch
                                     c.startActivity(
                                         Intent.createChooser(
                                             Intent(Intent.ACTION_SEND).setType("audio/wav")
@@ -223,6 +224,9 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                                     throw cancelled
                                 } catch (e: Exception) {
                                     message = userText(c, e.message.orEmpty())
+                                } finally {
+                                    // A Share that was still writing when Delete was tapped leaves no plain copy.
+                                    if (id in deleted) sharedSpeechFile(c, id).delete()
                                 }
                             }
                         }) { Text(stringResource(R.string.l10n_st_sj_share)) }
@@ -265,14 +269,21 @@ internal fun fetchButtonLabel(hasAudio: Boolean) = if (hasAudio) R.string.l10n_s
                     TextAction({
                         deleted += id
                         fetches.remove(id)?.cancel()
-                        serverCopy = ""
                         scope.launch {
                             // The phone's copies go first: no server, pairing or network can keep them here.
                             runCatching {
                                 generated.delete(id)
-                                sharedSpeechFile(c, id).delete()
+                                val shared = sharedSpeechFile(c, id)
+                                // A plain copy that cannot be removed keeps the job, so Delete can be tapped again.
+                                if (!shared.delete() && shared.exists()) {
+                                    deleted -= id
+                                    message = c.getString(R.string.recordings_action_failed)
+                                    revision++
+                                    return@launch
+                                }
                                 speechJobs(c).delete(id)
                             }.onFailure {
+                                deleted -= id
                                 message = userText(c, it.message.orEmpty())
                                 return@launch
                             }

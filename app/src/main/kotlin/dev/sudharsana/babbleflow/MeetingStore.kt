@@ -216,7 +216,8 @@ object MeetingValidator {
             if (step.length > MAX_CODE || attempts !in 0..MAX_ATTEMPTS || (failure?.length ?: 0) > MAX_TEXT) return null
             val billed = strictFlag(p, "maybe_billed") ?: return null
             val flow = optional(p, "flow"); if ((flow?.length ?: 0) > MAX_TEXT) return null
-            val other = optional(p, "other_writer"); if ((other?.length ?: 0) > MAX_TEXT) return null
+            // Empty means "another writer, not known which", so it is kept and not read as absent.
+            val other = if (p.isNull("other_writer")) null else p.optString("other_writer"); if ((other?.length ?: 0) > MAX_TEXT) return null
             MeetingPending(step, attempts, failure, billed, flow, other)
         }
         val namesJson = j.getJSONObject("names"); if (namesJson.length() > MAX_PASSES_NAMED) return null
