@@ -8,7 +8,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
@@ -26,6 +28,8 @@ import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
     working: Boolean = false,
     titleRes: Int = R.string.delete_note_title, bodyRes: Int = R.string.delete_note_body, keepRes: Int = R.string.delete_note_keep,
 ) {
+    val c = LocalContext.current
+    val needsTap = remember { UnattendedSync.pairedNeedsTap(c) }
     AdaptiveAlertDialog(
         // While a delete runs, a dismissal would cancel the dialog's own coroutine scope halfway, so it is ignored.
         onDismissRequest = { if (!working) onDismiss() },
@@ -44,7 +48,9 @@ import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
                         textStyle = LocalTextStyle.current, minHeight = 0.dp, labelGap = 0.dp,
                     )
                     Text(stringResource(R.string.delete_note_server_profiles), style = MaterialTheme.typography.bodySmall)
-                    if (alsoServer && serverWaits) {
+                    if (alsoServer && needsTap) {
+                        Text(stringResource(R.string.delete_note_server_needs_https), Modifier.testTag("delete-server-needs-https"), style = MaterialTheme.typography.bodySmall)
+                    } else if (alsoServer && serverWaits) {
                         Text(stringResource(R.string.delete_note_server_waits), Modifier.testTag("delete-server-waits"), style = MaterialTheme.typography.bodySmall)
                     }
                 }

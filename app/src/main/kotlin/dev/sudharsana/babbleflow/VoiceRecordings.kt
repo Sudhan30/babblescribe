@@ -176,7 +176,14 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
         }
         return VoiceRecording.parse(JsonGuard.objectValue(String(cipher.decrypt(sealed,aad(id,"manifest")),Charsets.UTF_8)))
     }
-    @Synchronized fun delete(id:String) {check(dir(id).deleteRecursively());changes.value++}
+    @Synchronized fun delete(id:String) {check(dir(id).deleteRecursively());noteDeleted(id);changes.value++}
+    private var deletions=0L
+    private val deletedAt=HashMap<String,Long>()
+    /** The person deleted what [id] names, whether or not its audio is on this phone. Kept in memory only. */
+    @Synchronized fun noteDeleted(id:String) {deletedAt[id]=++deletions}
+    /** To read when a restore begins, for [deletedSince]. */
+    @Synchronized fun deletionMark():Long=deletions
+    @Synchronized fun deletedSince(id:String,mark:Long):Boolean=(deletedAt[id] ?: 0L)>mark
     /**
      * Recording ids from the folder names. Decrypts nothing and takes no lock, so it never waits on a capture write. Folders without a manifest
      * and names that are not a valid id are left out.
@@ -187,8 +194,12 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
         val file=File(dir(id),"manifest")
         return if(file.isFile)file.lastModified()*31+file.length() else 0L
     }
+    /** How many times [clearAll] has run. A restore that began before one stops, so deleted recordings do not come back. */
+    @Volatile var wipes=0
+        private set
     /** Deletes every recording folder under [root] and nothing outside it. Bumps [changes] once. */
     @Synchronized fun clearAll() {
+        wipes++
         root.listFiles().orEmpty().forEach {check(it.deleteRecursively())}
         changes.value++
     }
@@ -262,16 +273,22 @@ class VoiceRecordingStore(val root:File,private val cipher:HistoryCipher,private
     }
     /** Used by portable archives; each member is bounded, never an entire recording in RAM. */
     fun members(record:VoiceRecording):Sequence<Pair<String,ByteArray>> = sequence {
-        yield("manifest" to read(record.id,"manifest"))
+        // The manifest and the member counts come from this one snapshot: a part filed meanwhile must not be named by the manifest and left out.
+        yield("manifest" to record.json().toString().toByteArray())
         for(i in 0 until record.chunks)yield("audio-$i" to read(record.id,"audio-$i"))
         for(i in 0 until record.transcriptChunks)yield("text-$i" to read(record.id,"text-$i"))
         if(record.cleanupOutcome in setOf("cleaned","empty"))for(i in 0 until record.cleanupParts) {
             val member="clean-${record.cleanupRevision}-$i";yield(member to read(record.id,member))
         }
+        // A partly polished recording carries the parts it has. The revision is checked because no rule checks it for this outcome.
+        if(record.cleanupOutcome=="partial" && record.cleanupRevision.matches(Regex("[a-f0-9]{64}")))for(i in 0 until record.cleanupParts) {
+            val member="clean-${record.cleanupRevision}-$i"
+            if(File(dir(record.id),member).isFile)yield(member to read(record.id,member))
+        }
     }
     @Synchronized fun importMember(id:String,name:String,bytes:ByteArray) {
         require(name.matches(Regex("(?:manifest|audio-[0-9]+|text-[0-9]+|clean-[a-f0-9]{64}-[0-9]+)")))
-        require(bytes.size<=3_000_000)
+        require(bytes.size<=VoiceManifest.memberLimit(name))
         write(id,name,bytes)
     }
     companion object {

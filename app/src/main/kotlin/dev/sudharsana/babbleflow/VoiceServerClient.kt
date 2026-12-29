@@ -215,7 +215,7 @@ class VoiceServerClient(private val context:Context,
         } catch(elsewhere:OtherServerRecording) {
             throw elsewhere
         } catch(e:Exception) {
-            if(!PairedForgets.stale(since))runCatching {store.modify(id) {it.copy(message=e.message ?: context.getString(R.string.l10n_srv_vs_sync_pending))}}
+            if(!PairedForgets.stale(since))runCatching {store.modify(id) {it.copy(message=RecordingMessages.SYNC_PENDING)}}
             throw e
         }
     }}
@@ -233,28 +233,39 @@ class VoiceServerClient(private val context:Context,
         return records
     }
     /** Fetches into a staging directory, verifies it exactly as an encrypted archive restore would, and only then moves it into the store. */
-    suspend fun restore(store:VoiceRecordingStore,record:VoiceRecording) {
+    suspend fun restore(store:VoiceRecordingStore,record:VoiceRecording,wipes:Int=store.wipes,freeBytes:(File)->Long=Problems::freeBytes,
+        /** [VoiceRecordingStore.deletionMark] as the run began: what was deleted since stays deleted. */
+        deletions:Long=store.deletionMark())=withContext(Dispatchers.IO) {
         // A server never sets the language in this version: clear it first, so a bad value cannot fail an otherwise good restore.
         val record=record.copy(language="")
         VoiceManifest.validate(record,VoiceManifest.MAX_REMOTE_CLEANUP_PARTS)
         val existing=runCatching {store.get(record.id)}.getOrNull()
         check(existing==null || existing.sampleRate==record.sampleRate && existing.createdAt==record.createdAt) {"Local recording identity conflicts with server copy"}
-        if(existing!=null && existing.status!="restoring")return
+        if(existing!=null && existing.status!="restoring")return@withContext
         val temporary=File(store.root.parentFile,"voice-restore-${UUID.randomUUID()}")
         val staging=store.staging(temporary)
         try {
             staging.update(record.copy(status="restoring",serverUrl=base))
             val segmentLimit=VoiceManifest.maxSegmentBytes(record.sampleRate).toLong()
-            for(index in 0 until record.chunks)staging.importMember(record.id,"audio-$index",bytes(request("/recordings/${record.id}/chunks/$index").build(),segmentLimit))
-            for(index in 0 until record.transcriptChunks)staging.importMember(record.id,"text-$index",bytes(request("/recordings/${record.id}/transcript/$index").build(),200_000))
+            // The server says how much there is, so room is asked for before each piece and not once.
+            suspend fun fetch(path:String,limit:Long):ByteArray {
+                if(!Problems.hasRoom(freeBytes(store.root)))throw LowStorage(Problems.LOW_STORAGE_SAVE)
+                return bytes(request("/recordings/${record.id}/$path").build(),limit)
+            }
+            for(index in 0 until record.chunks)staging.importMember(record.id,"audio-$index",fetch("chunks/$index",segmentLimit))
+            for(index in 0 until record.transcriptChunks)staging.importMember(record.id,"text-$index",fetch("transcript/$index",VoiceManifest.MAX_TEXT_PART.toLong()))
             if(record.cleanupOutcome in setOf("cleaned","empty"))for(index in 0 until record.cleanupParts) {
                 val revision=record.cleanupRevision
-                staging.importMember(record.id,"clean-$revision-$index",bytes(request("/recordings/${record.id}/cleanup/$revision/$index").build(),40_000))
+                staging.importMember(record.id,"clean-$revision-$index",fetch("cleanup/$revision/$index",40_000))
             }
             VoiceManifest.verifyStaged(staging,record)
-            if(existing!=null)store.delete(record.id)
-            store.root.mkdirs();check(File(temporary,record.id).renameTo(File(store.root,record.id))) {"Could not commit the restored recording"}
-            store.update(record.copy(status="saved",syncedChunks=record.chunks,serverUrl=base,message=context.getString(R.string.l10n_srv_vs_restored)))
+            // Under the store lock, so Delete all cannot run between the question and the move.
+            synchronized(store) {
+                if(store.wipes!=wipes || store.deletedSince(record.id,deletions))return@withContext
+                if(existing!=null)store.delete(record.id)
+                store.root.mkdirs();check(File(temporary,record.id).renameTo(File(store.root,record.id))) {"Could not commit the restored recording"}
+                store.update(record.copy(status="saved",syncedChunks=record.chunks,serverUrl=base,message=context.getString(R.string.l10n_srv_vs_restored)))
+            }
         } finally {temporary.deleteRecursively()}
     }
     suspend fun deleteRemote(id:String) {json("/recordings/$id","DELETE")}
@@ -326,16 +337,22 @@ class VoiceServerClient(private val context:Context,
             response.body!!.byteStream().use {input->
                 val (rate,expected)=readWavHeader(input)
                 require(expected in 0..MAX_SPEECH_BYTES) {"Generated audio is too large"}
+                // Cancelled while the answer was on its way (the job or everything was deleted): nothing is touched.
+                currentCoroutineContext().ensureActive()
                 if(runCatching {encryptedOutput.get(id)}.isSuccess)encryptedOutput.delete(id)
                 encryptedOutput.create(id,rate)
-                val buffer=ByteArray(rate*2*5);var received=0L
-                while(true) {
-                    currentCoroutineContext().ensureActive();val n=input.readVoiceBlock(buffer);if(n==0)break
-                    require(n%2==0 && received+n<=expected) {"Invalid generated audio"}
-                    encryptedOutput.append(id,buffer.copyOf(n));received+=n
-                }
-                check(received==expected) {"Generated audio download was interrupted; retry download"}
-                encryptedOutput.modify(id) {it.copy(status="synthetic",message=context.getString(R.string.l10n_srv_vs_generated))}
+                var whole=false
+                try {
+                    val buffer=ByteArray(rate*2*5);var received=0L
+                    while(true) {
+                        currentCoroutineContext().ensureActive();val n=input.readVoiceBlock(buffer);if(n==0)break
+                        require(n%2==0 && received+n<=expected) {"Invalid generated audio"}
+                        encryptedOutput.append(id,buffer.copyOf(n));received+=n
+                    }
+                    check(received==expected) {"Generated audio download was interrupted; retry download"}
+                    encryptedOutput.modify(id) {it.copy(status="synthetic",message=context.getString(R.string.l10n_srv_vs_generated))}
+                    whole=true
+                } finally {if(!whole)runCatching {encryptedOutput.delete(id)}}
             }
         }
         encryptedOutput.get(id)
@@ -364,6 +381,15 @@ object VoiceDeletionQueue {
     /** The recordings whose server copy is queued for deletion. A restore never brings these back. */
     fun queuedIds(c:Context):Set<String> = queuedIds(store(c))
     internal fun queuedIds(queue:VoiceRecordingStore):Set<String> = queue.root.listFiles().orEmpty().filter {it.isDirectory}.map {it.name}.toSet()
+    /** Whether a delete waits only for Sync now: it has an address [UnattendedSync] does not allow and its server was not forgotten. */
+    internal fun heldForTap(c:Context):Boolean {
+        val queue=store(c)
+        return queuedIds(queue).any {id->
+            val j=entry(queue,id) ?: return@any false
+            val server=j.optString("server")
+            !j.optBoolean("forgotten") && server.isNotBlank() && !UnattendedSync.allows(server)
+        }
+    }
     /** [remote] without what is queued for server delete. */
     internal fun restorable(remote:List<VoiceRecording>,queued:Set<String>):List<VoiceRecording> = remote.filter {it.id !in queued}
     internal fun enqueue(c:Context,record:VoiceRecording,queue:VoiceRecordingStore) {
@@ -404,15 +430,16 @@ object VoiceDeletionQueue {
     /**
      * Runs while no upload runs. A 410 means the server has no copy left. A 404 means that only from a server that says it has the recording library:
      * otherwise the route itself may be missing, so the entry stays. A forgotten entry waits, with no request, until its server is paired again.
+     * Unless the person is [acting] (Sync now), an entry whose own address [UnattendedSync] does not allow waits too, and is not unfinished work.
      */
-    suspend fun drain(c:Context):Boolean=withContext(Dispatchers.IO) {
+    suspend fun drain(c:Context,acting:Boolean=false):Boolean=withContext(Dispatchers.IO) {
         // Before anything else: if this cannot be done, nothing is sent.
         if(runCatching {forgetIfUnpaired(c)}.isFailure)false
         // With no server paired nothing is sent. An entry that could not be read is cleaned on a later pass.
         else if(Connections.get(c,PAIRED_SERVER_ID)==null)queuedIds(c).all {entry(store(c),it)?.optBoolean("forgotten")==true}
-        else drain(c,store(c))
+        else drain(c,store(c),acting)
     }
-    internal suspend fun drain(c:Context,queue:VoiceRecordingStore):Boolean {
+    internal suspend fun drain(c:Context,queue:VoiceRecordingStore,acting:Boolean=false):Boolean {
         // Paused, not dropped: the queue stays as it is and runs when the switch goes off.
         if(PhoneOnly.isOn(c))return false
         return VoiceServerClient.withSyncLock {
@@ -425,6 +452,8 @@ object VoiceDeletionQueue {
                     val since=PairedForgets.mark()
                     val current=runCatching {PairedServer.capture(c)}.getOrNull()
                     val s=queue;val j=JsonGuard.objectValue(String(s.read(file.name,"manifest")))
+                    // By the address this entry is for, whatever is paired now.
+                    if(!acting && !UnattendedSync.allows(j.getString("server")))continue
                     val original=ServerConfig(j.getString("server"),allowHttp=j.getBoolean("http"))
                     val same=current!=null && runCatching {current.first.endpoint()==original.endpoint()}.getOrDefault(false)
                     // Not unfinished work: nothing can be done until the person pairs that server again.

@@ -29,6 +29,7 @@ class OtherServerSyncTest : PolishStylesFixture() {
     private lateinit var store: VoiceRecordingStore
 
     @Before fun startServer() {
+        ServerJobs.resetForTest()
         PairedForgets.resetForTest()
         FakeAndroidKeyStore.install()
         server.dispatcher = object : Dispatcher() {
@@ -56,6 +57,7 @@ class OtherServerSyncTest : PolishStylesFixture() {
         store.entries().forEach { store.delete(it.id) }
     }
     @After fun stopServer() {
+        ServerJobs.resetForTest()
         server.shutdown(); VoiceRecordingStore.resetForTest(); PhoneOnly.reset(); bindPhoneOnlyOff(); FakeAndroidKeyStore.remove(); PairedForgets.resetForTest()
     }
 
@@ -90,10 +92,10 @@ class OtherServerSyncTest : PolishStylesFixture() {
         assertEquals(emptyList<String>(), requests.toList())
     }
 
-    @Test fun `a server error still stops the pass and retries it`() {
+    @Test fun `a recording the server fails on does not hold back the others, and the pass runs again`() {
         library(); failChunks = true
         assertEquals(ListenableWorker.Result.retry(), pass())
-        assertEquals("the first upload that fails ends the pass", 1, requests.count { "/chunks/" in it })
+        assertEquals(1, sent("blank")); assertEquals(1, sent("paired"))
     }
 
     private fun syncNowSays(expected: String) {

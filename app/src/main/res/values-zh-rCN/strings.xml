@@ -651,6 +651,7 @@
     <string name="notes_audio_exported">音频已导出</string>
     <string name="notes_audio_transcript_exported">完整文字稿已导出</string>
     <string name="notes_audio_part">第 %1$d 部分，共 %2$d 部分</string>
+    <string name="notes_audio_piece">第 %1$d 页，共 %2$d 页</string>
     <string name="notes_audio_previous">上一页</string>
     <string name="notes_audio_next">下一页</string>
     <string name="notes_audio_copy_part">复制此部分</string>
@@ -690,6 +691,10 @@
     <string name="server_sync_section">服务器上的录音</string>
     <string name="server_sync_needs">将录音复制到你的服务器。属于其他服务器地址的录音，以及以前使用云服务生成的录音，会留在此手机上。需要你的服务器启用录音功能。</string>
     <string name="server_sync_now">立即同步</string>
+    <string name="server_sync_waits_ok">当我的 GPU 服务器的某个步骤需要你确认时，自动同步会暂停。请在对应流程中确认。</string>
+    <string name="server_sync_not_ready">尚未同步任何内容。应用仍在整理你较早的录音。请稍后再点按“立即同步”。</string>
+    <string name="server_sync_needs_https">自动同步需要 https 地址。请点按“立即同步”进行同步。</string>
+    <string name="server_deletes_waiting">仍有服务器删除操作在等待。点按“立即同步”重试。</string>
     <string name="server_restore_button">从你的服务器恢复录音</string>
     <string name="server_synced_count">已同步到你的 GPU 服务器的录音：%1$d</string>
     <string name="server_synced_some_skipped">已同步到你的 GPU 服务器的录音：%1$d。为其他服务器地址或服务生成、留在此手机上的录音：%2$d</string>
@@ -699,6 +704,7 @@
     <string name="archive_detail">归档会写入你选择的文件，包括你自己的云端硬盘。笔记备份不包含音频，因此请同时保管此文件。</string>
     <string name="archive_export_button">导出录音</string>
     <string name="archive_saved">已保存加密的语音归档。请单独保管你的恢复密钥。</string>
+    <string name="archive_part_too_large">未导出。%1$s 的录音文字过多，无法放入归档。请重新转写或删除该录音，然后再导出。</string>
     <string name="archive_create_key">创建恢复密钥</string>
     <string name="archive_key_and_restore">恢复密钥与恢复</string>
     <string name="archive_key_title">语音归档恢复密钥</string>
@@ -764,6 +770,7 @@
     <string name="delete_note_shared_audio">另一条笔记正在使用这段音频，所以它会保留在本手机和你的服务器上。</string>
     <string name="delete_note_unchecked_audio">BabbleScribe 无法检查所有笔记，所以这段音频会保留在本手机上。</string>
     <string name="delete_note_server_waits">“仅在此手机上”已开启，所以服务器上的删除会等到它关闭后再进行。</string>
+    <string name="delete_note_server_needs_https">自动同步需要 https 地址，因此服务器上的删除会等到你点按“立即同步”。</string>
     <string name="vk_busy_meeting">正在录制会议</string>
     <string name="overlay_meeting_recording">正在录制会议。请在会议页面结束。</string>
     <string name="bar_panel_end_meeting">结束会议</string>

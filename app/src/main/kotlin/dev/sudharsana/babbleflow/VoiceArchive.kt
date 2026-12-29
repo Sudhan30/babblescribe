@@ -20,6 +20,8 @@ object VoiceArchive {
         ZipOutputStream(out).use {zip->
             for(record in store.entries().filter {it.status !in setOf("recording","restoring",VoiceRecording.DISCARDED)}) {
                 for((member,plain) in store.members(record)) {
+                    // Never written when a restore could not read it back.
+                    if(plain.size>VoiceManifest.memberLimit(member))throw ArchivePartTooLarge(record.createdAt)
                     val name="${record.id}/$member";val encrypted=crypto.encrypt(plain,aad(name,index))
                     zip.putNextEntry(ZipEntry(name));zip.write(encrypted);zip.closeEntry()
                     digest.update(name.toByteArray());digest.update(encrypted);plain.fill(0);index++
@@ -38,7 +40,9 @@ object VoiceArchive {
                 while(true) {
                     val member=zip.nextEntry ?: break
                     require(!committed && !member.isDirectory && names.add(member.name)) {"Invalid or duplicated archive member"}
-                    val encrypted=zip.readVoiceBytes(3_000_029);require(encrypted.size<=3_000_028) {"Voice archive member is too large"}
+                    // The sealed member is the member and 28 bytes of nonce and tag.
+                    val limit=VoiceManifest.memberLimit(member.name.substringAfter('/'))+28
+                    val encrypted=zip.readVoiceBytesAsNeeded(limit+1);require(encrypted.size<=limit) {"Voice archive member is too large"}
                     val plain=crypto.decrypt(encrypted,aad(member.name,index))
                     if(member.name=="commit") {
                         val footer=JsonGuard.objectValue(String(plain))
@@ -75,6 +79,9 @@ internal class RecordingStaging(private val store:VoiceRecordingStore,
     private val directory=File(store.root.parentFile,"voice-restore-${UUID.randomUUID()}")
     private val staging=store.staging(directory)
     private var committed=false
+    /** Read when the restore begins: after a Delete all, nothing more is moved into the library, and what was deleted since stays deleted. */
+    private val wipes=store.wipes
+    private val deletions=store.deletionMark()
     /** [name] is `<recording id>/<member>`. The store checks the member name and size. */
     fun importMember(name:String,plain:ByteArray) {
         check(!committed) {"Staging was already committed"}
@@ -109,10 +116,16 @@ internal class RecordingStaging(private val store:VoiceRecordingStore,
                 // The recording may well have a copy on a server: remembered first, so a later delete keeps its
                 // shared origin. A recording whose mark cannot be written is not restored (it counts as failed and a repeat restore adds it).
                 if(!mark(record.id)) {failed++;continue}
-                store.root.mkdirs();check(File(directory,record.id).renameTo(target));restored++
-                store.modify(record.id) {it.copy(status="saved",syncedChunks=0,message=message)}
+                // Under the store lock, so Delete all cannot run between the question and the move.
+                synchronized(store) {
+                    if(store.wipes!=wipes)throw RestoreEndedByDeleteAll()
+                    if(store.deletedSince(record.id,deletions))return@synchronized
+                    store.root.mkdirs();check(File(directory,record.id).renameTo(target));restored++
+                    store.modify(record.id) {it.copy(status="saved",syncedChunks=0,message=message)}
+                }
             }
         }
+        if(store.wipes!=wipes)throw RestoreEndedByDeleteAll()
         if(failed>0)throw RestoreIncompleteException(failed)
         return restored
     }
@@ -127,6 +140,14 @@ internal class RecordingStaging(private val store:VoiceRecordingStore,
 internal object VoiceManifest {
     val SAMPLE_RATES=setOf(16000,24000,32000,44100,48000)
     const val MAX_CHUNKS=20_000
+    /**
+     * The most one transcript part can hold, in stored bytes. A speech answer is at most 2,000,000 bytes, writing a character again as JSON can at
+     * most double it, a part keeps the words twice (as recognised and as shown) and up to [PartTimes.MAX_BYTES] of times: about 9,000,000.
+     */
+    const val MAX_TEXT_PART=10_000_000
+    /** Every other member of a recording: the manifest, an audio segment (at most 2,880,000 bytes) and a polished part. */
+    private const val MAX_OTHER_MEMBER=3_000_000
+    fun memberLimit(member:String)=if(member.startsWith("text-"))MAX_TEXT_PART else MAX_OTHER_MEMBER
     const val MAX_ARCHIVE_CLEANUP_PARTS=10_000_000
     const val MAX_REMOTE_CLEANUP_PARTS=10_000
     private val ID=Regex("[A-Za-z0-9_-]{1,128}")
@@ -137,7 +158,8 @@ internal object VoiceManifest {
         require(record.id.matches(ID)) {"Invalid recording id"}
         require(record.sampleRate in SAMPLE_RATES) {"Unsupported sample rate"}
         require(record.chunks in 0..MAX_CHUNKS) {"Invalid segment count"}
-        require(record.transcriptChunks in 0..record.chunks) {"Invalid transcript count"}
+        // Not bounded by the audio: a meeting keeps one transcript part for each turn, which can be more than its audio segments.
+        require(record.transcriptChunks in 0..MAX_CHUNKS) {"Invalid transcript count"}
         require(record.frames in 0..record.chunks.toLong()*record.sampleRate*30) {"Invalid frame count"}
         require(record.cleanupParts in 0..maxCleanupParts) {"Invalid cleanup part count"}
         require(record.language.isEmpty() || record.language in TranscriptionLanguages.CODES) {"Invalid recording language"}
@@ -165,9 +187,25 @@ internal fun java.io.InputStream.readVoiceBlock(buffer:ByteArray):Int {
     }
     return at
 }
+/** At most [maximum] bytes, taking memory as they arrive: a large limit does not cost a small member anything. */
+internal fun java.io.InputStream.readVoiceBytesAsNeeded(maximum:Int):ByteArray {
+    val out=java.io.ByteArrayOutputStream();val block=ByteArray(65_536)
+    while(out.size()<maximum) {
+        val count=read(block,0,minOf(block.size,maximum-out.size()))
+        if(count<0)break
+        out.write(block,0,count)
+    }
+    return out.toByteArray()
+}
 internal fun java.io.InputStream.readVoiceBytes(maximum:Int):ByteArray {
     val buffer=ByteArray(maximum);return buffer.copyOf(readVoiceBlock(buffer))
 }
 
 /** An archive restore that left [failed] recordings out (their server mark could not be written). The others were restored; a repeat restore adds these. */
 internal class RestoreIncompleteException(val failed:Int):IllegalStateException("$failed recordings were not restored")
+
+/** Delete all ran during an archive restore: nothing it did remains, so no count is told. */
+internal class RestoreEndedByDeleteAll:IllegalStateException()
+
+/** The export stopped: the recording made at [createdAt] has a part larger than a restore reads. */
+internal class ArchivePartTooLarge(val createdAt:Long):IllegalStateException("A recording has a part that is too large to archive")

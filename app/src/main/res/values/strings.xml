@@ -656,6 +656,7 @@
     <string name="notes_audio_exported">Audio exported</string>
     <string name="notes_audio_transcript_exported">Full transcript exported</string>
     <string name="notes_audio_part">Part %1$d of %2$d</string>
+    <string name="notes_audio_piece">Page %1$d of %2$d</string>
     <string name="notes_audio_previous">Previous</string>
     <string name="notes_audio_next">Next</string>
     <string name="notes_audio_copy_part">Copy part</string>
@@ -695,6 +696,10 @@
     <string name="server_sync_section">Recordings on your server</string>
     <string name="server_sync_needs">Copies recordings to your server. Those for another server address, and older cloud service ones, stay on this phone. Needs your server’s recordings feature.</string>
     <string name="server_sync_now">Sync now</string>
+    <string name="server_sync_waits_ok">Automatic sync is paused while a step for My GPU server needs your OK. Confirm it in its flow.</string>
+    <string name="server_sync_not_ready">Nothing synced yet. The app is still sorting your older recordings. Try Sync now again shortly.</string>
+    <string name="server_sync_needs_https">Automatic sync needs an https address. Tap Sync now to sync.</string>
+    <string name="server_deletes_waiting">Some server deletes are still waiting. Tap Sync now to try again.</string>
     <string name="server_restore_button">Restore recordings from your server</string>
     <string name="server_synced_count">Recordings synced to your GPU server: %1$d</string>
     <string name="server_synced_some_skipped">Recordings synced to your GPU server: %1$d. Left on this phone, made for another server address or service: %2$d</string>
@@ -704,6 +709,7 @@
     <string name="archive_detail">The archive streams to a file you choose, including your own Drive. Your notes backup does not include audio, so keep this file too.</string>
     <string name="archive_export_button">Export recordings</string>
     <string name="archive_saved">Encrypted voice archive saved. Keep your recovery key separately.</string>
+    <string name="archive_part_too_large">Not exported. The recording from %1$s has too much text for an archive. Transcribe it again or delete it, then export.</string>
     <string name="archive_create_key">Create recovery key</string>
     <string name="archive_key_and_restore">Recovery key and restore</string>
     <string name="archive_key_title">Voice archive recovery key</string>
@@ -769,6 +775,7 @@
     <string name="delete_note_shared_audio">Another note uses this audio, so it stays on this phone and your server.</string>
     <string name="delete_note_unchecked_audio">BabbleScribe could not check every note, so this audio stays on this phone.</string>
     <string name="delete_note_server_waits">On this phone only is on, so the server delete waits until it is turned off.</string>
+    <string name="delete_note_server_needs_https">Automatic sync needs an https address, so the server delete waits until you tap Sync now.</string>
     <string name="vk_busy_meeting">Meeting is recording</string>
     <string name="overlay_meeting_recording">A meeting is recording. End it from the Meeting screen.</string>
     <string name="bar_panel_end_meeting">End meeting</string>

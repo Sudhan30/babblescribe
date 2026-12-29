@@ -651,6 +651,7 @@
     <string name="notes_audio_exported">音声を書き出しました</string>
     <string name="notes_audio_transcript_exported">全文を書き出しました</string>
     <string name="notes_audio_part">パート %1$d / %2$d</string>
+    <string name="notes_audio_piece">%1$d / %2$d ページ</string>
     <string name="notes_audio_previous">前へ</string>
     <string name="notes_audio_next">次へ</string>
     <string name="notes_audio_copy_part">このパートをコピー</string>
@@ -690,6 +691,10 @@
     <string name="server_sync_section">サーバー上の録音</string>
     <string name="server_sync_needs">録音をサーバーにコピーします。別のサーバーアドレス向けの録音と、以前クラウドサービスで作成した録音は、この端末に残ります。サーバーで録音機能が有効になっている必要があります。</string>
     <string name="server_sync_now">今すぐ同期</string>
+    <string name="server_sync_waits_ok">自分のGPUサーバーの手順に確認が必要な間、自動同期は一時停止します。そのフローで確認してください。</string>
+    <string name="server_sync_not_ready">まだ何も同期していません。アプリが以前の録音を整理しています。少ししてからもう一度「今すぐ同期」を押してください。</string>
+    <string name="server_sync_needs_https">自動同期には https のアドレスが必要です。同期するには「今すぐ同期」を押してください。</string>
+    <string name="server_deletes_waiting">サーバーでの削除がまだ残っています。「今すぐ同期」をタップして再試行してください。</string>
     <string name="server_restore_button">サーバーから録音を復元</string>
     <string name="server_synced_count">GPUサーバーに同期した録音：%1$d件</string>
     <string name="server_synced_some_skipped">GPUサーバーに同期した録音：%1$d件。別のサーバーアドレスまたはサービス向けのためこの端末に残した録音：%2$d件</string>
@@ -699,6 +704,7 @@
     <string name="archive_detail">アーカイブは、ご自身の Drive を含め、選んだファイルに書き出されます。ノートのバックアップには音声が含まれないため、このファイルも保管してください。</string>
     <string name="archive_export_button">録音を書き出す</string>
     <string name="archive_saved">暗号化した音声アーカイブを保存しました。復元キーは別に保管してください。</string>
+    <string name="archive_part_too_large">書き出せませんでした。%1$s の録音は文字が多すぎてアーカイブに入りません。もう一度文字起こしするか削除してから、書き出してください。</string>
     <string name="archive_create_key">復元キーを作成</string>
     <string name="archive_key_and_restore">復元キーと復元</string>
     <string name="archive_key_title">音声アーカイブの復元キー</string>
@@ -764,6 +770,7 @@
     <string name="delete_note_shared_audio">別のノートがこの音声を使っているため、音声はこのスマートフォンとサーバーに残ります。</string>
     <string name="delete_note_unchecked_audio">BabbleScribeはすべてのノートを確認できなかったため、この音声はこのスマートフォンに残ります。</string>
     <string name="delete_note_server_waits">「このスマートフォンのみ」がオンのため、サーバーでの削除はオフにするまで待機します。</string>
+    <string name="delete_note_server_needs_https">自動同期には https のアドレスが必要なため、サーバーの削除は「今すぐ同期」を押すまで保留されます。</string>
     <string name="vk_busy_meeting">会議を録音中</string>
     <string name="overlay_meeting_recording">会議を録音しています。会議画面から終了してください。</string>
     <string name="bar_panel_end_meeting">会議を終了</string>

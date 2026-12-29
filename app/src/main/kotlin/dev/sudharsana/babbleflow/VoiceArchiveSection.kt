@@ -87,7 +87,11 @@ internal class VoiceArchiveViewModel : ViewModel() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
-                message = { c -> e.userProblem(c, R.string.archive_file_problem) }
+                message = when (e) {
+                    is ArchivePartTooLarge -> partTooLarge(e.createdAt)
+                    is RestoreEndedByDeleteAll -> { _ -> "" }
+                    else -> { c -> e.userProblem(c, R.string.archive_file_problem) }
+                }
             } finally {
                 restoreKey = ""
                 busy = false
@@ -95,6 +99,22 @@ internal class VoiceArchiveViewModel : ViewModel() {
         }
     }
 }
+
+/** Names the recording by when it was made, as Notes does, in the language of the screen that shows it. */
+private fun partTooLarge(createdAt: Long): (Context) -> String = { c ->
+    val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, c.resources.configuration.locales[0])
+    c.getString(R.string.archive_part_too_large, format.format(java.util.Date(createdAt)))
+}
+
+/** Runs [write]. However it ends short, the unfinished file cannot be restored, so [remove] takes it away. */
+internal fun orRemove(remove: () -> Unit, write: () -> Unit) {
+    var done = false
+    try { write(); done = true } finally { if (!done) runCatching(remove) }
+}
+
+/** Writes the archive to what [open] gives. An export that ends short leaves no file behind ([remove]). */
+internal fun exportArchive(store: VoiceRecordingStore, key: String, remove: () -> Unit, open: () -> java.io.OutputStream) =
+    orRemove(remove) { open().use { VoiceArchive.export(store, it, key) } }
 
 private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getString(id, *args) }
 
@@ -120,7 +140,11 @@ private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getStrin
             // Read now, not when the card was drawn: the key may have changed since.
             val key = keys.read()
             state.perform {
-                withContext(Dispatchers.IO) { app.contentResolver.openOutputStream(uri)!!.use { VoiceArchive.export(store, it, key) } }
+                withContext(Dispatchers.IO) {
+                    exportArchive(store, key, { android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }) {
+                        app.contentResolver.openOutputStream(uri)!!
+                    }
+                }
                 said(R.string.archive_saved)
             }
         }

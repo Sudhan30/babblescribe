@@ -651,6 +651,7 @@
     <string name="notes_audio_exported">Audio exportado</string>
     <string name="notes_audio_transcript_exported">Transcripción completa exportada</string>
     <string name="notes_audio_part">Parte %1$d de %2$d</string>
+    <string name="notes_audio_piece">Página %1$d de %2$d</string>
     <string name="notes_audio_previous">Anterior</string>
     <string name="notes_audio_next">Siguiente</string>
     <string name="notes_audio_copy_part">Copiar parte</string>
@@ -690,6 +691,10 @@
     <string name="server_sync_section">Grabaciones en tu servidor</string>
     <string name="server_sync_needs">Copia las grabaciones a tu servidor. Las de otra dirección de servidor y las antiguas hechas con un servicio en la nube se quedan en este teléfono. Necesita la función de grabaciones en tu servidor.</string>
     <string name="server_sync_now">Sincronizar ahora</string>
+    <string name="server_sync_waits_ok">La sincronización automática está en pausa mientras un paso de Mi servidor GPU necesita tu aprobación. Confírmalo en su flujo.</string>
+    <string name="server_sync_not_ready">Todavía no se sincronizó nada. La app aún está ordenando tus grabaciones antiguas. Vuelve a tocar Sincronizar ahora en un momento.</string>
+    <string name="server_sync_needs_https">La sincronización automática necesita una dirección https. Toca Sincronizar ahora para sincronizar.</string>
+    <string name="server_deletes_waiting">Algunos borrados en el servidor siguen pendientes. Toca Sincronizar ahora para volver a intentarlo.</string>
     <string name="server_restore_button">Restaurar grabaciones desde tu servidor</string>
     <string name="server_synced_count">Grabaciones sincronizadas con tu servidor GPU: %1$d</string>
     <string name="server_synced_some_skipped">Grabaciones sincronizadas con tu servidor GPU: %1$d. Se quedan en este teléfono, hechas para otra dirección de servidor u otro servicio: %2$d</string>
@@ -699,6 +704,7 @@
     <string name="archive_detail">El archivo se envía a un fichero que elijas, incluido tu propio Drive. La copia de seguridad de tus notas no incluye audio, así que conserva también este archivo.</string>
     <string name="archive_export_button">Exportar grabaciones</string>
     <string name="archive_saved">Archivo de voz cifrado guardado. Guarda tu clave de recuperación por separado.</string>
+    <string name="archive_part_too_large">No se exportó. La grabación del %1$s tiene demasiado texto para un archivo. Vuelve a transcribirla o elimínala y después exporta.</string>
     <string name="archive_create_key">Crear clave de recuperación</string>
     <string name="archive_key_and_restore">Clave de recuperación y restauración</string>
     <string name="archive_key_title">Clave de recuperación del archivo de voz</string>
@@ -764,6 +770,7 @@
     <string name="delete_note_shared_audio">Otra nota usa este audio, así que se queda en este teléfono y en tu servidor.</string>
     <string name="delete_note_unchecked_audio">BabbleScribe no pudo revisar todas las notas, así que este audio se queda en este teléfono.</string>
     <string name="delete_note_server_waits">«Solo en este teléfono» está activado, así que la eliminación en el servidor espera hasta que lo desactives.</string>
+    <string name="delete_note_server_needs_https">La sincronización automática necesita una dirección https, así que la eliminación en el servidor espera hasta que toques Sincronizar ahora.</string>
     <string name="vk_busy_meeting">Reunión en grabación</string>
     <string name="overlay_meeting_recording">Hay una reunión grabándose. Termínala desde la pantalla Reunión.</string>
     <string name="bar_panel_end_meeting">Terminar reunión</string>

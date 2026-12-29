@@ -168,6 +168,8 @@ object NoteDeletion {
                         val mayBeOnServer = ServerCopyMarks.has(recordings, recordingId)
                         if ((current ?: record) != null && alsoServer) enqueue((current ?: record)!!)
                         if (recordings.exists(recordingId)) recordings.delete(recordingId)
+                        // Also with no audio here: a restore under way must not bring it in.
+                        recordings.noteDeleted(recordingId)
                         // The audio is deleted for good (and its server copy queued): only now does its shared origin go. A record that cannot be read again keeps it.
                         if (canForgetOrigin(current, alsoServer, mayBeOnServer)) forgetOrigin(recordingId)
                     }

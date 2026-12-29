@@ -651,6 +651,7 @@
     <string name="notes_audio_exported">Аудио экспортировано</string>
     <string name="notes_audio_transcript_exported">Полная расшифровка экспортирована</string>
     <string name="notes_audio_part">Часть %1$d из %2$d</string>
+    <string name="notes_audio_piece">Страница %1$d из %2$d</string>
     <string name="notes_audio_previous">Назад</string>
     <string name="notes_audio_next">Далее</string>
     <string name="notes_audio_copy_part">Копировать часть</string>
@@ -690,6 +691,10 @@
     <string name="server_sync_section">Записи на вашем сервере</string>
     <string name="server_sync_needs">Копирует записи на ваш сервер. Записи для другого адреса сервера и старые записи, сделанные через облачный сервис, остаются на этом телефоне. Нужна функция записей на вашем сервере.</string>
     <string name="server_sync_now">Синхронизировать сейчас</string>
+    <string name="server_sync_waits_ok">Автоматическая синхронизация приостановлена, пока шагу «Мой сервер GPU» нужно ваше подтверждение. Подтвердите его в его потоке.</string>
+    <string name="server_sync_not_ready">Пока ничего не синхронизировано. Приложение ещё разбирает старые записи. Чуть позже нажмите «Синхронизировать сейчас» снова.</string>
+    <string name="server_sync_needs_https">Для автоматической синхронизации нужен адрес https. Чтобы синхронизировать, нажмите «Синхронизировать сейчас».</string>
+    <string name="server_deletes_waiting">Некоторые удаления на сервере ещё ожидают. Нажмите «Синхронизировать сейчас», чтобы повторить.</string>
     <string name="server_restore_button">Восстановить записи с вашего сервера</string>
     <string name="server_synced_count">Записей синхронизировано с вашим сервером GPU: %1$d</string>
     <string name="server_synced_some_skipped">Записей синхронизировано с вашим сервером GPU: %1$d. Осталось на этом телефоне, так как они сделаны для другого адреса сервера или сервиса: %2$d</string>
@@ -699,6 +704,7 @@
     <string name="archive_detail">Архив записывается в выбранный вами файл, в том числе на ваш собственный Диск. Резервная копия заметок не включает аудио, поэтому сохраните и этот файл.</string>
     <string name="archive_export_button">Экспортировать записи</string>
     <string name="archive_saved">Зашифрованный голосовой архив сохранён. Храните ключ восстановления отдельно.</string>
+    <string name="archive_part_too_large">Экспорт не выполнен. В записи от %1$s слишком много текста для архива. Расшифруйте её заново или удалите, затем повторите экспорт.</string>
     <string name="archive_create_key">Создать ключ восстановления</string>
     <string name="archive_key_and_restore">Ключ восстановления и восстановление</string>
     <string name="archive_key_title">Ключ восстановления голосового архива</string>
@@ -764,6 +770,7 @@
     <string name="delete_note_shared_audio">Эту запись использует другая заметка, поэтому она остаётся на этом телефоне и на вашем сервере.</string>
     <string name="delete_note_unchecked_audio">BabbleScribe не смог проверить все заметки, поэтому эта запись остаётся на этом телефоне.</string>
     <string name="delete_note_server_waits">Включён режим «Только на этом телефоне», поэтому удаление на сервере ждёт, пока он не будет выключен.</string>
+    <string name="delete_note_server_needs_https">Для автоматической синхронизации нужен адрес https, поэтому удаление на сервере ждёт, пока вы не нажмёте «Синхронизировать сейчас».</string>
     <string name="vk_busy_meeting">Идёт запись встречи</string>
     <string name="overlay_meeting_recording">Идёт запись встречи. Завершите её на экране встречи.</string>
     <string name="bar_panel_end_meeting">Завершить встречу</string>
