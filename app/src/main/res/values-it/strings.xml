@@ -692,6 +692,7 @@
     <string name="server_sync_now">Sincronizza ora</string>
     <string name="server_sync_waits_ok">La sincronizzazione automatica è in pausa finché un passaggio di Il mio server GPU richiede la tua conferma. Confermalo nel suo flusso.</string>
     <string name="server_sync_not_ready">Non è stato ancora sincronizzato nulla. L’app sta ancora ordinando le registrazioni più vecchie. Riprova Sincronizza ora tra poco.</string>
+    <string name="server_sync_needs_https">La sincronizzazione automatica richiede un indirizzo https. Tocca Sincronizza ora per sincronizzare.</string>
     <string name="server_restore_button">Ripristina le registrazioni dal tuo server</string>
     <string name="server_synced_count">Registrazioni sincronizzate con il tuo server GPU: %1$d</string>
     <string name="server_synced_some_skipped">Registrazioni sincronizzate con il tuo server GPU: %1$d. Rimaste su questo telefono, fatte per un altro indirizzo del server o un altro servizio: %2$d</string>
@@ -766,6 +767,7 @@
     <string name="delete_note_shared_audio">Un’altra nota usa questo audio, quindi resta su questo telefono e sul tuo server.</string>
     <string name="delete_note_unchecked_audio">BabbleScribe non ha potuto controllare tutte le note, quindi questo audio resta su questo telefono.</string>
     <string name="delete_note_server_waits">«Solo su questo telefono» è attivo, quindi l’eliminazione sul server attende finché non lo disattivi.</string>
+    <string name="delete_note_server_needs_https">La sincronizzazione automatica richiede un indirizzo https, quindi l’eliminazione sul server attende che tocchi Sincronizza ora.</string>
     <string name="vk_busy_meeting">Riunione in registrazione</string>
     <string name="overlay_meeting_recording">Una riunione è in registrazione. Terminala dalla schermata Riunione.</string>
     <string name="bar_panel_end_meeting">Termina riunione</string>

@@ -47,8 +47,12 @@ import kotlinx.coroutines.withContext
     val message = ServerJobs.message?.invoke(c).orEmpty()
     // The OK can be given while this screen is up, so the line follows the stored flows.
     var waitsForOk by remember { mutableStateOf(VoiceSyncWorker.awaitsOk(c)) }
+    var needsTap by remember { mutableStateOf(UnattendedSync.pairedNeedsTap(c)) }
     DisposableEffect(Unit) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> waitsForOk = VoiceSyncWorker.awaitsOk(c) }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            waitsForOk = VoiceSyncWorker.awaitsOk(c)
+            needsTap = UnattendedSync.pairedNeedsTap(c)
+        }
         c.appPrefs().registerOnSharedPreferenceChangeListener(listener)
         onDispose { c.appPrefs().unregisterOnSharedPreferenceChangeListener(listener) }
     }
@@ -63,9 +67,10 @@ import kotlinx.coroutines.withContext
                 },
                 supporting = stringResource(R.string.server_sync_needs),
             )
-            if (syncEnabled && waitsForOk) {
+            // With an http address nothing syncs by itself, OK or not, so only that is said.
+            if (syncEnabled && (needsTap || waitsForOk)) {
                 Text(
-                    stringResource(R.string.server_sync_waits_ok),
+                    stringResource(if (needsTap) R.string.server_sync_needs_https else R.string.server_sync_waits_ok),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -85,7 +90,7 @@ import kotlinx.coroutines.withContext
                     stringResource(R.string.server_sync_now),
                     {
                         ServerJobs.start {
-                            VoiceDeletionQueue.drain(app)
+                            VoiceDeletionQueue.drain(app, acting = true)
                             val client = VoiceServerClient(app)
                             // The count is how many recordings were checked and brought up to date in this run (the server skips chunks it already has); with syncing switched off none are, and it says 0.
                             var synced = 0

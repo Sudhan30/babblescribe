@@ -405,15 +405,16 @@ object VoiceDeletionQueue {
     /**
      * Runs while no upload runs. A 410 means the server has no copy left. A 404 means that only from a server that says it has the recording library:
      * otherwise the route itself may be missing, so the entry stays. A forgotten entry waits, with no request, until its server is paired again.
+     * Unless the person is [acting] (Sync now), an entry whose own address [UnattendedSync] does not allow waits too, and is not unfinished work.
      */
-    suspend fun drain(c:Context):Boolean=withContext(Dispatchers.IO) {
+    suspend fun drain(c:Context,acting:Boolean=false):Boolean=withContext(Dispatchers.IO) {
         // Before anything else: if this cannot be done, nothing is sent.
         if(runCatching {forgetIfUnpaired(c)}.isFailure)false
         // With no server paired nothing is sent. An entry that could not be read is cleaned on a later pass.
         else if(Connections.get(c,PAIRED_SERVER_ID)==null)queuedIds(c).all {entry(store(c),it)?.optBoolean("forgotten")==true}
-        else drain(c,store(c))
+        else drain(c,store(c),acting)
     }
-    internal suspend fun drain(c:Context,queue:VoiceRecordingStore):Boolean {
+    internal suspend fun drain(c:Context,queue:VoiceRecordingStore,acting:Boolean=false):Boolean {
         // Paused, not dropped: the queue stays as it is and runs when the switch goes off.
         if(PhoneOnly.isOn(c))return false
         return VoiceServerClient.withSyncLock {
@@ -426,6 +427,8 @@ object VoiceDeletionQueue {
                     val since=PairedForgets.mark()
                     val current=runCatching {PairedServer.capture(c)}.getOrNull()
                     val s=queue;val j=JsonGuard.objectValue(String(s.read(file.name,"manifest")))
+                    // By the address this entry is for, whatever is paired now.
+                    if(!acting && !UnattendedSync.allows(j.getString("server")))continue
                     val original=ServerConfig(j.getString("server"),allowHttp=j.getBoolean("http"))
                     val same=current!=null && runCatching {current.first.endpoint()==original.endpoint()}.getOrDefault(false)
                     // Not unfinished work: nothing can be done until the person pairs that server again.

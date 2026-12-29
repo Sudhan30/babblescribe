@@ -5,10 +5,33 @@ import androidx.work.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONObject
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+
+/**
+ * Where the recording sync may send with nobody acting: an https address, or this phone itself, which nothing leaves (decided on 2026-12-28).
+ * An http address anywhere else waits for Sync now.
+ */
+internal object UnattendedSync {
+    private val LOOPBACK_V4=Regex("127\\.[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}")
+    private val LOOPBACK:(String)->Boolean={it=="localhost" || it=="::1" || LOOPBACK_V4.matches(it)}
+    /** A seam for tests, whose fake server is on this machine and has to stand for one elsewhere. */
+    internal var isThisPhone=LOOPBACK
+    internal fun resetForTest() {isThisPhone=LOOPBACK}
+    /** Decided from the address as OkHttp reads it, never from how it starts. One that cannot be read is not allowed. */
+    fun allows(address:String):Boolean {
+        val url=address.trim().toHttpUrlOrNull() ?: return false
+        return url.isHttps || isThisPhone(url.host)
+    }
+    /** Whether the paired server is one that only a tap syncs to. False with no server paired. */
+    fun pairedNeedsTap(c:Context):Boolean {
+        val address=Connections.get(c,PAIRED_SERVER_ID)?.baseUrl ?: return false
+        return address.trim().toHttpUrlOrNull()!=null && !allows(address)
+    }
+}
 
 /** Durable network-constrained retry. No foreground microphone is held while a backup waits for Wi-Fi. */
 class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,params) {
@@ -24,6 +47,7 @@ class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,param
          * It runs for whoever has a paired server, whichever speech service they use. A pass that cannot succeed as things are (no server paired,
          * no usable token, a token the server refuses, a server without the recordings feature) ends as a success, so it does not back off and retry:
          * the next recording or app start schedules another. While a server delete still waits, such a pass is retried, so the delete is not left behind.
+         * Nobody acts here, so only an address [UnattendedSync] allows is sent to; the rest, deletes included, waits for Sync now and the pass succeeds.
          * Nothing is uploaded while a step of the paired server waits for the person's OK ([awaitsOk]); waiting deletes are still sent.
          * Audio that a deleted note left behind stays on the phone ([NoteDeletion.stayingFromSync]); until that can be told, the pass is retried.
          */
@@ -37,6 +61,8 @@ class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,param
                 if(!c.appPrefs().getBoolean("voice_server_sync",true))return Result.success()
                 // The paired connection, which is what the client sends to: never the selected speech service's mirror ([ServerConfig.load]).
                 val client=try {VoiceServerClient(c)} catch(cancelled:CancellationException) {throw cancelled} catch(_:Exception) {return ended()}
+                // The address that would be sent to, asked before the first request.
+                if(!UnattendedSync.allows(client.serverUrl))return ended()
                 if(awaitsOk(c))return ended()
                 val staying=NoteDeletion.stayingFromSync(c) ?: return Result.retry()
                 val store=VoiceRecordingStore.get(c)

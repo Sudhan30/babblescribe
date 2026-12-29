@@ -692,6 +692,7 @@
     <string name="server_sync_now">Şimdi eşitle</string>
     <string name="server_sync_waits_ok">GPU sunucum için bir adım onayınızı beklerken otomatik eşitleme duraklatılır. Adımı kendi akışında onaylayın.</string>
     <string name="server_sync_not_ready">Henüz hiçbir şey eşitlenmedi. Uygulama eski kayıtlarınızı hâlâ ayırıyor. Birazdan Şimdi eşitle seçeneğine tekrar dokunun.</string>
+    <string name="server_sync_needs_https">Otomatik eşitleme için https adresi gerekir. Eşitlemek için Şimdi eşitle seçeneğine dokunun.</string>
     <string name="server_restore_button">Kayıtları sunucunuzdan geri yükle</string>
     <string name="server_synced_count">GPU sunucunuzla eşitlenen kayıtlar: %1$d</string>
     <string name="server_synced_some_skipped">GPU sunucunuzla eşitlenen kayıtlar: %1$d. Başka bir sunucu adresi veya hizmet için yapıldığından bu telefonda kalanlar: %2$d</string>
@@ -766,6 +767,7 @@
     <string name="delete_note_shared_audio">Başka bir not bu sesi kullanıyor, bu yüzden ses bu telefonda ve sunucunuzda kalır.</string>
     <string name="delete_note_unchecked_audio">BabbleScribe tüm notları kontrol edemedi, bu yüzden bu ses bu telefonda kalır.</string>
     <string name="delete_note_server_waits">«Yalnızca bu telefonda» açık, bu yüzden sunucudan silme kapatılana kadar bekler.</string>
+    <string name="delete_note_server_needs_https">Otomatik eşitleme için https adresi gerekir; bu yüzden sunucudan silme, siz Şimdi eşitle seçeneğine dokunana kadar bekler.</string>
     <string name="vk_busy_meeting">Toplantı kaydediliyor</string>
     <string name="overlay_meeting_recording">Bir toplantı kaydediliyor. Toplantı ekranından bitirin.</string>
     <string name="bar_panel_end_meeting">Toplantıyı bitir</string>

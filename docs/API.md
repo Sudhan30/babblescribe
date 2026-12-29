@@ -17,7 +17,7 @@ Send the token in every request:
 Authorization: Bearer <token>
 ```
 
-A missing or wrong token returns `401`. The app does not follow redirects when it carries a token, so serve the API from the exact URL you configure. Use HTTPS. The app allows plain HTTP only after a deliberate opt-in, for use inside a trusted private network.
+A missing or wrong token returns `401`. The app does not follow redirects when it carries a token, so serve the API from the exact URL you configure. Use HTTPS. The app allows plain HTTP only after a deliberate opt-in, for use inside a trusted private network. Automatic recording sync and waiting server deletes go only to HTTPS addresses (or to the phone itself); with plain HTTP they are sent when the user taps Sync now.
 
 ## Errors
 

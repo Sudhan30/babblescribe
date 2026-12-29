@@ -697,6 +697,7 @@
     <string name="server_sync_now">Sync now</string>
     <string name="server_sync_waits_ok">Automatic sync is paused while a step for My GPU server needs your OK. Confirm it in its flow.</string>
     <string name="server_sync_not_ready">Nothing synced yet. The app is still sorting your older recordings. Try Sync now again shortly.</string>
+    <string name="server_sync_needs_https">Automatic sync needs an https address. Tap Sync now to sync.</string>
     <string name="server_restore_button">Restore recordings from your server</string>
     <string name="server_synced_count">Recordings synced to your GPU server: %1$d</string>
     <string name="server_synced_some_skipped">Recordings synced to your GPU server: %1$d. Left on this phone, made for another server address or service: %2$d</string>
@@ -771,6 +772,7 @@
     <string name="delete_note_shared_audio">Another note uses this audio, so it stays on this phone and your server.</string>
     <string name="delete_note_unchecked_audio">BabbleScribe could not check every note, so this audio stays on this phone.</string>
     <string name="delete_note_server_waits">On this phone only is on, so the server delete waits until it is turned off.</string>
+    <string name="delete_note_server_needs_https">Automatic sync needs an https address, so the server delete waits until you tap Sync now.</string>
     <string name="vk_busy_meeting">Meeting is recording</string>
     <string name="overlay_meeting_recording">A meeting is recording. End it from the Meeting screen.</string>
     <string name="bar_panel_end_meeting">End meeting</string>

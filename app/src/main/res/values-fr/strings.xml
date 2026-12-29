@@ -695,6 +695,7 @@
     <string name="server_sync_now">Synchroniser maintenant</string>
     <string name="server_sync_waits_ok">La synchronisation automatique est en pause tant qu’une étape de Mon serveur GPU attend votre accord. Confirmez-la dans son flux.</string>
     <string name="server_sync_not_ready">Rien n’a encore été synchronisé. L’appli trie encore vos anciens enregistrements. Réessayez Synchroniser maintenant dans un instant.</string>
+    <string name="server_sync_needs_https">La synchronisation automatique nécessite une adresse https. Touchez Synchroniser maintenant pour synchroniser.</string>
     <string name="server_restore_button">Restaurer les enregistrements depuis votre serveur</string>
     <string name="server_synced_count">Enregistrements synchronisés avec votre serveur GPU : %1$d</string>
     <string name="server_synced_some_skipped">Enregistrements synchronisés avec votre serveur GPU : %1$d. Restés sur ce téléphone, faits pour une autre adresse de serveur ou un autre service : %2$d</string>
@@ -769,6 +770,7 @@
     <string name="delete_note_shared_audio">Une autre note utilise cet audio : il reste sur ce téléphone et sur votre serveur.</string>
     <string name="delete_note_unchecked_audio">BabbleScribe n’a pas pu vérifier toutes les notes, donc cet audio reste sur ce téléphone.</string>
     <string name="delete_note_server_waits">« Uniquement sur ce téléphone » est activé : la suppression sur le serveur attend qu’il soit désactivé.</string>
+    <string name="delete_note_server_needs_https">La synchronisation automatique nécessite une adresse https : la suppression sur le serveur attend que vous touchiez Synchroniser maintenant.</string>
     <string name="vk_busy_meeting">Réunion en cours d\'enregistrement</string>
     <string name="overlay_meeting_recording">Une réunion est en cours d\'enregistrement. Terminez-la depuis l\'écran Réunion.</string>
     <string name="bar_panel_end_meeting">Terminer la réunion</string>
