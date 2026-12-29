@@ -15,6 +15,9 @@ import dev.sudharsana.babbleflow.ui.theme.BabbleScribe
 ) {
     DropdownMenu(
         expanded, onDismissRequest, modifier, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 0.dp, shadowElevation = 3.dp, border = BorderStroke(1.dp, BabbleScribe.colors.hairline), content = content,
-    )
+        tonalElevation = 0.dp, shadowElevation = 3.dp, border = BorderStroke(1.dp, BabbleScribe.colors.hairline),
+    ) {
+        GuardMenuFromOverlays()
+        content()
+    }
 }

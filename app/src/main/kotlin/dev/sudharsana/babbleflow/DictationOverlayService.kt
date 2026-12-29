@@ -2304,7 +2304,7 @@ class DictationOverlayService : AccessibilityService() {
             error == CommandProcessor.TOO_LARGE -> getString(R.string.command_answer_too_long)
             error in UserText.known -> userText(this, error)
             // A paired server's error carries that server's own words.
-            else -> result.cause?.takeUnless { it is VoiceServerError }?.userProblem(this, R.string.command_no_answer)
+            else -> result.cause?.takeUnless { it is VoiceServerError }?.shownProblem(this, R.string.command_no_answer)
                 ?: getString(R.string.command_no_answer)
         }
     }

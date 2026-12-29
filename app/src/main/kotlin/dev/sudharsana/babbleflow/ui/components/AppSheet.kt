@@ -97,6 +97,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
         sheetState = sheetState,
         properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOff),
     ) {
+        GuardDialogFromOverlays()
         // Declared inside the sheet content so it takes precedence over the sheet's own handler: Back goes up one page first.
         if (onBack != null) BackHandler(onBack = onBack)
         Box(Modifier.fillMaxWidth().windowInsetsPadding(insets)) {

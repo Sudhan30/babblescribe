@@ -26,6 +26,7 @@ import androidx.compose.ui.window.SecureFlagPolicy
     ) {
         // The window itself must be edge to edge, or the insets reach the content as zero and the dim shows.
         EdgeToEdgeDialogWindow(dimAmount = 0f, matchBarIcons = true)
+        GuardDialogFromOverlays()
         // Notices go to the root Scaffold, which sits in another window behind this one, so this window shows them itself.
         val notices = remember { SnackbarHostState() }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

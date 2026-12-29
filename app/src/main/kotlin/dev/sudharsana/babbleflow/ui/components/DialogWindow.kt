@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
@@ -73,17 +74,35 @@ internal fun applyEdgeToEdgeWindow(window: Window, dimAmount: Float?, lightBarIc
 }
 
 /**
- * No other app may draw over a dialog that holds this (Android 12 and newer), and a tap that arrives through a window covering it is dropped.
- * Accessibility overlays, the floating mic among them, are not in the group the system hides. Call inside a Compose `Dialog` content.
+ * No other app may draw over a dialog or bottom sheet that holds this (Android 12 and newer), and a tap that arrives through a window covering it is dropped.
+ * Accessibility overlays, the floating mic among them, are not in the group the system hides. Call inside the content of a Compose `Dialog` or `ModalBottomSheet`.
  */
 @Composable internal fun GuardDialogFromOverlays() {
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
     SideEffect {
         // The decor view sees every touch before the Compose view does, which does not run this filter itself.
         window.decorView.filterTouchesWhenObscured = true
-        // Throws where the permission is not granted: a dialog then still opens, with the tap filter only.
-        if (Build.VERSION.SDK_INT >= 31) runCatching { window.setHideOverlayWindows(true) }
+        window.hideOtherAppsWindows(true)
     }
+}
+
+/**
+ * The same for a menu. A menu is a popup with no window object of its own, so its root view drops covered taps and the screen it opened from
+ * asks for other apps' windows to stay hidden while the menu is up. Call inside the menu's content.
+ */
+@Composable internal fun GuardMenuFromOverlays() {
+    val view = LocalView.current
+    val host = LocalContext.current.hostActivity()?.window
+    DisposableEffect(view, host) {
+        view.rootView.filterTouchesWhenObscured = true
+        host?.hideOtherAppsWindows(true)
+        onDispose { host?.hideOtherAppsWindows(false) }
+    }
+}
+
+private fun Window.hideOtherAppsWindows(hide: Boolean) {
+    // Throws where the permission is not granted: the window then still opens, with the tap filter only.
+    if (Build.VERSION.SDK_INT >= 31) runCatching { setHideOverlayWindows(hide) }
 }
 
 private tailrec fun Context.hostActivity(): Activity? = when (this) {

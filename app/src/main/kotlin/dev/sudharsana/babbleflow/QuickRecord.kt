@@ -1,5 +1,6 @@
 package dev.sudharsana.babbleflow
 
+import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
 import dev.sudharsana.babbleflow.ui.rememberReducedMotion
 import dev.sudharsana.babbleflow.ui.theme.BabbleMotion
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,7 +60,7 @@ import kotlin.math.sin
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compactHeight = maxHeight < 480.dp
         if(confirmDiscard && state.phase==StudioPhase.RECORDING && state.source!="meeting") {
-            AlertDialog(
+            AdaptiveAlertDialog(
                 onDismissRequest={confirmDiscard=false;interacted()},
                 title={Text(stringResource(R.string.bar_mic_discard_title))},
                 text={Text(stringResource(R.string.l10n_st_discard_body))},
