@@ -179,4 +179,22 @@ class DeleteSharedFilesTest {
         assertTrue("the runner skips a finished job: $during", during!!.finished)
         assertNull(jobs.get(id))
     }
+
+    private fun madeSpeech() = listOf(File(app.noBackupFilesDir, "voice-jobs/j"), File(app.noBackupFilesDir, "generated-speech/j"), File(app.cacheDir, "voice-exports"))
+        .map { File(it.apply { mkdirs() }, "kept.bin").apply { writeText("words") } }
+
+    @Test fun `delete all removes speech made with a personal voice and its text`() {
+        val files = madeSpeech()
+        assertNotNull(runBlocking { NoteDeletion.deleteAll(app, { StudioState(phase = StudioPhase.PROCESSING) }, repo) })
+        files.forEach { assertTrue("a refused delete removes nothing", it.exists()) }
+        assertNull(runBlocking { NoteDeletion.deleteAll(app, { null }, repo) })
+        files.forEach { assertFalse("stays: $it", it.exists()) }
+    }
+
+    @Test fun `speech that cannot be removed leaves the notes and their audio`() {
+        record("a"); note("a")
+        val failed = runCatching { runBlocking { NoteDeletion.deleteAll(repo, audio, MeetingRuntime.get(app), speech = { throw java.io.IOException("locked") }) { null } } }
+        assertTrue(failed.isFailure)
+        assertTrue(audio.exists("a")); assertEquals(1, runBlocking { repo.entries() }.size)
+    }
 }

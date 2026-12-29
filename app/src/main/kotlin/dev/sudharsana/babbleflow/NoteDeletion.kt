@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 import android.content.Context
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -240,7 +241,8 @@ object NoteDeletion {
     }
 
     /**
-     * Deletes every note, every meeting record, every recording in `voice-library` and every shared file that is not done. Refuses while any take
+     * Deletes every note, every meeting record, every recording in `voice-library`, the speech made with a personal voice with its text, and every
+     * shared file that is not done. Refuses while any take
      * is recording or transcribing, or a shared file is being worked on. A caller that is cancelled does not stop it.
      * Copies on the user's server are not touched. The caller asks about Google backups afterwards. Runs on the IO dispatcher.
      */
@@ -252,7 +254,7 @@ object NoteDeletion {
         withContext(NonCancellable) {
             deleteAll(
                 repo, VoiceRecordingStore.get(c), MeetingRuntime.get(c), { MeetingPassRuntime.state.value }, { forgetPassReminder(c, it) }, studio = studio,
-                forgetOrigins = { ShareJobs.get(c).forgetOrigins(it, keepJobs = true) }, shares = ShareCleanup.get(c),
+                forgetOrigins = { ShareJobs.get(c).forgetOrigins(it, keepJobs = true) }, shares = ShareCleanup.get(c), speech = { clearMadeSpeech(c) },
             ).also { if (it == null) { StaleNotices.forgetAll(c); forgetContinueNotice(c) } }
         }
 
@@ -260,7 +262,7 @@ object NoteDeletion {
         repo: TranscriptRepository, recordings: VoiceRecordingStore, meetings: MeetingStore,
         pass: () -> PassUi = { PassUi() }, forgetReminder: (String) -> Unit = {}, live: (String) -> Boolean = LiveWork::isLiveOutsideTake,
         forgetOrigins: (Collection<String>) -> Unit = {}, shares: ShareCleanup? = null,
-        sharing: () -> Boolean = { LiveWork.jobs.value.any { it.kind == LiveKind.SHARE_IMPORT } }, studio: () -> StudioState?,
+        sharing: () -> Boolean = { LiveWork.jobs.value.any { it.kind == LiveKind.SHARE_IMPORT } }, speech: () -> Unit = {}, studio: () -> StudioState?,
     ): DeleteRefusal? =
         withContext(Dispatchers.IO) {
             if (passBusy(pass(), null)) return@withContext DeleteRefusal.Busy
@@ -288,7 +290,8 @@ object NoteDeletion {
                         null
                     }
                 }
-                if (refused == null) recordings.clearAll()
+                // Speech goes first: if a file of it stays, the notes are still there and the screen's "could not clear" is true.
+                if (refused == null) { speech(); recordings.clearAll() }
                 refused
             }
             // Nothing refuses from here on: audio and jobs are gone, so the rest goes too.
@@ -299,6 +302,15 @@ object NoteDeletion {
             repo.clear()
             null
         }
+
+    /**
+     * Speech made with a personal voice, the text sent to be spoken, and the copies made to share it. Throws when a file stays.
+     * Jobs on the user's server are not touched.
+     */
+    internal fun clearMadeSpeech(c: Context) {
+        listOf(File(c.noBackupFilesDir, "voice-jobs"), File(c.noBackupFilesDir, "generated-speech"), File(c.cacheDir, "voice-exports"))
+            .flatMap { it.listFiles().orEmpty().asList() }.forEach { check(it.deleteRecursively()) }
+    }
 
     /** Device only preference: the leftover recording ids the user chose to keep. Never part of a backup (see BackupArchive.settings, which names its keys). */
     internal const val KEPT_PREF = "leftover_audio_kept"

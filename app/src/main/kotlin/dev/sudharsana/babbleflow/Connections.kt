@@ -345,6 +345,8 @@ object Connections {
         edit.putString(KEY, Connection.encode(list.filterNot { it.id == connection.id } + connection))
         if (!edit.commit()) throw ConnectionProblem(ConnectionNote.NOT_SAVED, "Could not save the connection. Nothing was changed.")
         SecureKeyStorage.saveProfileApiKey(c, connection.id, key)
+        // The mirror copied the key of the old address. It is written again below when this connection still comes first.
+        if (moved && mirroredHere) runCatching { SecureKeyStorage.saveServerApiKey(c, "") }
         // Paired again, or another connection with a forgotten server's address and key: those are wanted now.
         PairedForgets.allow(connection.baseUrl, key)
         // Best effort: the legacy mirror follows the flow's first usable step. A failure here cannot undo or skip a hold.
@@ -498,6 +500,16 @@ object Connections {
         if (!ours) return false
         check(SecureKeyStorage.restoreProfileSlot(c, before.id, beforeSlot))
         return true
+    }
+
+    /**
+     * At app start: removes a mirrored key that no connection owns, which an earlier version could leave behind. The mirror is in use only while
+     * a connection is noted as selected or an older build would not use the phone. Waits for the routing migration, which may still need it.
+     */
+    fun dropUnownedMirrorKey(c: Context) {
+        val p = c.appPrefs()
+        if (p.getInt(RoutingMigration.VERSION_KEY, 0) < 2) return
+        if (p.getString("selected_speech_profile", null) == null && p.getBoolean("use_local", true)) SecureKeyStorage.saveServerApiKey(c, "")
     }
 
     /** Connections no route uses. The paired server is never listed. */
