@@ -472,22 +472,23 @@ class DictationOverlayService : AccessibilityService() {
                     if(locked) {
                         val held=RecordingRuntime.get(this@DictationOverlayService)
                         val words=held.consumeClipboardText()
-                        if(words!=null && session.entryId==null) {copyToClipboard(sanitizeInsertedText(words));held.clipboardFinished(true)}
+                        if(words!=null && session.entryId==null)held.clipboardFinished(copyToClipboard(sanitizeInsertedText(words)))
                     }
                     // A polishing notice reaches the person once, on the pill (OverlayPill.forSession), never as a toast as well.
                     val controller=RecordingRuntime.get(this@DictationOverlayService)
                     if(!locked && !AppVisibility.isVisible)controller.consumeClipboardText()?.let {text->
-                        val trigger=session.commandPhrase.orEmpty()
-                        val instruction=CommandProcessor.extractCommand(text,trigger)
-                        val trailing=CommandProcessor.extractTrailingCommand(text,trigger)
-                        if(sessionProviders?.commands==true && session.commandPhrase!=null && originalTargetValid() && (instruction!=null || trailing!=null)) {
+                        // The words as recognised, before polishing: only they can make a command.
+                        val said=session.text?.let {it.heard ?: it.original}.orEmpty()
+                        val command=CommandProcessor.detect(said,text,session.commandPhrase.orEmpty())
+                        if(sessionProviders?.commands==true && session.commandPhrase!=null && originalTargetValid() && command!=null) {
                             state=State.TRANSCRIBING;commandRunning=true;applyPill(OverlayPill.command(pillWords))
                             val privateTake=session.privateResult
                             // A pure instruction consumed the whole take. With dictated words before the command the take is handled only once the answer was really placed.
                             val takeId=session.sessionId
-                            if(instruction!=null) {handleVoiceCommand(instruction,privateTake=privateTake);controller.commandHandled(takeId)}
-                            else runVoiceCommand(trailing!!.instruction,trailing.content,privateTake) {placed->controller.commandPlaced(takeId,placed)}
-                        } else {val placed=placeText(text,feedback=null,arm=true);done=if(placed==Placement.INSERTED)PillDone.INSERTED else PillDone.NOT_INSERTED;if(done==PillDone.INSERTED)hapticStep(MicOrbState.INSERTED);controller.clipboardFinished(placed.reached)}
+                            val content=command.content
+                            if(content==null) {handleVoiceCommand(command.instruction,privateTake=privateTake);controller.commandHandled(takeId)}
+                            else runVoiceCommand(command.instruction,content,privateTake) {placed->controller.commandPlaced(takeId,placed)}
+                        } else {val placed=placeText(text,feedback=null,arm=true);done=when(placed) {Placement.INSERTED->PillDone.INSERTED;Placement.CLIPBOARD->PillDone.NOT_INSERTED;Placement.NONE->PillDone.COPY_FAILED};if(done==PillDone.INSERTED)hapticStep(MicOrbState.INSERTED);controller.clipboardFinished(placed.reached)}
                     }
                 }
                 updatePill(session,done)
@@ -1603,7 +1604,7 @@ class DictationOverlayService : AccessibilityService() {
 
     /** Re-copies the inserted words through the same sensitive clipboard write dictation uses. The clip is the user's tap, not a background write. */
     private fun copyUndoWords() {
-        overlayUndo.token()?.words?.let { copyToClipboard(it); showFeedback(getString(R.string.copied_to_clipboard), 1500) }
+        overlayUndo.token()?.words?.let { showFeedback(getString(if (copyToClipboard(it)) R.string.copied_to_clipboard else R.string.l10n_fin_a_copy_failed), 1500) }
         hideUndoPanel()
     }
 
@@ -1706,7 +1707,7 @@ class DictationOverlayService : AccessibilityService() {
             ErrorAction.COPY -> {
                 // An explicit tap, through the same sensitive-marked clipboard write dictation already uses.
                 // Only the session the panel was opened for: a newer take's words are never copied from an old error.
-                controller.state.value.takeIf { it.sessionId == sessionId }?.text?.text?.takeIf { it.isNotBlank() }?.let { copyToClipboard(sanitizeInsertedText(it)); showFeedback(getString(R.string.overlay_copied), 1500) }
+                controller.state.value.takeIf { it.sessionId == sessionId }?.text?.text?.takeIf { it.isNotBlank() }?.let { showFeedback(getString(if (copyToClipboard(sanitizeInsertedText(it))) R.string.overlay_copied else R.string.l10n_fin_a_copy_failed), 1500) }
                 finishError(sessionId)
             }
             ErrorAction.OPEN -> { error.openScreen?.let { openApp(it, error.openNoteId) }; finishError(sessionId) }
@@ -2263,14 +2264,15 @@ class DictationOverlayService : AccessibilityService() {
                 val out = result.text?.trim()
                 // Nobody is looking: nothing is written into any field. The answer is saved nowhere else, so it goes to the sensitive clipboard.
                 if (!out.isNullOrBlank() && out != CommandProcessor.UNSUPPORTED && unseen()) {
-                    copyToClipboard(sanitizeInsertedText(out))
-                    if (dictated != null) onPlaced(Placement.CLIPBOARD)
+                    val copied = copyToClipboard(sanitizeInsertedText(out))
+                    if (dictated != null) onPlaced(if (copied) Placement.CLIPBOARD else Placement.NONE)
+                    if (!copied) toast(getString(R.string.command_copy_failed))
                     goIdle()
                     return@post
                 }
                 when {
                     out.isNullOrBlank() -> {
-                        failed(getString(R.string.command_failed, localProblem(result.error ?: getString(R.string.empty_response))))
+                        failed(getString(R.string.command_failed, commandProblem(result)))
                         return@post
                     }
                     out == CommandProcessor.UNSUPPORTED -> {
@@ -2294,19 +2296,31 @@ class DictationOverlayService : AccessibilityService() {
         )
     }
 
+    /** Why a command gave nothing, in the app's words only: an exception message or a server's own text is never shown over another app. */
+    private fun commandProblem(result: CommandProcessor.Result): String {
+        val error = result.error ?: return getString(R.string.empty_response)
+        return when {
+            error == TextMeaning.MESSAGE -> getString(R.string.rewrite_negation_changed)
+            error == CommandProcessor.TOO_LARGE -> getString(R.string.command_answer_too_long)
+            error in UserText.known -> userText(this, error)
+            // A paired server's error carries that server's own words.
+            else -> result.cause?.takeUnless { it is VoiceServerError }?.userProblem(this, R.string.command_no_answer)
+                ?: getString(R.string.command_no_answer)
+        }
+    }
+
     /** The words dictated before a command that did not run, delivered as a dictation that finished now would be: never pasted unseen. */
     private fun deliverWithoutCommand(words: String, take: StudioState, selectionThen: Pair<Int, Int>?, onPlaced: (Placement) -> Unit) {
         if (unseen()) {
             // A saved take has its words in Notes. An unsaved one exists nowhere else, so it goes to the sensitive clipboard.
             val now = RecordingRuntime.get(this).state.value
             if (take.entryId != null || (now.sessionId == take.sessionId && now.entryId != null)) return
-            copyToClipboard(sanitizeInsertedText(words))
-            onPlaced(Placement.CLIPBOARD)
+            onPlaced(if (copyToClipboard(sanitizeInsertedText(words))) Placement.CLIPBOARD else Placement.NONE)
         } else if (selectedRange().let { it != null && it != selectionThen } && masterEnabled()) {
             // Text selected while the command ran would be pasted over: copy the words and leave the field alone.
-            copyToClipboard(sanitizeInsertedText(words))
-            showFeedback(getString(R.string.copied_to_clipboard), 2000)
-            onPlaced(Placement.CLIPBOARD)
+            val copied = copyToClipboard(sanitizeInsertedText(words))
+            showFeedback(getString(if (copied) R.string.copied_to_clipboard else R.string.l10n_fin_a_copy_failed), 2000)
+            onPlaced(if (copied) Placement.CLIPBOARD else Placement.NONE)
         } else {
             val placed = placeText(words, space = true)
             if (placed == Placement.INSERTED) hapticStep(MicOrbState.INSERTED)
@@ -2368,7 +2382,7 @@ class DictationOverlayService : AccessibilityService() {
     private fun replaceFieldText(raw: String, expectedHash: ByteArray) {
         val text = sanitizeInsertedText(raw)
         if (instance !== this || !prefs().getBoolean("service_master_enabled", true) || !undoAllowed()) return
-        if(!originalTargetValid()) {copyToClipboard(text);showFeedback(getString(R.string.replace_failed_clipboard), 3000);return}
+        if(!originalTargetValid()) {showFeedback(getString(if (copyToClipboard(text)) R.string.replace_failed_clipboard else R.string.command_copy_failed), 3000);return}
         val node = commandTargetNode()
         var replaced = false
         try {
@@ -2379,10 +2393,10 @@ class DictationOverlayService : AccessibilityService() {
 
         // [privacy] Replacement uses ACTION_SET_TEXT (no clipboard), so the
         // clipboard is only used as the fallback when it fails.
-        if (!replaced) copyToClipboard(text)
+        val copied = !replaced && copyToClipboard(text)
         Log.i(TAG, if (replaced) "Command replace succeeded" else "Command replace failed; clipboard fallback only") // language-neutral-ok: log line, never shown
         showFeedback(
-            getString(if (replaced) R.string.command_applied else R.string.replace_failed_clipboard),
+            getString(if (replaced) R.string.command_applied else if (copied) R.string.replace_failed_clipboard else R.string.command_copy_failed),
             if (replaced) 2000 else 3000
         )
     }
@@ -2458,7 +2472,8 @@ class DictationOverlayService : AccessibilityService() {
         lastInsertion?.node?.recycle(); lastInsertion = null
         val text = sanitizeInsertedText(rawText)
         if (instance !== this || !prefs().getBoolean("service_master_enabled", true)) return Placement.NONE
-        copyToClipboard(text)
+        // Nothing is pasted when the copy failed: the clipboard would still hold something else.
+        if (!copyToClipboard(text)) { showFeedback(getString(R.string.l10n_fin_a_copy_failed), 3000); return Placement.NONE }
 
         // Bind insertion to the field that was focused when recording began.
         // A new app/field must never receive a delayed transcription.
@@ -2472,9 +2487,9 @@ class DictationOverlayService : AccessibilityService() {
         val before = if (valid && (space || arm) && undoAllowed()) AccessibilityUndoNode(target!!) else null
         // Only dictated words are spaced, from the same read Undo makes. The paste reads the clipboard, so it holds the spaced words until then.
         val view = before?.view()
-        val spaced = if (view == null) text else spacedFor(view, text)
+        var spaced = if (view == null) text else spacedFor(view, text)
+        if (spaced != text && !copyToClipboard(spaced)) spaced = text
         val expectation = view?.takeIf { arm }?.let { OverlayUndoRules.prepare(it, spaced, spaced.length - text.length) }
-        if (spaced != text) copyToClipboard(spaced)
 
         var injected = false
         try {
@@ -2502,14 +2517,14 @@ class DictationOverlayService : AccessibilityService() {
      * keyboards that honour the flag keep it out of clipboard suggestions.
      * Pasting is unaffected. The extra's key is the literal value of
      * ClipDescription.EXTRA_IS_SENSITIVE (API 33), so this compiles and runs
-     * on minSdk 30, where it is simply ignored. */
-    private fun copyToClipboard(text: String) {
+     * on minSdk 30, where it is simply ignored. False when the system refused the write. */
+    private fun copyToClipboard(text: String): Boolean = runCatching {
         val clip = ClipData.newPlainText("babblescribe", text)
         clip.description.extras = PersistableBundle().apply {
             putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
         (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
-    }
+    }.isSuccess
 
     /** [text] with the joining space the field calls for. A password type, a hint, an unknown cursor or an email or number field leaves it as it is. */
     private fun spacedFor(v: NodeView, text: String): String {

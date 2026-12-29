@@ -7,6 +7,7 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.ExperimentalApi
+import com.google.ai.edge.litertlm.LogSeverity
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
 import com.google.ai.edge.litertlm.SamplerConfig
@@ -25,6 +26,8 @@ object LiteRtLocalPolish : LocalPolishLoader {
 
     override fun load(modelPath: String, backend: LocalPolishBackend, cacheDir: String, thinkingOff: Boolean): LocalPolishEngine {
         val native = when (backend) { LocalPolishBackend.CPU -> Backend.CPU(); LocalPolishBackend.GPU -> Backend.GPU() }
+        // The runtime logs on its own: errors only, so what is being polished can not reach the system log.
+        Engine.setNativeMinLogSeverity(LogSeverity.ERROR)
         val engine = Engine(EngineConfig(modelPath = modelPath, backend = native, maxNumTokens = CONTEXT_TOKENS, cacheDir = cacheDir))
         try {
             engine.initialize()

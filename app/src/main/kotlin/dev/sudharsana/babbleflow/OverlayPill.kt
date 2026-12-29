@@ -16,7 +16,7 @@ data class PillState(val kind:PillKind=PillKind.HIDDEN,val text:String="",val sp
     val flow:FlowNotice?=null)
 
 /** What the overlay did with the words of a take. The words on the pill come from [PillWords], never from a label the caller made up. */
-enum class PillDone { INSERTED, NOT_INSERTED }
+enum class PillDone { INSERTED, NOT_INSERTED, COPY_FAILED }
 
 /**
  * The phone's words for a pill, so [OverlayPill] stays free of an Android context and holds no English. The floating mic backs it with string
@@ -85,7 +85,7 @@ object OverlayPill {
     /** Several notices from one take, each held in turn: the first has its hold, then the next, and so on. */
     private fun inTurn(notices:List<PillState>):PillState=notices.reduceRight {head,tail->head.copy(then=tail)}
 
-    /** [done] is non-null only when the overlay actually delivered the text, in the field or on the clipboard. */
+    /** [done] is non-null only when the overlay tried to deliver the text: into the field, to the clipboard, or neither. */
     fun forSession(s:StudioState,words:PillWords,done:PillDone?=null,source:String="overlay"):PillState = when {
         s.phase==StudioPhase.PROCESSING -> PillState(PillKind.PROGRESS,s.loadingLanguage?.let {words.text(R.string.speech_loading_language_model,TranscriptionLanguages.displayName(it))} ?: progressText(s,words),spinner=true)
         s.phase==StudioPhase.READY && s.source==source -> {
@@ -102,12 +102,14 @@ object OverlayPill {
             // Where the audio went comes first; the cleanup warning follows once it has had its time.
             val flowNotice=flow?.let {PillState(PillKind.NOTICE,words.flow(it),holdMs=FLOW_NOTICE_MS,flow=it)}
             // Words that could not be put into the field are on the clipboard: say so first, then what the person has to do.
-            val paste=if(done==PillDone.NOT_INSERTED)PillState(PillKind.NOTICE,words.text(R.string.overlay_pill_copied_paste),holdMs=NOTICE_MS) else null
+            // A refused clipboard write says so instead: the words are still in the Recorder.
+            val failed=when(done) {PillDone.NOT_INSERTED->R.string.overlay_pill_copied_paste;PillDone.COPY_FAILED->R.string.l10n_fin_a_copy_failed;else->null}
+            val paste=failed?.let {PillState(PillKind.NOTICE,words.text(it),holdMs=NOTICE_MS)}
             when {
                 text==null || text.text.isBlank() -> PillState(PillKind.NOTICE,if(s.message.isBlank())words.text(R.string.overlay_pill_nothing_to_copy) else words.stored(s.message),holdMs=NOTICE_MS)
                 cleanup!=null -> inTurn(listOfNotNull(paste,flowNotice,cleanup))
                 done==PillDone.INSERTED && flow!=null -> PillState(PillKind.NOTICE,words.text(R.string.overlay_pill_with_notice,words.text(R.string.vk_inserted),words.flow(flow)),holdMs=FLOW_NOTICE_MS,flow=flow)
-                done==PillDone.NOT_INSERTED -> inTurn(listOfNotNull(paste,flowNotice))
+                paste!=null -> inTurn(listOfNotNull(paste,flowNotice))
                 done==PillDone.INSERTED -> PillState(PillKind.DONE,words.text(R.string.vk_inserted),holdMs=DONE_MS)
                 else -> PillState()
             }

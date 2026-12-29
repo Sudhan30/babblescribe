@@ -33,6 +33,9 @@
     <string name="command_choose_writing_connection">在“设置”的“高级”下的“写作”中选择写作连接</string>
     <string name="empty_response">服务没有返回任何内容。请重试。</string>
     <string name="command_not_recognized">无法识别命令。请尝试：总结、改善流畅度、更改语气或生成列表。</string>
+    <string name="command_no_answer">写作服务没有返回可用的结果。请重试。</string>
+    <string name="command_answer_too_long">回复过长，无法使用。请要求更短的结果。</string>
+    <string name="command_copy_failed">无法复制回复。请重新执行命令。</string>
     <string name="overlay_undo_pill">已插入 · 点按可撤销</string>
     <string name="overlay_undo_unavailable">已插入 · 此输入框无法撤销</string>
     <string name="overlay_undo_title">撤销这次插入？</string>

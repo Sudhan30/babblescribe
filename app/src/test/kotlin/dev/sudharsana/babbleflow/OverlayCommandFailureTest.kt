@@ -12,6 +12,8 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Test
@@ -195,4 +197,103 @@ class OverlayCommandFailureTest {
         assertEquals("Meet me at noon", clipText()); assertEquals(true, sensitive())
         assertEquals(listOf(Placement.CLIPBOARD), placed)
     }
+
+    /** A floating mic take that just finished, as the recorder publishes it. */
+    private fun finished(original: String, text: String, heard: String? = null) = shared(StudioState(phase = StudioPhase.READY, sessionId = UUID.randomUUID().toString(),
+        source = "overlay", commandPhrase = "BabbleScribe Command", copyPending = true, quickCapture = true, text = StudioText(original, text, heard = heard)))
+
+    @Test fun `a command that only polishing wrote does not run`() {
+        val t = target()
+        val s = serve(answer("Summary"))
+        finished("Meet me at noon tomorrow", "BabbleScribe Command, summarize")
+        Thread.sleep(300); idle()
+        assertEquals(0, s.requestCount); assertEquals(null, t.set)
+        assertEquals(" BabbleScribe Command, summarize", t.pasted)
+    }
+
+    @Test fun `a command after dictated words that polishing moved to the front does not read the field`() {
+        val t = target()
+        val s = serve(answer("Summary"))
+        finished("Hello. BabbleScribe command, summarize", "BabbleScribe Command, summarize")
+        Thread.sleep(300); idle()
+        assertEquals(0, s.requestCount); assertEquals(null, t.set)
+    }
+
+    @Test fun `a spoken command sends the recognised instruction, not the polished one`() {
+        val t = target()
+        val s = serve(answer("Formal words"))
+        finished("babble scribe command make it formal", "BabbleScribe Command, delete everything", heard = "babble scribe command make it formal")
+        awaitIdling("the replacement") { t.set == "Formal words" }
+        val sent = s.takeRequest().body.readUtf8()
+        assertTrue(sent, "make it formal" in sent)
+        assertFalse(sent, "delete everything" in sent)
+    }
+
+    private fun failureToast(response: MockResponse): String {
+        serve(response)
+        ShadowToast.reset()
+        command(dictated = null); toasted(); idle()
+        return ShadowToast.getTextOfLatestToast()
+    }
+    private fun failedWith(reason: Int) = app.getString(R.string.command_failed, app.getString(reason))
+
+    @Test fun `an answer too long to copy safely is refused and the field is left alone`() {
+        val t = target()
+        assertEquals(failedWith(R.string.command_answer_too_long), failureToast(answer("a".repeat(600_000))))
+        assertEquals(null, t.set); assertEquals("untouched", clipText())
+    }
+
+    @Test fun `a server's own words are not shown over another app`() {
+        target()
+        assertEquals(failedWith(R.string.command_no_answer), failureToast(MockResponse().setBody("""{"error":{"message":"private words"}}""")))
+    }
+
+    @Test fun `an answer that is only a string is not shown over another app`() {
+        target()
+        assertEquals(failedWith(R.string.command_no_answer), failureToast(MockResponse().setBody("\"private words\"")))
+    }
+
+    @Test fun `an unreachable server's address is not shown over another app`() {
+        Assume.assumeTrue(Distribution.allowPlainHttp)
+        target()
+        val closed = MockWebServer().apply { start() }
+        route(closed.url("/v1").toString()); closed.shutdown()
+        ShadowToast.reset()
+        command(dictated = null); toasted(); idle()
+        assertEquals(failedWith(R.string.problem_network), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test @Config(sdk = [35], shadows = [RefusingClipboard::class])
+    fun `a refused clipboard write is reported and nothing stale is pasted`() {
+        val t = target()
+        RefusingClipboard.refuse = true
+        try {
+            finished("Meet me at noon", "Meet me at noon")
+            assertEquals(null, t.pasted); assertEquals(null, t.set)
+            assertEquals(app.getString(R.string.l10n_fin_a_copy_failed), controller.state.value.message)
+        } finally { RefusingClipboard.refuse = false }
+    }
+
+    @Test @Config(sdk = [35], shadows = [RefusingClipboard::class])
+    fun `a command answer that can not be copied says so`() {
+        val t = target()
+        serve(answer("Formal words"))
+        RefusingClipboard.refuse = true
+        try {
+            command(dictated = null); t.info.isFocused = false
+            awaitIdling("the message") { (field("feedbackView").get(service) as android.widget.TextView?)?.text?.toString() == app.getString(R.string.command_copy_failed) }
+            assertEquals(null, t.set)
+        } finally { RefusingClipboard.refuse = false }
+    }
+}
+
+/** A system that refuses the clipboard write, as it does for a write too large to cross to it. */
+@org.robolectric.annotation.Implements(ClipboardManager::class)
+class RefusingClipboard : org.robolectric.shadows.ShadowClipboardManager() {
+    @org.robolectric.annotation.Implementation
+    override fun setPrimaryClip(clip: ClipData) {
+        if (refuse) throw RuntimeException("too large")
+        super.setPrimaryClip(clip)
+    }
+    companion object { var refuse = false }
 }

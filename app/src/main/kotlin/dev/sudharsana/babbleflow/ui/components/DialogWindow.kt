@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow.ui.components
 
 import android.graphics.Color
+import android.os.Build
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
@@ -69,6 +70,20 @@ internal fun applyEdgeToEdgeWindow(window: Window, dimAmount: Float?, lightBarIc
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window
     val lightBackground = MaterialTheme.colorScheme.background.luminance() > 0.5f
     if (window != null) SideEffect { applyEdgeToEdgeWindow(window, dimAmount, if (matchBarIcons) lightBackground else null) }
+}
+
+/**
+ * No other app may draw over a dialog that holds this (Android 12 and newer), and a tap that arrives through a window covering it is dropped.
+ * Accessibility overlays, the floating mic among them, are not in the group the system hides. Call inside a Compose `Dialog` content.
+ */
+@Composable internal fun GuardDialogFromOverlays() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect {
+        // The decor view sees every touch before the Compose view does, which does not run this filter itself.
+        window.decorView.filterTouchesWhenObscured = true
+        // Throws where the permission is not granted: a dialog then still opens, with the tap filter only.
+        if (Build.VERSION.SDK_INT >= 31) runCatching { window.setHideOverlayWindows(true) }
+    }
 }
 
 private tailrec fun Context.hostActivity(): Activity? = when (this) {

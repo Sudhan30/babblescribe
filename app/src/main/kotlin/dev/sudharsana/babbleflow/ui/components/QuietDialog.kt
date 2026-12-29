@@ -46,6 +46,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
     )) {
         // Same window setup as FullScreenDialog so safeDrawingPadding sees real insets. The dim stays.
         EdgeToEdgeDialogWindow(dimAmount = null, matchBarIcons = false)
+        GuardDialogFromOverlays()
         val dismissOutside = properties.dismissOnClickOutside
         Box(
             Modifier.fillMaxSize()

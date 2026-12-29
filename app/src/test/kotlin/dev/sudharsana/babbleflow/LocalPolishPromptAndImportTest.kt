@@ -39,6 +39,14 @@ class LocalPolishPromptAndImportTest {
         assertEquals(listOf("LiteRtLocalPolish.kt"),importers)
     }
 
+    /** The runtime cannot load on the JVM, so its log limit is checked in the source: set before the engine is made. */
+    @Test fun theRuntimeLogsErrorsOnlyFromBeforeTheEngineExists() {
+        val root=listOf(File("src"),File("app/src")).first {it.isDirectory && File(it,"main").isDirectory}
+        val source=File(root,"main/kotlin/dev/sudharsana/babbleflow/LiteRtLocalPolish.kt").readText()
+        val limit=source.indexOf("Engine.setNativeMinLogSeverity(LogSeverity.ERROR)")
+        assertTrue(limit>=0 && limit<source.indexOf("Engine(EngineConfig("))
+    }
+
     @Test fun theRuntimeVersionInBuildConfigIsThePinnedOne() {
         assertTrue(BuildConfig.LITERTLM_VERSION.matches(Regex("""\d+\.\d+\.\d+""")))
         val gradle=File(listOf(File("build.gradle.kts"),File("app/build.gradle.kts")).first {it.isFile}.path).readText()
