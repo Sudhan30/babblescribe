@@ -230,13 +230,13 @@ class VoiceServerClient(private val context:Context,
         return records
     }
     /** Fetches into a staging directory, verifies it exactly as an encrypted archive restore would, and only then moves it into the store. */
-    suspend fun restore(store:VoiceRecordingStore,record:VoiceRecording) {
+    suspend fun restore(store:VoiceRecordingStore,record:VoiceRecording,wipes:Int=store.wipes)=withContext(Dispatchers.IO) {
         // A server never sets the language in this version: clear it first, so a bad value cannot fail an otherwise good restore.
         val record=record.copy(language="")
         VoiceManifest.validate(record,VoiceManifest.MAX_REMOTE_CLEANUP_PARTS)
         val existing=runCatching {store.get(record.id)}.getOrNull()
         check(existing==null || existing.sampleRate==record.sampleRate && existing.createdAt==record.createdAt) {"Local recording identity conflicts with server copy"}
-        if(existing!=null && existing.status!="restoring")return
+        if(existing!=null && existing.status!="restoring")return@withContext
         val temporary=File(store.root.parentFile,"voice-restore-${UUID.randomUUID()}")
         val staging=store.staging(temporary)
         try {
@@ -249,9 +249,13 @@ class VoiceServerClient(private val context:Context,
                 staging.importMember(record.id,"clean-$revision-$index",bytes(request("/recordings/${record.id}/cleanup/$revision/$index").build(),40_000))
             }
             VoiceManifest.verifyStaged(staging,record)
-            if(existing!=null)store.delete(record.id)
-            store.root.mkdirs();check(File(temporary,record.id).renameTo(File(store.root,record.id))) {"Could not commit the restored recording"}
-            store.update(record.copy(status="saved",syncedChunks=record.chunks,serverUrl=base,message=context.getString(R.string.l10n_srv_vs_restored)))
+            // Under the store lock, so Delete all cannot run between the question and the move.
+            synchronized(store) {
+                if(store.wipes!=wipes)return@withContext
+                if(existing!=null)store.delete(record.id)
+                store.root.mkdirs();check(File(temporary,record.id).renameTo(File(store.root,record.id))) {"Could not commit the restored recording"}
+                store.update(record.copy(status="saved",syncedChunks=record.chunks,serverUrl=base,message=context.getString(R.string.l10n_srv_vs_restored)))
+            }
         } finally {temporary.deleteRecursively()}
     }
     suspend fun deleteRemote(id:String) {json("/recordings/$id","DELETE")}

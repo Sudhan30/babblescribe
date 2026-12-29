@@ -3,7 +3,11 @@ package dev.sudharsana.babbleflow
 import android.content.Context
 import androidx.work.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.FileNotFoundException
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** Durable network-constrained retry. No foreground microphone is held while a backup waits for Wi-Fi. */
@@ -61,7 +65,7 @@ class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,param
          * Whether a step of the paired server, in any of the three flows, is held: its address changed and the person has not agreed yet. A flow
          * that cannot be read may hold one, so it counts.
          */
-        private fun awaitsOk(c:Context):Boolean=storedSteps(c).any {steps->steps==null || steps.any {it.heldPaired()}}
+        internal fun awaitsOk(c:Context):Boolean=storedSteps(c).any {steps->steps==null || steps.any {it.heldPaired()}}
         /**
          * Runs [write], a write of a flow. When it confirms a held step of the paired server and no other is held, the sync that waited is
          * scheduled. Removing a held step schedules nothing: the next normal trigger syncs.
@@ -77,11 +81,18 @@ class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,param
         }
         /**
          * Uploads each saved recording through [upload]. Returns false when [stopped] asks for a stop. A note deleted after the
-         * snapshot takes its folder: that one is skipped and the rest carry on. Any other failure is thrown. [staysHere] names those that are
-         * not uploaded at all. Switching sync off during an upload ends the pass as done.
+         * snapshot takes its folder: that one is skipped and the rest carry on. A failure of one recording does not hold back the others: the
+         * first is thrown when the rest have been tried. A failure every recording would meet ([meetsEveryRecording]) is thrown at once.
+         * [staysHere] names those that are not uploaded at all. Switching sync off during an upload ends the pass as done.
          */
         internal suspend fun syncRecords(store:VoiceRecordingStore,stopped:()->Boolean,staysHere:(VoiceRecording)->Boolean={false},upload:suspend (String)->Unit):Boolean {
-            for(record in store.entries().filter {it.status !in setOf("recording","restoring",VoiceRecording.DISCARDED)}) {
+            var failure:Exception?=null
+            val records=withContext(Dispatchers.IO) {
+                // A manifest that cannot be read does not hold back the others either: they go, and the failure is told after them.
+                try {store.entries()} catch(cancelled:CancellationException) {throw cancelled}
+                catch(e:Exception) {failure=e;store.readableEntries()}
+            }
+            for(record in records.filter {it.status !in setOf("recording","restoring",VoiceRecording.DISCARDED)}) {
                 if(stopped())return false
                 if(staysHere(record))continue
                 try {upload(record.id)}
@@ -89,10 +100,24 @@ class VoiceSyncWorker(c:Context,params:WorkerParameters):CoroutineWorker(c,param
                 catch(_:SyncTurnedOff) {return true}
                 catch(_:DiscardedRecording) {}   // marked after the snapshot: skipped, never retried
                 catch(_:OtherServerRecording) {}   // stays on this phone: the rest still sync
-                catch(e:Exception) {if(store.exists(record.id))throw e}
+                catch(e:Exception) {
+                    if(!store.exists(record.id))continue
+                    if(meetsEveryRecording(e))throw e
+                    if(failure==null)failure=e
+                }
             }
+            failure?.let {throw it}
             return true
         }
+        /** Refused, busy, full, unreachable or switched off: trying the next recording would only meet the same. A missing file is this one's own. */
+        private fun meetsEveryRecording(e:Exception)=when(e) {
+            is NoRecordingLibrary->true
+            is VoiceServerError->e.status in ENDS_PASS
+            is FileNotFoundException->false
+            is IOException->true
+            else->false
+        }
+        private val ENDS_PASS=setOf(401,403,404,429,502,503,504,507)
         fun schedule(c:Context) {
             val request=OneTimeWorkRequestBuilder<VoiceSyncWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())

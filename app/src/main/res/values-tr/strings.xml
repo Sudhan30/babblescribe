@@ -690,6 +690,8 @@
     <string name="server_sync_section">Sunucunuzdaki kayıtlar</string>
     <string name="server_sync_needs">Kayıtları sunucunuza kopyalar. Başka bir sunucu adresine ait olanlar ve bulut hizmetiyle yapılmış eski kayıtlar bu telefonda kalır. Sunucunuzda kayıtlar özelliğinin açık olması gerekir.</string>
     <string name="server_sync_now">Şimdi eşitle</string>
+    <string name="server_sync_waits_ok">GPU sunucum için bir adım onayınızı beklerken otomatik eşitleme duraklatılır. Adımı kendi akışında onaylayın.</string>
+    <string name="server_sync_not_ready">Henüz hiçbir şey eşitlenmedi. Uygulama eski kayıtlarınızı hâlâ ayırıyor. Birazdan Şimdi eşitle seçeneğine tekrar dokunun.</string>
     <string name="server_restore_button">Kayıtları sunucunuzdan geri yükle</string>
     <string name="server_synced_count">GPU sunucunuzla eşitlenen kayıtlar: %1$d</string>
     <string name="server_synced_some_skipped">GPU sunucunuzla eşitlenen kayıtlar: %1$d. Başka bir sunucu adresi veya hizmet için yapıldığından bu telefonda kalanlar: %2$d</string>

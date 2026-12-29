@@ -52,13 +52,29 @@ data class ServerConfig(
 
 /** Pairing is independent of the preferences that mirror the selected speech API. */
 object PairedServer {
-    /** The paired server's address and token, with the model and language of its first speech step (its default when it has none). */
-    fun capture(context:Context):Pair<ServerConfig,String> {
+    /**
+     * The paired server's address and token, with the model and language of its first speech step (its default when it has none). The two are
+     * stored apart, so the connection is read again after the token: a change in between is read from the start, and a new token never goes
+     * with an old address. [beforeToken] is a test seam, called between the two reads.
+     */
+    fun capture(context:Context,beforeToken:()->Unit={}):Pair<ServerConfig,String> {
+        while(true) {
+            val connection=paired(context)
+            val step=SpeechFlows.load(context).steps.firstOrNull {it.target==PAIRED_SERVER_ID}
+            val profile=speechProfile(connection,step ?: FlowStep(PAIRED_SERVER_ID,addedAt=0))
+            beforeToken()
+            val key=SecureKeyStorage.profileApiKey(context,profile.id)
+            // A server removed meanwhile is not read again: [PairedForgets] stops what goes to it.
+            val now=Connections.get(context,PAIRED_SERVER_ID)
+            if(now==null || now==connection) {
+                profile.validate(key)
+                return profile.speechConfig() to key
+            }
+        }
+    }
+    private fun paired(context:Context):Connection {
         val connection=Connections.get(context,PAIRED_SERVER_ID)?.takeIf {it.kind==ConnectionKind.PAIRED}
         check(connection!=null) {"Pair your GPU server first"}
-        val step=SpeechFlows.load(context).steps.firstOrNull {it.target==PAIRED_SERVER_ID}
-        val profile=speechProfile(connection,step ?: FlowStep(PAIRED_SERVER_ID,addedAt=0))
-        val key=SecureKeyStorage.profileApiKey(context,profile.id);profile.validate(key)
-        return profile.speechConfig() to key
+        return connection
     }
 }

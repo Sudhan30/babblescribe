@@ -690,6 +690,8 @@
     <string name="server_sync_section">Grabaciones en tu servidor</string>
     <string name="server_sync_needs">Copia las grabaciones a tu servidor. Las de otra dirección de servidor y las antiguas hechas con un servicio en la nube se quedan en este teléfono. Necesita la función de grabaciones en tu servidor.</string>
     <string name="server_sync_now">Sincronizar ahora</string>
+    <string name="server_sync_waits_ok">La sincronización automática está en pausa mientras un paso de Mi servidor GPU necesita tu aprobación. Confírmalo en su flujo.</string>
+    <string name="server_sync_not_ready">Todavía no se sincronizó nada. La app aún está ordenando tus grabaciones antiguas. Vuelve a tocar Sincronizar ahora en un momento.</string>
     <string name="server_restore_button">Restaurar grabaciones desde tu servidor</string>
     <string name="server_synced_count">Grabaciones sincronizadas con tu servidor GPU: %1$d</string>
     <string name="server_synced_some_skipped">Grabaciones sincronizadas con tu servidor GPU: %1$d. Se quedan en este teléfono, hechas para otra dirección de servidor u otro servicio: %2$d</string>

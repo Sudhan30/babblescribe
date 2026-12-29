@@ -693,6 +693,8 @@
     <string name="server_sync_section">Enregistrements sur votre serveur</string>
     <string name="server_sync_needs">Copie les enregistrements sur votre serveur. Ceux d’une autre adresse de serveur et les anciens faits avec un service cloud restent sur ce téléphone. Nécessite la fonction d’enregistrements sur votre serveur.</string>
     <string name="server_sync_now">Synchroniser maintenant</string>
+    <string name="server_sync_waits_ok">La synchronisation automatique est en pause tant qu’une étape de Mon serveur GPU attend votre accord. Confirmez-la dans son flux.</string>
+    <string name="server_sync_not_ready">Rien n’a encore été synchronisé. L’appli trie encore vos anciens enregistrements. Réessayez Synchroniser maintenant dans un instant.</string>
     <string name="server_restore_button">Restaurer les enregistrements depuis votre serveur</string>
     <string name="server_synced_count">Enregistrements synchronisés avec votre serveur GPU : %1$d</string>
     <string name="server_synced_some_skipped">Enregistrements synchronisés avec votre serveur GPU : %1$d. Restés sur ce téléphone, faits pour une autre adresse de serveur ou un autre service : %2$d</string>
