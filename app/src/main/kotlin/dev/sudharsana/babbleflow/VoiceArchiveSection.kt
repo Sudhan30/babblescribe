@@ -186,7 +186,7 @@ private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getStrin
                         .onFailure { state.message = said(R.string.archive_restored_key_failed, n) }
                 }) { Text(stringResource(R.string.archive_use_key_yes)) }
             },
-            dismissButton = { TextButton({ state.clearAll() }) { Text(stringResource(R.string.archive_use_key_no)) } },
+            dismissButton = { TextButton({ state.clearAll() }) { Text(stringResource(R.string.archive_use_key_no)) } }, protectTaps = true
         )
     }
 
@@ -223,7 +223,7 @@ private fun said(id: Int, vararg args: Any): (Context) -> String = { it.getStrin
                         .onFailure { keyError = it.userProblem(c, R.string.archive_key_invalid) }
                 }) { Text(stringResource(R.string.archive_choose_restore)) }
             },
-            dismissButton = { TextButton({ confirmingKey = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton({ confirmingKey = false }) { Text(stringResource(R.string.cancel)) } }, protectTaps = true
         )
     }
 }

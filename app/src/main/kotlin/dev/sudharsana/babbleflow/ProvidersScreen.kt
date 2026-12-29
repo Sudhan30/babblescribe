@@ -187,7 +187,7 @@ import kotlinx.coroutines.Dispatchers
                 deletingUnused = false
                 messageKind = StatusKind.Success
                 message = c.resources.getQuantityString(R.plurals.prv_deleted_unused, removed.size, removed.size)
-            },
+            }, protectTaps = true
         ) {
             DialogText(c.getString(R.string.prv_unused_intro))
             DialogText(unused.joinToString("\n") { it.name })
@@ -219,7 +219,7 @@ import kotlinx.coroutines.Dispatchers
                         done(removed)
                     }
                 }
-            },
+            }, protectTaps = true
         ) {
             DialogText(c.getString(R.string.prv_delete_body))
             if (connection.kind == ConnectionKind.PAIRED && remember { VoiceDeletionQueue.queuedIds(c).isNotEmpty() }) DialogText(c.getString(R.string.l10n_srv_forget_pending))
@@ -532,7 +532,7 @@ internal class KeyInputState(
         }
     }
 
-    FullScreenDialog(closeForm) {
+    FullScreenDialog(closeForm, protectTaps = true) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets.safeDrawing,
@@ -713,7 +713,7 @@ internal class KeyInputState(
     }
     fun saveConnection() = localNetworkGate(url) { runSave() }
 
-    FullScreenDialog(requestClose) {
+    FullScreenDialog(requestClose, protectTaps = true) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 // safeDrawing includes the keyboard, so the form is padded by it exactly once.
@@ -808,7 +808,7 @@ internal class KeyInputState(
                         TextButton({ leaving = false }) { Text(c.getString(R.string.note_unsaved_keep)) }
                         TextButton({ leaving = false; closeEditor() }, enabled = armed) { Text(c.getString(R.string.note_unsaved_discard)) }
                     }
-                },
+                }, protectTaps = true
             )
         }
     }

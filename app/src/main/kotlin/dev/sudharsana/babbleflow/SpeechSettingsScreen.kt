@@ -91,7 +91,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
             stringResource(R.string.first_run_phone_only_title),
             onDismiss = { switchOffNames = null },
             confirmText = stringResource(R.string.first_run_phone_only_confirm),
-            onConfirm = { switchOffNames = null; applyPhoneChoice() },
+            onConfirm = { switchOffNames = null; applyPhoneChoice() }, protectTaps = true
         ) {
             DialogText(stringResource(R.string.speech_use_switches_off, names.joinToString(", ")))
         }

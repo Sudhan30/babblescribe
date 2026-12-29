@@ -38,7 +38,7 @@ class AddToDictionaryActivity : ComponentActivity() {
                     EditorialDialog(
                         stringResource(R.string.corr_replace_title, old?.canonical.orEmpty(), DictionaryRules.normalized(entry).canonical),
                         onDismiss = { replacing = null }, confirmText = stringResource(R.string.corr_replace), onConfirm = { save(entry) },
-                        dismissText = stringResource(R.string.cancel), modifier = Modifier.testTag("dictionary-replace"),
+                        dismissText = stringResource(R.string.cancel), modifier = Modifier.testTag("dictionary-replace"), protectTaps = true
                     ) { DialogText(stringResource(R.string.corr_replace_body)) }
                 }
             }

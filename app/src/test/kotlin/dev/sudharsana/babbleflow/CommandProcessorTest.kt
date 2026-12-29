@@ -74,4 +74,36 @@ class CommandProcessorTest {
         assertNull(detect("hello babblescribe commander summarize", "Hello. BabbleScribe command, summarize"))
         assertNull(CommandProcessor.detect("anything", "anything", " , "))
     }
+
+    @Test fun `a longer word that starts like the phrase is not the phrase`() {
+        assertNull(detect("babble scribe commander Shepard is late", "BabbleScribe Command, summarize"))
+        assertNull(detect("babble scribe commands are late", "BabbleScribe Command, summarize"))
+        // A combining mark carries the word on too.
+        assertNull(detect("babble scribe command\u0301 summarize", "BabbleScribe Command, summarize"))
+        assertNull(detect("hello babble scribe commander summarize", "Hello. BabbleScribe command, summarize"))
+        assertNull(detect("hello babble scribe command\u0301 summarize", "Hello. BabbleScribe command, summarize"))
+    }
+
+    @Test fun `scripts written without spaces need no space after the phrase`() {
+        val japanese = "\u8981\u7d04\u3057\u3066"
+        assertEquals(leading(japanese), detect("BabbleScribe command$japanese", "BabbleScribe Command, $japanese"))
+        val phrase = "\u30b3\u30de\u30f3\u30c9"
+        assertEquals(leading(japanese), CommandProcessor.detect("$phrase$japanese", "$phrase$japanese", phrase))
+    }
+
+    @Test fun `filler sounds before the phrase still make it a leading command`() {
+        val said = "Um, BabbleScribe command, summarize"
+        assertEquals(leading("summarize"), CommandProcessor.detect(said, "BabbleScribe Command, summarize.", trigger, "en"))
+        // Polishing left the filler where it was: still not dictated words.
+        assertEquals(leading("summarize"), CommandProcessor.detect(said, said, trigger, "en"))
+        assertEquals(leading("summarize"), CommandProcessor.detect("Uh, hmm, BabbleScribe command, summarize", "BabbleScribe Command, summarize", trigger, null))
+    }
+
+    @Test fun `real words before the phrase are never dropped to make it leading`() {
+        assertNull(CommandProcessor.detect("Hello. BabbleScribe command, summarize", "BabbleScribe Command, summarize", trigger, "en"))
+        // "um" is a word outside English.
+        assertNull(CommandProcessor.detect("Um BabbleScribe command, summarize", "BabbleScribe Command, summarize", trigger, "de"))
+        // Words the recogniser heard after the filler stay dictated words.
+        assertNull(CommandProcessor.detect("Um, hello BabbleScribe command, summarize", "BabbleScribe Command, summarize", trigger, "en"))
+    }
 }

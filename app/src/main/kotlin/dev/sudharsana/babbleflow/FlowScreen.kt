@@ -438,7 +438,7 @@ internal data class StepDraft(val connection: Connection, val model: String, val
         )
         Box {
             IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.flowscr_more_for, row.name)) }
-            AppDropdownMenu(menu, { menu = false }) {
+            AppDropdownMenu(menu, { menu = false }, protectTaps = true) {
                 DropdownMenuItem({ Text(moveUpText) }, { menu = false; onMove(-1) }, enabled = index > 0)
                 DropdownMenuItem({ Text(moveDownText) }, { menu = false; onMove(1) }, enabled = index < count - 1)
                 if (onSkipPrivate != null && row.skipPrivate != null) DropdownMenuItem(
@@ -516,7 +516,7 @@ private const val NEW_CONNECTION = "new-connection"
         confirmText = c.getString(R.string.flowscr_join_confirm), dismissText = c.getString(if (savedNow) R.string.flowscr_join_dismiss_saved else R.string.flowscr_join_dismiss_not_now),
         onConfirm = {
             runCatching { SpeechFlows.addToFlow(c, connection.id, model, language) }.onSuccess { onDone() }.onFailure { error = it.message ?: c.getString(R.string.flowscr_err_add) }
-        },
+        }, protectTaps = true
     ) {
         DialogText(c.getString(joinBodyRes(connection, first = first), connection.name, connectionHost(connection.baseUrl)))
         DataUse.chip(c, connection)?.let { chip ->

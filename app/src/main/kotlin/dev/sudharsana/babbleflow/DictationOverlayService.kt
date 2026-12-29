@@ -47,6 +47,7 @@ import dev.sudharsana.babbleflow.ui.MicOrbState
 class DictationOverlayService : AccessibilityService() {
 
     companion object {
+        private val HTTP_STATUS = Regex("HTTP (\\d+)")
         var instance: DictationOverlayService? = null
         private const val TAG = "BabbleScribe"
         private const val MAX_SET_TEXT = 99_999
@@ -479,7 +480,7 @@ class DictationOverlayService : AccessibilityService() {
                     if(!locked && !AppVisibility.isVisible)controller.consumeClipboardText()?.let {text->
                         // The words as recognised, before polishing: only they can make a command.
                         val said=session.text?.let {it.heard ?: it.original}.orEmpty()
-                        val command=CommandProcessor.detect(said,text,session.commandPhrase.orEmpty())
+                        val command=CommandProcessor.detect(said,text,session.commandPhrase.orEmpty(),session.text?.language)
                         if(sessionProviders?.commands==true && session.commandPhrase!=null && originalTargetValid() && command!=null) {
                             state=State.TRANSCRIBING;commandRunning=true;applyPill(OverlayPill.command(pillWords))
                             val privateTake=session.privateResult
@@ -2272,7 +2273,7 @@ class DictationOverlayService : AccessibilityService() {
                 }
                 when {
                     out.isNullOrBlank() -> {
-                        failed(getString(R.string.command_failed, commandProblem(result)))
+                        failed(getString(R.string.command_failed, commandProblem(result, route)))
                         return@post
                     }
                     out == CommandProcessor.UNSUPPORTED -> {
@@ -2297,9 +2298,18 @@ class DictationOverlayService : AccessibilityService() {
     }
 
     /** Why a command gave nothing, in the app's words only: an exception message or a server's own text is never shown over another app. */
-    private fun commandProblem(result: CommandProcessor.Result): String {
+    private fun commandProblem(result: CommandProcessor.Result, route: SessionProviders): String {
         val error = result.error ?: return getString(R.string.empty_response)
+        // A rejected key, no credit and a busy service each have something the person can do about them.
+        val status = HTTP_STATUS.matchEntire(error)?.groupValues?.get(1)?.toInt() ?: (result.cause as? VoiceServerError)?.status
+        val note = when (status?.let { ProviderFailures.kindOf(it, false) }) {
+            FailureKind.KEY_REJECTED -> if (route.paired != null) ConnectionNote.TOKEN_NOT_ACCEPTED else ConnectionNote.KEY_NOT_ACCEPTED
+            FailureKind.QUOTA_EXHAUSTED -> ConnectionNote.OUT_OF_CREDIT
+            FailureKind.RATE_LIMITED -> ConnectionNote.BUSY
+            else -> null
+        }
         return when {
+            note != null -> connectionNote(note, route.profile?.name.orEmpty())
             error == TextMeaning.MESSAGE -> getString(R.string.rewrite_negation_changed)
             error == CommandProcessor.TOO_LARGE -> getString(R.string.command_answer_too_long)
             error in UserText.known -> userText(this, error)

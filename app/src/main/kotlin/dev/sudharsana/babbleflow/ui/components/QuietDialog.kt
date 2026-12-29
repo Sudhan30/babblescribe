@@ -32,6 +32,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
     onDismiss: () -> Unit,
     modifier: Modifier,
     properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOff),
+    protectTaps: Boolean,
     actions: @Composable FlowRowScope.() -> Unit,
     body: @Composable ColumnScope.() -> Unit,
 ) {
@@ -47,6 +48,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
         // Same window setup as FullScreenDialog so safeDrawingPadding sees real insets. The dim stays.
         EdgeToEdgeDialogWindow(dimAmount = null, matchBarIcons = false)
         GuardDialogFromOverlays()
+        val taps = rememberCoveredTaps(protectTaps)
         val dismissOutside = properties.dismissOnClickOutside
         Box(
             Modifier.fillMaxSize()
@@ -57,7 +59,8 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
             Surface(
                 modifier.widthIn(max = 560.dp).fillMaxWidth()
                     .padding(horizontal = Spacing.s24, vertical = Spacing.s24)
-                    .pointerInput(Unit) { detectTapGestures { } },
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .then(taps.filter),
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surface,
             ) {
@@ -73,6 +76,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
                     // In that case the entire dialog scrolls, so no part of the label is lost.
                     Column(Modifier.padding(Spacing.s24).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12), content = body)
+                        CoveredTapNotice(taps)
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s8, Alignment.End),
                             verticalArrangement = Arrangement.spacedBy(Spacing.s8), content = actions)
                     }
@@ -81,6 +85,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
                         Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(Spacing.s12), content = body,
                     )
+                    CoveredTapNotice(taps)
                     FlowRow(
                         Modifier.fillMaxWidth().onSizeChanged { if (it.height > actionLimit) scrollTogether = true },
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s8, Alignment.End),
@@ -104,10 +109,12 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
     confirmEnabled: Boolean = true,
     dismissEnabled: Boolean = true,
     onDismissClick: () -> Unit = onDismiss,
+    /** Deletes or sends something, or holds a key or a consent ([CoveredTaps]). */
+    protectTaps: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // Back and an outside tap follow dismissEnabled, so a dialog that is busy cannot be closed (and its form wiped) from under the work.
-    DialogFrame(onDismiss, modifier, DialogProperties(dismissOnBackPress = dismissEnabled, dismissOnClickOutside = dismissEnabled, usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOff), actions = {
+    DialogFrame(onDismiss, modifier, DialogProperties(dismissOnBackPress = dismissEnabled, dismissOnClickOutside = dismissEnabled, usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOff), protectTaps, actions = {
         if (dismissLabel != null) TextButton(onDismissClick, Modifier.heightIn(min = 48.dp), enabled = dismissEnabled) { Text(dismissLabel, style = MaterialTheme.typography.labelLarge) }
         TextButton(onConfirm, Modifier.heightIn(min = 48.dp), enabled = confirmEnabled) { Text(confirmLabel, style = MaterialTheme.typography.labelLarge) }
     }) {
@@ -126,8 +133,9 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
     properties: DialogProperties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOff),
+    protectTaps: Boolean = false,
 ) {
-    DialogFrame(onDismissRequest, modifier, properties, actions = { dismissButton?.invoke(); confirmButton() }) {
+    DialogFrame(onDismissRequest, modifier, properties, protectTaps, actions = { dismissButton?.invoke(); confirmButton() }) {
         title?.let { ProvideTextStyle(MaterialTheme.typography.titleLarge) { it() } }
         text?.let { ProvideTextStyle(MaterialTheme.typography.bodyMedium) { it() } }
     }

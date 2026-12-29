@@ -285,6 +285,38 @@ class OverlayCommandFailureTest {
             assertEquals(null, t.set)
         } finally { RefusingClipboard.refuse = false }
     }
+
+    @Test fun `a longer word does not start a command that polishing wrote`() {
+        val t = target()
+        val s = serve(answer("Summary"))
+        finished("babble scribe commander Shepard is late", "BabbleScribe Command, summarize")
+        Thread.sleep(300); idle()
+        assertEquals(0, s.requestCount); assertEquals(null, t.set)
+    }
+
+    @Test fun `a filler before the phrase does not turn the command into typed text`() {
+        val t = target()
+        serve(answer("Formal words"))
+        shared(StudioState(phase = StudioPhase.READY, sessionId = "um", source = "overlay", commandPhrase = "BabbleScribe Command", copyPending = true, quickCapture = true,
+            text = StudioText("Um, BabbleScribe command, make it formal", "BabbleScribe Command, make it formal", language = "en")))
+        awaitIdling("the replacement") { t.set == "Formal words" }
+        assertEquals(null, t.pasted)
+    }
+
+    @Test fun `a rejected key, no credit and a busy service each say what to do`() {
+        Assume.assumeTrue(Distribution.allowPlainHttp)
+        val profile = ProviderProfile("own", "Desk", "text", "chat", "http://localhost", "m", allowNoKey = true)
+        for ((status, sentence) in listOf(401 to R.string.cm_key_not_accepted, 402 to R.string.cm_out_of_credit, 429 to R.string.cm_busy)) {
+            target()
+            val s = MockWebServer().apply { enqueue(MockResponse().setResponseCode(status)); start() }
+            try {
+                route(s.url("/v1").toString(), profile.copy(baseUrl = s.url("/v1").toString()))
+                ShadowToast.reset()
+                command(dictated = null); toasted(); idle()
+                assertEquals("$status", app.getString(R.string.command_failed, app.getString(sentence, "Desk")), ShadowToast.getTextOfLatestToast())
+            } finally { s.shutdown() }
+        }
+    }
 }
 
 /** A system that refuses the clipboard write, as it does for a write too large to cross to it. */

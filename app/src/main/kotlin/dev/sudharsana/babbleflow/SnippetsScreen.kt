@@ -193,7 +193,7 @@ internal class SnippetsUi(
         val item = ui.items.firstOrNull { it.id == id }
         if (item == null) deleting = null else EditorialDialog(
             stringResource(R.string.snippets_delete_title), onDismiss = { deleting = null }, confirmText = stringResource(R.string.snippets_delete),
-            onConfirm = { ui.onDelete(id); deleting = null }, dismissText = stringResource(R.string.cancel), modifier = Modifier.testTag("snippet-delete-confirm"),
+            onConfirm = { ui.onDelete(id); deleting = null }, dismissText = stringResource(R.string.cancel), modifier = Modifier.testTag("snippet-delete-confirm"), protectTaps = true
         ) { DialogText(stringResource(R.string.snippets_delete_body, item.trigger)) }
     }
 }

@@ -92,21 +92,26 @@ Hard contract:
      * The command in a finished take, or null. [said] is the recognition before polishing and [text] the take as it would be inserted: both
      * must read as the same kind of command, so polishing can never create one or change its kind. The instruction is always the recognised
      * one, so polishing can not change what is done. Only the dictated [Detected.content] before a command is the polished text.
+     * Filler sounds of [language] before the phrase do not make it dictated words, whether polishing kept them or not.
      */
-    internal fun detect(said: String, text: String, trigger: String): Detected? {
+    internal fun detect(said: String, text: String, trigger: String, language: String? = null): Detected? {
         val spoken = Letters(said)
         val phrase = Letters(trigger).folded
         if (phrase.isEmpty()) return null
-        val leading = spoken.folded.startsWith(phrase)
-        if (extractCommand(text, trigger) != null) return if (leading) Detected(spoken.after(phrase.length), null) else null
+        val leading = spoken.leading(phrase, language)
+        if (extractCommand(text, trigger) != null) return leading?.let { Detected(it, null) }
         val polished = extractTrailingCommand(text, trigger) ?: return null
-        if (leading) return null
+        if (leading != null) return leading.takeIf { onlyFillers(polished.content, language) }?.let { Detected(it, null) }
         return spoken.trailing(phrase)?.let { Detected(it, polished.content) }
     }
 
+    /** True when [text] holds no word but the hesitation sounds Remove fillers only would delete. */
+    private fun onlyFillers(text: String, language: String?): Boolean = FillerPass.tokens(text, language).all { it.filler }
+
     /**
      * A text as its folded letters, digits and marks, so that recognition writing the phrase with other spacing, case or punctuation, or across
-     * two parts ("babble scribe command"), still counts as having said it. It only ever confirms a command that the polished text already holds.
+     * two parts ("babble scribe command"), still counts as having said it. The phrase must end where a word ends: "commander" is not "command".
+     * It only ever confirms a command that the polished text already holds.
      */
     private class Letters(raw: String) {
         private val source = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC)
@@ -120,7 +125,7 @@ Hard contract:
             while (i < source.length) {
                 val point = source.codePointAt(i)
                 val next = i + Character.charCount(point)
-                if (Character.isLetterOrDigit(point) || Character.getType(point).toByte() in MARKS) {
+                if (inWord(point)) {
                     val before = out.length
                     out.appendCodePoint(Character.toLowerCase(Character.toUpperCase(point)))
                     repeat(out.length - before) { starts.add(i); ends.add(next) }
@@ -131,16 +136,28 @@ Hard contract:
         }
 
         /** What follows the first [length] folded characters that start at [from]. */
-        fun after(length: Int, from: Int = 0): String =
+        private fun after(length: Int, from: Int): String =
             source.substring(ends[from + length - 1]).trimStart { it in ",.:;-" || it.isWhitespace() }.trimEnd()
+
+        /** Whether the word goes on past [end]. Scripts written without spaces between words have no such end to ask for. */
+        private fun continuesAt(end: Int): Boolean =
+            end < source.length && source.codePointAt(end).let { inWord(it) && !unspaced(it) }
+
+        /** The instruction after [phrase] when only filler sounds stand before it, else null. */
+        fun leading(phrase: String, language: String?): String? {
+            val index = folded.indexOf(phrase)
+            if (index < 0 || continuesAt(ends[index + phrase.length - 1])) return null
+            if (!onlyFillers(source.substring(0, starts[index]), language)) return null
+            return after(phrase.length, index)
+        }
 
         /** The instruction after the last [phrase] that follows other words and stands as a whole phrase, as [extractTrailingCommand] reads it. */
         fun trailing(phrase: String): String? {
             var index = folded.lastIndexOf(phrase)
             while (index > 0) {
                 val start = starts[index]
-                val end = ends[index + phrase.length - 1]
-                val insideWord = source[start - 1].isLetterOrDigit() || (end < source.length && source[end].isLetterOrDigit())
+                val before = source.codePointBefore(start)
+                val insideWord = (inWord(before) && !unspaced(before)) || continuesAt(ends[index + phrase.length - 1])
                 if (!insideWord) return after(phrase.length, index).takeIf { it.isNotBlank() }
                 index = folded.lastIndexOf(phrase, index - 1)
             }
@@ -149,6 +166,13 @@ Hard contract:
 
         private companion object {
             val MARKS = byteArrayOf(Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK)
+            val UNSPACED = setOf(
+                Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.THAI,
+                Character.UnicodeScript.LAO, Character.UnicodeScript.KHMER, Character.UnicodeScript.MYANMAR,
+            )
+            fun inWord(point: Int) = Character.isLetterOrDigit(point) || Character.getType(point).toByte() in MARKS
+            /** The kana block too: its long vowel mark belongs to no single script. */
+            fun unspaced(point: Int) = point in 0x3040..0x30FF || Character.UnicodeScript.of(point) in UNSPACED
         }
     }
 

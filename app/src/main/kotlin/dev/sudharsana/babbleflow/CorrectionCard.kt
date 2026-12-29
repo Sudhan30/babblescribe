@@ -152,7 +152,7 @@ internal object CorrectionOffers {
         else EditorialDialog(
             stringResource(R.string.corr_replace_title, existing.canonical, DictionaryRules.normalized(entry).canonical), onDismiss = { confirm = null },
             confirmText = stringResource(R.string.corr_replace), onConfirm = { if (CorrectionOffers.save(prefs, entry)) finish(correction) else confirm = null },
-            dismissText = stringResource(R.string.cancel), modifier = Modifier.testTag("correction-replace"),
+            dismissText = stringResource(R.string.cancel), modifier = Modifier.testTag("correction-replace"), protectTaps = true
         ) { DialogText(stringResource(R.string.corr_replace_body)) }
     }
     if (dictionary) {

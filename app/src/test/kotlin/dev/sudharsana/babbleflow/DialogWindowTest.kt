@@ -2,6 +2,7 @@ package dev.sudharsana.babbleflow
 
 import android.content.pm.PackageManager
 import android.graphics.Color
+import androidx.compose.ui.test.onAllNodesWithText
 import java.io.File
 import dev.sudharsana.babbleflow.ui.components.AppSheet
 import dev.sudharsana.babbleflow.ui.components.AppDropdownMenu
@@ -203,5 +204,97 @@ class DialogWindowTest {
         val app = compose.activity
         val asked = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
         assertTrue("android.permission.HIDE_OVERLAY_WINDOWS" in asked)
+    }
+
+    /** A button named OK in the window [content] opens, how often it ran, and how to tap it covered or not. */
+    private fun tapsOn(content: @Composable (ok: @Composable () -> Unit) -> Unit): Pair<() -> Int, (Int) -> Unit> {
+        var confirmed = 0
+        var view: View? = null
+        compose.setContent {
+            BabbleFlowTheme(false) { content { view = LocalView.current; TextButton({ confirmed++ }) { Text("OK") } } }
+        }
+        compose.waitForIdle()
+        return Pair({ confirmed }, { flags: Int ->
+            val root = view!!.rootView
+            val inWindow = IntArray(2).also { view!!.getLocationInWindow(it) }
+            val inRoot = compose.onNodeWithText("OK").fetchSemanticsNode().boundsInRoot.center
+            tap(root, inRoot + Offset(inWindow[0].toFloat(), inWindow[1].toFloat()), flags)
+        })
+    }
+
+    private fun notice() = compose.onAllNodesWithText(compose.activity.getString(R.string.covered_tap_blocked)).fetchSemanticsNodes().size
+
+    private fun assertDropsAndSaysSo(content: @Composable (ok: @Composable () -> Unit) -> Unit) {
+        grant()
+        val (confirmed, tap) = tapsOn(content)
+        assertEquals(0, notice())
+        tap(MotionEvent.FLAG_WINDOW_IS_OBSCURED)
+        assertEquals(0, confirmed())
+        assertEquals("the person is told why nothing happened", 1, notice())
+        tap(0)
+        assertEquals("the same tap counts when nothing covers it", 1, confirmed())
+        assertEquals(0, notice())
+    }
+
+    private fun assertTakesCoveredTaps(content: @Composable (ok: @Composable () -> Unit) -> Unit) {
+        grant()
+        val (confirmed, tap) = tapsOn(content)
+        tap(MotionEvent.FLAG_WINDOW_IS_OBSCURED)
+        assertEquals(1, confirmed())
+        assertEquals(0, notice())
+    }
+
+    @Test @Config(sdk = [30]) fun `android 11 a protected dialog drops a covered tap and says so`() =
+        assertDropsAndSaysSo { ok -> AdaptiveAlertDialog({}, confirmButton = ok, protectTaps = true) }
+
+    @Test @Config(sdk = [30]) fun `android 11 a protected full screen dialog drops a covered tap and says so`() =
+        assertDropsAndSaysSo { ok -> FullScreenDialog({}, protectTaps = true) { ok() } }
+
+    @Test @Config(sdk = [30]) fun `android 11 a protected sheet drops a covered tap and says so`() =
+        assertDropsAndSaysSo { ok -> AppSheet({}, protectTaps = true) { ok() } }
+
+    @Test @Config(sdk = [30]) fun `android 11 a protected menu drops a covered tap and says so`() =
+        assertDropsAndSaysSo { ok -> Box { AppDropdownMenu(true, {}, protectTaps = true) { ok() } } }
+
+    @Test @Config(sdk = [30]) fun `android 11 an ordinary dialog takes a covered tap`() = assertTakesCoveredTaps { ok -> AdaptiveAlertDialog({}, confirmButton = ok) }
+
+    @Test @Config(sdk = [30]) fun `android 11 an ordinary full screen dialog takes a covered tap`() = assertTakesCoveredTaps { ok -> FullScreenDialog({}) { ok() } }
+
+    @Test @Config(sdk = [30]) fun `android 11 an ordinary sheet takes a covered tap`() = assertTakesCoveredTaps { ok -> AppSheet({}) { ok() } }
+
+    @Test @Config(sdk = [30]) fun `android 11 an ordinary menu takes a covered tap`() = assertTakesCoveredTaps { ok -> Box { AppDropdownMenu(true, {}) { ok() } } }
+
+    @Test fun `the screen stays guarded until the last menu closes`() {
+        grant()
+        var first by mutableStateOf(true)
+        var second by mutableStateOf(true)
+        compose.setContent {
+            BabbleFlowTheme(false) {
+                Box { AppDropdownMenu(first, {}) { Text("one") } }
+                Box { AppDropdownMenu(second, {}) { Text("two") } }
+            }
+        }
+        compose.waitForIdle()
+        assertTrue(hidesOverlays(compose.activity.window))
+        first = false
+        compose.waitForIdle()
+        assertTrue(hidesOverlays(compose.activity.window))
+        second = false
+        compose.waitForIdle()
+        assertFalse(hidesOverlays(compose.activity.window))
+    }
+
+    /** Every window that deletes, sends, or holds a key or a consent. Adding or removing one is a decision to make here. */
+    @Test fun `the windows that delete, send or ask consent are the protected ones`() {
+        val root = listOf(File("src/main/kotlin"), File("app/src/main/kotlin")).first { it.isDirectory }
+        val found = root.walkTopDown().filter { it.extension == "kt" }
+            .associate { it.nameWithoutExtension to Regex("""protectTaps = true""").findAll(it.readText()).count() }
+            .filterValues { it > 0 }
+        val expected = ("AccessibilityDisclosure:1 AddToDictionaryActivity:1 BackupScreen:3 CloudBackupSection:6 CorrectionCard:1 DictionaryDialogs:1 FirstRun:1 " +
+            "FlowScreen:2 GuidedSpeech:3 HistorySettingsScreen:2 MeetingViewScreen:2 ModelsPolishing:1 ModelsScreen:1 NoteDeleteDialog:1 NotePage:1 NoteToolsSheet:1 " +
+            "PolishFlowScreen:1 PolishedInTabs:2 PolishingSettingsScreen:1 ProvidersScreen:5 QuickRecord:1 QuickTakeGate:1 ServerScreen:2 ShareSheet:1 SnippetsScreen:1 " +
+            "SpeakerFlowScreen:1 SpeechSample:1 SpeechSettingsScreen:1 StepSheet:1 StudioScreen:3 ThemesToneUi:1 TranscribeAgainSheet:1 UsageScreen:1 " +
+            "VoiceArchiveSection:2 WritingConnectionChooser:1").split(' ').associate { it.substringBefore(':') to it.substringAfter(':').toInt() }
+        assertEquals(expected, found)
     }
 }

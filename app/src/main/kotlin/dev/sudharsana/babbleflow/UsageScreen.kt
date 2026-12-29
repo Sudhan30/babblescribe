@@ -112,7 +112,7 @@ internal const val BALANCE_FAILED = "Could not check the balance"
             UsageSinks.sink(c).wipe()
             data = UsageData.EMPTY.copy(priceVersion = data?.priceVersion);fresh = emptyMap();status = emptyMap()
             confirmClear = false
-        }) {
+        }, protectTaps = true) {
             DialogText(stringResource(R.string.l10n_set_usage_clear_body))
         }
     }

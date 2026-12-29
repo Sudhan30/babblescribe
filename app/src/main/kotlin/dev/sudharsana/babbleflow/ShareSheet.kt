@@ -264,7 +264,7 @@ internal object ShareChoices {
                 { if (armed && !busy && selected != null) onStart(selected, language) },
                 Modifier.fillMaxWidth().testTag("share-start"), enabled = armed && !busy && selected != null,
             )
-        },
+        }, protectTaps = true
     ) {
         // The sheet is a window of its own: another app's window drawn over it must not receive the user's taps for Start.
         val dialogView = androidx.compose.ui.platform.LocalView.current

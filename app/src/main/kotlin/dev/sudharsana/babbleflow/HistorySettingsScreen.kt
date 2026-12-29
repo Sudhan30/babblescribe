@@ -107,7 +107,7 @@ import java.time.LocalDate
                         .onFailure { onResult(c.getString(R.string.leftover_delete_failed), true) }
                     refresh++; working = false
                 }
-            },
+            }, protectTaps = true
         ) { DialogText(stringResource(R.string.leftover_confirm_body)) }
     }
 }
@@ -204,7 +204,7 @@ object HistoryExport {
                     busy = false
                 }
             },
-            confirmEnabled = !busy, dismissEnabled = !busy, onDismissClick = { clearing = false },
+            confirmEnabled = !busy, dismissEnabled = !busy, onDismissClick = { clearing = false }, protectTaps = true
         ) {
             DialogText(stringResource(R.string.settings_more_history_delete_body))
             DialogText(stringResource(R.string.delete_all_includes_audio))

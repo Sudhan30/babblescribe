@@ -136,7 +136,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
                 if (alsoDelete && status.setUp) cloud.disconnect(scope, alsoDeleteBackups = true) else onDisconnect()
                 alsoDelete = false
             },
-            onDismissClick = { confirmDisconnect = false },
+            onDismissClick = { confirmDisconnect = false }, protectTaps = true
         ) {
             DialogText(stringResource(R.string.l10n_bk_disconnect_body, ui.email.orEmpty()))
             if (status.setUp) CheckboxRow(stringResource(R.string.l10n_bk_also_delete), alsoDelete, { alsoDelete = it })
@@ -158,7 +158,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
         EditorialDialog(
             stringResource(R.string.l10n_bk_delete_title), onDismiss = { if (!status.adminBusy) deleteDialog = false },
             confirmText = if (status.adminBusy) stringResource(R.string.l10n_bk_working) else stringResource(R.string.l10n_bk_delete_confirm), onConfirm = { cloud.deleteBackups(scope) },
-            confirmEnabled = !status.adminBusy, dismissEnabled = !status.adminBusy, onDismissClick = { deleteDialog = false },
+            confirmEnabled = !status.adminBusy, dismissEnabled = !status.adminBusy, onDismissClick = { deleteDialog = false }, protectTaps = true
         ) {
             DialogText(stringResource(R.string.l10n_bk_delete_body, ui.email.orEmpty()))
             if (status.adminBusy) AppProgress(Modifier.fillMaxWidth())
@@ -333,7 +333,7 @@ internal class PasswordFormState {
         stringResource(R.string.l10n_bk_pw_create_title), onDismiss = { form.wipe(); onDismiss() },
         confirmText = if (settingUp) stringResource(R.string.l10n_bk_working) else stringResource(R.string.l10n_bk_turn_on),
         onConfirm = { onConfirm(form.password.toCharArray()) }, confirmEnabled = form.ready(rules, emailName, settingUp),
-        dismissEnabled = !settingUp, onDismissClick = { form.wipe(); onDismiss() },
+        dismissEnabled = !settingUp, onDismissClick = { form.wipe(); onDismiss() }, protectTaps = true
     ) {
         BackupPasswordFields(form, rules, emailName, settingUp, message)
     }
@@ -470,7 +470,7 @@ internal class RestorePasswordState {
     EditorialDialog(
         stringResource(R.string.l10n_bk_rp_title), onDismiss = { form.wipe(); onDismiss() },
         confirmText = stringResource(R.string.l10n_bk_rp_confirm), onConfirm = { onConfirm(form.password.toCharArray()); form.wipe() }, confirmEnabled = form.ready(false),
-        onDismissClick = { form.wipe(); onDismiss() },
+        onDismissClick = { form.wipe(); onDismiss() }, protectTaps = true
     ) { RestorePasswordFields(form, message) }
 }
 
@@ -520,7 +520,7 @@ internal class OldProofState {
         stringResource(R.string.l10n_bk_change_title), onDismiss = { if (!busy) { form.wipe(); proof.wipe(); onDismiss() } },
         confirmText = if (busy) stringResource(R.string.l10n_bk_working) else stringResource(R.string.l10n_bk_change_confirm),
         onConfirm = { onConfirm(if (proof.screenLockOk) null else proof.old.toCharArray(), form.password.toCharArray()) },
-        confirmEnabled = proof.ready && form.ready(rules, emailName, busy), dismissEnabled = !busy, onDismissClick = { form.wipe(); proof.wipe(); onDismiss() },
+        confirmEnabled = proof.ready && form.ready(rules, emailName, busy), dismissEnabled = !busy, onDismissClick = { form.wipe(); proof.wipe(); onDismiss() }, protectTaps = true
     ) {
         OldProofFields(proof, busy)
         BackupPasswordFields(form, rules, emailName, busy, message)
@@ -537,7 +537,7 @@ internal class OldProofState {
         stringResource(R.string.l10n_bk_start_over_title), onDismiss = { if (!busy) { form.wipe(); onDismiss() } },
         confirmText = if (busy) stringResource(R.string.l10n_bk_working) else stringResource(R.string.l10n_bk_start_over_confirm),
         onConfirm = { onConfirm(form.password.toCharArray()) }, confirmEnabled = form.ready(rules, emailName, busy),
-        dismissEnabled = !busy, onDismissClick = { form.wipe(); onDismiss() },
+        dismissEnabled = !busy, onDismissClick = { form.wipe(); onDismiss() }, protectTaps = true
     ) {
         DialogText(stringResource(R.string.l10n_bk_start_over_body))
         BackupPasswordFields(form, rules, emailName, busy, message)

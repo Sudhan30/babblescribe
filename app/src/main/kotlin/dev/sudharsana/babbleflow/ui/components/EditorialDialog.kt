@@ -42,12 +42,14 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
     dismissText: String? = stringResource(R.string.cancel),
     dismissEnabled: Boolean = true,
     onDismissClick: () -> Unit = onDismiss,
+    /** Deletes or sends something, or holds a key or a consent ([CoveredTaps]). */
+    protectTaps: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     QuietDialog(
         title = title, onDismiss = onDismiss, confirmLabel = confirmText, onConfirm = onConfirm,
         modifier = modifier, confirmEnabled = confirmEnabled, dismissLabel = dismissText,
-        dismissEnabled = dismissEnabled, onDismissClick = onDismissClick, content = content,
+        dismissEnabled = dismissEnabled, onDismissClick = onDismissClick, protectTaps = protectTaps, content = content,
     )
 }
 
@@ -80,8 +82,10 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
     onClose: () -> Unit,
     /** Rows that act (open the next step) instead of selecting: no radio circle. */
     plain: Boolean = false,
+    /** Choosing decides where words are sent ([CoveredTaps]). */
+    protectTaps: Boolean = false,
 ) {
-    AppSheet(onClose, Modifier.testTag("choice-sheet"), title = title) {
+    AppSheet(onClose, Modifier.testTag("choice-sheet"), title = title, protectTaps = protectTaps) {
         ChoiceListRows(items, selected, plain) { onSelect(it); onClose() }
     }
 }

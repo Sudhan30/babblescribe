@@ -401,7 +401,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             title = { Text(stringResource(R.string.l10n_st_discard_title)) },
             text = { Text(stringResource(R.string.l10n_st_discard_body)) },
             confirmButton = { TextButton({ val asked = askDiscard; askDiscard = null; if (stillAsked(asked)) controller.cancel() }) { Text(stringResource(R.string.l10n_st_discard_confirm)) } },
-            dismissButton = { TextButton({ askDiscard = null }) { Text(stringResource(R.string.l10n_st_keep_recording)) } },
+            dismissButton = { TextButton({ askDiscard = null }) { Text(stringResource(R.string.l10n_st_keep_recording)) } }, protectTaps = true
         )
     }
     // One question before a take that is saved nowhere is thrown away: from Close result on a failed take, and from Stop transcription.
@@ -420,7 +420,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
                     if (stillAsked(asked) && (!stopping || controller.state.value.phase == StudioPhase.PROCESSING)) controller.cancel()
                 }, Modifier.testTag("close-failed-confirm")) { Text(stringResource(if (confirmStop) R.string.l10n_st_discard_confirm else R.string.l10n_st_close_result)) }
             },
-            dismissButton = { TextButton(keep, Modifier.testTag("close-failed-keep")) { Text(stringResource(if (confirmStop) R.string.studio_stop_discard_keep else R.string.studio_close_failed_keep)) } },
+            dismissButton = { TextButton(keep, Modifier.testTag("close-failed-keep")) { Text(stringResource(if (confirmStop) R.string.studio_stop_discard_keep else R.string.studio_close_failed_keep)) } }, protectTaps = true
         )
     }
     if (confirmClose) {
@@ -429,7 +429,7 @@ private fun resultLabel(c: Context, outcome: String): String = c.getString(when 
             title = { Text(stringResource(R.string.l10n_st_close_unsaved_title)) },
             text = { Text(stringResource(R.string.l10n_st_close_unsaved_body)) },
             confirmButton = { TextButton({ val asked = askClose; askClose = null; if (stillAsked(asked)) controller.cancel() }, Modifier.testTag("close-result-confirm")) { Text(stringResource(R.string.l10n_st_close_result)) } },
-            dismissButton = { TextButton({ askClose = null }, Modifier.testTag("close-result-keep")) { Text(stringResource(R.string.l10n_su_q_keep)) } },
+            dismissButton = { TextButton({ askClose = null }, Modifier.testTag("close-result-keep")) { Text(stringResource(R.string.l10n_su_q_keep)) } }, protectTaps = true
         )
     }
     if (confirmNew) NewRecordingConfirm(onStart = { val asked = askNew; askNew = null; if (stillAsked(asked)) startFresh() }, onKeep = { askNew = null })

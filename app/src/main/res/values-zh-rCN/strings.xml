@@ -36,6 +36,7 @@
     <string name="command_no_answer">写作服务没有返回可用的结果。请重试。</string>
     <string name="command_answer_too_long">回复过长，无法使用。请要求更短的结果。</string>
     <string name="command_copy_failed">无法复制回复。请重新执行命令。</string>
+    <string name="covered_tap_blocked">其他应用遮住了屏幕。请关闭它，然后再点一次。</string>
     <string name="overlay_undo_pill">已插入 · 点按可撤销</string>
     <string name="overlay_undo_unavailable">已插入 · 此输入框无法撤销</string>
     <string name="overlay_undo_title">撤销这次插入？</string>

@@ -36,6 +36,7 @@
     <string name="command_no_answer">O serviço de escrita não deu uma resposta utilizável. Tente novamente.</string>
     <string name="command_answer_too_long">A resposta era longa demais para ser usada. Peça um resultado mais curto.</string>
     <string name="command_copy_failed">Não foi possível copiar a resposta. Execute o comando novamente.</string>
+    <string name="covered_tap_blocked">Outro app está cobrindo a tela. Feche-o e toque novamente.</string>
     <string name="overlay_undo_pill">Inserido · toque para desfazer</string>
     <string name="overlay_undo_unavailable">Inserido · não é possível desfazer neste campo</string>
     <string name="overlay_undo_title">Desfazer esta inserção?</string>

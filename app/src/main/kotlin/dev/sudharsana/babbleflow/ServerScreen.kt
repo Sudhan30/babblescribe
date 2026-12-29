@@ -320,7 +320,7 @@ private data class PairedJoin(val connection: Connection, val model: String, val
                     message = NO_MESSAGE
                     forgetting = false
                 }
-            },
+            }, protectTaps = true
         ) {
             DialogText(stringResource(R.string.l10n_srv_forget_body))
             if (remember { VoiceDeletionQueue.queuedIds(c).isNotEmpty() }) DialogText(stringResource(R.string.l10n_srv_forget_pending))
@@ -331,7 +331,7 @@ private data class PairedJoin(val connection: Connection, val model: String, val
     if (paste) {
         EditorialDialog(
             stringResource(R.string.l10n_srv_paste_title), onDismiss = { paste = false; code = ""; importError = "" },
-            confirmText = stringResource(R.string.l10n_srv_import_code), onConfirm = ::importCode,
+            confirmText = stringResource(R.string.l10n_srv_import_code), onConfirm = ::importCode, protectTaps = true
         ) {
             DialogText(stringResource(R.string.l10n_srv_paste_hidden))
             FormField(stringResource(R.string.l10n_srv_paste_field), code, { code = it; importError = "" }, secret = true, singleLine = false, minLines = 5)

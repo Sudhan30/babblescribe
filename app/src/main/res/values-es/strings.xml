@@ -36,6 +36,7 @@
     <string name="command_no_answer">El servicio de redacción no dio una respuesta que se pueda usar. Inténtalo de nuevo.</string>
     <string name="command_answer_too_long">La respuesta era demasiado larga para usarla. Pide un resultado más corto.</string>
     <string name="command_copy_failed">No se pudo copiar la respuesta. Vuelve a decir el comando.</string>
+    <string name="covered_tap_blocked">Otra aplicación está tapando la pantalla. Ciérrala y vuelve a tocar.</string>
     <string name="overlay_undo_pill">Insertado · toca para deshacer</string>
     <string name="overlay_undo_unavailable">Insertado · no se puede deshacer en este campo</string>
     <string name="overlay_undo_title">¿Deshacer esta inserción?</string>
