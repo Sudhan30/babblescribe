@@ -193,8 +193,20 @@ class DeleteSharedFilesTest {
 
     @Test fun `speech that cannot be removed leaves the notes and their audio`() {
         record("a"); note("a")
-        val failed = runCatching { runBlocking { NoteDeletion.deleteAll(repo, audio, MeetingRuntime.get(app), speech = { throw java.io.IOException("locked") }) { null } } }
+        val waiting = job("waiting", ShareState.PAUSED_ASK); val file = staged(waiting)
+        val failed = runCatching { runBlocking { NoteDeletion.deleteAll(repo, audio, MeetingRuntime.get(app), shares = ShareCleanup.get(app), speech = { throw java.io.IOException("locked") }) { null } } }
         assertTrue(failed.isFailure)
         assertTrue(audio.exists("a")); assertEquals(1, runBlocking { repo.entries() }.size)
+        assertEquals(listOf(waiting), jobs.all().map { it.id }); assertTrue(file.exists())
+    }
+
+    @Test fun `a shared copy that will not go does not block delete all`() {
+        val stuck = File(app.cacheDir, "voice-exports/stuck").apply { mkdirs() }
+        File(stuck, "copy.wav").writeText("words")
+        record("a"); note("a")
+        assertTrue(stuck.setWritable(false))
+        try { assertNull(runBlocking { NoteDeletion.deleteAll(app, { null }, repo) }) } finally { stuck.setWritable(true) }
+        assertFalse(audio.exists("a"))
+        stuck.deleteRecursively()
     }
 }

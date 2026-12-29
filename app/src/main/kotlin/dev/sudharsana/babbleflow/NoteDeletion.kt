@@ -286,12 +286,13 @@ object NoteDeletion {
                         // A file that never reached decoding never had a recording, so no copy of it can come back.
                         val neverDecoded = unfinished.filter { it.piecesTotal == 0 && it.durationMs == 0L && !recordings.exists(it.id) }.map { it.id }
                         forgettable = recordings.readableEntries().filter { canForgetOrigin(it, false, ServerCopyMarks.has(recordings, it.id)) }.map { it.id }.toSet() + neverDecoded
+                        // Speech goes before anything else: if a file of it stays, everything else is still there and "could not clear" is true.
+                        speech()
                         unfinished.forEach { shares?.jobs?.remove(it.id); shares?.dropStaged(it.id) }
                         null
                     }
                 }
-                // Speech goes first: if a file of it stays, the notes are still there and the screen's "could not clear" is true.
-                if (refused == null) { speech(); recordings.clearAll() }
+                if (refused == null) recordings.clearAll()
                 refused
             }
             // Nothing refuses from here on: audio and jobs are gone, so the rest goes too.
@@ -304,12 +305,13 @@ object NoteDeletion {
         }
 
     /**
-     * Speech made with a personal voice, the text sent to be spoken, and the copies made to share it. Throws when a file stays.
-     * Jobs on the user's server are not touched.
+     * Speech made with a personal voice, the text sent to be spoken, and the copies made to share it. Throws when a file of the first two stays.
+     * A shared copy that will not go is left for the start sweep of the cache. Jobs on the user's server are not touched.
      */
     internal fun clearMadeSpeech(c: Context) {
-        listOf(File(c.noBackupFilesDir, "voice-jobs"), File(c.noBackupFilesDir, "generated-speech"), File(c.cacheDir, "voice-exports"))
-            .flatMap { it.listFiles().orEmpty().asList() }.forEach { check(it.deleteRecursively()) }
+        listOf("voice-jobs", "generated-speech").flatMap { File(c.noBackupFilesDir, it).listFiles().orEmpty().asList() }
+            .forEach { check(it.deleteRecursively()) }
+        File(c.cacheDir, "voice-exports").listFiles().orEmpty().forEach { it.deleteRecursively() }
     }
 
     /** Device only preference: the leftover recording ids the user chose to keep. Never part of a backup (see BackupArchive.settings, which names its keys). */

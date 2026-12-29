@@ -252,7 +252,7 @@ class DiscardedSweepTest {
         runBlocking { notes().let { assertTrue(it.save(TranscriptEntry(id = "n", text = "words", recordingId = id), it.policy())) } }
         whileRecording(id) { saving(false) }
         DiscardedTakes.sweep(app)
-        assertTrue(store.exists(id))
+        assertEquals("not even marked", "recording", store.get(id).status)
     }
     @Test fun aNotedTakeIsNotDeletedWhileANoteCannotBeRead() {
         val writer = notes()
@@ -261,7 +261,29 @@ class DiscardedSweepTest {
         val id = recording("a")
         whileRecording(id) { saving(false) }
         DiscardedTakes.sweep(app)
-        assertTrue(store.exists(id))
+        assertEquals("not even marked", "recording", store.get(id).status)
+    }
+    /** The sweep reads the notes before it takes a take: [during] runs at that read, once. */
+    private fun sweepWith(id: String, during: () -> Unit) {
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val writer = TranscriptRepository.createForTest(app, AesHistoryCipher { key })
+        runBlocking { assertTrue(writer.save(TranscriptEntry(id = "other", text = "words"), writer.policy())) }
+        whileRecording(id) { saving(false) }
+        var ran = false
+        // A cipher asks for its key once, at its first use: the sweep's read of the note.
+        TranscriptRepository.createForTest(app, AesHistoryCipher { ran = true; during(); key })
+        DiscardedTakes.sweep(app)
+        assertTrue("the hook ran", ran)
+    }
+    @Test fun savingSwitchedBackOnDuringTheSweepKeepsTheTake() {
+        val id = recording("a")
+        sweepWith(id) { app.appPrefs().edit().putBoolean("save_history", true).commit() }
+        assertEquals("recording", store.get(id).status)
+    }
+    @Test fun aNoteForgottenDuringTheSweepKeepsTheTake() {
+        val id = recording("a")
+        sweepWith(id) { saving(true); saving(false) }
+        assertEquals("recording", store.get(id).status)
     }
     @Test fun historySettingGuardHasOneWriter() {
         val writers = File("src/main/kotlin").walkTopDown().filter { it.extension == "kt" && Regex("putBoolean\\(\\s*\"save_history\"").containsMatchIn(it.readText()) }.map { it.name }.toList()

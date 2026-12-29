@@ -15,7 +15,7 @@ import kotlinx.coroutines.runBlocking
  * | Marked | Status [VoiceRecording.DISCARDED], and it stays once stored, unless a save of that same take succeeds (history is then on): it becomes `complete` and syncs. Written by the capture thread instead of `saved`; at the end of transcription instead of `complete` or `saved`; when a cancelled take cannot be deleted; or by [purge]. Sync refuses a marked take before every request; Notes, the sample list, the archive export and the Google backup leave it out. |
  * | Queued | A `serverUrl` that is not blank means a copy may exist. Only sync writes it, before its first request (older versions also wrote the selected speech service's address as a take started, which cannot be told apart, so it counts). The server delete is queued before the phone copy goes. If it cannot be queued, the phone copy stays. |
  * | Deleted | Only after the mark and the queue. A record that cannot be read is kept. A take marked at the end of transcription is deleted when its result is closed, so it can still be polished again. A successful Save, Retry or polish of it with history back on keeps it instead. |
- * | Cut off | Every take that is being recorded as saving is switched off is noted ([setHistory]). Switching it on again forgets the note. If the app is stopped before the take ends, the next start marks a noted take that is still unfinished and no meeting. A take cut off while history was on is not noted, so it is kept. |
+ * | Cut off | Every take that is being recorded as saving is switched off is noted ([setHistory]). Switching it on again forgets the note. If the app is stopped before the take ends, the next start deletes a noted take that is still unfinished, no meeting and named by no note. A take cut off while history was on is not noted, so it is kept. |
  * | Swept | Whatever is still marked is tried again at each app start ([sweep]), unless a job has it or a stored note names it. Until then the leftover audio row counts it, also with history off; Keep never hides it. |
  * | Removed by hand | The person may delete it there ([remove]). The phone copy goes. If a server delete was needed and could not be queued, they are told a copy may still be on that server ([Removal.COPY_MAY_REMAIN]). |
  * | Held | Not marked, only waiting ([held]): while history is off, a recording that is not a meeting and not settled is neither synced nor backed up. Not settled: `interrupted`, `transcribing`, or not `complete` while a take with it is running (recording, transcribing or still storing). It goes on a later pass once it ended as kept or history is on again. Nothing is deleted, and a backup keeps the copy it already has. |
@@ -35,16 +35,23 @@ internal object DiscardedTakes {
         val ids=if(on)emptySet() else noted(p)+LiveWork.jobs.value.filter {it.kind==LiveKind.TAKE_WRITE}.map {it.id}
         p.edit().putBoolean("save_history",on).apply {if(ids.isEmpty())remove(SWITCHED_OFF) else putStringSet(SWITCHED_OFF,ids)}.apply()
     }
-    /** Marks the noted takes that never ended. One that cannot be checked or written stays noted for the next start. */
-    private fun markCutOff(c:Context,store:VoiceRecordingStore) {
+    /**
+     * Deletes the noted takes that never ended. A take a note names, or an unreadable note might name, is not marked, and one that cannot be checked
+     * or written stays noted for the next start. The setting and the note are read again under the lock that [setHistory] takes, around each take, so
+     * saving switched back on during the sweep keeps it.
+     */
+    private fun deleteCutOff(c:Context,store:VoiceRecordingStore) {
         val p=c.appPrefs()
-        if(p.getBoolean("save_history",true))return
         val done=noted(p).filter {id->
             !LiveWork.isLive(id) && runCatching {
-                if(store.exists(id) && !MeetingRuntime.get(c).hasMeetingRow(id))store.modifyIf(id) {
-                    if(it.status=="recording" || it.status=="interrupted")it.copy(status=VoiceRecording.DISCARDED) else null
+                if(!store.exists(id) || MeetingRuntime.get(c).hasMeetingRow(id))true
+                else if(namedByANote(c,id))false
+                else synchronized(notedLock) {
+                    if(p.getBoolean("save_history",true) || id !in noted(p))false
+                    else store.get(id).status.let {it!="recording" && it!="interrupted"} ||
+                        purge(store,id,{record->VoiceDeletionQueue.enqueue(c,record)}) || store.get(id).status==VoiceRecording.DISCARDED
                 }
-            }.isSuccess
+            }.getOrDefault(false)
         }
         if(done.isEmpty())return
         synchronized(notedLock) {p.edit().putStringSet(SWITCHED_OFF,noted(p)-done.toSet()).apply()}
@@ -87,8 +94,8 @@ internal object DiscardedTakes {
      */
     fun sweep(c:Context) {
         val store=VoiceRecordingStore.get(c)
-        markCutOff(c,store)
         val marked=pending(store)
+        deleteCutOff(c,store)
         if(c.appPrefs().getBoolean("save_history",true)) {
             val saved=marked.filter {id->
                 runCatching {!MeetingRuntime.get(c).hasMeetingRow(id) && runBlocking {TranscriptRepository.get(c).audioUsers(id)}.ids.isNotEmpty()}.getOrDefault(false)

@@ -328,6 +328,7 @@ object Connections {
         val moved = orphans || (old != null && connectionOrigin(old.baseUrl) != connectionOrigin(connection.baseUrl))
         // One commit: the holds (raw, with no whole flow validation that a dangling sibling step could trip), the cleared
         // writing choice and the connection itself. Nothing can route to the new address between them.
+        val oldKey = SecureKeyStorage.profileApiKey(c, connection.id)
         // Fails closed: the old provider's key is cleared first, so a later key write that fails leaves no key, never old key plus new address.
         if (moved) SecureKeyStorage.saveProfileApiKey(c, connection.id, "")
         val edit = p.edit()
@@ -347,6 +348,8 @@ object Connections {
         SecureKeyStorage.saveProfileApiKey(c, connection.id, key)
         // The mirror copied the key of the old address. It is written again below when this connection still comes first.
         if (moved && mirroredHere) runCatching { SecureKeyStorage.saveServerApiKey(c, "") }
+        // The copies an upgrade left of the key or the address that was replaced.
+        if (moved || oldKey != key) runCatching { clearMergedSlots(c, connection.id); clearReplacedCopies(c, oldKey) }
         // Paired again, or another connection with a forgotten server's address and key: those are wanted now.
         PairedForgets.allow(connection.baseUrl, key)
         // Best effort: the legacy mirror follows the flow's first usable step. A failure here cannot undo or skip a hold.
@@ -441,6 +444,7 @@ object Connections {
             if (SecureKeyStorage.groqApiKey(c) == removedKey) SecureKeyStorage.saveGroqApiKey(c, "")
             if (SecureKeyStorage.cleanupApiKey(c) == removedKey) SecureKeyStorage.saveCleanupApiKey(c, "")
         }
+        clearMergedSlots(c, connection.id)
         SecureKeyStorage.saveProfileApiKey(c, connection.id, "")
         write(c, all(c).filterNot { it.id == connection.id })
     }
@@ -502,14 +506,62 @@ object Connections {
         return true
     }
 
+    /** The connection that each merged older profile became ([RoutingMigration.ALIASES_KEY]). */
+    private fun aliases(c: Context): Map<String, String> = runCatching {
+        val json = JsonGuard.objectValue(c.appPrefs().getString(RoutingMigration.ALIASES_KEY, null)!!)
+        json.keys().asSequence().associateWith { json.getString(it) }
+    }.getOrDefault(emptyMap())
+
+    /** The key slots of the older profiles merged into [id]. Each holds a copy of its key, and no connection reads one. */
+    private fun mergedSlots(c: Context, id: String): List<String> {
+        val kept = all(c).map { it.id }.toSet()
+        return aliases(c).filter { (profile, target) -> target == id && profile != id && profile !in kept }.keys.toList()
+    }
+
+    private fun clearMergedSlots(c: Context, id: String) = mergedSlots(c, id).forEach { SecureKeyStorage.saveProfileApiKey(c, it, "") }
+
+    /** The older Groq and cleanup slots that copied [replaced], once no connection uses that key. */
+    private fun clearReplacedCopies(c: Context, replaced: String) {
+        if (replaced.isBlank() || all(c).any { SecureKeyStorage.profileApiKey(c, it.id) == replaced }) return
+        if (SecureKeyStorage.groqApiKey(c) == replaced) SecureKeyStorage.saveGroqApiKey(c, "")
+        if (SecureKeyStorage.cleanupApiKey(c) == replaced) SecureKeyStorage.saveCleanupApiKey(c, "")
+    }
+
     /**
-     * At app start: removes a mirrored key that no connection owns, which an earlier version could leave behind. The mirror is in use only while
-     * a connection is noted as selected or an older build would not use the phone. Waits for the routing migration, which may still need it.
+     * At app start: removes key copies that an earlier version could leave behind. Waits for the routing migration, which may still need them.
+     * A merged profile's slot goes when its connection is gone or now has another key. The mirrored key goes unless it may still be needed.
      */
-    fun dropUnownedMirrorKey(c: Context) {
+    fun dropUnownedKeyCopies(c: Context) {
         val p = c.appPrefs()
         if (p.getInt(RoutingMigration.VERSION_KEY, 0) < 2) return
-        if (p.getString("selected_speech_profile", null) == null && p.getBoolean("use_local", true)) SecureKeyStorage.saveServerApiKey(c, "")
+        val list = all(c)
+        val ids = list.map { it.id }.toSet()
+        val merged = aliases(c)
+        merged.forEach { (profile, target) ->
+            if (profile == target || profile in ids) return@forEach
+            // A key that cannot be read right now is not taken for a different one.
+            val stale = target !in ids || runCatching {
+                SecureKeyStorage.profileApiKey(c, profile) != SecureKeyStorage.readableProfileApiKey(c, target)
+            }.getOrDefault(false)
+            if (stale) SecureKeyStorage.saveProfileApiKey(c, profile, "")
+        }
+        val selected = p.getString("selected_speech_profile", null)
+        if (selected != null && (merged[selected] ?: selected) in ids) return
+        // With no selection noted, an older build that would not use the phone would use the mirror.
+        if (selected == null && !p.getBoolean("use_local", true)) return
+        if (!mayBeOnlyServerKey(c, list)) SecureKeyStorage.saveServerApiKey(c, "")
+    }
+
+    /**
+     * Whether the mirrored key may be the one copy of an own server's token: a server is switched on, the old migration made no paired connection,
+     * no connection holds the key, and the address is not a public provider's.
+     */
+    private fun mayBeOnlyServerKey(c: Context, list: List<Connection>): Boolean {
+        val p = c.appPrefs()
+        if (!p.getBoolean("server_enabled", false) || list.any { it.kind == ConnectionKind.PAIRED }) return false
+        if (p.getString("server_url", "").orEmpty().toHttpUrlOrNull()?.host in RoutingMigration.HOST_NAMES) return false
+        val mirrored = SecureKeyStorage.serverApiKey(c)
+        return mirrored.isBlank() || list.none { SecureKeyStorage.profileApiKey(c, it.id) == mirrored }
     }
 
     /** Connections no route uses. The paired server is never listed. */
