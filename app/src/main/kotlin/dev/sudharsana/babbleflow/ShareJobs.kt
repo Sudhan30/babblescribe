@@ -330,7 +330,7 @@ internal fun atomicWrite(file: File, bytes: ByteArray) {
 }
 
 /**
- * Recordings that may have a copy on a server although their own record says nothing of it: an archive restore clears the server fields. A small id list
+ * Recordings that may have a copy on a server although their own record may say nothing of it: an archive restore resets the uploaded count. A small id list
  * in app private storage beside the library, written with [androidx.core.util.AtomicFile]. A delete that leaves the server copy keeps the shared origin
  * of these. A list that cannot be read answers yes for every id (the origin stays).
  */
