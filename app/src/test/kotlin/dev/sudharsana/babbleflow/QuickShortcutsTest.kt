@@ -2,11 +2,13 @@ package dev.sudharsana.babbleflow
 
 import android.Manifest
 import android.app.KeyguardManager
+import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.RemoteViews
 import android.widget.TextView
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -312,6 +314,25 @@ class QuickShortcutsTest {
         val view = QuickWidget.views(app, true, null, historyOn = false).apply(app, FrameLayout(app))
         assertFalse(app.getString(R.string.quick_widget_no_notes) in texts(view))
         assertEquals(listOf(app.getString(R.string.quick_widget_record)), texts(view))
+    }
+
+    // The only thing that draws a placed widget after a restart, since the provider listens for no boot broadcast.
+    @Test fun `an update broadcast draws a placed widget`() {
+        val widgets = shadowOf(AppWidgetManager.getInstance(app))
+        val id = widgets.createWidget(QuickRecordWidgetProvider::class.java, R.layout.widget_quick_record_empty)
+        // Placing it can already draw it (the widget watcher), so let that finish and blank it again: only the broadcast is left to draw it.
+        repeat(100) { idle(); Thread.sleep(10) }
+        AppWidgetManager.getInstance(app).updateAppWidget(id, RemoteViews(app.packageName, R.layout.widget_quick_record_empty))
+        assertEquals(emptyList<String>(), texts(widgets.getViewFor(id)))
+        app.sendBroadcast(Intent(app, QuickRecordWidgetProvider::class.java).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(id)))
+        // The redraw runs on its own thread.
+        val deadline = System.currentTimeMillis() + 10_000
+        while (app.getString(R.string.quick_widget_record) !in texts(widgets.getViewFor(id)) && System.currentTimeMillis() < deadline) {
+            idle()
+            Thread.sleep(20)
+        }
+        assertTrue(app.getString(R.string.quick_widget_record) in texts(widgets.getViewFor(id)))
     }
 
     @Test fun `the widget never falls back to text`() {
