@@ -14,9 +14,9 @@ SCRIPTS = Path(__file__).resolve().parent.parent
 ROOT = SCRIPTS.parent
 CHECK = SCRIPTS / "check_apk_signer.py"
 sys.path.insert(0, str(SCRIPTS))
-import build_site  # noqa: E402
+import app_cert  # noqa: E402
 
-PINNED = build_site.APP_CERT_SHA256
+PINNED = app_cert.APP_CERT_SHA256
 OTHER = "14:FD:85:CC:36:37:70:5E:A1:D1:C4:63:B1:3B:29:E7:06:A4:4D:E9:A7:F4:48:E0:2C:0C:52:CB:70:22:94:A8"  # the debug key
 
 

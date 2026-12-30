@@ -4,7 +4,7 @@
 Usage: check_apk_signer.py <apk> [--apksigner PATH]
 
 Runs `apksigner verify --print-certs <apk>`, reads every "certificate SHA-256 digest" line and exits 0 only when
-there is at least one and each equals build_site.APP_CERT_SHA256 (the public release certificate fingerprint).
+there is at least one and each equals app_cert.APP_CERT_SHA256 (the public release certificate fingerprint).
 Colons and letter case are ignored. A line that names a digest but does not parse as plain hex fails the check, so a
 future apksigner that annotates a signer line cannot hide a second signer. Exit 1, with a plain message, when apksigner
 is missing or fails, prints no digest, or prints a different one. Every message names the apksigner that ran. An APK signed with the wrong key cannot update any existing install, so
@@ -26,8 +26,8 @@ DIGEST_LINE = re.compile(r"certificate SHA-256 digest:\s*([0-9A-Fa-f:]+)\s*$", r
 
 
 def pinned_fingerprint():
-    """Read APP_CERT_SHA256 from build_site.py by path, so build_site.py needs no change and no sys.path entry."""
-    spec = importlib.util.spec_from_file_location("build_site", HERE / "build_site.py")
+    """Read APP_CERT_SHA256 from app_cert.py by path: python3 -I keeps this folder off sys.path."""
+    spec = importlib.util.spec_from_file_location("app_cert", HERE / "app_cert.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.APP_CERT_SHA256

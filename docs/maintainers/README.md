@@ -16,16 +16,15 @@ The folder `docs/maintainers/local/` is ignored by git. It is where a maintainer
 
 The full gate is in `AGENTS.md`, Build and test. While you work, run only the test classes for what you changed and name the flavor, for example `./gradlew :app:testOssDebugUnitTest --tests '<class>'`. Notes on tests that are known to be sensitive to load are in [testing.md](testing.md). The checks that must pass on a real phone before a feature is switched on are in [device-checks.md](device-checks.md).
 
-For docs and site changes:
+For docs changes:
 
 * `scripts/check-brand.sh`
 * `python3 -I scripts/render_privacy.py --check`
-* `python3 -I scripts/build_site.py`
 * `python3 -I -m unittest discover -s scripts/tests`
 
 The brand job in `.github/workflows/build-apk.yml` runs the full list of script checks: the brand check, `py_compile`, the unit tests above, the privacy check, `scripts/check-listing.sh`, `scripts/check_test_seams.py` and `scripts/check_locales.py`. Run the ones that fit your change.
 
-`docs/privacy.html` is generated from `PRIVACY.md` by `python3 -I scripts/render_privacy.py`. Never edit it by hand.
+`docs/privacy.html` is generated from `PRIVACY.md` by `python3 -I scripts/render_privacy.py`. Never edit it by hand. The website is maintained separately, and the privacy page there must be updated when `PRIVACY.md` changes.
 
 ## Releases
 

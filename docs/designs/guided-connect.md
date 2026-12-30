@@ -187,6 +187,8 @@ Failure cases:
 
 Website changes (`scripts/build_site.py`):
 
+*Note 2026-12-30: the website is now maintained separately, so the site files named here are no longer in this repository.*
+
 *   `/.well-known/assetlinks.json` with the release signing certificate fingerprint (SHA-256 starting 69:F9:A8:5E). Play App Signing uses the same release key (owner answer Q3), so one fingerprint covers GitHub and Play installs;
 *   the `/connect/openrouter` fallback page.
 

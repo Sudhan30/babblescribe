@@ -1,8 +1,8 @@
 """Public text must not say every polished result is checked for a changed negation.
 
 Since 0.33.3 a polishing reply from a cloud connection skips that one check (the owner's decision of
-2026-12-02; DictationCleanupRoute.skipsNegationCheck). The site FAQ, llms.txt, the store listing and
-AGENTS.md must say so, or say nothing about negation for polishing. Run:
+2026-12-02; DictationCleanupRoute.skipsNegationCheck). The store listing and AGENTS.md must say so,
+or say nothing about negation for polishing. Run:
 python3 -I -m unittest discover -s scripts/tests
 """
 import re
@@ -14,8 +14,6 @@ KOTLIN = ROOT / "app/src/main/kotlin/dev/sudharsana/babbleflow/AutomaticCleanup.
 
 # The public places that describe polishing results. docs/adr/0009 keeps the old text as history on purpose.
 PUBLIC = [
-    "site/index.html",
-    "scripts/build_site.py",
     "play/listing/en-US/full_description.txt",
     "AGENTS.md",
 ]
@@ -61,10 +59,6 @@ class PolishingClaimsTest(unittest.TestCase):
     def test_the_code_still_has_the_exception_the_docs_describe(self):
         # If the exception is removed from the code, the docs above must change in the same PR.
         self.assertIn("fun skipsNegationCheck()", KOTLIN.read_text(encoding="utf-8"))
-
-    def test_polishing_is_still_described_as_off_by_default(self):
-        self.assertIn("off by default", read("site/index.html"))
-        self.assertIn("Off by default", read("scripts/build_site.py"))
 
 
 if __name__ == "__main__":

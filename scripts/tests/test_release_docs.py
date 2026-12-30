@@ -10,9 +10,9 @@ REPO_FLAG = "--repo Sudhan30/babblescribe"
 DOCS = ("AGENTS.md", "docs/RELEASING.md")
 FINGERPRINT_PREFIX = "69:F9:A8:5E"
 
-spec = importlib.util.spec_from_file_location("build_site", ROOT / "scripts" / "build_site.py")
-build_site = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(build_site)
+spec = importlib.util.spec_from_file_location("app_cert", ROOT / "scripts" / "app_cert.py")
+app_cert = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(app_cert)
 
 
 def lines(name):
@@ -90,7 +90,7 @@ class ReleaseDocs(unittest.TestCase):
             self.assertGreaterEqual(found, 1, f"{name} has no sentence that compares the certificate digest")
 
     def test_the_four_byte_prefix_only_appears_inside_the_full_value(self):
-        full = build_site.APP_CERT_SHA256
+        full = app_cert.APP_CERT_SHA256
         for name in DOCS:
             for line in lines(name):
                 if FINGERPRINT_PREFIX in line:
@@ -101,7 +101,7 @@ class ReleaseDocs(unittest.TestCase):
         block = text.split("### Fingerprints (public values)", 1)[1]
         release = block.split("**Release key**", 1)[1].split("**Debug keystore**", 1)[0]
         found = re.findall(r"SHA-256 `([0-9A-F:]+)`", release)
-        self.assertEqual(found, [build_site.APP_CERT_SHA256])
+        self.assertEqual(found, [app_cert.APP_CERT_SHA256])
 
     def test_docs_point_at_the_scripts_that_check_a_release(self):
         releasing = (ROOT / "docs/RELEASING.md").read_text()

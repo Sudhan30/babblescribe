@@ -2,7 +2,7 @@
 
 Run: python3 -I -m unittest discover -s scripts/tests
 
-The scan reads every tracked Markdown, shell, Python and HTML file under docs/, scripts/, site/,
+The scan reads every tracked Markdown, shell, Python and HTML file under docs/, scripts/,
 tools/ (when it exists) and the repository root. It flags home directory paths and paths under
 the system state directory. It matches Windows paths (single or doubled backslashes), a home folder
 directly under one of the listed common parent folders (HOME_PARENTS below) plus the macOS data
@@ -68,7 +68,7 @@ PATTERNS = (
 )
 
 SUFFIXES = {".md", ".sh", ".py", ".html"}
-SCANNED_DIRS = ("docs", "scripts", "site", "tools")
+SCANNED_DIRS = ("docs", "scripts", "tools")
 
 
 def find_private_details(line):

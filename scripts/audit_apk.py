@@ -4,7 +4,7 @@
 Uses the installed Android SDK, Java and readelf. Never uploads the APK or prints
 matched credential values.
 
-A release needs the signing certificate: --pinned-certificate (the public release fingerprint in build_site.py)
+A release needs the signing certificate: --pinned-certificate (the public release fingerprint in app_cert.py)
 or --certificate FINGERPRINT. --no-signature runs every other check, for the unsigned APKs that CI builds, and
 says in its output that the certificate was not checked. One of the three must be given.
 """

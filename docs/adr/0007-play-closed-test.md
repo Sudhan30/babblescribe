@@ -284,6 +284,7 @@ Then 0.17.0 (versionCode 27 or higher) to the internal track after P1 to P6 and 
 * **Personal voice: hidden in the Play build** for the closed test, kept in own APK builds. Revisit after production access.
 * **Privacy policy URL: on the blog,** `https://blog.sudharsana.dev/babblescribe/privacy` (replaces the sudharsana.dev path above).
   * *Update 2026-11-07: the privacy policy now lives at `https://babblescribe.com/privacy/`, served by a Cloudflare Worker built from `PRIVACY.md` (`scripts/build_site.py`).*
+  * *Update 2026-12-30: the website is now maintained separately, so that script is no longer in this repository.*
 * Release key: 3072 bit RSA, SHA384withRSA, valid to 2054. PEPK accepts it as the app signing key.
 
 ## Owner questions
