@@ -43,7 +43,7 @@ import dev.sudharsana.babbleflow.ui.theme.Spacing
         modifier.fillMaxWidth()
             .semantics { this[TopBarLiftedKey] = lifted }
             .drawBehind { if (lifted) drawLine(hairline, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1.dp.toPx()) }
-            .statusBarsPadding().heightIn(min = 64.dp)
+            .statusBarsPadding().clearOfSideEdges().heightIn(min = 64.dp)
             .padding(start = if (onBack != null) Spacing.s8 else Spacing.gutter, end = Spacing.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {

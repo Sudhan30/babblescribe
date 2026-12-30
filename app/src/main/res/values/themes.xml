@@ -26,7 +26,7 @@
         <item name="colorOutline">@color/bf_outline</item>
         <item name="colorOutlineVariant">@color/bf_hairline</item>
 
-        <!-- Window and system bars: paper behind everything, icons that stay readable on it. Activities draw behind the bars. -->
+        <!-- Window: paper behind everything. Activities draw behind clear system bars and set the icons from the app's own Appearance choice; these light icons cover the start window. -->
         <item name="android:windowBackground">@color/bf_background</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
