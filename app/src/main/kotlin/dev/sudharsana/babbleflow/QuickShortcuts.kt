@@ -288,7 +288,9 @@ internal object QuickWidget {
 /**
  * The home screen widget. Exported because a widget host must reach it; it acts on nothing but a redraw and takes no extras.
  * After a restart Android sends it an update once the user unlocks (the app is not direct boot aware), so it needs no boot broadcast.
- * Keep it that way: Play warns about a boot receiver in an app that has data sync foreground services.
+ * Keep it that way: Play warns about a boot receiver in an app that has data sync foreground services. So with no widget placed, a restart no
+ * longer starts the app process for us: what [BabbleFlowApplication] does at start (the shared audio paused notice, the sweeps of stale private
+ * takes, discarded takes and old exports) then waits for the next start.
  */
 class QuickRecordWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
