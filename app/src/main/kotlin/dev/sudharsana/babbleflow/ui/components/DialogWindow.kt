@@ -1,6 +1,5 @@
 package dev.sudharsana.babbleflow.ui.components
 
-import android.graphics.Color
 import java.util.WeakHashMap
 import dev.sudharsana.babbleflow.R
 import androidx.compose.ui.semantics.semantics
@@ -53,7 +52,8 @@ import androidx.core.view.WindowCompat
  */
 internal fun applyEdgeToEdgeWindow(window: Window, dimAmount: Float?, lightBarIcons: Boolean?) {
     window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-    WindowCompat.setDecorFitsSystemWindows(window, false)
+    // No decor fitting, transparent bars with no contrast shade and drawing into the display cutout, on every Android version.
+    WindowCompat.enableEdgeToEdge(window)
     // minSdk is 30, so the fit insets attributes always exist.
     val attributes = window.attributes
     attributes.fitInsetsTypes = 0
@@ -68,11 +68,6 @@ internal fun applyEdgeToEdgeWindow(window: Window, dimAmount: Float?, lightBarIc
     // icon colour of the dim behind it (white on a light page).
     window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
     if (dimAmount != null) window.setDimAmount(dimAmount)
-    @Suppress("DEPRECATION")
-    window.statusBarColor = Color.TRANSPARENT
-    @Suppress("DEPRECATION")
-    window.navigationBarColor = Color.TRANSPARENT
-    window.isNavigationBarContrastEnforced = false
     if (lightBarIcons != null) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.isAppearanceLightStatusBars = lightBarIcons

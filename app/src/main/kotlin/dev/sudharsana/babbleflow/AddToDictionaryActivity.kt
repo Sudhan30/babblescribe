@@ -27,10 +27,11 @@ class AddToDictionaryActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        drawBehindSystemBars()
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         if (!accept(intent)) return
         setContent {
-            // A ComponentActivity, not an AppCompat one: only this Compose content follows the Appearance choice; the window and system bars follow the phone.
+            // A ComponentActivity, not an AppCompat one: its resources follow the phone, so the content and the bar icons read the Appearance choice.
             BabbleFlowTheme(appearanceIsDark(AppearanceMode.read(this))) {
                 AddToDictionaryDialog(selected, onAdd = ::add, onDismiss = ::finish)
                 replacing?.let { entry ->

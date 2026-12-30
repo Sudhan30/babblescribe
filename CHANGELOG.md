@@ -7,6 +7,10 @@ Entries are user-facing only: fixes, bugs, improvements and features. No interna
 (CI changes, release cleanup, repo housekeeping). If it would mean nothing to someone who just installed
 the app, it does not belong here.
 
+## Unreleased
+
+* Fixed: on Android 14 and older the app now draws behind the status and navigation bars like it does on newer phones, and in landscape nothing sits under the camera cutout or the side navigation buttons.
+
 ## 0.36.0: Steadier dictation and safer sync
 
 * Changed: recordings now sync to your paired server even when speech runs on your phone, including most already on your phone. The first sync can be large and may use mobile data. Turn it off in Settings, Advanced, My GPU server.

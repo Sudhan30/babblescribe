@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,10 +68,14 @@ class ShareAudioActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        drawBehindSystemBars()
         // Another app's window drawn over this one must not receive the user's taps for it: Start sends audio.
         window.decorView.filterTouchesWhenObscured = true
         setContent {
-            BabbleFlowTheme(appearanceIsDark(AppearanceMode.read(this))) {
+            val dark = appearanceIsDark(AppearanceMode.read(this))
+            // This activity is not recreated when the phone switches between light and dark, so the bar icons are set again here.
+            SideEffect { drawBehindSystemBars() }
+            BabbleFlowTheme(dark) {
                 when (val s = screen) {
                     Screen.Loading -> Unit
                     is Screen.Sheet -> ShareSheet(this, s.uris.size, s.notFitting, s.totalMs, working, ::start, ::finish, factsFactory?.invoke(this) ?: remember { RealShareFacts(this) })

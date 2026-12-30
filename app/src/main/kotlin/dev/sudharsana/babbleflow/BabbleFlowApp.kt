@@ -34,6 +34,7 @@ import androidx.navigation.NavBackStackEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import dev.sudharsana.babbleflow.ui.components.clearOfSideEdges
 import dev.sudharsana.babbleflow.ui.components.AppTopBar
 import dev.sudharsana.babbleflow.ui.components.LocalTopBarLift
 import dev.sudharsana.babbleflow.ui.components.NoticeHost
@@ -311,7 +312,7 @@ private fun NavBackStackEntry?.holdsTyping()=holdsNoteTyping() || this?.savedSta
         LaunchedEffect(backEntry?.id) {topBarLift.reset()}
         CompositionLocalProvider(LocalTopBarLift provides topBarLift) {
         Scaffold(containerColor=MaterialTheme.colorScheme.background,
-            snackbarHost={NoticeHost(snackbar)},
+            snackbarHost={NoticeHost(snackbar,Modifier.clearOfSideEdges())},
             topBar={
                 if(screen==Routes.HOME) AppTopBar(stringResource(R.string.app_name),
                     leading={Icon(painterResource(R.drawable.ic_brand_mark),null,Modifier.size(28.dp),tint=MaterialTheme.colorScheme.primary)})
@@ -324,7 +325,8 @@ private fun NavBackStackEntry?.holdsTyping()=holdsNoteTyping() || this?.savedSta
             }
         ) { padding ->
             Box(
-                Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
+                // The bars pad their own contents for a side cutout, so their backgrounds reach the edge. Pages do it here.
+                Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().clearOfSideEdges(),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Box(Modifier.widthIn(max = APP_MAX_CONTENT_WIDTH).fillMaxSize().testTag("app-content-frame")) {

@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 import dev.sudharsana.babbleflow.ui.components.AdaptiveAlertDialog
+import dev.sudharsana.babbleflow.ui.components.clearOfSideEdges
 import dev.sudharsana.babbleflow.ui.rememberReducedMotion
 import dev.sudharsana.babbleflow.ui.theme.BabbleMotion
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,7 +78,7 @@ import kotlin.math.sin
                     shape=androidx.compose.foundation.shape.RoundedCornerShape(topStart=22.dp, topEnd=22.dp),
                     modifier=Modifier.fillMaxWidth().weight(1f, fill = false)
                 ) {
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=20.dp, vertical=12.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.fillMaxWidth().clearOfSideEdges().verticalScroll(rememberScrollState()).padding(horizontal=20.dp, vertical=12.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.align(Alignment.CenterVertically), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 Box(Modifier.size(10.dp).clip(CircleShape).background(BabbleScribe.colors.recording))
@@ -131,7 +132,7 @@ import kotlin.math.sin
                 val expiresMs=errorBannerLifetimeMs(state)
                 if(expiresMs!=null)LaunchedEffect(state.sessionId,state.phase) {kotlinx.coroutines.delay(expiresMs);dismissError(state.sessionId)}
                 if(!dismissed)Surface(modifier=Modifier.weight(1f, fill = false), color=MaterialTheme.colorScheme.primaryContainer) {
-                    Row(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=5.dp).testTag("bar-banner"),verticalAlignment=Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clearOfSideEdges().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=5.dp).testTag("bar-banner"),verticalAlignment=Alignment.CenterVertically) {
                         if(state.phase==StudioPhase.PROCESSING)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp)
                         else Icon(when(state.phase) {StudioPhase.ERROR->Icons.Rounded.ErrorOutline;else->Icons.Rounded.CheckCircle},null,Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
@@ -151,7 +152,8 @@ import kotlin.math.sin
             val notes=stringResource(R.string.bar_notes)
             val settings=stringResource(R.string.bar_settings)
             // Material's short navigation bar: Home, Notes, one large Record button, Settings.
-            ShortNavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
+            // Material keeps the buttons clear of a side cutout and side navigation buttons; the surface reaches the edge.
+            ShortNavigationBar(Modifier.testTag("bottom-bar"),containerColor=MaterialTheme.colorScheme.surface) {
                 BarSlots.forEach {slot->
                     when(slot) {
                         BarSlot.RECORD->Box(Modifier.fillMaxHeight(),contentAlignment=Alignment.Center) {

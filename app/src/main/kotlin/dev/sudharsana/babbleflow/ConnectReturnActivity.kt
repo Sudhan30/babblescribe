@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 class ConnectReturnActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        drawBehindSystemBars()
         val address = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
         // Taken before the sign in is used up: the setup that started it names the screen to bring forward.
         val opener = BrowserPanel.session?.opener

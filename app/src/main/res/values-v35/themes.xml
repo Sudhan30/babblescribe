@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 15 and newer always draw behind the bars, so no bar colour is named here (values/themes.xml). -->
+    <style name="Theme.BabbleScribe" parent="Base.Theme.BabbleScribe" />
+</resources>

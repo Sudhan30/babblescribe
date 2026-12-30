@@ -1,6 +1,7 @@
 package dev.sudharsana.babbleflow
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 
@@ -8,6 +9,10 @@ import androidx.appcompat.app.AppCompatActivity
 open class BabbleFlowActivity(private val initialScreen: String = "home") : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        drawBehindSystemBars()
+        // The keyboard must arrive as an inset that the content pads itself by, not move the whole window (needed before Android 15).
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         RoutingMigration.ensure(this)
         VoiceSyncWorker.schedule(this)
         // A meeting that was recording when the process died is marked interrupted, and the user is offered Continue or Finish.
