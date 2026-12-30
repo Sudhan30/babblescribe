@@ -107,9 +107,9 @@ def json_ld(index_html: str) -> str:
             "softwareRequirements": "Android 11 or newer, ARM64 phone",
             "applicationCategory": "ProductivityApplication",
             "description": (
-                "Private voice typing for Android. Dictate in any app with the voice keyboard or the floating mic. "
-                "Speech is recognised on the phone, on your own server, or by a service you choose, and polishing can "
-                "run on the phone. Many languages, no ads, no tracking, no account."
+                "Offline voice typing for Android after one speech model download. Dictate in any app with the voice keyboard "
+                "or the floating mic. Speech is recognised on the phone, on your own server, or by a service you choose, and "
+                "polishing can run on the phone. Many languages, no ads, no tracking, no account."
             ),
             "isAccessibleForFree": True,
             "downloadUrl": "https://github.com/Sudhan30/babblescribe/releases/latest",
@@ -136,7 +136,7 @@ def json_ld(index_html: str) -> str:
 def llms_txt() -> str:
     return f"""# BabbleScribe
 
-> Private voice typing for Android. Dictate in any app with a voice keyboard or a floating mic. Speech is recognised on the phone, on your own server, or by a service you choose. No ads, no tracking, no account.
+> Offline voice typing for Android after one speech model download, and private by design. Dictate in any app with a voice keyboard or a floating mic. Speech is recognised on the phone, on your own server, or by a service you choose. No ads, no tracking, no account.
 
 ## Key facts
 

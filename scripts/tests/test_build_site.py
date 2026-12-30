@@ -382,6 +382,23 @@ class BuildSiteTest(unittest.TestCase):
                        "swipe to pin", "On this phone only"):
             self.assertIn(phrase, text)
 
+    def test_title_and_descriptions_lead_with_offline_voice_typing(self):
+        page = self.files["/"][1].decode()
+        title = "BabbleScribe: Offline voice typing for Android"
+        self.assertIn(f"<title>{title}</title>", page)
+        for key in ('property="og:title"', 'name="twitter:title"'):
+            self.assertIn(f'<meta {key} content="{title}">', page)
+        for key in ('name="description"', 'property="og:description"', 'name="twitter:description"'):
+            text = re.search(rf'<meta {key} content="([^"]+)">', page).group(1)
+            # Offline is true only for speech on the phone, after its model is there, and the text must say both.
+            self.assertTrue(text.startswith("Offline voice typing on your Android phone after one speech model download."), key)
+        app = next(n for n in self.ld_graph() if n["@type"] == "SoftwareApplication")
+        self.assertTrue(app["description"].startswith("Offline voice typing for Android after one speech model download."))
+        self.assertIn("> Offline voice typing for Android after one speech model download", self.files["/llms.txt"][1].decode())
+        body = visible(page).lower()
+        for phrase in ("offline voice typing", "offline dictation", "speech to text"):
+            self.assertEqual(1, body.count(phrase), f"{phrase!r} is written once, in a sentence")
+
     def test_keyword_section_present(self):
         text = visible(self.files["/"][1].decode())
         self.assertIn("Private voice typing on Android", text)
