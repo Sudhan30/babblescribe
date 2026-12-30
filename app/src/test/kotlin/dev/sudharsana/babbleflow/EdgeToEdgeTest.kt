@@ -14,6 +14,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.core.graphics.Insets
 import androidx.core.view.DisplayCutoutCompat
 import androidx.core.view.ViewCompat
@@ -90,20 +91,39 @@ class EdgeToEdgeTest {
         ViewCompat.dispatchApplyWindowInsets(root, insets)
     }.also { compose.waitForIdle() }
 
-    @Test fun `the main screen clears a side cutout and a side navigation bar exactly once`() {
+    /** The main screen on [route] with a cutout on the left and the navigation buttons on the right. */
+    private fun mainScreen(route: String): Pair<View, Float> {
         val app = compose.activity
         app.appPrefs().edit().clear().putString(FirstRun.KEY, "phone").commit()
         compose.runOnUiThread { app.drawBehindSystemBars() }
-        compose.setContent { BabbleFlowApp(app, Routes.SETTINGS) }
+        compose.setContent { BabbleFlowApp(app, route) }
         compose.waitForIdle()
         val root = app.window.decorView
         sideInsets(root, 40, 48)
-        val density = app.resources.displayMetrics.density
+        return root to app.resources.displayMetrics.density
+    }
+
+    @Test fun `the main screen clears a side cutout and a side navigation bar exactly once`() {
+        val (root, density) = mainScreen(Routes.SETTINGS)
         val frame = compose.onNodeWithTag("app-content-frame", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertEquals(40 * density, frame.left, 1f)
         assertEquals(root.width - 48 * density, frame.right, 1f)
-        val record = compose.onNodeWithTag("quick-record-button", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue(record.left >= 40 * density && record.right <= root.width - 48 * density)
+    }
+
+    /** Material pads the bottom bar and the page frame itself. This guards that they stay clear; the top bar test below is the one our padding decides. */
+    @Test fun `the bottom bar clears a side cutout and a side navigation bar`() {
+        val (root, density) = mainScreen(Routes.HOME)
+        // The merged node is the whole tab, which starts at the bar's edge. The label alone sits well inside it either way.
+        fun tab(text: Int) = compose.onNodeWithText(compose.activity.getString(text)).fetchSemanticsNode().boundsInRoot
+        assertTrue("first tab ${tab(R.string.bar_home)}", tab(R.string.bar_home).left >= 40 * density - 1)
+        assertTrue("last tab ${tab(R.string.bar_settings)}", tab(R.string.bar_settings).right <= root.width - 48 * density + 1)
+    }
+
+    @Test fun `the top bar clears a side cutout`() {
+        val (_, density) = mainScreen(Routes.LICENCES)
+        val prefix = compose.activity.getString(R.string.routes_back_to, "")
+        val bounds = compose.onNodeWithContentDescription(prefix, substring = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("back button $bounds", bounds.left >= 40 * density - 1)
     }
 
     @Test fun `a full screen dialog clears a side cutout and a side navigation bar`() {
