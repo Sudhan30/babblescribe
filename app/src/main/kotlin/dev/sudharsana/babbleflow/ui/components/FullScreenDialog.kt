@@ -1,6 +1,11 @@
 package dev.sudharsana.babbleflow.ui.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import dev.sudharsana.babbleflow.ui.theme.Spacing
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
@@ -39,7 +44,8 @@ import androidx.compose.ui.window.SecureFlagPolicy
         // Notices go to the root Scaffold, which sits in another window behind this one, so this window shows them itself.
         val notices = remember { SnackbarHostState() }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Box(Modifier.fillMaxSize().then(taps.filter)) {
+            // Landscape: clear of a display cutout and of a navigation bar at the side. The background still reaches the edges.
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).then(taps.filter)) {
                 content()
                 CoveredTapNotice(taps, Modifier.align(Alignment.Center).background(MaterialTheme.colorScheme.background).padding(Spacing.s24))
                 NoticeHost(notices, Modifier.align(Alignment.BottomCenter).imePadding())

@@ -27,6 +27,7 @@ class AddToDictionaryActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        drawBehindSystemBars()
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         if (!accept(intent)) return
         setContent {

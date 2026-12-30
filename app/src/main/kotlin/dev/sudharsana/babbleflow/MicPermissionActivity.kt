@@ -46,6 +46,7 @@ class MicPermissionActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        drawBehindSystemBars()
         if (micGranted(this)) { finish(); return }
         rationaleBefore = savedInstanceState?.getBoolean("rationale_before") ?: rationale(this)
         if (savedInstanceState == null) request.launch(Manifest.permission.RECORD_AUDIO)

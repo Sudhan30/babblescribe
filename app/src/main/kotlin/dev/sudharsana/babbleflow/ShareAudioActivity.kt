@@ -67,6 +67,7 @@ class ShareAudioActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        drawBehindSystemBars()
         // Another app's window drawn over this one must not receive the user's taps for it: Start sends audio.
         window.decorView.filterTouchesWhenObscured = true
         setContent {

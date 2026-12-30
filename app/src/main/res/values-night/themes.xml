@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.BabbleScribe" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Base.Theme.BabbleScribe" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/bf_accent</item>
         <item name="colorOnPrimary">@color/bf_on_accent</item>
         <item name="colorPrimaryContainer">@color/bf_accent_container</item>
@@ -28,8 +28,6 @@
 
         <!-- Window and system bars: charcoal behind everything, light icons. -->
         <item name="android:windowBackground">@color/bf_background</item>
-        <item name="android:statusBarColor">@color/bf_background</item>
-        <item name="android:navigationBarColor">@color/bf_background</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>

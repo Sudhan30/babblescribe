@@ -310,7 +310,9 @@ private fun NavBackStackEntry?.holdsTyping()=holdsNoteTyping() || this?.savedSta
         // A new page starts with a flat bar; a page that is already scrolled when it arrives reports that itself.
         LaunchedEffect(backEntry?.id) {topBarLift.reset()}
         CompositionLocalProvider(LocalTopBarLift provides topBarLift) {
-        Scaffold(containerColor=MaterialTheme.colorScheme.background,
+        // Landscape: every bar and page clears a display cutout and a navigation bar at the side. The background still reaches the edges.
+        Scaffold(Modifier.background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+            containerColor=MaterialTheme.colorScheme.background,
             snackbarHost={NoticeHost(snackbar)},
             topBar={
                 if(screen==Routes.HOME) AppTopBar(stringResource(R.string.app_name),

@@ -89,6 +89,21 @@ class DialogWindowTest {
         assertTrue(WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars)
     }
 
+    private fun assertOldAndroidDialogBars() {
+        compose.setContent { BabbleFlowTheme(false) { QuietDialog("Title", {}, "OK", {}) { Text("body") } } }
+        compose.waitForIdle()
+        val window = dialogWindow()
+        assertEquals(Color.TRANSPARENT, window.statusBarColor)
+        assertEquals(Color.TRANSPARENT, window.navigationBarColor)
+        assertFalse(window.isNavigationBarContrastEnforced)
+        // Without it a landscape dialog stops at the display cutout and leaves a strip of the screen behind it undimmed.
+        assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS, window.attributes.layoutInDisplayCutoutMode)
+    }
+
+    @Test @Config(sdk = [30]) fun `android 11 a dialog draws behind the bars and into the cutout`() = assertOldAndroidDialogBars()
+
+    @Test @Config(sdk = [34]) fun `android 14 a dialog draws behind the bars and into the cutout`() = assertOldAndroidDialogBars()
+
     @Test fun `the bar icons follow a dark theme`() {
         compose.setContent { BabbleFlowTheme(true) { FullScreenDialog({}) { Text("note") } } }
         compose.waitForIdle()
