@@ -4,7 +4,8 @@
     python3 -I scripts/build_site.py            write site/dist/worker.js
     python3 -I scripts/build_site.py --out X    write X instead
 
-Inputs are site/*.html, site/assets/* and PRIVACY.md. The privacy page is generated from PRIVACY.md with
+Inputs are site/*.html, site/assets/* and PRIVACY.md. The 3D stage bundle and the pictures are committed under
+site/assets; site/stage/README.md says how to make them again. The privacy page is generated from PRIVACY.md with
 scripts/render_privacy.py, so it never drifts, and it carries the same policy-sha256 meta tag.
 Every file is embedded in one ES module Worker. Stdlib only.
 """
@@ -32,8 +33,17 @@ HOST = "babblescribe.com"
 APP_PACKAGE = "dev.sudharsana.babblescribe"
 APP_CERT_SHA256 = "69:F9:A8:5E:00:77:E0:08:B0:C8:FE:42:0F:BB:F6:50:CB:7C:3F:28:9F:C1:D3:58:4B:A0:D6:A9:EE:EB:AF:05"
 
-# Bar heights for the hero wave, as (height, soft) pairs. Fixed so the build is reproducible.
-WAVE = [14, 26, 40, 58, 36, 70, 92, 60, 44, 78, 100, 64, 38, 84, 56, 30, 66, 48, 22, 34, 16]
+# What only the landing page loads: its own styles, the 3D stage and its licence, one font and the pictures. Each is served
+# under a name that carries a hash of its bytes. The other pages reference none of them.
+HOME_ASSETS = [
+    ("stage.js", "text/javascript; charset=utf-8"),
+    ("stage.LICENSE.txt", "text/plain; charset=utf-8"),
+    ("fonts/inter-latin.woff2", "font/woff2"),
+    ("fonts/Inter-OFL.txt", "text/plain; charset=utf-8"),
+    *((f"img/{p.name}", "image/webp") for p in sorted((ASSETS / "img").glob("*.webp"))),
+]
+# Licence notices keep a fixed address, so the banner in the script can name it.
+UNHASHED = {"stage.LICENSE.txt", "fonts/Inter-OFL.txt"}
 
 
 def load_render_privacy():
@@ -57,19 +67,6 @@ def mark_svg() -> str:
         + "".join(f'<path {attrs} d="{d}"/>' for d in paths)
         + "</svg>"
     )
-
-
-def wave_svg() -> str:
-    count = len(WAVE)
-    step = 240 / count
-    bars = []
-    for i, h in enumerate(WAVE):
-        x = round(i * step + step * 0.2, 2)
-        w = round(step * 0.6, 2)
-        y = round(60 - h / 2, 2)
-        soft = ' class="soft"' if i % 3 == 0 else ""
-        bars.append(f'<rect{soft} x="{x}" y="{y}" width="{w}" height="{h}" rx="{round(w / 2, 2)}"/>')
-    return "\n".join(bars)
 
 
 PERSON = {
@@ -199,15 +196,33 @@ def build_files() -> dict:
     css = (ASSETS / "site.css").read_text(encoding="utf-8").encode()
     css_path = f"/assets/site.{short_hash(css)}.css"
 
+    home_files = {}
+    renamed = {}
+    for name, ctype in HOME_ASSETS:
+        data = (ASSETS / name).read_bytes()
+        stem, ext = name.rsplit(".", 1)
+        path = f"/assets/{name}" if name in UNHASHED else f"/assets/{stem}.{short_hash(data)}.{ext}"
+        renamed[f"/assets/{name}"] = path
+        home_files[path] = (ctype, data)
+
+    def rename(text: str) -> str:
+        for plain, hashed in renamed.items():
+            text = text.replace(plain, hashed)
+        return text
+
+    home_css = rename((ASSETS / "home.css").read_text(encoding="utf-8")).encode()
+    home_css_path = f"/assets/home.{short_hash(home_css)}.css"
+    renamed["/assets/home.css"] = home_css_path
+
     index_template = (SITE / "index.html").read_text(encoding="utf-8")
-    common = {"mark": mark_svg(), "wave": wave_svg(), "jsonld": json_ld(index_template)}
+    common = {"mark": mark_svg(), "jsonld": json_ld(index_template)}
     header = fill((SITE / "_header.html").read_text(encoding="utf-8"), common)
     footer = (SITE / "_footer.html").read_text(encoding="utf-8")
     common = {**common, "header": header, "footer": footer}
 
     def page(name: str, extra: dict = None) -> bytes:
         text = fill((SITE / name).read_text(encoding="utf-8"), {**common, **(extra or {})})
-        return text.replace("/assets/site.css", css_path).encode()
+        return rename(text.replace("/assets/site.css", css_path)).encode()
 
     policy = (ROOT / "PRIVACY.md").read_bytes()
     policy_html = page(
@@ -249,6 +264,8 @@ def build_files() -> dict:
         "/.well-known/assetlinks.json": ("application/json", assetlinks.encode(), "public, max-age=3600"),
         "/privacy/": ("text/html; charset=utf-8", policy_html, html_cache),
         css_path: ("text/css; charset=utf-8", css, asset_cache),
+        home_css_path: ("text/css; charset=utf-8", home_css, asset_cache),
+        **{path: (ctype, data, short_cache if path.endswith(".txt") else asset_cache) for path, (ctype, data) in home_files.items()},
         "/assets/favicon.svg": ("image/svg+xml", favicon, short_cache),
         "/favicon.ico": ("image/svg+xml", favicon, short_cache),
         "/robots.txt": ("text/plain; charset=utf-8", robots, short_cache),
@@ -258,6 +275,12 @@ def build_files() -> dict:
         "__404__": ("text/html; charset=utf-8", page("404.html"), "no-store"),
     }
 
+
+# The landing page alone may run a script and load a font, both from this origin only.
+HOME_CSP = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
 
 SECURITY_HEADERS = {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
@@ -275,6 +298,7 @@ WORKER = """\
 const HOST = %(host)s;
 const FILES = %(files)s;
 const SECURITY_HEADERS = %(security)s;
+const HOME_CSP = %(home_csp)s;
 
 function bytes(file) {
   if (file.text !== undefined) return file.text;
@@ -284,9 +308,10 @@ function bytes(file) {
   return out;
 }
 
-function respond(body, status, headers) {
+function respond(body, status, headers, policy) {
   const h = new Headers(headers);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) h.set(k, v);
+  if (policy) h.set("Content-Security-Policy", policy);
   return new Response(body, { status, headers: h });
 }
 
@@ -313,7 +338,9 @@ export default {
     const file = hit || FILES["__404__"];
     const status = hit ? 200 : 404;
     const body = request.method === "HEAD" ? null : bytes(file);
-    return respond(body, status, { "Content-Type": file.type, "Cache-Control": file.cache });
+    const headers = { "Content-Type": file.type, "Cache-Control": file.cache };
+    // Only the landing page itself gets the policy that allows a script. Every other answer keeps the strict one.
+    return respond(body, status, headers, hit && path === "/" ? HOME_CSP : null);
   },
 };
 """
@@ -332,6 +359,7 @@ def build(out: Path = DEFAULT_OUT) -> Path:
         "host": json.dumps(HOST),
         "files": json.dumps(files, ensure_ascii=True, separators=(",", ":")),
         "security": json.dumps(SECURITY_HEADERS, separators=(",", ":")),
+        "home_csp": json.dumps(HOME_CSP),
     }
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(source, encoding="utf-8")

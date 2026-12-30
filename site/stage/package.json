@@ -1,0 +1,9 @@
+{
+  "name": "babblescribe-stage",
+  "private": true,
+  "scripts": {
+    "build": "esbuild stage.js --bundle --minify --format=iife --target=es2020 --legal-comments=none --banner:js=\"/*! BabbleScribe stage, Apache-2.0. Includes three.js, MIT, (c) 2010-2026 three.js authors. See /assets/stage.LICENSE.txt */\" --outfile=../assets/stage.js"
+  },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "esbuild": "0.25.12" }
+}

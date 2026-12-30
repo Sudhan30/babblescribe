@@ -3,6 +3,7 @@
 Run: python3 -I -m unittest scripts/tests/test_build_site.py   (or discover -s scripts/tests)
 The Worker itself is exercised with node when it is installed.
 """
+import gzip
 import hashlib
 import importlib.util
 import json
@@ -71,16 +72,19 @@ class BuildSiteTest(unittest.TestCase):
             self.assertIn(path, self.files)
         hashed = [p for p in self.files if re.fullmatch(r"/assets/site\.[0-9a-f]{10}\.css", p)]
         self.assertEqual(1, len(hashed))
-        self.assertFalse([p for p in self.files if p.endswith((".woff", ".woff2"))], "no web fonts")
+        fonts = [p for p in self.files if p.endswith((".woff", ".woff2"))]
+        self.assertEqual(1, len(fonts), "one self hosted font subset")
+        self.assertRegex(fonts[0], r"^/assets/fonts/inter-latin\.[0-9a-f]{10}\.woff2$")
 
     def test_pages_reference_files_that_exist(self):
         for name in ("/", "/privacy/", "__404__"):
             html = self.files[name][1].decode()
-            for ref in re.findall(r'(?:href|src)="(/assets/[^"]+)"', html):
+            for ref in re.findall(r'(?:href|src|data-[a-z]+)="(/assets/[^"]+)"', html):
                 self.assertIn(ref, self.files, f"{name} references missing {ref}")
-        css = next(v for k, v in self.files.items() if k.endswith(".css"))[1].decode()
-        for ref in re.findall(r"url\((/assets/[^)]+)\)", css):
-            self.assertIn(ref, self.files)
+        for path, (ctype, data, _) in self.files.items():
+            if path.endswith(".css"):
+                for ref in re.findall(r"url\((/assets/[^)]+)\)", data.decode()):
+                    self.assertIn(ref, self.files, f"{path} references missing {ref}")
 
     def test_privacy_sha_matches_source(self):
         html = self.files["/privacy/"][1].decode()
@@ -102,10 +106,17 @@ class BuildSiteTest(unittest.TestCase):
         self.assertIn("\u2014", visible("<p>a \u2014 b</p>"))
 
     def test_no_third_party_or_inline_code(self):
-        for name in ("/", "/privacy/", "__404__"):
+        for name in ("/", "/connect/openrouter", "/privacy/", "__404__"):
             html = self.files[name][1].decode()
-            # Data blocks (JSON-LD) are allowed; any executable script is not.
-            self.assertNotRegex(html, r'<script(?![^>]*type="application/ld\+json")')
+            # Data blocks (JSON-LD) are allowed. Only the home page runs a script: one file of its own, never inline.
+            scripts = re.findall(r'<script(?![^>]*type="application/ld\+json")[^>]*>.*?</script>', html, re.S)
+            if name == "/":
+                self.assertEqual(1, len(scripts))
+                self.assertRegex(scripts[0], r'^<script src="/assets/stage\.[0-9a-f]{10}\.js" defer></script>$')
+            else:
+                self.assertEqual([], scripts, name)
+                self.assertNotRegex(html, r"stage\.|home\.[0-9a-f]{10}\.css|\.woff2")
+            self.assertNotRegex(html, r"<[^>]*\son[a-z]+=|javascript:")
             self.assertNotRegex(html, r'\sstyle="')
             self.assertNotRegex(html, r'src="https?://')
             self.assertNotRegex(html, r'<link rel="(?:stylesheet|preload|modulepreload)"[^>]*https?://')
@@ -157,10 +168,79 @@ class BuildSiteTest(unittest.TestCase):
             self.assertIn(header, source)
         self.assertIn("default-src 'none'", source)
         self.assertIn("frame-ancestors 'none'", source)
-        self.assertNotIn("font-src", source)
-        # A guard against accidental bloat, not a platform limit (Workers allow megabytes). It has been raised for privacy text
-        # (60 KB, 64 KB, 96 KB, 128 KB for the social image and structured data, now 160 KB for privacy text); never cut the policy to fit it.
-        self.assertLess(len(source.encode()), 160 * 1024, "worker must stay under 160 KB")
+        # A guard against accidental bloat, not a platform limit. It was 160 KB until the landing page got its 3D stage, font
+        # and pictures; never cut the privacy policy to fit it.
+        self.assertLess(len(source.encode()), 2560 * 1024, "worker must stay under 2.5 MB")
+
+    def test_only_the_home_policy_allows_a_script_and_a_font(self):
+        strict = build_site.SECURITY_HEADERS["Content-Security-Policy"]
+        home = build_site.HOME_CSP
+        for word in ("script-src", "font-src", "connect-src", "unsafe", "worker-src"):
+            self.assertNotIn(word, strict)
+        directives = dict(part.strip().split(" ", 1) for part in home.split(";"))
+        self.assertEqual("'self'", directives.pop("script-src"))
+        self.assertEqual("'self'", directives.pop("font-src"))
+        # Apart from those two, the home policy is the strict one.
+        self.assertEqual(dict(part.strip().split(" ", 1) for part in strict.split(";")), directives)
+
+    def asset(self, pattern):
+        found = [v[1] for k, v in self.files.items() if re.fullmatch(pattern, k)]
+        self.assertEqual(1, len(found), pattern)
+        return found[0]
+
+    def test_stage_script_makes_no_request_and_names_no_outside_host(self):
+        code = self.asset(r"/assets/stage\.[0-9a-f]{10}\.js").decode()
+        # The only address is an XML namespace name, which nothing fetches.
+        self.assertEqual({"http://www.w3.org/1999/xhtml"}, set(re.findall(r"(?:https?|wss?):[\\/]+[^\s\"'`)]*", code)))
+        for call in (r"\bfetch\(", r"XMLHttpRequest", r"WebSocket", r"EventSource", r"sendBeacon", r"importScripts", r"new Worker",
+                     r"\beval\(", r"new Function", r"localStorage", r"sessionStorage", r"indexedDB", r"document\.cookie", r"\bimport\("):
+            self.assertNotRegex(code, call)
+        self.assertIn("three.js, MIT", code[:300])
+        self.assertIn("MIT License", self.files["/assets/stage.LICENSE.txt"][1].decode())
+        self.assertIn("SIL OPEN FONT LICENSE", self.files["/assets/fonts/Inter-OFL.txt"][1].decode())
+
+    def test_stage_source_and_exact_versions_are_committed(self):
+        package = json.loads((ROOT / "site" / "stage" / "package.json").read_text(encoding="utf-8"))
+        for group in ("dependencies", "devDependencies"):
+            for name, version in package[group].items():
+                self.assertRegex(version, r"^\d+\.\d+\.\d+$", f"{name} must be pinned to one version")
+        for name in ("stage.js", "bun.lock", "README.md"):
+            self.assertTrue((ROOT / "site" / "stage" / name).is_file(), name)
+
+    def test_size_budgets(self):
+        script = self.asset(r"/assets/stage\.[0-9a-f]{10}\.js")
+        self.assertLessEqual(len(gzip.compress(script, 9)), 200 * 1024)
+        # The first view without the 3D: the page, its styles, the font, the mark and the hero picture, uncompressed.
+        first = [self.files["/"][1], self.files["/assets/favicon.svg"][1],
+                 self.asset(r"/assets/site\.[0-9a-f]{10}\.css"), self.asset(r"/assets/home\.[0-9a-f]{10}\.css"),
+                 self.asset(r"/assets/fonts/inter-latin\.[0-9a-f]{10}\.woff2"), self.asset(r"/assets/img/still-hero\.[0-9a-f]{10}\.webp")]
+        self.assertLess(sum(map(len, first)), 350 * 1024)
+
+    def test_pictures_are_webp_with_a_fixed_size(self):
+        for path, (ctype, data, _) in self.files.items():
+            if ctype.startswith("image/") and path not in ("/assets/og-image.png", "/favicon.ico", "/assets/favicon.svg"):
+                self.assertEqual("image/webp", ctype, path)
+                self.assertEqual((b"RIFF", b"WEBP"), (data[:4], data[8:12]), path)
+        images = re.findall(r"<img [^>]*>", self.files["/"][1].decode())
+        self.assertGreaterEqual(len(images), 10)
+        for tag in images:
+            # Width and height hold the space before the picture arrives, so nothing moves.
+            self.assertRegex(tag, r' width="\d+" height="\d+" ', tag)
+            self.assertIn(" alt=", tag)
+
+    def test_page_reads_complete_without_the_script(self):
+        html = re.sub(r"<script.*?</script>", "", self.files["/"][1].decode(), flags=re.S)
+        text = " ".join(visible(html).split())
+        self.assertIn("Say it out loud. Keep it to yourself.", text)
+        hero = html.split('data-chapter="hero"', 1)[1].split("</section>", 1)[0]
+        for needle in (">Google Play</a>", ">Download the APK</a>", ">View the source</a>"):
+            self.assertIn(needle, hero)
+        self.assertLess(hero.index(">Google Play</a>"), hero.index(">Download the APK</a>"), "Google Play comes first")
+        self.assertEqual(len(build_site.faq_pairs(html)), html.count("<details>"))
+        self.assertGreaterEqual(html.count("<details>"), 18)
+        # The privacy switch is a real control that answers without a script.
+        self.assertIn('<input type="checkbox" role="switch" id="phone-only"', html)
+        self.assertIn('<label for="phone-only">On this phone only</label>', html)
 
     # Search and social metadata
 
@@ -316,7 +396,6 @@ class BuildSiteTest(unittest.TestCase):
         self.assertIn('"/assets/og-image.png"', source)
         self.assertIn("img-src 'self' data:", source)
         self.assertIn("default-src 'none'", source)
-        self.assertNotIn("script-src", source)
 
     @staticmethod
     def node_can_run() -> bool:
@@ -343,15 +422,25 @@ const nf = await get("https://babblescribe.com/nope");
 const www = await get("https://www.babblescribe.com/privacy/?a=1", {{redirect: "manual"}});
 const post = await get("https://babblescribe.com/", {{method: "POST"}});
 const head = await get("https://babblescribe.com/", {{method: "HEAD"}});
+const open = [];
+for (const path of ["/", "/connect/openrouter", "/privacy/", "/nope", "/index.html", "/assets/favicon.svg", "/robots.txt"]) {{
+  const policy = (await get("https://babblescribe.com" + path)).headers.get("content-security-policy");
+  if (policy.includes("script-src") || policy.includes("font-src")) open.push(path);
+}}
+for (const path of ["/", "/privacy/"]) {{
+  const moved = await get("https://www.babblescribe.com" + path, {{redirect: "manual"}});
+  if (moved.headers.get("content-security-policy").includes("script-src")) open.push("www" + path);
+}}
+if (post.headers.get("content-security-policy").includes("script-src")) open.push("POST");
 console.log(JSON.stringify([r.status, priv.status, priv.headers.get("location"), nf.status, www.status,
   www.headers.get("location"), post.status, head.status, (await head.text()).length,
   r.headers.get("strict-transport-security") !== null, nf.headers.get("content-security-policy") !== null,
-  (await r.text()).includes("Private voice typing")]));
+  (await r.text()).includes("Private voice typing"), open]));
 """
         proc = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, cwd=out.parent)
         self.assertEqual(0, proc.returncode, proc.stderr)
         self.assertEqual(
-            '[200,301,"/privacy/",404,301,"https://babblescribe.com/privacy/?a=1",405,200,0,true,true,true]',
+            '[200,301,"/privacy/",404,301,"https://babblescribe.com/privacy/?a=1",405,200,0,true,true,true,["/"]]',
             proc.stdout.strip(),
         )
 
